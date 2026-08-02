@@ -69,6 +69,7 @@ parity: build oracle
 		parity/plugins.test.mjs \
 		parity/poster.test.mjs \
 		parity/preview.test.mjs \
+		parity/raw_preview_exif.test.mjs \
 		parity/process.test.mjs \
 		parity/query_context.test.mjs \
 		parity/query_executor.test.mjs \

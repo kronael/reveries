@@ -98,6 +98,7 @@ func run() error {
 		"extractor.geo":            handleGeo,
 		"extractor.poster":         handlePoster,
 		"extractor.preview":        handlePreview,
+		"extractor.raw-preview":    handleRawPreviewExif,
 		"extractor.native":         handleNative,
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,

@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -1027,5 +1028,130 @@ func TestMaxImageSizeByNeedsBothDimensions(t *testing.T) {
 		if got := MaxImageSizeBy(dimensions[0], dimensions[1]); got != 0 {
 			t.Errorf("MaxImageSizeBy(%v) = %v, want zero", dimensions, got)
 		}
+	}
+}
+
+// stubLocalStorage reports which files exist and records what is written.
+type stubLocalStorage struct {
+	existing map[string]bool
+	written  map[string]any
+	released []string
+	failLoad bool
+}
+
+func (storage *stubLocalStorage) HasFile(_ *Entry, suffix string) bool {
+	return storage.existing[suffix]
+}
+
+func (storage *stubLocalStorage) ReadFile(_ *Entry, _ string) ([]byte, error) {
+	return nil, errors.New("not read by this stage")
+}
+
+func (storage *stubLocalStorage) WriteFile(
+	_ *Entry, suffix string, data any,
+) error {
+	if storage.written == nil {
+		storage.written = map[string]any{}
+	}
+	storage.written[suffix] = data
+	return nil
+}
+
+func (storage *stubLocalStorage) CreateLocalFile(
+	_ *Entry, suffix string,
+) (LocalFile, error) {
+	if storage.failLoad {
+		return nil, errors.New("no local copy")
+	}
+	return &stubLocalFile{storage: storage, suffix: suffix}, nil
+}
+
+type stubLocalFile struct {
+	storage *stubLocalStorage
+	suffix  string
+}
+
+func (file *stubLocalFile) File() string { return "/local/" + file.suffix }
+
+func (file *stubLocalFile) Release() error {
+	file.storage.released = append(file.storage.released, file.suffix)
+	return nil
+}
+
+type stubExifReader struct{ fails bool }
+
+func (reader stubExifReader) Read(file string) (any, error) {
+	if reader.fails {
+		return nil, errors.New("cannot read")
+	}
+	return map[string]any{"SourceFile": file}, nil
+}
+
+func TestRawPreviewExifTestSelectsOnStoredFilesOnly(t *testing.T) {
+	tests := []struct {
+		label    string
+		existing []string
+		want     bool
+	}{
+		{label: "a preview without exif", existing: []string{RawPreviewSuffix}, want: true},
+		{label: "a preview with exif", existing: []string{RawPreviewSuffix, RawPreviewExifSuffix}},
+		{label: "no preview", existing: nil},
+		{label: "exif without a preview", existing: []string{RawPreviewExifSuffix}},
+		{label: "another preview", existing: []string{"image-preview-1920.jpg"}},
+	}
+
+	for _, test := range tests {
+		storage := &stubLocalStorage{existing: map[string]bool{}}
+		for _, suffix := range test.existing {
+			storage.existing[suffix] = true
+		}
+		got := RawPreviewExifTest(storage, &Entry{Filename: "a.raw"})
+		if got != test.want {
+			t.Errorf("%s: selected = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestRawPreviewExifTaskStoresTheTagsAndReleasesTheCopy(t *testing.T) {
+	storage := &stubLocalStorage{existing: map[string]bool{RawPreviewSuffix: true}}
+	entry := &Entry{Filename: "a.raw"}
+
+	if err := RawPreviewExifTask(storage, stubExifReader{}, entry); err != nil {
+		t.Fatalf("task: %v", err)
+	}
+	tags, stored := storage.written[RawPreviewExifSuffix].(map[string]any)
+	if !stored || tags["SourceFile"] != "/local/"+RawPreviewSuffix {
+		t.Errorf("written = %v", storage.written)
+	}
+	if !reflect.DeepEqual(storage.released, []string{RawPreviewSuffix}) {
+		t.Errorf("released = %v", storage.released)
+	}
+}
+
+func TestRawPreviewExifTaskReleasesTheCopyOnFailure(t *testing.T) {
+	storage := &stubLocalStorage{existing: map[string]bool{RawPreviewSuffix: true}}
+	entry := &Entry{Filename: "a.raw"}
+
+	// A failed read is reported, where the oracle raises a ReferenceError.
+	err := RawPreviewExifTask(storage, stubExifReader{fails: true}, entry)
+	if err == nil {
+		t.Fatal("a failed read was not reported")
+	}
+	if len(storage.written) != 0 {
+		t.Errorf("written = %v, want nothing", storage.written)
+	}
+	if !reflect.DeepEqual(storage.released, []string{RawPreviewSuffix}) {
+		t.Errorf("released = %v, want the copy released", storage.released)
+	}
+
+	// A copy that cannot be made is reported before anything is released.
+	failing := &stubLocalStorage{
+		existing: map[string]bool{RawPreviewSuffix: true}, failLoad: true,
+	}
+	if err := RawPreviewExifTask(failing, stubExifReader{}, entry); err == nil {
+		t.Error("a missing local copy was not reported")
+	}
+	if len(failing.released) != 0 {
+		t.Errorf("released = %v, want nothing", failing.released)
 	}
 }
