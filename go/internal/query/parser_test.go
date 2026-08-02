@@ -348,3 +348,102 @@ func TestInListFilterMatchesTagsWithoutCase(t *testing.T) {
 		t.Errorf("message = %q", UnknownInListMessage("faces"))
 	}
 }
+
+func TestOrderScoreReadsTheKey(t *testing.T) {
+	entry := map[string]any{
+		"width": float64(300), "height": float64(20), "duration": float64(5),
+		"updated": float64(1), "date": "2026-01-01",
+		"files": []any{map[string]any{"size": float64(30)}},
+	}
+
+	tests := []struct {
+		key       string
+		want      float64
+		direction OrderDirection
+		known     bool
+	}{
+		{key: "width", want: 300, direction: OrderDescending, known: true},
+		{key: "height", want: 20, direction: OrderDescending, known: true},
+		{key: "duration", want: 5, direction: OrderDescending, known: true},
+		{key: "updated", want: 1, direction: OrderDescending, known: true},
+		// The size of the first file stands for the whole entry.
+		{key: "filesize", want: 30, direction: OrderDescending, known: true},
+		// A key that cannot be read scores every entry the same.
+		{key: "unknown", want: 1, direction: OrderAscending},
+	}
+
+	for _, test := range tests {
+		score, direction, known := OrderScore(entry, test.key)
+		if score != test.want || direction != test.direction || known != test.known {
+			t.Errorf("OrderScore(%q) = %v/%v/%v, want %v/%v/%v",
+				test.key, score, direction, known,
+				test.want, test.direction, test.known)
+		}
+	}
+
+	empty := map[string]any{"files": []any{}}
+	if score, _, _ := OrderScore(empty, "filesize"); score != 0 {
+		t.Errorf("an entry without files scored %v", score)
+	}
+}
+
+func TestOrderCountScoreCountsLists(t *testing.T) {
+	entry := map[string]any{
+		"files": []any{"a", "b"},
+		"tags":  []any{"x"},
+	}
+
+	for key, want := range map[string]float64{"files": 2, "tags": 1, "faces": 0} {
+		score, direction, known := OrderCountScore(entry, key)
+		if score != want || direction != OrderDescending || !known {
+			t.Errorf("OrderCountScore(%q) = %v/%v/%v, want %v", key, score, direction, known, want)
+		}
+	}
+
+	score, direction, known := OrderCountScore(entry, "unknown")
+	if score != 1 || direction != OrderAscending || known {
+		t.Errorf("unknown count = %v/%v/%v", score, direction, known)
+	}
+}
+
+func TestSortEntriesFallsBackToTheDate(t *testing.T) {
+	entries := []any{
+		map[string]any{"id": "a", "score": float64(1), "date": "2026-01-03"},
+		map[string]any{"id": "b", "score": float64(2), "date": "2026-01-02"},
+		map[string]any{"id": "c", "score": float64(1), "date": "2026-01-01"},
+		map[string]any{"id": "d", "score": float64(0), "date": "2026-01-04"},
+	}
+	score := func(entry any) float64 {
+		value, _ := entry.(map[string]any)["score"].(float64)
+		return value
+	}
+	date := func(entry any) string {
+		value, _ := entry.(map[string]any)["date"].(string)
+		return value
+	}
+	ids := func(sorted []any) []string {
+		names := []string{}
+		for _, entry := range sorted {
+			name, _ := entry.(map[string]any)["id"].(string)
+			names = append(names, name)
+		}
+		return names
+	}
+
+	descending := ids(SortEntries(entries, score, date, OrderDescending))
+	// The highest score first, then the tie broken by date, then the entry
+	// without a score.
+	if descending[0] != "b" || descending[len(descending)-1] != "d" {
+		t.Errorf("descending = %v", descending)
+	}
+
+	ascending := ids(SortEntries(entries, score, date, OrderAscending))
+	if ascending[len(ascending)-1] != "b" {
+		t.Errorf("ascending = %v", ascending)
+	}
+
+	// The input is left alone.
+	if entries[0].(map[string]any)["id"] != "a" {
+		t.Error("the original order was changed")
+	}
+}

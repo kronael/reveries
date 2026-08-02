@@ -53,6 +53,63 @@ type queryFilterRequest struct {
 	Tags    []string         `json:"tags"`
 }
 
+type queryOrderRequest struct {
+	Key     string           `json:"key"`
+	Count   bool             `json:"count"`
+	Entries []map[string]any `json:"entries"`
+}
+
+func handleQueryOrder(decoder *json.Decoder) (any, error) {
+	var request queryOrderRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query order request: %w", err)
+	}
+
+	entries := make([]any, len(request.Entries))
+	for index, entry := range request.Entries {
+		entries[index] = entry
+	}
+
+	scoreOf := func(entry any) float64 {
+		object, _ := entry.(map[string]any)
+		if request.Count {
+			score, _, _ := query.OrderCountScore(object, request.Key)
+			return score
+		}
+		score, _, _ := query.OrderScore(object, request.Key)
+		return score
+	}
+	dateOf := func(entry any) string {
+		object, _ := entry.(map[string]any)
+		date, _ := object["date"].(string)
+		return date
+	}
+
+	direction := query.OrderAscending
+	known := false
+	if len(request.Entries) > 0 {
+		if request.Count {
+			_, direction, known = query.OrderCountScore(request.Entries[0], request.Key)
+		} else {
+			_, direction, known = query.OrderScore(request.Entries[0], request.Key)
+		}
+	}
+
+	ordered := query.SortEntries(entries, scoreOf, dateOf, direction)
+	names := []string{}
+	for _, entry := range ordered {
+		object, _ := entry.(map[string]any)
+		name, _ := object["id"].(string)
+		names = append(names, name)
+	}
+
+	return map[string]any{
+		"order":     names,
+		"direction": string(direction),
+		"known":     known,
+	}, nil
+}
+
 func handleQueryFilters(decoder *json.Decoder) (any, error) {
 	var request queryFilterRequest
 	if err := decoder.Decode(&request); err != nil {
