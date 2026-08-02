@@ -30,7 +30,7 @@ const mapRules = rules => {
   }).filter(rule => rule !== false)
 }
 
-const argvMapping = {
+export const serverArgvMapping = {
   host: 'server.host',
   port: 'server.port',
   storage: 'storage.dir',
@@ -51,7 +51,7 @@ const argvMapping = {
 }
 
 export const mapServerArgs = (argv, config) => {
-  return mapArgs(argv, config, argvMapping)
+  return mapArgs(argv, config, serverArgvMapping)
 }
 
 const command = {

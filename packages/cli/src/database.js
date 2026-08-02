@@ -2,6 +2,16 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const databaseArgvMapping = {
+  index: 'fileIndex.files',
+  journal: 'fileIndex.journal',
+  storage: 'storage.dir',
+  database: 'database.file',
+  exclude: 'database.excludes',
+  excludeFromFile: 'database.excludeFromFile',
+}
+
+
 const log = Logger('cli.database')
 
 const command = {
@@ -52,14 +62,8 @@ const command = {
           }
         }),
       (argv) => {
-        const argvMapping = {
-          index: 'fileIndex.files',
-          journal: 'fileIndex.journal',
-          storage: 'storage.dir',
-          database: 'database.file',
-          exclude: 'database.excludes',
-          excludeFromFile: 'database.excludeFromFile',
-        }
+        const argvMapping = databaseArgvMapping
+
 
         const databaseDefaults = {
           supportedTypes: ['image', 'rawImage', 'video'],

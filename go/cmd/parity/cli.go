@@ -310,6 +310,33 @@ func handleCLIRead(decoder *json.Decoder) (any, error) {
 	return map[string]any{"error": nil, "config": config}, nil
 }
 
+func handleCLIArgMappings(decoder *json.Decoder) (any, error) {
+	var request struct {
+		Command string `json:"command"`
+	}
+	if err := decoder.Decode(&request); err != nil && err.Error() != "EOF" {
+		return nil, fmt.Errorf("decode cli arg mapping request: %w", err)
+	}
+
+	mappings, ok := cli.CommandArgMappings(request.Command)
+	if !ok {
+		return map[string]any{"mappings": nil}, nil
+	}
+
+	entries := []map[string]any{}
+	for _, mapping := range mappings {
+		entry := map[string]any{"arg": mapping.Arg, "path": mapping.Path}
+		if mapping.Add {
+			entry["type"] = "add"
+		}
+		if mapping.Transform != cli.ArgTransformNone {
+			entry["transform"] = string(mapping.Transform)
+		}
+		entries = append(entries, entry)
+	}
+	return map[string]any{"mappings": entries}, nil
+}
+
 func handleCLIOptions(decoder *json.Decoder) (any, error) {
 	var ignored map[string]any
 	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {

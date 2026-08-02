@@ -2,6 +2,21 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const fetchArgvMapping = {
+  url: 'remote.url',
+  insecure: 'remote.insecure',
+  query: 'remote.query',
+  watch: 'remote.watch',
+  downloadAll: 'remote.downloadAll',
+  forceDownload: 'remote.forceDownload',
+  delete: 'remote.deleteLocal',
+
+  storage: 'storage.dir',
+  database: 'database.file',
+  events: 'events.file',
+}
+
+
 const log = Logger('cli.fetch')
 
 const command = {
@@ -70,19 +85,8 @@ const command = {
     .demandOption(['url', 'storage', 'database', 'events'])
   },
   handler: (argv) => {
-    const argvMapping = {
-      url: 'remote.url',
-      insecure: 'remote.insecure',
-      query: 'remote.query',
-      watch: 'remote.watch',
-      downloadAll: 'remote.downloadAll',
-      forceDownload: 'remote.forceDownload',
-      delete: 'remote.deleteLocal',
+    const argvMapping = fetchArgvMapping
 
-      storage: 'storage.dir',
-      database: 'database.file',
-      events: 'events.file',
-    }
 
     const remoteDefaults = {
     }

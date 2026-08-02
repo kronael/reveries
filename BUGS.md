@@ -275,3 +275,21 @@ behaviour on anchors, merge keys, and multiple documents has to match the
 - **Fix:** gopkg.in/yaml.v3 is the port's first dependency; the document is
   decoded node by node so a merge key is kept rather than folded, matching the
   reader the oracle uses
+
+## RV18 — Command argument tables were unreachable for parity (2026-08-02, approved)
+
+Every command built its `argvMapping` inside its handler closure, so the table
+could not be read without executing the handler and the work it does. Porting
+the tables would have been transcription rather than a gated port. The tables
+are now hoisted to module level and exported from `database`, `export`,
+`fetch`, `plugin`, `storage`, and `server`; each handler reads the exported
+constant, so behaviour is unchanged and the full parity suite passed before and
+after. The extractor table still lives in its handler because it depends on
+helpers defined there.
+
+- **Severity:** low
+- **Scope:** cli command argument tables
+- **Affected:** ability to gate the tables against the oracle
+- **Source:** packages/cli/src/database.js:5
+- **Status:** resolved-not-yet-removed
+- **Fix:** tables exported and pinned by parity/cli_arg_mappings.test.mjs

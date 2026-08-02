@@ -39,6 +39,7 @@ parity: build oracle
 		parity/logging_transport.test.mjs \
 		parity/api_error.test.mjs \
 		parity/cache.test.mjs \
+		parity/cli_arg_mappings.test.mjs \
 		parity/cli_command.test.mjs \
 		parity/cli_config.test.mjs \
 		parity/cli_defaults.test.mjs \

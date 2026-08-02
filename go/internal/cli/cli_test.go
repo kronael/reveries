@@ -1065,3 +1065,73 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 		t.Error("the two encodings expand differently")
 	}
 }
+
+func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
+	want := []string{"database", "export", "fetch", "plugin", "storage", "server"}
+	mapped := MappedCommands()
+	if len(mapped) != len(want) {
+		t.Errorf("mapped commands = %v, want %v", mapped, want)
+	}
+	for _, command := range want {
+		mappings, ok := CommandArgMappings(command)
+		if !ok || len(mappings) == 0 {
+			t.Errorf("%s has no argument table", command)
+		}
+	}
+	if _, ok := CommandArgMappings("missing"); ok {
+		t.Error("an unknown command reported a table")
+	}
+}
+
+func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
+	server, _ := CommandArgMappings("server")
+	byArg := map[string]CommandArgMapping{}
+	for _, mapping := range server {
+		byArg[mapping.Arg] = mapping
+	}
+
+	if !byArg["user"].Add || byArg["user"].Transform != ArgTransformUsers {
+		t.Errorf("user mapping = %+v", byArg["user"])
+	}
+	if byArg["ipWhitelistRule"].Transform != ArgTransformRules {
+		t.Errorf("rule mapping = %+v", byArg["ipWhitelistRule"])
+	}
+	// The configuration key is misspelled while the argument is not.
+	if byArg["remoteConsoleToken"].Path != "server.removeConsoleToken" {
+		t.Errorf("remote console path = %q", byArg["remoteConsoleToken"].Path)
+	}
+
+	exportMappings, _ := CommandArgMappings("export")
+	for _, mapping := range exportMappings {
+		if mapping.Arg != "edit" {
+			continue
+		}
+		if mapping.Path != "export.disableEdit" || mapping.Transform != ArgTransformNegate {
+			t.Errorf("edit mapping = %+v", mapping)
+		}
+		return
+	}
+	t.Error("the export table has no edit mapping")
+}
+
+func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
+	mappings, _ := CommandArgMappings("storage")
+	argv := make([]ArgvMapping, len(mappings))
+	for index, mapping := range mappings {
+		kind := ""
+		if mapping.Add {
+			kind = "add"
+		}
+		argv[index] = ArgvMapping{Arg: mapping.Arg, Path: mapping.Path, Type: kind}
+	}
+
+	config := map[string]any{}
+	MapArgs(map[string]any{"storage": "/store", "dryRun": true}, config, argv)
+
+	if config["storage"].(map[string]any)["dir"] != "/store" {
+		t.Errorf("storage = %v", config["storage"])
+	}
+	if config["storage"].(map[string]any)["dryRun"] != true {
+		t.Errorf("dry run = %v", config["storage"])
+	}
+}

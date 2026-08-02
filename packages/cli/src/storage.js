@@ -2,6 +2,14 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const storageArgvMapping = {
+  index: 'fileIndex.files',
+  storage: 'storage.dir',
+  dryRun: 'storage.dryRun',
+  database: 'database.file',
+}
+
+
 const log = Logger('cli.storage')
 
 const command = {
@@ -44,12 +52,8 @@ const command = {
           },
         }),
       (argv) => {
-        const argvMapping = {
-          index: 'fileIndex.files',
-          storage: 'storage.dir',
-          dryRun: 'storage.dryRun',
-          database: 'database.file',
-        }
+        const argvMapping = storageArgvMapping
+
 
         const setDefaults = (config) => {
           if (!config.fileIndex?.files) {

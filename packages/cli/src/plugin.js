@@ -4,6 +4,16 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const pluginArgvMapping = {
+  'name': 'createPlugin.name',
+  'dir': 'createPlugin.baseDir',
+  'modules': 'createPlugin.modules',
+  'sourceType': 'createPlugin.sourceType',
+  'force': 'createPlugin.force',
+  'environment': 'createPlugin.environments',
+}
+
+
 const log = Logger('cli.plugin')
 
 const command = {
@@ -62,14 +72,8 @@ const command = {
           },
         }),
       (argv) => {
-        const argvMapping = {
-          'name': 'createPlugin.name',
-          'dir': 'createPlugin.baseDir',
-          'modules': 'createPlugin.modules',
-          'sourceType': 'createPlugin.sourceType',
-          'force': 'createPlugin.force',
-          'environment': 'createPlugin.environments',
-        }
+        const argvMapping = pluginArgvMapping
+
 
         const setDefaults = config => {
           if (!config.createPlugin.baseDir) {

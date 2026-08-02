@@ -2,6 +2,20 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const exportArgvMapping = {
+  database: 'database.file',
+  events: 'events.file',
+  storage: 'storage.dir',
+
+  output: 'export.dir',
+  basePath: 'export.basePath',
+  file: 'export.archiveFile',
+  keep: 'export.keepDir',
+  query: 'export.query',
+  edit: {path: 'export.disableEdit', map: v => !v},
+}
+
+
 const log = Logger('cli.export')
 
 const command = {
@@ -69,18 +83,8 @@ const command = {
         })
         .demandOption(['storage', 'database']),
       (argv) => {
-        const argvMapping = {
-          database: 'database.file',
-          events: 'events.file',
-          storage: 'storage.dir',
+        const argvMapping = exportArgvMapping
 
-          output: 'export.dir',
-          basePath: 'export.basePath',
-          file: 'export.archiveFile',
-          keep: 'export.keepDir',
-          query: 'export.query',
-          edit: {path: 'export.disableEdit', map: v => !v},
-        }
 
         const run = async() => {
           const { exportBuilder } = await import('@home-gallery/export-static')
