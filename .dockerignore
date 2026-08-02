@@ -20,7 +20,3 @@ node_modules
 
 # The public folder is build in docker file
 packages/server/public
-
-# Exclude api-server module
-# Build it separately in packages/api-server and run it via docker-compose
-packages/api-server

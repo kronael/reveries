@@ -1,36 +1,59 @@
-version: "3.9"
 services:
-  api:
-    # custom build via
-    #build: packages/api-server
-    image: xemle/home-gallery-api-server
+  ml-api:
+    build:
+      context: ./ml-api
+    image: reveries-ml-api:local
+    init: true
     environment:
-      # TensorflowJS backends
-      # - cpu: slowest and best support
-      # - wasm: good perfromance for arm64 and amd64 platforms
-      # - node: best performance on amd64 platform
-      #- BACKEND=cpu
-      - BACKEND=wasm
-      #- BACKEND=node
+      PORT: "3001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/ready', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    mem_limit: 4g
+    restart: unless-stopped
+
   gallery:
-    # custom build via
-    #build: .
-    image: xemle/home-gallery
+    build:
+      context: .
+    image: reveries-gallery:local
+    init: true
+    depends_on:
+      ml-api:
+        condition: service_healthy
     environment:
-      #- NODE_OPTIONS=--max-old-space-size=4096 # On larger galleries increase memory limit
-      - GALLERY_API_SERVER=http://api:3000
-      - GALLERY_API_SERVER_CONCURRENT=1 # for SoC devices like Rasperry Pi. Use 5 otherwise
-      - GALLERY_API_SERVER_TIMEOUT=60 # for SoC devices like Rasperry Pi. Use 30 otherwise
-      #- GALLERY_USE_NATIVE=ffprobe,ffmpeg,vipsthumbnail # On issues with sharp resizer
-      - GALLERY_OPEN_BROWSER=false
-      # Use polling for safety of possible network mounts. Try 0 to use inotify via fs.watch
-      - GALLERY_WATCH_POLL_INTERVAL=300
+      GALLERY_API_SERVER: http://ml-api:3001
+      GALLERY_API_SERVER_CONCURRENT: "1"
+      GALLERY_API_SERVER_TIMEOUT: "60"
+      GALLERY_BASE_DIR: /srv/data/reveries
+      GALLERY_CONFIG_DIR: /srv/data/reveries/config
+      GALLERY_CACHE_DIR: /srv/data/reveries/cache
+      GALLERY_CONFIG: /srv/data/reveries/config/gallery.config.yml
+      GALLERY_OPEN_BROWSER: "false"
+      GALLERY_WATCH_POLL_INTERVAL: "300"
     volumes:
-      - ./data:/data
-      # Mount your media directories below /data
-      - ${HOME}/Pictures:/data/Pictures
+      - "${REVERIES_DATA:-/srv/data/reveries}:/srv/data/reveries"
     ports:
       - "3000:3000"
-    user: "${CURRENT_USER}"
-    entrypoint: ['node', '/app/gallery.js']
-    command: ['run', 'server']
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["run", "server"]
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --quiet
+        - --tries=1
+        - --spider
+        - http://127.0.0.1:3000/
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    mem_limit: 2g
+    restart: unless-stopped
