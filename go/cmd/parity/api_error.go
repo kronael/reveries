@@ -17,12 +17,27 @@ type apiErrorRequest struct {
 
 type serverEventsRequest struct {
 	Events []map[string]any `json:"events"`
+	Stream bool             `json:"stream"`
 }
 
 func handleServerEvents(decoder *json.Decoder) (any, error) {
 	var request serverEventsRequest
 	if err := decoder.Decode(&request); err != nil {
 		return nil, fmt.Errorf("decode server events request: %w", err)
+	}
+
+	if request.Stream {
+		headers := map[string]string{}
+		for _, header := range server.EventStreamHeaders() {
+			headers[header[0]] = header[1]
+		}
+		return map[string]any{
+			"status":          200,
+			"contentType":     headers["Content-Type"],
+			"connection":      headers["Connection"],
+			"cacheControl":    headers["Cache-Control"],
+			"contentEncoding": headers["Content-Encoding"],
+		}, nil
 	}
 
 	results := []map[string]any{}

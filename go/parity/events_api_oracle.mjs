@@ -61,6 +61,33 @@ const post = event =>
     clientRequest.end(body)
   })
 
+if (request.stream) {
+  // The stream never ends, so the request is aborted once its headers arrive.
+  const headers = await new Promise((resolve, reject) => {
+    const clientRequest = http.request(
+      { host: '127.0.0.1', port, path: '/api/events/stream', method: 'GET' },
+      response => {
+        resolve({
+          status: response.statusCode,
+          contentType: response.headers['content-type'],
+          connection: response.headers['connection'],
+          cacheControl: response.headers['cache-control'],
+          contentEncoding: response.headers['content-encoding'],
+        })
+        clientRequest.destroy()
+      },
+    )
+    clientRequest.on('error', error => {
+      if (error.code != 'ECONNRESET') reject(error)
+    })
+    clientRequest.end()
+  })
+  server.closeAllConnections?.()
+  await new Promise(resolve => server.close(resolve))
+  writeSync(3, JSON.stringify(headers))
+  process.exit(0)
+}
+
 const results = []
 for (const event of request.events) results.push(await post(event))
 await new Promise(resolve => server.close(resolve))

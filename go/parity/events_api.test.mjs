@@ -78,6 +78,16 @@ test('a rejected event answers with the api error body', () => {
   assertParity('rejection body', runGo(request), oracle)
 })
 
+test('the event stream headers match the oracle', () => {
+  const request = { stream: true, events: [] }
+  const oracle = runOracle(request)
+  assert.equal(oracle.status, 200)
+  assert.equal(oracle.contentType, 'text/event-stream')
+  assert.equal(oracle.cacheControl, 'no-cache')
+  assert.equal(oracle.contentEncoding, 'none')
+  assertParity('stream headers', runGo(request), oracle)
+})
+
 /** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('events parity comparator has teeth', () => {
   const request = { events: [{ type: 'somethingElse' }] }

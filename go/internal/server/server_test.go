@@ -671,3 +671,21 @@ func TestIsValidServerEventRequiresATypeAndUserActionTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestEventStreamHeadersDisableCachingAndEncoding(t *testing.T) {
+	want := [][2]string{
+		{"Content-Type", "text/event-stream"},
+		{"Connection", "keep-alive"},
+		{"Cache-Control", "no-cache"},
+		{"Content-Encoding", "none"},
+	}
+	headers := EventStreamHeaders()
+	if len(headers) != len(want) {
+		t.Fatalf("headers = %v", headers)
+	}
+	for index, header := range headers {
+		if header != want[index] {
+			t.Errorf("header %d = %v, want %v", index, header, want[index])
+		}
+	}
+}

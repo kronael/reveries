@@ -33,3 +33,15 @@ func hasLength(value any) bool {
 	length, ok := common.JSLength(value)
 	return ok && length > 0
 }
+
+// EventStreamHeaders are the response headers of the server sent event
+// stream. The stream must not be cached or re-encoded, and the connection is
+// kept open for the lifetime of the client.
+func EventStreamHeaders() [][2]string {
+	return [][2]string{
+		{"Content-Type", "text/event-stream"},
+		{"Connection", "keep-alive"},
+		{"Cache-Control", "no-cache"},
+		{"Content-Encoding", "none"},
+	}
+}
