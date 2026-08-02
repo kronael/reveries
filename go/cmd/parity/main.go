@@ -77,6 +77,7 @@ func run() error {
 		"cli.resolve":              handleCLIResolve,
 		"cli.resolve-config":       handleCLIConfig,
 		"cli.map":                  handleCLIMap,
+		"cli.transform":            handleCLITransform,
 		"cli.validate":             handleCLIValidate,
 		"common.filesystem":        handleFilesystem,
 		"common.format":            handleFormat,

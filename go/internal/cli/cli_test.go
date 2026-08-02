@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 func TestEnvNameUpperCasesAndSeparates(t *testing.T) {
@@ -675,9 +677,10 @@ func TestDatabaseCommandDeclaresBothSubcommands(t *testing.T) {
 	}
 }
 
-func TestDatabaseArgMappingsCoverTheRequiredPaths(t *testing.T) {
+func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 	paths := map[string]bool{}
-	for _, mapping := range DatabaseArgMappings() {
+	databaseMappings, _ := CommandArgMappings("database")
+	for _, mapping := range databaseMappings {
 		paths[mapping.Path] = true
 	}
 	for _, required := range DatabaseRequiredPaths() {
@@ -771,7 +774,7 @@ func TestOptionAliasListsRoundTrip(t *testing.T) {
 }
 
 func TestMapArgsWritesSuppliedArgumentsOnly(t *testing.T) {
-	mappings := []ArgvMapping{
+	mappings := []CommandArgMapping{
 		{Arg: "storage", Path: "storage.dir"},
 		{Arg: "database", Path: "database.file"},
 	}
@@ -798,7 +801,7 @@ func TestMapArgsCreatesIntermediateObjects(t *testing.T) {
 	MapArgs(
 		map[string]any{"database": "/db"},
 		config,
-		[]ArgvMapping{{Arg: "database", Path: "a.b.c.file"}},
+		[]CommandArgMapping{{Arg: "database", Path: "a.b.c.file"}},
 	)
 
 	a := config["a"].(map[string]any)
@@ -810,8 +813,8 @@ func TestMapArgsCreatesIntermediateObjects(t *testing.T) {
 }
 
 func TestMapArgsAppendsWithAnAddMapping(t *testing.T) {
-	mappings := []ArgvMapping{
-		{Arg: "index", Path: "fileIndex.files", Type: "add"},
+	mappings := []CommandArgMapping{
+		{Arg: "index", Path: "fileIndex.files", Add: true},
 	}
 
 	config := map[string]any{"fileIndex": map[string]any{"files": []any{"a"}}}
@@ -842,7 +845,7 @@ func TestMapArgsWritesFalsyArguments(t *testing.T) {
 	MapArgs(
 		map[string]any{"flag": false, "empty": ""},
 		config,
-		[]ArgvMapping{
+		[]CommandArgMapping{
 			{Arg: "flag", Path: "server.openBrowser"},
 			{Arg: "empty", Path: "server.basePath"},
 		},
@@ -1067,7 +1070,9 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 }
 
 func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
-	want := []string{"database", "export", "fetch", "plugin", "storage", "server"}
+	want := []string{
+		"database", "export", "extractor", "fetch", "plugin", "storage", "server",
+	}
 	mapped := MappedCommands()
 	if len(mapped) != len(want) {
 		t.Errorf("mapped commands = %v, want %v", mapped, want)
@@ -1116,17 +1121,8 @@ func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 
 func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
 	mappings, _ := CommandArgMappings("storage")
-	argv := make([]ArgvMapping, len(mappings))
-	for index, mapping := range mappings {
-		kind := ""
-		if mapping.Add {
-			kind = "add"
-		}
-		argv[index] = ArgvMapping{Arg: mapping.Arg, Path: mapping.Path, Type: kind}
-	}
-
 	config := map[string]any{}
-	MapArgs(map[string]any{"storage": "/store", "dryRun": true}, config, argv)
+	MapArgs(map[string]any{"storage": "/store", "dryRun": true}, config, mappings)
 
 	if config["storage"].(map[string]any)["dir"] != "/store" {
 		t.Errorf("storage = %v", config["storage"])
@@ -1244,5 +1240,95 @@ func TestSetStorageDefaultsOnlyFillsAnEmptyList(t *testing.T) {
 	SetStorageDefaults(empty)
 	if !reflect.DeepEqual(empty["fileIndex"].(map[string]any)["files"], []any{}) {
 		t.Errorf("empty list was replaced: %v", empty["fileIndex"])
+	}
+}
+
+func TestMapArgsExpandsUserAndRuleArguments(t *testing.T) {
+	mappings, _ := CommandArgMappings("server")
+	config := map[string]any{}
+	MapArgs(map[string]any{
+		"user":            []any{"alice:secret", "nocolon", "bob:with:colons"},
+		"ipWhitelistRule": []any{"allow:10.0.0.0/8", "norule"},
+	}, config, mappings)
+
+	auth := config["server"].(map[string]any)["auth"].(map[string]any)
+	users := auth["users"].([]any)
+	// The argument without a separator is dropped.
+	if len(users) != 2 {
+		t.Fatalf("users = %v", users)
+	}
+	first := users[0].(common.JSObject)
+	if first.Properties[0].Name != "username" || first.Properties[0].Value != "alice" {
+		t.Errorf("first user = %v", first.Properties)
+	}
+	// Only the first separator splits, so a password may contain colons.
+	second := users[1].(common.JSObject)
+	if second.Properties[1].Value != "with:colons" {
+		t.Errorf("second password = %v", second.Properties[1].Value)
+	}
+	rules := auth["rules"].([]any)
+	if len(rules) != 1 {
+		t.Fatalf("rules = %v", rules)
+	}
+	rule := rules[0].(common.JSObject)
+	if rule.Properties[0].Name != "type" || rule.Properties[1].Value != "10.0.0.0/8" {
+		t.Errorf("rule = %v", rule.Properties)
+	}
+}
+
+func TestMapArgsClampsAndSplitsExtractorArguments(t *testing.T) {
+	mappings, _ := CommandArgMappings("extractor")
+
+	clamped := map[string]any{}
+	MapArgs(map[string]any{
+		"apiServerTimeout": float64(1000), "apiServerConcurrent": float64(0),
+	}, clamped, mappings)
+	apiServer := clamped["extractor"].(map[string]any)["apiServer"].(map[string]any)
+	if apiServer["timeout"] != float64(300) {
+		t.Errorf("timeout = %v, want 300", apiServer["timeout"])
+	}
+	if apiServer["concurrent"] != float64(1) {
+		t.Errorf("concurrent = %v, want 1", apiServer["concurrent"])
+	}
+
+	split := map[string]any{}
+	MapArgs(map[string]any{"useNative": []any{"a,b", "c"}}, split, mappings)
+	native := split["extractor"].(map[string]any)["useNative"].([]any)
+	if !reflect.DeepEqual(native, []any{"a", "b", "c"}) {
+		t.Errorf("useNative = %v", native)
+	}
+
+	// An empty list leaves the configured value alone.
+	configured := map[string]any{
+		"extractor": map[string]any{"useNative": []any{"configured"}},
+	}
+	MapArgs(map[string]any{"useNative": []any{}}, configured, mappings)
+	kept := configured["extractor"].(map[string]any)["useNative"].([]any)
+	if !reflect.DeepEqual(kept, []any{"configured"}) {
+		t.Errorf("useNative = %v, want the configured value", kept)
+	}
+}
+
+func TestMapArgsNegatesTheEditFlagByTruthiness(t *testing.T) {
+	mappings, _ := CommandArgMappings("export")
+	tests := []struct {
+		value any
+		want  bool
+	}{
+		{value: true, want: false},
+		{value: false, want: true},
+		{value: "", want: true},
+		{value: "yes", want: false},
+		{value: float64(0), want: true},
+		{value: nil, want: true},
+	}
+
+	for _, test := range tests {
+		config := map[string]any{}
+		MapArgs(map[string]any{"edit": test.value}, config, mappings)
+		got := config["export"].(map[string]any)["disableEdit"]
+		if got != test.want {
+			t.Errorf("edit %v disabled = %v, want %v", test.value, got, test.want)
+		}
 	}
 }

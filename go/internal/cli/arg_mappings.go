@@ -74,6 +74,36 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "force", Path: "createPlugin.force"},
 		{Arg: "environment", Path: "createPlugin.environments"},
 	},
+	"extractor": {
+		{Arg: "index", Path: "fileIndex.files"},
+		{Arg: "checksumFrom", Path: "fileIndex.minChecksumDate"},
+		{Arg: "journal", Path: "fileIndex.journal"},
+		{Arg: "storage", Path: "storage.dir"},
+		{Arg: "exclude", Path: "extractor.excludes"},
+		{Arg: "excludeFromFile", Path: "extractor.excludeFromFile"},
+		{Arg: "apiServer", Path: "extractor.apiServer.url"},
+		{
+			Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout",
+			Transform: ArgTransformClamp, Minimum: 1, Maximum: 300,
+		},
+		{
+			Arg: "apiServerConcurrent", Path: "extractor.apiServer.concurrent",
+			Transform: ArgTransformClamp, Minimum: 1, Maximum: 20,
+		},
+		{Arg: "concurrent", Path: "extractor.stream.concurrent"},
+		{Arg: "skip", Path: "extractor.stream.skip"},
+		{Arg: "limit", Path: "extractor.stream.limit"},
+		{Arg: "printEntry", Path: "extractor.stream.printEntry"},
+		{
+			Arg: "useNative", Path: "extractor.useNative",
+			Transform: ArgTransformSplitList,
+		},
+		{Arg: "geoServer", Path: "extractor.geoReverse.url"},
+		{
+			Arg: "geoAddressLanguage", Path: "extractor.geoReverse.addressLanguage",
+			Transform: ArgTransformSplitList,
+		},
+	},
 	"storage": {
 		{Arg: "index", Path: "fileIndex.files"},
 		{Arg: "storage", Path: "storage.dir"},

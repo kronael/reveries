@@ -9,12 +9,6 @@ type Command struct {
 	Subcommands []Command
 }
 
-// ArgMapping binds a command line argument to a configuration path.
-type ArgMapping struct {
-	Arg  string
-	Path string
-}
-
 // DatabaseLogModule is the @home-gallery/logger module name the database
 // command logs under.
 const DatabaseLogModule = "cli.database"
@@ -33,18 +27,6 @@ func CommandByName(name string) (Command, bool) {
 func DatabaseCommand() Command {
 	command, _ := CommandByName("database")
 	return command
-}
-
-// DatabaseArgMappings bind the create arguments to configuration paths.
-func DatabaseArgMappings() []ArgMapping {
-	return []ArgMapping{
-		{"index", "fileIndex.files"},
-		{"journal", "fileIndex.journal"},
-		{"storage", "storage.dir"},
-		{"database", "database.file"},
-		{"exclude", "database.excludes"},
-		{"excludeFromFile", "database.excludeFromFile"},
-	}
 }
 
 // DatabaseRequiredPaths must be set before a database can be built.

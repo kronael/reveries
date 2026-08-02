@@ -17,12 +17,12 @@ oracle:
 	@test "$$($(NODE) --version)" = "v22.23.2"
 	cd .. && $(PNPM) --filter @home-gallery/common \
 		--filter @home-gallery/events --filter @home-gallery/logger \
-		--filter @home-gallery/cli \
-		--filter @home-gallery/database --filter @home-gallery/extractor \
-		--filter @home-gallery/plugin --filter @home-gallery/query \
-		--filter @home-gallery/server \
+		--filter @home-gallery/plugin \
 		--filter @home-gallery/stream build:js
-	cd .. && $(PNPM) --filter @home-gallery/storage build
+	cd .. && $(PNPM) --filter @home-gallery/cli \
+		--filter @home-gallery/database --filter @home-gallery/extractor \
+		--filter @home-gallery/query --filter @home-gallery/server \
+		--filter @home-gallery/storage build
 
 test:
 	$(GO) test -race -count=1 ./internal/cli ./internal/common ./internal/logging \
@@ -47,6 +47,8 @@ parity: build oracle
 		parity/cli_env.test.mjs \
 		parity/cli_find.test.mjs \
 		parity/cli_map.test.mjs \
+		parity/cli_transform.test.mjs \
+		parity/cli_transform.test.mjs \
 		parity/cli_options.test.mjs \
 		parity/cli_read.test.mjs \
 		parity/cli_resolve.test.mjs \

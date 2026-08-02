@@ -90,9 +90,12 @@ type cliMapRequest struct {
 	Paths []string       `json:"paths"`
 	Args  map[string]any `json:"args"`
 	Argv  []struct {
-		Arg  string `json:"arg"`
-		Path string `json:"path"`
-		Type string `json:"type"`
+		Arg       string  `json:"arg"`
+		Path      string  `json:"path"`
+		Type      string  `json:"type"`
+		Transform string  `json:"transform"`
+		Minimum   float64 `json:"minimum"`
+		Maximum   float64 `json:"maximum"`
 	} `json:"argv"`
 }
 
@@ -104,12 +107,15 @@ func handleCLIMap(decoder *json.Decoder) (any, error) {
 
 	switch request.Operation {
 	case "mapArgs":
-		mappings := make([]cli.ArgvMapping, len(request.Argv))
+		mappings := make([]cli.CommandArgMapping, len(request.Argv))
 		for index, mapping := range request.Argv {
-			mappings[index] = cli.ArgvMapping{
-				Arg:  mapping.Arg,
-				Path: mapping.Path,
-				Type: mapping.Type,
+			mappings[index] = cli.CommandArgMapping{
+				Arg:       mapping.Arg,
+				Path:      mapping.Path,
+				Add:       mapping.Type == "add",
+				Transform: cli.ArgTransform(mapping.Transform),
+				Minimum:   mapping.Minimum,
+				Maximum:   mapping.Maximum,
 			}
 		}
 		return map[string]any{
@@ -206,7 +212,8 @@ func handleCLICommand(decoder *json.Decoder) (any, error) {
 	}
 
 	mappings := []map[string]string{}
-	for _, mapping := range cli.DatabaseArgMappings() {
+	databaseMappings, _ := cli.CommandArgMappings("database")
+	for _, mapping := range databaseMappings {
 		mappings = append(mappings, map[string]string{
 			"arg": mapping.Arg, "path": mapping.Path,
 		})
@@ -448,4 +455,38 @@ func runCLI(request cliRequest) (any, error) {
 	default:
 		return nil, fmt.Errorf("unknown cli operation %q", request.Operation)
 	}
+}
+
+type cliTransformRequest struct {
+	Cases []struct {
+		Command string         `json:"command"`
+		Args    map[string]any `json:"args"`
+		Config  map[string]any `json:"config"`
+	} `json:"cases"`
+}
+
+func handleCLITransform(decoder *json.Decoder) (any, error) {
+	var request cliTransformRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli transform request: %w", err)
+	}
+
+	results := []map[string]any{}
+	for _, entry := range request.Cases {
+		mappings, known := cli.CommandArgMappings(entry.Command)
+		if !known {
+			results = append(results, map[string]any{
+				"error": "unknown command " + entry.Command,
+			})
+			continue
+		}
+		config := entry.Config
+		if config == nil {
+			config = map[string]any{}
+		}
+		results = append(results, map[string]any{
+			"config": cli.MapArgs(entry.Args, config, mappings),
+		})
+	}
+	return map[string]any{"results": results}, nil
 }
