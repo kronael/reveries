@@ -68,6 +68,7 @@ func run() error {
 		"common.lru":               handleLRU,
 		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,
+		"database":                 handleDatabase,
 		"events":                   handleEvents,
 		"extractor":                handleExtractor,
 		"logging.structured":       handleStructuredLogging,
