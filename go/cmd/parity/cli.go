@@ -79,6 +79,48 @@ func handleCLIValidate(decoder *json.Decoder) (any, error) {
 	return map[string]any{"error": errorMessage, "warnings": messages}, nil
 }
 
+type cliMapRequest struct {
+	Operation string         `json:"operation"`
+	Config    map[string]any `json:"config"`
+	Mappings  []struct {
+		Path      string `json:"path"`
+		KeyName   string `json:"keyName"`
+		ValueName string `json:"valueName"`
+	} `json:"mappings"`
+	Paths []string `json:"paths"`
+}
+
+func handleCLIMap(decoder *json.Decoder) (any, error) {
+	var request cliMapRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli map request: %w", err)
+	}
+
+	switch request.Operation {
+	case "missingPaths":
+		return map[string]any{
+			"missing": cli.MissingPaths(request.Config, request.Paths),
+		}, nil
+	case "validatePaths":
+		errorMessage := any(nil)
+		if err := cli.ValidatePaths(request.Config, request.Paths); err != nil {
+			errorMessage = err.Error()
+		}
+		return map[string]any{"error": errorMessage}, nil
+	default:
+		mappings := make([]cli.Mapping, len(request.Mappings))
+		for index, mapping := range request.Mappings {
+			mappings[index] = cli.Mapping{
+				Path:   mapping.Path,
+				Mapper: cli.KeyValueToProps(mapping.KeyName, mapping.ValueName),
+			}
+		}
+		return map[string]any{
+			"config": cli.MapConfig(request.Config, mappings),
+		}, nil
+	}
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {

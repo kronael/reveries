@@ -368,3 +368,102 @@ func TestValidateConfigWarnsOnAnEmptySourceList(t *testing.T) {
 		t.Errorf("messages = %v", log.messages)
 	}
 }
+
+func TestMissingPathsTreatsNullAsPresent(t *testing.T) {
+	tests := []struct {
+		config map[string]any
+		paths  []string
+		want   []string
+	}{
+		{config: map[string]any{}, paths: []string{"a"}, want: []string{"a"}},
+		{config: map[string]any{"a": float64(1)}, paths: []string{"a"}, want: []string{}},
+		{
+			config: map[string]any{"a": map[string]any{"b": float64(1)}},
+			paths:  []string{"a.b"},
+			want:   []string{},
+		},
+		{
+			config: map[string]any{"a": map[string]any{}},
+			paths:  []string{"a.b"},
+			want:   []string{"a.b"},
+		},
+		{
+			config: map[string]any{"a": map[string]any{"b": float64(1)}},
+			paths:  []string{"a.b", "a.c", "d"},
+			want:   []string{"a.c", "d"},
+		},
+		// A property set to null is present, unlike an absent one.
+		{config: map[string]any{"a": nil}, paths: []string{"a"}, want: []string{}},
+		{config: map[string]any{"a": float64(0)}, paths: []string{"a"}, want: []string{}},
+		{config: map[string]any{"a": ""}, paths: []string{"a"}, want: []string{}},
+		{config: map[string]any{"a": false}, paths: []string{"a"}, want: []string{}},
+	}
+
+	for _, test := range tests {
+		got := MissingPaths(test.config, test.paths)
+		if !reflect.DeepEqual(got, test.want) {
+			t.Errorf("MissingPaths(%v, %v) = %v, want %v",
+				test.config, test.paths, got, test.want)
+		}
+	}
+}
+
+func TestValidatePathsNamesEveryMissingPath(t *testing.T) {
+	config := map[string]any{"a": map[string]any{"b": float64(1)}}
+
+	if err := ValidatePaths(config, []string{"a.b"}); err != nil {
+		t.Errorf("unexpected error %v", err)
+	}
+
+	err := ValidatePaths(config, []string{"a.c", "d"})
+	if err == nil || err.Error() != "Missing config paths a.c, d" {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestMapConfigExpandsTheShorthandForms(t *testing.T) {
+	config := map[string]any{
+		"server": map[string]any{
+			"auth": map[string]any{
+				"users": []any{
+					map[string]any{"alice": "secret"},
+					map[string]any{"username": "bob", "password": "b"},
+				},
+				"rules": []any{map[string]any{"allow": "127/8"}},
+			},
+		},
+	}
+
+	MapConfig(config, []Mapping{
+		{Path: "server.auth.users", Mapper: KeyValueToProps("username", "password")},
+		{Path: "server.auth.rules", Mapper: KeyValueToProps("type", "value")},
+	})
+
+	auth := config["server"].(map[string]any)["auth"].(map[string]any)
+	users := auth["users"].([]any)
+	first := users[0].(map[string]any)
+	if first["username"] != "alice" || first["password"] != "secret" {
+		t.Errorf("first user = %v", first)
+	}
+	// An already expanded entry has two properties and is left alone.
+	second := users[1].(map[string]any)
+	if second["username"] != "bob" || second["password"] != "b" {
+		t.Errorf("second user = %v", second)
+	}
+	rule := auth["rules"].([]any)[0].(map[string]any)
+	if rule["type"] != "allow" || rule["value"] != "127/8" {
+		t.Errorf("rule = %v", rule)
+	}
+}
+
+func TestMapConfigIgnoresAbsentPaths(t *testing.T) {
+	config := map[string]any{"server": map[string]any{}}
+	MapConfig(config, []Mapping{
+		{Path: "server.auth.users", Mapper: KeyValueToProps("username", "password")},
+	})
+
+	server := config["server"].(map[string]any)
+	if len(server) != 0 {
+		t.Errorf("server gained keys: %v", server)
+	}
+}
