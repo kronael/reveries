@@ -549,3 +549,45 @@ func TestResolveSourceFileFollowsParentSegments(t *testing.T) {
 		t.Errorf("file = %q, want the escaping path preserved", resolved.File)
 	}
 }
+
+func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
+	tests := []struct {
+		code    int
+		message string
+		want    string
+	}{
+		{
+			code: 404, message: "File not found",
+			want: `{"error":{"code":404,"message":"File not found"}}`,
+		},
+		{
+			code: 405, message: "Method is not allowed",
+			want: `{"error":{"code":405,"message":"Method is not allowed"}}`,
+		},
+		{
+			code: 404, message: "",
+			want: `{"error":{"code":404,"message":""}}`,
+		},
+		{
+			// JSON.stringify leaves angle brackets and ampersands alone.
+			code: 400, message: "a < b & c > d",
+			want: `{"error":{"code":400,"message":"a < b & c > d"}}`,
+		},
+		{
+			code: 400, message: `quote " and \ backslash`,
+			want: `{"error":{"code":400,"message":"quote \" and \\ backslash"}}`,
+		},
+	}
+
+	for _, test := range tests {
+		body, err := ErrorBody(test.code, test.message)
+		if err != nil {
+			t.Errorf("ErrorBody(%d, %q) returned %v", test.code, test.message, err)
+			continue
+		}
+		if body != test.want {
+			t.Errorf("ErrorBody(%d, %q) = %s, want %s",
+				test.code, test.message, body, test.want)
+		}
+	}
+}
