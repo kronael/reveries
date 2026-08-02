@@ -10,6 +10,11 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
+type toFixedRequest struct {
+	Value  float64 `json:"value"`
+	Digits int     `json:"digits"`
+}
+
 type semVerRequest struct {
 	Operation string  `json:"operation"`
 	Version   string  `json:"version"`
@@ -69,6 +74,7 @@ func run() error {
 		"common.lru":               handleLRU,
 		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,
+		"common.tofixed":           handleToFixed,
 		"database":                 handleDatabase,
 		"events":                   handleEvents,
 		"extractor":                handleExtractor,
@@ -122,6 +128,19 @@ func handleSemVer(decoder *json.Decoder) (any, error) {
 	default:
 		return nil, fmt.Errorf("unknown semver operation %q", request.Operation)
 	}
+}
+
+func handleToFixed(decoder *json.Decoder) (any, error) {
+	var requests []toFixedRequest
+	if err := decoder.Decode(&requests); err != nil {
+		return nil, fmt.Errorf("decode toFixed request: %w", err)
+	}
+
+	results := make([]string, len(requests))
+	for index, request := range requests {
+		results[index] = common.ToFixed(request.Value, request.Digits)
+	}
+	return results, nil
 }
 
 func handleGalleryFileType(decoder *json.Decoder) (any, error) {

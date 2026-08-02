@@ -256,6 +256,29 @@ test('GalleryFileType construction and compatibility differential', () => {
   }
 })
 
+test('toFixed matches the oracle', () => {
+  const values = [
+    0, -0, 1, -1, 0.5, -0.5, 0.75, 0.85, 1.005, 2.675, 48.1234567891,
+    -11.5, 1e-7, -4e-8, -1e-9, 123456.789, -123456.789, 1 / 3, -1 / 3,
+    0.1 + 0.2, 9007199254740993, 1e20, -1e20, 0.0000001, 12.34999999999,
+  ]
+  const digits = [0, 1, 2, 7]
+  const requests = []
+  for (const value of values) {
+    for (const digit of digits) requests.push({ value, digits: digit })
+  }
+
+  const expected = requests.map(({ value, digits }) => value.toFixed(digits))
+  const result = spawnSync(parityBinary, ['common.tofixed'], {
+    input: JSON.stringify(requests),
+    maxBuffer: 16 * 1024 * 1024,
+  })
+  if (result.status !== 0) {
+    throw new Error(`parity binary failed: ${result.stderr.toString()}`)
+  }
+  assertParity('toFixed', JSON.parse(result.stdout.toString()), expected)
+})
+
 /** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('parity comparator has teeth', () => {
   const expected = oracleSemVer({ operation: 'inspect', version: '1.2' })

@@ -196,3 +196,49 @@ func ShiftLeft(value, count float64) float64 {
 func BitwiseAnd(left, right float64) float64 {
 	return float64(ToInt32(left) & ToInt32(right))
 }
+
+// ToFixed mirrors Number.prototype.toFixed for the digit counts the gallery
+// uses. JavaScript rounds the exact binary value half away from zero, which
+// strconv does not do, so the value is rounded as a rational.
+func ToFixed(value float64, digits int) string {
+	switch {
+	case math.IsNaN(value):
+		return "NaN"
+	case math.IsInf(value, 1):
+		return "Infinity"
+	case math.IsInf(value, -1):
+		return "-Infinity"
+	}
+	if math.Abs(value) >= 1e21 {
+		return jsNumberToString(value)
+	}
+
+	rational := new(big.Rat).SetFloat64(value)
+	scale := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(digits)), nil)
+	scaled := new(big.Rat).Mul(rational, new(big.Rat).SetInt(scale))
+
+	numerator := new(big.Int).Set(scaled.Num())
+	denominator := scaled.Denom()
+	negative := numerator.Sign() < 0
+	numerator.Abs(numerator)
+
+	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
+	// Ties round away from zero rather than to even.
+	if new(big.Int).Lsh(remainder, 1).Cmp(denominator) >= 0 {
+		quotient.Add(quotient, big.NewInt(1))
+	}
+
+	text := quotient.String()
+	if digits > 0 {
+		for len(text) <= digits {
+			text = "0" + text
+		}
+		text = text[:len(text)-digits] + "." + text[len(text)-digits:]
+	}
+	// A negative value keeps its sign even when it rounds to zero, but
+	// negative zero itself does not.
+	if negative || value < 0 {
+		text = "-" + text
+	}
+	return text
+}
