@@ -15,6 +15,31 @@ type apiErrorRequest struct {
 	Requests []apiErrorRequest `json:"requests"`
 }
 
+type serverEventsRequest struct {
+	Events []map[string]any `json:"events"`
+}
+
+func handleServerEvents(decoder *json.Decoder) (any, error) {
+	var request serverEventsRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode server events request: %w", err)
+	}
+
+	results := []map[string]any{}
+	for _, event := range request.Events {
+		if server.IsValidServerEvent(event) {
+			results = append(results, map[string]any{"status": 201, "body": ""})
+			continue
+		}
+		body, err := server.ErrorBody(400, "Invalid event data")
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, map[string]any{"status": 400, "body": body})
+	}
+	return map[string]any{"results": results}, nil
+}
+
 func handleAPIError(decoder *json.Decoder) (any, error) {
 	var request apiErrorRequest
 	if err := decoder.Decode(&request); err != nil {

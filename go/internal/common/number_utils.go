@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 )
 
 var decimalNumberPattern = regexp.MustCompile(
@@ -241,4 +242,42 @@ func ToFixed(value float64, digits int) string {
 		text = "-" + text
 	}
 	return text
+}
+
+// JSTruthy mirrors the ToBoolean abstract operation for decoded JSON values.
+func JSTruthy(value any) bool {
+	switch typed := value.(type) {
+	case nil, Undefined:
+		return false
+	case bool:
+		return typed
+	case float64:
+		return typed != 0 && !math.IsNaN(typed)
+	case string:
+		return typed != ""
+	default:
+		return true
+	}
+}
+
+// JSLength reports the length property JavaScript exposes on strings and
+// arrays. Every other value has none.
+func JSLength(value any) (int, bool) {
+	switch typed := value.(type) {
+	case string:
+		return len(utf16.Encode([]rune(typed))), true
+	case []any:
+		return len(typed), true
+	default:
+		return 0, false
+	}
+}
+
+// JSProperty reads a property, reporting an absent one as undefined.
+func JSProperty(object map[string]any, name string) any {
+	value, exists := object[name]
+	if !exists {
+		return Undefined{}
+	}
+	return value
 }

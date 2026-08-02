@@ -5,7 +5,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"unicode/utf16"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
@@ -50,20 +49,13 @@ func isObjectLike(value any) bool {
 	}
 }
 
-// truthy mirrors JavaScript's ToBoolean for decoded JSON values.
+// truthy mirrors JavaScript's ToBoolean for decoded JSON values. Undefined is
+// this package's marker, which common does not know about.
 func truthy(value any) bool {
-	switch typed := value.(type) {
-	case nil, Undefined:
+	if isUndefined(value) {
 		return false
-	case bool:
-		return typed
-	case float64:
-		return typed != 0 && !math.IsNaN(typed)
-	case string:
-		return typed != ""
-	default:
-		return true
 	}
+	return common.JSTruthy(value)
 }
 
 // castString mirrors Yup's string coercion. Arrays and values whose toString
@@ -190,15 +182,6 @@ func replaceNested(value any) any {
 	return replaceForPrint(value)
 }
 
-// jsLength reports the length property JavaScript exposes on strings and
-// arrays. Every other value has none.
 func jsLength(value any) (int, bool) {
-	switch typed := value.(type) {
-	case string:
-		return len(utf16.Encode([]rune(typed))), true
-	case []any:
-		return len(typed), true
-	default:
-		return 0, false
-	}
+	return common.JSLength(value)
 }

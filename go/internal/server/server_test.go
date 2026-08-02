@@ -607,3 +607,67 @@ func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 		}
 	}
 }
+
+func TestIsValidServerEventRequiresATypeAndUserActionTargets(t *testing.T) {
+	tests := []struct {
+		label string
+		event map[string]any
+		want  bool
+	}{
+		{
+			label: "a complete user action",
+			event: map[string]any{
+				"type":      "userAction",
+				"targetIds": []any{"a"},
+				"actions":   []any{map[string]any{"action": "addTag"}},
+			},
+			want: true,
+		},
+		{
+			label: "a user action without targets",
+			event: map[string]any{"type": "userAction", "targetIds": []any{}, "actions": []any{"a"}},
+		},
+		{
+			label: "a user action without actions",
+			event: map[string]any{"type": "userAction", "targetIds": []any{"a"}, "actions": []any{}},
+		},
+		{
+			label: "a user action missing both lists",
+			event: map[string]any{"type": "userAction"},
+		},
+		{
+			label: "any other type needs nothing else",
+			event: map[string]any{"type": "somethingElse"},
+			want:  true,
+		},
+		{label: "an empty type", event: map[string]any{"type": ""}},
+		{label: "no type", event: map[string]any{}},
+		{label: "a null type", event: map[string]any{"type": nil}},
+		{label: "a zero type", event: map[string]any{"type": float64(0)}},
+		{
+			label: "a non string type is still accepted",
+			event: map[string]any{"type": float64(1)},
+			want:  true,
+		},
+		{
+			// The emptiness test reads a length property.
+			label: "string lists pass the length test",
+			event: map[string]any{"type": "userAction", "targetIds": "ab", "actions": "cd"},
+			want:  true,
+		},
+		{
+			label: "an empty string list fails",
+			event: map[string]any{"type": "userAction", "targetIds": "", "actions": "cd"},
+		},
+		{
+			label: "a value without a length fails",
+			event: map[string]any{"type": "userAction", "targetIds": float64(5), "actions": float64(5)},
+		},
+	}
+
+	for _, test := range tests {
+		if got := IsValidServerEvent(test.event); got != test.want {
+			t.Errorf("%s: IsValidServerEvent = %v, want %v", test.label, got, test.want)
+		}
+	}
+}

@@ -41,6 +41,7 @@ parity: build oracle
 		parity/cli_env.test.mjs \
 		parity/database.test.mjs \
 		parity/events.test.mjs \
+		parity/events_api.test.mjs \
 		parity/extractor.test.mjs \
 		parity/exif.test.mjs \
 		parity/ffprobe.test.mjs \
