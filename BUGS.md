@@ -458,3 +458,22 @@ the defaults it exists to fill in. The Go port reports it.
 - **Source:** packages/cli/src/plugin.js:19
 - **Status:** open
 - **Fix:**
+
+## RV30 — The raw preview exif failure path throws (2026-08-02, open)
+
+`rawPreviewExif`'s task catches a failed exif read, logs a warning and then
+calls `cb()`, which is not defined in that scope. The catch handler therefore
+raises a ReferenceError instead of continuing, so an entry whose raw preview
+cannot be read fails the stage rather than being skipped with a warning.
+Confirmed by driving the real stage with a failing reader: the oracle returns a
+ReferenceError, writes nothing and still releases the local copy.
+
+The Go port reports the read failure instead. `parity/raw_preview_exif.test.mjs`
+pins the oracle's behaviour so the divergence is revisited if it is fixed.
+
+- **Severity:** medium
+- **Scope:** raw preview metadata extraction
+- **Affected:** any raw image whose extracted preview cannot be read by exiftool
+- **Source:** packages/extractor/src/extract/meta/raw-preview-exif.js:26
+- **Status:** open
+- **Fix:**
