@@ -51,6 +51,34 @@ func handleCLIConfig(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type cliValidateRequest struct {
+	Config map[string]any `json:"config"`
+}
+
+type validateLog struct {
+	messages []string
+}
+
+func (log *validateLog) Warn(message string) {
+	log.messages = append(log.messages, message)
+}
+
+func handleCLIValidate(decoder *json.Decoder) (any, error) {
+	var request cliValidateRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli validate request: %w", err)
+	}
+
+	log := &validateLog{}
+	messages := []string{}
+	errorMessage := any(nil)
+	if err := cli.ValidateConfig(request.Config, cli.OSPaths(), log); err != nil {
+		errorMessage = err.Error()
+	}
+	messages = append(messages, log.messages...)
+	return map[string]any{"error": errorMessage, "warnings": messages}, nil
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {

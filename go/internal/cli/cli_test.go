@@ -251,3 +251,120 @@ func TestResolveConfigToleratesMissingSections(t *testing.T) {
 		t.Errorf("config gained keys: %v", config)
 	}
 }
+
+// stubPaths answers from a fixed table instead of the filesystem.
+type stubPaths struct {
+	dirs  map[string]bool
+	files map[string]bool
+}
+
+func (paths stubPaths) Stat(path string) (bool, bool, bool) {
+	if paths.dirs[path] {
+		return true, true, false
+	}
+	if paths.files[path] {
+		return true, false, true
+	}
+	return false, false, false
+}
+
+type warnLog struct {
+	messages []string
+}
+
+func (log *warnLog) Warn(message string) {
+	log.messages = append(log.messages, message)
+}
+
+func TestValidateConfigChecksEverySource(t *testing.T) {
+	paths := stubPaths{
+		dirs:  map[string]bool{"/photos": true, "/other": true},
+		files: map[string]bool{"/photos.idx": true, "/other.idx": true},
+	}
+	source := func(dir, index string, offline bool) map[string]any {
+		return map[string]any{"dir": dir, "index": index, "offline": offline}
+	}
+
+	tests := []struct {
+		label   string
+		sources []any
+		want    string
+	}{
+		{
+			label:   "a valid online source",
+			sources: []any{source("/photos", "/photos.idx", false)},
+		},
+		{
+			label:   "a missing directory",
+			sources: []any{source("/missing", "/photos.idx", false)},
+			want: "Source directory '/missing' does not exists and is required " +
+				"for an online source.",
+		},
+		{
+			label:   "a directory that is a file",
+			sources: []any{source("/photos.idx", "/photos.idx", false)},
+			want:    "Source directory '/photos.idx' is not a directory",
+		},
+		{
+			label:   "a valid offline source",
+			sources: []any{source("/photos", "/photos.idx", true)},
+		},
+		{
+			label:   "an offline source without an index",
+			sources: []any{source("/photos", "/missing.idx", true)},
+			want: "Index file /missing.idx of offline source directory '/photos' " +
+				"does not exists. Offline sources require an index file and you " +
+				"should process a source first before it can be marked offline",
+		},
+		{
+			label:   "an offline index that is a directory",
+			sources: []any{source("/photos", "/photos", true)},
+			want:    "Index file /photos of offline source directory '/photos' is not a file",
+		},
+		{
+			label: "duplicate index files",
+			sources: []any{
+				source("/photos", "/photos.idx", false),
+				source("/other", "/photos.idx", false),
+			},
+			want: "Source index files are not unique",
+		},
+		{
+			label: "distinct index files",
+			sources: []any{
+				source("/photos", "/photos.idx", false),
+				source("/other", "/other.idx", false),
+			},
+		},
+	}
+
+	for _, test := range tests {
+		config := map[string]any{"sources": test.sources}
+		err := ValidateConfig(config, paths, nil)
+		if test.want == "" {
+			if err != nil {
+				t.Errorf("%s: unexpected error %v", test.label, err)
+			}
+			continue
+		}
+		if err == nil {
+			t.Errorf("%s: no error, want %q", test.label, test.want)
+			continue
+		}
+		if err.Error() != test.want {
+			t.Errorf("%s: error = %q, want %q", test.label, err.Error(), test.want)
+		}
+	}
+}
+
+func TestValidateConfigWarnsOnAnEmptySourceList(t *testing.T) {
+	log := &warnLog{}
+	for _, config := range []map[string]any{{}, {"sources": []any{}}} {
+		if err := ValidateConfig(config, stubPaths{}, log); err != nil {
+			t.Errorf("unexpected error %v", err)
+		}
+	}
+	if len(log.messages) != 2 || log.messages[0] != "Sources list is empty" {
+		t.Errorf("messages = %v", log.messages)
+	}
+}

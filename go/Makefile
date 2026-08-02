@@ -41,6 +41,7 @@ parity: build oracle
 		parity/cli_config.test.mjs \
 		parity/cli_env.test.mjs \
 		parity/cli_resolve.test.mjs \
+		parity/cli_validate.test.mjs \
 		parity/database.test.mjs \
 		parity/events.test.mjs \
 		parity/events_api.test.mjs \

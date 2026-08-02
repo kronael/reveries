@@ -69,6 +69,7 @@ func run() error {
 		"cli.env":                  handleCLI,
 		"cli.resolve":              handleCLIResolve,
 		"cli.resolve-config":       handleCLIConfig,
+		"cli.validate":             handleCLIValidate,
 		"common.filesystem":        handleFilesystem,
 		"common.format":            handleFormat,
 		"common.gallery-file-type": handleGalleryFileType,
