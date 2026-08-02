@@ -1,0 +1,118 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"sync"
+
+	"github.com/reveries-gallery/reveries/go/internal/extractor"
+)
+
+type geoRequest struct {
+	Entries         []geoEntryRequest         `json:"entries"`
+	Responses       []extractorScriptResponse `json:"responses"`
+	AddressLanguage []string                  `json:"addressLanguage"`
+}
+
+type geoEntryRequest struct {
+	SHA1Sum     string   `json:"sha1sum"`
+	IndexName   string   `json:"indexName"`
+	Filename    string   `json:"filename"`
+	Files       []string `json:"files"`
+	GPSPosition string   `json:"gpsPosition"`
+}
+
+func (request geoEntryRequest) entry() *extractor.Entry {
+	return &extractor.Entry{
+		SHA1Sum:   request.SHA1Sum,
+		IndexName: request.IndexName,
+		Filename:  request.Filename,
+	}
+}
+
+// parseErrorPattern strips the runtime specific text of a JSON parse failure,
+// which the oracle takes from its own SyntaxError. See BUGS.md RV15.
+var parseErrorPattern = regexp.MustCompile(
+	`(Could not parse request body of .*): (SyntaxError|Error): .*$`,
+)
+
+func handleGeo(decoder *json.Decoder) (any, error) {
+	var request geoRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode geo request: %w", err)
+	}
+
+	storage := &scriptStorage{
+		files:   map[string]map[string]bool{},
+		preview: map[string]string{},
+	}
+	for _, entry := range request.Entries {
+		files := map[string]bool{}
+		for _, file := range entry.Files {
+			files[file] = true
+		}
+		storage.files[entry.entry().String()] = files
+	}
+
+	var mutex sync.Mutex
+	served := 0
+	requests := []map[string]any{}
+	server := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, reader *http.Request) {
+			io.Copy(io.Discard, reader.Body)
+
+			mutex.Lock()
+			defer mutex.Unlock()
+			requests = append(requests, map[string]any{
+				"url":            reader.URL.RequestURI(),
+				"acceptLanguage": reader.Header.Get("Accept-Language"),
+				"userAgent":      reader.Header.Get("User-Agent"),
+			})
+
+			response := extractorScriptResponse{Status: 200, Body: "{}"}
+			if served < len(request.Responses) {
+				response = request.Responses[served]
+			}
+			served++
+			writer.WriteHeader(response.Status)
+			fmt.Fprint(writer, response.Body)
+		},
+	))
+	defer server.Close()
+
+	log := &extractorLog{}
+	reverse := extractor.NewGeoReverse(storage, extractor.GeoReverseOptions{
+		URL:              server.URL,
+		AddressLanguages: request.AddressLanguage,
+	}, nil, log)
+
+	for _, entry := range request.Entries {
+		reverse.Process(entry.entry(), entry.GPSPosition)
+	}
+
+	writes := storage.writes
+	if writes == nil {
+		writes = []map[string]any{}
+	}
+	// The listen port is dynamic, so it is normalised out of every message.
+	messages := []map[string]string{}
+	for _, message := range log.messages {
+		messages = append(messages, map[string]string{
+			"level": message["level"],
+			"msg": parseErrorPattern.ReplaceAllString(
+				strings.ReplaceAll(message["msg"], server.URL, "http://geo.test"),
+				"$1: <parse error>",
+			),
+		})
+	}
+	return map[string]any{
+		"requests": requests,
+		"writes":   writes,
+		"logs":     messages,
+	}, nil
+}

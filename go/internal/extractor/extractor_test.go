@@ -420,3 +420,83 @@ func TestAPIServerPreviewSizeFilterKeepsSmallPreviews(t *testing.T) {
 		}
 	}
 }
+
+func TestAcceptLanguageBuildsQualityValues(t *testing.T) {
+	tests := []struct {
+		languages []string
+		want      string
+	}{
+		{languages: []string{"en"}, want: "en,*;q=0.5"},
+		{languages: []string{"en", "de"}, want: "en,de;q=0.8,*;q=0.5"},
+		{languages: []string{"de", "en", "fr"}, want: "de,en;q=0.8,fr;q=0.7,*;q=0.5"},
+		{languages: nil, want: "*;q=0.5"},
+	}
+
+	for _, test := range tests {
+		if got := AcceptLanguage(test.languages); got != test.want {
+			t.Errorf("AcceptLanguage(%v) = %q, want %q", test.languages, got, test.want)
+		}
+	}
+}
+
+func TestParseGeoPositionFormatsAndValidates(t *testing.T) {
+	tests := []struct {
+		position  string
+		latitude  string
+		longitude string
+		valid     bool
+	}{
+		{position: "48.1234567 11.5", latitude: "48.1234567", longitude: "11.5000000", valid: true},
+		{position: "-33.8688 151.2093", latitude: "-33.8688000", longitude: "151.2093000", valid: true},
+		{position: "4.8e1 1.15e1", latitude: "48.0000000", longitude: "11.5000000", valid: true},
+		// The origin and anything within a thousandth of it is discarded.
+		{position: "0 0", latitude: "0.0000000", longitude: "0.0000000"},
+		{position: "0.0001 0.0002", latitude: "0.0001000", longitude: "0.0002000"},
+		{position: "48.1, 11.5"},
+		{position: "48.1"},
+		{position: ""},
+		{position: "abc def"},
+	}
+
+	for _, test := range tests {
+		parsed, valid := ParseGeoPosition(test.position)
+		if valid != test.valid {
+			t.Errorf("ParseGeoPosition(%q) valid = %v, want %v",
+				test.position, valid, test.valid)
+		}
+		if test.latitude != "" && parsed.Latitude != test.latitude {
+			t.Errorf("ParseGeoPosition(%q) lat = %q, want %q",
+				test.position, parsed.Latitude, test.latitude)
+		}
+		if test.longitude != "" && parsed.Longitude != test.longitude {
+			t.Errorf("ParseGeoPosition(%q) lon = %q, want %q",
+				test.position, parsed.Longitude, test.longitude)
+		}
+	}
+}
+
+func TestGeoURLCarriesTheFixedCoordinates(t *testing.T) {
+	position := GeoPosition{Latitude: "48.1000000", Longitude: "11.5000000"}
+	want := "http://geo.test/reverse?format=jsonv2&lat=48.1000000" +
+		"&lon=11.5000000&polygon_geojson=1"
+	if got := GeoURL("http://geo.test", position); got != want {
+		t.Errorf("GeoURL = %q, want %q", got, want)
+	}
+	if got := position.String(); got != "48.1000000/11.5000000" {
+		t.Errorf("String = %q", got)
+	}
+}
+
+// The accepted range is wider than the media api client's.
+func TestIsGeoResponseSuccessfulAcceptsInformational(t *testing.T) {
+	for _, status := range []int{100, 200, 204, 299} {
+		if !IsGeoResponseSuccessful(status) {
+			t.Errorf("%d rejected", status)
+		}
+	}
+	for _, status := range []int{99, 300, 404, 429, 500} {
+		if IsGeoResponseSuccessful(status) {
+			t.Errorf("%d accepted", status)
+		}
+	}
+}

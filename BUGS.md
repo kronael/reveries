@@ -221,3 +221,21 @@ paths outside the source directory, which is a route contract change.
 - **Status:** resolved-not-yet-removed
 - **Fix:** oracle and Go both refuse a resolved path outside the source
   directory with the existing not found message
+
+## RV15 — Geo parse failure message quotes the runtime SyntaxError (2026-08-02, open)
+
+The geo reverse extractor logs a JSON parse failure as
+`... by URL <url>: ${err}`, where the error is the runtime's own
+`SyntaxError`. V8 renders it as `SyntaxError: Unexpected token 'o', "not json"
+is not valid JSON`, which no Go implementation reproduces without porting V8's
+JSON error text. The port emits its own parse error and the differential
+fixture compares the message only up to that suffix, which is recorded here so
+the ignore is visible rather than silent. Every other part of the message,
+including the entry, the position, and the url, is compared exactly.
+
+- **Severity:** low
+- **Scope:** go/internal/extractor geo reverse logging
+- **Affected:** one log message on an unparsable geo response
+- **Source:** packages/extractor/src/extract/meta/geo-reverse.js:98
+- **Status:** open
+- **Fix:**
