@@ -139,6 +139,62 @@ func handleCLIDefaults(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+func wireCommand(command cli.Command) map[string]any {
+	options := []map[string]any{}
+	for _, option := range command.Options {
+		entry := map[string]any{"name": option.Name, "describe": option.Describe}
+		if len(option.Aliases) == 1 {
+			entry["alias"] = option.Aliases[0]
+		} else if len(option.Aliases) > 1 {
+			entry["alias"] = option.Aliases
+		}
+		if option.Boolean {
+			entry["boolean"] = true
+		}
+		if option.String {
+			entry["string"] = true
+		}
+		if option.Array {
+			entry["array"] = true
+		}
+		if option.Default != nil {
+			entry["default"] = option.Default
+		}
+		options = append(options, entry)
+	}
+
+	subcommands := []map[string]any{}
+	for _, sub := range command.Subcommands {
+		subcommands = append(subcommands, wireCommand(sub))
+	}
+	return map[string]any{
+		"names":       command.Names,
+		"describe":    command.Describe,
+		"options":     options,
+		"subcommands": subcommands,
+	}
+}
+
+func handleCLICommand(decoder *json.Decoder) (any, error) {
+	var ignored map[string]any
+	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {
+		return nil, fmt.Errorf("decode cli command request: %w", err)
+	}
+
+	mappings := []map[string]string{}
+	for _, mapping := range cli.DatabaseArgMappings() {
+		mappings = append(mappings, map[string]string{
+			"arg": mapping.Arg, "path": mapping.Path,
+		})
+	}
+	return map[string]any{
+		"command":        wireCommand(cli.DatabaseCommand()),
+		"argMappings":    mappings,
+		"requiredPaths":  cli.DatabaseRequiredPaths(),
+		"supportedTypes": cli.DatabaseSupportedTypes,
+	}, nil
+}
+
 func handleCLIOptions(decoder *json.Decoder) (any, error) {
 	var ignored map[string]any
 	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {
@@ -151,8 +207,10 @@ func handleCLIOptions(decoder *json.Decoder) (any, error) {
 			"name":     option.Name,
 			"describe": option.Describe,
 		}
-		if option.Alias != "" {
-			entry["alias"] = option.Alias
+		if len(option.Aliases) == 1 {
+			entry["alias"] = option.Aliases[0]
+		} else if len(option.Aliases) > 1 {
+			entry["alias"] = option.Aliases
 		}
 		if option.Type != "" {
 			entry["type"] = option.Type

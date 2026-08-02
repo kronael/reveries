@@ -589,7 +589,7 @@ func TestGlobalOptionsDeclareEveryFlag(t *testing.T) {
 	if !byName["full-version"].Boolean {
 		t.Error("full-version is not a boolean flag")
 	}
-	if byName["log-level"].Alias != "l" || byName["log-level"].Type != "string" {
+	if byName["log-level"].Aliases[0] != "l" || byName["log-level"].Type != "string" {
 		t.Errorf("log-level = %+v", byName["log-level"])
 	}
 	if byName["log-file-level"].Default != "debug" {
@@ -627,5 +627,66 @@ func TestCLICommandsAreRegisteredInOrder(t *testing.T) {
 	// The interactive command also answers as the default command.
 	if !reflect.DeepEqual(CLICommands[8], []string{"interactive", "$0"}) {
 		t.Errorf("interactive command = %v", CLICommands[8])
+	}
+}
+
+func TestDatabaseCommandDeclaresBothSubcommands(t *testing.T) {
+	command := DatabaseCommand()
+
+	if !reflect.DeepEqual(command.Names, []string{"database"}) {
+		t.Errorf("names = %v", command.Names)
+	}
+	if len(command.Subcommands) != 2 {
+		t.Fatalf("subcommands = %d, want two", len(command.Subcommands))
+	}
+
+	// The create subcommand also answers as the default.
+	create := command.Subcommands[0]
+	if !reflect.DeepEqual(create.Names, []string{"create", "$0"}) {
+		t.Errorf("create names = %v", create.Names)
+	}
+
+	byName := map[string]Option{}
+	for _, option := range create.Options {
+		byName[option.Name] = option
+	}
+	if !byName["index"].Array || byName["index"].Aliases[0] != "i" {
+		t.Errorf("index option = %+v", byName["index"])
+	}
+	if !byName["journal"].String {
+		t.Errorf("journal option = %+v", byName["journal"])
+	}
+
+	remove := command.Subcommands[1]
+	if !reflect.DeepEqual(remove.Names, []string{"remove"}) {
+		t.Errorf("remove names = %v", remove.Names)
+	}
+	for _, option := range remove.Options {
+		if option.Name != "keep" {
+			continue
+		}
+		// A flag may declare several aliases at once.
+		if !reflect.DeepEqual(option.Aliases, []string{"k", "inverse"}) {
+			t.Errorf("keep aliases = %v", option.Aliases)
+		}
+	}
+}
+
+func TestDatabaseArgMappingsCoverTheRequiredPaths(t *testing.T) {
+	paths := map[string]bool{}
+	for _, mapping := range DatabaseArgMappings() {
+		paths[mapping.Path] = true
+	}
+	for _, required := range DatabaseRequiredPaths() {
+		if !paths[required] {
+			t.Errorf("required path %s has no argument mapping", required)
+		}
+	}
+
+	if !reflect.DeepEqual(DatabaseSupportedTypes, []string{"image", "rawImage", "video"}) {
+		t.Errorf("supported types = %v", DatabaseSupportedTypes)
+	}
+	if DatabaseFailureExitCode != 1 || DatabaseUnchangedCode != "ENOCHANGE" {
+		t.Error("failure contract changed")
 	}
 }

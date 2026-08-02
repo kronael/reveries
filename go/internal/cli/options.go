@@ -5,10 +5,14 @@ package cli
 // The fields mirror the yargs option table the cli declares; the help text
 // rendering itself belongs to yargs and is not part of this contract.
 type Option struct {
-	Name     string
-	Alias    string
+	Name string
+	// Aliases holds every short or long alternative name. A single alias is
+	// declared as a bare string in the source table, several as a list.
+	Aliases  []string
 	Type     string
 	Boolean  bool
+	String   bool
+	Array    bool
 	Choices  []string
 	Default  any
 	Describe string
@@ -36,20 +40,20 @@ func LoggerOptions() []Option {
 	return []Option{
 		{
 			Name:     "log-level",
-			Alias:    "l",
+			Aliases:  []string{"l"},
 			Type:     "string",
 			Choices:  logLevels,
 			Describe: "Console log level",
 		},
 		{
 			Name:     "log-json-format",
-			Alias:    "J",
+			Aliases:  []string{"J"},
 			Boolean:  true,
 			Describe: "Log output format in json",
 		},
 		{
 			Name:     "log-file",
-			Alias:    "L",
+			Aliases:  []string{"L"},
 			Describe: "Log file",
 		},
 		{
