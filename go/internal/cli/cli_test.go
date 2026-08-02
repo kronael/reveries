@@ -467,3 +467,110 @@ func TestMapConfigIgnoresAbsentPaths(t *testing.T) {
 		t.Errorf("server gained keys: %v", server)
 	}
 }
+
+func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
+	config := ExpandConfigDefaults(map[string]any{}, map[string]string{})
+
+	if config["baseDir"] != "~" {
+		t.Errorf("baseDir = %v", config["baseDir"])
+	}
+	if config["configDir"] != "{baseDir}/.config/home-gallery" {
+		t.Errorf("configDir = %v", config["configDir"])
+	}
+	if sources, ok := config["sources"].([]any); !ok || len(sources) != 0 {
+		t.Errorf("sources = %v, want an empty list", config["sources"])
+	}
+
+	extractor := config["extractor"].(map[string]any)
+	image := extractor["image"].(map[string]any)
+	if image["previewQuality"] != float64(80) {
+		t.Errorf("preview quality = %v", image["previewQuality"])
+	}
+	apiServer := extractor["apiServer"].(map[string]any)
+	if apiServer["url"] != "http://127.0.0.1:3001" {
+		t.Errorf("api server url = %v", apiServer["url"])
+	}
+
+	server := config["server"].(map[string]any)
+	if server["port"] != float64(3000) || server["basePath"] != "/" {
+		t.Errorf("server = %v", server)
+	}
+
+	plugins := config["pluginManager"].(map[string]any)
+	if !reflect.DeepEqual(plugins["dirs"], []any{"plugins"}) {
+		t.Errorf("plugin dirs = %v", plugins["dirs"])
+	}
+
+	logger := config["logger"].([]any)
+	if len(logger) != 2 {
+		t.Errorf("logger = %v", logger)
+	}
+}
+
+func TestExpandConfigDefaultsKeepsConfiguredValues(t *testing.T) {
+	config := ExpandConfigDefaults(map[string]any{
+		"baseDir":  "/custom",
+		"storage":  map[string]any{"dir": "/custom/storage"},
+		"server":   map[string]any{"port": float64(8080)},
+		"logger":   []any{map[string]any{"type": "console"}},
+		"sources":  []any{"/photos"},
+		"database": map[string]any{"file": "/custom.db"},
+	}, map[string]string{})
+
+	if config["baseDir"] != "/custom" {
+		t.Errorf("baseDir = %v", config["baseDir"])
+	}
+	if config["storage"].(map[string]any)["dir"] != "/custom/storage" {
+		t.Errorf("storage = %v", config["storage"])
+	}
+	server := config["server"].(map[string]any)
+	if server["port"] != float64(8080) || server["host"] != "0.0.0.0" {
+		t.Errorf("server = %v", server)
+	}
+	if len(config["logger"].([]any)) != 1 {
+		t.Errorf("logger = %v", config["logger"])
+	}
+
+	// A source written as a bare string names its directory.
+	source := config["sources"].([]any)[0].(map[string]any)
+	if source["dir"] != "/photos" {
+		t.Errorf("source dir = %v", source["dir"])
+	}
+	if source["offline"] != false || source["excludeIfPresent"] != ".galleryignore" {
+		t.Errorf("source defaults = %v", source)
+	}
+	if source["index"] != "{configDir}/{configPrefix}{basename(dir)}.idx" {
+		t.Errorf("source index = %v", source["index"])
+	}
+}
+
+func TestExpandConfigDefaultsReadsTheEnvironment(t *testing.T) {
+	config := ExpandConfigDefaults(map[string]any{}, map[string]string{
+		"GALLERY_BASE_DIR":      "/srv/gallery",
+		"GALLERY_CONFIG_PREFIX": "work-",
+	})
+
+	if config["baseDir"] != "/srv/gallery" {
+		t.Errorf("baseDir = %v", config["baseDir"])
+	}
+	if config["configPrefix"] != "work-" {
+		t.Errorf("configPrefix = %v", config["configPrefix"])
+	}
+}
+
+func TestExpandConfigDefaultsWrapsLoneListValues(t *testing.T) {
+	config := ExpandConfigDefaults(map[string]any{
+		"pluginManager": map[string]any{"dirs": "plugins", "disabled": []any{"x"}},
+	}, map[string]string{})
+
+	plugins := config["pluginManager"].(map[string]any)
+	if !reflect.DeepEqual(plugins["dirs"], []any{"plugins"}) {
+		t.Errorf("dirs = %v", plugins["dirs"])
+	}
+	if !reflect.DeepEqual(plugins["disabled"], []any{"x"}) {
+		t.Errorf("disabled = %v", plugins["disabled"])
+	}
+	if !reflect.DeepEqual(plugins["plugins"], []any{}) {
+		t.Errorf("plugins = %v", plugins["plugins"])
+	}
+}

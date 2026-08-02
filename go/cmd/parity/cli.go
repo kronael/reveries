@@ -121,6 +121,24 @@ func handleCLIMap(decoder *json.Decoder) (any, error) {
 	}
 }
 
+type cliDefaultsRequest struct {
+	Config map[string]any    `json:"config"`
+	Env    map[string]string `json:"env"`
+}
+
+func handleCLIDefaults(decoder *json.Decoder) (any, error) {
+	var request cliDefaultsRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli defaults request: %w", err)
+	}
+	if request.Config == nil {
+		request.Config = map[string]any{}
+	}
+	return map[string]any{
+		"config": cli.ExpandConfigDefaults(request.Config, request.Env),
+	}, nil
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {
