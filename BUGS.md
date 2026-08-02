@@ -150,7 +150,7 @@ fixing them changes the loader contract and needs sign-off.
 - **Status:** open
 - **Fix:**
 
-## RV11 — make right fails since the API client reaches net/http (2026-08-02, open)
+## RV11 — ✅ FIXED 2026-08-02 make right fails since the API client reaches net/http (2026-08-02, open)
 
 `make right` runs govulncheck, which now reports 12 reachable Go standard
 library vulnerabilities. The pre-existing package set reports none; the
@@ -167,8 +167,9 @@ of `make right` fails.
 - **Scope:** go build gate
 - **Affected:** `make right`, release gating
 - **Source:** go/internal/extractor/api_client.go:215
-- **Status:** open
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** go.mod pins toolchain go1.25.12; the binding fix was
+  crypto/tls@go1.25.12, not go1.25.7 as first recorded
 
 ## RV12 — Share preview selection never picks the largest preview (2026-08-02, open)
 
@@ -201,7 +202,7 @@ is a visible change to shared link previews.
 - **Status:** open
 - **Fix:**
 
-## RV14 — Source file route joins request segments without containment (2026-08-02, open)
+## RV14 — ✅ FIXED 2026-08-02 Source file route joins request segments without containment (2026-08-02, open)
 
 The sources route splits the request path, decodes each segment, and passes
 them straight to `path.resolve(dir, ...parts)`. Nothing checks that the result
@@ -217,5 +218,6 @@ paths outside the source directory, which is a route contract change.
 - **Scope:** server sources route
 - **Affected:** original file downloads
 - **Source:** packages/server/src/api/sources.js:62
-- **Status:** open
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** oracle and Go both refuse a resolved path outside the source
+  directory with the existing not found message
