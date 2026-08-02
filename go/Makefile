@@ -71,6 +71,7 @@ parity: build oracle
 		parity/query_context.test.mjs \
 		parity/query_executor.test.mjs \
 		parity/query_parser.test.mjs \
+		parity/query_utils.test.mjs \
 		parity/query_cache.test.mjs \
 		parity/sanitize.test.mjs \
 		parity/server.test.mjs \

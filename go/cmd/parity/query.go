@@ -39,6 +39,63 @@ type queryErrorSnapshot struct {
 	Token         *query.Token `json:"token,omitempty"`
 }
 
+type queryUtilsRequest struct {
+	Values   []any    `json:"values"`
+	Dates    []string `json:"dates"`
+	DateKeys []string `json:"dateKeys"`
+	Texts    []string `json:"texts"`
+	Paths    []string `json:"paths"`
+}
+
+func handleQueryUtils(decoder *json.Decoder) (any, error) {
+	var request queryUtilsRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query utils request: %w", err)
+	}
+
+	lowered := []string{}
+	for _, value := range request.Values {
+		lowered = append(lowered, query.ToLower(value))
+	}
+
+	fields := []any{}
+	for _, date := range request.Dates {
+		for _, key := range request.DateKeys {
+			value, ok := query.DateField(date, key)
+			if !ok {
+				fields = append(fields, nil)
+				continue
+			}
+			fields = append(fields, wireNumber(value))
+		}
+	}
+
+	matches := []map[string]bool{}
+	for _, text := range request.Texts {
+		matches = append(matches, map[string]bool{
+			"number": query.IsNumberText(text),
+			"float":  query.IsFloatText(text),
+			"date":   query.IsDateText(text),
+		})
+	}
+
+	paths := []map[string]string{}
+	for _, path := range request.Paths {
+		paths = append(paths, map[string]string{
+			"basename": query.Basename(path),
+			"dirname":  query.Dirname(path),
+			"ext":      query.Extension(path),
+		})
+	}
+
+	return map[string]any{
+		"lowered": lowered,
+		"fields":  fields,
+		"matches": matches,
+		"paths":   paths,
+	}, nil
+}
+
 func handleQuery(decoder *json.Decoder) (any, error) {
 	var request queryRequest
 	if err := decoder.Decode(&request); err != nil {

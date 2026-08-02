@@ -142,3 +142,130 @@ func TestEmptyParseReturnsSharedMutableSingleton(t *testing.T) {
 		t.Fatal("shared singleton did not retain stringify mutation")
 	}
 }
+
+func TestToLowerRendersNonStrings(t *testing.T) {
+	tests := []struct {
+		value any
+		want  string
+	}{
+		{value: "Hello", want: "hello"},
+		{value: "ALREADY", want: "already"},
+		{value: float64(42), want: "42"},
+		{value: float64(-1), want: "-1"},
+		{value: 1.5, want: "1.5"},
+		{value: true, want: "true"},
+		{value: nil, want: "null"},
+		// Only the whole value is tested for being a string, so the elements
+		// of a list keep their case.
+		{value: []any{"a", "B"}, want: "a,B"},
+		{value: []any{}, want: ""},
+		{value: map[string]any{"a": float64(1)}, want: "[object Object]"},
+	}
+
+	for _, test := range tests {
+		if got := ToLower(test.value); got != test.want {
+			t.Errorf("ToLower(%v) = %q, want %q", test.value, got, test.want)
+		}
+	}
+}
+
+func TestDateFieldReadsIsoPositions(t *testing.T) {
+	date := "2026-01-02T03:04:05.000Z"
+	tests := []struct {
+		key  string
+		want float64
+		ok   bool
+	}{
+		{key: "year", want: 2026, ok: true},
+		{key: "month", want: 1, ok: true},
+		{key: "day", want: 2, ok: true},
+		{key: "hour", want: 3, ok: true},
+		{key: "minute", want: 4, ok: true},
+		{key: "second"},
+	}
+
+	for _, test := range tests {
+		got, ok := DateField(date, test.key)
+		if ok != test.ok {
+			t.Errorf("DateField(%q) ok = %v, want %v", test.key, ok, test.ok)
+			continue
+		}
+		if ok && got != test.want {
+			t.Errorf("DateField(%q) = %v, want %v", test.key, got, test.want)
+		}
+	}
+
+	// A date too short for the field yields an empty slice, which is zero.
+	if got, _ := DateField("2026", "month"); got != 0 {
+		t.Errorf("short date month = %v, want zero", got)
+	}
+}
+
+func TestQueryTextPatterns(t *testing.T) {
+	numbers := []string{"42", "0", "2026"}
+	for _, value := range numbers {
+		if !IsNumberText(value) {
+			t.Errorf("%q is not a number", value)
+		}
+	}
+	for _, value := range []string{"-1", "1.5", "abc", "", "1."} {
+		if IsNumberText(value) {
+			t.Errorf("%q read as a number", value)
+		}
+	}
+
+	for _, value := range []string{"42", "-1", "1.5", "-1.5"} {
+		if !IsFloatText(value) {
+			t.Errorf("%q is not a float", value)
+		}
+	}
+	for _, value := range []string{"1.", ".5", "abc", ""} {
+		if IsFloatText(value) {
+			t.Errorf("%q read as a float", value)
+		}
+	}
+
+	for _, value := range []string{"2026", "2026-01", "2026-01-02"} {
+		if !IsDateText(value) {
+			t.Errorf("%q is not a date", value)
+		}
+	}
+	for _, value := range []string{"2026-1-2", "20260102", "2026-01-02T03:04", ""} {
+		if IsDateText(value) {
+			t.Errorf("%q read as a date", value)
+		}
+	}
+}
+
+func TestPathHelpersSplitOnTheLastSeparator(t *testing.T) {
+	tests := []struct {
+		path     string
+		basename string
+		dirname  string
+		ext      string
+	}{
+		{
+			path: "photos/holiday/beach.jpg", basename: "beach.jpg",
+			dirname: "photos/holiday", ext: "jpg",
+		},
+		{path: "beach.jpg", basename: "beach.jpg", dirname: "", ext: "jpg"},
+		{path: "/beach.jpg", basename: "beach.jpg", dirname: "", ext: "jpg"},
+		{path: "photos/", basename: "", dirname: "photos", ext: "photos/"},
+		{path: "archive.tar.gz", basename: "archive.tar.gz", dirname: "", ext: "gz"},
+		// A name with no dot reports itself, unlike the extractor helper.
+		{path: "noextension", basename: "noextension", dirname: "", ext: "noextension"},
+		{path: ".hidden", basename: ".hidden", dirname: "", ext: "hidden"},
+	}
+
+	for _, test := range tests {
+		if got := Basename(test.path); got != test.basename {
+			t.Errorf("Basename(%q) = %q, want %q", test.path, got, test.basename)
+		}
+		if got := Dirname(test.path); got != test.dirname {
+			t.Errorf("Dirname(%q) = %q, want %q", test.path, got, test.dirname)
+		}
+		if got := Extension(test.path); got != test.ext {
+			t.Errorf("Extension(%q) = %q, want %q", test.path, got, test.ext)
+		}
+	}
+}
