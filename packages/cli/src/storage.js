@@ -2,6 +2,17 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const setStorageDefaults = (config) => {
+  if (!config.fileIndex?.files) {
+    const files = config.sources?.map(source => source.index) || [];
+    config.fileIndex = {
+      ...config.fileIndex,
+      files
+    }
+  }
+}
+
+
 export const storageArgvMapping = {
   index: 'fileIndex.files',
   storage: 'storage.dir',
@@ -55,15 +66,6 @@ const command = {
         const argvMapping = storageArgvMapping
 
 
-        const setDefaults = (config) => {
-          if (!config.fileIndex?.files) {
-            const files = config.sources?.map(source => source.index) || [];
-            config.fileIndex = {
-              ...config.fileIndex,
-              files
-            }
-          }
-        }
 
         const run = async () => {
           const { purgeOrphanFiles } = await import('@home-gallery/storage')
@@ -71,7 +73,7 @@ const command = {
           const options = await load(argv.config, false, argv.autoConfig)
 
           mapArgs(argv, options.config, argvMapping)
-          setDefaults(options.config)
+          setStorageDefaults(options.config)
           validatePaths(options.config, ['storage.dir', 'database.file'])
 
           return purgeOrphanFiles(options)

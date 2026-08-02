@@ -2,6 +2,28 @@ import Logger from '@home-gallery/logger'
 
 import { load, mapArgs, validatePaths } from './config/index.js'
 
+export const databaseDefaults = {
+  supportedTypes: ['image', 'rawImage', 'video'],
+  updated: new Date().toISOString()
+}
+
+export const setDatabaseDefaults = (config, basePluginFiles) => {
+  const withOfflineSources = !config.fileIndex?.journal
+  config.fileIndex = {
+    files: config.sources?.filter(s => withOfflineSources || !s.offline).map(s => s.index),
+    ...config.fileIndex
+  }
+  config.database = {
+    ...databaseDefaults,
+    ...config.database,
+  },
+  config.pluginManager = {
+    ...config.pluginManager,
+    plugins: [...basePluginFiles, ...(config.pluginManager?.plugins || [])]
+  }
+}
+
+
 export const databaseArgvMapping = {
   index: 'fileIndex.files',
   journal: 'fileIndex.journal',
@@ -65,26 +87,6 @@ const command = {
         const argvMapping = databaseArgvMapping
 
 
-        const databaseDefaults = {
-          supportedTypes: ['image', 'rawImage', 'video'],
-          updated: new Date().toISOString()
-        }
-
-        const setDefaults = (config, basePluginFiles) => {
-          const withOfflineSources = !config.fileIndex?.journal
-          config.fileIndex = {
-            files: config.sources?.filter(s => withOfflineSources || !s.offline).map(s => s.index),
-            ...config.fileIndex
-          }
-          config.database = {
-            ...databaseDefaults,
-            ...config.database,
-          },
-          config.pluginManager = {
-            ...config.pluginManager,
-            plugins: [...basePluginFiles, ...(config.pluginManager?.plugins || [])]
-          }
-        }
 
         const run = async() => {
           const { buildDatabase, getPluginFiles: getDatabasePluginFiles } = await import('@home-gallery/database')
@@ -93,7 +95,7 @@ const command = {
           const options = await load(argv.config, false, argv.autoConfig)
 
           mapArgs(argv, options.config, argvMapping)
-          setDefaults(options.config, basePluginFiles)
+          setDatabaseDefaults(options.config, basePluginFiles)
           validatePaths(options.config, ['fileIndex.files', 'storage.dir', 'database.file'])
 
           return buildDatabase(options)

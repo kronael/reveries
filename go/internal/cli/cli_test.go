@@ -1135,3 +1135,114 @@ func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
 		t.Errorf("dry run = %v", config["storage"])
 	}
 }
+
+func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
+	source := func(name string, offline bool) any {
+		return map[string]any{"index": "/cfg/" + name + ".idx", "offline": offline}
+	}
+
+	config := map[string]any{
+		"sources": []any{source("a", false), source("b", true)},
+	}
+	SetDatabaseDefaults(config, []any{"/base.js"}, "2026-01-02T03:04:05.000Z")
+
+	fileIndex := config["fileIndex"].(map[string]any)
+	// Without a journal an offline source is still read.
+	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx", "/cfg/b.idx"}) {
+		t.Errorf("files = %v", fileIndex["files"])
+	}
+
+	database := config["database"].(map[string]any)
+	if !reflect.DeepEqual(database["supportedTypes"], DatabaseSupportedTypesDefault) {
+		t.Errorf("supported types = %v", database["supportedTypes"])
+	}
+	if database["updated"] != "2026-01-02T03:04:05.000Z" {
+		t.Errorf("updated = %v", database["updated"])
+	}
+
+	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
+	if !reflect.DeepEqual(plugins, []any{"/base.js"}) {
+		t.Errorf("plugins = %v", plugins)
+	}
+}
+
+// A journal describes a change to sources that are online.
+func TestSetDatabaseDefaultsSkipsOfflineSourcesForAJournal(t *testing.T) {
+	config := map[string]any{
+		"sources": []any{
+			map[string]any{"index": "/cfg/a.idx", "offline": false},
+			map[string]any{"index": "/cfg/b.idx", "offline": true},
+		},
+		"fileIndex": map[string]any{"journal": "j1"},
+	}
+	SetDatabaseDefaults(config, nil, "now")
+
+	fileIndex := config["fileIndex"].(map[string]any)
+	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx"}) {
+		t.Errorf("files = %v", fileIndex["files"])
+	}
+	if fileIndex["journal"] != "j1" {
+		t.Errorf("journal = %v", fileIndex["journal"])
+	}
+}
+
+func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
+	config := map[string]any{
+		"sources":       []any{map[string]any{"index": "/cfg/a.idx"}},
+		"fileIndex":     map[string]any{"files": []any{"/custom.idx"}},
+		"database":      map[string]any{"file": "/custom.db"},
+		"pluginManager": map[string]any{"plugins": []any{"/custom.js"}, "dirs": []any{"plugins"}},
+	}
+	SetDatabaseDefaults(config, []any{"/base.js"}, "now")
+
+	if !reflect.DeepEqual(config["fileIndex"].(map[string]any)["files"], []any{"/custom.idx"}) {
+		t.Errorf("configured index list was replaced: %v", config["fileIndex"])
+	}
+	if config["database"].(map[string]any)["file"] != "/custom.db" {
+		t.Errorf("database = %v", config["database"])
+	}
+	// The base plugins come first, then the configured ones.
+	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
+	if !reflect.DeepEqual(plugins, []any{"/base.js", "/custom.js"}) {
+		t.Errorf("plugins = %v", plugins)
+	}
+	if config["pluginManager"].(map[string]any)["dirs"] == nil {
+		t.Error("the plugin dirs were dropped")
+	}
+}
+
+func TestSetStorageDefaultsOnlyFillsAnEmptyList(t *testing.T) {
+	config := map[string]any{
+		"sources": []any{
+			map[string]any{"index": "/cfg/a.idx"},
+			map[string]any{"index": "/cfg/b.idx"},
+		},
+	}
+	SetStorageDefaults(config)
+	files := config["fileIndex"].(map[string]any)["files"].([]any)
+	if !reflect.DeepEqual(files, []any{"/cfg/a.idx", "/cfg/b.idx"}) {
+		t.Errorf("files = %v", files)
+	}
+
+	configured := map[string]any{
+		"sources":   []any{map[string]any{"index": "/cfg/a.idx"}},
+		"fileIndex": map[string]any{"files": []any{"/custom.idx"}},
+	}
+	SetStorageDefaults(configured)
+	if !reflect.DeepEqual(
+		configured["fileIndex"].(map[string]any)["files"], []any{"/custom.idx"},
+	) {
+		t.Errorf("configured list was replaced: %v", configured["fileIndex"])
+	}
+
+	// An empty list is still a list, so it is kept and the sources are not
+	// read again.
+	empty := map[string]any{
+		"sources":   []any{map[string]any{"index": "/cfg/a.idx"}},
+		"fileIndex": map[string]any{"files": []any{}},
+	}
+	SetStorageDefaults(empty)
+	if !reflect.DeepEqual(empty["fileIndex"].(map[string]any)["files"], []any{}) {
+		t.Errorf("empty list was replaced: %v", empty["fileIndex"])
+	}
+}

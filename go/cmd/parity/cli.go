@@ -337,6 +337,33 @@ func handleCLIArgMappings(decoder *json.Decoder) (any, error) {
 	return map[string]any{"mappings": entries}, nil
 }
 
+type cliDefaultsCommandRequest struct {
+	Command         string         `json:"command"`
+	Config          map[string]any `json:"config"`
+	BasePluginFiles []any          `json:"basePluginFiles"`
+	Updated         string         `json:"updated"`
+}
+
+func handleCLICommandDefaults(decoder *json.Decoder) (any, error) {
+	var request cliDefaultsCommandRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli command defaults request: %w", err)
+	}
+	if request.Config == nil {
+		request.Config = map[string]any{}
+	}
+
+	switch request.Command {
+	case "database":
+		cli.SetDatabaseDefaults(request.Config, request.BasePluginFiles, request.Updated)
+	case "storage":
+		cli.SetStorageDefaults(request.Config)
+	default:
+		return nil, fmt.Errorf("unknown command defaults %q", request.Command)
+	}
+	return map[string]any{"config": request.Config}, nil
+}
+
 func handleCLIOptions(decoder *json.Decoder) (any, error) {
 	var ignored map[string]any
 	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {
