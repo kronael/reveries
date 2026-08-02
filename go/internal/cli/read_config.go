@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+
+	"gopkg.in/yaml.v3"
 )
 
 var (
@@ -37,10 +39,6 @@ func ConfigFormatOf(configFile string) ConfigFormat {
 }
 
 // ReadConfig reads and expands a configuration file.
-//
-// Only the json encoding is read here: parsing yaml would need a parser this
-// module does not have, and adding one is a project decision. A yaml file is
-// reported as unsupported rather than silently mis-parsed.
 func ReadConfig(configFile string, env map[string]string) (map[string]any, error) {
 	format := ConfigFormatOf(configFile)
 	if format == ConfigFormatUnknown {
@@ -56,32 +54,130 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 		//lint:ignore ST1005 This error is part of the configuration contract.
 		return nil, fmt.Errorf("Configuration file %s does not exist", configFile)
 	}
-	if format == ConfigFormatYAML {
-		return nil, ErrYAMLUnsupported
-	}
-
-	return ReadData(raw, filepath.Dir(configFile), env)
+	return ReadData(raw, format, filepath.Dir(configFile), env)
 }
 
-// ErrYAMLUnsupported reports that a yaml configuration cannot be read yet.
-var ErrYAMLUnsupported = fmt.Errorf("yaml configuration needs a parser this port does not have")
-
-// ReadData parses a json configuration and expands it: the defaults are filled
-// in first, then every value is resolved against the configuration directory.
+// ReadData parses a configuration and expands it: the defaults are filled in
+// first, then every value is resolved against the configuration directory.
 func ReadData(
 	raw []byte,
+	format ConfigFormat,
 	baseDir string,
 	env map[string]string,
 ) (map[string]any, error) {
-	var config map[string]any
-	if err := json.Unmarshal(raw, &config); err != nil {
+	config, err := ParseConfig(raw, format)
+	if err != nil {
 		return nil, err
-	}
-	if config == nil {
-		config = map[string]any{}
 	}
 
 	ExpandConfigDefaults(config, env)
 	ResolveConfig(config, baseDir, env)
 	return config, nil
+}
+
+// ParseConfig decodes a configuration in either encoding.
+//
+// Yaml numbers, keys, and nested values are normalised to the shapes a decoded
+// json document has, so both encodings expand and resolve identically.
+func ParseConfig(raw []byte, format ConfigFormat) (map[string]any, error) {
+	var decoded any
+	if format == ConfigFormatYAML {
+		var document yaml.Node
+		if err := yaml.Unmarshal(raw, &document); err != nil {
+			return nil, err
+		}
+		value, err := decodeYAMLNode(&document)
+		if err != nil {
+			return nil, err
+		}
+		decoded = value
+	} else if err := json.Unmarshal(raw, &decoded); err != nil {
+		return nil, err
+	}
+
+	config, ok := normaliseConfigValue(decoded).(map[string]any)
+	if !ok {
+		return map[string]any{}, nil
+	}
+	return config, nil
+}
+
+// normaliseConfigValue converts a decoded yaml value into the json shapes the
+// rest of the configuration code expects: string keys and float numbers.
+func normaliseConfigValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		result := make(map[string]any, len(typed))
+		for key, nested := range typed {
+			result[key] = normaliseConfigValue(nested)
+		}
+		return result
+	case map[any]any:
+		result := make(map[string]any, len(typed))
+		for key, nested := range typed {
+			result[fmt.Sprintf("%v", key)] = normaliseConfigValue(nested)
+		}
+		return result
+	case []any:
+		result := make([]any, len(typed))
+		for index, nested := range typed {
+			result[index] = normaliseConfigValue(nested)
+		}
+		return result
+	case int:
+		return float64(typed)
+	case int64:
+		return float64(typed)
+	case uint64:
+		return float64(typed)
+	default:
+		return typed
+	}
+}
+
+// decodeYAMLNode converts a parsed document without resolving merge keys.
+//
+// The oracle's yaml reader leaves a `<<` key in place with its aliased value,
+// where a merging reader would fold those entries into the parent map. The
+// node tree is walked here so both readers produce the same configuration.
+func decodeYAMLNode(node *yaml.Node) (any, error) {
+	switch node.Kind {
+	case yaml.DocumentNode:
+		if len(node.Content) == 0 {
+			return nil, nil
+		}
+		return decodeYAMLNode(node.Content[0])
+	case yaml.AliasNode:
+		return decodeYAMLNode(node.Alias)
+	case yaml.MappingNode:
+		result := map[string]any{}
+		for index := 0; index+1 < len(node.Content); index += 2 {
+			key, err := decodeYAMLNode(node.Content[index])
+			if err != nil {
+				return nil, err
+			}
+			value, err := decodeYAMLNode(node.Content[index+1])
+			if err != nil {
+				return nil, err
+			}
+			result[fmt.Sprintf("%v", key)] = value
+		}
+		return result, nil
+	case yaml.SequenceNode:
+		result := make([]any, len(node.Content))
+		for index, item := range node.Content {
+			value, err := decodeYAMLNode(item)
+			if err != nil {
+				return nil, err
+			}
+			result[index] = value
+		}
+		return result, nil
+	default:
+		var scalar any
+		if err := node.Decode(&scalar); err != nil {
+			return nil, err
+		}
+		return scalar, nil
+	}
 }

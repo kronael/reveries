@@ -16,7 +16,7 @@ let config = null
 try {
   config = request.configFile
     ? await readConfig(request.configFile, request.env)
-    : readData(request.raw, false, request.baseDir, request.env)
+    : readData(request.raw, !!request.yaml, request.baseDir, request.env)
 } catch (err) {
   error = err.message
 }

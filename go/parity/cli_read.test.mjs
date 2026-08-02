@@ -104,6 +104,39 @@ test('a read configuration is expanded and resolved', () => {
   assertParity('read file', runGo(request), oracle)
 })
 
+const yamlConfigs = [
+  { label: 'an empty document', raw: '{}\n' },
+  { label: 'a source list', raw: 'sources:\n  - dir: ~/Pictures\n' },
+  { label: 'sources as strings', raw: 'sources:\n  - /photos\n' },
+  { label: 'a base directory', raw: 'baseDir: /custom\n' },
+  { label: 'a server section', raw: 'server:\n  port: 8080\n' },
+  { label: 'nested sections', raw: 'extractor:\n  stream:\n    concurrent: 4\n' },
+  { label: 'a quoted value', raw: 'baseDir: "/quoted"\n' },
+  { label: 'a boolean value', raw: 'server:\n  openBrowser: false\n' },
+  { label: 'a list of scalars', raw: 'pluginManager:\n  dirs:\n    - a\n    - b\n' },
+  { label: 'shorthand auth users', raw: 'server:\n  auth:\n    users:\n      - alice: secret\n' },
+  { label: 'a comment', raw: '# a comment\nbaseDir: /custom\n' },
+  { label: 'an anchor and alias', raw: 'defaults: &d\n  dir: /photos\nsources:\n  - <<: *d\n' },
+  { label: 'a float', raw: 'extractor:\n  image:\n    previewQuality: 80.5\n' },
+  { label: 'a null value', raw: 'baseDir: null\n' },
+]
+
+test('reading a yaml configuration matches the oracle', () => {
+  for (const testCase of yamlConfigs) {
+    const request = { raw: testCase.raw, yaml: true, baseDir: root, env }
+    assertParity(`yaml ${testCase.label}`, runGo(request), runOracle(request))
+  }
+})
+
+test('a yaml configuration expands like a json one', () => {
+  const yamlRequest = { raw: 'sources:\n  - dir: ~/Pictures\n', yaml: true, baseDir: root, env }
+  const jsonRequest = { raw: '{"sources":[{"dir":"~/Pictures"}]}', baseDir: root, env }
+  const fromYaml = runOracle(yamlRequest)
+  const fromJson = runOracle(jsonRequest)
+  assert.deepEqual(fromYaml.config, fromJson.config)
+  assertParity('yaml expansion', runGo(yamlRequest), fromYaml)
+})
+
 /** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('cli read parity comparator has teeth', () => {
   const request = { raw: '{}', baseDir: root, env }

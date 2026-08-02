@@ -980,13 +980,12 @@ func TestReadConfigReportsBadFiles(t *testing.T) {
 		t.Errorf("error = %v, want %q", err, want)
 	}
 
-	// A yaml file needs a parser this port does not have.
 	yamlFile := filepath.Join(dir, "gallery.config.yml")
 	if err := os.WriteFile(yamlFile, []byte("sources: []\n"), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
-	if _, err := ReadConfig(yamlFile, env); err != ErrYAMLUnsupported {
-		t.Errorf("yaml error = %v, want the unsupported marker", err)
+	if _, err := ReadConfig(yamlFile, env); err != nil {
+		t.Errorf("reading yaml returned %v", err)
 	}
 }
 
@@ -994,6 +993,7 @@ func TestReadDataExpandsAndResolves(t *testing.T) {
 	env := map[string]string{"HOME": "/home/tester"}
 	config, err := ReadData(
 		[]byte(`{"sources":[{"dir":"~/Pictures"}],"storage":{"dir":"./storage"}}`),
+		ConfigFormatJSON,
 		"/base",
 		env,
 	)
@@ -1011,5 +1011,57 @@ func TestReadDataExpandsAndResolves(t *testing.T) {
 	// The defaults are filled in before the values are resolved.
 	if config["server"].(map[string]any)["port"] != float64(3000) {
 		t.Errorf("server port = %v", config["server"])
+	}
+}
+
+// The oracle's yaml reader leaves a merge key in place rather than folding the
+// aliased entries into the parent map.
+func TestParseConfigKeepsMergeKeys(t *testing.T) {
+	config, err := ParseConfig(
+		[]byte("defaults: &d\n  dir: /photos\nsources:\n  - <<: *d\n"),
+		ConfigFormatYAML,
+	)
+	if err != nil {
+		t.Fatalf("ParseConfig returned %v", err)
+	}
+
+	source := config["sources"].([]any)[0].(map[string]any)
+	merged, ok := source["<<"].(map[string]any)
+	if !ok {
+		t.Fatalf("source = %v, want the merge key kept", source)
+	}
+	if merged["dir"] != "/photos" {
+		t.Errorf("merged value = %v", merged)
+	}
+	if _, folded := source["dir"]; folded {
+		t.Error("the merge key was folded into the parent map")
+	}
+}
+
+func TestParseConfigNormalisesYamlNumbers(t *testing.T) {
+	config, err := ParseConfig([]byte("server:\n  port: 8080\n"), ConfigFormatYAML)
+	if err != nil {
+		t.Fatalf("ParseConfig returned %v", err)
+	}
+
+	// Numbers arrive as floats so both encodings expand identically.
+	port := config["server"].(map[string]any)["port"]
+	if _, ok := port.(float64); !ok {
+		t.Errorf("port = %T, want a float", port)
+	}
+}
+
+func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester"}
+	fromYaml, err := ReadData([]byte("sources:\n  - dir: ~/Pictures\n"), ConfigFormatYAML, "/base", env)
+	if err != nil {
+		t.Fatalf("yaml: %v", err)
+	}
+	fromJSON, err := ReadData([]byte(`{"sources":[{"dir":"~/Pictures"}]}`), ConfigFormatJSON, "/base", env)
+	if err != nil {
+		t.Fatalf("json: %v", err)
+	}
+	if !reflect.DeepEqual(fromYaml, fromJSON) {
+		t.Error("the two encodings expand differently")
 	}
 }

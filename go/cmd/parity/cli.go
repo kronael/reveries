@@ -271,6 +271,7 @@ type cliReadRequest struct {
 	BaseDir    string            `json:"baseDir"`
 	Env        map[string]string `json:"env"`
 	FormatOnly bool              `json:"formatOnly"`
+	Yaml       bool              `json:"yaml"`
 }
 
 func handleCLIRead(decoder *json.Decoder) (any, error) {
@@ -298,7 +299,11 @@ func handleCLIRead(decoder *json.Decoder) (any, error) {
 		return map[string]any{"error": nil, "config": config}, nil
 	}
 
-	config, err := cli.ReadData([]byte(request.Raw), request.BaseDir, request.Env)
+	format := cli.ConfigFormatJSON
+	if request.Yaml {
+		format = cli.ConfigFormatYAML
+	}
+	config, err := cli.ReadData([]byte(request.Raw), format, request.BaseDir, request.Env)
 	if err != nil {
 		return map[string]any{"error": err.Error(), "config": nil}, nil
 	}

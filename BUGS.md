@@ -257,7 +257,7 @@ consistent changes the order query plugins run in.
 - **Status:** open
 - **Fix:**
 
-## RV17 — Yaml configurations cannot be read by the Go port (2026-08-02, open)
+## RV17 — ✅ FIXED 2026-08-02 Yaml configurations cannot be read by the Go port (2026-08-02, open)
 
 The gallery reads its configuration from yaml or json, and yaml is the default
 a fresh install writes. The Go port has no dependencies and the standard
@@ -271,5 +271,7 @@ behaviour on anchors, merge keys, and multiple documents has to match the
 - **Scope:** go cli configuration
 - **Affected:** every command started from a yaml configuration
 - **Source:** go/internal/cli/read_config.go:45
-- **Status:** open
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** gopkg.in/yaml.v3 is the port's first dependency; the document is
+  decoded node by node so a merge key is kept rather than folded, matching the
+  reader the oracle uses
