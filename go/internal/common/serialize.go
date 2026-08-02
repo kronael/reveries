@@ -1,6 +1,8 @@
 package common
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"math"
 	"reflect"
@@ -21,6 +23,31 @@ type Property struct {
 
 type JSObject struct {
 	Properties []Property
+}
+
+// MarshalJSON writes the properties in the order they were added, so an object
+// that carries its own ordering keeps it through JSON as well.
+func (object JSObject) MarshalJSON() ([]byte, error) {
+	buffer := bytes.Buffer{}
+	buffer.WriteByte('{')
+	for index, property := range object.Properties {
+		if index > 0 {
+			buffer.WriteByte(',')
+		}
+		name, err := json.Marshal(property.Name)
+		if err != nil {
+			return nil, err
+		}
+		buffer.Write(name)
+		buffer.WriteByte(':')
+		value, err := json.Marshal(property.Value)
+		if err != nil {
+			return nil, err
+		}
+		buffer.Write(value)
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
 }
 
 type visit struct {
