@@ -574,3 +574,58 @@ func TestExpandConfigDefaultsWrapsLoneListValues(t *testing.T) {
 		t.Errorf("plugins = %v", plugins["plugins"])
 	}
 }
+
+func TestGlobalOptionsDeclareEveryFlag(t *testing.T) {
+	options := GlobalOptions()
+
+	byName := map[string]Option{}
+	for _, option := range options {
+		byName[option.Name] = option
+	}
+
+	if len(options) != 5 {
+		t.Errorf("options = %d, want five", len(options))
+	}
+	if !byName["full-version"].Boolean {
+		t.Error("full-version is not a boolean flag")
+	}
+	if byName["log-level"].Alias != "l" || byName["log-level"].Type != "string" {
+		t.Errorf("log-level = %+v", byName["log-level"])
+	}
+	if byName["log-file-level"].Default != "debug" {
+		t.Errorf("log-file-level default = %v", byName["log-file-level"].Default)
+	}
+
+	// A log file has no silent level, unlike the console.
+	if !reflect.DeepEqual(byName["log-level"].Choices, logLevels) {
+		t.Errorf("console levels = %v", byName["log-level"].Choices)
+	}
+	if !reflect.DeepEqual(byName["log-file-level"].Choices, fileLogLevels) {
+		t.Errorf("file levels = %v", byName["log-file-level"].Choices)
+	}
+	for _, level := range fileLogLevels {
+		if level == "silent" {
+			t.Error("a log file should not accept the silent level")
+		}
+	}
+}
+
+func TestCLICommandsAreRegisteredInOrder(t *testing.T) {
+	want := []string{
+		"index", "extract", "database", "server", "storage", "export",
+		"fetch", "cast", "interactive", "run", "plugin",
+	}
+	if len(CLICommands) != len(want) {
+		t.Fatalf("commands = %d, want %d", len(CLICommands), len(want))
+	}
+	for index, names := range CLICommands {
+		if names[0] != want[index] {
+			t.Errorf("command %d = %v, want %s", index, names, want[index])
+		}
+	}
+
+	// The interactive command also answers as the default command.
+	if !reflect.DeepEqual(CLICommands[8], []string{"interactive", "$0"}) {
+		t.Errorf("interactive command = %v", CLICommands[8])
+	}
+}

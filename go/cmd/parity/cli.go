@@ -139,6 +139,47 @@ func handleCLIDefaults(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+func handleCLIOptions(decoder *json.Decoder) (any, error) {
+	var ignored map[string]any
+	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {
+		return nil, fmt.Errorf("decode cli options request: %w", err)
+	}
+
+	options := []map[string]any{}
+	for _, option := range cli.GlobalOptions() {
+		entry := map[string]any{
+			"name":     option.Name,
+			"describe": option.Describe,
+		}
+		if option.Alias != "" {
+			entry["alias"] = option.Alias
+		}
+		if option.Type != "" {
+			entry["type"] = option.Type
+		}
+		if option.Boolean {
+			entry["boolean"] = true
+		}
+		if option.Choices != nil {
+			entry["choices"] = option.Choices
+		}
+		if option.Default != nil {
+			entry["default"] = option.Default
+		}
+		options = append(options, entry)
+	}
+
+	commands := [][]string{}
+	commands = append(commands, cli.CLICommands...)
+	return map[string]any{
+		"options":  options,
+		"commands": commands,
+		"usage":    cli.CLIUsage,
+		"epilog":   cli.CLIEpilog,
+		"env":      cli.CLIEnvPrefix,
+	}, nil
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {
