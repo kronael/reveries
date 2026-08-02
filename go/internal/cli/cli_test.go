@@ -191,3 +191,63 @@ func TestResolveAllPrefersTheEnvironment(t *testing.T) {
 		t.Errorf("cacheDir = %v, want the configured value untouched", object["cacheDir"])
 	}
 }
+
+func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester"}
+	config := map[string]any{
+		"baseDir":      "~",
+		"configDir":    "{baseDir}/.config/home-gallery",
+		"configPrefix": "",
+		"cacheDir":     "{baseDir}/.cache/home-gallery",
+		"sources": []any{
+			map[string]any{
+				"dir":   "~/Pictures",
+				"index": "{configDir}/{configPrefix}{basename(dir)}.idx",
+			},
+		},
+		"storage":  map[string]any{"dir": "{cacheDir}/storage"},
+		"database": map[string]any{"file": "{configDir}/{configPrefix}database.db"},
+		"logger":   []any{map[string]any{"file": "{configDir}/gallery.log"}},
+	}
+
+	ResolveConfig(config, "/srv/gallery", env)
+
+	if config["baseDir"] != "/home/tester" {
+		t.Errorf("baseDir = %v", config["baseDir"])
+	}
+	if config["configDir"] != "/home/tester/.config/home-gallery" {
+		t.Errorf("configDir = %v", config["configDir"])
+	}
+
+	source := config["sources"].([]any)[0].(map[string]any)
+	if source["dir"] != "/home/tester/Pictures" {
+		t.Errorf("source dir = %v", source["dir"])
+	}
+	if source["index"] != "/home/tester/.config/home-gallery/Pictures.idx" {
+		t.Errorf("source index = %v", source["index"])
+	}
+
+	storage := config["storage"].(map[string]any)
+	if storage["dir"] != "/home/tester/.cache/home-gallery/storage" {
+		t.Errorf("storage dir = %v", storage["dir"])
+	}
+
+	logger := config["logger"].([]any)[0].(map[string]any)
+	if logger["file"] != "/home/tester/.config/home-gallery/gallery.log" {
+		t.Errorf("logger file = %v", logger["file"])
+	}
+}
+
+func TestResolveConfigToleratesMissingSections(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester"}
+	config := map[string]any{"baseDir": "~"}
+
+	ResolveConfig(config, "/base", env)
+
+	if config["baseDir"] != "/home/tester" {
+		t.Errorf("baseDir = %v", config["baseDir"])
+	}
+	if len(config) != 1 {
+		t.Errorf("config gained keys: %v", config)
+	}
+}

@@ -68,6 +68,7 @@ func run() error {
 	handlers := map[string]func(*json.Decoder) (any, error){
 		"cli.env":                  handleCLI,
 		"cli.resolve":              handleCLIResolve,
+		"cli.resolve-config":       handleCLIConfig,
 		"common.filesystem":        handleFilesystem,
 		"common.format":            handleFormat,
 		"common.gallery-file-type": handleGalleryFileType,

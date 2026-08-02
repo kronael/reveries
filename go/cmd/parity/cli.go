@@ -35,6 +35,22 @@ func handleCLIResolve(decoder *json.Decoder) (any, error) {
 	return map[string]any{"object": request.Object}, nil
 }
 
+type cliConfigRequest struct {
+	Config  map[string]any    `json:"config"`
+	BaseDir string            `json:"baseDir"`
+	Env     map[string]string `json:"env"`
+}
+
+func handleCLIConfig(decoder *json.Decoder) (any, error) {
+	var request cliConfigRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli config request: %w", err)
+	}
+	return map[string]any{
+		"config": cli.ResolveConfig(request.Config, request.BaseDir, request.Env),
+	}, nil
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {

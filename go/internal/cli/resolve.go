@@ -198,3 +198,52 @@ func replaceAllSubmatchFunc(
 	result.WriteString(text[last:])
 	return result.String()
 }
+
+// configKeys are the top level values resolved before anything else, so later
+// references to them see their expanded form.
+var configKeys = []string{"baseDir", "configDir", "configPrefix", "cacheDir"}
+
+// sourceKeys are resolved for every configured source.
+var sourceKeys = []string{"dir", "index", "excludeIfPresent", "excludeFromFile"}
+
+// pathKeys are the nested file locations resolved after the sources.
+var pathKeys = []string{
+	"storage.dir", "database.file", "events.file", "server.key", "server.cert",
+}
+
+// ResolveConfig expands every configuration value that may carry a reference,
+// in the order the loader applies them.
+func ResolveConfig(
+	config map[string]any,
+	baseDir string,
+	env map[string]string,
+) map[string]any {
+	ResolveAll(config, configKeys, config, baseDir, env)
+
+	for _, source := range objectList(config["sources"]) {
+		ResolveAll(source, sourceKeys, config, baseDir, env)
+	}
+
+	ResolveAll(config, pathKeys, config, baseDir, env)
+
+	for _, logger := range objectList(config["logger"]) {
+		ResolveAll(logger, []string{"file"}, config, baseDir, env)
+	}
+	return config
+}
+
+// objectList reads a configuration list, skipping entries that are not
+// objects the way a for-of over a mixed array would still visit them.
+func objectList(value any) []map[string]any {
+	items, ok := value.([]any)
+	if !ok {
+		return nil
+	}
+	objects := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		if object, ok := item.(map[string]any); ok {
+			objects = append(objects, object)
+		}
+	}
+	return objects
+}
