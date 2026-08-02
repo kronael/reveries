@@ -105,6 +105,7 @@ func run() error {
 		"plugins":                  handlePlugins,
 		"query.parser":             handleQuery,
 		"query.compare":            handleQueryCompare,
+		"query.table":              handleQueryTable,
 		"query.filters":            handleQueryFilters,
 		"query.order":              handleQueryOrder,
 		"query.utils":              handleQueryUtils,

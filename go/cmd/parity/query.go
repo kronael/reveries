@@ -79,6 +79,36 @@ type queryCompareRequest struct {
 	} `json:"lists"`
 }
 
+type queryTableRequest struct {
+	Cases []struct {
+		Key   string `json:"key"`
+		Op    string `json:"op"`
+		Value string `json:"value"`
+	} `json:"cases"`
+	Entries []map[string]any `json:"entries"`
+}
+
+func handleQueryTable(decoder *json.Decoder) (any, error) {
+	var request queryTableRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query table request: %w", err)
+	}
+
+	matches := []bool{}
+	supported := []bool{}
+	for _, testCase := range request.Cases {
+		supported = append(supported, query.CompareKindOf(
+			testCase.Key, testCase.Op, testCase.Value,
+		) != query.CompareUnsupported)
+		for _, entry := range request.Entries {
+			matches = append(matches, query.CompareEntry(
+				entry, testCase.Key, testCase.Op, testCase.Value,
+			))
+		}
+	}
+	return map[string]any{"matches": matches, "supported": supported}, nil
+}
+
 func handleQueryCompare(decoder *json.Decoder) (any, error) {
 	var request queryCompareRequest
 	if err := decoder.Decode(&request); err != nil {

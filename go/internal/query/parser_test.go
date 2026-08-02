@@ -582,3 +582,109 @@ func TestCompareTextListMatchesAnyValue(t *testing.T) {
 		t.Error("a missing list matched an equality")
 	}
 }
+
+func TestCompareKindOfDispatchesByKeyOperatorAndValue(t *testing.T) {
+	tests := []struct {
+		key   string
+		op    string
+		value string
+		want  CompareKind
+	}{
+		{key: "id", op: "=", value: "abcde", want: CompareIDPrefix},
+		{key: "id", op: "!=", value: "abcde", want: CompareIDNotPrefix},
+		{key: "id", op: "~", value: "abcde", want: CompareIDContains},
+		{key: "make", op: "=", value: "x", want: CompareLowerText},
+		{key: "type", op: "=", value: "image", want: CompareExactText},
+		// The type must name one the gallery knows.
+		{key: "type", op: "=", value: "bogus", want: CompareUnsupported},
+		{key: "filesize", op: ">", value: "1k", want: CompareFileSize},
+		{key: "year", op: "=", value: "2026", want: CompareDateField},
+		{key: "date", op: "=", value: "2026-01-02", want: CompareDate},
+		{key: "width", op: ">", value: "100", want: CompareNumericField},
+		// A width has to be written as a whole number.
+		{key: "width", op: ">", value: "abc", want: CompareUnsupported},
+		{key: "ratio", op: "=", value: "16/9", want: CompareRatio},
+		{key: "duration", op: "=", value: "1:30", want: CompareDuration},
+		{key: "latitude", op: ">", value: "-48.1", want: CompareNumericField},
+		{key: "tag", op: "=", value: "x", want: CompareTag},
+		{key: "object", op: "=", value: "x", want: CompareObject},
+		{key: "unknown", op: "=", value: "x", want: CompareUnsupported},
+		{key: "type", op: "<", value: "image", want: CompareUnsupported},
+	}
+
+	for _, test := range tests {
+		got := CompareKindOf(test.key, test.op, test.value)
+		if got != test.want {
+			t.Errorf("CompareKindOf(%q, %q, %q) = %v, want %v",
+				test.key, test.op, test.value, got, test.want)
+		}
+	}
+}
+
+func TestCompareEntryReadsTheEntry(t *testing.T) {
+	entry := map[string]any{
+		"id": "abcdef0123456789", "type": "image", "make": "TestCam",
+		"date": "2026-01-02T03:04:05.000Z", "width": float64(1920),
+		"height": float64(1080), "duration": float64(0),
+		"files": []any{map[string]any{
+			"index": "files", "filename": "holiday/beach.jpg", "size": float64(2048),
+		}},
+		"tags":    []any{"Holiday"},
+		"objects": []any{map[string]any{"class": "Dog"}},
+	}
+
+	tests := []struct {
+		label string
+		key   string
+		op    string
+		value string
+		want  bool
+	}{
+		{label: "an id prefix", key: "id", op: "=", value: "abcde", want: true},
+		// A short id never matches, so a stray word cannot select everything.
+		{label: "a short id", key: "id", op: "=", value: "abc"},
+		{label: "a camera", key: "make", op: "=", value: "testcam", want: true},
+		{label: "a loose camera", key: "make", op: "~", value: "cam", want: true},
+		{label: "a type", key: "type", op: "=", value: "image", want: true},
+		{label: "a file index", key: "index", op: "=", value: "files", want: true},
+		{label: "a path", key: "path", op: "=", value: "holiday", want: true},
+		{label: "a basename", key: "filename", op: "=", value: "beach.jpg", want: true},
+		{label: "an extension", key: "ext", op: "=", value: "jpg", want: true},
+		{label: "a size above", key: "filesize", op: ">", value: "1k", want: true},
+		{label: "a year", key: "year", op: "=", value: "2026", want: true},
+		{label: "a month", key: "month", op: "=", value: "1", want: true},
+		{label: "a date", key: "date", op: "=", value: "2026-01-02", want: true},
+		{label: "a width", key: "width", op: ">", value: "1000", want: true},
+		{label: "a ratio", key: "ratio", op: "=", value: "16/9", want: true},
+		{label: "a tag", key: "tag", op: "=", value: "holiday", want: true},
+		{label: "an object", key: "object", op: "=", value: "dog", want: true},
+		{label: "a missing object", key: "object", op: "=", value: "cat"},
+		// An unusable comparison matches everything.
+		{label: "an unknown key", key: "unknown", op: "=", value: "x", want: true},
+	}
+
+	for _, test := range tests {
+		if got := CompareEntry(entry, test.key, test.op, test.value); got != test.want {
+			t.Errorf("%s: CompareEntry = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestCompareEntryHandlesEntriesWithoutFiles(t *testing.T) {
+	entry := map[string]any{"id": "no-files", "type": "image", "date": "2024-01-01T00:00:00.000Z"}
+
+	// An entry without files matches only the negated operator.
+	if CompareEntry(entry, "ext", "=", "jpg") {
+		t.Error("an entry without files matched an equality")
+	}
+	if !CompareEntry(entry, "ext", "!=", "jpg") {
+		t.Error("an entry without files did not match the negated operator")
+	}
+	// A missing numeric field never matches.
+	if CompareEntry(entry, "width", ">", "100") {
+		t.Error("an entry without a width matched")
+	}
+	if CompareEntry(entry, "ratio", ">", "1") {
+		t.Error("an entry without dimensions matched a ratio")
+	}
+}
