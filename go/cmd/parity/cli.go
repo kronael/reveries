@@ -87,7 +87,13 @@ type cliMapRequest struct {
 		KeyName   string `json:"keyName"`
 		ValueName string `json:"valueName"`
 	} `json:"mappings"`
-	Paths []string `json:"paths"`
+	Paths []string       `json:"paths"`
+	Args  map[string]any `json:"args"`
+	Argv  []struct {
+		Arg  string `json:"arg"`
+		Path string `json:"path"`
+		Type string `json:"type"`
+	} `json:"argv"`
 }
 
 func handleCLIMap(decoder *json.Decoder) (any, error) {
@@ -97,6 +103,18 @@ func handleCLIMap(decoder *json.Decoder) (any, error) {
 	}
 
 	switch request.Operation {
+	case "mapArgs":
+		mappings := make([]cli.ArgvMapping, len(request.Argv))
+		for index, mapping := range request.Argv {
+			mappings[index] = cli.ArgvMapping{
+				Arg:  mapping.Arg,
+				Path: mapping.Path,
+				Type: mapping.Type,
+			}
+		}
+		return map[string]any{
+			"config": cli.MapArgs(request.Args, request.Config, mappings),
+		}, nil
 	case "missingPaths":
 		return map[string]any{
 			"missing": cli.MissingPaths(request.Config, request.Paths),

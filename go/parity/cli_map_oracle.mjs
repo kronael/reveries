@@ -6,6 +6,7 @@
 import { writeSync } from 'node:fs'
 
 import {
+  mapArgs,
   mapConfig,
   getMissingPaths,
   validatePaths,
@@ -25,6 +26,14 @@ for await (const chunk of process.stdin) chunks.push(chunk)
 const request = JSON.parse(Buffer.concat(chunks).toString('utf-8'))
 
 switch (request.operation) {
+  case 'mapArgs': {
+    const mapping = {}
+    for (const entry of request.argv) {
+      mapping[entry.arg] = entry.type ? { path: entry.path, type: entry.type } : entry.path
+    }
+    writeSync(3, JSON.stringify({ config: mapArgs(request.args, request.config, mapping) }))
+    break
+  }
   case 'missingPaths':
     writeSync(3, JSON.stringify({ missing: getMissingPaths(request.config, request.paths) }))
     break

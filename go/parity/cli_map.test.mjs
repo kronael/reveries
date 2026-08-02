@@ -107,6 +107,84 @@ test('a missing path is named in the error', () => {
   assertParity('missing names', runGo(request), oracle)
 })
 
+const argvCases = [
+  {
+    label: 'a plain path mapping',
+    args: { storage: '/store' },
+    argv: [{ arg: 'storage', path: 'storage.dir' }],
+    config: {},
+  },
+  {
+    label: 'an absent argument leaves the configuration alone',
+    args: {},
+    argv: [{ arg: 'storage', path: 'storage.dir' }],
+    config: { storage: { dir: '/configured' } },
+  },
+  {
+    label: 'an argument replaces a configured value',
+    args: { storage: '/from-args' },
+    argv: [{ arg: 'storage', path: 'storage.dir' }],
+    config: { storage: { dir: '/configured' } },
+  },
+  {
+    label: 'intermediate objects are created',
+    args: { database: '/db' },
+    argv: [{ arg: 'database', path: 'a.b.c.file' }],
+    config: {},
+  },
+  {
+    label: 'an add mapping appends to a list',
+    args: { index: ['b'] },
+    argv: [{ arg: 'index', path: 'fileIndex.files', type: 'add' }],
+    config: { fileIndex: { files: ['a'] } },
+  },
+  {
+    label: 'an add mapping replaces a non list',
+    args: { index: 'b' },
+    argv: [{ arg: 'index', path: 'fileIndex.files', type: 'add' }],
+    config: { fileIndex: { files: 'a' } },
+  },
+  {
+    label: 'an add mapping starts a new list',
+    args: { index: 'b' },
+    argv: [{ arg: 'index', path: 'fileIndex.files', type: 'add' }],
+    config: {},
+  },
+  {
+    label: 'several mappings are applied in order',
+    args: { storage: '/store', database: '/db' },
+    argv: [
+      { arg: 'storage', path: 'storage.dir' },
+      { arg: 'database', path: 'database.file' },
+    ],
+    config: {},
+  },
+  {
+    label: 'a null argument is still written',
+    args: { storage: null },
+    argv: [{ arg: 'storage', path: 'storage.dir' }],
+    config: { storage: { dir: '/configured' } },
+  },
+  {
+    label: 'a false argument is written',
+    args: { flag: false },
+    argv: [{ arg: 'flag', path: 'server.openBrowser' }],
+    config: {},
+  },
+]
+
+test('argument mapping matches the oracle', () => {
+  for (const testCase of argvCases) {
+    const request = {
+      operation: 'mapArgs',
+      args: testCase.args,
+      argv: testCase.argv,
+      config: structuredClone(testCase.config),
+    }
+    assertParity(`mapArgs ${testCase.label}`, runGo(request), runOracle(request))
+  }
+})
+
 /** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('cli map parity comparator has teeth', () => {
   const request = { operation: 'missingPaths', config: {}, paths: ['a'] }

@@ -139,3 +139,53 @@ func ValidatePaths(config map[string]any, requiredPaths []string) error {
 	//lint:ignore ST1005 This error is part of the configuration contract.
 	return fmt.Errorf("Missing config paths %s", strings.Join(missing, ", "))
 }
+
+// addTo appends to a list at a dotted path, replacing whatever is there when
+// it is not already a list.
+func addTo(config map[string]any, path string, value any) {
+	segment, name, ok := getSegment(config, path, true)
+	if !ok {
+		return
+	}
+
+	list, isList := segment[name].([]any)
+	if !truthyConfigValue(segment[name]) || !isList {
+		list = []any{}
+	}
+	if items, ok := value.([]any); ok {
+		list = append(list, items...)
+	} else {
+		list = append(list, value)
+	}
+	segment[name] = list
+}
+
+// ArgvMapping binds one command line argument to a configuration path.
+//
+// Type "add" appends to a list at the path; anything else replaces it.
+type ArgvMapping struct {
+	Arg  string
+	Path string
+	Type string
+}
+
+// MapArgs writes the given arguments into the configuration. An argument that
+// was not supplied is skipped, which is how a configured value survives.
+func MapArgs(
+	argv map[string]any,
+	config map[string]any,
+	mappings []ArgvMapping,
+) map[string]any {
+	for _, mapping := range mappings {
+		value, exists := argv[mapping.Arg]
+		if !exists {
+			continue
+		}
+		if mapping.Type == "add" {
+			addTo(config, mapping.Path, value)
+			continue
+		}
+		setTo(config, mapping.Path, value)
+	}
+	return config
+}

@@ -766,3 +766,87 @@ func TestOptionAliasListsRoundTrip(t *testing.T) {
 	}
 	t.Error("the cast command has no reverse option")
 }
+
+func TestMapArgsWritesSuppliedArgumentsOnly(t *testing.T) {
+	mappings := []ArgvMapping{
+		{Arg: "storage", Path: "storage.dir"},
+		{Arg: "database", Path: "database.file"},
+	}
+
+	config := map[string]any{"storage": map[string]any{"dir": "/configured"}}
+	MapArgs(map[string]any{"database": "/db"}, config, mappings)
+
+	// The configured storage survives because no storage argument was given.
+	if config["storage"].(map[string]any)["dir"] != "/configured" {
+		t.Errorf("storage = %v", config["storage"])
+	}
+	if config["database"].(map[string]any)["file"] != "/db" {
+		t.Errorf("database = %v", config["database"])
+	}
+
+	MapArgs(map[string]any{"storage": "/from-args"}, config, mappings)
+	if config["storage"].(map[string]any)["dir"] != "/from-args" {
+		t.Errorf("storage = %v, want the argument to win", config["storage"])
+	}
+}
+
+func TestMapArgsCreatesIntermediateObjects(t *testing.T) {
+	config := map[string]any{}
+	MapArgs(
+		map[string]any{"database": "/db"},
+		config,
+		[]ArgvMapping{{Arg: "database", Path: "a.b.c.file"}},
+	)
+
+	a := config["a"].(map[string]any)
+	b := a["b"].(map[string]any)
+	c := b["c"].(map[string]any)
+	if c["file"] != "/db" {
+		t.Errorf("nested value = %v", c["file"])
+	}
+}
+
+func TestMapArgsAppendsWithAnAddMapping(t *testing.T) {
+	mappings := []ArgvMapping{
+		{Arg: "index", Path: "fileIndex.files", Type: "add"},
+	}
+
+	config := map[string]any{"fileIndex": map[string]any{"files": []any{"a"}}}
+	MapArgs(map[string]any{"index": []any{"b", "c"}}, config, mappings)
+	files := config["fileIndex"].(map[string]any)["files"].([]any)
+	if !reflect.DeepEqual(files, []any{"a", "b", "c"}) {
+		t.Errorf("files = %v", files)
+	}
+
+	// A value that is not a list is replaced by a fresh one.
+	replaced := map[string]any{"fileIndex": map[string]any{"files": "a"}}
+	MapArgs(map[string]any{"index": "b"}, replaced, mappings)
+	got := replaced["fileIndex"].(map[string]any)["files"].([]any)
+	if !reflect.DeepEqual(got, []any{"b"}) {
+		t.Errorf("replaced files = %v", got)
+	}
+
+	empty := map[string]any{}
+	MapArgs(map[string]any{"index": "b"}, empty, mappings)
+	started := empty["fileIndex"].(map[string]any)["files"].([]any)
+	if !reflect.DeepEqual(started, []any{"b"}) {
+		t.Errorf("started files = %v", started)
+	}
+}
+
+func TestMapArgsWritesFalsyArguments(t *testing.T) {
+	config := map[string]any{}
+	MapArgs(
+		map[string]any{"flag": false, "empty": ""},
+		config,
+		[]ArgvMapping{
+			{Arg: "flag", Path: "server.openBrowser"},
+			{Arg: "empty", Path: "server.basePath"},
+		},
+	)
+
+	server := config["server"].(map[string]any)
+	if server["openBrowser"] != false || server["basePath"] != "" {
+		t.Errorf("server = %v, want the falsy arguments written", server)
+	}
+}
