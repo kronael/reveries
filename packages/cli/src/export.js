@@ -18,6 +18,13 @@ export const exportArgvMapping = {
 
 const log = Logger('cli.export')
 
+export const setExportMetaDefaults = (config) => {
+  config.fileIndex = {
+    files: config.sources?.filter(s => !s.offline).map(s => s.index),
+    ...config.fileIndex
+  }
+}
+
 const command = {
   command: 'export',
   describe: 'Export commands',
@@ -144,20 +151,13 @@ const command = {
           dryRun: 'exportMeta.dryRun'
         }
 
-        const setDefaults = (config) => {
-          config.fileIndex = {
-            files: config.sources?.filter(s => !s.offline).map(s => s.index),
-            ...config.fileIndex
-          }
-        }
-
         const run = async () => {
           const { exportMeta } = await import('@home-gallery/export-meta')
 
           const options = await load(argv.config, false, argv.autoConfig)
 
           mapArgs(argv, options.config, mapping)
-          setDefaults(options.config)
+          setExportMetaDefaults(options.config)
           validatePaths(options.config, ['fileIndex.files', 'database.file', 'events.file'])
 
           return exportMeta(options)

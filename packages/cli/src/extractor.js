@@ -30,6 +30,31 @@ export const extractorArgvMapping = {
   geoAddressLanguage: {path: 'extractor.geoReverse.addressLanguage', test: hasArrayValues, map: splitArrayValues},
 }
 
+export const setExtractorDefaults = (config, extractorPlugins) => {
+  config.fileIndex = {
+    files: config.sources?.filter(s => !s.offline).map(s => s.index),
+    ...config.fileIndex
+  }
+  // Set extractor object for CLI only options
+  config.extractor = {
+    ...config.extractor
+  }
+  config.pluginManager = {
+    ...config.pluginManager,
+    plugins: [...extractorPlugins, ...(config.pluginManager?.plugins || [])]
+  }
+}
+
+export const migrateExtractorConfig = (config) => {
+  // for version <= v1.4.1 apiServer was a string for api server url
+  if (typeof config.extractor?.apiServer == 'string') {
+    config.extractor.apiServer = { url: config.extractor.apiServer }
+  }
+  if (config.extractor?.geoAddressLanguage) {
+    config.extractor.geoReverse.addressLanguage = config.extractor?.geoAddressLanguage
+  }
+}
+
 const command = {
   command: 'extract',
   describe: 'Extract meta data and calculate preview files',
@@ -124,31 +149,6 @@ const command = {
   handler: (argv) => {
     const argvMapping = extractorArgvMapping
 
-    const setDefaults = (config, extractorPlugins) => {
-      config.fileIndex = {
-        files: config.sources?.filter(s => !s.offline).map(s => s.index),
-        ...config.fileIndex
-      }
-      // Set extractor object for CLI only options
-      config.extractor = {
-        ...config.extractor
-      }
-      config.pluginManager = {
-        ...config.pluginManager,
-        plugins: [...extractorPlugins, ...(config.pluginManager?.plugins || [])]
-      }
-    }
-
-    const migrateConfig = (config) => {
-      // for version <= v1.4.1 apiServer was a string for api server url
-      if (typeof config.extractor?.apiServer == 'string') {
-        config.extractor.apiServer = { url: config.extractor.apiServer }
-      }
-      if (config.extractor?.geoAddressLanguage) {
-        config.extractor.geoReverse.addressLanguage = config.extractor?.geoAddressLanguage
-      }
-    }
-
     const run = async (argv) => {
       const { extract, getPluginFiles } = await import('@home-gallery/extractor');
 
@@ -157,8 +157,8 @@ const command = {
       const extractorPlugins = getPluginFiles()
       log.info(`Found ${extractorPlugins.length} extractor plugins`)
       mapArgs(argv, options.config, argvMapping)
-      setDefaults(options.config, extractorPlugins)
-      migrateConfig(options.config)
+      setExtractorDefaults(options.config, extractorPlugins)
+      migrateExtractorConfig(options.config)
       validatePaths(options.config, ['fileIndex.files', 'storage.dir'])
 
       return extract(options)

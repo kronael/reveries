@@ -19,6 +19,16 @@ export const fetchArgvMapping = {
 
 const log = Logger('cli.fetch')
 
+export const remoteDefaults = {
+}
+
+export const setFetchDefaults = (config) => {
+  config.remote = {
+    ...remoteDefaults,
+    ...config.remote,
+  }
+}
+
 const command = {
   command: 'fetch',
   describe: 'Fetch and merge from remote',
@@ -88,16 +98,6 @@ const command = {
     const argvMapping = fetchArgvMapping
 
 
-    const remoteDefaults = {
-    }
-
-    const setDefaults = (config) => {
-      config.remote = {
-        ...remoteDefaults,
-        ...config.remote,
-      }
-    }
-
     const run = async () => {
       const { fetch } = await import('@home-gallery/fetch');
 
@@ -105,7 +105,7 @@ const command = {
       const options = await load(argv.config, false, argv.autoConfig)
 
       mapArgs(argv, options.config, argvMapping)
-      setDefaults(options.config)
+      setFetchDefaults(options.config)
       validatePaths(options.config, ['remote.url', 'database.file', 'storage.dir', 'events.file'])
 
       return fetch(options.config.remote, options)

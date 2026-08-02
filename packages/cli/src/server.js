@@ -54,6 +54,13 @@ export const mapServerArgs = (argv, config) => {
   return mapArgs(argv, config, serverArgvMapping)
 }
 
+export const setServerDefaults = (config, serverPluginFiles) => {
+  config.pluginManager = {
+    ...config.pluginManager,
+    plugins: [...serverPluginFiles, ...(config.pluginManager?.plugins || [])]
+  }
+}
+
 const command = {
   command: 'server',
   describe: 'Start web server',
@@ -150,20 +157,13 @@ const command = {
     .default('open-browser', undefined, 'true')
   },
   handler: (argv) => {
-    const setDefaults = (config, serverPluginFiles) => {
-      config.pluginManager = {
-        ...config.pluginManager,
-        plugins: [...serverPluginFiles, ...(config.pluginManager?.plugins || [])]
-      }
-    }
-
     const run = async (argv) => {
       const { startServer, getPluginFiles } = await import('@home-gallery/server')
 
       const options = await load(argv.config, false, argv.autoConfig)
       const serverPluginFiles = getPluginFiles()
       mapServerArgs(argv, options.config)
-      setDefaults(options.config, serverPluginFiles)
+      setServerDefaults(options.config, serverPluginFiles)
       validatePaths(options.config, ['database.file', 'events.file', 'storage.dir'])
 
       const [server, shutdown] = await startServer(options)

@@ -16,6 +16,16 @@ export const pluginArgvMapping = {
 
 const log = Logger('cli.plugin')
 
+export const setCreatePluginDefaults = (config) => {
+  if (!config.createPlugin.baseDir) {
+    config.createPlugin.baseDir = path.resolve(config.pluginManager?.dirs?.[0] || 'plugins')
+    log.trace(`Use plugin baseDir ${config.createPlugin.baseDir}`)
+  }
+  if (!config.createPlugin.modules?.length) {
+    config.createPlugin.modules = ['extractor', 'database', 'query']
+  }
+}
+
 const command = {
   command: 'plugin',
   describe: 'Plugin handling',
@@ -75,23 +85,13 @@ const command = {
         const argvMapping = pluginArgvMapping
 
 
-        const setDefaults = config => {
-          if (!config.createPlugin.baseDir) {
-            config.createPlugin.baseDir = path.resolve(config.pluginManager?.dirs?.[0] || 'plugins')
-            log.trace(`Use plugin baseDir ${config.createPlugin.baseDir}`)
-          }
-          if (!config.createPlugin.modules?.length) {
-            config.createPlugin.modules = ['extractor', 'database', 'query']
-          }
-        }
-
         const run = async() => {
           const { createPlugin } = await import('@home-gallery/plugin')
 
           const options = await load(argv.config, false, argv.autoConfig)
 
           mapArgs(argv, options.config, argvMapping)
-          setDefaults(options.config)
+          setCreatePluginDefaults(options.config)
           validatePaths(options.config, [])
 
           return createPlugin(options)
