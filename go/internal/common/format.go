@@ -102,17 +102,17 @@ func parseJSDate(value any) (time.Time, bool) {
 	switch value := value.(type) {
 	case bool:
 		if value {
-			return time.UnixMilli(1), true
+			return time.UnixMilli(1).In(time.Local), true
 		}
 	case float64:
 		if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) > 8.64e15 {
 			return time.Time{}, false
 		}
-		return time.UnixMilli(int64(math.Trunc(value))), true
+		return time.UnixMilli(int64(math.Trunc(value))).In(time.Local), true
 	case string:
 		return parseJSDateString(value)
 	case time.Time:
-		return value, true
+		return value.In(time.Local), true
 	}
 	return time.Time{}, false
 }
@@ -140,7 +140,9 @@ func parseJSDateString(value string) (time.Time, bool) {
 				day, err = strconv.Atoi(parts[2])
 			}
 			if err == nil && month >= 1 && month <= 12 && day >= 1 && day <= 31 {
-				return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC), true
+				return time.Date(
+					year, time.Month(month), day, 0, 0, 0, 0, time.UTC,
+				).In(time.Local), true
 			}
 		}
 	}

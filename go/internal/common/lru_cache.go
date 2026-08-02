@@ -3,6 +3,7 @@ package common
 import (
 	"math"
 	"reflect"
+	"sync"
 )
 
 type LRUCache[V any, K ~string] struct {
@@ -11,6 +12,7 @@ type LRUCache[V any, K ~string] struct {
 	lruSize   int
 	cache     map[K]V
 	keys      []K
+	mutex     sync.Mutex
 }
 
 func NewLRUCache[V any, K ~string](
@@ -26,24 +28,31 @@ func NewLRUCache[V any, K ~string](
 
 func (cache *LRUCache[V, K]) GetItem(item V, callback func(error, V)) {
 	key := cache.keyFn(item)
+	cache.mutex.Lock()
 	if data, ok := cache.cache[key]; ok && jsTruthy(data) {
 		cache.update(key)
+		cache.mutex.Unlock()
 		callback(nil, data)
 		return
 	}
+	cache.mutex.Unlock()
 	cache.loadCache(item, func(err error, data V) {
 		if err != nil {
 			var zero V
 			callback(err, zero)
 			return
 		}
+		cache.mutex.Lock()
 		cache.cache[key] = data
 		cache.update(key)
+		cache.mutex.Unlock()
 		callback(nil, data)
 	})
 }
 
 func (cache *LRUCache[V, K]) Clear() {
+	cache.mutex.Lock()
+	defer cache.mutex.Unlock()
 	clear(cache.cache)
 	cache.keys = cache.keys[:0]
 }

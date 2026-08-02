@@ -16,12 +16,42 @@ type formatRequest struct {
 }
 
 type hashRequest struct {
-	Value string `json:"value"`
+	Value string  `json:"value"`
+	Bytes *[]byte `json:"bytes"`
 }
 
 type serializeRequest struct {
-	Value    wireValue `json:"value"`
-	Excludes any       `json:"excludes"`
+	Operation string    `json:"operation"`
+	Value     wireValue `json:"value"`
+	Excludes  any       `json:"excludes"`
+}
+
+type nativeCount int64
+
+type nativeFile struct {
+	Index  int    `json:"index"`
+	Name   string `json:"name"`
+	Empty  string `json:"empty,omitempty"`
+	Hidden string `json:"-"`
+}
+
+type nativeMetadata struct {
+	Date string `json:"date"`
+}
+
+type nativeDetails struct{}
+
+type nativeMedia struct {
+	nativeMetadata
+	ID       string            `json:"id"`
+	Hash     string            `json:"hash"`
+	Size     int64             `json:"size"`
+	Count    nativeCount       `json:"count"`
+	Files    []nativeFile      `json:"files"`
+	Labels   map[string]string `json:"labels"`
+	Optional *string           `json:"optional"`
+	Details  nativeDetails     `json:"details,omitempty"`
+	private  string
 }
 
 type lruRequest struct {
@@ -90,7 +120,11 @@ func handleHash(decoder *json.Decoder) (any, error) {
 	if err := decoder.Decode(&request); err != nil {
 		return nil, fmt.Errorf("decode hash request: %w", err)
 	}
-	return map[string]string{"hash": common.CreateHash(request.Value)}, nil
+	value := request.Value
+	if request.Bytes != nil {
+		value = string(*request.Bytes)
+	}
+	return map[string]string{"hash": common.CreateHash(value)}, nil
 }
 
 func handleSerialize(decoder *json.Decoder) (any, error) {
@@ -98,12 +132,31 @@ func handleSerialize(decoder *json.Decoder) (any, error) {
 	if err := decoder.Decode(&request); err != nil {
 		return nil, fmt.Errorf("decode serialize request: %w", err)
 	}
-	value, err := request.Value.decode()
+	var value any
+	if request.Operation == "native" {
+		value = nativeMedia{
+			nativeMetadata: nativeMetadata{Date: "2024-01-01"},
+			ID:             "media", Hash: "old", Size: 9007199254740993,
+			Count: 7,
+			Files: []nativeFile{{
+				Index: 1, Name: "photo.jpg", Hidden: "secret",
+			}},
+			Labels: map[string]string{"place": "beach"},
+		}
+		request.Excludes = map[string]bool{"hash": true}
+	} else {
+		var err error
+		value, err = request.Value.decode()
+		if err != nil {
+			return nil, err
+		}
+	}
+	serialized, err := common.Serialize(value, request.Excludes)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]string{
-		"serialized": common.Serialize(value, request.Excludes),
+		"serialized": serialized,
 	}, nil
 }
 

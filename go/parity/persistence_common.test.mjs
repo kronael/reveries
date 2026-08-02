@@ -174,14 +174,21 @@ test('format production differential', () => {
 /** Verifies SHA-1 uses Node string encoding and matches the Go implementation. */
 test('hash production differential', () => {
   const cases = [
-    ['HomeGallery', '6f0cb378270c4aad9772e77e9f742e28624b94a6'],
-    ['', 'da39a3ee5e6b4b0d3255bfef95601890afd80709'],
-    ['reverie 🌌', '2983953f2f63d72457df4177ece5adeb7d8fec0a'],
+    [{ value: 'HomeGallery' }, 'HomeGallery', '6f0cb378270c4aad9772e77e9f742e28624b94a6'],
+    [{ value: '' }, '', 'da39a3ee5e6b4b0d3255bfef95601890afd80709'],
+    [{ value: 'reverie 🌌' }, 'reverie 🌌', '2983953f2f63d72457df4177ece5adeb7d8fec0a'],
+    [{ bytes: [97, 255, 98] }, 'a�b', 'c3693aea616c886c93746deab3d42921ca20f04e'],
+    [{ bytes: [255, 254] }, '��', '8750ec9ddfe293cd1dc39b4245c21c270f8f52b7'],
+    [{ bytes: [226, 130] }, '�', '9bdb77276c1852e1fb067820472812fcf6084024'],
+    [{ bytes: [237, 160, 128] }, '���', 'a56926fdbd56864a45596c119cb833dda455c8aa'],
+    [{ bytes: [240, 159, 140, 140] }, '🌌', '84d497769e530da0ceb8ae4e336154e820b4c701'],
   ]
-  for (const [value, expected] of cases) {
+  for (const [request, expectedValue, expected] of cases) {
+    const value = request.bytes ? Buffer.from(request.bytes).toString('utf8') : request.value
+    assert.equal(value, expectedValue)
     const oracle = { hash: createHash(value) }
     assertParity(`hash golden ${value}`, oracle, { hash: expected })
-    assertParity(`hash Go ${value}`, runGo('common.hash', { value }), oracle)
+    assertParity(`hash Go ${value}`, runGo('common.hash', request), oracle)
   }
 })
 
@@ -193,6 +200,22 @@ test('serialize production differential', () => {
     assertParity(`serialize golden ${JSON.stringify(value)}`, oracle, { serialized })
     assertParity(`serialize Go ${JSON.stringify(value)}`, runGo('common.serialize', request), oracle)
   }
+
+  const nativeRequest = { operation: 'native' }
+  const nativeOracle = serialize({
+    date: '2024-01-01',
+    id: 'media',
+    hash: 'old',
+    size: 9007199254740993,
+    count: 7,
+    details: {},
+    files: [{ index: 1, name: 'photo.jpg' }],
+    labels: { place: 'beach' },
+    optional: null,
+  }, { hash: true })
+  assertParity('serialize native Go', runGo('common.serialize', nativeRequest), {
+    serialized: nativeOracle,
+  })
 })
 
 /** Verifies eviction, zero capacity, falsy reloads, errors, and clear behavior. */

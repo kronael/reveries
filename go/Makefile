@@ -21,7 +21,11 @@ test:
 	$(GO) test -race -count=1 ./internal/common ./internal/parity ./cmd/parity
 
 parity: build oracle
-	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test parity/*.test.mjs
+	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test \
+		parity/common.test.mjs parity/persistence_common.test.mjs \
+		parity/runtime.test.mjs
+	TZ=America/New_York PARITY_BIN="$(CURDIR)/dist/parity" \
+		$(NODE) --test parity/timezone.test.mjs
 
 test-all: test parity
 
