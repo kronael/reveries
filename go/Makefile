@@ -17,6 +17,7 @@ oracle:
 	@test "$$($(NODE) --version)" = "v22.23.2"
 	cd .. && $(PNPM) --filter @home-gallery/common \
 		--filter @home-gallery/events --filter @home-gallery/logger \
+		--filter @home-gallery/cli \
 		--filter @home-gallery/database --filter @home-gallery/extractor \
 		--filter @home-gallery/plugin --filter @home-gallery/query \
 		--filter @home-gallery/server \
@@ -24,7 +25,7 @@ oracle:
 	cd .. && $(PNPM) --filter @home-gallery/storage build
 
 test:
-	$(GO) test -race -count=1 ./internal/common ./internal/logging \
+	$(GO) test -race -count=1 ./internal/cli ./internal/common ./internal/logging \
 		./internal/database ./internal/events ./internal/extractor \
 		./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
@@ -36,6 +37,7 @@ parity: build oracle
 		parity/filesystem_common.test.mjs \
 		parity/logging_structured.test.mjs \
 		parity/logging_transport.test.mjs \
+		parity/cli_env.test.mjs \
 		parity/database.test.mjs \
 		parity/events.test.mjs \
 		parity/extractor.test.mjs \
@@ -55,12 +57,12 @@ test-all: test parity
 
 right:
 	$(GO) vet \
-		./internal/common ./internal/database ./internal/events \
+		./internal/cli ./internal/common ./internal/database ./internal/events \
 		./internal/extractor ./internal/logging ./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
 		./internal/storage ./internal/stream ./cmd/parity
 	$(STATICCHECK) \
-		./internal/common ./internal/database ./internal/events \
+		./internal/cli ./internal/common ./internal/database ./internal/events \
 		./internal/extractor ./internal/logging ./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
 		./internal/storage ./internal/stream ./cmd/parity
