@@ -19,6 +19,7 @@ oracle:
 		--filter @home-gallery/events --filter @home-gallery/logger \
 		--filter @home-gallery/database --filter @home-gallery/extractor \
 		--filter @home-gallery/plugin --filter @home-gallery/query \
+		--filter @home-gallery/server \
 		--filter @home-gallery/stream build:js
 	cd .. && $(PNPM) --filter @home-gallery/storage build
 
@@ -26,8 +27,8 @@ test:
 	$(GO) test -race -count=1 ./internal/common ./internal/logging \
 		./internal/database ./internal/events ./internal/extractor \
 		./internal/parity \
-		./internal/plugins ./internal/query ./internal/storage \
-		./internal/stream ./cmd/parity
+		./internal/plugins ./internal/query ./internal/server \
+		./internal/storage ./internal/stream ./cmd/parity
 
 parity: build oracle
 	TZ=UTC LANG=C.UTF-8 NODE_OPTIONS= PARITY_BIN="$(CURDIR)/dist/parity" \
@@ -41,6 +42,7 @@ parity: build oracle
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
 		parity/plugins.test.mjs \
 		parity/query_parser.test.mjs \
+		parity/server.test.mjs \
 		parity/storage.test.mjs parity/stream_json.test.mjs \
 		parity/stream_sync.test.mjs
 	TZ=America/New_York LANG=C.UTF-8 NODE_OPTIONS= \
@@ -50,14 +52,16 @@ parity: build oracle
 test-all: test parity
 
 right:
-	$(GO) vet ./internal/common ./internal/logging ./internal/parity \
-		./internal/events ./internal/plugins ./internal/query \
+	$(GO) vet \
+		./internal/common ./internal/database ./internal/events \
+		./internal/extractor ./internal/logging ./internal/parity \
+		./internal/plugins ./internal/query ./internal/server \
 		./internal/storage ./internal/stream ./cmd/parity
-	$(STATICCHECK) ./internal/common ./internal/logging \
-		./internal/database ./internal/events ./internal/extractor \
-		./internal/parity \
-		./internal/plugins ./internal/query ./internal/storage \
-		./internal/stream ./cmd/parity
+	$(STATICCHECK) \
+		./internal/common ./internal/database ./internal/events \
+		./internal/extractor ./internal/logging ./internal/parity \
+		./internal/plugins ./internal/query ./internal/server \
+		./internal/storage ./internal/stream ./cmd/parity
 	$(GOVULNCHECK) ./...
 
 clean:

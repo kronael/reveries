@@ -76,6 +76,7 @@ func run() error {
 		"parity.runtime":           handleParityRuntime,
 		"plugins":                  handlePlugins,
 		"query.parser":             handleQuery,
+		"server":                   handleServer,
 		"stream.json":              handleStreamJSON,
 		"stream.sync":              handleStream,
 		"storage.contracts":        handleStorage,

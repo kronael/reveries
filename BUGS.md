@@ -149,3 +149,23 @@ fixing them changes the loader contract and needs sign-off.
 - **Source:** packages/plugin/src/manager/load/resolve.ts:26
 - **Status:** open
 - **Fix:**
+
+## RV11 — make right fails since the API client reaches net/http (2026-08-02, open)
+
+`make right` runs govulncheck, which now reports 12 reachable Go standard
+library vulnerabilities. The pre-existing package set reports none; the
+reachability comes from `extractor.APIServerEntry.fetch` calling
+`http.Client.Do` and from the httptest server in the parity component, which
+pull in crypto/tls. The toolchain is go1.25.5 and the reported fixes land in
+go1.25.7, so the resolution is a toolchain bump rather than a code change. This
+host has no network access to fetch it.
+
+`go vet` and staticcheck pass across every package; only the govulncheck step
+of `make right` fails.
+
+- **Severity:** medium
+- **Scope:** go build gate
+- **Affected:** `make right`, release gating
+- **Source:** go/internal/extractor/api_client.go:215
+- **Status:** open
+- **Fix:**

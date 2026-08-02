@@ -165,3 +165,34 @@ func jsToFixed(value float64, digits int) string {
 	}
 	return result
 }
+
+// ToInt32 is the ECMAScript abstract operation every bitwise operator applies
+// to its operands: NaN and the infinities become zero, and the truncated value
+// wraps modulo 2^32 into a signed 32-bit integer.
+func ToInt32(value float64) int32 {
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0
+	}
+
+	truncated := math.Trunc(value)
+	wrapped := math.Mod(truncated, 4294967296)
+	if wrapped < 0 {
+		wrapped += 4294967296
+	}
+	return int32(uint32(wrapped))
+}
+
+// ToUint32 is the unsigned counterpart used by the >>> operator.
+func ToUint32(value float64) uint32 {
+	return uint32(ToInt32(value))
+}
+
+// ShiftLeft mirrors the JavaScript << operator, including its shift count mask.
+func ShiftLeft(value, count float64) float64 {
+	return float64(ToInt32(value) << (ToUint32(count) & 31))
+}
+
+// BitwiseAnd mirrors the JavaScript & operator.
+func BitwiseAnd(left, right float64) float64 {
+	return float64(ToInt32(left) & ToInt32(right))
+}
