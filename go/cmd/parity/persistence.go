@@ -51,7 +51,6 @@ type nativeMedia struct {
 	Labels   map[string]string `json:"labels"`
 	Optional *string           `json:"optional"`
 	Details  nativeDetails     `json:"details,omitempty"`
-	private  string
 }
 
 type lruRequest struct {

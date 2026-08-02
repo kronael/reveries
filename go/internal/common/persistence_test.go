@@ -101,6 +101,21 @@ func TestSerializeRejectsUnsupportedAndCyclicValues(t *testing.T) {
 	if _, err := Serialize(value); err == nil {
 		t.Fatal("cyclic value did not fail")
 	}
+	object := &JSObject{}
+	object.Properties = []Property{{Name: "self", Value: object}}
+	if _, err := Serialize(object); err == nil {
+		t.Fatal("cyclic JS object did not fail")
+	}
+	excludeMap := make(map[string]any)
+	excludeMap["self"] = excludeMap
+	if _, err := Serialize(map[string]int{"value": 1}, excludeMap); err == nil {
+		t.Fatal("cyclic exclusion map did not fail")
+	}
+	excludeSlice := make([]any, 1)
+	excludeSlice[0] = excludeSlice
+	if _, err := Serialize(map[string]int{"value": 1}, excludeSlice); err == nil {
+		t.Fatal("cyclic exclusion slice did not fail")
+	}
 }
 
 func TestLRUCachePreservesFalsyReloads(t *testing.T) {
@@ -201,6 +216,19 @@ func TestFormatDateUsesLocalTime(t *testing.T) {
 		time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
 	); got != "2023-12-31 19:00:00" {
 		t.Fatalf("unexpected local date: %s", got)
+	}
+	cases := map[string]string{
+		"2024-03-10T02:30": "2024-03-10 03:30:00",
+		"2024-11-03T01:30": "2024-11-03 01:30:00",
+		"2024-01-01T24:00": "2024-01-02 00:00:00",
+		"2024-02-30T12:00": "2024-03-01 12:00:00",
+		"2024-2":           "2024-02-01 00:00:00",
+		"2024-01-01 00:00": "2024-01-01 00:00:00",
+	}
+	for value, expected := range cases {
+		if actual := FormatDate("%Y-%m-%d %H:%M:%S", value); actual != expected {
+			t.Errorf("FormatDate(%q) = %q, want %q", value, actual, expected)
+		}
 	}
 }
 

@@ -9,6 +9,13 @@ import (
 )
 
 var dateCodePattern = regexp.MustCompile(`%[dmbyYHMS]`)
+var localDateTimePattern = regexp.MustCompile(
+	`^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{2}):(\d{2})` +
+		`(?::(\d{2})(?:\.(\d+))?)?$`,
+)
+var dateOnlyPattern = regexp.MustCompile(
+	`^(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?$`,
+)
 
 var shortMonths = [...]string{
 	"Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -118,35 +125,91 @@ func parseJSDate(value any) (time.Time, bool) {
 }
 
 func parseJSDateString(value string) (time.Time, bool) {
-	for _, layout := range []string{
-		time.RFC3339Nano,
-		"2006-01-02T15:04:05.999999999",
-		"2006-01-02T15:04",
+	if date, err := time.Parse(time.RFC3339Nano, value); err == nil {
+		return date.In(time.Local), true
+	}
+	if match := localDateTimePattern.FindStringSubmatch(value); match != nil {
+		return parseLocalDateTime(match)
+	}
+	match := dateOnlyPattern.FindStringSubmatch(value)
+	if match == nil {
+		return time.Time{}, false
+	}
+	year, _ := strconv.Atoi(match[1])
+	month, day := 1, 1
+	if match[2] != "" {
+		month, _ = strconv.Atoi(match[2])
+	}
+	if match[3] != "" {
+		day, _ = strconv.Atoi(match[3])
+	}
+	if month < 1 || month > 12 || day < 1 || day > 31 {
+		return time.Time{}, false
+	}
+	wall := time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
+	if match[2] == "" || len(match[2]) == 2 &&
+		(match[3] == "" || len(match[3]) == 2) {
+		return wall.In(time.Local), true
+	}
+	return resolveLocalWallTime(wall), true
+}
+
+func parseLocalDateTime(match []string) (time.Time, bool) {
+	values := make([]int, 6)
+	for index := range values {
+		values[index], _ = strconv.Atoi(match[index+1])
+	}
+	year, month, day := values[0], values[1], values[2]
+	hour, minute, second := values[3], values[4], values[5]
+	nanosecond := 0
+	if fraction := match[7]; fraction != "" {
+		fraction = (fraction + "000000000")[:9]
+		nanosecond, _ = strconv.Atoi(fraction)
+	}
+	if month < 1 || month > 12 || day < 1 || day > 31 ||
+		hour < 0 || hour > 24 || minute < 0 || minute > 59 ||
+		second < 0 || second > 59 ||
+		hour == 24 && (minute != 0 || second != 0 || nanosecond != 0) {
+		return time.Time{}, false
+	}
+	wall := time.Date(
+		year, time.Month(month), day, hour, minute, second, nanosecond, time.UTC,
+	)
+	return resolveLocalWallTime(wall), true
+}
+
+func resolveLocalWallTime(wall time.Time) time.Time {
+	offsets := make(map[int]bool)
+	for _, nearby := range []time.Time{
+		wall.Add(-24 * time.Hour),
+		wall,
+		wall.Add(24 * time.Hour),
 	} {
-		date, err := time.ParseInLocation(layout, value, time.Local)
-		if err == nil {
-			return date.In(time.Local), true
+		_, offset := nearby.In(time.Local).Zone()
+		offsets[offset] = true
+	}
+	var earliest time.Time
+	for offset := range offsets {
+		candidate := wall.Add(-time.Duration(offset) * time.Second).In(time.Local)
+		if !sameWallTime(candidate, wall) {
+			continue
+		}
+		if earliest.IsZero() || candidate.Before(earliest) {
+			earliest = candidate
 		}
 	}
-	parts := strings.Split(value, "-")
-	if len(parts) >= 1 && len(parts) <= 3 {
-		year, err := strconv.Atoi(parts[0])
-		if err == nil {
-			month, day := 1, 1
-			if len(parts) > 1 {
-				month, err = strconv.Atoi(parts[1])
-			}
-			if err == nil && len(parts) > 2 {
-				day, err = strconv.Atoi(parts[2])
-			}
-			if err == nil && month >= 1 && month <= 12 && day >= 1 && day <= 31 {
-				return time.Date(
-					year, time.Month(month), day, 0, 0, 0, 0, time.UTC,
-				).In(time.Local), true
-			}
-		}
+	if !earliest.IsZero() {
+		return earliest
 	}
-	return time.Time{}, false
+	_, offset := wall.Add(-24 * time.Hour).In(time.Local).Zone()
+	return wall.Add(-time.Duration(offset) * time.Second).In(time.Local)
+}
+
+func sameWallTime(date, wall time.Time) bool {
+	return date.Year() == wall.Year() && date.Month() == wall.Month() &&
+		date.Day() == wall.Day() && date.Hour() == wall.Hour() &&
+		date.Minute() == wall.Minute() && date.Second() == wall.Second() &&
+		date.Nanosecond() == wall.Nanosecond()
 }
 
 func pad2(value int) string {

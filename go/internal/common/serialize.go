@@ -62,6 +62,11 @@ func serializeValue(
 			if value == nil {
 				return "null", nil
 			}
+			leave, err := enterVisit(reflect.ValueOf(value), visiting)
+			if err != nil {
+				return "", err
+			}
+			defer leave()
 			return serializeProperties(value.Properties, excludes, visiting)
 		}
 	}
@@ -253,15 +258,22 @@ func normalizeExcludes(value any) (map[string]any, error) {
 	if value == nil {
 		return result, nil
 	}
-	if err := mergeExcludes(result, reflect.ValueOf(value)); err != nil {
+	if err := mergeExcludes(
+		result,
+		reflect.ValueOf(value),
+		make(map[visit]bool),
+	); err != nil {
 		return nil, err
 	}
 	return result, nil
 }
 
-func mergeExcludes(target map[string]any, value reflect.Value) error {
-	for value.IsValid() &&
-		(value.Kind() == reflect.Interface || value.Kind() == reflect.Pointer) {
+func mergeExcludes(
+	target map[string]any,
+	value reflect.Value,
+	visiting map[visit]bool,
+) error {
+	for value.IsValid() && value.Kind() == reflect.Interface {
 		if value.IsNil() {
 			return nil
 		}
@@ -270,21 +282,55 @@ func mergeExcludes(target map[string]any, value reflect.Value) error {
 	if !value.IsValid() {
 		return nil
 	}
+	if value.Kind() == reflect.Pointer {
+		if value.IsNil() {
+			return nil
+		}
+		leave, err := enterVisit(value, visiting)
+		if err != nil {
+			return err
+		}
+		defer leave()
+		return mergeExcludes(target, value.Elem(), visiting)
+	}
 	switch value.Kind() {
 	case reflect.String:
 		addExcludePath(target, value.String())
 		return nil
-	case reflect.Array, reflect.Slice:
+	case reflect.Array:
 		for i := 0; i < value.Len(); i++ {
-			if err := mergeExcludes(target, value.Index(i)); err != nil {
+			if err := mergeExcludes(target, value.Index(i), visiting); err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Slice:
+		if value.IsNil() {
+			return nil
+		}
+		leave, err := enterVisit(value, visiting)
+		if err != nil {
+			return err
+		}
+		defer leave()
+		for i := 0; i < value.Len(); i++ {
+			if err := mergeExcludes(target, value.Index(i), visiting); err != nil {
 				return err
 			}
 		}
 		return nil
 	case reflect.Map:
+		if value.IsNil() {
+			return nil
+		}
 		if value.Type().Key().Kind() != reflect.String {
 			return fmt.Errorf("exclude map key %s is not a string", value.Type().Key())
 		}
+		leave, err := enterVisit(value, visiting)
+		if err != nil {
+			return err
+		}
+		defer leave()
 		iterator := value.MapRange()
 		for iterator.Next() {
 			name := iterator.Key().String()
@@ -300,7 +346,7 @@ func mergeExcludes(target map[string]any, value reflect.Value) error {
 				continue
 			}
 			nested := make(map[string]any)
-			if err := mergeExcludes(nested, entry); err != nil {
+			if err := mergeExcludes(nested, entry, visiting); err != nil {
 				return fmt.Errorf("exclude property %q: %w", name, err)
 			}
 			target[name] = nested
