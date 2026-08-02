@@ -68,6 +68,7 @@ func run() error {
 	handlers := map[string]func(*json.Decoder) (any, error){
 		"cli.defaults":             handleCLIDefaults,
 		"cli.env":                  handleCLI,
+		"cli.find-config":          handleCLIFind,
 		"cli.command":              handleCLICommand,
 		"cli.options":              handleCLIOptions,
 		"cli.resolve":              handleCLIResolve,

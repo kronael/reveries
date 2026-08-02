@@ -2,6 +2,7 @@ package cli
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -848,5 +849,89 @@ func TestMapArgsWritesFalsyArguments(t *testing.T) {
 	server := config["server"].(map[string]any)
 	if server["openBrowser"] != false || server["basePath"] != "" {
 		t.Errorf("server = %v, want the falsy arguments written", server)
+	}
+}
+
+func TestConfigLookupFilesFollowTheSearchOrder(t *testing.T) {
+	lookup := ConfigLookup{
+		ConfigFile: "/explicit.yml",
+		ConfigDir:  "/configured",
+		WorkingDir: "/work",
+		GalleryDir: "/gallery",
+		HomeDir:    "/home/tester",
+	}
+
+	files := ConfigLookupFiles(lookup)
+	want := []string{
+		"/explicit.yml",
+		"/configured/gallery.config.yml",
+		"/configured/gallery.config.json",
+		"/work/gallery.config.yml",
+		"/work/gallery.config.json",
+		"/gallery/gallery.config.yml",
+		"/gallery/gallery.config.json",
+		"/home/tester/.config/home-gallery/gallery.config.yml",
+		"/home/tester/.config/home-gallery/gallery.config.json",
+		"/home/tester/.gallery.config.yml",
+		"/home/tester/.gallery.config.json",
+		"/etc/gallery.config.yml",
+		"/etc/gallery.config.json",
+	}
+	if !reflect.DeepEqual(files, want) {
+		t.Errorf("candidates = %v, want %v", files, want)
+	}
+}
+
+func TestConfigLookupSkipsUnsetSources(t *testing.T) {
+	files := ConfigLookupFiles(ConfigLookup{
+		WorkingDir: "/work",
+		GalleryDir: "/gallery",
+		HomeDir:    "/home/tester",
+	})
+	for _, file := range files {
+		if file == "/explicit.yml" || file == "/configured/gallery.config.yml" {
+			t.Errorf("unset source %s was searched", file)
+		}
+	}
+
+	// The system directory is not searched on Windows.
+	windows := ConfigLookupFiles(ConfigLookup{
+		WorkingDir: `C:\work`, GalleryDir: `C:\gallery`, HomeDir: `C:\home`, Windows: true,
+	})
+	for _, file := range windows {
+		if strings.HasPrefix(file, "/etc") {
+			t.Errorf("the system directory was searched on windows: %s", file)
+		}
+	}
+}
+
+func TestDefaultDirectoriesFollowThePlatform(t *testing.T) {
+	if got := DefaultConfigDir("/home/tester", false); got != "/home/tester/.config/home-gallery" {
+		t.Errorf("config dir = %q", got)
+	}
+	if got := DefaultCacheDir("/home/tester", false); got != "/home/tester/.cache" {
+		t.Errorf("cache dir = %q", got)
+	}
+	if got := DefaultConfigDir(`C:\home`, true); got != `C:\home/home-gallery/config` {
+		t.Errorf("windows config dir = %q", got)
+	}
+}
+
+func TestFindConfigReportsTheFirstExisting(t *testing.T) {
+	lookup := ConfigLookup{
+		WorkingDir: "/work", GalleryDir: "/gallery", HomeDir: "/home/tester",
+	}
+
+	present := map[string]bool{
+		"/work/gallery.config.json":                            true,
+		"/home/tester/.config/home-gallery/gallery.config.yml": true,
+	}
+	found, ok := FindConfig(lookup, func(file string) bool { return present[file] })
+	if !ok || found != "/work/gallery.config.json" {
+		t.Errorf("found = %q/%v, want the working directory file", found, ok)
+	}
+
+	if _, ok := FindConfig(lookup, func(string) bool { return false }); ok {
+		t.Error("a configuration was reported without any file")
 	}
 }

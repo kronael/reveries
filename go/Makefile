@@ -43,6 +43,7 @@ parity: build oracle
 		parity/cli_config.test.mjs \
 		parity/cli_defaults.test.mjs \
 		parity/cli_env.test.mjs \
+		parity/cli_find.test.mjs \
 		parity/cli_map.test.mjs \
 		parity/cli_options.test.mjs \
 		parity/cli_resolve.test.mjs \

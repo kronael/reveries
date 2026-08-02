@@ -224,6 +224,47 @@ func handleCLICommand(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type cliFindRequest struct {
+	ConfigFile string   `json:"configFile"`
+	ConfigDir  string   `json:"configDir"`
+	WorkingDir string   `json:"workingDir"`
+	GalleryDir string   `json:"galleryDir"`
+	HomeDir    string   `json:"homeDir"`
+	Existing   []string `json:"existing"`
+}
+
+func handleCLIFind(decoder *json.Decoder) (any, error) {
+	var request cliFindRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli find request: %w", err)
+	}
+
+	lookup := cli.ConfigLookup{
+		ConfigFile: request.ConfigFile,
+		ConfigDir:  request.ConfigDir,
+		WorkingDir: request.WorkingDir,
+		GalleryDir: request.GalleryDir,
+		HomeDir:    request.HomeDir,
+	}
+
+	present := map[string]bool{}
+	for _, file := range request.Existing {
+		present[file] = true
+	}
+	found, ok := cli.FindConfig(lookup, func(file string) bool {
+		return present[file]
+	})
+
+	var result any
+	if ok {
+		result = found
+	}
+	return map[string]any{
+		"candidates": cli.ConfigLookupFiles(lookup),
+		"found":      result,
+	}, nil
+}
+
 func handleCLIOptions(decoder *json.Decoder) (any, error) {
 	var ignored map[string]any
 	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {
