@@ -1,4 +1,4 @@
-## RV1 — Semantic filters cannot run through the synchronous query engine (2026-07-30, proposed)
+## RV1 — ✅ FIXED 2026-08-01 Semantic filters cannot run through the synchronous query engine (2026-07-30, proposed)
 
 The semantic plugin installs an async predicate, but the query executor passes it
 to synchronous `Array.filter`. Every Promise is truthy, so queries retain the
@@ -10,10 +10,10 @@ query contract rather than an async predicate hidden in the existing contract.
 - **Scope:** webapp query execution
 - **Affected:** semantic search and semantic ordering
 - **Source:** packages/webapp/src/plugin/semanticQueryPlugin.ts:94
-- **Status:** proposed
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** ce5293a
 
-## RV2 — Database discards the vectors semantic search needs (2026-07-30, proposed)
+## RV2 — ✅ FIXED 2026-08-01 Database discards the vectors semantic search needs (2026-07-30, proposed)
 
 The database exports only the lossy MobileNet-oriented `similarityHash`, while
 the semantic plugin expects raw SigLIP embeddings. The fallback decoder reads
@@ -26,10 +26,10 @@ change.
 - **Scope:** extractor/database/webapp embedding contract
 - **Affected:** all semantic image scoring
 - **Source:** packages/database/src/media/similarity.js:5
-- **Status:** proposed
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** ce5293a
 
-## RV3 — Browser cannot reach the text embedding endpoint (2026-07-30, proposed)
+## RV3 — ✅ FIXED 2026-08-01 Browser cannot reach the text embedding endpoint (2026-07-30, proposed)
 
 The browser posts to same-origin `/text-embed`, but only the separate ML API
 defines that route. The gallery server does not proxy it and the current
@@ -41,10 +41,10 @@ cross-origin contract.
 - **Scope:** gallery server / ML API boundary
 - **Affected:** every semantic text query
 - **Source:** packages/webapp/src/plugin/semanticQueryPlugin.ts:40
-- **Status:** proposed
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** ce5293a
 
-## RV4 — SigLIP text inference uses the wrong padding contract (2026-07-30, open)
+## RV4 — ✅ FIXED 2026-08-01 SigLIP text inference uses the wrong padding contract (2026-07-30, open)
 
 The tokenizer uses `padding: true`, but SigLIP requires max-length padding.
 Single-query token shapes therefore differ from the expected 64-token input and
@@ -55,10 +55,10 @@ vector length, not retrieval behavior.
 - **Scope:** ML API inference
 - **Affected:** text embeddings and retrieval quality
 - **Source:** packages/api-server/src/tensorflow/models/clip.js:74
-- **Status:** open
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** c9f0b00
 
-## RV5 — Migration deletes embeddings before an unusable recovery path (2026-07-30, open)
+## RV5 — ✅ FIXED 2026-08-01 Migration deletes embeddings before an unusable recovery path (2026-07-30, open)
 
 The migration script deletes every `similarity-embeddings.json` before proving a
 replacement can be generated. It then tells users to run nonexistent
@@ -69,10 +69,10 @@ are incorrectly prefixed with the home directory.
 - **Scope:** migration
 - **Affected:** existing galleries upgrading from MobileNet
 - **Source:** scripts/migrate-to-siglip.sh:17
-- **Status:** open
-- **Fix:**
+- **Status:** resolved-not-yet-removed
+- **Fix:** 6129143
 
-## RV6 — Docker artifacts deploy upstream rather than Reveries (2026-07-30, open)
+## RV6 — Local Docker packaging is not deployment-proven (2026-07-30, open)
 
 Compose references upstream HomeGallery images, so none of the local SigLIP
 changes are present. The API image can also succeed after a failed model
@@ -84,17 +84,34 @@ Both services default to port 3000, which conflicts under Morha host networking.
 - **Affected:** image builds and hel1v5 deployment
 - **Source:** docker-compose.yml:3
 - **Status:** open
-- **Fix:**
+- **Fix:** Local-image wiring exists in 08b1838; clean image builds, pinned
+  install reproducibility, UID/GID setup, and target startup remain unverified.
 
 ## RV7 — hel1v5 lacks safe capacity for the ML image (2026-07-30, open)
 
-The host has about 9.2 GB free disk at 97% utilization, roughly 1 GB available
-RAM, and full 5 GB swap. Docker reports 25.94 GB of build cache, but reclaiming
-it is a separate destructive operation requiring explicit authorization.
+On 2026-08-02 the host had about 23 GB free disk, 1.7 GB available RAM, and
+2.6 GB of 5 GB swap in use. A production Uvicorn process was already using
+about 3 GB RSS, and a prior ML test caused a kernel OOM kill. Building or
+starting the model image here is unsafe until capacity is freed or inference is
+moved.
 
 - **Severity:** high
 - **Scope:** hel1v5 capacity
 - **Affected:** Reveries image build and SigLIP runtime
-- **Source:** host metrics observed 2026-07-30 19:21 UTC
+- **Source:** host metrics and kernel OOM behavior observed 2026-08-02
 - **Status:** open
+- **Fix:**
+
+## RV8 — Concurrent extractor tasks cannot propagate async errors (2026-08-02, proposed)
+
+The parallel extractor transform acknowledges input before asynchronous work
+finishes and its task callback accepts no error. Invalid ML responses can be
+kept out of storage, but the extraction pipeline cannot reject without a
+redesign of the concurrent queue and flush contract.
+
+- **Severity:** high
+- **Scope:** stream/extractor error propagation
+- **Affected:** visible semantic inference and validation failures
+- **Source:** packages/stream/src/parallel.ts:51
+- **Status:** proposed
 - **Fix:**
