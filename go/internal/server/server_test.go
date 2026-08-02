@@ -283,3 +283,113 @@ func TestInjectSocialMetaTagsNeedsAHead(t *testing.T) {
 		t.Errorf("body without a head was modified: %q", got)
 	}
 }
+
+type cacheLog struct {
+	messages []string
+}
+
+func (log *cacheLog) Trace(message string) {
+	log.messages = append(log.messages, "trace: "+message)
+}
+
+func (log *cacheLog) Debug(message string) {
+	log.messages = append(log.messages, "debug: "+message)
+}
+
+func TestQueryTextCacheConvertsEachEntryOnce(t *testing.T) {
+	cache := NewQueryTextCache(nil)
+	calls := 0
+	textFn := cache.TextFn(func(entry *TextEntry) string {
+		calls++
+		return entry.ID
+	})
+
+	first := &TextEntry{ID: "a"}
+	second := &TextEntry{ID: "b"}
+	for range 3 {
+		textFn(first)
+		textFn(second)
+	}
+
+	if calls != 2 {
+		t.Errorf("calls = %d, want one per entry", calls)
+	}
+	if cache.Size() != 2 {
+		t.Errorf("size = %d, want 2", cache.Size())
+	}
+
+	// The cache is keyed by identity, so an equal entry is cached separately.
+	textFn(&TextEntry{ID: "a"})
+	if calls != 3 {
+		t.Errorf("calls = %d, want an equal entry to miss the cache", calls)
+	}
+}
+
+func TestQueryTextCacheClearsOnDatabaseReload(t *testing.T) {
+	log := &cacheLog{}
+	cache := NewQueryTextCache(log)
+	textFn := cache.TextFn(func(entry *TextEntry) string { return entry.ID })
+	entry := &TextEntry{ID: "a"}
+	textFn(entry)
+
+	cache.HandleServerEvent("somethingElse")
+	if cache.Size() != 1 {
+		t.Error("an unrelated server event cleared the cache")
+	}
+
+	cache.HandleServerEvent("databaseReloaded")
+	if cache.Size() != 0 {
+		t.Errorf("size = %d, want the cache cleared", cache.Size())
+	}
+	if len(log.messages) != 1 || log.messages[0] != "trace: Clear query text cache" {
+		t.Errorf("messages = %v", log.messages)
+	}
+}
+
+func TestQueryTextCacheDropsUpdatedEntries(t *testing.T) {
+	log := &cacheLog{}
+	cache := NewQueryTextCache(log)
+	textFn := cache.TextFn(func(entry *TextEntry) string { return entry.ID })
+
+	first := &TextEntry{ID: "a"}
+	second := &TextEntry{ID: "b"}
+	uncached := &TextEntry{ID: "c"}
+	textFn(first)
+	textFn(second)
+
+	// An entry that was never cached produces no message at all.
+	cache.HandleDatabaseEvent("updateEntries", []*TextEntry{uncached})
+	if len(log.messages) != 0 {
+		t.Errorf("messages = %v, want none for an uncached entry", log.messages)
+	}
+	if cache.Size() != 2 {
+		t.Errorf("size = %d, want both entries kept", cache.Size())
+	}
+
+	cache.HandleDatabaseEvent("updateEntries", []*TextEntry{first, uncached})
+	if cache.Size() != 1 {
+		t.Errorf("size = %d, want only the updated entry dropped", cache.Size())
+	}
+	want := "trace: Cleared query text cache for 1 entries"
+	if len(log.messages) != 1 || log.messages[0] != want {
+		t.Errorf("messages = %v, want [%q]", log.messages, want)
+	}
+
+	cache.HandleDatabaseEvent("somethingElse", []*TextEntry{second})
+	if cache.Size() != 1 {
+		t.Error("an unrelated database event changed the cache")
+	}
+}
+
+func TestUsesQueryTextCacheOnlyForServerAndCLI(t *testing.T) {
+	for _, contextType := range []string{"serverContext", "cliContext"} {
+		if !UsesQueryTextCache(contextType) {
+			t.Errorf("%s should use the cache", contextType)
+		}
+	}
+	for _, contextType := range []string{"browserContext", "", "server"} {
+		if UsesQueryTextCache(contextType) {
+			t.Errorf("%s should not use the cache", contextType)
+		}
+	}
+}

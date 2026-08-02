@@ -78,6 +78,7 @@ func run() error {
 		"query.parser":             handleQuery,
 		"server":                   handleServer,
 		"server.social":            handleSocial,
+		"server.query-cache":       handleQueryCache,
 		"stream.json":              handleStreamJSON,
 		"stream.sync":              handleStream,
 		"storage.contracts":        handleStorage,
