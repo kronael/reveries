@@ -411,3 +411,50 @@ a table with a transformation, so nothing caught it.
 - **Status:** fixed
 - **Fix:** apply the transformation the mapping names, and drive every command
   table through `parity/cli_transform.test.mjs`.
+
+## RV27 — A parity fixture was never run (2026-08-02, fixed)
+
+`parity/command_defaults.test.mjs` was written but never listed in the `parity`
+target, so `make parity` had never run it. The fixture that exists to prove the
+database and storage defaults match the oracle therefore proved nothing from
+the day it was added, and nothing reported a gap because a target only runs
+what it names. The argument transformation fixture was listed twice in the same
+target, which hid the count.
+
+- **Severity:** high
+- **Scope:** differential parity harness
+- **Affected:** the command defaults fixture
+- **Source:** go/Makefile:34
+- **Status:** fixed
+- **Fix:** list every fixture once; the suite now runs all 56.
+
+## RV28 — The extractor migration writes through a missing object (2026-08-02, open)
+
+`migrateExtractorConfig` moves a configured `extractor.geoAddressLanguage` into
+`extractor.geoReverse.addressLanguage` without creating `geoReverse`. A
+configuration that carries the old key and no geo reverse settings — exactly
+what an upgrade from v1.4.1 produces when the geo server was left at its
+default — throws a TypeError and the extractor never starts. The Go port
+reports the configuration as unmigratable instead, which is a deliberate
+divergence on input the oracle cannot serve.
+
+- **Severity:** medium
+- **Scope:** extractor configuration migration
+- **Affected:** an upgrade carrying geoAddressLanguage without geoReverse
+- **Source:** packages/cli/src/extractor.js:48
+- **Status:** open
+- **Fix:**
+
+## RV29 — Creating a plugin reads through a missing object (2026-08-02, open)
+
+`setCreatePluginDefaults` reads `config.createPlugin.baseDir` without checking
+that `createPlugin` exists, so running the plugin create command against a
+configuration that has no `createPlugin` section throws rather than filling in
+the defaults it exists to fill in. The Go port reports it.
+
+- **Severity:** low
+- **Scope:** plugin creation defaults
+- **Affected:** plugin create without a createPlugin section
+- **Source:** packages/cli/src/plugin.js:19
+- **Status:** open
+- **Fix:**
