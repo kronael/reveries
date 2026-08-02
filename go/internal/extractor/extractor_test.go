@@ -3,9 +3,11 @@ package extractor
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -610,5 +612,74 @@ func TestUsesNativeCommandMatchesExactly(t *testing.T) {
 			t.Errorf("UsesNativeCommand(%v, %q) = %v, want %v",
 				test.useNative, test.tool, got, test.want)
 		}
+	}
+}
+
+func TestParseGPSCoordinateConvertsToDecimalDegrees(t *testing.T) {
+	tests := []struct {
+		value string
+		want  float64
+		ok    bool
+	}{
+		{value: `48 deg 7' 24.44" N`, want: 48 + 7.0/60 + 24.44/3600, ok: true},
+		{value: `11 deg 30' 0.00" E`, want: 11.5, ok: true},
+		// A southern or western coordinate is negative.
+		{value: `33 deg 52' 7.68" S`, want: -(33 + 52.0/60 + 7.68/3600), ok: true},
+		{value: `151 deg 12' 33.48" W`, want: -(151 + 12.0/60 + 33.48/3600), ok: true},
+		{value: "48.1234"},
+		{value: ""},
+		{value: `48 deg 7' 24.44"`},
+	}
+
+	for _, test := range tests {
+		got, ok := ParseGPSCoordinate(test.value)
+		if ok != test.ok {
+			t.Errorf("ParseGPSCoordinate(%q) ok = %v, want %v", test.value, ok, test.ok)
+			continue
+		}
+		if ok && math.Abs(got-test.want) > 1e-9 {
+			t.Errorf("ParseGPSCoordinate(%q) = %v, want %v", test.value, got, test.want)
+		}
+	}
+}
+
+func TestParseGPSPositionTagJoinsWithASpace(t *testing.T) {
+	position, ok := ParseGPSPositionTag(`48 deg 7' 24.44" N, 11 deg 30' 0.00" E`)
+	if !ok {
+		t.Fatal("a printed position was not converted")
+	}
+	if !strings.HasPrefix(position, "48.123") || !strings.HasSuffix(position, " 11.5") {
+		t.Errorf("position = %q", position)
+	}
+
+	if _, ok := ParseGPSPositionTag("48.1 11.5"); ok {
+		t.Error("a decimal pair was treated as a printed position")
+	}
+}
+
+func TestExifFeaturesSelectsOnlyThePipelineTags(t *testing.T) {
+	tags := map[string]any{
+		"Make":            "TestCam",
+		"Model":           "Pixel 8",
+		"ISO":             float64(400),
+		"ExifToolVersion": 12.78,
+		"FileName":        "photo.jpg",
+		"Directory":       "/tmp",
+	}
+
+	features := ExifFeatures(tags)
+	if features["Make"] != "TestCam" || features["ISO"] != float64(400) {
+		t.Errorf("features = %v", features)
+	}
+	for _, volatile := range []string{"ExifToolVersion", "FileName", "Directory"} {
+		if _, present := features[volatile]; present {
+			t.Errorf("%s should not be a compared feature", volatile)
+		}
+		if !IsVolatileExifTag(volatile) {
+			t.Errorf("%s is not marked volatile", volatile)
+		}
+	}
+	if IsVolatileExifTag("Model") {
+		t.Error("Model is marked volatile")
 	}
 }

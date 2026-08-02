@@ -293,3 +293,20 @@ helpers defined there.
 - **Source:** packages/cli/src/database.js:5
 - **Status:** resolved-not-yet-removed
 - **Fix:** tables exported and pinned by parity/cli_arg_mappings.test.mjs
+
+## RV19 — Exif dates are rendered in a timezone inferred from the coordinates (2026-08-02, open)
+
+The reader the oracle uses does not return the date the binary prints. It
+infers a timezone from the file's coordinates and renders the date in it, so a
+photo taken at 48.12/11.5 reports `2026-01-02T03:04:05+01:00` where the binary
+prints `2026:01:02 03:04:05`. Reproducing that means porting the reader's
+timezone inference, including its coordinate to zone lookup, rather than the
+gallery's own behaviour. The date tags are therefore read but not compared, and
+every other tag the pipeline consumes is compared exactly.
+
+- **Severity:** medium
+- **Scope:** go extractor exif reading
+- **Affected:** the stored capture date of a photo with coordinates
+- **Source:** go/internal/extractor/exiftool.go:26
+- **Status:** open
+- **Fix:**

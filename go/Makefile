@@ -55,6 +55,7 @@ parity: build oracle
 		parity/events_api.test.mjs \
 		parity/extractor.test.mjs \
 		parity/exif.test.mjs \
+		parity/exif_read.test.mjs \
 		parity/ffprobe.test.mjs \
 		parity/geo.test.mjs \
 		parity/native.test.mjs \

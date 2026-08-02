@@ -127,6 +127,27 @@ func handleNative(decoder *json.Decoder) (any, error) {
 	return map[string]any{"names": names, "uses": uses}, nil
 }
 
+type exifReadRequest struct {
+	Exiftool string `json:"exiftool"`
+	File     string `json:"file"`
+}
+
+func handleExifRead(decoder *json.Decoder) (any, error) {
+	var request exifReadRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode exif read request: %w", err)
+	}
+
+	tags, err := extractor.ReadExifTags(request.Exiftool, request.File)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, nil
+	}
+	return map[string]any{
+		"features": extractor.ExifFeatures(tags),
+		"error":    nil,
+	}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {
