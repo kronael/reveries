@@ -69,6 +69,7 @@ func run() error {
 		"cli.defaults":             handleCLIDefaults,
 		"cli.env":                  handleCLI,
 		"cli.find-config":          handleCLIFind,
+		"cli.read":                 handleCLIRead,
 		"cli.command":              handleCLICommand,
 		"cli.options":              handleCLIOptions,
 		"cli.resolve":              handleCLIResolve,

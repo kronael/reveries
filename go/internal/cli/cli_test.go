@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -933,5 +935,81 @@ func TestFindConfigReportsTheFirstExisting(t *testing.T) {
 
 	if _, ok := FindConfig(lookup, func(string) bool { return false }); ok {
 		t.Error("a configuration was reported without any file")
+	}
+}
+
+func TestConfigFormatOfRecognisesExtensions(t *testing.T) {
+	tests := []struct {
+		file string
+		want ConfigFormat
+	}{
+		{file: "gallery.config.yml", want: ConfigFormatYAML},
+		{file: "gallery.config.yaml", want: ConfigFormatYAML},
+		{file: "GALLERY.CONFIG.YML", want: ConfigFormatYAML},
+		{file: "config.YaMl", want: ConfigFormatYAML},
+		{file: ".yml", want: ConfigFormatYAML},
+		{file: "gallery.config.json", want: ConfigFormatJSON},
+		{file: "GALLERY.CONFIG.JSON", want: ConfigFormatJSON},
+		{file: "gallery.config.txt", want: ConfigFormatUnknown},
+		{file: "gallery.config", want: ConfigFormatUnknown},
+		{file: "gallery.yml.txt", want: ConfigFormatUnknown},
+	}
+
+	for _, test := range tests {
+		if got := ConfigFormatOf(test.file); got != test.want {
+			t.Errorf("ConfigFormatOf(%q) = %v, want %v", test.file, got, test.want)
+		}
+	}
+}
+
+func TestReadConfigReportsBadFiles(t *testing.T) {
+	dir := t.TempDir()
+	env := map[string]string{"HOME": "/home/tester"}
+
+	unknown := filepath.Join(dir, "gallery.config.txt")
+	_, err := ReadConfig(unknown, env)
+	want := "Unknown file extension of '" + unknown + "'. Expect a .yaml or .json file"
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+
+	missing := filepath.Join(dir, "absent.json")
+	_, err = ReadConfig(missing, env)
+	want = "Configuration file " + missing + " does not exist"
+	if err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+
+	// A yaml file needs a parser this port does not have.
+	yamlFile := filepath.Join(dir, "gallery.config.yml")
+	if err := os.WriteFile(yamlFile, []byte("sources: []\n"), 0o600); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	if _, err := ReadConfig(yamlFile, env); err != ErrYAMLUnsupported {
+		t.Errorf("yaml error = %v, want the unsupported marker", err)
+	}
+}
+
+func TestReadDataExpandsAndResolves(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester"}
+	config, err := ReadData(
+		[]byte(`{"sources":[{"dir":"~/Pictures"}],"storage":{"dir":"./storage"}}`),
+		"/base",
+		env,
+	)
+	if err != nil {
+		t.Fatalf("ReadData returned %v", err)
+	}
+
+	source := config["sources"].([]any)[0].(map[string]any)
+	if source["dir"] != "/home/tester/Pictures" {
+		t.Errorf("source dir = %v", source["dir"])
+	}
+	if config["storage"].(map[string]any)["dir"] != "/base/storage" {
+		t.Errorf("storage dir = %v", config["storage"])
+	}
+	// The defaults are filled in before the values are resolved.
+	if config["server"].(map[string]any)["port"] != float64(3000) {
+		t.Errorf("server port = %v", config["server"])
 	}
 }

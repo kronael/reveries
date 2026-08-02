@@ -265,6 +265,46 @@ func handleCLIFind(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type cliReadRequest struct {
+	ConfigFile string            `json:"configFile"`
+	Raw        string            `json:"raw"`
+	BaseDir    string            `json:"baseDir"`
+	Env        map[string]string `json:"env"`
+	FormatOnly bool              `json:"formatOnly"`
+}
+
+func handleCLIRead(decoder *json.Decoder) (any, error) {
+	var request cliReadRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli read request: %w", err)
+	}
+
+	if request.FormatOnly {
+		format := "unknown"
+		switch cli.ConfigFormatOf(request.ConfigFile) {
+		case cli.ConfigFormatYAML:
+			format = "yaml"
+		case cli.ConfigFormatJSON:
+			format = "json"
+		}
+		return map[string]any{"format": format}, nil
+	}
+
+	if request.ConfigFile != "" {
+		config, err := cli.ReadConfig(request.ConfigFile, request.Env)
+		if err != nil {
+			return map[string]any{"error": err.Error(), "config": nil}, nil
+		}
+		return map[string]any{"error": nil, "config": config}, nil
+	}
+
+	config, err := cli.ReadData([]byte(request.Raw), request.BaseDir, request.Env)
+	if err != nil {
+		return map[string]any{"error": err.Error(), "config": nil}, nil
+	}
+	return map[string]any{"error": nil, "config": config}, nil
+}
+
 func handleCLIOptions(decoder *json.Decoder) (any, error) {
 	var ignored map[string]any
 	if err := decoder.Decode(&ignored); err != nil && err.Error() != "EOF" {

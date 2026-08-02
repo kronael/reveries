@@ -256,3 +256,20 @@ consistent changes the order query plugins run in.
 - **Source:** packages/plugin/src/query/queryExecutor.ts:8
 - **Status:** open
 - **Fix:**
+
+## RV17 — Yaml configurations cannot be read by the Go port (2026-08-02, open)
+
+The gallery reads its configuration from yaml or json, and yaml is the default
+a fresh install writes. The Go port has no dependencies and the standard
+library has no yaml parser, so `ReadConfig` recognises a yaml file and refuses
+it rather than mis-parsing it. Reading yaml needs the port's first third party
+dependency, which is a project decision: which parser, and whether its
+behaviour on anchors, merge keys, and multiple documents has to match the
+`yaml` package the oracle uses.
+
+- **Severity:** high
+- **Scope:** go cli configuration
+- **Affected:** every command started from a yaml configuration
+- **Source:** go/internal/cli/read_config.go:45
+- **Status:** open
+- **Fix:**
