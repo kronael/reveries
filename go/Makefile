@@ -17,14 +17,16 @@ oracle:
 	@test "$$($(NODE) --version)" = "v22.23.2"
 	cd .. && $(PNPM) --filter @home-gallery/common \
 		--filter @home-gallery/events --filter @home-gallery/logger \
+		--filter @home-gallery/extractor \
 		--filter @home-gallery/plugin --filter @home-gallery/query \
 		--filter @home-gallery/stream build:js
 	cd .. && $(PNPM) --filter @home-gallery/storage build
 
 test:
 	$(GO) test -race -count=1 ./internal/common ./internal/logging \
-		./internal/events ./internal/parity ./internal/plugins \
-		./internal/query ./internal/storage ./internal/stream ./cmd/parity
+		./internal/events ./internal/extractor ./internal/parity \
+		./internal/plugins ./internal/query ./internal/storage \
+		./internal/stream ./cmd/parity
 
 parity: build oracle
 	TZ=UTC LANG=C.UTF-8 NODE_OPTIONS= PARITY_BIN="$(CURDIR)/dist/parity" \
@@ -33,6 +35,7 @@ parity: build oracle
 		parity/logging_structured.test.mjs \
 		parity/logging_transport.test.mjs \
 		parity/events.test.mjs \
+		parity/extractor.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
 		parity/plugins.test.mjs \
 		parity/query_parser.test.mjs \
@@ -49,8 +52,9 @@ right:
 		./internal/events ./internal/plugins ./internal/query \
 		./internal/storage ./internal/stream ./cmd/parity
 	$(STATICCHECK) ./internal/common ./internal/logging \
-		./internal/events ./internal/parity ./internal/plugins \
-		./internal/query ./internal/storage ./internal/stream ./cmd/parity
+		./internal/events ./internal/extractor ./internal/parity \
+		./internal/plugins ./internal/query ./internal/storage \
+		./internal/stream ./cmd/parity
 	$(GOVULNCHECK) ./...
 
 clean:

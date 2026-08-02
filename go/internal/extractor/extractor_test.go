@@ -1,0 +1,422 @@
+package extractor
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"testing"
+)
+
+type stubStorage struct {
+	files   map[string]map[string]bool
+	preview string
+	writes  []string
+	readErr error
+}
+
+func newStubStorage(entry *Entry, suffixes ...string) *stubStorage {
+	files := map[string]bool{}
+	for _, suffix := range suffixes {
+		files[suffix] = true
+	}
+	return &stubStorage{
+		files:   map[string]map[string]bool{entry.String(): files},
+		preview: "preview",
+	}
+}
+
+func (storage *stubStorage) HasFile(entry *Entry, suffix string) bool {
+	return storage.files[entry.String()][suffix]
+}
+
+func (storage *stubStorage) ReadFile(entry *Entry, suffix string) ([]byte, error) {
+	if storage.readErr != nil {
+		return nil, storage.readErr
+	}
+	return []byte(storage.preview), nil
+}
+
+func (storage *stubStorage) WriteFile(entry *Entry, suffix string, data any) error {
+	storage.writes = append(storage.writes, suffix)
+	storage.files[entry.String()][suffix] = true
+	return nil
+}
+
+type stubLog struct {
+	messages []string
+}
+
+func (log *stubLog) Debug(message string) { log.messages = append(log.messages, "debug: "+message) }
+func (log *stubLog) Info(message string)  { log.messages = append(log.messages, "info: "+message) }
+func (log *stubLog) Warn(message string)  { log.messages = append(log.messages, "warn: "+message) }
+
+func testEntry(mediaType string) *Entry {
+	return &Entry{
+		SHA1Sum:   "0123456789abcdef",
+		IndexName: "files",
+		Filename:  "photo.jpg",
+		Type:      mediaType,
+	}
+}
+
+func TestEntryStringsLikeAStorageEntry(t *testing.T) {
+	entry := testEntry("image")
+	if entry.String() != "0123456:files:photo.jpg" {
+		t.Errorf("String() = %q", entry.String())
+	}
+
+	short := &Entry{SHA1Sum: "abc", IndexName: "i", Filename: "f"}
+	if short.String() != "abc:i:f" {
+		t.Errorf("short String() = %q", short.String())
+	}
+}
+
+func testOptions() APIServerOptions {
+	return APIServerOptions{
+		Name:                 "similarity embeddings",
+		APIPath:              "/embeddings",
+		ImagePreviewSuffixes: []string{"image-preview-320.jpg", "image-preview-800.jpg"},
+		EntrySuffix:          "semantic-embeddings.json",
+		Concurrent:           1,
+		Timeout:              5,
+	}
+}
+
+func TestTestAcceptsOnlyImagesNeedingTheResult(t *testing.T) {
+	tests := []struct {
+		label    string
+		entry    *Entry
+		suffixes []string
+		want     bool
+	}{
+		{
+			label:    "image with a preview",
+			entry:    testEntry("image"),
+			suffixes: []string{"image-preview-800.jpg"},
+			want:     true,
+		},
+		{
+			label:    "raw image with a preview",
+			entry:    testEntry("rawImage"),
+			suffixes: []string{"image-preview-320.jpg"},
+			want:     true,
+		},
+		{
+			label:    "video",
+			entry:    testEntry("video"),
+			suffixes: []string{"image-preview-800.jpg"},
+		},
+		{
+			label:    "unknown type",
+			entry:    testEntry(""),
+			suffixes: []string{"image-preview-800.jpg"},
+		},
+		{
+			label: "no preview",
+			entry: testEntry("image"),
+		},
+		{
+			label:    "result already stored",
+			entry:    testEntry("image"),
+			suffixes: []string{"image-preview-800.jpg", "semantic-embeddings.json"},
+		},
+	}
+
+	for _, test := range tests {
+		storage := newStubStorage(test.entry, test.suffixes...)
+		api := NewAPIServerEntry(storage, testOptions(), nil, nil)
+		if got := api.Test(test.entry); got != test.want {
+			t.Errorf("%s: Test = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestEntryFileBySuffixesReturnsTheFirstMatch(t *testing.T) {
+	entry := testEntry("image")
+	storage := newStubStorage(entry, "image-preview-320.jpg", "image-preview-800.jpg")
+
+	suffix, ok := EntryFileBySuffixes(storage, entry, testOptions().ImagePreviewSuffixes)
+	if !ok || suffix != "image-preview-320.jpg" {
+		t.Errorf("suffix = %q/%v, want the first configured suffix", suffix, ok)
+	}
+
+	empty := newStubStorage(entry)
+	if _, ok := EntryFileBySuffixes(empty, entry, testOptions().ImagePreviewSuffixes); ok {
+		t.Error("reported a suffix without any stored preview")
+	}
+}
+
+// scriptedServer replays statuses and bodies in order.
+func scriptedServer(t *testing.T, responses ...[2]string) *httptest.Server {
+	t.Helper()
+	served := 0
+	server := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, _ *http.Request) {
+			response := [2]string{"200", "{}"}
+			if served < len(responses) {
+				response = responses[served]
+			}
+			served++
+			status := 200
+			fmt.Sscanf(response[0], "%d", &status)
+			writer.WriteHeader(status)
+			fmt.Fprint(writer, response[1])
+		},
+	))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestProcessStoresTheResponse(t *testing.T) {
+	entry := testEntry("image")
+	storage := newStubStorage(entry, "image-preview-800.jpg")
+	server := scriptedServer(t, [2]string{"200", `{"model":"siglip","version":"1","data":[0.5]}`})
+
+	options := testOptions()
+	options.APIServerURL = server.URL
+	options.ValidateResponse = ValidateSigLIPEmbedding
+	log := &stubLog{}
+	api := NewAPIServerEntry(storage, options, nil, log)
+
+	api.Process(entry)
+
+	if !reflect.DeepEqual(storage.writes, []string{"semantic-embeddings.json"}) {
+		t.Errorf("writes = %v, want the entry suffix", storage.writes)
+	}
+	if api.CurrentErrors() != 0 {
+		t.Errorf("errors = %d, want none", api.CurrentErrors())
+	}
+	want := "debug: Fetched similarity embeddings for 0123456:files:photo.jpg"
+	if !reflect.DeepEqual(log.messages, []string{want}) {
+		t.Errorf("messages = %v, want [%q]", log.messages, want)
+	}
+}
+
+func TestProcessRecordsFailures(t *testing.T) {
+	tests := []struct {
+		label    string
+		status   string
+		body     string
+		validate func(any) error
+		want     string
+	}{
+		{
+			label:  "server error",
+			status: "500",
+			body:   "boom",
+			want: "warn: Failed to fetch similarity embeddings for " +
+				"0123456:files:photo.jpg: Error: Request was not successful: 500",
+		},
+		{
+			label:  "unparsable body",
+			status: "200",
+			body:   "not json",
+			want: "warn: Failed to fetch similarity embeddings for " +
+				"0123456:files:photo.jpg: Error: Failed to parse response body as json",
+		},
+		{
+			label:    "invalid embedding",
+			status:   "200",
+			body:     `{"model":"clip"}`,
+			validate: ValidateSigLIPEmbedding,
+			want: "warn: Failed to fetch similarity embeddings for " +
+				"0123456:files:photo.jpg: Error: Invalid SigLIP embedding response",
+		},
+	}
+
+	for _, test := range tests {
+		entry := testEntry("image")
+		storage := newStubStorage(entry, "image-preview-800.jpg")
+		server := scriptedServer(t, [2]string{test.status, test.body})
+
+		options := testOptions()
+		options.APIServerURL = server.URL
+		options.ValidateResponse = test.validate
+		log := &stubLog{}
+		api := NewAPIServerEntry(storage, options, nil, log)
+
+		api.Process(entry)
+
+		if len(storage.writes) != 0 {
+			t.Errorf("%s: stored %v despite a failure", test.label, storage.writes)
+		}
+		if api.CurrentErrors() != 1 {
+			t.Errorf("%s: errors = %d, want 1", test.label, api.CurrentErrors())
+		}
+		if !reflect.DeepEqual(log.messages, []string{test.want}) {
+			t.Errorf("%s: messages = %v, want [%q]", test.label, log.messages, test.want)
+		}
+	}
+}
+
+func TestProcessRepaysTheErrorBudgetOnSuccess(t *testing.T) {
+	entry := testEntry("image")
+	storage := newStubStorage(entry, "image-preview-800.jpg")
+	server := scriptedServer(t,
+		[2]string{"500", ""},
+		[2]string{"200", `{"model":"siglip","version":"1","data":[0.5]}`},
+	)
+
+	options := testOptions()
+	options.APIServerURL = server.URL
+	api := NewAPIServerEntry(storage, options, nil, nil)
+
+	api.Process(entry)
+	if api.CurrentErrors() != 1 {
+		t.Fatalf("errors after failure = %d, want 1", api.CurrentErrors())
+	}
+
+	// The entry suffix is stored by the first success, so use a fresh entry.
+	second := &Entry{SHA1Sum: "abcdef0", IndexName: "files", Filename: "other.jpg", Type: "image"}
+	storage.files[second.String()] = map[string]bool{"image-preview-800.jpg": true}
+	api.Process(second)
+
+	if api.CurrentErrors() != 0 {
+		t.Errorf("errors after success = %d, want 0", api.CurrentErrors())
+	}
+}
+
+func TestProcessStopsAfterTheErrorThreshold(t *testing.T) {
+	server := scriptedServer(t)
+	options := testOptions()
+	options.APIServerURL = server.URL
+
+	storage := &stubStorage{files: map[string]map[string]bool{}, preview: "preview"}
+	log := &stubLog{}
+
+	entries := make([]*Entry, 9)
+	for index := range entries {
+		entries[index] = &Entry{
+			SHA1Sum:   fmt.Sprintf("sha%05d", index),
+			IndexName: "files",
+			Filename:  fmt.Sprintf("photo-%d.jpg", index),
+			Type:      "image",
+		}
+		storage.files[entries[index].String()] = map[string]bool{
+			"image-preview-800.jpg": true,
+		}
+	}
+
+	// A failing validator makes every processed entry spend the budget.
+	options.ValidateResponse = func(any) error { return errInvalidSigLIP }
+	api := NewAPIServerEntry(storage, options, nil, log)
+	for _, entry := range entries {
+		api.Process(entry)
+	}
+
+	if api.CurrentErrors() != ErrorThreshold+1 {
+		t.Errorf("errors = %d, want %d", api.CurrentErrors(), ErrorThreshold+1)
+	}
+	threshold := 0
+	for _, message := range log.messages {
+		if message == "warn: Too many errors. Skip processing of similarity embeddings" {
+			threshold++
+		}
+	}
+	if threshold != 1 {
+		t.Errorf("threshold warnings = %d, want exactly one", threshold)
+	}
+	if api.Test(entries[0]) {
+		t.Error("extractor still accepts entries past the threshold")
+	}
+}
+
+func TestValidateSigLIPEmbedding(t *testing.T) {
+	valid := []string{
+		`{"model":"siglip","version":"1","data":[0.5,-0.25]}`,
+		`{"model":"siglip","version":"","data":[0]}`,
+	}
+	invalid := []string{
+		`{"model":"siglip","version":"1","data":[]}`,
+		`{"model":"siglip","version":"1"}`,
+		`{"model":"siglip","version":1,"data":[0.5]}`,
+		`{"model":"clip","version":"1","data":[0.5]}`,
+		`{"version":"1","data":[0.5]}`,
+		`{"model":"siglip","version":"1","data":[0.5,"x"]}`,
+		`{"model":"siglip","version":"1","data":[0.5,null]}`,
+		`{"model":"siglip","version":"1","data":{}}`,
+		`{}`,
+		`null`,
+		`"text"`,
+		`[]`,
+	}
+
+	for _, body := range valid {
+		var data any
+		if err := json.Unmarshal([]byte(body), &data); err != nil {
+			t.Fatalf("fixture %s: %v", body, err)
+		}
+		if err := ValidateSigLIPEmbedding(data); err != nil {
+			t.Errorf("%s rejected: %v", body, err)
+		}
+	}
+	for _, body := range invalid {
+		var data any
+		if err := json.Unmarshal([]byte(body), &data); err != nil {
+			t.Fatalf("fixture %s: %v", body, err)
+		}
+		if err := ValidateSigLIPEmbedding(data); err == nil {
+			t.Errorf("%s accepted", body)
+		} else if err.Error() != "Invalid SigLIP embedding response" {
+			t.Errorf("%s error = %q", body, err.Error())
+		}
+	}
+}
+
+func TestParseResponseBodyReportsInvalidJSON(t *testing.T) {
+	data, err := ParseResponseBody([]byte(`{"a":1}`))
+	if err != nil {
+		t.Fatalf("valid body returned %v", err)
+	}
+	if object, ok := data.(map[string]any); !ok || object["a"] != float64(1) {
+		t.Errorf("data = %v", data)
+	}
+
+	if _, err := ParseResponseBody([]byte("not json")); err == nil {
+		t.Error("invalid body accepted")
+	} else if err.Error() != "Failed to parse response body as json" {
+		t.Errorf("error = %q", err.Error())
+	}
+}
+
+// IsDisabled and APIServerPreviewSizeFilter are not exported by the TypeScript
+// module, so they carry no differential fixture and are pinned here.
+func TestIsDisabledAcceptsAListOrASingleName(t *testing.T) {
+	tests := []struct {
+		disable any
+		feature string
+		want    bool
+	}{
+		{disable: []any{"similarDetection"}, feature: "similarDetection", want: true},
+		{disable: []any{"objectDetection"}, feature: "similarDetection"},
+		{disable: []any{"a", "similarDetection"}, feature: "similarDetection", want: true},
+		{disable: []any{}, feature: "similarDetection"},
+		{disable: "similarDetection", feature: "similarDetection", want: true},
+		{disable: "other", feature: "similarDetection"},
+		{disable: nil, feature: "similarDetection"},
+		{disable: float64(1), feature: "similarDetection"},
+		{disable: []any{float64(1)}, feature: "similarDetection"},
+	}
+
+	for _, test := range tests {
+		if got := IsDisabled(test.disable, test.feature); got != test.want {
+			t.Errorf("IsDisabled(%v, %q) = %v, want %v",
+				test.disable, test.feature, got, test.want)
+		}
+	}
+}
+
+func TestAPIServerPreviewSizeFilterKeepsSmallPreviews(t *testing.T) {
+	for _, size := range []float64{0, 320, 800} {
+		if !APIServerPreviewSizeFilter(size) {
+			t.Errorf("size %v rejected", size)
+		}
+	}
+	for _, size := range []float64{801, 1024, 1920} {
+		if APIServerPreviewSizeFilter(size) {
+			t.Errorf("size %v accepted", size)
+		}
+	}
+}

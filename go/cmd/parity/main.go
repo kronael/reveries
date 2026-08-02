@@ -69,6 +69,7 @@ func run() error {
 		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,
 		"events":                   handleEvents,
+		"extractor":                handleExtractor,
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,
 		"parity.runtime":           handleParityRuntime,
