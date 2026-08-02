@@ -77,6 +77,7 @@ func run() error {
 		"plugins":                  handlePlugins,
 		"query.parser":             handleQuery,
 		"server":                   handleServer,
+		"server.social":            handleSocial,
 		"stream.json":              handleStreamJSON,
 		"stream.sync":              handleStream,
 		"storage.contracts":        handleStorage,

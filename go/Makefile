@@ -43,6 +43,7 @@ parity: build oracle
 		parity/plugins.test.mjs \
 		parity/query_parser.test.mjs \
 		parity/server.test.mjs \
+		parity/social.test.mjs \
 		parity/storage.test.mjs parity/stream_json.test.mjs \
 		parity/stream_sync.test.mjs
 	TZ=America/New_York LANG=C.UTF-8 NODE_OPTIONS= \

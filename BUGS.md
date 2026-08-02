@@ -169,3 +169,34 @@ of `make right` fails.
 - **Source:** go/internal/extractor/api_client.go:215
 - **Status:** open
 - **Fix:**
+
+## RV12 — Share preview selection never picks the largest preview (2026-08-02, open)
+
+The social meta tag middleware sorts image previews by
+`a.match(/-preview-(\d+)\./)?.[0]`, which is the whole match such as
+`-preview-800.` rather than the captured digits. Subtracting two strings yields
+NaN, a NaN comparator leaves the order unchanged, and `pop()` then takes the
+last preview in entry order instead of the largest. Shared links therefore
+advertise an arbitrary preview size. Fixing it changes the image every existing
+share link resolves to.
+
+- **Severity:** low
+- **Scope:** server social meta tags
+- **Affected:** preview image of shared links
+- **Source:** packages/server/src/social-meta-tags-middleware.js:52
+- **Status:** open
+- **Fix:**
+
+## RV13 — Share meta tags report swapped image dimensions (2026-08-02, open)
+
+`og:image:width` is filled with `entry.height` and `og:image:height` with
+`entry.width`, so every shared link advertises transposed dimensions. The Go
+port reproduces the swap and pins it with a differential fixture; correcting it
+is a visible change to shared link previews.
+
+- **Severity:** low
+- **Scope:** server social meta tags
+- **Affected:** link previews on social platforms
+- **Source:** packages/server/src/social-meta-tags-middleware.js:65
+- **Status:** open
+- **Fix:**

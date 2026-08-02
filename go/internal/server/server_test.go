@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -170,5 +171,115 @@ func TestMaskToIntMasksTheShiftCount(t *testing.T) {
 		if got := maskToInt(test.mask); got != test.want {
 			t.Errorf("maskToInt(%v) = %v, want %v", test.mask, got, test.want)
 		}
+	}
+}
+
+func TestPublicURLDropsASingleTrailingSlash(t *testing.T) {
+	tests := []struct {
+		request MetaRequest
+		want    string
+	}{
+		{
+			request: MetaRequest{Protocol: "http", Host: "localhost:3000"},
+			want:    "http://localhost:3000",
+		},
+		{
+			request: MetaRequest{Protocol: "http", Host: "localhost:3000", BasePath: "/gallery/"},
+			want:    "http://localhost:3000/gallery",
+		},
+		{
+			request: MetaRequest{PublicURL: "https://gallery.example.com/"},
+			want:    "https://gallery.example.com",
+		},
+		{
+			request: MetaRequest{PublicURL: "https://gallery.example.com"},
+			want:    "https://gallery.example.com",
+		},
+		{
+			request: MetaRequest{PublicURL: "/"},
+			want:    "/",
+		},
+	}
+
+	for _, test := range tests {
+		if got := PublicURL(test.request); got != test.want {
+			t.Errorf("PublicURL(%+v) = %q, want %q", test.request, got, test.want)
+		}
+	}
+}
+
+func TestIsShareIDAcceptsWordIdsOfFourToFortyCharacters(t *testing.T) {
+	valid := []string{"abcd", "0123456", strings.Repeat("a", 40)}
+	for _, id := range valid {
+		if !IsShareID(id) {
+			t.Errorf("%q rejected", id)
+		}
+	}
+	invalid := []string{"", "abc", strings.Repeat("a", 41), "a-b-c", "ab cd", "a/b"}
+	for _, id := range invalid {
+		if IsShareID(id) {
+			t.Errorf("%q accepted", id)
+		}
+	}
+}
+
+// The preview comparator subtracts whole regular expression matches, so it is
+// always NaN and never reorders. See BUGS.md RV12.
+func TestSocialMetaTagsTakesTheLastImagePreview(t *testing.T) {
+	entry := MetaEntry{
+		ID:       "0123456789",
+		Files:    []string{"holiday/beach.jpg"},
+		Previews: []string{"a-image-preview-1920.jpg", "b-image-preview-320.jpg", "c-video-preview.mp4"},
+		Width:    "4032",
+		Height:   "3024",
+	}
+	tags := SocialMetaTags(entry, MetaRequest{Protocol: "http", Host: "host"})
+
+	if !strings.Contains(tags, "/files/b-image-preview-320.jpg") {
+		t.Errorf("tags = %q, want the last image preview", tags)
+	}
+	if !strings.Contains(tags, `og:title" content="beach.jpg"`) {
+		t.Error("title was not reduced to the file name")
+	}
+	// The width tag carries the height and the height tag the width.
+	if !strings.Contains(tags, `og:image:width" content="3024"`) {
+		t.Error("width tag does not carry the entry height")
+	}
+	if !strings.Contains(tags, `og:image:height" content="4032"`) {
+		t.Error("height tag does not carry the entry width")
+	}
+	if !strings.Contains(tags, `og:url" content="http://host/share/0123456"`) {
+		t.Error("share url does not use the seven character id")
+	}
+}
+
+func TestSocialMetaTagsDescribesOnlyTheSetSettings(t *testing.T) {
+	entry := MetaEntry{ID: "abcd", Model: "Pixel 8", ISO: "400", FocalLength: "27"}
+	tags := SocialMetaTags(entry, MetaRequest{Protocol: "http", Host: "host"})
+
+	want := `og:description" content="Pixel 8 | ISO/400 | 27mm"`
+	if !strings.Contains(tags, want) {
+		t.Errorf("tags = %q, want %q", tags, want)
+	}
+
+	empty := SocialMetaTags(MetaEntry{ID: "abcd"}, MetaRequest{})
+	if !strings.Contains(empty, `og:description" content=""`) {
+		t.Error("an entry without settings should describe nothing")
+	}
+	if !strings.Contains(empty, `og:title" content="Photo"`) {
+		t.Error("an entry without files should fall back to Photo")
+	}
+}
+
+func TestInjectSocialMetaTagsNeedsAHead(t *testing.T) {
+	body := "<html><head></head><body></body></html>"
+	injected := InjectSocialMetaTags(body, "  <meta>\n")
+	if !strings.Contains(injected, "  <meta>\n</head>") {
+		t.Errorf("injected = %q", injected)
+	}
+
+	headless := "<html><body></body></html>"
+	if got := InjectSocialMetaTags(headless, "  <meta>\n"); got != headless {
+		t.Errorf("body without a head was modified: %q", got)
 	}
 }
