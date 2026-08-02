@@ -18,7 +18,7 @@ oracle:
 	cd .. && $(PNPM) --filter @home-gallery/common build:js
 
 test:
-	$(GO) test -race -count=1 ./internal/common ./cmd/parity
+	$(GO) test -race -count=1 ./internal/common ./internal/parity ./cmd/parity
 
 parity: build oracle
 	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test parity/*.test.mjs
@@ -26,8 +26,8 @@ parity: build oracle
 test-all: test parity
 
 right:
-	$(GO) vet ./internal/common ./cmd/parity
-	$(STATICCHECK) ./internal/common ./cmd/parity
+	$(GO) vet ./internal/common ./internal/parity ./cmd/parity
+	$(STATICCHECK) ./internal/common ./internal/parity ./cmd/parity
 	$(GOVULNCHECK) ./...
 
 clean:

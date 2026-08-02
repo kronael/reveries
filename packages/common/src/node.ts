@@ -1,5 +1,7 @@
 export * as format from './format/index.js'
 export * from './format/index.js'
+export * as parityRuntime from './parity/index.js'
+export * from './parity/index.js'
 export * as fs from './fs/index.js'
 export * from './fs/index.js'
 export * as os from './os/index.js'
