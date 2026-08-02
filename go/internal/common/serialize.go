@@ -385,8 +385,32 @@ func compareUTF16(left, right string) int {
 	return len(a) - len(b)
 }
 
+func CompareUTF16(left, right string) int {
+	return compareUTF16(left, right)
+}
+
+func CompareJSUnits(left, right []uint16) int {
+	for index := 0; index < min(len(left), len(right)); index++ {
+		if left[index] < right[index] {
+			return -1
+		}
+		if left[index] > right[index] {
+			return 1
+		}
+	}
+	return len(left) - len(right)
+}
+
 func quoteJSString(value string) string {
 	return quoteJSUnits(utf16.Encode([]rune(value)))
+}
+
+func QuoteJSString(value string) string {
+	return quoteJSString(value)
+}
+
+func QuoteJSUnits(units []uint16) string {
+	return quoteJSUnits(units)
 }
 
 func quoteJSUnits(units []uint16) string {

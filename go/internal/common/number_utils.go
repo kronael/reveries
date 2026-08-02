@@ -39,6 +39,10 @@ func jsToNumber(value string) float64 {
 	return number
 }
 
+func JSToNumber(value string) float64 {
+	return jsToNumber(value)
+}
+
 func parseNonDecimalInteger(value string) (float64, bool) {
 	if len(value) < 3 || value[0] != '0' {
 		return 0, false
@@ -125,6 +129,10 @@ func jsNumberToString(value float64) string {
 		result = "-" + result
 	}
 	return result
+}
+
+func JSNumberToString(value float64) string {
+	return jsNumberToString(value)
 }
 
 func jsToFixed(value float64, digits int) string {
