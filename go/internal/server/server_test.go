@@ -481,3 +481,71 @@ func TestInjectWebappReplacesOnlyTheFirstOccurrence(t *testing.T) {
 		t.Errorf("html = %q, want %q", html, want)
 	}
 }
+
+func TestDownloadableSourcesStripTheIndexExtension(t *testing.T) {
+	sources := []Source{
+		{Index: "/cfg/photos.idx", Dir: "/data/photos", Downloadable: true},
+		{Index: "/cfg/offline.idx", Dir: "/data/offline", Downloadable: true, Offline: true},
+		{Index: "/cfg/private.idx", Dir: "/data/private"},
+		{Index: "/cfg/archive.tar.idx", Dir: "/data/archive", Downloadable: true},
+		{Index: "noext", Dir: "/data/plain", Downloadable: true},
+	}
+
+	downloadable := DownloadableSources(sources)
+	want := []DownloadableSource{
+		{IndexName: "photos", Dir: "/data/photos"},
+		{IndexName: "archive.tar", Dir: "/data/archive"},
+		{IndexName: "noext", Dir: "/data/plain"},
+	}
+	if len(downloadable) != len(want) {
+		t.Fatalf("downloadable = %v, want %v", downloadable, want)
+	}
+	for index, source := range downloadable {
+		if source != want[index] {
+			t.Errorf("source %d = %v, want %v", index, source, want[index])
+		}
+	}
+}
+
+func TestResolveSourceFileRejectsAndResolves(t *testing.T) {
+	sources := []DownloadableSource{{IndexName: "photos", Dir: "/data/photos"}}
+	present := func(string) bool { return true }
+	absent := func(string) bool { return false }
+
+	if got := ResolveSourceFile(sources, "POST", "/photos/a.jpg", present); got.Status != 405 ||
+		got.Message != "Method is not allowed" {
+		t.Errorf("POST = %+v", got)
+	}
+	if got := ResolveSourceFile(sources, "GET", "/unknown/a.jpg", present); got.Status != 404 ||
+		got.Message != "File not found" {
+		t.Errorf("unknown index = %+v", got)
+	}
+	if got := ResolveSourceFile(sources, "GET", "/photos", present); got.Status != 404 ||
+		got.Message != "File not found" {
+		t.Errorf("index without a file = %+v", got)
+	}
+
+	missing := ResolveSourceFile(sources, "GET", "/photos/a.jpg", absent)
+	if missing.Status != 404 ||
+		missing.Message != "File a.jpg for index photos not found" {
+		t.Errorf("missing file = %+v", missing)
+	}
+
+	found := ResolveSourceFile(sources, "GET", "/photos/sub/a.jpg", present)
+	if found.Status != 200 || found.File != "/data/photos/sub/a.jpg" ||
+		found.Filename != "sub/a.jpg" || found.IndexName != "photos" {
+		t.Errorf("found file = %+v", found)
+	}
+}
+
+// The route joins request segments onto the source directory with no
+// containment check. See BUGS.md RV14.
+func TestResolveSourceFileFollowsParentSegments(t *testing.T) {
+	sources := []DownloadableSource{{IndexName: "photos", Dir: "/data/photos"}}
+	resolved := ResolveSourceFile(
+		sources, "GET", "/photos/../../etc/passwd", func(string) bool { return true },
+	)
+	if resolved.File != "/etc/passwd" {
+		t.Errorf("file = %q, want the escaping path preserved", resolved.File)
+	}
+}

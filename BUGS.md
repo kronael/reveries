@@ -200,3 +200,22 @@ is a visible change to shared link previews.
 - **Source:** packages/server/src/social-meta-tags-middleware.js:65
 - **Status:** open
 - **Fix:**
+
+## RV14 — Source file route joins request segments without containment (2026-08-02, open)
+
+The sources route splits the request path, decodes each segment, and passes
+them straight to `path.resolve(dir, ...parts)`. Nothing checks that the result
+stays inside the source directory, so a request carrying parent segments
+resolves outside it and the route sends whatever it finds. The download route
+is reachable by any client the address whitelist admits, and the sources it
+serves are configured as downloadable, so this widens a configured directory
+share to the whole filesystem the server can read. The Go port reproduces the
+resolution and pins it with a fixture; closing it means rejecting resolved
+paths outside the source directory, which is a route contract change.
+
+- **Severity:** high
+- **Scope:** server sources route
+- **Affected:** original file downloads
+- **Source:** packages/server/src/api/sources.js:62
+- **Status:** open
+- **Fix:**

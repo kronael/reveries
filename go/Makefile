@@ -47,6 +47,7 @@ parity: build oracle
 		parity/query_cache.test.mjs \
 		parity/server.test.mjs \
 		parity/social.test.mjs \
+		parity/sources.test.mjs \
 		parity/webapp.test.mjs \
 		parity/storage.test.mjs parity/stream_json.test.mjs \
 		parity/stream_sync.test.mjs
