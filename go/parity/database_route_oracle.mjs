@@ -83,5 +83,14 @@ for (let attempt = 0; request.loaded && response.status == 404 && attempt < 50; 
 }
 await new Promise(resolve => server.close(resolve))
 
+if (request.firstEntries) {
+  // The context exposes the first entries the share pages render.
+  const first = await context.database.getFirstEntries(request.count, {
+    username: request.username,
+  })
+  writeSync(3, JSON.stringify({ entries: first.map(entry => JSON.stringify(entry)) }))
+  process.exit(0)
+}
+
 writeSync(3, JSON.stringify(response))
 process.exit(0)

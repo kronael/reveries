@@ -327,3 +327,20 @@ removing it changes what every paginated client receives.
 - **Source:** packages/server/src/api/database/index.js:48
 - **Status:** open
 - **Fix:**
+
+## RV21 — The first entries cache can never be hit (2026-08-02, open)
+
+The database context caches the entries a share page renders under a key built
+as `firstEntries:${username}:${count}` plus `Date.now()`. The moment is part of
+the key, so no two calls ever share one: the lookup always misses, the whole
+database is filtered again on every request, and the cache only grows. The Go
+port reproduces the key and pins its uniqueness with a test. Removing the
+timestamp makes the cache work, which is a behaviour change on a hot path and
+needs sign off.
+
+- **Severity:** medium
+- **Scope:** server database context
+- **Affected:** every share page render
+- **Source:** packages/server/src/api/database/index.js:102
+- **Status:** open
+- **Fix:**

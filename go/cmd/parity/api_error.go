@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
@@ -243,6 +244,46 @@ func handleDatabaseRoute(decoder *json.Decoder) (any, error) {
 		return nil, err
 	}
 	return map[string]any{"status": 200, "body": serialised}, nil
+}
+
+type firstEntriesRequest struct {
+	Entries  []wireValue `json:"entries"`
+	Count    float64     `json:"count"`
+	Username string      `json:"username"`
+	Fail     bool        `json:"fail"`
+}
+
+func handleFirstEntries(decoder *json.Decoder) (any, error) {
+	var request firstEntriesRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode first entries request: %w", err)
+	}
+
+	entries := []any{}
+	for _, value := range request.Entries {
+		decoded, err := value.decode()
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, decoded)
+	}
+
+	first := server.FirstEntries(entries, request.Count, func(all []any) ([]any, error) {
+		if request.Fail {
+			return nil, errors.New("query failed")
+		}
+		return all, nil
+	})
+
+	serialised := make([]string, len(first))
+	for index, entry := range first {
+		text, err := common.Serialize(entry)
+		if err != nil {
+			return nil, err
+		}
+		serialised[index] = text
+	}
+	return map[string]any{"entries": serialised}, nil
 }
 
 func handleAPIError(decoder *json.Decoder) (any, error) {
