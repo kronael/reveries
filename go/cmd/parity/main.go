@@ -92,6 +92,7 @@ func run() error {
 		"extractor.exif-read":      handleExifRead,
 		"extractor.ffprobe":        handleFFProbe,
 		"extractor.ffprobe-read":   handleFFProbeRead,
+		"extractor.frames":         handleFrames,
 		"extractor.geo":            handleGeo,
 		"extractor.native":         handleNative,
 		"logging.structured":       handleStructuredLogging,

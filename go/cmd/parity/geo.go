@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -166,6 +167,100 @@ func handleFFProbeRead(decoder *json.Decoder) (any, error) {
 	return map[string]any{
 		"data":  extractor.FFProbeFeatures(data),
 		"error": nil,
+	}, nil
+}
+
+type framesRequest struct {
+	Entries []struct {
+		SHA1Sum   string   `json:"sha1sum"`
+		IndexName string   `json:"indexName"`
+		Filename  string   `json:"filename"`
+		Type      string   `json:"type"`
+		Files     []string `json:"files"`
+	} `json:"entries"`
+	FrameCount int      `json:"frameCount"`
+	Produced   []string `json:"produced"`
+	Fail       bool     `json:"fail"`
+}
+
+// frameStorage answers from the scenario and records what is added back.
+type frameStorage struct {
+	files map[string]map[string]bool
+	added []string
+}
+
+func (storage *frameStorage) HasFile(entry *extractor.Entry, suffix string) bool {
+	return storage.files[entry.String()][suffix]
+}
+
+func (storage *frameStorage) EntryFilename(entry *extractor.Entry, suffix string) string {
+	return "/storage/" + entry.SHA1Sum[:2] + "/" + entry.SHA1Sum[2:4] + "/" +
+		entry.SHA1Sum[4:] + "-" + suffix
+}
+
+func (storage *frameStorage) EntryDirname(entry *extractor.Entry) string {
+	return "/storage/" + entry.SHA1Sum[:2] + "/" + entry.SHA1Sum[2:4]
+}
+
+func (storage *frameStorage) EntryBasename(entry *extractor.Entry, suffix string) string {
+	return entry.SHA1Sum[4:] + "-" + suffix
+}
+
+func (storage *frameStorage) AddEntryBasename(entry *extractor.Entry, filename string) {
+	storage.added = append(storage.added, filename)
+}
+
+func handleFrames(decoder *json.Decoder) (any, error) {
+	var request framesRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode frames request: %w", err)
+	}
+
+	storage := &frameStorage{files: map[string]map[string]bool{}}
+	log := &extractorLog{}
+	requests := []map[string]any{}
+
+	for _, source := range request.Entries {
+		entry := &extractor.Entry{
+			SHA1Sum:   source.SHA1Sum,
+			IndexName: source.IndexName,
+			Filename:  source.Filename,
+			Type:      source.Type,
+		}
+		files := map[string]bool{}
+		for _, file := range source.Files {
+			files[file] = true
+		}
+		storage.files[entry.String()] = files
+
+		extractor.ExtractVideoFrames(storage, entry, request.FrameCount,
+			func(frame extractor.FrameRequest) ([]string, error) {
+				requests = append(requests, map[string]any{
+					"source":          frame.Source,
+					"directory":       frame.Directory,
+					"filenamePattern": frame.FilenamePattern,
+					"frameCount":      frame.FrameCount,
+				})
+				if request.Fail {
+					return nil, errors.New("frame extraction failed")
+				}
+				return request.Produced, nil
+			}, log)
+	}
+
+	added := storage.added
+	if added == nil {
+		added = []string{}
+	}
+	messages := log.messages
+	if messages == nil {
+		messages = []map[string]string{}
+	}
+	return map[string]any{
+		"requests":  requests,
+		"added":     added,
+		"logs":      messages,
+		"timemarks": extractor.FrameTimemarks(request.FrameCount),
 	}, nil
 }
 

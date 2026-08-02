@@ -320,6 +320,6 @@ func (reverse *GeoReverse) logWarn(message string) {
 
 func (reverse *GeoReverse) logError(message string) {
 	if reverse.log != nil {
-		reverse.log.Warn("error: " + message)
+		reverse.log.Error(message)
 	}
 }

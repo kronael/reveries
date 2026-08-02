@@ -94,6 +94,7 @@ type extractorLog struct {
 func (log *extractorLog) Debug(message string) { log.record("debug", message) }
 func (log *extractorLog) Info(message string)  { log.record("info", message) }
 func (log *extractorLog) Warn(message string)  { log.record("warn", message) }
+func (log *extractorLog) Error(message string) { log.record("error", message) }
 
 func (log *extractorLog) record(level, message string) {
 	log.messages = append(log.messages, map[string]string{

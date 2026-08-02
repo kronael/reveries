@@ -81,6 +81,7 @@ type LogSink interface {
 	Debug(message string)
 	Info(message string)
 	Warn(message string)
+	Error(message string)
 }
 
 // NewAPIServerEntry builds an extractor. A nil client uses one whose timeout

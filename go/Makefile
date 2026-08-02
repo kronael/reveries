@@ -58,6 +58,7 @@ parity: build oracle
 		parity/exif_read.test.mjs \
 		parity/ffprobe.test.mjs \
 		parity/ffprobe_read.test.mjs \
+		parity/frames.test.mjs \
 		parity/geo.test.mjs \
 		parity/native.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \

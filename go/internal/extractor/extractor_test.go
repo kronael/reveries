@@ -53,6 +53,7 @@ type stubLog struct {
 func (log *stubLog) Debug(message string) { log.messages = append(log.messages, "debug: "+message) }
 func (log *stubLog) Info(message string)  { log.messages = append(log.messages, "info: "+message) }
 func (log *stubLog) Warn(message string)  { log.messages = append(log.messages, "warn: "+message) }
+func (log *stubLog) Error(message string) { log.messages = append(log.messages, "error: "+message) }
 
 func testEntry(mediaType string) *Entry {
 	return &Entry{
@@ -715,5 +716,131 @@ func TestFFProbeFeaturesStripsTheProbedPath(t *testing.T) {
 func TestReadFFProbeReportsAMissingBinary(t *testing.T) {
 	if _, err := ReadFFProbe("/nonexistent/ffprobe", "/nonexistent.mp4"); err == nil {
 		t.Error("a missing binary was accepted")
+	}
+}
+
+// frameStubStorage answers from a table and records what is added back.
+type frameStubStorage struct {
+	files map[string]bool
+	added []string
+}
+
+func (storage *frameStubStorage) HasFile(entry *Entry, suffix string) bool {
+	return storage.files[suffix]
+}
+
+func (storage *frameStubStorage) EntryFilename(entry *Entry, suffix string) string {
+	return "/storage/" + suffix
+}
+
+func (storage *frameStubStorage) EntryDirname(entry *Entry) string {
+	return "/storage"
+}
+
+func (storage *frameStubStorage) EntryBasename(entry *Entry, suffix string) string {
+	return "base-" + suffix
+}
+
+func (storage *frameStubStorage) AddEntryBasename(entry *Entry, filename string) {
+	storage.added = append(storage.added, filename)
+}
+
+func TestVideoFramesTestNeedsAPreviewAndNoFrames(t *testing.T) {
+	tests := []struct {
+		label     string
+		mediaType string
+		files     map[string]bool
+		want      bool
+	}{
+		{
+			label:     "a video with a preview",
+			mediaType: "video",
+			files:     map[string]bool{VideoPreviewSuffix: true},
+			want:      true,
+		},
+		{label: "a video without a preview", mediaType: "video"},
+		{
+			label:     "a video that already has frames",
+			mediaType: "video",
+			files:     map[string]bool{VideoPreviewSuffix: true, FirstFrameSuffix: true},
+		},
+		{
+			label:     "an image",
+			mediaType: "image",
+			files:     map[string]bool{VideoPreviewSuffix: true},
+		},
+	}
+
+	for _, test := range tests {
+		files := test.files
+		if files == nil {
+			files = map[string]bool{}
+		}
+		storage := &frameStubStorage{files: files}
+		entry := &Entry{SHA1Sum: "abcdef", IndexName: "files", Filename: "a.mp4", Type: test.mediaType}
+		if got := VideoFramesTest(storage, entry); got != test.want {
+			t.Errorf("%s: test = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestExtractVideoFramesRecordsProducedFiles(t *testing.T) {
+	storage := &frameStubStorage{files: map[string]bool{VideoPreviewSuffix: true}}
+	entry := &Entry{SHA1Sum: "abcdef", IndexName: "files", Filename: "a.mp4", Type: "video"}
+	log := &stubLog{}
+
+	var asked FrameRequest
+	ExtractVideoFrames(storage, entry, 4, func(request FrameRequest) ([]string, error) {
+		asked = request
+		return []string{"one.jpg", "two.jpg"}, nil
+	}, log)
+
+	if asked.FrameCount != 4 || asked.Source != "/storage/"+VideoPreviewSuffix {
+		t.Errorf("request = %+v", asked)
+	}
+	if asked.FilenamePattern != "base-"+FramePatternSuffix {
+		t.Errorf("pattern = %q", asked.FilenamePattern)
+	}
+	if !reflect.DeepEqual(storage.added, []string{"one.jpg", "two.jpg"}) {
+		t.Errorf("added = %v", storage.added)
+	}
+	if len(log.messages) != 0 {
+		t.Errorf("messages = %v, want none", log.messages)
+	}
+}
+
+func TestExtractVideoFramesReportsFailures(t *testing.T) {
+	storage := &frameStubStorage{files: map[string]bool{VideoPreviewSuffix: true}}
+	entry := &Entry{SHA1Sum: "abcdef", IndexName: "files", Filename: "a.mp4", Type: "video"}
+	log := &stubLog{}
+
+	ExtractVideoFrames(storage, entry, 4, func(FrameRequest) ([]string, error) {
+		return nil, errInvalidSigLIP
+	}, log)
+
+	if len(storage.added) != 0 {
+		t.Errorf("added = %v, want none after a failure", storage.added)
+	}
+	if len(log.messages) != 1 || !strings.HasPrefix(log.messages[0], "error: ") {
+		t.Errorf("messages = %v, want one error", log.messages)
+	}
+}
+
+// The marks are spread from the start, so the last one sits before the end.
+func TestFrameTimemarksSpreadFromTheStart(t *testing.T) {
+	tests := []struct {
+		count int
+		want  []string
+	}{
+		{count: 1, want: []string{"0.0%"}},
+		{count: 2, want: []string{"0.0%", "50.0%"}},
+		{count: 4, want: []string{"0.0%", "25.0%", "50.0%", "75.0%"}},
+		{count: 3, want: []string{"0.0%", "33.3%", "66.7%"}},
+	}
+
+	for _, test := range tests {
+		if got := FrameTimemarks(test.count); !reflect.DeepEqual(got, test.want) {
+			t.Errorf("FrameTimemarks(%d) = %v, want %v", test.count, got, test.want)
+		}
 	}
 }
