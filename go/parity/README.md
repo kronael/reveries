@@ -14,9 +14,14 @@ under Node 22.23.2 and the production `dev-cli build` output.
 | `packages/common/src/fs/file-types.ts` | `internal/common/file_types.go` | `common.filesystem` |
 | `packages/common/src/fs/sidecars.ts` | `internal/common/sidecars.go` | `common.filesystem` |
 | `packages/common/src/fs/sha1-hex.ts` | `internal/common/hash.go` | `common.filesystem` |
+| `packages/logger/src/utils/Splitter.ts` | `internal/logging/splitter.go` | `logging.transport` |
+| `packages/logger/src/node.ts` raw routing | `internal/logging/router.go` | `logging.transport` |
+| `packages/logger/src/merge-log-stream.ts` | `internal/logging/merge.go` | `logging.transport` |
 
 `number_utils.go` contains only the JavaScript numeric coercion and formatting
 seams shared by those direct translations. `common.test.mjs` imports the actual
 compiled classes, pins their build hashes, and invokes `dist/parity` over JSON.
 `filesystem_common.test.mjs` additionally locks UTF-16 sorting, JavaScript
 object-key ordering, input mutation, and sidecar-list identity.
+`logging_transport.test.mjs` covers the raw subprocess-log path only. Structured
+logger hooks, mappers, and pretty, file, and JSON adapters remain outside it.

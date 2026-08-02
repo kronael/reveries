@@ -68,6 +68,7 @@ func run() error {
 		"common.lru":               handleLRU,
 		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,
+		"logging.transport":        handleLogging,
 		"parity.runtime":           handleParityRuntime,
 	}
 	handler, ok := handlers[os.Args[1]]
