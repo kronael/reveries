@@ -94,6 +94,7 @@ func run() error {
 		"extractor.ffprobe-read":   handleFFProbeRead,
 		"extractor.frames":         handleFrames,
 		"extractor.geo":            handleGeo,
+		"extractor.poster":         handlePoster,
 		"extractor.native":         handleNative,
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,

@@ -844,3 +844,84 @@ func TestFrameTimemarksSpreadFromTheStart(t *testing.T) {
 		}
 	}
 }
+
+func TestMaxVideoSizeReadsTheLongestEdge(t *testing.T) {
+	stream := func(codec string, width, height float64) any {
+		entry := map[string]any{"codec_type": codec}
+		if width != 0 {
+			entry["width"] = width
+		}
+		if height != 0 {
+			entry["height"] = height
+		}
+		return entry
+	}
+
+	tests := []struct {
+		label   string
+		streams []any
+		want    float64
+	}{
+		{label: "a landscape video", streams: []any{stream("video", 1920, 1080)}, want: 1920},
+		{label: "a portrait video", streams: []any{stream("video", 480, 854)}, want: 854},
+		{
+			label:   "an audio stream is ignored",
+			streams: []any{stream("audio", 0, 0), stream("video", 320, 240)},
+			want:    320,
+		},
+		{
+			label:   "a stream without dimensions is ignored",
+			streams: []any{stream("video", 0, 0), stream("video", 800, 600)},
+			want:    800,
+		},
+		{
+			label:   "a zero dimension is ignored",
+			streams: []any{stream("video", 0, 1080)},
+			want:    1920,
+		},
+		// Every stream unusable reduces to zero, which takes the fallback.
+		{label: "no usable stream", streams: []any{stream("audio", 0, 0)}, want: 1920},
+		{label: "no streams at all", want: 1920},
+	}
+
+	for _, test := range tests {
+		if got := MaxVideoSize(test.streams, 1920); got != test.want {
+			t.Errorf("%s: size = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestPosterPreviewSizesKeepWhatTheVideoCanFill(t *testing.T) {
+	sizes := []float64{1920, 1280, 800, 320, 128}
+
+	if got := PosterPreviewSizes(sizes, 640); !reflect.DeepEqual(got, []float64{320, 128}) {
+		t.Errorf("small video sizes = %v", got)
+	}
+	if got := PosterPreviewSizes(sizes, 1920); !reflect.DeepEqual(got, sizes) {
+		t.Errorf("full size video sizes = %v", got)
+	}
+	if got := PosterPreviewSizes(sizes, 64); len(got) != 0 {
+		t.Errorf("tiny video sizes = %v, want none", got)
+	}
+	if got := MaxPreviewSize(sizes); got != 1920 {
+		t.Errorf("largest preview = %v", got)
+	}
+}
+
+func TestVideoPosterTestNeedsAVideoWithoutAPoster(t *testing.T) {
+	entry := &Entry{SHA1Sum: "abcdef", IndexName: "files", Filename: "a.mp4", Type: "video"}
+	empty := &frameStubStorage{files: map[string]bool{}}
+	if !VideoPosterTest(empty, entry) {
+		t.Error("a video without a poster was skipped")
+	}
+
+	withPoster := &frameStubStorage{files: map[string]bool{VideoPosterSuffix: true}}
+	if VideoPosterTest(withPoster, entry) {
+		t.Error("a video that already has a poster was processed")
+	}
+
+	image := &Entry{SHA1Sum: "abcdef", IndexName: "files", Filename: "a.jpg", Type: "image"}
+	if VideoPosterTest(empty, image) {
+		t.Error("an image was posted")
+	}
+}

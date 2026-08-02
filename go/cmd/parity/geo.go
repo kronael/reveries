@@ -264,6 +264,43 @@ func handleFrames(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type posterRequest struct {
+	Streams           []any     `json:"streams"`
+	HasStreams        bool      `json:"hasStreams"`
+	ImagePreviewSizes []float64 `json:"imagePreviewSizes"`
+	Type              string    `json:"type"`
+	HasPoster         bool      `json:"hasPoster"`
+}
+
+func handlePoster(decoder *json.Decoder) (any, error) {
+	var request posterRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode poster request: %w", err)
+	}
+
+	maximum := extractor.MaxPreviewSize(request.ImagePreviewSizes)
+	size := maximum
+	if request.HasStreams {
+		size = extractor.MaxVideoSize(request.Streams, maximum)
+	}
+
+	files := map[string]bool{}
+	if request.HasPoster {
+		files[extractor.VideoPosterSuffix] = true
+	}
+	storage := &frameStorage{files: map[string]map[string]bool{}}
+	entry := &extractor.Entry{
+		SHA1Sum: "abcdef01", IndexName: "files", Filename: "clip.mp4", Type: request.Type,
+	}
+	storage.files[entry.String()] = files
+
+	return map[string]any{
+		"test":         extractor.VideoPosterTest(storage, entry),
+		"maxSize":      wireNumber(size),
+		"previewSizes": extractor.PosterPreviewSizes(request.ImagePreviewSizes, size),
+	}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {
