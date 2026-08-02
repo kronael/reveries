@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
@@ -183,6 +184,65 @@ func handleQueryContext(decoder *json.Decoder) (any, error) {
 		})
 	}
 	return map[string]any{"requests": results}, nil
+}
+
+type databaseRouteRequest struct {
+	Database []wireValue `json:"database"`
+	Entries  []wireValue `json:"entries"`
+	Offset   any         `json:"offset"`
+	Limit    any         `json:"limit"`
+	Loaded   bool        `json:"loaded"`
+}
+
+func handleDatabaseRoute(decoder *json.Decoder) (any, error) {
+	var request databaseRouteRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode database route request: %w", err)
+	}
+
+	if !request.Loaded {
+		body, err := server.ErrorBody(404, server.DatabaseNotLoadedMessage)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"status": 404, "body": body}, nil
+	}
+
+	database := &common.JSObject{}
+	for _, value := range request.Database {
+		decoded, err := value.decode()
+		if err != nil {
+			return nil, err
+		}
+		object, ok := decoded.(common.JSObject)
+		if !ok {
+			return nil, fmt.Errorf("database is not an object")
+		}
+		database = &object
+	}
+
+	entries := []any{}
+	for _, value := range request.Entries {
+		decoded, err := value.decode()
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, decoded)
+	}
+
+	paginated := server.DatabasePaginated(request.Offset, request.Limit)
+	page := server.DatabasePageOf(request.Offset, request.Limit, float64(len(entries)))
+	shown := entries
+	if paginated {
+		shown = server.SliceEntries(entries, page)
+	}
+
+	body := server.DatabaseResponseBody(database, shown, page, paginated)
+	serialised, err := common.Serialize(*body)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"status": 200, "body": serialised}, nil
 }
 
 func handleAPIError(decoder *json.Decoder) (any, error) {

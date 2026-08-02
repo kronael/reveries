@@ -105,6 +105,7 @@ func run() error {
 		"server":                   handleServer,
 		"server.social":            handleSocial,
 		"server.cache":             handleCache,
+		"server.database-route":    handleDatabaseRoute,
 		"server.query-context":     handleQueryContext,
 		"server.error":             handleAPIError,
 		"server.events":            handleServerEvents,

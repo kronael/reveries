@@ -7,9 +7,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 func TestDefaultIPWhitelistRulesAllowLoopback(t *testing.T) {
@@ -1000,5 +1003,71 @@ func TestQueryContextRequestNamesTheClient(t *testing.T) {
 		if got.RemoteAddress != test.want.RemoteAddress || got.Username != test.want.Username {
 			t.Errorf("%s: request = %+v, want %+v", test.label, got, test.want)
 		}
+	}
+}
+
+func TestDatabasePaginatedNeedsAParameter(t *testing.T) {
+	if DatabasePaginated(common.Undefined{}, common.Undefined{}) {
+		t.Error("a request without parameters asked for a page")
+	}
+	if DatabasePaginated("", "") {
+		t.Error("empty parameters asked for a page")
+	}
+	if !DatabasePaginated("0", common.Undefined{}) {
+		t.Error("an offset did not ask for a page")
+	}
+	if !DatabasePaginated(common.Undefined{}, "5") {
+		t.Error("a limit did not ask for a page")
+	}
+}
+
+func TestSliceEntriesStaysInsideTheDatabase(t *testing.T) {
+	entries := []any{"a", "b", "c", "d", "e"}
+
+	tests := []struct {
+		label string
+		page  DatabasePage
+		want  []any
+	}{
+		{label: "the first page", page: DatabasePage{Offset: 0, Limit: 2}, want: []any{"a", "b"}},
+		{label: "a later page", page: DatabasePage{Offset: 2, Limit: 2}, want: []any{"c", "d"}},
+		{label: "past the end", page: DatabasePage{Offset: 10, Limit: 2}, want: []any{}},
+		{label: "over the end", page: DatabasePage{Offset: 4, Limit: 5}, want: []any{"e"}},
+		{label: "everything", page: DatabasePage{Offset: 0, Limit: 5}, want: entries},
+	}
+
+	for _, test := range tests {
+		got := SliceEntries(entries, test.page)
+		if !reflect.DeepEqual(got, test.want) {
+			t.Errorf("%s: entries = %v, want %v", test.label, got, test.want)
+		}
+	}
+}
+
+func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
+	database := &common.JSObject{Properties: []common.Property{
+		{Name: "type", Value: "home-gallery/database@1.3.0"},
+		{Name: "created", Value: "2026-01-02T03:04:05.000Z"},
+	}}
+	entries := []any{"a", "b"}
+
+	whole := DatabaseResponseBody(database, entries, DatabasePage{}, false)
+	names := []string{}
+	for _, property := range whole.Properties {
+		names = append(names, property.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"type", "created", "data"}) {
+		t.Errorf("whole body = %v", names)
+	}
+
+	// A page names its limit and offset before spreading the database over
+	// them, and the entries are written last.
+	paged := DatabaseResponseBody(database, entries, DatabasePage{Offset: 1, Limit: 2}, true)
+	names = names[:0]
+	for _, property := range paged.Properties {
+		names = append(names, property.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"type", "limit", "offset", "created", "data"}) {
+		t.Errorf("paged body = %v", names)
 	}
 }

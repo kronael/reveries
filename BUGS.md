@@ -310,3 +310,20 @@ every other tag the pipeline consumes is compared exactly.
 - **Source:** go/internal/extractor/exiftool.go:26
 - **Status:** open
 - **Fix:**
+
+## RV20 — A database page cannot be smaller than ten entries (2026-08-02, open)
+
+The database route sanitises its limit with `sanitizeInt(limit, Math.min(10,
+length), length, length)`, where the second argument is a lower bound. A
+requested limit below the smaller of ten and the database length is therefore
+raised to it, so `?limit=2` returns ten entries on any database with at least
+ten. The offset is bounded the same way but its floor is zero, so only the
+limit is affected. The Go port reproduces the floor and pins it with a fixture;
+removing it changes what every paginated client receives.
+
+- **Severity:** low
+- **Scope:** server database route
+- **Affected:** paginated database requests
+- **Source:** packages/server/src/api/database/index.js:48
+- **Status:** open
+- **Fix:**
