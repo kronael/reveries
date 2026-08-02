@@ -361,3 +361,19 @@ divergence on input that cannot legitimately occur.
 - **Source:** packages/query/src/query/in-list-filter.js:5
 - **Status:** open
 - **Fix:**
+
+## RV24 — The loose comparison throws on a numeric field (2026-08-02, open)
+
+The comparison for the `~` operator reads `value?.includes(right)`. A number
+has no includes, so a query such as `width~100` throws a TypeError and the
+whole query fails rather than that entry not matching. The optional chain
+guards only against a null value, not against one of the wrong type. The Go
+port returns no match for the operator on a number, which is a deliberate
+divergence on input the query grammar allows but the filter cannot serve.
+
+- **Severity:** medium
+- **Scope:** query comparison filter
+- **Affected:** any loose comparison against a numeric field
+- **Source:** packages/query/src/query/cmp-filter.js:133
+- **Status:** open
+- **Fix:**

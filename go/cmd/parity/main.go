@@ -104,6 +104,7 @@ func run() error {
 		"process.manager":          handleProcess,
 		"plugins":                  handlePlugins,
 		"query.parser":             handleQuery,
+		"query.compare":            handleQueryCompare,
 		"query.filters":            handleQueryFilters,
 		"query.order":              handleQueryOrder,
 		"query.utils":              handleQueryUtils,

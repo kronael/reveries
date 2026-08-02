@@ -59,6 +59,97 @@ type queryOrderRequest struct {
 	Entries []map[string]any `json:"entries"`
 }
 
+type queryCompareRequest struct {
+	Durations []string `json:"durations"`
+	Ratios    []string `json:"ratios"`
+	Sizes     []string `json:"sizes"`
+
+	DurationProbes []float64    `json:"durationProbes"`
+	RatioProbes    [][2]float64 `json:"ratioProbes"`
+	SizeProbes     []float64    `json:"sizeProbes"`
+
+	Ops        []string    `json:"ops"`
+	NumericOps []string    `json:"numericOps"`
+	Numbers    [][]float64 `json:"numbers"`
+	Texts      [][]string  `json:"texts"`
+	Lists      []struct {
+		Values  []string `json:"values"`
+		Right   string   `json:"right"`
+		Present bool     `json:"present"`
+	} `json:"lists"`
+}
+
+func handleQueryCompare(decoder *json.Decoder) (any, error) {
+	var request queryCompareRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query compare request: %w", err)
+	}
+
+	// A parsed value is observed the way the oracle exposes it: which probe
+	// entries a query for the written value matches.
+	probe := func(
+		values []string,
+		parse func(string) (float64, bool),
+		probes []float64,
+	) []any {
+		results := []any{}
+		for _, written := range values {
+			parsed, ok := parse(written)
+			if !ok {
+				results = append(results, nil)
+				continue
+			}
+			matches := []bool{}
+			for _, candidate := range probes {
+				matches = append(matches, query.CompareNumbers(candidate, "=", parsed))
+			}
+			results = append(results, matches)
+		}
+		return results
+	}
+
+	ratioProbes := []float64{}
+	for _, pair := range request.RatioProbes {
+		if pair[1] == 0 {
+			ratioProbes = append(ratioProbes, 0)
+			continue
+		}
+		ratioProbes = append(ratioProbes, pair[0]/pair[1])
+	}
+
+	numbers := []bool{}
+	for _, pair := range request.Numbers {
+		for _, op := range request.NumericOps {
+			numbers = append(numbers, query.CompareNumbers(pair[0], op, pair[1]))
+		}
+	}
+
+	texts := []bool{}
+	for _, pair := range request.Texts {
+		for _, op := range request.Ops {
+			texts = append(texts, query.CompareText(pair[0], op, pair[1]))
+		}
+	}
+
+	lists := []bool{}
+	for _, entry := range request.Lists {
+		for _, op := range request.Ops {
+			lists = append(lists, query.CompareTextList(
+				entry.Values, op, entry.Right, entry.Present,
+			))
+		}
+	}
+
+	return map[string]any{
+		"durations": probe(request.Durations, query.ParseDuration, request.DurationProbes),
+		"ratios":    probe(request.Ratios, query.ParseRatio, ratioProbes),
+		"sizes":     probe(request.Sizes, query.ParseBytes, request.SizeProbes),
+		"numbers":   numbers,
+		"texts":     texts,
+		"lists":     lists,
+	}, nil
+}
+
 func handleQueryOrder(decoder *json.Decoder) (any, error) {
 	var request queryOrderRequest
 	if err := decoder.Decode(&request); err != nil {

@@ -447,3 +447,138 @@ func TestSortEntriesFallsBackToTheDate(t *testing.T) {
 		t.Error("the original order was changed")
 	}
 }
+
+func TestParseDurationReadsEveryForm(t *testing.T) {
+	tests := []struct {
+		value string
+		want  float64
+		ok    bool
+	}{
+		{value: "5", want: 5, ok: true},
+		{value: "90", want: 90, ok: true},
+		{value: "1:30", want: 90, ok: true},
+		{value: "01:30", want: 90, ok: true},
+		{value: "1:00:00", want: 3600, ok: true},
+		{value: "10:00:00", want: 36000, ok: true},
+		{value: "abc"},
+		{value: ""},
+		{value: "1:2:3:4"},
+	}
+
+	for _, test := range tests {
+		got, ok := ParseDuration(test.value)
+		if ok != test.ok {
+			t.Errorf("ParseDuration(%q) ok = %v, want %v", test.value, ok, test.ok)
+			continue
+		}
+		if ok && got != test.want {
+			t.Errorf("ParseDuration(%q) = %v, want %v", test.value, got, test.want)
+		}
+	}
+}
+
+func TestParseRatioReadsNumbersAndFractions(t *testing.T) {
+	tests := []struct {
+		value string
+		want  float64
+		ok    bool
+	}{
+		{value: "1.5", want: 1.5, ok: true},
+		{value: "2", want: 2, ok: true},
+		{value: "16/9", want: 16.0 / 9.0, ok: true},
+		{value: "4/3", want: 4.0 / 3.0, ok: true},
+		{value: "1/1", want: 1, ok: true},
+		{value: "abc"},
+		{value: ""},
+		// A fraction may not start from zero.
+		{value: "0/1"},
+	}
+
+	for _, test := range tests {
+		got, ok := ParseRatio(test.value)
+		if ok != test.ok {
+			t.Errorf("ParseRatio(%q) ok = %v, want %v", test.value, ok, test.ok)
+			continue
+		}
+		if ok && got != test.want {
+			t.Errorf("ParseRatio(%q) = %v, want %v", test.value, got, test.want)
+		}
+	}
+}
+
+func TestParseBytesMultipliesByPowersOfTwo(t *testing.T) {
+	tests := []struct {
+		value string
+		want  float64
+		ok    bool
+	}{
+		{value: "1024", want: 1024, ok: true},
+		// A suffix is a power of two, not a power of ten.
+		{value: "1k", want: 1024, ok: true},
+		{value: "1K", want: 1024, ok: true},
+		{value: "1kb", want: 1024, ok: true},
+		{value: "1M", want: 1048576, ok: true},
+		{value: "2g", want: 2147483648, ok: true},
+		{value: "1t", want: 1099511627776, ok: true},
+		{value: "abc"},
+		{value: ""},
+		{value: "1x"},
+	}
+
+	for _, test := range tests {
+		got, ok := ParseBytes(test.value)
+		if ok != test.ok {
+			t.Errorf("ParseBytes(%q) ok = %v, want %v", test.value, ok, test.ok)
+			continue
+		}
+		if ok && got != test.want {
+			t.Errorf("ParseBytes(%q) = %v, want %v", test.value, got, test.want)
+		}
+	}
+}
+
+func TestCompareAppliesTheOperator(t *testing.T) {
+	if !CompareNumbers(1, "<", 2) || CompareNumbers(2, "<", 1) {
+		t.Error("less than is wrong")
+	}
+	if !CompareNumbers(2, ">=", 2) || !CompareNumbers(1, "!=", 2) {
+		t.Error("comparison is wrong")
+	}
+	// An unknown operator matches nothing, and the loose one does not apply
+	// to a number. See BUGS.md RV24.
+	if CompareNumbers(1, "?", 1) || CompareNumbers(1, "~", 1) {
+		t.Error("an unusable operator matched")
+	}
+
+	if !CompareText("abc", "~", "b") || CompareText("abc", "~", "z") {
+		t.Error("the loose text comparison is wrong")
+	}
+}
+
+func TestCompareTextListMatchesAnyValue(t *testing.T) {
+	values := []string{"a", "b"}
+
+	if !CompareTextList(values, "=", "a", true) {
+		t.Error("a present value did not match")
+	}
+	if CompareTextList(values, "=", "c", true) {
+		t.Error("an absent value matched")
+	}
+	if !CompareTextList(values, "!=", "c", true) {
+		t.Error("the negated operator did not match")
+	}
+	if CompareTextList(values, "!=", "a", true) {
+		t.Error("the negated operator matched a present value")
+	}
+	if !CompareTextList([]string{"abc"}, "~", "B", true) {
+		t.Error("the loose comparison ignores case on both sides")
+	}
+
+	// An entry without the list matches only the negated operator.
+	if !CompareTextList(nil, "!=", "a", false) {
+		t.Error("a missing list did not match the negated operator")
+	}
+	if CompareTextList(nil, "=", "a", false) {
+		t.Error("a missing list matched an equality")
+	}
+}
