@@ -301,6 +301,60 @@ func handlePoster(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type previewRequest struct {
+	Filenames    []string  `json:"filenames"`
+	PreviewSizes []float64 `json:"previewSizes"`
+	Existing     []float64 `json:"existing"`
+	ExifWidth    float64   `json:"exifWidth"`
+	ExifHeight   float64   `json:"exifHeight"`
+}
+
+func handlePreview(decoder *json.Decoder) (any, error) {
+	var request previewRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode preview request: %w", err)
+	}
+
+	extensions := []string{}
+	supported := []bool{}
+	for _, filename := range request.Filenames {
+		extensions = append(extensions, extractor.FileExtension(filename))
+		supported = append(supported, extractor.IsSupportedImage(filename))
+	}
+
+	present := map[float64]bool{}
+	for _, size := range request.Existing {
+		present[size] = true
+	}
+	plan := extractor.PlanImagePreviews(func(size float64) bool {
+		return present[size]
+	}, request.PreviewSizes)
+
+	// Only a rendered preview is observable in the oracle, which records the
+	// calls its resizer receives; a reused one produces no call.
+	steps := []map[string]any{}
+	for _, step := range plan.Steps {
+		if step.Existing {
+			continue
+		}
+		steps = append(steps, map[string]any{
+			"size":     step.Size,
+			"fromSize": step.FromSize,
+			"existing": step.Existing,
+		})
+	}
+	return map[string]any{
+		"extensions": extensions,
+		"supported":  supported,
+		"skipped":    plan.Skipped,
+		"steps":      steps,
+		"created":    plan.Created,
+		"maxSize": wireNumber(extractor.MaxImageSizeBy(
+			request.ExifWidth, request.ExifHeight,
+		)),
+	}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {

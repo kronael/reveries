@@ -6,12 +6,12 @@ const log = Logger('extractor.image.preview');
 
 const rawPreviewSuffix = 'raw-preview.jpg'
 
-const fileExtension = filename => {
+export const fileExtension = filename => {
   const pos = filename.lastIndexOf('.')
   return pos > 0 ? filename.slice(pos + 1).toLowerCase() : ''
 }
 
-const isSupportedImage = entry => fileExtension(entry.filename).match(/(jpe?g|jpe|png|tiff?|gif|thm|webp|avif)/)
+export const isSupportedImage = entry => fileExtension(entry.filename).match(/(jpe?g|jpe|png|tiff?|gif|thm|webp|avif)/)
 
 /**
  * @param {import('@home-gallery/types').TStorage} storage
@@ -21,7 +21,7 @@ const isSupportedImage = entry => fileExtension(entry.filename).match(/(jpe?g|jp
  * @param {number[]} previewSizes
  * @param {(size: number) => string} sizeToImagePreviewSuffix
  */
-async function resizeImage(storage, imageResizer, entry, src, previewSizes, sizeToImagePreviewSuffix) {
+export async function resizeImage(storage, imageResizer, entry, src, previewSizes, sizeToImagePreviewSuffix) {
   const firstMissingIndex = previewSizes.findIndex(size => !storage.hasFile(entry, sizeToImagePreviewSuffix(size)))
   if (firstMissingIndex < 0) {
     return []
@@ -80,7 +80,7 @@ async function resizeImage(storage, imageResizer, entry, src, previewSizes, size
     })
 }
 
-const getMaxImageSizeBy = exif => {
+export const getMaxImageSizeBy = exif => {
   if (exif && exif.ImageWidth && exif.ImageHeight) {
     return Math.max(exif.ImageWidth, exif.ImageHeight)
   }

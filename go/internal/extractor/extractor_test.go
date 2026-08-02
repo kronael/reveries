@@ -925,3 +925,107 @@ func TestVideoPosterTestNeedsAVideoWithoutAPoster(t *testing.T) {
 		t.Error("an image was posted")
 	}
 }
+
+func TestFileExtensionLowercasesTheSuffix(t *testing.T) {
+	tests := []struct {
+		filename string
+		want     string
+	}{
+		{filename: "photo.jpg", want: "jpg"},
+		{filename: "photo.JPEG", want: "jpeg"},
+		{filename: "archive.tar.gz", want: "gz"},
+		{filename: "photo", want: ""},
+		// A name that starts with a dot has no extension.
+		{filename: ".hidden", want: ""},
+		{filename: "", want: ""},
+	}
+
+	for _, test := range tests {
+		if got := FileExtension(test.filename); got != test.want {
+			t.Errorf("FileExtension(%q) = %q, want %q", test.filename, got, test.want)
+		}
+	}
+}
+
+func TestIsSupportedImageAcceptsTheRenderableTypes(t *testing.T) {
+	supported := []string{
+		"photo.jpg", "photo.jpeg", "photo.JPG", "photo.jpe", "photo.png",
+		"photo.tif", "photo.tiff", "photo.gif", "photo.thm", "photo.webp",
+		"photo.avif",
+		// The rule is not anchored, so a surrounding name still matches.
+		"photo.xjpegx",
+	}
+	for _, filename := range supported {
+		if !IsSupportedImage(filename) {
+			t.Errorf("%s rejected", filename)
+		}
+	}
+
+	unsupported := []string{"photo.heic", "photo.mp4", "photo.txt", "photo", ".hidden"}
+	for _, filename := range unsupported {
+		if IsSupportedImage(filename) {
+			t.Errorf("%s accepted", filename)
+		}
+	}
+}
+
+func TestPlanImagePreviewsCascadesFromTheLargest(t *testing.T) {
+	sizes := []float64{1920, 1280, 800, 320, 128}
+	plan := func(existing ...float64) PreviewPlan {
+		present := map[float64]bool{}
+		for _, size := range existing {
+			present[size] = true
+		}
+		return PlanImagePreviews(func(size float64) bool { return present[size] }, sizes)
+	}
+
+	// Each preview is rendered from the one before it, the first from the
+	// original file.
+	fresh := plan()
+	if !reflect.DeepEqual(fresh.Created, sizes) {
+		t.Errorf("created = %v", fresh.Created)
+	}
+	if fresh.Steps[0].FromSize != 0 || fresh.Steps[1].FromSize != 1920 {
+		t.Errorf("cascade = %+v", fresh.Steps[:2])
+	}
+
+	partial := plan(1920, 1280)
+	if !reflect.DeepEqual(partial.Created, []float64{800, 320, 128}) {
+		t.Errorf("partial created = %v", partial.Created)
+	}
+	if partial.Steps[0].FromSize != 1280 {
+		t.Errorf("partial resumes from %v", partial.Steps[0].FromSize)
+	}
+
+	// An existing preview inside the range is reused as the next source.
+	gap := plan(1920, 800)
+	if !reflect.DeepEqual(gap.Created, []float64{1280, 320, 128}) {
+		t.Errorf("gap created = %v", gap.Created)
+	}
+	for _, step := range gap.Steps {
+		if step.Size == 800 && !step.Existing {
+			t.Error("the existing preview was re-rendered")
+		}
+		if step.Size == 320 && step.FromSize != 800 {
+			t.Errorf("320 rendered from %v, want the existing 800", step.FromSize)
+		}
+	}
+
+	if complete := plan(sizes...); !complete.Skipped || len(complete.Created) != 0 {
+		t.Errorf("a complete set was not skipped: %+v", complete)
+	}
+}
+
+func TestMaxImageSizeByNeedsBothDimensions(t *testing.T) {
+	if got := MaxImageSizeBy(1920, 1080); got != 1920 {
+		t.Errorf("size = %v", got)
+	}
+	if got := MaxImageSizeBy(480, 854); got != 854 {
+		t.Errorf("portrait size = %v", got)
+	}
+	for _, dimensions := range [][2]float64{{0, 1080}, {1920, 0}, {0, 0}} {
+		if got := MaxImageSizeBy(dimensions[0], dimensions[1]); got != 0 {
+			t.Errorf("MaxImageSizeBy(%v) = %v, want zero", dimensions, got)
+		}
+	}
+}
