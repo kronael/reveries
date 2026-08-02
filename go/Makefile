@@ -21,7 +21,7 @@ test:
 	$(GO) test -race -count=1 ./internal/common ./cmd/parity
 
 parity: build oracle
-	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test parity/common.test.mjs
+	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test parity/*.test.mjs
 
 test-all: test parity
 

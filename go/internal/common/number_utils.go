@@ -126,3 +126,34 @@ func jsNumberToString(value float64) string {
 	}
 	return result
 }
+
+func jsToFixed(value float64, digits int) string {
+	if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) >= 1e21 {
+		return jsNumberToString(value)
+	}
+
+	negative := value < 0
+	value = math.Abs(value)
+	scaled := new(big.Rat).SetFloat64(value)
+	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(digits)), nil)
+	scaled.Mul(scaled, new(big.Rat).SetInt(factor))
+	integer := new(big.Int)
+	remainder := new(big.Int)
+	integer.QuoRem(scaled.Num(), scaled.Denom(), remainder)
+	if new(big.Int).Lsh(remainder, 1).Cmp(scaled.Denom()) >= 0 {
+		integer.Add(integer, big.NewInt(1))
+	}
+
+	result := integer.String()
+	if digits > 0 {
+		for len(result) <= digits {
+			result = "0" + result
+		}
+		point := len(result) - digits
+		result = result[:point] + "." + result[point:]
+	}
+	if negative {
+		result = "-" + result
+	}
+	return result
+}

@@ -7,6 +7,10 @@ under Node 22.23.2 and the production `dev-cli build` output.
 |---|---|---|
 | `packages/common/src/utils/SemVer.ts` | `internal/common/semver.go` | `common.semver` |
 | `packages/common/src/utils/GalleryFileType.ts` | `internal/common/gallery_file_type.go` | `common.gallery-file-type` |
+| `packages/common/src/format/*` | `internal/common/format.go` | `common.format` |
+| `packages/common/src/utils/hash.ts` | `internal/common/hash.go` | `common.hash` |
+| `packages/common/src/utils/serialize.ts` | `internal/common/serialize.go` | `common.serialize` |
+| `packages/common/src/utils/lru-cache.ts` | `internal/common/lru_cache.go` | `common.lru` |
 
 `number_utils.go` contains only the JavaScript numeric coercion and formatting
 seams shared by those direct translations. `common.test.mjs` imports the actual

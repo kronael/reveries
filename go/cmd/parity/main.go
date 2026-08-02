@@ -61,7 +61,11 @@ func run() error {
 	}
 
 	handlers := map[string]func(*json.Decoder) (any, error){
+		"common.format":            handleFormat,
 		"common.gallery-file-type": handleGalleryFileType,
+		"common.hash":              handleHash,
+		"common.lru":               handleLRU,
+		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,
 	}
 	handler, ok := handlers[os.Args[1]]
