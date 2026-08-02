@@ -11,7 +11,12 @@ under Node 22.23.2 and the production `dev-cli build` output.
 | `packages/common/src/utils/hash.ts` | `internal/common/hash.go` | `common.hash` |
 | `packages/common/src/utils/serialize.ts` | `internal/common/serialize.go` | `common.serialize` |
 | `packages/common/src/utils/lru-cache.ts` | `internal/common/lru_cache.go` | `common.lru` |
+| `packages/common/src/fs/file-types.ts` | `internal/common/file_types.go` | `common.filesystem` |
+| `packages/common/src/fs/sidecars.ts` | `internal/common/sidecars.go` | `common.filesystem` |
+| `packages/common/src/fs/sha1-hex.ts` | `internal/common/hash.go` | `common.filesystem` |
 
 `number_utils.go` contains only the JavaScript numeric coercion and formatting
 seams shared by those direct translations. `common.test.mjs` imports the actual
 compiled classes, pins their build hashes, and invokes `dist/parity` over JSON.
+`filesystem_common.test.mjs` additionally locks UTF-16 sorting, JavaScript
+object-key ordering, input mutation, and sidecar-list identity.

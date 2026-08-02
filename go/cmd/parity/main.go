@@ -61,6 +61,7 @@ func run() error {
 	}
 
 	handlers := map[string]func(*json.Decoder) (any, error){
+		"common.filesystem":        handleFilesystem,
 		"common.format":            handleFormat,
 		"common.gallery-file-type": handleGalleryFileType,
 		"common.hash":              handleHash,
