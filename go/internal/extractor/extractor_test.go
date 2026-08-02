@@ -683,3 +683,37 @@ func TestExifFeaturesSelectsOnlyThePipelineTags(t *testing.T) {
 		t.Error("Model is marked volatile")
 	}
 }
+
+func TestFFProbeFeaturesStripsTheProbedPath(t *testing.T) {
+	data := map[string]any{
+		"streams": []any{map[string]any{"codec_type": "video"}},
+		"format": map[string]any{
+			"filename":    "/tmp/clip.mp4",
+			"duration":    "1.000000",
+			"format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+		},
+		"_gallery": map[string]any{"version": float64(2)},
+	}
+
+	features := FFProbeFeatures(data)
+	format := features["format"].(map[string]any)
+	// The probed path says where the file happened to be, not what it holds.
+	if _, present := format["filename"]; present {
+		t.Error("the probed path was kept")
+	}
+	if format["duration"] != "1.000000" {
+		t.Errorf("duration = %v", format["duration"])
+	}
+	if features["_gallery"].(map[string]any)["version"] != float64(2) {
+		t.Errorf("gallery version = %v", features["_gallery"])
+	}
+	if !isVolatileFFProbeField("filename") || isVolatileFFProbeField("duration") {
+		t.Error("the volatile field list is wrong")
+	}
+}
+
+func TestReadFFProbeReportsAMissingBinary(t *testing.T) {
+	if _, err := ReadFFProbe("/nonexistent/ffprobe", "/nonexistent.mp4"); err == nil {
+		t.Error("a missing binary was accepted")
+	}
+}

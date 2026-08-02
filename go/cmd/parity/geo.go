@@ -148,6 +148,27 @@ func handleExifRead(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type ffprobeReadRequest struct {
+	FFProbe string `json:"ffprobe"`
+	File    string `json:"file"`
+}
+
+func handleFFProbeRead(decoder *json.Decoder) (any, error) {
+	var request ffprobeReadRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode ffprobe read request: %w", err)
+	}
+
+	data, err := extractor.ReadFFProbe(request.FFProbe, request.File)
+	if err != nil {
+		return map[string]any{"error": err.Error()}, nil
+	}
+	return map[string]any{
+		"data":  extractor.FFProbeFeatures(data),
+		"error": nil,
+	}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {
