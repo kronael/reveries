@@ -683,7 +683,8 @@ func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 	for _, mapping := range databaseMappings {
 		paths[mapping.Path] = true
 	}
-	for _, required := range DatabaseRequiredPaths() {
+	databaseRequired, _ := CommandRequiredPaths("database")
+	for _, required := range databaseRequired {
 		if !paths[required] {
 			t.Errorf("required path %s has no argument mapping", required)
 		}

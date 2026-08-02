@@ -29,11 +29,6 @@ func DatabaseCommand() Command {
 	return command
 }
 
-// DatabaseRequiredPaths must be set before a database can be built.
-func DatabaseRequiredPaths() []string {
-	return []string{"fileIndex.files", "storage.dir", "database.file"}
-}
-
 // DatabaseSupportedTypes are the entry types a database contains.
 var DatabaseSupportedTypes = []string{"image", "rawImage", "video"}
 

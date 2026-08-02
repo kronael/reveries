@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 
 	"github.com/reveries-gallery/reveries/go/internal/cli"
 )
@@ -212,6 +213,7 @@ func handleCLICommand(decoder *json.Decoder) (any, error) {
 	}
 
 	mappings := []map[string]string{}
+	databaseRequiredPaths, _ := cli.CommandRequiredPaths("database")
 	databaseMappings, _ := cli.CommandArgMappings("database")
 	for _, mapping := range databaseMappings {
 		mappings = append(mappings, map[string]string{
@@ -226,7 +228,7 @@ func handleCLICommand(decoder *json.Decoder) (any, error) {
 		"commands":       all,
 		"command":        wireCommand(cli.DatabaseCommand()),
 		"argMappings":    mappings,
-		"requiredPaths":  cli.DatabaseRequiredPaths(),
+		"requiredPaths":  databaseRequiredPaths,
 		"supportedTypes": cli.DatabaseSupportedTypes,
 	}, nil
 }
@@ -349,6 +351,12 @@ type cliDefaultsCommandRequest struct {
 	Config          map[string]any `json:"config"`
 	BasePluginFiles []any          `json:"basePluginFiles"`
 	Updated         string         `json:"updated"`
+	Cases           []struct {
+		Command     string         `json:"command"`
+		Config      map[string]any `json:"config"`
+		PluginFiles []any          `json:"pluginFiles"`
+		Updated     string         `json:"updated"`
+	} `json:"cases"`
 }
 
 func handleCLICommandDefaults(decoder *json.Decoder) (any, error) {
@@ -356,19 +364,70 @@ func handleCLICommandDefaults(decoder *json.Decoder) (any, error) {
 	if err := decoder.Decode(&request); err != nil {
 		return nil, fmt.Errorf("decode cli command defaults request: %w", err)
 	}
+
+	if len(request.Cases) > 0 {
+		results := []map[string]any{}
+		for _, entry := range request.Cases {
+			config := entry.Config
+			if config == nil {
+				config = map[string]any{}
+			}
+			if err := applyCommandDefaults(
+				entry.Command, config, entry.PluginFiles, entry.Updated,
+			); err != nil {
+				results = append(results, map[string]any{"error": err.Error()})
+				continue
+			}
+			results = append(results, map[string]any{"config": config})
+		}
+		return map[string]any{"results": results}, nil
+	}
+
 	if request.Config == nil {
 		request.Config = map[string]any{}
 	}
-
-	switch request.Command {
-	case "database":
-		cli.SetDatabaseDefaults(request.Config, request.BasePluginFiles, request.Updated)
-	case "storage":
-		cli.SetStorageDefaults(request.Config)
-	default:
-		return nil, fmt.Errorf("unknown command defaults %q", request.Command)
+	if err := applyCommandDefaults(
+		request.Command, request.Config, request.BasePluginFiles, request.Updated,
+	); err != nil {
+		return nil, err
 	}
 	return map[string]any{"config": request.Config}, nil
+}
+
+// applyCommandDefaults fills in what the given command needs, resolving a
+// plugin base directory the way Node resolves one.
+func applyCommandDefaults(
+	command string,
+	config map[string]any,
+	pluginFiles []any,
+	updated string,
+) error {
+	switch command {
+	case "database":
+		cli.SetDatabaseDefaults(config, pluginFiles, updated)
+	case "storage":
+		cli.SetStorageDefaults(config)
+	case "extractor":
+		cli.SetExtractorDefaults(config, pluginFiles)
+		return cli.MigrateExtractorConfig(config)
+	case "server":
+		cli.SetServerDefaults(config, pluginFiles)
+	case "export":
+		cli.SetExportMetaDefaults(config)
+	case "fetch":
+		cli.SetFetchDefaults(config)
+	case "plugin":
+		return cli.SetCreatePluginDefaults(config, func(dir string) string {
+			absolute, err := filepath.Abs(dir)
+			if err != nil {
+				return dir
+			}
+			return absolute
+		})
+	default:
+		return fmt.Errorf("unknown command defaults %q", command)
+	}
+	return nil
 }
 
 func handleCLIOptions(decoder *json.Decoder) (any, error) {

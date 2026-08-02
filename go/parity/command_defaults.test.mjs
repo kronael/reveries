@@ -124,3 +124,49 @@ test('command defaults parity comparator has teeth', () => {
     /perturbed defaults parity mismatch/,
   )
 })
+
+const commandCases = [
+  // The extractor always leaves an offline source out and creates its own
+  // object for the command line only options.
+  { command: 'extractor', config: { sources: [source('a'), source('b', true)] }, pluginFiles: ['/p/e.js'] },
+  { command: 'extractor', config: {}, pluginFiles: [] },
+  { command: 'extractor', config: { fileIndex: { files: ['/kept.idx'] }, sources: [source('a')] }, pluginFiles: [] },
+  { command: 'extractor', config: { extractor: { useNative: ['x'] } }, pluginFiles: [] },
+  { command: 'extractor', config: { pluginManager: { plugins: ['/cfg/p.js'] } }, pluginFiles: ['/p/e.js'] },
+  // An older configuration wrote the api server as a plain url.
+  { command: 'extractor', config: { extractor: { apiServer: 'http://ml:3001' } }, pluginFiles: [] },
+  { command: 'extractor', config: { extractor: { apiServer: { url: 'http://ml:3001' } } }, pluginFiles: [] },
+  {
+    command: 'extractor',
+    config: { extractor: { geoAddressLanguage: 'de', geoReverse: { url: 'http://geo' } } },
+    pluginFiles: [],
+  },
+  // The server only prepends its plugin files.
+  { command: 'server', config: {}, pluginFiles: ['/p/s.js'] },
+  { command: 'server', config: { pluginManager: { plugins: ['/cfg/p.js'], dirs: ['/d'] } }, pluginFiles: ['/p/s.js'] },
+  // The meta export takes its indices from the online sources.
+  { command: 'export', config: { sources: [source('a'), source('b', true)] } },
+  { command: 'export', config: {} },
+  { command: 'export', config: { fileIndex: { files: ['/kept.idx'] }, sources: [source('a')] } },
+  // Fetch creates its remote object.
+  { command: 'fetch', config: {} },
+  { command: 'fetch', config: { remote: { url: 'http://remote' } } },
+  // Creating a plugin falls back to the first configured plugin directory.
+  { command: 'plugin', config: { createPlugin: {}, pluginManager: { dirs: ['/plugins/dir'] } } },
+  { command: 'plugin', config: { createPlugin: { baseDir: '/kept' } } },
+  { command: 'plugin', config: { createPlugin: { modules: ['query'] }, pluginManager: { dirs: ['/d'] } } },
+  { command: 'plugin', config: { createPlugin: { modules: [] }, pluginManager: { dirs: ['/d'] } } },
+  // Without a configured directory the base directory is resolved against the
+  // working directory, which both sides share.
+  { command: 'plugin', config: { createPlugin: {} } },
+  { command: 'plugin', config: { createPlugin: {}, pluginManager: { dirs: [] } } },
+]
+
+test('the command defaults match the oracle', () => {
+  const request = { cases: structuredClone(commandCases) }
+  assertParity(
+    'command defaults',
+    runGo(structuredClone(request)),
+    runOracle(structuredClone(request)),
+  )
+})
