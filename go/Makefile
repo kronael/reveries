@@ -43,6 +43,7 @@ parity: build oracle
 		parity/events.test.mjs \
 		parity/extractor.test.mjs \
 		parity/exif.test.mjs \
+		parity/ffprobe.test.mjs \
 		parity/geo.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
 		parity/plugins.test.mjs \

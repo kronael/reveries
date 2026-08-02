@@ -527,3 +527,39 @@ func TestExifTestAcceptsMetadataTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestFFProbeTestUpgradesOldMetadata(t *testing.T) {
+	version := func(value float64) map[string]any {
+		return map[string]any{"_gallery": map[string]any{"version": value}}
+	}
+
+	tests := []struct {
+		label     string
+		mediaType string
+		metadata  any
+		want      bool
+		logged    bool
+	}{
+		{label: "no metadata", mediaType: "video", want: true},
+		{label: "empty metadata", mediaType: "video", metadata: map[string]any{}, want: true, logged: true},
+		{label: "version one", mediaType: "video", metadata: version(1), want: true, logged: true},
+		{label: "current version", mediaType: "video", metadata: version(2)},
+		{label: "newer version", mediaType: "video", metadata: version(3)},
+		// A falsy stored version falls back to one.
+		{label: "zero version", mediaType: "video", metadata: version(0), want: true, logged: true},
+		{label: "an image is never probed", mediaType: "image", want: false},
+		{label: "an image with old metadata is still skipped", mediaType: "image", metadata: version(1)},
+		{label: "an unknown type", mediaType: ""},
+	}
+
+	for _, test := range tests {
+		entry := &Entry{Type: test.mediaType}
+		needed, logged := FFProbeTest(entry, test.metadata)
+		if needed != test.want {
+			t.Errorf("%s: needed = %v, want %v", test.label, needed, test.want)
+		}
+		if logged != test.logged {
+			t.Errorf("%s: logged = %v, want %v", test.label, logged, test.logged)
+		}
+	}
+}

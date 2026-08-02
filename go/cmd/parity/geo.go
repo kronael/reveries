@@ -72,6 +72,38 @@ func handleExif(decoder *json.Decoder) (any, error) {
 	return map[string]any{"tested": tested, "suffix": extractor.ExifSuffix}, nil
 }
 
+type ffprobeRequest struct {
+	Types    []string `json:"types"`
+	Metadata []any    `json:"metadata"`
+}
+
+func handleFFProbe(decoder *json.Decoder) (any, error) {
+	var request ffprobeRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode ffprobe request: %w", err)
+	}
+
+	tested := []bool{}
+	upgrades := 0
+	for index, mediaType := range request.Types {
+		var metadata any
+		if index < len(request.Metadata) {
+			metadata = request.Metadata[index]
+		}
+		needed, logged := extractor.FFProbeTest(&extractor.Entry{Type: mediaType}, metadata)
+		tested = append(tested, needed)
+		if logged {
+			upgrades++
+		}
+	}
+	return map[string]any{
+		"tested":   tested,
+		"upgrades": upgrades,
+		"suffix":   extractor.FFProbeSuffix,
+		"version":  extractor.FFProbeGalleryVersion,
+	}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {
