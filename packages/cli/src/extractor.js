@@ -5,6 +5,31 @@ import { expandConfigDefaults } from './config/expand-defaults.js';
 
 const log = Logger('cli.extract')
 
+const isNotUndefined = value => typeof value != 'undefined'
+const hasArrayValues = values => values.filter(isNotUndefined).length > 0
+const splitArrayValues = values => values.filter(isNotUndefined).map(v => v.split(',')).reduce((r, v) => r.concat(v), [])
+
+const minMaxRange = (min, value, max) => Math.max(min, Math.min(max, value))
+
+export const extractorArgvMapping = {
+  index: 'fileIndex.files',
+  checksumFrom: 'fileIndex.minChecksumDate',
+  journal: 'fileIndex.journal',
+  storage: 'storage.dir',
+  exclude: 'extractor.excludes',
+  excludeFromFile: 'extractor.excludeFromFile',
+  apiServer: 'extractor.apiServer.url',
+  apiServerTimeout: {path: 'extractor.apiServer.timeout', map: value => minMaxRange(1, value, 300)},
+  apiServerConcurrent: {path: 'extractor.apiServer.concurrent', map: value => minMaxRange(1, value, 20)},
+  concurrent: 'extractor.stream.concurrent',
+  skip: 'extractor.stream.skip',
+  limit: 'extractor.stream.limit',
+  printEntry: 'extractor.stream.printEntry',
+  useNative: {path: 'extractor.useNative', test: hasArrayValues, map: splitArrayValues},
+  geoServer: 'extractor.geoReverse.url',
+  geoAddressLanguage: {path: 'extractor.geoReverse.addressLanguage', test: hasArrayValues, map: splitArrayValues},
+}
+
 const command = {
   command: 'extract',
   describe: 'Extract meta data and calculate preview files',
@@ -97,30 +122,7 @@ const command = {
     .default('printEntry', undefined, 'false')
   },
   handler: (argv) => {
-    const isNotUndefined = value => typeof value != 'undefined'
-    const hasArrayValues = values => values.filter(isNotUndefined).length > 0
-    const splitArrayValues = values => values.filter(isNotUndefined).map(v => v.split(',')).reduce((r, v) => r.concat(v), [])
-
-    const minMaxRange = (min, value, max) => Math.max(min, Math.min(max, value))
-
-    const argvMapping = {
-      index: 'fileIndex.files',
-      checksumFrom: 'fileIndex.minChecksumDate',
-      journal: 'fileIndex.journal',
-      storage: 'storage.dir',
-      exclude: 'extractor.excludes',
-      excludeFromFile: 'extractor.excludeFromFile',
-      apiServer: 'extractor.apiServer.url',
-      apiServerTimeout: {path: 'extractor.apiServer.timeout', map: value => minMaxRange(1, value, 300)},
-      apiServerConcurrent: {path: 'extractor.apiServer.concurrent', map: value => minMaxRange(1, value, 20)},
-      concurrent: 'extractor.stream.concurrent',
-      skip: 'extractor.stream.skip',
-      limit: 'extractor.stream.limit',
-      printEntry: 'extractor.stream.printEntry',
-      useNative: {path: 'extractor.useNative', test: hasArrayValues, map: splitArrayValues},
-      geoServer: 'extractor.geoReverse.url',
-      geoAddressLanguage: {path: 'extractor.geoReverse.addressLanguage', test: hasArrayValues, map: splitArrayValues},
-    }
+    const argvMapping = extractorArgvMapping
 
     const setDefaults = (config, extractorPlugins) => {
       config.fileIndex = {
