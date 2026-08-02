@@ -70,31 +70,77 @@ func LoadConfig(
 	}, nil
 }
 
-// PrepareDatabaseCommand runs everything the database command does before it
-// builds: read the configuration, apply the arguments, fill the defaults, and
-// check that every required path is set.
-func PrepareDatabaseCommand(
+// commandRequiredPaths lists what each command needs set before it runs.
+var commandRequiredPaths = map[string][]string{
+	"database":  {"fileIndex.files", "storage.dir", "database.file"},
+	"storage":   {"storage.dir", "database.file"},
+	"extractor": {"fileIndex.files", "storage.dir"},
+	"server":    {"database.file", "events.file", "storage.dir"},
+	"export":    {"database.file", "storage.dir", "export.dir"},
+	"fetch":     {"remote.url", "database.file", "storage.dir", "events.file"},
+	"plugin":    {},
+}
+
+// CommandRequiredPaths reports what the given command needs set before it runs.
+func CommandRequiredPaths(command string) ([]string, bool) {
+	paths, known := commandRequiredPaths[command]
+	return paths, known
+}
+
+// CommandPreparation carries what a command needs beyond its configuration.
+type CommandPreparation struct {
+	// PluginFiles are the plugin files the command's own package provides.
+	PluginFiles []any
+	// Updated stamps a database build.
+	Updated string
+	// Resolve makes a configured directory absolute.
+	Resolve func(string) string
+}
+
+// PrepareCommand runs everything a command does before it acts: apply the
+// arguments, fill the defaults and check that every required path is set.
+func PrepareCommand(
+	command string,
 	prepared PreparedCommand,
 	argv map[string]any,
-	basePluginFiles []any,
-	updated string,
+	preparation CommandPreparation,
 ) error {
-	mappings, _ := CommandArgMappings("database")
+	mappings, known := CommandArgMappings(command)
+	if !known {
+		return fmt.Errorf("unknown command %s", command)
+	}
 	MapArgs(argv, prepared.Config, mappings)
-	SetDatabaseDefaults(prepared.Config, basePluginFiles, updated)
-	return ValidatePaths(prepared.Config, DatabaseRequiredPaths())
+
+	if err := setCommandDefaults(command, prepared.Config, preparation); err != nil {
+		return err
+	}
+
+	requiredPaths, _ := CommandRequiredPaths(command)
+	return ValidatePaths(prepared.Config, requiredPaths)
 }
 
-// StorageRequiredPaths must be set before orphan files can be purged.
-func StorageRequiredPaths() []string {
-	return []string{"storage.dir", "database.file"}
-}
-
-// PrepareStorageCommand runs everything the storage command does before it
-// purges.
-func PrepareStorageCommand(prepared PreparedCommand, argv map[string]any) error {
-	mappings, _ := CommandArgMappings("storage")
-	MapArgs(argv, prepared.Config, mappings)
-	SetStorageDefaults(prepared.Config)
-	return ValidatePaths(prepared.Config, StorageRequiredPaths())
+// setCommandDefaults fills in what the given command needs.
+func setCommandDefaults(
+	command string,
+	config map[string]any,
+	preparation CommandPreparation,
+) error {
+	switch command {
+	case "database":
+		SetDatabaseDefaults(config, preparation.PluginFiles, preparation.Updated)
+	case "storage":
+		SetStorageDefaults(config)
+	case "extractor":
+		SetExtractorDefaults(config, preparation.PluginFiles)
+		return MigrateExtractorConfig(config)
+	case "server":
+		SetServerDefaults(config, preparation.PluginFiles)
+	case "export":
+		SetExportMetaDefaults(config)
+	case "fetch":
+		SetFetchDefaults(config)
+	case "plugin":
+		return SetCreatePluginDefaults(config, preparation.Resolve)
+	}
+	return nil
 }
