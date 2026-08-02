@@ -11,7 +11,7 @@ import express from '../../packages/server/node_modules/express/index.js'
 
 import { sourcesApi } from '../../packages/server/dist/api/sources.js'
 
-async function call(request, method, requestPath) {
+async function call(request, method, requestPath, headers = {}) {
   const router = express.Router()
   await sourcesApi({ config: { sources: request.sources }, router })
 
@@ -23,12 +23,17 @@ async function call(request, method, requestPath) {
 
   const response = await new Promise((resolve, reject) => {
     const clientRequest = http.request(
-      { host: '127.0.0.1', port, path: requestPath, method },
+      { host: '127.0.0.1', port, path: requestPath, method, headers },
       res => {
         const chunks = []
         res.on('data', chunk => chunks.push(chunk))
         res.on('end', () =>
-          resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf-8') }),
+          resolve({
+            status: res.statusCode,
+            body: Buffer.concat(chunks).toString('utf-8'),
+            contentRange: res.headers['content-range'] ?? null,
+            acceptRanges: res.headers['accept-ranges'] ?? null,
+          }),
         )
       },
     )
@@ -51,15 +56,26 @@ async function run(request) {
       return JSON.parse(response.body)
     }
     case 'resolveFile': {
-      const response = await call(request, request.method, `/api/sources${request.path}`)
+      const response = await call(
+        request,
+        request.method,
+        `/api/sources${request.path}`,
+        request.range ? { Range: request.range } : {},
+      )
       let message = ''
       try {
         message = JSON.parse(response.body)?.error?.message ?? ''
       } catch {
         message = ''
       }
-      const body = response.status == 200 ? response.body : ''
-      return { status: response.status, message, body }
+      const served = response.status == 200 || response.status == 206
+      return {
+        status: response.status,
+        message,
+        body: served ? response.body : '',
+        contentRange: response.contentRange,
+        acceptRanges: response.acceptRanges,
+      }
     }
     default:
       throw new Error(`unknown sources operation ${request.operation}`)

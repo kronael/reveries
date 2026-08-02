@@ -3,6 +3,9 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -13,6 +16,7 @@ type sourcesRequest struct {
 	Sources   []sourcesConfig `json:"sources"`
 	Method    string          `json:"method"`
 	Path      string          `json:"path"`
+	Range     string          `json:"range"`
 
 	Requests []sourcesRequest `json:"requests"`
 }
@@ -56,24 +60,64 @@ func runSources(request sourcesRequest) (any, error) {
 				return err == nil && info.Mode().IsRegular()
 			},
 		)
-		// A served file is compared by its bytes, which is all the route
-		// exposes on success.
-		body := ""
-		if resolved.Status == 200 {
-			content, err := os.ReadFile(resolved.File)
-			if err != nil {
-				return nil, err
-			}
-			body = string(content)
+		// A served file goes through a real handler so range requests are
+		// answered by the same machinery a server would use.
+		if resolved.Status != 200 {
+			return map[string]any{
+				"status":       resolved.Status,
+				"message":      resolved.Message,
+				"body":         "",
+				"contentRange": nil,
+				"acceptRanges": nil,
+			}, nil
 		}
-		return map[string]any{
-			"status":  resolved.Status,
-			"message": resolved.Message,
-			"body":    body,
-		}, nil
+		return serveSourceFile(resolved.File, request.Range)
 	default:
 		return nil, fmt.Errorf("unknown sources operation %q", request.Operation)
 	}
+}
+
+// serveSourceFile answers one request for a resolved file, including a range.
+func serveSourceFile(file string, rangeHeader string) (any, error) {
+	handler := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, reader *http.Request) {
+			server.ServeSourceFile(writer, reader, file)
+		},
+	))
+	defer handler.Close()
+
+	request, err := http.NewRequest(http.MethodGet, handler.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	if rangeHeader != "" {
+		request.Header.Set("Range", rangeHeader)
+	}
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{
+		"status":       response.StatusCode,
+		"message":      "",
+		"body":         string(body),
+		"contentRange": optionalHeader(response.Header.Get("Content-Range")),
+		"acceptRanges": optionalHeader(response.Header.Get("Accept-Ranges")),
+	}, nil
+}
+
+func optionalHeader(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func toDownloadable(sources []sourcesConfig) []server.DownloadableSource {

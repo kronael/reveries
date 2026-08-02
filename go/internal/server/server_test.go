@@ -1,7 +1,12 @@
 package server
 
 import (
+	"io"
 	"math"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -778,5 +783,93 @@ func TestDatabasePageOfDefaultsToTheWholeDatabase(t *testing.T) {
 	small := DatabasePageOf("0", "-1", 5)
 	if small.Limit != 5 {
 		t.Errorf("small page limit = %v, want the minimum of ten and the length", small.Limit)
+	}
+}
+
+func TestIsByteRangeSpecAcceptsOnlyWellFormedRanges(t *testing.T) {
+	valid := []string{
+		"bytes=0-1", "bytes=2-", "bytes=-2", "bytes=0-", "bytes=1-1",
+		"bytes=0-99", "bytes=99-100", "bytes=0-1,3-4", "bytes=0-1, 3-4",
+	}
+	for _, header := range valid {
+		if !isByteRangeSpec(header) {
+			t.Errorf("%q rejected", header)
+		}
+	}
+
+	// A malformed header is ignored by the route, which then sends the whole
+	// file rather than reporting an unsatisfiable range.
+	invalid := []string{
+		"bytes=abc", "items=0-1", "bytes=", "bytes=-", "0-1", "",
+		"bytes=1", "bytes=a-b", "bytes=0-1,abc",
+	}
+	for _, header := range invalid {
+		if isByteRangeSpec(header) {
+			t.Errorf("%q accepted", header)
+		}
+	}
+}
+
+func TestServeSourceFileAnswersRanges(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "photo.jpg")
+	if err := os.WriteFile(file, []byte("jpeg"), 0o600); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, request *http.Request) {
+			ServeSourceFile(writer, request, file)
+		},
+	))
+	defer server.Close()
+
+	tests := []struct {
+		label        string
+		rangeHeader  string
+		status       int
+		body         string
+		contentRange string
+	}{
+		{label: "no range", status: 200, body: "jpeg"},
+		{label: "leading", rangeHeader: "bytes=0-1", status: 206, body: "jp", contentRange: "bytes 0-1/4"},
+		{label: "trailing", rangeHeader: "bytes=2-", status: 206, body: "eg", contentRange: "bytes 2-3/4"},
+		{label: "suffix", rangeHeader: "bytes=-2", status: 206, body: "eg", contentRange: "bytes 2-3/4"},
+		{
+			label: "unsatisfiable", rangeHeader: "bytes=99-100", status: 416,
+			body: "", contentRange: "bytes */4",
+		},
+		{label: "malformed is ignored", rangeHeader: "bytes=abc", status: 200, body: "jpeg"},
+		{label: "unknown unit is ignored", rangeHeader: "items=0-1", status: 200, body: "jpeg"},
+	}
+
+	for _, test := range tests {
+		request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", test.label, err)
+		}
+		if test.rangeHeader != "" {
+			request.Header.Set("Range", test.rangeHeader)
+		}
+
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatalf("%s: %v", test.label, err)
+		}
+		body, _ := io.ReadAll(response.Body)
+		response.Body.Close()
+
+		if response.StatusCode != test.status {
+			t.Errorf("%s: status = %d, want %d", test.label, response.StatusCode, test.status)
+		}
+		if string(body) != test.body {
+			t.Errorf("%s: body = %q, want %q", test.label, body, test.body)
+		}
+		if got := response.Header.Get("Content-Range"); got != test.contentRange {
+			t.Errorf("%s: content range = %q, want %q", test.label, got, test.contentRange)
+		}
+		if response.Header.Get("Accept-Ranges") != "bytes" {
+			t.Errorf("%s: accept ranges header missing", test.label)
+		}
 	}
 }

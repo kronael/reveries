@@ -96,6 +96,48 @@ test('source file resolution matches the oracle', () => {
   assert.ok(results.some(result => result.status == 405))
 })
 
+const rangeCases = [
+  { label: 'no range header', range: undefined },
+  { label: 'a leading range', range: 'bytes=0-1' },
+  { label: 'a trailing range', range: 'bytes=2-' },
+  { label: 'a suffix range', range: 'bytes=-2' },
+  { label: 'the whole file', range: 'bytes=0-' },
+  { label: 'a single byte', range: 'bytes=1-1' },
+  { label: 'a range past the end', range: 'bytes=0-99' },
+  { label: 'an unsatisfiable range', range: 'bytes=99-100' },
+  { label: 'a malformed range', range: 'bytes=abc' },
+  { label: 'an unsupported unit', range: 'items=0-1' },
+]
+
+test('byte range requests match the oracle', () => {
+  for (const testCase of rangeCases) {
+    const request = {
+      operation: 'resolveFile',
+      sources,
+      method: 'GET',
+      path: '/photos/photo.jpg',
+      ...(testCase.range ? { range: testCase.range } : {}),
+    }
+    assertParity(`range ${testCase.label}`, runGo(request), runOracle(request))
+  }
+})
+
+test('a partial response reports its range', () => {
+  const request = {
+    operation: 'resolveFile',
+    sources,
+    method: 'GET',
+    path: '/photos/photo.jpg',
+    range: 'bytes=1-2',
+  }
+  const oracle = runOracle(request)
+  assert.equal(oracle.status, 206)
+  assert.equal(oracle.body, 'pe')
+  assert.equal(oracle.contentRange, 'bytes 1-2/4')
+  assert.equal(oracle.acceptRanges, 'bytes')
+  assertParity('partial response', runGo(request), oracle)
+})
+
 test('a resolved path outside the source directory is refused', () => {
   // Both sides must refuse, not merely agree: before the containment check
   // this resolved to a real file and was sent with status 200.
