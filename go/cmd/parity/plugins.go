@@ -25,6 +25,19 @@ type pluginsRequest struct {
 	Steps    []pluginsRegistryStep `json:"steps"`
 
 	Requests []pluginsRequest `json:"requests"`
+
+	BaseRules      []string `json:"baseRules"`
+	BaseText       string   `json:"baseText"`
+	ContextHandler bool     `json:"contextHandler"`
+	QueryPlugins   []struct {
+		Name           string   `json:"name"`
+		Order          float64  `json:"order"`
+		TextValue      string   `json:"textValue"`
+		Prepare        bool     `json:"prepare"`
+		Handler        bool     `json:"handler"`
+		HandlerResult  bool     `json:"handlerResult"`
+		TransformRules []string `json:"transformRules"`
+	} `json:"queryPlugins"`
 }
 
 type pluginsPluginRequest struct {
@@ -136,6 +149,8 @@ func runPlugins(request pluginsRequest) (any, error) {
 		return handlePluginsSchema(request)
 	case "registry":
 		return handlePluginsRegistry(request)
+	case "queryExecutor":
+		return handlePluginsQueryExecutor(request)
 	default:
 		return nil, fmt.Errorf("unknown plugins operation %q", request.Operation)
 	}
@@ -188,6 +203,37 @@ func handlePluginsSchema(request pluginsRequest) (any, error) {
 		return map[string]any{"valid": false, "error": validationErr.String()}, nil
 	}
 	return map[string]any{"valid": true, "error": nil}, nil
+}
+
+func handlePluginsQueryExecutor(request pluginsRequest) (any, error) {
+	executor := plugins.NewQueryExecutor(request.BaseRules)
+
+	queryPlugins := make([]plugins.QueryPlugin, len(request.QueryPlugins))
+	for index, plugin := range request.QueryPlugins {
+		queryPlugins[index] = plugins.QueryPlugin{
+			Name:           plugin.Name,
+			Order:          plugin.Order,
+			HasTextFn:      plugin.TextValue != "",
+			HasPrepare:     plugin.Prepare,
+			HasHandler:     plugin.Handler,
+			TransformRules: plugin.TransformRules,
+			TextValue:      plugin.TextValue,
+			HandlerResult:  plugin.HandlerResult,
+		}
+	}
+	executor.AddQueryPlugins(queryPlugins)
+
+	names := []string{}
+	for _, plugin := range executor.Plugins() {
+		names = append(names, plugin.Name)
+	}
+	return map[string]any{
+		"order":     names,
+		"rules":     executor.TransformRules(),
+		"text":      executor.ComposeText(request.BaseText),
+		"preparers": executor.QueryPreparers(),
+		"handled":   executor.HandleQueryError(request.ContextHandler),
+	}, nil
 }
 
 func handlePluginsRegistry(request pluginsRequest) (any, error) {

@@ -239,3 +239,20 @@ including the entry, the position, and the url, is compared exactly.
 - **Source:** packages/extractor/src/extract/meta/geo-reverse.js:98
 - **Status:** open
 - **Fix:**
+
+## RV16 — Query plugins of equal order are reversed (2026-08-02, open)
+
+The query executor sorts plugins with `aOrder <= bOrder ? -1 : 1`, which claims
+that a comes before b even when the two are equal. The comparator is therefore
+inconsistent, and the sort reverses every run of plugins that share an order
+rather than keeping them in registration order. Plugins that do not declare an
+order all default to one, so any two of them are affected. The Go port
+reproduces the reversal and pins it with a fixture; making the comparator
+consistent changes the order query plugins run in.
+
+- **Severity:** low
+- **Scope:** plugin query executor
+- **Affected:** order of query text functions, transform rules, and preparers
+- **Source:** packages/plugin/src/query/queryExecutor.ts:8
+- **Status:** open
+- **Fix:**

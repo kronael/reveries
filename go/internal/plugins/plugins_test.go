@@ -824,3 +824,107 @@ func TestResolvedPluginsRegisterInDependencyOrder(t *testing.T) {
 		t.Errorf("messages = %v, want %v", log.messages, wantLogs)
 	}
 }
+
+func TestQueryExecutorSortsPluginsByOrder(t *testing.T) {
+	executor := NewQueryExecutor([]string{"rule:a"})
+	executor.AddQueryPlugins([]QueryPlugin{
+		{Name: "third", Order: 30},
+		{Name: "first", Order: 10},
+		{Name: "second", Order: 20},
+	})
+
+	names := []string{}
+	for _, plugin := range executor.Plugins() {
+		names = append(names, plugin.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"first", "second", "third"}) {
+		t.Errorf("order = %v", names)
+	}
+}
+
+// An unordered plugin sorts with the defaults, which are order one.
+func TestQueryExecutorTreatsMissingOrderAsOne(t *testing.T) {
+	executor := NewQueryExecutor(nil)
+	executor.AddQueryPlugins([]QueryPlugin{
+		{Name: "ordered", Order: 5},
+		{Name: "plain"},
+	})
+
+	if executor.Plugins()[0].Name != "plain" {
+		t.Errorf("order = %v, want the unordered plugin first",
+			executor.Plugins()[0].Name)
+	}
+}
+
+// The comparator reports equal orders as already ordered in both directions,
+// so plugins of the same order end up reversed. See BUGS.md RV16.
+func TestQueryExecutorReversesEqualOrders(t *testing.T) {
+	executor := NewQueryExecutor(nil)
+	executor.AddQueryPlugins([]QueryPlugin{
+		{Name: "a", Order: 10},
+		{Name: "b", Order: 10},
+		{Name: "c", Order: 10},
+	})
+
+	names := []string{}
+	for _, plugin := range executor.Plugins() {
+		names = append(names, plugin.Name)
+	}
+	if !reflect.DeepEqual(names, []string{"c", "b", "a"}) {
+		t.Errorf("order = %v, want the reversed registration order", names)
+	}
+}
+
+func TestQueryExecutorComposesText(t *testing.T) {
+	executor := NewQueryExecutor(nil)
+	executor.AddQueryPlugins([]QueryPlugin{
+		{Name: "late", Order: 20, HasTextFn: true, TextValue: "late"},
+		{Name: "early", Order: 10, HasTextFn: true, TextValue: "early"},
+		{Name: "quiet", Order: 15},
+	})
+
+	if got := executor.ComposeText("base"); got != "base early late" {
+		t.Errorf("text = %q", got)
+	}
+
+	// The separator is added even when no plugin contributes.
+	bare := NewQueryExecutor(nil)
+	if got := bare.ComposeText("base"); got != "base " {
+		t.Errorf("bare text = %q", got)
+	}
+}
+
+func TestQueryExecutorAppendsTransformRules(t *testing.T) {
+	executor := NewQueryExecutor([]string{"rule:a", "rule:b"})
+	executor.AddQueryPlugins([]QueryPlugin{
+		{Name: "b", Order: 20, TransformRules: []string{"rule:d", "rule:e"}},
+		{Name: "a", Order: 10, TransformRules: []string{"rule:c"}},
+	})
+
+	want := []string{"rule:a", "rule:b", "rule:c", "rule:d", "rule:e"}
+	if got := executor.TransformRules(); !reflect.DeepEqual(got, want) {
+		t.Errorf("rules = %v, want %v", got, want)
+	}
+}
+
+func TestQueryExecutorHandlesErrors(t *testing.T) {
+	claiming := NewQueryExecutor(nil)
+	claiming.AddQueryPlugins([]QueryPlugin{
+		{Name: "handler", HasHandler: true, HandlerResult: true},
+	})
+	if !claiming.HandleQueryError(false) {
+		t.Error("a claiming plugin handler was ignored")
+	}
+
+	declining := NewQueryExecutor(nil)
+	declining.AddQueryPlugins([]QueryPlugin{
+		{Name: "handler", HasHandler: true, HandlerResult: false},
+	})
+	if declining.HandleQueryError(false) {
+		t.Error("a declining handler claimed the error")
+	}
+	// The context handler decides when no plugin claims it.
+	if !declining.HandleQueryError(true) {
+		t.Error("the context handler was ignored")
+	}
+}
