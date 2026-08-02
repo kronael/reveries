@@ -115,3 +115,37 @@ redesign of the concurrent queue and flush contract.
 - **Source:** packages/stream/src/parallel.ts:51
 - **Status:** proposed
 - **Fix:**
+
+## RV9 — Go plugin validation prints multi-key objects in sorted order (2026-08-02, open)
+
+Yup renders an invalid value with `JSON.stringify`, which keeps the property
+insertion order of the decoded object. The Go port holds decoded objects in a
+map, so a validation message that prints an object with more than one property
+orders its keys alphabetically. Reaching the difference requires a plugin to
+pass a multi-property object where a string, number, or array is expected;
+single-key and empty objects print identically. Closing it needs an
+insertion-ordered object value in the plugins package.
+
+- **Severity:** low
+- **Scope:** go/internal/plugins schema messages
+- **Affected:** validation text for pathological extension definitions
+- **Source:** go/internal/plugins/value.go:117
+- **Status:** open
+- **Fix:**
+
+## RV10 — Scoped plugin dependencies can never resolve (2026-08-02, open)
+
+The dependency resolver splits `name@version` on `@`, so a scoped dependency
+such as `@scope/plugin` parses as an empty name with required version
+`scope/plugin`. The empty name never matches a loaded plugin, so the dependent
+plugin is always reported as missing its dependency and `resolveValid` drops
+it. An empty dependency string is falsy and is silently treated as satisfied.
+Both behaviors are reproduced by the Go port and pinned by parity fixtures;
+fixing them changes the loader contract and needs sign-off.
+
+- **Severity:** medium
+- **Scope:** plugin dependency resolution
+- **Affected:** any plugin that requires a scoped package
+- **Source:** packages/plugin/src/manager/load/resolve.ts:26
+- **Status:** open
+- **Fix:**
