@@ -32,11 +32,13 @@ type Node struct {
 	HasData bool
 }
 
-func OrAST(values []*Node, col ...int) *Node {
+type Undefined struct{}
+
+func OrAST(values any, col ...int) *Node {
 	return valueNodes("or", values, optionalCol(col))
 }
 
-func AndAST(values []*Node, col ...int) *Node {
+func AndAST(values any, col ...int) *Node {
 	return valueNodes("and", values, optionalCol(col))
 }
 
@@ -53,19 +55,24 @@ func ComparisonAST(key, operation string, value *Node, col ...int) *Node {
 	}
 }
 
-func ValueAST(value string, col ...int) *Node {
+func ValueAST(value any, col ...int) *Node {
 	return valueText("value", value, optionalCol(col))
+}
+
+func MarshalAST(node *Node) (string, error) {
+	data, err := marshalJSON(node)
+	return string(data), err
 }
 
 func valueNode(nodeType string, value *Node, col int) *Node {
 	return &Node{Type: nodeType, Value: value, HasValue: true, Col: col}
 }
 
-func valueNodes(nodeType string, values []*Node, col int) *Node {
+func valueNodes(nodeType string, values any, col int) *Node {
 	return &Node{Type: nodeType, Value: values, HasValue: true, Col: col}
 }
 
-func valueText(nodeType, value string, col int) *Node {
+func valueText(nodeType string, value any, col int) *Node {
 	return &Node{Type: nodeType, Value: value, HasValue: true, Col: col}
 }
 

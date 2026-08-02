@@ -1,6 +1,7 @@
 package query
 
 import (
+	"math"
 	"reflect"
 	"testing"
 )
@@ -72,7 +73,7 @@ func TestStringifyASTNormalizesAndMutatesPostorder(t *testing.T) {
 	orderBy := &Node{Type: "orderBy", Value: orderKey, HasValue: true, Direction: "desc", HasDirection: true, Col: 25}
 	root := &Node{Type: "query", Value: terms, HasValue: true, OrderBy: orderBy, HasOrderBy: true, Col: 1}
 
-	if got, want := StringifyAST(root), `and(width >= 10, tag in ("a b", c)) orderBy(date) desc`; got != want {
+	if got, want := StringifyAST(root), any(`and(width >= 10, tag in ("a b", c)) orderBy(date) desc`); got != want {
 		t.Fatalf("string mismatch\n got: %q\nwant: %q", got, want)
 	}
 	for _, node := range []*Node{left.Value.(*Node), left, right.Value.([]*Node)[0], right, terms, orderKey, orderBy, root} {
@@ -102,5 +103,51 @@ func TestStringifyASTReportsMissingAndUnknownTypes(t *testing.T) {
 	}
 	if !reflect.DeepEqual(reported, []*Node{missing, unknown}) {
 		t.Fatalf("reported nodes mismatch: %#v", reported)
+	}
+	if _, ok := StringifyAST(&Node{Col: 3}).(Undefined); !ok {
+		t.Fatal("missing type did not return undefined")
+	}
+}
+
+func TestStringifyASTMatchesJavaScriptPluginValues(t *testing.T) {
+	t.Parallel()
+
+	values := []struct {
+		value any
+		want  string
+	}{
+		{nil, "null"},
+		{Undefined{}, "undefined"},
+		{0, "0"},
+		{math.Copysign(0, -1), "0"},
+		{math.NaN(), "NaN"},
+		{true, "true"},
+	}
+	for _, test := range values {
+		node := ValueAST(test.value)
+		if got := StringifyAST(node); got != test.want {
+			t.Fatalf("value %#v stringified as %#v, want %q", test.value, got, test.want)
+		}
+	}
+
+	child := ValueAST("x")
+	mixed := OrAST([]any{child, "literal", 0})
+	seen := make([]any, 0, 3)
+	TraverseAST(mixed, TraverseOptions{Before: func(node *Node) *Node {
+		seen = append(seen, node.Value)
+		return nil
+	}})
+	if len(seen) != 2 {
+		t.Fatalf("traversed %d AST nodes, want 2", len(seen))
+	}
+	if got := StringifyAST(mixed); got != "or(x, , )" {
+		t.Fatalf("mixed array stringify = %#v", got)
+	}
+
+	for _, direction := range []any{0, math.Copysign(0, -1), math.NaN(), "", false, nil, Undefined{}} {
+		order := &Node{Type: "orderBy", Value: valueText("orderKey", "date", 0), HasValue: true, Direction: direction, HasDirection: true}
+		if got := StringifyAST(order); got != "orderBy(date)" {
+			t.Fatalf("direction %#v stringified as %#v", direction, got)
+		}
 	}
 }

@@ -23,6 +23,17 @@ func TraverseAST(node *Node, options TraverseOptions) *Node {
 			}
 		}
 		node.Value = children
+	case []any:
+		children := make([]any, len(value))
+		for index, child := range value {
+			childNode, ok := child.(*Node)
+			if ok && isAST(childNode) {
+				children[index] = TraverseAST(childNode, options)
+			} else {
+				children[index] = child
+			}
+		}
+		node.Value = children
 	case *Node:
 		if isAST(value) {
 			node.Value = TraverseAST(value, options)
