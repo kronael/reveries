@@ -15,7 +15,7 @@ import { createWriteStream, createStringifyEntry } from './write-database-stream
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const testDir = path.resolve(__dirname, '..', '..', 'test')
 
-t.only('createWriteStream', async t => {
+t.test('createWriteStream', async t => {
   t.test('basic', async t => {
     const filename = path.resolve(testDir, 'database.db')
     const readable = await createReadableStream(filename)

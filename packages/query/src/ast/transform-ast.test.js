@@ -3,7 +3,7 @@ import t from 'tap'
 import { cmpAst, valueAst } from './ast-factories.js'
 import { transformAst } from './transform-ast.js'
 
-t.only('Simple', async t => {
+t.test('Simple', async t => {
   const ast = {
     type: 'keyValue',
     key: 'ratio',

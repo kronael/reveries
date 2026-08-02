@@ -22,7 +22,7 @@ const stringifyName = (name: string) => `${name || 'test'}`
   .replaceAll(/[^A-Za-z0-9]+/g, '-') // all special chars to -
   .replaceAll(/(^[-]+|[-]+$)/g, '') // trim - chars
 
-t.only('StreamFactory', async t => {
+t.test('StreamFactory', async t => {
   let baseTmp = path.resolve(os.tmpdir(), 'gallery-test-plugin-stream-factory')
   let storageDir = baseTmp
 

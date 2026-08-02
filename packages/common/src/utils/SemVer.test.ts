@@ -2,7 +2,7 @@ import t from 'tap'
 
 import { SemVer } from './SemVer.js'
 
-t.only('SemVer', async t => {
+t.test('SemVer', async t => {
   t.test('basic', async t => {
     const semVer = new SemVer('1.3')
 

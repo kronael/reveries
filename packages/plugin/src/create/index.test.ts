@@ -27,7 +27,7 @@ const accessAll = (base: string, files: string[], status : 'fulfilled' | 'reject
     })
 }
 
-t.only('createPlugin', async t => {
+t.test('createPlugin', async t => {
   let baseDir = testDir
   let storageDir = testDir
 

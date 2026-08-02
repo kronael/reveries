@@ -7,7 +7,7 @@ import { Readable, Transform } from 'stream'
 
 import { createAtomicWriteStream, wrapRenameStream, createTmpFile } from './createAtomicWriteStream.js'
 
-t.only('createAtomicWriteStream', async t => {
+t.test('createAtomicWriteStream', async t => {
   t.test('basic', async t => {
     const filename = await createTmpFile(path.resolve(tmpdir(), `database-${new Date().getTime()}.db`))
 
@@ -27,7 +27,7 @@ t.only('createAtomicWriteStream', async t => {
   })
 })
 
-t.only('wrapRenameStream', async t => {
+t.test('wrapRenameStream', async t => {
   const buffers = 'abc'.split('').map(char => Buffer.from(char))
 
   const filename = await createTmpFile(path.resolve(tmpdir(), `database.db`))

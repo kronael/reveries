@@ -11,7 +11,7 @@ import { createReadableStream, createOrEmptyReadableStream, readDatabaseStreamed
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const testDir = path.resolve(__dirname, '..', '..', 'test')
 
-t.only('createReadableStream', async t => {
+t.test('createReadableStream', async t => {
   t.test('basic', async t => {
     const filename = path.resolve(testDir, 'database.db')
 
@@ -78,7 +78,7 @@ t.test('createOrEmptyReadableStream', async t => {
   })
 })
 
-t.only('readDatabaseStreamed', async t => {
+t.test('readDatabaseStreamed', async t => {
   t.test('basic', async t => {
     const filename = path.resolve(testDir, 'database-v1.0.db')
 

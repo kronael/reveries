@@ -4,13 +4,13 @@ import { promisify, SemVer } from '@home-gallery/common'
 
 import { migrate, getMigrationsFor, getMigrationMapper, getDatabaseFileType } from './migrate.js'
 
-t.only('getDatabaseFileType', async t => {
+t.test('getDatabaseFileType', async t => {
   t.test('basic', async t => {
     t.same(getDatabaseFileType().toString(), 'home-gallery/database@1.3.0')
   })
 })
 
-t.only('migrate', async t => {
+t.test('migrate', async t => {
   t.test('migrate from 1.0', async t => {
     const database = {
       type: 'home-gallery/database@1.0',
@@ -30,7 +30,7 @@ t.only('migrate', async t => {
 
 })
 
-t.only('getMigrationsFor', async t => {
+t.test('getMigrationsFor', async t => {
   /** @type {import('./migrate.js').Migration} */
   const migrations = [
     {
@@ -72,7 +72,7 @@ t.only('getMigrationsFor', async t => {
   })
 })
 
-t.only('getMigrationMapper', async t => {
+t.test('getMigrationMapper', async t => {
   /** @type {import('./migrate.js').Migration} */
   const migrations = [
     {
@@ -105,4 +105,3 @@ t.only('getMigrationMapper', async t => {
     t.same(migratedEntry.counter, 4)
   })
 })
-

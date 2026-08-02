@@ -7,7 +7,7 @@ import { through } from './through.js'
 import { compose } from './compose.js'
 
 
-t.only('compose', async t => {
+t.test('compose', async t => {
   t.test('basic', async t => {
     const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     const result: number[] = []
@@ -33,7 +33,7 @@ t.only('compose', async t => {
     t.same(result, [3, 5, 7, 9, 11, 13, 15, 17, 19, 21])
   })
 
-  t.only('error in fist compose', async t => {
+  t.test('error in fist compose', async t => {
     const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     const result: number[] = []
 
@@ -85,7 +85,7 @@ t.only('compose', async t => {
     t.same(result, [3, 5, 7, 9, 11])
   })
 
-  t.only('error in first compose flush', async t => {
+  t.test('error in first compose flush', async t => {
     const data = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     const result: number[] = []
 

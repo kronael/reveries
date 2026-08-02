@@ -2,7 +2,7 @@ import t from 'tap'
 
 import { GalleryFileType } from './GalleryFileType.js'
 
-t.only('GalleryFileType', async t => {
+t.test('GalleryFileType', async t => {
   t.test('GalleryFileType', async t => {
     const fileType = new GalleryFileType('home-gallery/database@1.3')
 

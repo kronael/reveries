@@ -12,7 +12,7 @@ import { Storage } from './storage.js'
 const asyncGunzip = promisify(gunzip)
 const asyncGzip = promisify(gzip)
 
-t.only('Storage', async t => {
+t.test('Storage', async t => {
   let dir: string
   let storage: TStorage
 
