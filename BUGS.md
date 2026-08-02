@@ -377,3 +377,37 @@ divergence on input the query grammar allows but the filter cannot serve.
 - **Source:** packages/query/src/query/cmp-filter.js:133
 - **Status:** open
 - **Fix:**
+
+## RV25 — The parity oracle skipped five packages (2026-08-02, fixed)
+
+The `oracle` target rebuilt `@home-gallery/cli`, `database`, `extractor`,
+`query` and `server` through a `build:js` script none of them define. pnpm
+skips a filtered package without the requested script and reports success, so
+those five were never rebuilt and every fixture importing them compared the Go
+port against whatever `dist` happened to be lying there. A source edit could
+sit in the tree for a whole session without reaching the oracle, which makes a
+green differential run prove nothing about the edited package.
+
+- **Severity:** high
+- **Scope:** differential parity harness
+- **Affected:** every fixture importing the five packages
+- **Source:** go/Makefile:16
+- **Status:** fixed
+- **Fix:** build those five through `build`, which they do define, and leave
+  `build:js` to the five that define it.
+
+## RV26 — The argument writer ignored its transformations (2026-08-02, fixed)
+
+The Go argument writer carried a transformation on each mapping and never
+applied one, so the server command wrote its `--user` and IP whitelist
+arguments as raw strings instead of objects, the extractor never clamped its
+api server bounds, and its list options were stored unsplit. No fixture drove
+a table with a transformation, so nothing caught it.
+
+- **Severity:** high
+- **Scope:** Go command line argument mapping
+- **Affected:** server authentication, extractor api server and list options
+- **Source:** go/internal/cli/map_config.go
+- **Status:** fixed
+- **Fix:** apply the transformation the mapping names, and drive every command
+  table through `parity/cli_transform.test.mjs`.
