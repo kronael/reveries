@@ -70,13 +70,20 @@ func (router *Router) Add(destination Destination) error {
 }
 
 func (router *Router) WriteRaw(data []byte) error {
-	router.writeMu.Lock()
-	defer router.writeMu.Unlock()
-
 	level, route := rawLevel(data)
 	if !route {
 		return nil
 	}
+	return router.write(level, data)
+}
+
+func (router *Router) Write(level Level, data []byte) error {
+	return router.write(float64(level), data)
+}
+
+func (router *Router) write(level float64, data []byte) error {
+	router.writeMu.Lock()
+	defer router.writeMu.Unlock()
 
 	router.mu.RLock()
 	destinations := append([]routedDestination(nil), router.destinations...)
