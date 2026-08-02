@@ -58,6 +58,7 @@ parity: build oracle
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
 		parity/plugins.test.mjs \
 		parity/process.test.mjs \
+		parity/query_context.test.mjs \
 		parity/query_parser.test.mjs \
 		parity/query_cache.test.mjs \
 		parity/sanitize.test.mjs \

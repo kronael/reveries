@@ -147,6 +147,44 @@ func handleCache(decoder *json.Decoder) (any, error) {
 	return map[string]any{"bodies": bodies, "handled": handled}, nil
 }
 
+type queryContextRequest struct {
+	Requests []struct {
+		Method        string `json:"method"`
+		ForwardedFor  string `json:"forwardedFor"`
+		RemoteAddress string `json:"remoteAddress"`
+		IgnoreAuth    any    `json:"ignoreAuth"`
+		Username      string `json:"username"`
+	} `json:"requests"`
+}
+
+func handleQueryContext(decoder *json.Decoder) (any, error) {
+	var request queryContextRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query context request: %w", err)
+	}
+
+	results := []any{}
+	for _, entry := range request.Requests {
+		plugin, ok := server.QueryContextRequest(server.RequestInfo{
+			Method:        entry.Method,
+			ForwardedFor:  entry.ForwardedFor,
+			RemoteAddress: entry.RemoteAddress,
+			IgnoreAuth:    entry.IgnoreAuth,
+			Username:      entry.Username,
+		})
+		if !ok {
+			results = append(results, false)
+			continue
+		}
+		results = append(results, map[string]any{
+			"remoteAddress": plugin.RemoteAddress,
+			"ignoreAuth":    plugin.IgnoreAuth,
+			"username":      plugin.Username,
+		})
+	}
+	return map[string]any{"requests": results}, nil
+}
+
 func handleAPIError(decoder *json.Decoder) (any, error) {
 	var request apiErrorRequest
 	if err := decoder.Decode(&request); err != nil {
