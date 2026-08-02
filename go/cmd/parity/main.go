@@ -75,6 +75,7 @@ func run() error {
 		"query.parser":             handleQuery,
 		"stream.json":              handleStreamJSON,
 		"stream.sync":              handleStream,
+		"storage.contracts":        handleStorage,
 	}
 	handler, ok := handlers[os.Args[1]]
 	if !ok {

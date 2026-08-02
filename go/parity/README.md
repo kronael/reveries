@@ -19,6 +19,7 @@ under Node 22.23.2 and the production `dev-cli build` output.
 | `packages/logger/src/merge-log-stream.ts` | `internal/logging/merge.go` | `logging.transport` |
 | `packages/stream/src/parse-json.ts` | `internal/stream/json.go` | `stream.json` |
 | `packages/stream/src` synchronous stages | `internal/stream` | `stream.sync` |
+| `packages/storage/src/*` | `internal/storage` | `storage.contracts` |
 
 `number_utils.go` contains only the JavaScript numeric coercion and formatting
 seams shared by those direct translations. `common.test.mjs` imports the actual
@@ -30,3 +31,11 @@ logger hooks, mappers, and pretty, file, and JSON adapters remain outside it.
 `stream_sync.test.mjs` covers object-mode stages. `stream_json.test.mjs` covers
 the buffered JSON byte boundary. Generic asynchronous `through` callbacks remain
 outside these slices.
+
+The storage oracle is the production build from worktree commit `352c7a3`
+under Node 22.23.2. Its differential covers content-addressed paths, metadata
+keys, entry and media gzip caches, file discovery, writes, and purge. The Go
+boundary intentionally rejects root escapes and symlinks, validates JSON before
+writing, and surfaces corrupt metadata, corrupt caches, and purge failures. The
+native tests pin every safety divergence; the Node oracle test additionally
+demonstrates the corrupt-metadata behavior difference.

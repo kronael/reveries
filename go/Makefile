@@ -19,11 +19,12 @@ oracle:
 		--filter @home-gallery/events --filter @home-gallery/logger \
 		--filter @home-gallery/query \
 		--filter @home-gallery/stream build:js
+	cd .. && $(PNPM) --filter @home-gallery/storage build
 
 test:
 	$(GO) test -race -count=1 ./internal/common ./internal/logging \
 		./internal/events ./internal/parity ./internal/query \
-		./internal/stream ./cmd/parity
+		./internal/storage ./internal/stream ./cmd/parity
 
 parity: build oracle
 	TZ=UTC LANG=C.UTF-8 NODE_OPTIONS= PARITY_BIN="$(CURDIR)/dist/parity" \
@@ -34,7 +35,8 @@ parity: build oracle
 		parity/events.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
 		parity/query_parser.test.mjs \
-		parity/stream_json.test.mjs parity/stream_sync.test.mjs
+		parity/storage.test.mjs parity/stream_json.test.mjs \
+		parity/stream_sync.test.mjs
 	TZ=America/New_York LANG=C.UTF-8 NODE_OPTIONS= \
 		PARITY_BIN="$(CURDIR)/dist/parity" \
 		$(NODE) --test parity/timezone.test.mjs
@@ -43,10 +45,11 @@ test-all: test parity
 
 right:
 	$(GO) vet ./internal/common ./internal/logging ./internal/parity \
-		./internal/events ./internal/query ./internal/stream ./cmd/parity
+		./internal/events ./internal/query ./internal/storage \
+		./internal/stream ./cmd/parity
 	$(STATICCHECK) ./internal/common ./internal/logging \
 		./internal/events ./internal/parity ./internal/query \
-		./internal/stream ./cmd/parity
+		./internal/storage ./internal/stream ./cmd/parity
 	$(GOVULNCHECK) ./...
 
 clean:
