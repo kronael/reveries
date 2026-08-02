@@ -48,11 +48,11 @@ parity: build oracle
 		parity/cli_find.test.mjs \
 		parity/cli_map.test.mjs \
 		parity/cli_transform.test.mjs \
-		parity/cli_transform.test.mjs \
 		parity/cli_options.test.mjs \
 		parity/cli_read.test.mjs \
 		parity/cli_resolve.test.mjs \
 		parity/cli_validate.test.mjs \
+		parity/command_defaults.test.mjs \
 		parity/database.test.mjs \
 		parity/database_route.test.mjs \
 		parity/events.test.mjs \
