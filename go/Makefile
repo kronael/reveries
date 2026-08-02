@@ -1,0 +1,35 @@
+.PHONY: prepare build oracle test parity test-all right clean
+
+GO ?= go
+NODE ?= node
+PNPM ?= pnpm
+STATICCHECK ?= staticcheck
+GOVULNCHECK ?= govulncheck
+
+prepare:
+	$(GO) mod download
+
+build:
+	mkdir -p dist
+	$(GO) build -o dist/parity ./cmd/parity
+
+oracle:
+	@test "$$($(NODE) --version)" = "v22.23.2"
+	cd .. && $(PNPM) --filter @home-gallery/common build:js
+
+test:
+	$(GO) test -race -count=1 ./internal/common ./cmd/parity
+
+parity: build oracle
+	PARITY_BIN="$(CURDIR)/dist/parity" $(NODE) --test parity/common.test.mjs
+
+test-all: test parity
+
+right:
+	$(GO) vet ./internal/common ./cmd/parity
+	$(STATICCHECK) ./internal/common ./cmd/parity
+	$(GOVULNCHECK) ./...
+
+clean:
+	rm -f dist/parity
+	rmdir dist 2>/dev/null || true

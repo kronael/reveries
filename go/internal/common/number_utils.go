@@ -1,0 +1,128 @@
+package common
+
+import (
+	"math"
+	"math/big"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+var decimalNumberPattern = regexp.MustCompile(
+	`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`,
+)
+
+func jsToNumber(value string) float64 {
+	value = strings.TrimFunc(value, isJSSpace)
+	if value == "" {
+		return 0
+	}
+
+	if value == "Infinity" || value == "+Infinity" {
+		return math.Inf(1)
+	}
+	if value == "-Infinity" {
+		return math.Inf(-1)
+	}
+
+	if number, ok := parseNonDecimalInteger(value); ok {
+		return number
+	}
+	if !decimalNumberPattern.MatchString(value) {
+		return math.NaN()
+	}
+
+	number, err := strconv.ParseFloat(value, 64)
+	if err != nil && !strings.Contains(err.Error(), "value out of range") {
+		return math.NaN()
+	}
+	return number
+}
+
+func parseNonDecimalInteger(value string) (float64, bool) {
+	if len(value) < 3 || value[0] != '0' {
+		return 0, false
+	}
+
+	base := 0
+	switch value[1] {
+	case 'b', 'B':
+		base = 2
+	case 'o', 'O':
+		base = 8
+	case 'x', 'X':
+		base = 16
+	default:
+		return 0, false
+	}
+
+	number := new(big.Int)
+	if _, ok := number.SetString(value[2:], base); !ok {
+		return math.NaN(), true
+	}
+	result, _ := number.Float64()
+	return result, true
+}
+
+func isJSSpace(r rune) bool {
+	switch r {
+	case '\u0009', '\u000a', '\u000b', '\u000c', '\u000d', '\u0020',
+		'\u00a0', '\u1680', '\u2000', '\u2001', '\u2002', '\u2003',
+		'\u2004', '\u2005', '\u2006', '\u2007', '\u2008', '\u2009',
+		'\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000',
+		'\ufeff':
+		return true
+	default:
+		return false
+	}
+}
+
+func jsNumberTruthy(value float64) bool {
+	return value != 0 && !math.IsNaN(value)
+}
+
+func jsNumberToString(value float64) string {
+	switch {
+	case math.IsNaN(value):
+		return "NaN"
+	case value == 0:
+		return "0"
+	case math.IsInf(value, 1):
+		return "Infinity"
+	case math.IsInf(value, -1):
+		return "-Infinity"
+	}
+
+	negative := math.Signbit(value)
+	mantissa := strconv.FormatFloat(math.Abs(value), 'e', -1, 64)
+	exponentIndex := strings.IndexByte(mantissa, 'e')
+	digits := strings.Replace(mantissa[:exponentIndex], ".", "", 1)
+	exponent, _ := strconv.Atoi(mantissa[exponentIndex+1:])
+	point := exponent + 1
+
+	var result string
+	switch {
+	case len(digits) <= point && point <= 21:
+		result = digits + strings.Repeat("0", point-len(digits))
+	case 0 < point && point <= 21:
+		result = digits[:point] + "." + digits[point:]
+	case -6 < point && point <= 0:
+		result = "0." + strings.Repeat("0", -point) + digits
+	default:
+		exponent = point - 1
+		result = digits[:1]
+		if len(digits) > 1 {
+			result += "." + digits[1:]
+		}
+		sign := "+"
+		if exponent < 0 {
+			sign = "-"
+			exponent = -exponent
+		}
+		result += "e" + sign + strconv.Itoa(exponent)
+	}
+	if negative {
+		result = "-" + result
+	}
+	return result
+}
