@@ -690,3 +690,79 @@ func TestDatabaseArgMappingsCoverTheRequiredPaths(t *testing.T) {
 		t.Error("failure contract changed")
 	}
 }
+
+func TestAllCommandsCoverEveryRegisteredCommand(t *testing.T) {
+	commands := AllCommands()
+	if len(commands) != len(CLICommands) {
+		t.Fatalf("commands = %d, want %d", len(commands), len(CLICommands))
+	}
+	for index, command := range commands {
+		if !reflect.DeepEqual(command.Names, CLICommands[index]) {
+			t.Errorf("command %d = %v, want %v", index, command.Names, CLICommands[index])
+		}
+	}
+}
+
+func TestCommandByNameFindsDeclaredCommands(t *testing.T) {
+	for _, names := range CLICommands {
+		if _, ok := CommandByName(names[0]); !ok {
+			t.Errorf("%s is not declared", names[0])
+		}
+	}
+	if _, ok := CommandByName("missing"); ok {
+		t.Error("an unknown command was reported as declared")
+	}
+}
+
+func TestCommandsDeclareTheirSubcommands(t *testing.T) {
+	tests := []struct {
+		command     string
+		subcommands [][]string
+	}{
+		{command: "index", subcommands: [][]string{
+			{"$0", "create", "update"}, {"journal"}, {"stats"},
+		}},
+		{command: "database", subcommands: [][]string{{"create", "$0"}, {"remove"}}},
+		{command: "storage", subcommands: [][]string{{"purge"}}},
+		{command: "export", subcommands: [][]string{{"static", "$0"}, {"meta"}}},
+		{command: "run", subcommands: [][]string{{"init"}, {"server"}, {"import"}}},
+		{command: "plugin", subcommands: [][]string{{"create"}, {"list", "ls", "$0"}}},
+		{command: "extract"},
+		{command: "server"},
+	}
+
+	for _, test := range tests {
+		command, ok := CommandByName(test.command)
+		if !ok {
+			t.Errorf("%s is not declared", test.command)
+			continue
+		}
+		if len(command.Subcommands) != len(test.subcommands) {
+			t.Errorf("%s has %d subcommands, want %d",
+				test.command, len(command.Subcommands), len(test.subcommands))
+			continue
+		}
+		for index, sub := range command.Subcommands {
+			if !reflect.DeepEqual(sub.Names, test.subcommands[index]) {
+				t.Errorf("%s subcommand %d = %v, want %v",
+					test.command, index, sub.Names, test.subcommands[index])
+			}
+		}
+	}
+}
+
+// An option may declare its aliases as a list even when there is only one,
+// which the declaration keeps so it round trips exactly.
+func TestOptionAliasListsRoundTrip(t *testing.T) {
+	cast, _ := CommandByName("cast")
+	for _, option := range cast.Options {
+		if option.Name != "reverse" {
+			continue
+		}
+		if !option.AliasList || !reflect.DeepEqual(option.Aliases, []string{"r"}) {
+			t.Errorf("reverse aliases = %v list=%v", option.Aliases, option.AliasList)
+		}
+		return
+	}
+	t.Error("the cast command has no reverse option")
+}

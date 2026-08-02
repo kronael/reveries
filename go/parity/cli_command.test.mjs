@@ -30,6 +30,15 @@ function runGo() {
   return JSON.parse(result.stdout.toString())
 }
 
+test('every command contract matches the oracle', () => {
+  const oracle = runOracle()
+  const go = runGo()
+  assert.equal(oracle.commands.length, 11)
+  for (const [index, command] of oracle.commands.entries()) {
+    assertParity(`command ${command.names.join('|')}`, go.commands[index], command)
+  }
+})
+
 test('the database command contract matches the oracle', () => {
   const oracle = runOracle()
   assertParity('database command', runGo().command, oracle.command)

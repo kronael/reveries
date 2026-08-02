@@ -6,16 +6,18 @@ package cli
 // rendering itself belongs to yargs and is not part of this contract.
 type Option struct {
 	Name string
-	// Aliases holds every short or long alternative name. A single alias is
-	// declared as a bare string in the source table, several as a list.
-	Aliases  []string
-	Type     string
-	Boolean  bool
-	String   bool
-	Array    bool
-	Choices  []string
-	Default  any
-	Describe string
+	// Aliases holds every short or long alternative name. AliasList records
+	// whether the source table declared them as a list, which it does even
+	// for a single alias, so the declaration round trips exactly.
+	Aliases   []string
+	AliasList bool
+	Type      string
+	Boolean   bool
+	String    bool
+	Array     bool
+	Choices   []string
+	Default   any
+	Describe  string
 }
 
 // logLevels are the console log levels the cli accepts.

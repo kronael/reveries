@@ -142,11 +142,17 @@ func handleCLIDefaults(decoder *json.Decoder) (any, error) {
 func wireCommand(command cli.Command) map[string]any {
 	options := []map[string]any{}
 	for _, option := range command.Options {
-		entry := map[string]any{"name": option.Name, "describe": option.Describe}
-		if len(option.Aliases) == 1 {
-			entry["alias"] = option.Aliases[0]
-		} else if len(option.Aliases) > 1 {
-			entry["alias"] = option.Aliases
+		entry := map[string]any{"name": option.Name}
+		// An option may declare no description at all, which the wire omits.
+		if option.Describe != "" {
+			entry["describe"] = option.Describe
+		}
+		if len(option.Aliases) > 0 {
+			if option.AliasList {
+				entry["alias"] = option.Aliases
+			} else {
+				entry["alias"] = option.Aliases[0]
+			}
 		}
 		if option.Boolean {
 			entry["boolean"] = true
@@ -187,7 +193,12 @@ func handleCLICommand(decoder *json.Decoder) (any, error) {
 			"arg": mapping.Arg, "path": mapping.Path,
 		})
 	}
+	all := []map[string]any{}
+	for _, command := range cli.AllCommands() {
+		all = append(all, wireCommand(command))
+	}
 	return map[string]any{
+		"commands":       all,
 		"command":        wireCommand(cli.DatabaseCommand()),
 		"argMappings":    mappings,
 		"requiredPaths":  cli.DatabaseRequiredPaths(),
@@ -203,9 +214,9 @@ func handleCLIOptions(decoder *json.Decoder) (any, error) {
 
 	options := []map[string]any{}
 	for _, option := range cli.GlobalOptions() {
-		entry := map[string]any{
-			"name":     option.Name,
-			"describe": option.Describe,
+		entry := map[string]any{"name": option.Name}
+		if option.Describe != "" {
+			entry["describe"] = option.Describe
 		}
 		if len(option.Aliases) == 1 {
 			entry["alias"] = option.Aliases[0]

@@ -19,61 +19,20 @@ type ArgMapping struct {
 // command logs under.
 const DatabaseLogModule = "cli.database"
 
+// CommandByName reports the declared command with the given primary name.
+func CommandByName(name string) (Command, bool) {
+	for _, command := range AllCommands() {
+		if len(command.Names) > 0 && command.Names[0] == name {
+			return command, true
+		}
+	}
+	return Command{}, false
+}
+
 // DatabaseCommand is the declarative contract of the database command.
 func DatabaseCommand() Command {
-	return Command{
-		Names:    []string{"database"},
-		Describe: "Database commands",
-		Options: []Option{
-			{Name: "config", Aliases: []string{"c"}, Describe: "Configuration file"},
-			{
-				Name:     "auto-config",
-				Boolean:  true,
-				Default:  true,
-				Describe: "Search for configuration on common configuration directories",
-			},
-			{Name: "database", Aliases: []string{"d"}, Describe: "Database filename"},
-		},
-		Subcommands: []Command{
-			{
-				Names: []string{"create", "$0"},
-				Describe: "Create database from file indices, extracted meta " +
-					"data and preview files from the storage",
-				Options: []Option{
-					{Name: "index", Aliases: []string{"i"}, Array: true, Describe: "File index"},
-					{Name: "storage", Aliases: []string{"s"}, Describe: "Storage directory"},
-					{Name: "exclude", Aliases: []string{"e"}, Array: true, Describe: "Exclude gitignore pattern"},
-					{
-						Name:     "exclude-from-file",
-						Aliases:  []string{"E"},
-						Describe: "Exclude gitignore patterns from file",
-					},
-					{Name: "journal", String: true, Describe: "Journal id"},
-				},
-			},
-			{
-				Names:    []string{"remove"},
-				Describe: "Remove entries by given query",
-				Options: []Option{
-					{Name: "events", Aliases: []string{"e"}, Describe: "Events filename"},
-					{
-						Name:     "query",
-						Aliases:  []string{"q"},
-						String:   true,
-						Describe: "Query to remove from the database",
-					},
-					{
-						Name:     "keep",
-						Aliases:  []string{"k", "inverse"},
-						Boolean:  true,
-						Describe: "Keep matching entries instead of removing it",
-					},
-					{Name: "dry-run", Aliases: []string{"n"}, Describe: "Do not perform any writes"},
-					{Name: "config", Aliases: []string{"c"}, Describe: "Configuration file"},
-				},
-			},
-		},
-	}
+	command, _ := CommandByName("database")
+	return command
 }
 
 // DatabaseArgMappings bind the create arguments to configuration paths.

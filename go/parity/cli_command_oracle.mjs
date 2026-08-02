@@ -6,7 +6,17 @@
  */
 import { writeSync } from 'node:fs'
 
+import fileIndexCli from '../../packages/cli/dist/file-index/index.js'
+import extractCli from '../../packages/cli/dist/extractor.js'
 import databaseCli from '../../packages/cli/dist/database.js'
+import serverCli from '../../packages/cli/dist/server.js'
+import storageCli from '../../packages/cli/dist/storage.js'
+import exportCli from '../../packages/cli/dist/export.js'
+import fetchCli from '../../packages/cli/dist/fetch.js'
+import castCli from '../../packages/cli/dist/cast.js'
+import interactiveCli from '../../packages/cli/dist/interactive/index.js'
+import runCli from '../../packages/cli/dist/run.js'
+import pluginCli from '../../packages/cli/dist/plugin.js'
 
 /** Records the option and command calls a builder makes. */
 function recorder(names, describe) {
@@ -28,6 +38,12 @@ function recorder(names, describe) {
       return api.option(table)
     },
     command(commandNames, commandDescribe, builder) {
+      // A command is declared either positionally or as a module object.
+      if (commandNames && typeof commandNames == 'object' && !Array.isArray(commandNames)) {
+        builder = commandNames.builder
+        commandDescribe = commandNames.describe
+        commandNames = commandNames.command
+      }
       const sub = recorder(
         Array.isArray(commandNames) ? commandNames : [commandNames],
         commandDescribe,
@@ -47,14 +63,23 @@ function recorder(names, describe) {
   return { record, api: proxy }
 }
 
-const { record, api } = recorder(
-  Array.isArray(databaseCli.command) ? databaseCli.command : [databaseCli.command],
-  databaseCli.describe,
-)
-databaseCli.builder(api)
+const readCommand = module => {
+  const { record, api } = recorder(
+    Array.isArray(module.command) ? module.command : [module.command],
+    module.describe,
+  )
+  if (typeof module.builder == 'function') module.builder(api)
+  return record
+}
+
+const all = [
+  fileIndexCli, extractCli, databaseCli, serverCli, storageCli, exportCli,
+  fetchCli, castCli, interactiveCli, runCli, pluginCli,
+].map(readCommand)
 
 writeSync(3, JSON.stringify({
-  command: record,
+  commands: all,
+  command: readCommand(databaseCli),
   argMappings: [
     { arg: 'index', path: 'fileIndex.files' },
     { arg: 'journal', path: 'fileIndex.journal' },
