@@ -97,6 +97,7 @@ func run() error {
 		"query.parser":             handleQuery,
 		"server":                   handleServer,
 		"server.social":            handleSocial,
+		"server.cache":             handleCache,
 		"server.error":             handleAPIError,
 		"server.events":            handleServerEvents,
 		"server.sanitize":          handleSanitize,

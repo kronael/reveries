@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDefaultIPWhitelistRulesAllowLoopback(t *testing.T) {
@@ -870,6 +871,78 @@ func TestServeSourceFileAnswersRanges(t *testing.T) {
 		}
 		if response.Header.Get("Accept-Ranges") != "bytes" {
 			t.Errorf("%s: accept ranges header missing", test.label)
+		}
+	}
+}
+
+func TestResponseCacheKeySeparatesUsers(t *testing.T) {
+	anonymous := ResponseCacheKey("/api/database.json", "")
+	alice := ResponseCacheKey("/api/database.json", "alice")
+	bob := ResponseCacheKey("/api/database.json", "bob")
+
+	if anonymous == alice || alice == bob {
+		t.Error("keys are not separated by user")
+	}
+	if !strings.HasPrefix(anonymous, CacheKeyPrefix) {
+		t.Errorf("key = %q, want the cache prefix", anonymous)
+	}
+	// Every anonymous request shares one entry.
+	if anonymous != ResponseCacheKey("/api/database.json", "") {
+		t.Error("anonymous keys differ between requests")
+	}
+	// The query string is part of the url and therefore of the key.
+	if ResponseCacheKey("/a?offset=0", "") == ResponseCacheKey("/a?offset=10", "") {
+		t.Error("query strings share a key")
+	}
+}
+
+func TestResponseCacheExpiresEntries(t *testing.T) {
+	now := time.Unix(1000, 0)
+	cache := NewResponseCache(60, func() time.Time { return now })
+
+	cache.Put("key", "body")
+	if body, ok := cache.Get("key"); !ok || body != "body" {
+		t.Errorf("get = %q/%v", body, ok)
+	}
+
+	now = now.Add(59 * time.Second)
+	if _, ok := cache.Get("key"); !ok {
+		t.Error("entry expired early")
+	}
+
+	now = now.Add(2 * time.Second)
+	if _, ok := cache.Get("key"); ok {
+		t.Error("entry outlived its duration")
+	}
+	if cache.Size() != 0 {
+		t.Errorf("size = %d, want the expired entry dropped", cache.Size())
+	}
+}
+
+func TestResponseCacheClearDropsEverything(t *testing.T) {
+	cache := NewResponseCache(3600, nil)
+	cache.Put("a", "one")
+	cache.Put("b", "two")
+	if cache.Size() != 2 {
+		t.Fatalf("size = %d", cache.Size())
+	}
+
+	cache.Clear()
+	if cache.Size() != 0 {
+		t.Errorf("size = %d, want empty", cache.Size())
+	}
+	if _, ok := cache.Get("a"); ok {
+		t.Error("an entry survived the clear")
+	}
+}
+
+func TestCacheableStatusAcceptsOnlySuccess(t *testing.T) {
+	if !CacheableStatus(200) {
+		t.Error("a successful response is not cached")
+	}
+	for _, status := range []int{201, 204, 304, 400, 404, 500} {
+		if CacheableStatus(status) {
+			t.Errorf("%d is cached", status)
 		}
 	}
 }

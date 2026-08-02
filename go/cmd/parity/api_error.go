@@ -96,6 +96,57 @@ func handleSanitize(decoder *json.Decoder) (any, error) {
 	return map[string]any{"values": values, "pages": pages}, nil
 }
 
+type cacheRequest struct {
+	Duration float64        `json:"duration"`
+	Requests []cacheAttempt `json:"requests"`
+}
+
+type cacheAttempt struct {
+	URL      string `json:"url"`
+	Username string `json:"username"`
+	Status   int    `json:"status"`
+	Body     string `json:"body"`
+	Clear    bool   `json:"clear"`
+}
+
+func handleCache(decoder *json.Decoder) (any, error) {
+	var request cacheRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cache request: %w", err)
+	}
+
+	cache := server.NewResponseCache(request.Duration, nil)
+	bodies := []string{}
+	handled := 0
+
+	for _, attempt := range request.Requests {
+		if attempt.Clear {
+			cache.Clear()
+			bodies = append(bodies, "")
+			continue
+		}
+
+		key := server.ResponseCacheKey(attempt.URL, attempt.Username)
+		if cached, ok := cache.Get(key); ok {
+			bodies = append(bodies, cached)
+			continue
+		}
+
+		// A miss reaches the handler, which is what the count reports.
+		handled++
+		status := attempt.Status
+		if status == 0 {
+			status = 200
+		}
+		if server.CacheableStatus(status) {
+			cache.Put(key, attempt.Body)
+		}
+		bodies = append(bodies, attempt.Body)
+	}
+
+	return map[string]any{"bodies": bodies, "handled": handled}, nil
+}
+
 func handleAPIError(decoder *json.Decoder) (any, error) {
 	var request apiErrorRequest
 	if err := decoder.Decode(&request); err != nil {
