@@ -393,3 +393,91 @@ func TestUsesQueryTextCacheOnlyForServerAndCLI(t *testing.T) {
 		}
 	}
 }
+
+func TestWebappHeadersDisableCaching(t *testing.T) {
+	headers := WebappHeaders()
+	want := [][2]string{
+		{"Content-Type", "text/html; charset=utf-8"},
+		{"Cache-Control", "no-store, no-cache"},
+	}
+	if len(headers) != len(want) {
+		t.Fatalf("headers = %v", headers)
+	}
+	for index, header := range headers {
+		if header != want[index] {
+			t.Errorf("header %d = %v, want %v", index, header, want[index])
+		}
+	}
+}
+
+func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
+	page := `<html><head><base href="/">` +
+		`<script>window.__homeGallery={}</script></head><body></body></html>`
+
+	tests := []struct {
+		label    string
+		state    WebappState
+		contains []string
+		absent   []string
+	}{
+		{
+			label:    "a root base path is left alone",
+			state:    WebappState{BasePath: "/", SerializedState: "{}"},
+			contains: []string{`<base href="/">`, "window.__homeGallery={}"},
+			absent:   []string{"remote-console"},
+		},
+		{
+			label:    "an empty base path is left alone",
+			state:    WebappState{SerializedState: "{}"},
+			contains: []string{`<base href="/">`},
+		},
+		{
+			label:    "a sub path is written into the base tag",
+			state:    WebappState{BasePath: "/gallery/", SerializedState: "{}"},
+			contains: []string{`<base href="/gallery/">`},
+			absent:   []string{`<base href="/">`},
+		},
+		{
+			label: "the remote console is injected before the head closes",
+			state: WebappState{
+				BasePath: "/", InjectRemoteConsole: true, SerializedState: "{}",
+			},
+			contains: []string{`<script src="/remote-console.js"></script></head>`},
+		},
+		{
+			label: "the state replaces the placeholder",
+			state: WebappState{
+				BasePath: "/", SerializedState: `{"entries":[]}`,
+			},
+			contains: []string{`window.__homeGallery={"entries":[]}`},
+		},
+		{
+			label:    "a null state is written verbatim",
+			state:    WebappState{BasePath: "/", SerializedState: "null"},
+			contains: []string{"window.__homeGallery=null"},
+		},
+	}
+
+	for _, test := range tests {
+		html := InjectWebapp(page, test.state)
+		for _, fragment := range test.contains {
+			if !strings.Contains(html, fragment) {
+				t.Errorf("%s: %q missing from %q", test.label, fragment, html)
+			}
+		}
+		for _, fragment := range test.absent {
+			if strings.Contains(html, fragment) {
+				t.Errorf("%s: %q should be gone from %q", test.label, fragment, html)
+			}
+		}
+	}
+}
+
+func TestInjectWebappReplacesOnlyTheFirstOccurrence(t *testing.T) {
+	page := `<base href="/"><base href="/">`
+	html := InjectWebapp(page, WebappState{BasePath: "/gallery/"})
+	want := `<base href="/gallery/"><base href="/">`
+	if html != want {
+		t.Errorf("html = %q, want %q", html, want)
+	}
+}

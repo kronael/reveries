@@ -80,6 +80,7 @@ func run() error {
 		"server":                   handleServer,
 		"server.social":            handleSocial,
 		"server.query-cache":       handleQueryCache,
+		"server.webapp":            handleWebapp,
 		"stream.json":              handleStreamJSON,
 		"stream.sync":              handleStream,
 		"storage.contracts":        handleStorage,
