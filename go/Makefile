@@ -29,7 +29,7 @@ parity: build oracle
 		parity/logging_structured.test.mjs \
 		parity/logging_transport.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
-		parity/stream_sync.test.mjs
+		parity/stream_json.test.mjs parity/stream_sync.test.mjs
 	TZ=America/New_York LANG=C.UTF-8 NODE_OPTIONS= \
 		PARITY_BIN="$(CURDIR)/dist/parity" \
 		$(NODE) --test parity/timezone.test.mjs

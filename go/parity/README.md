@@ -17,6 +17,7 @@ under Node 22.23.2 and the production `dev-cli build` output.
 | `packages/logger/src/utils/Splitter.ts` | `internal/logging/splitter.go` | `logging.transport` |
 | `packages/logger/src/node.ts` raw routing | `internal/logging/router.go` | `logging.transport` |
 | `packages/logger/src/merge-log-stream.ts` | `internal/logging/merge.go` | `logging.transport` |
+| `packages/stream/src/parse-json.ts` | `internal/stream/json.go` | `stream.json` |
 | `packages/stream/src` synchronous stages | `internal/stream` | `stream.sync` |
 
 `number_utils.go` contains only the JavaScript numeric coercion and formatting
@@ -26,5 +27,6 @@ compiled classes, pins their build hashes, and invokes `dist/parity` over JSON.
 object-key ordering, input mutation, and sidecar-list identity.
 `logging_transport.test.mjs` covers the raw subprocess-log path only. Structured
 logger hooks, mappers, and pretty, file, and JSON adapters remain outside it.
-`stream_sync.test.mjs` covers object-mode stages. Generic asynchronous `through`
-callbacks and the buffered `parseJson` byte boundary remain outside it.
+`stream_sync.test.mjs` covers object-mode stages. `stream_json.test.mjs` covers
+the buffered JSON byte boundary. Generic asynchronous `through` callbacks remain
+outside these slices.
