@@ -61,9 +61,9 @@ type IsRegularFile func(file string) bool
 
 // ResolveSourceFile decides what the sources route does with a request.
 //
-// The path segments are joined onto the source directory without any
-// containment check, so a request carrying parent segments resolves outside
-// the source directory. See BUGS.md RV14.
+// A resolved path outside the source directory is reported as not found with
+// the same message as a missing file, so the response does not reveal that a
+// traversal was attempted. See BUGS.md RV14.
 //
 // isRegularFile performs the stat the route does before sending: a path that
 // is missing or is not a file becomes a not found naming the index.
@@ -94,7 +94,9 @@ func ResolveSourceFile(
 
 	filename := strings.Join(parts, "/")
 	file := filepath.Join(append([]string{dir}, parts...)...)
-	if isRegularFile == nil || !isRegularFile(file) {
+	root := filepath.Clean(dir)
+	outside := file != root && !strings.HasPrefix(file, root+string(filepath.Separator))
+	if outside || isRegularFile == nil || !isRegularFile(file) {
 		return SourceFileRequest{
 			Status:    404,
 			Message:   "File " + filename + " for index " + indexName + " not found",

@@ -60,6 +60,10 @@ function createStaticIndex(indexNameToDir) {
 
     const file = path.resolve(dir, ...parts)
     const filename = parts.join('/')
+    const root = path.resolve(dir)
+    if (file != root && !file.startsWith(root + path.sep)) {
+      return sendError(res, 404, `File ${filename} for index ${indexName} not found`)
+    }
     stat(file, (err, stats) => {
       if (err || !stats.isFile()) {
         return sendError(res, 404, `File ${filename} for index ${indexName} not found`)

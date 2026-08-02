@@ -74,6 +74,11 @@ const requests = [
   { method: 'GET', path: '/noext/photo.jpg' },
   { method: 'POST', path: '/photos/photo.jpg' },
   { method: 'DELETE', path: '/photos/photo.jpg' },
+  // A resolved path outside the source directory is refused. See BUGS.md RV14.
+  { method: 'GET', path: '/photos/../../../etc/passwd' },
+  { method: 'GET', path: '/photos/..' },
+  { method: 'GET', path: '/photos/sub/../photo.jpg' },
+  { method: 'GET', path: '/photos/./photo.jpg' },
   // GET / is the listing route, which the listing test covers; the static
   // index handler is only reached for deeper paths.
 ]
@@ -89,6 +94,18 @@ test('source file resolution matches the oracle', () => {
   assert.ok(results.some(result => result.status == 200))
   assert.ok(results.some(result => result.status == 404))
   assert.ok(results.some(result => result.status == 405))
+})
+
+test('a resolved path outside the source directory is refused', () => {
+  // Both sides must refuse, not merely agree: before the containment check
+  // this resolved to a real file and was sent with status 200.
+  for (const path of ['/photos/../../../etc/passwd', '/photos/..']) {
+    const request = { operation: 'resolveFile', sources, method: 'GET', path }
+    const oracle = runOracle(request)
+    assert.equal(oracle.status, 404, `${path} was not refused`)
+    assert.equal(oracle.body, '')
+    assertParity(`traversal ${path}`, runGo(request), oracle)
+  }
 })
 
 /** Verifies a one-field perturbation is rejected by the shared comparator. */

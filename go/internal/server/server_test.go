@@ -538,15 +538,31 @@ func TestResolveSourceFileRejectsAndResolves(t *testing.T) {
 	}
 }
 
-// The route joins request segments onto the source directory with no
-// containment check. See BUGS.md RV14.
-func TestResolveSourceFileFollowsParentSegments(t *testing.T) {
+// A resolved path outside the source directory is refused with the same
+// message as a missing file. See BUGS.md RV14.
+func TestResolveSourceFileRefusesParentSegments(t *testing.T) {
 	sources := []DownloadableSource{{IndexName: "photos", Dir: "/data/photos"}}
-	resolved := ResolveSourceFile(
-		sources, "GET", "/photos/../../etc/passwd", func(string) bool { return true },
-	)
-	if resolved.File != "/etc/passwd" {
-		t.Errorf("file = %q, want the escaping path preserved", resolved.File)
+	present := func(string) bool { return true }
+
+	escaping := []string{
+		"/photos/../../etc/passwd",
+		"/photos/..",
+		"/photos/../photos-other/a.jpg",
+	}
+	for _, requestPath := range escaping {
+		resolved := ResolveSourceFile(sources, "GET", requestPath, present)
+		if resolved.Status != 404 {
+			t.Errorf("%s: status = %d, want 404", requestPath, resolved.Status)
+		}
+		if resolved.File != "" {
+			t.Errorf("%s: file = %q, want no file", requestPath, resolved.File)
+		}
+	}
+
+	// Interior traversal that stays inside the directory is still served.
+	inside := ResolveSourceFile(sources, "GET", "/photos/sub/../a.jpg", present)
+	if inside.Status != 200 || inside.File != "/data/photos/a.jpg" {
+		t.Errorf("interior traversal = %+v", inside)
 	}
 }
 
