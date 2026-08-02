@@ -25,9 +25,11 @@ type Argument struct {
 }
 
 var (
+	//lint:ignore ST1005 Matches the exact JavaScript TypeError text.
 	ErrNullArgument = errors.New(
 		"Cannot read properties of null (reading 'message')",
 	)
+	//lint:ignore ST1005 Matches the exact JavaScript TypeError text.
 	ErrUndefinedArgument = errors.New(
 		"Cannot read properties of undefined (reading 'message')",
 	)
