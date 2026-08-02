@@ -4,8 +4,8 @@ import { QueryExecutor } from './queryExecutor.js'
 import { TQueryPlugin, TAst, TQueryAst, TQueryContext } from '@home-gallery/types'
 import { createQueryContext, createEntryMock } from './query-test-utils.js'
 
-t.only('QueryExecutor', async t => {
-  t.only('Executor is valid without plugins', async t => {
+t.test('QueryExecutor', async t => {
+  t.test('Executor is valid without plugins', async t => {
     const entries = [
       createEntryMock('1', {type: 'vide'}),
       createEntryMock('2'),
@@ -97,6 +97,39 @@ t.only('QueryExecutor', async t => {
     t.same(filtered[0].id, '2')
   })
 
+  /**
+   * Awaits plugin state before the synchronous handler compiles parent filters.
+   */
+  t.test('prepares asynchronous state before filter compilation', async t => {
+    const executor = new QueryExecutor()
+    let preparedId = ''
+
+    const plugin: TQueryPlugin = {
+      name: 'prepared',
+      async prepareQuery() {
+        await Promise.resolve()
+        preparedId = '2'
+      },
+      queryHandler(ast: TQueryAst) {
+        if (ast.type != 'cmp' || ast.key != 'prepared') {
+          return false
+        }
+        t.equal(preparedId, '2')
+        ast.filter = (entry: any) => entry.id == preparedId
+        return true
+      }
+    }
+
+    executor.addQueryPlugins([plugin])
+    const filtered = await executor.execute(
+      [createEntryMock('1'), createEntryMock('2')],
+      'prepared=yes',
+      createQueryContext()
+    )
+
+    t.same(filtered.map((entry: any) => entry.id), ['2'])
+  })
+
   t.test('add custom condition', async t => {
     const executor = new QueryExecutor()
 
@@ -141,7 +174,7 @@ t.only('QueryExecutor', async t => {
     t.same(filtered[2].id, '4')
   })
 
-  t.only('add custom condition conditionaly', async t => {
+  t.test('add custom condition conditionaly', async t => {
     const executor = new QueryExecutor()
 
     const isAst = (ast: any): boolean => ast?.type && typeof ast.col == 'number'
@@ -320,4 +353,3 @@ t.only('QueryExecutor', async t => {
     t.same(filtered[1].acme, true)
   })
 })
-

@@ -113,7 +113,7 @@ export const MediaView = () => {
       const negate = prevNextMatch[1] == 'prev' ? -1 : 1
       const i = Math.min(entries.length - 1, Math.max(0, index + (negate * offset)))
       viewEntry(i)
-    } else if (type === 'similar' && current?.similarityHash && !disableFlags.includes('annotation')) {
+    } else if (type === 'similar' && (current?.semanticEmbedding || current?.similarityHash) && !disableFlags.includes('similar')) {
       navigate(`/similar/${current.shortId}`);
     } else if (type === 'toggleDetails' && !disableFlags.includes('detail')) {
       setShowDetails(!showDetails);
@@ -205,4 +205,3 @@ export const MediaView = () => {
     </>
   )
 }
-

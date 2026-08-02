@@ -14,6 +14,14 @@ export type Entry = TDatabaseEntry & {
   tags: string[]
   appliedEventIds?: string[],
   textCache?: string | false
-  similarityHash: string
+  similarityHash?: string
+  semanticEmbedding?: {
+    schema: number
+    model: string
+    version: string
+    dimensions: number
+    encoding: 'float32'
+    data: number[]
+  }
   faces?: any[],
 }

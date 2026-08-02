@@ -8,7 +8,8 @@ import injectAppState from './vite/inject-app-state'
 const proxyTarget = process.env.GALLERY_SERVER_URL || 'http://localhost:3000';
 const serverUrls = [
   '/api',
-  '/files'
+  '/files',
+  '/text-embed'
 ]
 
 const proxy = Object.fromEntries(serverUrls.map(prefix => [prefix, {

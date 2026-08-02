@@ -7,6 +7,7 @@ import Logger from '@home-gallery/logger'
 import DefaultQueryPlugin from "./plugin/defaultQueryPlugin"
 import SimilarQueryPlugin from "./plugin/similarQueryPlugin"
 import FaceQueryPlugin from "./plugin/faceQueryPlugin"
+import SemanticQueryPlugin from "./plugin/semanticQueryPlugin"
 
 type TAppContext = {
   pluginManager: BrowserPluginManager
@@ -38,6 +39,7 @@ export const AppContextProvider: React.FC<{children: React.ReactNode}> = ({child
       await pluginManager.addPlugin(DefaultQueryPlugin)
       await pluginManager.addPlugin(SimilarQueryPlugin)
       await pluginManager.addPlugin(FaceQueryPlugin)
+      await pluginManager.addPlugin(SemanticQueryPlugin)
 
       pluginManager.loadPlugins()
         .then((() => {

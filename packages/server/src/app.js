@@ -10,6 +10,7 @@ import { databaseApi } from './api/database/index.js';
 import { treeApi } from './api/database/tree/index.js';
 import { eventsApi } from './api/events/index.js';
 import { sourcesApi } from './api/sources.js';
+import { textEmbedApi } from './api/text-embed.js';
 import { webapp } from './webapp.js';
 import { augmentReqByUserMiddleware, createBasicAuthMiddleware, defaultIpWhitelistRules } from './auth/index.js'
 import { isIndex, skipIf, browserBasePath, routerPrefix } from './utils.js'
@@ -66,6 +67,7 @@ export async function createApp(context) {
 
   router.use(bodyParser.json({limit: '1mb'}))
 
+  await textEmbedApi(context)
   await eventsApi(context)
   await databaseApi(context)
   await treeApi(context)

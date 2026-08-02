@@ -7,6 +7,7 @@ const getFaces = (entry, minScore) => {
   }
 
   const { width, height, data } = faces;
+  const descriptorModel = faces.descriptorModel || 'face-api'
   return data
     .filter(face => face.alignedRect.score >= minScore)
     .map(face => {
@@ -26,6 +27,7 @@ const getFaces = (entry, minScore) => {
         y: +(box.y / height).toFixed(3),
         width: +(box.width / width).toFixed(2),
         height: +(box.height / height).toFixed(2),
+        descriptorModel,
         descriptor: Object.values(face.descriptor).map(value => +(value).toFixed(4))
       }
     })

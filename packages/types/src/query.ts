@@ -118,6 +118,10 @@ export type TQueryPlugin = {
   name: string
   order?: number
   /**
+   * Prepare remote or asynchronous state before synchronous query execution.
+   */
+  prepareQuery?: (ast: TQueryAst, context: TQueryContext) => Promise<void>
+  /**
    * Text function to find simple text terms in plugins data
    */
   textFn?: TQueryTextFn

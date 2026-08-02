@@ -9,7 +9,9 @@ export interface Search {
 
 export interface SearchStore {
   query: Search
+  error?: string
   search: (query: Search) => void
+  setError: (error?: string) => void
 }
 
 export const useSearchStore = create<
@@ -22,8 +24,8 @@ export const useSearchStore = create<
     query: { type: 'none' },
 
     search: (query: Search) => {
-      set((state) => ({...state, query}))
+      set((state) => ({...state, query, error: undefined}))
     },
+    setError: (error?: string) => set(state => ({...state, error})),
   }), { name: 'gallery-search' })
 )
-

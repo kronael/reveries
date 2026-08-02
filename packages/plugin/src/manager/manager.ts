@@ -35,11 +35,12 @@ export class PluginManager implements TServerPluginManager {
    * are subjects of change until ApiVersion 1.0 is released
    */
   getApiVersion(): string {
+    // 0.10 - Add asynchronous query preparation
     // 0.9 - Add getBrowserPlugins
     // 0.8 - Add register. Deprecate ModuleFactory
     // 0.7 - Add TPluginManager context, chanage TExtractor create() signature
     // 0.6 - Initial
-    return '0.9'
+    return '0.10'
   }
 
   getConfig(): TGalleryConfig {

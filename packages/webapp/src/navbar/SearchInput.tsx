@@ -17,6 +17,7 @@ export const SearchButton = ({onClick}) => {
 
 export const SearchInput = ({focus}) => {
   const query = useSearchStore(state => state.query);
+  const error = useSearchStore(state => state.error);
 
   const [ term, setTerm ] = useState(query.type == 'query' ? query.value : query.query || '');
 
@@ -51,6 +52,9 @@ export const SearchInput = ({focus}) => {
         <input className="flex-1 px-2 text-gray-300 bg-transparent border-0 focus:border-transparent focus:ring-0 focus:outline-none" value={term || ''} onChange={onChange} onKeyUp={onKeyUp} ref={input => input && focus && input.focus()} placeholder="Search..."/>
         <SearchButton onClick={() => onSearch(term)} />
       </div>
+      {error && (
+        <p className="mt-1 text-sm text-red-300" role="alert">{error}</p>
+      )}
     </>
   )
 }

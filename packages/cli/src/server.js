@@ -30,6 +30,30 @@ const mapRules = rules => {
   }).filter(rule => rule !== false)
 }
 
+const argvMapping = {
+  host: 'server.host',
+  port: 'server.port',
+  storage: 'storage.dir',
+  database: 'database.file',
+  events: 'events.file',
+  key: 'server.key',
+  cert: 'server.cert',
+  prefix: 'server.prefix',
+  basePath: 'server.basePath',
+  openBrowser: 'server.openBrowser',
+  remoteConsoleToken: 'server.removeConsoleToken',
+  apiServer: 'extractor.apiServer.url',
+  apiServerTimeout: 'extractor.apiServer.timeout',
+  user: {path: 'server.auth.users', type: 'add', map: mapUsers},
+  ipWhitelistRule: {path: 'server.auth.rules', map: mapRules},
+  importSources: {path: 'server.importSources'},
+  watchSources: {path: 'server.watchSources'}
+}
+
+export const mapServerArgs = (argv, config) => {
+  return mapArgs(argv, config, argvMapping)
+}
+
 const command = {
   command: 'server',
   describe: 'Start web server',
@@ -110,6 +134,14 @@ const command = {
         boolean: true,
         default: true,
         describe: 'Watch source files for changes'
+      },
+      'api-server': {
+        string: true,
+        describe: 'ML API server URL'
+      },
+      'api-server-timeout': {
+        number: true,
+        describe: 'ML API request timeout in seconds'
       }
     })
     .default('host', undefined, '0.0.0.0')
@@ -118,24 +150,6 @@ const command = {
     .default('open-browser', undefined, 'true')
   },
   handler: (argv) => {
-    const argvMapping = {
-      host: 'server.host',
-      port: 'server.port',
-      storage: 'storage.dir',
-      database: 'database.file',
-      events: 'events.file',
-      key: 'server.key',
-      cert: 'server.cert',
-      prefix: 'server.prefix',
-      basePath: 'server.basePath',
-      openBrowser: 'server.openBrowser',
-      remoteConsoleToken: 'server.removeConsoleToken',
-      user: {path: 'server.auth.users', type: 'add', map: mapUsers},
-      ipWhitelistRule: {path: 'server.auth.rules', map: mapRules},
-      importSources: {path: 'server.importSources'},
-      watchSources: {path: 'server.watchSources'}
-    }
-
     const setDefaults = (config, serverPluginFiles) => {
       config.pluginManager = {
         ...config.pluginManager,
@@ -148,7 +162,7 @@ const command = {
 
       const options = await load(argv.config, false, argv.autoConfig)
       const serverPluginFiles = getPluginFiles()
-      mapArgs(argv, options.config, argvMapping)
+      mapServerArgs(argv, options.config)
       setDefaults(options.config, serverPluginFiles)
       validatePaths(options.config, ['database.file', 'events.file', 'storage.dir'])
 

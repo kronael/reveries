@@ -39,7 +39,7 @@ const simpleFetch = async (options) => {
 /**
  * @param {import('@home-gallery/types').TStorage} storage
  */
-const apiServerEntry = (storage, {name, apiServerUrl, apiPath, imagePreviewSuffixes, entrySuffix, concurrent, timeout}) => {
+export const apiServerEntry = (storage, {name, apiServerUrl, apiPath, imagePreviewSuffixes, entrySuffix, concurrent, timeout, validateResponse}) => {
   let currentErrors = 0;
 
   const test = entry => {
@@ -68,6 +68,7 @@ const apiServerEntry = (storage, {name, apiServerUrl, apiPath, imagePreviewSuffi
       timeout: timeout * 1000,
     }
     const data = await simpleFetch(options)
+    validateResponse?.(data)
     await storage.writeFile(entry, entrySuffix, data)
     log.debug(t0, `Fetched ${name} for ${entry}`);
   }
@@ -89,6 +90,18 @@ const apiServerEntry = (storage, {name, apiServerUrl, apiPath, imagePreviewSuffi
   }
 
   return parallel({task: conditionalAsyncTask(test, taskFacade), concurrent});
+}
+
+export const validateSiglipEmbedding = data => {
+  if (
+    data?.model != 'siglip' ||
+    typeof data?.version != 'string' ||
+    !Array.isArray(data?.data) ||
+    !data.data.length ||
+    !data.data.every(value => typeof value == 'number' && Number.isFinite(value))
+  ) {
+    throw new Error('Invalid SigLIP embedding response')
+  }
 }
 
 const apiServerPreviewSizeFilter = size => size <= 800
@@ -147,9 +160,10 @@ const similarDetectionPlugin = manager => ({
       apiServerUrl: apiServer.url,
       apiPath: '/embeddings',
       imagePreviewSuffixes: imagePreviewSizes.filter(apiServerPreviewSizeFilter).map(sizeToImagePreviewSuffix),
-      entrySuffix: 'similarity-embeddings.json',
+      entrySuffix: 'semantic-embeddings.json',
       concurrent: apiServer.concurrent,
       timeout: apiServer.timeout,
+      validateResponse: validateSiglipEmbedding,
     })
   },
 })

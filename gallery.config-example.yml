@@ -165,8 +165,8 @@
     #
     # In docker compose this is overwritten by GALLERY_API_SERVER env
     #
-    # default: 'https://api.home-gallery.org'
-    #url: 'https://api.home-gallery.org'
+    # default: 'http://127.0.0.1:3001'
+    #url: 'http://127.0.0.1:3001'
     # Timeout in seconds for each API request
     #
     # default: 30

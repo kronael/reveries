@@ -236,7 +236,7 @@
             "url": {
               "description": "URL of the API server\n\nIn docker compose this is overwritten by GALLERY_API_SERVER env",
               "type": "string",
-              "default": "https://api.home-gallery.org"
+              "default": "http://127.0.0.1:3001"
             },
             "timeout": {
               "description": "Timeout in seconds for each API request",

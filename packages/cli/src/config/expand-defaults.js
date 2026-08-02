@@ -73,7 +73,7 @@ export const expandConfigDefaults = (config, env) => {
       ...config.extractor?.geoReverse,
     },
     apiServer: {
-      url: 'https://api.home-gallery.org',
+      url: 'http://127.0.0.1:3001',
       timeout: 30,
       concurrent: 5,
       ...config.extractor?.apiServer

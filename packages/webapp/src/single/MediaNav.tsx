@@ -90,7 +90,7 @@ export const MediaNav = ({current, prev, next, listLocation, showNavigation, dis
             <FontAwesomeIcon icon={icons.faMap} className={iconClass}/>
           </a>
         }
-        {!diabledFlags.includes('similar') && current?.similarityHash &&
+        {!diabledFlags.includes('similar') && (current?.semanticEmbedding || current?.similarityHash) &&
           <a onClick={() => dispatch({type: 'similar'})} className={classNames(buttonClass, buttonBgClass, itemClass)} title="Show similar images (s)">
             <FontAwesomeIcon icon={icons.faSeedling} className={iconClass}/>
           </a>

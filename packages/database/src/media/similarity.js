@@ -18,11 +18,38 @@ const browserEncoder = values => {
 }
 
 const getSimilarityHash = entry => {
-  const embeddings = getEntryMetaByKey(entry, 'similarityEmbeddings')
-  if (!embeddings || !embeddings.data || !embeddings.data.length) {
+  const embeddings = getEntryMetaByKey(entry, 'similarityEmbeddings') ||
+    getEntryMetaByKey(entry, 'semanticEmbeddings')
+  if (
+    !embeddings ||
+    embeddings.model == 'siglip' ||
+    !embeddings.data ||
+    !embeddings.data.length
+  ) {
     return false
   }
   return browserEncoder(embeddings.data)
+}
+
+const getSemanticEmbedding = entry => {
+  const embeddings = getEntryMetaByKey(entry, 'semanticEmbeddings')
+  if (
+    embeddings?.model != 'siglip' ||
+    typeof embeddings.version != 'string' ||
+    !Array.isArray(embeddings.data) ||
+    !embeddings.data.length ||
+    !embeddings.data.every(Number.isFinite)
+  ) {
+    return false
+  }
+  return {
+    schema: 1,
+    model: embeddings.model,
+    version: embeddings.version,
+    dimensions: embeddings.data.length,
+    encoding: 'float32',
+    data: embeddings.data,
+  }
 }
 
 export const similarityMapper = {
@@ -31,6 +58,10 @@ export const similarityMapper = {
     const similarityHash = getSimilarityHash(entry)
     if (similarityHash) {
       media.similarityHash = similarityHash
+    }
+    const semanticEmbedding = getSemanticEmbedding(entry)
+    if (semanticEmbedding) {
+      media.semanticEmbedding = semanticEmbedding
     }
   }
 }

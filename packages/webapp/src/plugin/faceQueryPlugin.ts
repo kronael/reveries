@@ -88,9 +88,11 @@ function handleFaceCmp(ast: TQueryAst, context: TQueryContext): boolean {
       return false
     }
     
-    const entryScore = entry.faces.map(f => {
-      return euclideanDistance(f.descriptor, face.descriptor)
-    }).reduce((min, distance) => Math.min(min, distance))
+    const descriptorModel = face.descriptorModel || 'face-api'
+    const entryScore = entry.faces
+      .filter(f => (f.descriptorModel || 'face-api') == descriptorModel)
+      .map(f => euclideanDistance(f.descriptor, face.descriptor))
+      .reduce((min, distance) => Math.min(min, distance), Infinity)
 
     scores.set(entry, entryScore)
     return entryScore < 0.55

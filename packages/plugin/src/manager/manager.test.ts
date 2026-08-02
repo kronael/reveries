@@ -12,7 +12,14 @@ import { createExtractorPlugin } from '../test-utils.js'
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 const testDir = path.resolve(__dirname, '..', '..', 'test')
 
-t.only('PluginManager', async t => {
+t.test('PluginManager', async t => {
+  t.test('reports the asynchronous query preparation API version', t => {
+    const manager = new PluginManager()
+
+    t.equal(manager.getApiVersion(), '0.10')
+    t.end()
+  })
+
   t.test('getPlugins()', async t => {
     const manager = new PluginManager()
 

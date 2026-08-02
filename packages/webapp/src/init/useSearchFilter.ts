@@ -6,6 +6,7 @@ import { stringifyEntry } from '@home-gallery/query'
 import { useSearchStore } from '../store/search-store'
 import { findAllEntriesByIdPrefix } from '../utils/findAllEntriesByIdPrefix'
 import { type Entry } from '../store/entry'
+import {getActionableErrorMessage} from './errorMessage'
 
 /**
  * Bind entry store and search store with plugin manager and its executeQuery()
@@ -14,14 +15,32 @@ export const useSearchFilter = () => {
   const allEntries = useEntryStore(state => state.allEntries)
   const setEntries = useEntryStore(state => state.setEntries)
   const query = useSearchStore(state => state.query)
+  const setError = useSearchStore(state => state.setError)
   const manager = usePluginManager()
   const log = useLogger('SearchFilter')
 
   useEffect(() => {
+    let active = true
     const databaseApi = createDatabaseApi(allEntries)
 
     run(databaseApi, query, manager, log)
-      .then(entries => setEntries(entries))
+      .then(entries => {
+        if (active) {
+          setError(undefined)
+          setEntries(entries)
+        }
+      })
+      .catch(error => {
+        if (active) {
+          const message = getActionableErrorMessage(error)
+          log.error(error, message)
+          setError(message)
+          setEntries([])
+        }
+      })
+    return () => {
+      active = false
+    }
   }, [allEntries, query])
 
 }

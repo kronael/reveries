@@ -27,10 +27,11 @@ export const DatabaseSchema = Yup.object({
 export const QuerySchema = Yup.object({
   'name': Yup.string().required(),
   'order': Yup.number().optional().default(1),
+  'prepareQuery': optionalFunction,
   'textFn': optionalFunction,
   'transformRules': Yup.array().optional(),
   'queryHandler': optionalFunction
-}).test({ name: 'hasOne', test: query => !!(query.textFn || query.transformRules?.length || query.queryHandler), message: 'At lease on property must be set' })
+}).test({ name: 'hasOne', test: query => !!(query.prepareQuery || query.textFn || query.transformRules?.length || query.queryHandler), message: 'At lease on property must be set' })
 
 export const extensionSchemas = {
   'extractor': ExtractorSchema,

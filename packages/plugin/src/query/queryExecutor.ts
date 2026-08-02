@@ -16,11 +16,15 @@ export class QueryExecutor implements TQueryExecutorFactory {
   textFns: TQueryTextFn[] = []
   transformRules: TAstTransformRule[] = [...transformRules]
   queryHandlers: TQueryAstErrorHandler[] = []
+  queryPreparers: NonNullable<TQueryPlugin['prepareQuery']>[] = []
 
   addQueryPlugins(plugins: TQueryPlugin[]) {
     this.plugins.push(...plugins)
     this.plugins.sort(sortByOrder)
     this.textFns = this.plugins.filter(p => p.textFn).map(p => p.textFn!)
+    this.queryPreparers = this.plugins
+      .filter(p => p.prepareQuery)
+      .map(p => p.prepareQuery!)
     this.transformRules = this.#getTransformRules()
     this.queryHandlers = this.plugins.filter(p => p.queryHandler).map(p => p.queryHandler!)
   }
@@ -54,6 +58,15 @@ export class QueryExecutor implements TQueryExecutorFactory {
         context.ast = ast
         context.queryAst = queryAst
         context.stringifiedQueryAst = stringifyAst(queryAst)
+        return queryAst
+      }).then(async (queryAst: TAst) => {
+        try {
+          for (const prepareQuery of this.queryPreparers) {
+            await prepareQuery(queryAst, proxyQueryContext)
+          }
+        } catch (e) {
+          throw new Error(`Failed to prepare query`, {cause: e})
+        }
         return queryAst
       }).then((queryAst: TAst) => {
         try {

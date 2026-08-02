@@ -85,7 +85,7 @@ const command = {
         describe: 'Search for configuration on common configuration directories'
       },
     })
-    .default('api-server', undefined, 'https://api.home-gallery.org')
+    .default('api-server', undefined, 'http://127.0.0.1:3001')
     .default('api-server-timeout', undefined, '30')
     .default('api-server-concurrent', undefined, '5')
     .default('geo-server', undefined, 'https://nominatim.openstreetmap.org')

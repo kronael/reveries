@@ -68,8 +68,16 @@ const similarQuery: TQueryPlugin = {
 
 type TSeedScores = {
   id: string
-  similarityHash: string
-  scores: WeakMap<any, number>
+  similarityHash?: string
+  semanticEmbedding?: TSemanticEmbedding
+  scores: WeakMap<object, number>
+}
+
+type TSemanticEmbedding = {
+  model: string
+  version: string
+  dimensions: number
+  data: number[]
 }
 
 function handleSimilarCmp(ast: TQueryAst, context: TQueryContext): boolean {
@@ -77,17 +85,22 @@ function handleSimilarCmp(ast: TQueryAst, context: TQueryContext): boolean {
     return false
   }
   let seed = getSeedScore(ast, context)
-  if (!seed.similarityHash) {
+  if (!seed.semanticEmbedding && !seed.similarityHash) {
     ast.filter = () => false
     return true
   }
 
   ast.filter = entry => {
-    if (!entry.similarityHash) {
-      return false
+    let similar = -1
+    if (sameSemanticSpace(entry.semanticEmbedding, seed.semanticEmbedding)) {
+      similar = vectorCosineSimilarity(
+        entry.semanticEmbedding.data,
+        seed.semanticEmbedding!.data,
+      )
+    } else if (entry.similarityHash && seed.similarityHash) {
+      similar = hashCosineSimilarity(entry.similarityHash, seed.similarityHash)
     }
-    const similar = cosineSimilarity(entry.similarityHash, seed.similarityHash)
-    if (similar < 0.5) {
+    if (!Number.isFinite(similar) || similar < 0.5) {
       return false
     }
 
@@ -100,10 +113,8 @@ function handleSimilarCmp(ast: TQueryAst, context: TQueryContext): boolean {
 function getSeedScore(ast: TQueryAst, context: TQueryContext): TSeedScores {
   const { database: { entries } } = context.plugin
   const seedId = ast.value?.value || '';
-  const similarityHash = (entries?.findAllByIdPrefix?.(seedId) || [])
-    .filter(e => e.similarityHash)
-    .map(e => e.similarityHash)
-    .shift();
+  const seedEntry = (entries?.findAllByIdPrefix?.(seedId) || [])
+    .find(entry => entry.semanticEmbedding || entry.similarityHash)
 
   const scores = context.plugin.similar?.scores || []
   let score = scores.find(seed => seed.id == seedId)
@@ -113,8 +124,9 @@ function getSeedScore(ast: TQueryAst, context: TQueryContext): TSeedScores {
 
   score = {
     id: seedId,
-    similarityHash,
-    scores: new WeakMap<any, number>()
+    similarityHash: seedEntry?.similarityHash,
+    semanticEmbedding: getSemanticEmbedding(seedEntry?.semanticEmbedding),
+    scores: new WeakMap<object, number>()
   };
   scores.push(score);
   context.plugin.similar = {
@@ -144,7 +156,7 @@ function handleSimilarOrder(ast: TQueryAst, context: TQueryContext): boolean {
  * @param {string} b Similarity vector in base64
  * @returns {number}
  */
-const cosineSimilarity = (a: string, b: string) => {
+const hashCosineSimilarity = (a: string, b: string) => {
   let denA = 0
   let denB = 0
   let num = 0
@@ -166,6 +178,53 @@ const cosineSimilarity = (a: string, b: string) => {
   }
 
   return num / (Math.sqrt(denA) * Math.sqrt(denB))
+}
+
+function getSemanticEmbedding(value: unknown): TSemanticEmbedding | undefined {
+  if (!value || typeof value != 'object') {
+    return undefined
+  }
+  const embedding = value as Partial<TSemanticEmbedding>
+  if (
+    embedding.model != 'siglip' ||
+    typeof embedding.version != 'string' ||
+    !Array.isArray(embedding.data) ||
+    !embedding.data.length ||
+    !embedding.data.every(Number.isFinite) ||
+    embedding.dimensions != embedding.data.length
+  ) {
+    return undefined
+  }
+  return {
+    model: embedding.model,
+    version: embedding.version,
+    dimensions: embedding.dimensions,
+    data: embedding.data,
+  }
+}
+
+function sameSemanticSpace(
+  left: unknown,
+  right: TSemanticEmbedding | undefined,
+): left is TSemanticEmbedding {
+  const embedding = getSemanticEmbedding(left)
+  return !!embedding && !!right &&
+    embedding.model == right.model &&
+    embedding.version == right.version &&
+    embedding.dimensions == right.dimensions
+}
+
+function vectorCosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0
+  let magnitudeA = 0
+  let magnitudeB = 0
+  for (let index = 0; index < a.length; index++) {
+    dot += a[index] * b[index]
+    magnitudeA += a[index] * a[index]
+    magnitudeB += b[index] * b[index]
+  }
+  const denominator = Math.sqrt(magnitudeA) * Math.sqrt(magnitudeB)
+  return denominator ? dot / denominator : -1
 }
 
 const base64Value = (i: number) => {
@@ -212,4 +271,3 @@ function hasSimilar(ast: TAst) {
   })
   return found
 }
-
