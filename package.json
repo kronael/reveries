@@ -83,7 +83,6 @@
     "zustand": "^5.0.7"
   },
   "dependencies": {
-    "@home-gallery/api-server": "file:packages/api-server",
     "@home-gallery/bundle": "file:packages/bundle",
     "@home-gallery/cast": "file:packages/cast",
     "@home-gallery/cli": "file:packages/cli",

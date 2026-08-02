@@ -1,0 +1,52 @@
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True, slots=True)
+class Settings:
+    model_dir: Path
+    siglip_model: str
+    siglip_revision: str
+    object_model: str
+    object_revision: str
+    face_detector_model: str
+    face_detector_revision: str
+    face_recognizer_model: str
+    face_recognizer_revision: str
+    host: str
+    port: int
+    max_bytes: int
+    max_pixels: int
+
+
+def get_settings() -> Settings:
+    return Settings(
+        model_dir=Path(os.environ.get("MODEL_DIR", "/models")),
+        siglip_model=os.environ.get("SIGLIP_MODEL", "google/siglip-base-patch16-256"),
+        siglip_revision=os.environ.get(
+            "SIGLIP_REVISION", "b078df89e446d623010d890864d4207fe6399f61"
+        ),
+        object_model=os.environ.get("OBJECT_MODEL", "facebook/detr-resnet-50"),
+        object_revision=os.environ.get(
+            "OBJECT_REVISION", "1d5f47bd3bdd2c4bbfa585418ffe6da5028b4c0b"
+        ),
+        face_detector_model=os.environ.get(
+            "FACE_DETECTOR_MODEL", "opencv/face_detection_yunet"
+        ),
+        face_detector_revision=os.environ.get(
+            "FACE_DETECTOR_REVISION",
+            "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
+        ),
+        face_recognizer_model=os.environ.get(
+            "FACE_RECOGNIZER_MODEL", "opencv/face_recognition_sface"
+        ),
+        face_recognizer_revision=os.environ.get(
+            "FACE_RECOGNIZER_REVISION",
+            "3d7082438a6e4551e840c9b2bb60b71e8da4b524",
+        ),
+        host=os.environ.get("HOST", "0.0.0.0"),
+        port=int(os.environ.get("PORT", "3001")),
+        max_bytes=int(os.environ.get("MAX_BYTES", str(2 * 1024 * 1024))),
+        max_pixels=int(os.environ.get("MAX_PIXELS", "40000000")),
+    )

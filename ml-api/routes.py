@@ -1,0 +1,186 @@
+import hashlib
+import io
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from time import monotonic
+from typing import Protocol
+
+from fastapi import APIRouter, Request
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, ConfigDict, field_validator
+from starlette.concurrency import run_in_threadpool
+
+
+class SiglipAdapter(Protocol):
+    model_name: str
+    version: str
+
+    def embed_image(self, image: Image.Image) -> list[float]: ...
+
+    def embed_text(self, text: str) -> list[float]: ...
+
+
+class ObjectAdapter(Protocol):
+    model_name: str
+    version: str
+    runtime_model: str
+    runtime_version: str
+
+    def detect(self, image: Image.Image) -> list[dict[str, object]]: ...
+
+
+class FaceAdapter(Protocol):
+    model_name: str
+    version: str
+    runtime_model: str
+    runtime_version: str
+    descriptor_model: str
+
+    def detect(self, image: Image.Image) -> list[dict[str, object]]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Models:
+    siglip: SiglipAdapter
+    objects: ObjectAdapter
+    faces: FaceAdapter
+
+
+class TextRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+
+    @field_validator("text")
+    @classmethod
+    def validate_text(cls, text: str) -> str:
+        text = text.strip()
+        if not text:
+            raise ValueError("text must not be empty")
+        if len(text) > 1000:
+            raise ValueError("text must contain at most 1000 characters")
+        return text
+
+
+def get_models(request: Request) -> Models:
+    models: Models = request.app.state.models
+    return models
+
+
+def get_created() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+async def read_image(request: Request) -> tuple[bytes, Image.Image]:
+    content_type = request.headers.get("content-type", "").split(";")[0]
+    if content_type != "image/jpeg":
+        raise ApiError(415, "unsupported_media_type", "Expected image/jpeg")
+    chunks: list[bytes] = []
+    body_size = 0
+    max_bytes: int = request.app.state.settings.max_bytes
+    async for chunk in request.stream():
+        body_size += len(chunk)
+        if body_size > max_bytes:
+            raise ApiError(413, "image_too_large", "JPEG body exceeds MAX_BYTES")
+        chunks.append(chunk)
+    body = b"".join(chunks)
+    if not body:
+        raise ApiError(400, "invalid_image", "JPEG body must not be empty")
+    try:
+        image = Image.open(io.BytesIO(body))
+        if image.format != "JPEG":
+            raise ApiError(400, "invalid_image", "Body is not a valid JPEG")
+        max_pixels: int = request.app.state.settings.max_pixels
+        if image.width * image.height > max_pixels:
+            raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS")
+        image.load()
+        image = image.convert("RGB")
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ApiError(400, "invalid_image", "Body is not a valid JPEG") from exc
+    return body, image
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+router = APIRouter()
+started = monotonic()
+
+
+@router.get("/health")
+async def health() -> dict[str, str | int]:
+    return {"health": "OK", "uptime": int((monotonic() - started) * 1000)}
+
+
+@router.get("/ready")
+async def ready(request: Request) -> dict[str, str]:
+    if not hasattr(request.app.state, "models"):
+        raise ApiError(503, "not_ready", "Models are not loaded")
+    return {"ready": "OK"}
+
+
+@router.post("/embeddings")
+async def embeddings(request: Request) -> dict[str, object]:
+    body, image = await read_image(request)
+    model = get_models(request).siglip
+    return {
+        "srcSha1sum": hashlib.sha1(body).hexdigest(),
+        "model": model.model_name,
+        "version": model.version,
+        "created": get_created(),
+        "data": await run_in_threadpool(model.embed_image, image),
+    }
+
+
+@router.post("/text-embed")
+async def text_embed(
+    payload: TextRequest,
+    request: Request,
+) -> dict[str, object]:
+    model = get_models(request).siglip
+    return {
+        "model": model.model_name,
+        "version": model.version,
+        "created": get_created(),
+        "text": payload.text,
+        "data": await run_in_threadpool(model.embed_text, payload.text),
+    }
+
+
+@router.post("/objects")
+async def objects(request: Request) -> dict[str, object]:
+    body, image = await read_image(request)
+    model = get_models(request).objects
+    return {
+        "srcSha1sum": hashlib.sha1(body).hexdigest(),
+        "model": model.model_name,
+        "version": model.version,
+        "runtimeModel": model.runtime_model,
+        "runtimeVersion": model.runtime_version,
+        "created": get_created(),
+        "width": image.width,
+        "height": image.height,
+        "data": await run_in_threadpool(model.detect, image),
+    }
+
+
+@router.post("/faces")
+async def faces(request: Request) -> dict[str, object]:
+    body, image = await read_image(request)
+    model = get_models(request).faces
+    return {
+        "srcSha1sum": hashlib.sha1(body).hexdigest(),
+        "model": model.model_name,
+        "runtimeModel": model.runtime_model,
+        "runtimeVersion": model.runtime_version,
+        "descriptorModel": model.descriptor_model,
+        "created": get_created(),
+        "width": image.width,
+        "height": image.height,
+        "data": await run_in_threadpool(model.detect, image),
+    }

@@ -1,0 +1,45 @@
+[project]
+name = "reveries-ml-api"
+version = "0.1.0"
+description = "Local ML inference service for Reveries"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi==0.116.1",
+  "numpy==2.2.6",
+  "opencv-python-headless==4.12.0.88",
+  "pillow==11.3.0",
+  "torch==2.8.0",
+  "transformers==4.55.0",
+  "uvicorn[standard]==0.35.0",
+]
+
+[dependency-groups]
+dev = [
+  "httpx==0.28.1",
+  "pyright==1.1.403",
+  "pytest==8.4.1",
+  "ruff==0.12.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+exclude = ["tests", "download_models.py"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
