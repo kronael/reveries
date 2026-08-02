@@ -71,6 +71,7 @@ func run() error {
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,
 		"parity.runtime":           handleParityRuntime,
+		"stream.sync":              handleStream,
 	}
 	handler, ok := handlers[os.Args[1]]
 	if !ok {
