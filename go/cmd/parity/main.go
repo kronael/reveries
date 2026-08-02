@@ -78,6 +78,7 @@ func run() error {
 		"database":                 handleDatabase,
 		"events":                   handleEvents,
 		"extractor":                handleExtractor,
+		"extractor.exif":           handleExif,
 		"extractor.geo":            handleGeo,
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,

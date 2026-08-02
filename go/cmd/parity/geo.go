@@ -41,6 +41,37 @@ var parseErrorPattern = regexp.MustCompile(
 	`(Could not parse request body of .*): (SyntaxError|Error): .*$`,
 )
 
+type exifRequest struct {
+	Entries []geoEntryRequest `json:"entries"`
+	Types   []string          `json:"types"`
+}
+
+func handleExif(decoder *json.Decoder) (any, error) {
+	var request exifRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode exif request: %w", err)
+	}
+
+	storage := &scriptStorage{
+		files:   map[string]map[string]bool{},
+		preview: map[string]string{},
+	}
+	tested := []bool{}
+	for index, entry := range request.Entries {
+		files := map[string]bool{}
+		for _, file := range entry.Files {
+			files[file] = true
+		}
+		media := entry.entry()
+		if index < len(request.Types) {
+			media.Type = request.Types[index]
+		}
+		storage.files[media.String()] = files
+		tested = append(tested, extractor.ExifTest(storage, media))
+	}
+	return map[string]any{"tested": tested, "suffix": extractor.ExifSuffix}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {

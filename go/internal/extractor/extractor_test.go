@@ -500,3 +500,30 @@ func TestIsGeoResponseSuccessfulAcceptsInformational(t *testing.T) {
 		}
 	}
 }
+
+func TestExifTestAcceptsMetadataTypes(t *testing.T) {
+	tests := []struct {
+		mediaType string
+		files     []string
+		want      bool
+	}{
+		{mediaType: "image", want: true},
+		{mediaType: "rawImage", want: true},
+		{mediaType: "video", want: true},
+		{mediaType: "meta", want: true},
+		{mediaType: "other"},
+		{mediaType: ""},
+		{mediaType: "Image"},
+		{mediaType: "image", files: []string{"exif.json"}},
+		{mediaType: "image", files: []string{"image-preview-800.jpg"}, want: true},
+	}
+
+	for _, test := range tests {
+		entry := testEntry(test.mediaType)
+		storage := newStubStorage(entry, test.files...)
+		if got := ExifTest(storage, entry); got != test.want {
+			t.Errorf("ExifTest(%q, %v) = %v, want %v",
+				test.mediaType, test.files, got, test.want)
+		}
+	}
+}
