@@ -104,6 +104,29 @@ func handleFFProbe(decoder *json.Decoder) (any, error) {
 	}, nil
 }
 
+type nativeRequest struct {
+	Commands  []string `json:"commands"`
+	UseNative []string `json:"useNative"`
+	Tools     []string `json:"tools"`
+}
+
+func handleNative(decoder *json.Decoder) (any, error) {
+	var request nativeRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode native request: %w", err)
+	}
+
+	names := []string{}
+	for _, command := range request.Commands {
+		names = append(names, extractor.NativeCommand(command))
+	}
+	uses := []bool{}
+	for _, tool := range request.Tools {
+		uses = append(uses, extractor.UsesNativeCommand(request.UseNative, tool))
+	}
+	return map[string]any{"names": names, "uses": uses}, nil
+}
+
 func handleGeo(decoder *json.Decoder) (any, error) {
 	var request geoRequest
 	if err := decoder.Decode(&request); err != nil {

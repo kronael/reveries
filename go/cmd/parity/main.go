@@ -81,6 +81,7 @@ func run() error {
 		"extractor.exif":           handleExif,
 		"extractor.ffprobe":        handleFFProbe,
 		"extractor.geo":            handleGeo,
+		"extractor.native":         handleNative,
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,
 		"parity.runtime":           handleParityRuntime,

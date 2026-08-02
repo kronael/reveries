@@ -563,3 +563,52 @@ func TestFFProbeTestUpgradesOldMetadata(t *testing.T) {
 		}
 	}
 }
+
+// The parity fixtures run on linux, so the windows suffix is pinned here.
+func TestNativeCommandAppendsTheWindowsSuffix(t *testing.T) {
+	tests := []struct {
+		command string
+		windows bool
+		want    string
+	}{
+		{command: "ffmpeg", want: "ffmpeg"},
+		{command: "ffmpeg", windows: true, want: "ffmpeg.exe"},
+		{command: "ffprobe", windows: true, want: "ffprobe.exe"},
+		{command: "exiftool", windows: true, want: "exiftool.exe"},
+		{command: "", windows: true, want: ".exe"},
+		{command: "", want: ""},
+	}
+
+	for _, test := range tests {
+		if got := NativeCommandFor(test.command, test.windows); got != test.want {
+			t.Errorf("NativeCommandFor(%q, %v) = %q, want %q",
+				test.command, test.windows, got, test.want)
+		}
+	}
+
+	if NativeCommand("ffmpeg") != NativeCommandFor("ffmpeg", IsWindows()) {
+		t.Error("NativeCommand does not follow the running platform")
+	}
+}
+
+func TestUsesNativeCommandMatchesExactly(t *testing.T) {
+	tests := []struct {
+		useNative []string
+		tool      string
+		want      bool
+	}{
+		{useNative: []string{"ffmpeg"}, tool: "ffmpeg", want: true},
+		{useNative: []string{"ffmpeg", "ffprobe"}, tool: "ffprobe", want: true},
+		{useNative: []string{"ffprobe"}, tool: "ffmpeg"},
+		{useNative: nil, tool: "ffmpeg"},
+		{useNative: []string{"FFMPEG"}, tool: "ffmpeg"},
+		{useNative: []string{"ffmpeg2"}, tool: "ffmpeg"},
+	}
+
+	for _, test := range tests {
+		if got := UsesNativeCommand(test.useNative, test.tool); got != test.want {
+			t.Errorf("UsesNativeCommand(%v, %q) = %v, want %v",
+				test.useNative, test.tool, got, test.want)
+		}
+	}
+}
