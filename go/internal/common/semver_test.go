@@ -2,7 +2,10 @@ package common
 
 import (
 	"math"
+	"os/exec"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func TestSemVerPreservesJavaScriptCoercion(t *testing.T) {
@@ -69,5 +72,64 @@ func TestToFixedRoundsHalfAwayFromZero(t *testing.T) {
 	}
 	if got := ToFixed(math.Inf(1), 2); got != "Infinity" {
 		t.Errorf("ToFixed(Inf) = %q", got)
+	}
+}
+
+func TestProcessManagerStopsEveryChild(t *testing.T) {
+	manager := &ProcessManager{}
+	if manager.IsStopped() {
+		t.Error("a fresh manager reports itself stopped")
+	}
+
+	children := make([]*exec.Cmd, 2)
+	for index := range children {
+		cmd := exec.Command("sh", "-c", "sleep 30")
+		if err := cmd.Start(); err != nil {
+			t.Fatalf("start child: %v", err)
+		}
+		children[index] = cmd
+		manager.AddProcess(cmd, 300*time.Millisecond)
+	}
+
+	codes := manager.KillAll(syscall.SIGINT)
+	if len(codes) != 2 {
+		t.Errorf("codes = %v, want one per child", codes)
+	}
+	if !manager.IsStopped() {
+		t.Error("the manager does not report itself stopped")
+	}
+}
+
+func TestProcessManagerWithoutChildren(t *testing.T) {
+	manager := &ProcessManager{}
+	if codes := manager.KillAll(syscall.SIGINT); len(codes) != 0 {
+		t.Errorf("codes = %v, want none", codes)
+	}
+	// The manager counts as stopped even when it held no children.
+	if !manager.IsStopped() {
+		t.Error("the manager does not report itself stopped")
+	}
+}
+
+func TestProcessManagerForgetsExitedChildren(t *testing.T) {
+	manager := &ProcessManager{}
+	cmd := exec.Command("sh", "-c", "exit 3")
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start child: %v", err)
+	}
+	process := manager.AddProcess(cmd, 300*time.Millisecond)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for !process.Stopped() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !process.Stopped() {
+		t.Fatal("the child did not exit")
+	}
+	// A child is forgotten as soon as it exits, so nothing is left to kill.
+	time.Sleep(50 * time.Millisecond)
+
+	if codes := manager.KillAll(syscall.SIGINT); len(codes) != 0 {
+		t.Errorf("codes = %v, want none", codes)
 	}
 }

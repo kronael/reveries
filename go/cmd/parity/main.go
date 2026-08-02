@@ -92,6 +92,7 @@ func run() error {
 		"logging.structured":       handleStructuredLogging,
 		"logging.transport":        handleLogging,
 		"parity.runtime":           handleParityRuntime,
+		"process.manager":          handleProcess,
 		"plugins":                  handlePlugins,
 		"query.parser":             handleQuery,
 		"server":                   handleServer,
