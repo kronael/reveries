@@ -39,6 +39,7 @@ parity: build oracle
 		parity/logging_transport.test.mjs \
 		parity/api_error.test.mjs \
 		parity/cli_env.test.mjs \
+		parity/cli_resolve.test.mjs \
 		parity/database.test.mjs \
 		parity/events.test.mjs \
 		parity/events_api.test.mjs \

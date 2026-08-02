@@ -86,3 +86,108 @@ func TestEnvDefaultTreatsAnEmptyVariableAsUnset(t *testing.T) {
 		t.Errorf("EnvDefault = %q, want the variable", got)
 	}
 }
+
+func TestResolveAllExpandsConfigurationValues(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester", "GALLERY_CACHE_DIR": "/var/cache"}
+
+	tests := []struct {
+		label  string
+		object map[string]any
+		keys   []string
+		config map[string]any
+		want   map[string]any
+	}{
+		{
+			label:  "a home reference",
+			object: map[string]any{"dir": "~/photos"},
+			keys:   []string{"dir"},
+			want:   map[string]any{"dir": "/home/tester/photos"},
+		},
+		{
+			label:  "a relative path keeps its separator",
+			object: map[string]any{"dir": "./photos"},
+			keys:   []string{"dir"},
+			want:   map[string]any{"dir": "/base/photos"},
+		},
+		{
+			label:  "a bare dot resolves to the base directory",
+			object: map[string]any{"dir": "."},
+			keys:   []string{"dir"},
+			want:   map[string]any{"dir": "/base"},
+		},
+		{
+			label:  "a variable reference",
+			object: map[string]any{"baseDir": "/root", "configDir": "{baseDir}/.config"},
+			keys:   []string{"configDir"},
+			want:   map[string]any{"baseDir": "/root", "configDir": "/root/.config"},
+		},
+		{
+			label:  "an unknown variable renders undefined",
+			object: map[string]any{"dir": "{missing}/x"},
+			keys:   []string{"dir"},
+			want:   map[string]any{"dir": "undefined/x"},
+		},
+		{
+			label:  "a basename function",
+			object: map[string]any{"dir": "/photos/holiday", "index": "{basename(dir)}.idx"},
+			keys:   []string{"index"},
+			want:   map[string]any{"dir": "/photos/holiday", "index": "holiday.idx"},
+		},
+		{
+			label:  "an unknown function renders nothing",
+			object: map[string]any{"dir": "/photos/holiday", "index": "{dirname(dir)}.idx"},
+			keys:   []string{"index"},
+			want:   map[string]any{"dir": "/photos/holiday", "index": ".idx"},
+		},
+		{
+			// dataDir has no environment override, unlike cacheDir.
+			label:  "a value from the outer config",
+			object: map[string]any{"file": "{dataDir}/db"},
+			keys:   []string{"file"},
+			config: map[string]any{"dataDir": "/from-config"},
+			want:   map[string]any{"file": "/from-config/db"},
+		},
+		{
+			label:  "an environment variable wins over the outer config",
+			object: map[string]any{"file": "{cacheDir}/db"},
+			keys:   []string{"file"},
+			config: map[string]any{"cacheDir": "/from-config"},
+			want:   map[string]any{"file": "/var/cache/db"},
+		},
+		{
+			label:  "a non string value is left alone",
+			object: map[string]any{"count": float64(5)},
+			keys:   []string{"count"},
+			want:   map[string]any{"count": float64(5)},
+		},
+		{
+			label:  "a missing key is ignored",
+			object: map[string]any{},
+			keys:   []string{"missing"},
+			want:   map[string]any{},
+		},
+	}
+
+	for _, test := range tests {
+		config := test.config
+		if config == nil {
+			config = map[string]any{}
+		}
+		ResolveAll(test.object, test.keys, config, "/base", env)
+		if !reflect.DeepEqual(test.object, test.want) {
+			t.Errorf("%s: object = %v, want %v", test.label, test.object, test.want)
+		}
+	}
+}
+
+func TestResolveAllPrefersTheEnvironment(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester", "GALLERY_CACHE_DIR": "/var/cache"}
+	object := map[string]any{"cacheDir": "/ignored"}
+
+	ResolveAll(object, []string{"cacheDir"}, map[string]any{}, "/base", env)
+
+	// The environment wins, so the configured value is left untouched.
+	if object["cacheDir"] != "/ignored" {
+		t.Errorf("cacheDir = %v, want the configured value untouched", object["cacheDir"])
+	}
+}

@@ -17,6 +17,24 @@ type cliRequest struct {
 	Requests []cliRequest `json:"requests"`
 }
 
+type cliResolveRequest struct {
+	Object  map[string]any    `json:"object"`
+	Keys    []string          `json:"keys"`
+	Config  map[string]any    `json:"config"`
+	BaseDir string            `json:"baseDir"`
+	Env     map[string]string `json:"env"`
+}
+
+func handleCLIResolve(decoder *json.Decoder) (any, error) {
+	var request cliResolveRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode cli resolve request: %w", err)
+	}
+
+	cli.ResolveAll(request.Object, request.Keys, request.Config, request.BaseDir, request.Env)
+	return map[string]any{"object": request.Object}, nil
+}
+
 func handleCLI(decoder *json.Decoder) (any, error) {
 	var request cliRequest
 	if err := decoder.Decode(&request); err != nil {

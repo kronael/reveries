@@ -5,6 +5,8 @@ package cli
 import (
 	"regexp"
 	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 var (
@@ -49,4 +51,13 @@ func UseEnvDefaults(keys []string, config map[string]string, env map[string]stri
 	for _, key := range keys {
 		config[key] = EnvDefault(env, key, config[key])
 	}
+}
+
+// jsNumberOrDefault renders a decoded number the way string interpolation
+// would; every other value has no meaningful rendering here.
+func jsNumberOrDefault(value any) string {
+	if number, ok := value.(float64); ok {
+		return common.JSNumberToString(number)
+	}
+	return "undefined"
 }
