@@ -55,6 +55,47 @@ func handleServerEvents(decoder *json.Decoder) (any, error) {
 	return map[string]any{"results": results}, nil
 }
 
+type sanitizeRequest struct {
+	Cases []sanitizeCase `json:"cases"`
+	Pages []pageCase     `json:"pages"`
+}
+
+type sanitizeCase struct {
+	Value        any     `json:"value"`
+	Min          float64 `json:"min"`
+	Max          float64 `json:"max"`
+	DefaultValue float64 `json:"defaultValue"`
+}
+
+type pageCase struct {
+	Offset any     `json:"offset"`
+	Limit  any     `json:"limit"`
+	Length float64 `json:"length"`
+}
+
+func handleSanitize(decoder *json.Decoder) (any, error) {
+	var request sanitizeRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode sanitize request: %w", err)
+	}
+
+	values := []any{}
+	for _, testCase := range request.Cases {
+		values = append(values, wireNumber(server.SanitizeInt(
+			testCase.Value, testCase.Min, testCase.Max, testCase.DefaultValue,
+		)))
+	}
+	pages := []map[string]any{}
+	for _, page := range request.Pages {
+		derived := server.DatabasePageOf(page.Offset, page.Limit, page.Length)
+		pages = append(pages, map[string]any{
+			"offset": wireNumber(derived.Offset),
+			"limit":  wireNumber(derived.Limit),
+		})
+	}
+	return map[string]any{"values": values, "pages": pages}, nil
+}
+
 func handleAPIError(decoder *json.Decoder) (any, error) {
 	var request apiErrorRequest
 	if err := decoder.Decode(&request); err != nil {

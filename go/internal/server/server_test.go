@@ -689,3 +689,94 @@ func TestEventStreamHeadersDisableCachingAndEncoding(t *testing.T) {
 		}
 	}
 }
+
+func TestParseIntJSStopsAtTheFirstNonDigit(t *testing.T) {
+	tests := []struct {
+		value any
+		want  float64
+		ok    bool
+	}{
+		{value: "0", ok: true},
+		{value: "42", want: 42, ok: true},
+		{value: "  42  ", want: 42, ok: true},
+		{value: "+7", want: 7, ok: true},
+		{value: "-7", want: -7, ok: true},
+		{value: "12abc", want: 12, ok: true},
+		{value: "3.9", want: 3, ok: true},
+		{value: "1e3", want: 1, ok: true},
+		// Radix ten stops at the x.
+		{value: "0x10", want: 0, ok: true},
+		{value: "abc"},
+		{value: ""},
+		{value: " "},
+		{value: nil},
+		{value: []any{}},
+		{value: []any{"7"}, want: 7, ok: true},
+		{value: []any{"7", "8"}, want: 7, ok: true},
+		{value: true},
+		{value: float64(5), want: 5, ok: true},
+		{value: 5.9, want: 5, ok: true},
+		// String conversion runs first, so a large float parses its mantissa.
+		{value: 1e21, want: 1, ok: true},
+	}
+
+	for _, test := range tests {
+		got, ok := ParseIntJS(test.value)
+		if ok != test.ok {
+			t.Errorf("ParseIntJS(%v) ok = %v, want %v", test.value, ok, test.ok)
+			continue
+		}
+		if ok && got != test.want {
+			t.Errorf("ParseIntJS(%v) = %v, want %v", test.value, got, test.want)
+		}
+	}
+}
+
+func TestSanitizeIntClampsIntoRange(t *testing.T) {
+	tests := []struct {
+		value    any
+		min      float64
+		max      float64
+		fallback float64
+		want     float64
+	}{
+		{value: "50", max: 10, want: 10},
+		{value: "-50", min: 5, max: 10, want: 5},
+		{value: "x", min: 5, max: 10, fallback: 7, want: 7},
+		{value: "5", max: 100, want: 5},
+		// A range with the minimum above the maximum still applies the
+		// minimum last.
+		{value: "5", min: 10, max: 0, want: 10},
+	}
+
+	for _, test := range tests {
+		got := SanitizeInt(test.value, test.min, test.max, test.fallback)
+		if got != test.want {
+			t.Errorf("SanitizeInt(%v, %v, %v, %v) = %v, want %v",
+				test.value, test.min, test.max, test.fallback, got, test.want)
+		}
+	}
+}
+
+func TestDatabasePageOfDefaultsToTheWholeDatabase(t *testing.T) {
+	page := DatabasePageOf(nil, nil, 100)
+	if page.Offset != 0 || page.Limit != 100 {
+		t.Errorf("default page = %+v, want the whole database", page)
+	}
+
+	clamped := DatabasePageOf("200", "500", 100)
+	if clamped.Offset != 100 || clamped.Limit != 100 {
+		t.Errorf("clamped page = %+v", clamped)
+	}
+
+	// An unparsable limit falls back to the whole database, not to ten.
+	fallback := DatabasePageOf("x", "x", 100)
+	if fallback.Offset != 0 || fallback.Limit != 100 {
+		t.Errorf("fallback page = %+v", fallback)
+	}
+
+	small := DatabasePageOf("0", "-1", 5)
+	if small.Limit != 5 {
+		t.Errorf("small page limit = %v, want the minimum of ten and the length", small.Limit)
+	}
+}
