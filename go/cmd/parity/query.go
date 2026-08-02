@@ -47,6 +47,46 @@ type queryUtilsRequest struct {
 	Paths    []string `json:"paths"`
 }
 
+type queryFilterRequest struct {
+	Keys    []string         `json:"keys"`
+	Entries []map[string]any `json:"entries"`
+	Tags    []string         `json:"tags"`
+}
+
+func handleQueryFilters(decoder *json.Decoder) (any, error) {
+	var request queryFilterRequest
+	if err := decoder.Decode(&request); err != nil {
+		return nil, fmt.Errorf("decode query filter request: %w", err)
+	}
+
+	exists := []bool{}
+	inList := []bool{}
+	for _, key := range request.Keys {
+		for _, entry := range request.Entries {
+			exists = append(exists, query.ExistsFilter(entry, key))
+			inList = append(inList, query.InListFilter(entry, key, request.Tags))
+		}
+	}
+
+	unknownExists := []string{}
+	unknownInList := []string{}
+	for _, key := range request.Keys {
+		if query.ExistsFilterKindOf(key) == query.ExistsUnknown {
+			unknownExists = append(unknownExists, query.UnknownExistsMessage(key))
+		}
+		if key != "tags" {
+			unknownInList = append(unknownInList, query.UnknownInListMessage(key))
+		}
+	}
+
+	return map[string]any{
+		"exists":        exists,
+		"inList":        inList,
+		"unknownExists": unknownExists,
+		"unknownInList": unknownInList,
+	}, nil
+}
+
 func handleQueryUtils(decoder *json.Decoder) (any, error) {
 	var request queryUtilsRequest
 	if err := decoder.Decode(&request); err != nil {

@@ -70,6 +70,7 @@ parity: build oracle
 		parity/process.test.mjs \
 		parity/query_context.test.mjs \
 		parity/query_executor.test.mjs \
+		parity/query_filters.test.mjs \
 		parity/query_parser.test.mjs \
 		parity/query_utils.test.mjs \
 		parity/query_cache.test.mjs \

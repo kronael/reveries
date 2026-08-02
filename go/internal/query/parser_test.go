@@ -269,3 +269,82 @@ func TestPathHelpersSplitOnTheLastSeparator(t *testing.T) {
 		}
 	}
 }
+
+func TestExistsFilterTestsByKeyKind(t *testing.T) {
+	tests := []struct {
+		label string
+		key   string
+		entry map[string]any
+		want  bool
+	}{
+		{label: "a set text", key: "make", entry: map[string]any{"make": "TestCam"}, want: true},
+		{label: "an empty text", key: "make", entry: map[string]any{"make": ""}},
+		{label: "a missing text", key: "make", entry: map[string]any{}},
+		{label: "a null text", key: "country", entry: map[string]any{"country": nil}},
+		{
+			label: "a coordinate", key: "latitude",
+			entry: map[string]any{"latitude": 48.1}, want: true,
+		},
+		// The origin counts as unset, so an entry there is not located.
+		{label: "the origin", key: "latitude", entry: map[string]any{"latitude": float64(0)}},
+		{
+			label: "a coordinate written as text", key: "latitude",
+			entry: map[string]any{"latitude": "48.1"},
+		},
+		{
+			label: "a filled list", key: "tags",
+			entry: map[string]any{"tags": []any{"holiday"}}, want: true,
+		},
+		{label: "an empty list", key: "tags", entry: map[string]any{"tags": []any{}}},
+		{label: "a missing list", key: "faces", entry: map[string]any{}},
+		// A key the query cannot test matches everything.
+		{label: "an unknown key", key: "unknown", entry: map[string]any{}, want: true},
+	}
+
+	for _, test := range tests {
+		if got := ExistsFilter(test.entry, test.key); got != test.want {
+			t.Errorf("%s: ExistsFilter = %v, want %v", test.label, got, test.want)
+		}
+	}
+
+	if ExistsFilterKindOf("unknown") != ExistsUnknown {
+		t.Error("an unknown key was classified")
+	}
+	want := "Unknown exists mapping. key=unknown is unknown"
+	if UnknownExistsMessage("unknown") != want {
+		t.Errorf("message = %q", UnknownExistsMessage("unknown"))
+	}
+}
+
+func TestInListFilterMatchesTagsWithoutCase(t *testing.T) {
+	values := []string{"Holiday", "beach"}
+
+	tests := []struct {
+		label string
+		entry map[string]any
+		want  bool
+	}{
+		{label: "a matching tag", entry: map[string]any{"tags": []any{"holiday"}}, want: true},
+		{label: "a differently cased tag", entry: map[string]any{"tags": []any{"BEACH"}}, want: true},
+		{label: "an unrelated tag", entry: map[string]any{"tags": []any{"other"}}},
+		{label: "no tags", entry: map[string]any{"tags": []any{}}},
+		{label: "a missing field", entry: map[string]any{}},
+		// A tags value that is not a list cannot be searched.
+		{label: "a text field", entry: map[string]any{"tags": "holiday"}},
+	}
+
+	for _, test := range tests {
+		if got := InListFilter(test.entry, "tags", values); got != test.want {
+			t.Errorf("%s: InListFilter = %v, want %v", test.label, got, test.want)
+		}
+	}
+
+	// Only tags can be queried this way; any other key matches everything.
+	if !InListFilter(map[string]any{}, "faces", values) {
+		t.Error("an unusable key did not match everything")
+	}
+	want := "Unknown inList compare mapping. key=faces is unknown"
+	if UnknownInListMessage("faces") != want {
+		t.Errorf("message = %q", UnknownInListMessage("faces"))
+	}
+}

@@ -344,3 +344,20 @@ needs sign off.
 - **Source:** packages/server/src/api/database/index.js:102
 - **Status:** open
 - **Fix:**
+
+## RV22 — A non list tags value crashes a tag query (2026-08-02, open)
+
+The list filter tests `v.tags?.length` and then calls `v.tags.find(...)`. A
+string has a length but no find, so an entry whose tags are a string throws a
+TypeError and the whole query fails rather than that entry not matching. The
+database writes tags as a list, so this needs malformed data to reach, but a
+hand edited database or a plugin that sets the field would do it. The Go port
+keeps a guard and treats such an entry as not matching, which is a deliberate
+divergence on input that cannot legitimately occur.
+
+- **Severity:** low
+- **Scope:** query list filter
+- **Affected:** any query for a tag against a malformed entry
+- **Source:** packages/query/src/query/in-list-filter.js:5
+- **Status:** open
+- **Fix:**
