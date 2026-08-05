@@ -24,6 +24,7 @@ right:
 
 image:
 	sudo docker build -t reveries-gallery:local .
+	sudo docker build -f Dockerfile.gallery -t reveries-go:local .
 	sudo docker build -t reveries-ml-api:local ml-api
 
 clean:

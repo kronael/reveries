@@ -10,6 +10,7 @@ dependencies = [
   "pillow==11.3.0",
   "timm==1.0.20",
   "torch==2.8.0",
+  "torchvision==0.23.0",
   "transformers==4.55.0",
   "uvicorn[standard]==0.35.0",
 ]
@@ -27,6 +28,9 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
+# torchvision must come from the same index as torch: the PyPI build links
+# against the CUDA ABI and its operators fail to register against torch+cpu.
+torchvision = { index = "pytorch-cpu" }
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

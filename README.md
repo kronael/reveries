@@ -53,11 +53,98 @@ See [the Python boundary spec](specs/1/1-python-ml-api.md),
 [the Go port spec](specs/2/1-go-gallery-port.md), and
 [the migration guide](docs/MIGRATION.md).
 
-## Data and deployment
+## Running it
 
-Persistent project data belongs below `/srv/data/reveries/`. Compose builds
-local gallery and ML images and exposes only the gallery on port 3000. Image
-build and deployment are still verification gates, not completed release work.
+Two images. The gallery is a Go binary that serves the React build and the
+HTTP API; the ML service is a Python process that owns the models. The gallery
+runs without the ML service — semantic search, object detection and faces are
+simply absent.
+
+```sh
+make image                        # builds both images
+```
+
+An instance is a directory holding its own configuration and data:
+
+```sh
+DIR=/srv/data/reveries_dev
+mkdir -p $DIR/photos $DIR/config
+```
+
+Write `$DIR/config/gallery.config.yml` with container paths, because the
+directory is mounted at `/srv/data/reveries` inside the container. Relative
+paths in a configuration resolve against the configuration file's own
+directory, not the working directory:
+
+```yaml
+sources:
+  - dir: /srv/data/reveries/photos
+    index: /srv/data/reveries/photos.idx
+storage:
+  dir: /srv/data/reveries/storage
+database:
+  file: /srv/data/reveries/database.db
+events:
+  file: /srv/data/reveries/events.db
+server:
+  host: 0.0.0.0
+  port: 3000
+```
+
+Put photos in `$DIR/photos` and build the gallery. Indexing, extraction and
+database building are still the TypeScript CLI — the Go binary serves, it does
+not yet build:
+
+```sh
+RUN="docker run --rm -u $(id -u):$(id -g) -v $DIR:/srv/data/reveries \
+  -e GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml"
+
+$RUN reveries-gallery:local index -d /srv/data/reveries/photos \
+  -i /srv/data/reveries/photos.idx
+$RUN reveries-gallery:local extract
+$RUN reveries-gallery:local database
+```
+
+Check the result rather than the exit status. Extraction reports success even
+when every ML call fails, so a gallery can look complete and carry no AI data
+at all:
+
+```sh
+find $DIR/storage -name '*-image-preview-*.jpg' | wc -l
+```
+
+Then serve it:
+
+```sh
+docker run -d --name reveries -p 49179:3000 \
+  -u $(id -u):$(id -g) -v $DIR:/srv/data/reveries \
+  reveries-go:local
+```
+
+The gallery is on http://localhost:49179.
+
+### With the ML service
+
+Semantic search needs `ml-api` reachable while extraction runs. `docker-compose.yml`
+in the instance directory runs both; point extraction at it with
+`GALLERY_API_SERVER=http://ml-api:3001` and re-run `extract`. Extraction skips
+an entry whose embedding file already exists, so entries extracted without the
+ML service do not gain embeddings until those artifacts are removed.
+
+The ML service loads SigLIP, a detector and a face recogniser, and wants
+roughly 4GB. Without that much memory it is OOM-killed and the gallery serves
+without AI features.
+
+### Checking a running gallery
+
+```sh
+cd tests/e2e && npm install
+GALLERY_URL=http://localhost:49179 npx playwright test
+```
+
+The suite runs against whatever is already serving, so it holds for the Go
+server, the TypeScript server, or a deployed instance. Give it `PARITY_URL` to
+compare two servers byte for byte.
 
 ## License and attribution
 
