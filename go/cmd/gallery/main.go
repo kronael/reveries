@@ -95,10 +95,16 @@ func parseArgs(args []string) (command, configFile string, err error) {
 // Gallery is everything one served gallery needs.
 type Gallery struct {
 	DatabaseFile string
+	EventsFile   string
 	StorageDir   string
 	WebappDir    string
 	Address      string
 	Title        string
+
+	// streams are the browsers watching for events.
+	streams *eventStreams
+	// eventMutex serializes appends so two writers cannot interleave.
+	eventMutex sync.Mutex
 
 	// mutex guards the loaded database, which a reload replaces.
 	mutex    sync.RWMutex
@@ -133,6 +139,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 	}
 
 	databaseFile := resolve(configString(config, "database", "file"))
+	eventsFile := resolve(configString(config, "events", "file"))
 	storageDir := resolve(configString(config, "storage", "dir"))
 	if databaseFile == "" {
 		return nil, fmt.Errorf(
@@ -171,10 +178,12 @@ func loadGallery(configFile string) (*Gallery, error) {
 
 	gallery := &Gallery{
 		DatabaseFile: databaseFile,
+		EventsFile:   eventsFile,
 		StorageDir:   storageDir,
 		WebappDir:    webappDir,
 		Address:      net.JoinHostPort(host, strconv.Itoa(int(port))),
 		Title:        title,
+		streams:      newEventStreams(),
 	}
 	if err := gallery.reload(); err != nil {
 		return nil, err
@@ -264,6 +273,9 @@ func serve(gallery *Gallery) error {
 	mux.HandleFunc("/health", gallery.handleHealth)
 	mux.HandleFunc("/ready", gallery.handleReady)
 	mux.HandleFunc("/api/database.json", gallery.handleDatabase)
+	mux.HandleFunc("GET /api/events.json", gallery.handleEvents)
+	mux.HandleFunc("POST /api/events", gallery.handlePushEvent)
+	mux.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
 	mux.HandleFunc("/files/", gallery.handleFiles)
 	mux.HandleFunc("/", gallery.handleWebapp)
 
