@@ -35,6 +35,12 @@ types and file contracts do not import CLI, server, or concrete plugins.
 
 ## Compiled extension contract
 
+> Superseded in part by `specs/3/2-plugins-as-microservices.md`: compiled
+> packages are no longer the *only* extension mechanism. Anything with its
+> own model, runtime, or vendored dependency ships as a separate HTTP
+> service instead; the registry rules below still govern compiled,
+> in-process, dependency-free capabilities.
+
 The portable first release does not load Go `.so` files. Each extension is a
 normal Go package linked into the binary and registered explicitly in a sorted
 list. Registration fails on duplicate names, unsupported API versions, missing
