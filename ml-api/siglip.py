@@ -3,7 +3,12 @@ from threading import Lock
 
 import torch
 from PIL import Image
-from transformers import SiglipModel, SiglipProcessor
+from transformers import (
+    PreTrainedTokenizerFast,
+    SiglipImageProcessor,
+    SiglipModel,
+    SiglipProcessor,
+)
 
 from config import Settings
 from model_utils import normalize_vector
@@ -26,9 +31,23 @@ class Siglip:
     @classmethod
     def load(cls, settings: Settings) -> "Siglip":
         path = Path(settings.model_dir, "siglip")
-        processor = SiglipProcessor.from_pretrained(
+        # The two halves of the processor are built separately so each avoids
+        # a dependency this service does not carry. SigLIP's own tokenizer
+        # class needs SentencePiece, which publishes no wheel for this Python,
+        # so the generic fast tokenizer reads the checkpoint's tokenizer.json
+        # instead — it is generated from the same vocabulary. The fast image
+        # processor needs Torchvision, so the slow one is used there.
+        tokenizer = PreTrainedTokenizerFast.from_pretrained(
             path,
             local_files_only=True,
+        )
+        image_processor = SiglipImageProcessor.from_pretrained(
+            path,
+            local_files_only=True,
+        )
+        processor = SiglipProcessor(
+            image_processor=image_processor,
+            tokenizer=tokenizer,
         )
         model = SiglipModel.from_pretrained(
             path,

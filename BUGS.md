@@ -614,3 +614,33 @@ success having indexed nothing.
 - **Source:** packages/cli/src/config/resolve-config.js
 - **Status:** open
 - **Fix:** document it, and name the config directory in the error message.
+
+## RV38 — The ML service could never start (2026-08-05, fixed)
+
+Starting `reveries-ml-api` failed during application startup, before serving a
+single request, on three separate missing dependencies discovered one after the
+other:
+
+1. `SiglipTokenizer requires the SentencePiece library`. SentencePiece
+   publishes no wheel for Python 3.13 at any version, so it cannot simply be
+   added — it would have to be compiled, and the slim image carries no
+   toolchain.
+2. `SiglipImageProcessorFast requires the Torchvision library`, hit while
+   working around the first.
+3. `DetrConvEncoder requires the timm library`, needed by object detection.
+
+Every model adapter test mocks the model and processor (RV34), so nothing in
+the suite ever loaded a real checkpoint and nothing caught this. The service
+had never run, which is consistent with the README's note that the production
+ML image had not been exercised.
+
+- **Severity:** critical
+- **Scope:** ML service
+- **Affected:** semantic search, object detection, face descriptors — every AI
+  feature
+- **Source:** ml-api/pyproject.toml, ml-api/siglip.py:29
+- **Status:** fixed
+- **Fix:** load the checkpoint's `tokenizer.json` through the generic fast
+  tokenizer rather than SigLIP's SentencePiece-backed class, keep the slow
+  image processor, and add `timm`. A real-weights startup test is still owed,
+  since a mocked suite cannot catch a missing backend.
