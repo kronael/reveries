@@ -1,4 +1,5 @@
 .cache
+.ship
 .vscode
 .nyc_output
 .tap
