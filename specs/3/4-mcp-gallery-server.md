@@ -16,6 +16,17 @@ grouping, not a user-curated album or slideshow. The only query surface today
 is `GET /api/database.json?q=` (`packages/server/src/api/database/index.js:127`)
 executing the query language in `packages/query`.
 
+Captioning is deferred (spec 3/3) — an agent reasons over existing metadata
+(tags, EXIF/date/camera/geo, object-detection classes, face count and
+expressions) and semantic image-similarity ranking, not caption text.
+This tool's hard dependency is RV35 (spec 3/3): `semanticQueryPlugin` is
+registered only in the browser, and the server's query engine has no
+`semantic` key at all — an unsupported comparison key matches *every* entry
+rather than erroring (verified against the pinned oracle fixture in
+`go/parity/query_table.test.mjs`). Until spec 3/3's registration fix ships,
+`search`'s `semantic:` term returns the whole library, unranked, indistinguishable
+from a real result.
+
 ## Approach
 
 `mcp-gallery` is a new, separate process — an MCP server that is a **client**
@@ -47,12 +58,13 @@ on-disk file format.
 
 - `search(query)` → `GET /api/database.json?q=<query>`, passing gallery's own
   query language through unchanged: `tag:`, `type:`, date/camera/geo fields,
-  `object:`, bare text (now including captions per spec 3/3), and
-  `semantic:` fused image/caption embedding order. The last of these depends
-  on spec 3/3's registration fix — the semantic query plugin must be
-  registered in the server's own `pluginManager`, not only the browser's —
-  because this tool calls the server API directly and gets no scoring at
-  all until that fix ships.
+  `object:`, bare text over tags/objects/face-expressions/filenames/description
+  (`stringifyEntry`, `packages/query/src/stringify-entry.js:4-24` — no caption
+  field, per the deferred decision), and `semantic:` image-embedding order —
+  requires spec 3/3's RV35 fix to mean anything server-side; before that fix
+  ships this tool must either reject `semantic:` terms explicitly or warn the
+  agent the result is unranked, rather than silently returning the whole
+  library as if it were a real match.
 - `get_entry(id)` → `q=id=<hash>&limit=1` — the `id=` field predicate already
   exists (`go/internal/query/cmp_table.go:56`).
 - `tag(entryIds[], tag, action: add|remove)` → `POST /api/events` with an
@@ -62,8 +74,11 @@ on-disk file format.
 - `list_collections()` / `get_collection(id)` → `GET /api/collections.json`.
 
 **Resources:** `gallery://database` (paginated entries), `gallery://entry/{id}`
-(entry including caption, tags, objects, faces, preview URLs),
-`gallery://collections`, `gallery://collection/{id}`.
+(entry including tags, EXIF/date/camera/geo, detected objects, and face
+count/expressions — the last carries placeholder age/gender fields per
+RV33, `ml-api/faces.py:99`, and must not be presented to an agent as a
+measurement — plus preview URLs), `gallery://collections`,
+`gallery://collection/{id}`.
 
 ## Auth and mutation scope
 

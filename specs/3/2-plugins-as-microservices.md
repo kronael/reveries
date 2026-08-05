@@ -25,9 +25,10 @@ dependency-free, hot-path capabilities (file-type sniffing, path safety,
 EXIF/FFprobe leaf parsing — `go/internal/common`, `go/internal/extractor`).
 Every plugin with its own model, runtime, or vendored dependency — the
 "specific/special" plugins the owner named — ships as a separate HTTP
-service under the contract below. ml-api and the new captioner (spec 3/3) are
-the first two conforming services; this formalizes a boundary that already
-exists rather than inventing one.
+service under the contract below. ml-api is the first conforming service —
+this formalizes a boundary that already exists rather than inventing one.
+Captioning (spec 3/3's deferred section) would be the second, if and when
+it is un-deferred; nothing here is captioning-specific.
 
 ## Discovery and registration
 

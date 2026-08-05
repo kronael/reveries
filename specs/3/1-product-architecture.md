@@ -51,14 +51,8 @@ broken) and no logic gaps.
   database/query/events/media routes, auth), the CLI, and source-watching
   import. The only public-facing process.
 - `ml-api` — Python/FastAPI. SigLIP embeddings, object detection, face
-  descriptors. Internal-only.
-- `captioner` — new Python/FastAPI microservice (spec 3/3), sibling to
-  `ml-api` in the ML layer but its own process, not a router inside ml-api
-  (spec 3/3 justifies this against the orthogonality constraint). VLM
-  captions via a provider-abstracted interface (Anthropic/OpenAI/Google
-  official SDKs, a documented local-VLM backend not built yet) and, once
-  RV34's gate clears, caption text embeddings via ml-api's `/text-embed`.
-  Internal-only.
+  descriptors, and (once RV35 and RV34 clear, per spec 3/3) the only server
+  a search query needs to reach. Internal-only.
 - `mcp-gallery` — new thin process (spec 3/4). Calls `gallery`'s existing HTTP
   API; not a plugin, a client, like a browser.
 - `webapp` — React/Vite build. No runtime process; static output served by
@@ -66,10 +60,16 @@ broken) and no logic gaps.
 - Node/pnpm — build-time only, producing the webapp bundle. No Node process
   ships in any runtime image.
 
-Plugins-as-microservices (spec 3/2) is why Go never needs a JS runtime: ml-api
-and captioner are HTTP services regardless of which language calls them, so
-"replace the Node backend" and "plugins are separate services" are the same
-decision seen from two sides.
+No `captioner` ships in this topology. Per the owner's decision, captioning
+is deferred — see spec 3/3's "Deferred" section — and returns only if
+semantic search alone proves insufficient. Nothing else in this topology
+changes if it does: `captioner` would still be a sibling ML-layer service,
+not a router inside `ml-api`, for the reasons spec 3/3 already states.
+
+Plugins-as-microservices (spec 3/2) is why Go never needs a JS runtime:
+ml-api (and any future plugin, per spec 3/2) is an HTTP service regardless
+of which language calls it, so "replace the Node backend" and "plugins are
+separate services" are the same decision seen from two sides.
 
 ### Interim topology (now → cutover)
 
@@ -98,8 +98,8 @@ have Go orchestration; index and CLI execution have no Go code at all yet.
 
 ### Gate B — `cmd/gallery` full pipeline
 
-Ports index, extract (calling ml-api/captioner/any plugin per spec 3/2),
-database build, CLI dispatch, and source watch. Node is removed from every
+Ports index, extract (calling ml-api/any plugin per spec 3/2), database
+build, CLI dispatch, and source watch. Node is removed from every
 runtime image only once this passes; it survives solely as a webapp build
 dependency in CI/dev images, exactly as the Dockerfile's builder stage already
 treats it.
@@ -133,7 +133,8 @@ and Gate A's staged topology has two processes appending to the same files.
 ## Delivery gate
 
 Fail-closed config validation ships in Node first (cheapest, unblocks
-captions and collections); Go's loader gets the same rule before Gate A.
+collections and, if captioning is ever un-deferred, that work too); Go's
+loader gets the same rule before Gate A.
 `make -C go test` / `right` / the parity suite stay green throughout — a
 mismatch is fixed in Go unless the divergence *is* one of the fail-closed
 fixes above, in which case the Node oracle changes first, per specs/2's
