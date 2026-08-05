@@ -1,0 +1,32 @@
+# The Go gallery server and the browser application it serves.
+#
+# Two builders, one runtime: Go compiles the server, Node builds the webapp
+# bundle, and the final image carries neither toolchain — a static binary and
+# the bundle.
+
+FROM golang:1.27rc2-bookworm AS server
+
+WORKDIR /build/go
+COPY go/go.mod go/go.sum ./
+RUN go mod download
+
+COPY go/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gallery ./cmd/gallery
+
+# The browser bundle comes from the Node image, which already builds it. It is
+# one build of the webapp, not two that can disagree.
+FROM reveries-gallery:local AS webapp
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=server /out/gallery /app/gallery
+COPY --from=webapp /app/node_modules/@home-gallery/server/dist/public /app/public
+
+ENV GALLERY_WEBAPP_DIR=/app/public \
+    GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml
+
+EXPOSE 3000
+USER nonroot
+
+ENTRYPOINT ["/app/gallery"]
+CMD ["serve"]
