@@ -16,3 +16,4 @@ gallery.config.yml
 latest-e2e
 *.tsbuildinfo
 brun.sh
+go/gallery
