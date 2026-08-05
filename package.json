@@ -99,6 +99,7 @@
     "@home-gallery/extractor": "file:packages/extractor",
     "@home-gallery/fetch": "file:packages/fetch",
     "@home-gallery/index": "file:packages/index",
+    "@home-gallery/logger": "file:packages/logger",
     "@home-gallery/plugin": "file:packages/plugin",
     "@home-gallery/query": "file:packages/query",
     "@home-gallery/server": "file:packages/server",

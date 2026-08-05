@@ -44,6 +44,9 @@ importers:
       '@home-gallery/index':
         specifier: file:packages/index
         version: link:packages/index
+      '@home-gallery/logger':
+        specifier: file:packages/logger
+        version: link:packages/logger
       '@home-gallery/plugin':
         specifier: file:packages/plugin
         version: link:packages/plugin
@@ -493,7 +496,7 @@ importers:
         specifier: file:../stream
         version: link:../stream
       exiftool-vendored:
-        specifier: ^24.2.0
+        specifier: 24.6.0
         version: 24.6.0
       fluent-ffmpeg:
         specifier: ^2.1.2
