@@ -48,7 +48,11 @@ on-disk file format.
 - `search(query)` → `GET /api/database.json?q=<query>`, passing gallery's own
   query language through unchanged: `tag:`, `type:`, date/camera/geo fields,
   `object:`, bare text (now including captions per spec 3/3), and
-  `semantic:` embedding order.
+  `semantic:` fused image/caption embedding order. The last of these depends
+  on spec 3/3's registration fix — the semantic query plugin must be
+  registered in the server's own `pluginManager`, not only the browser's —
+  because this tool calls the server API directly and gets no scoring at
+  all until that fix ships.
 - `get_entry(id)` → `q=id=<hash>&limit=1` — the `id=` field predicate already
   exists (`go/internal/query/cmp_table.go:56`).
 - `tag(entryIds[], tag, action: add|remove)` → `POST /api/events` with an

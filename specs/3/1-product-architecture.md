@@ -52,7 +52,12 @@ broken) and no logic gaps.
   import. The only public-facing process.
 - `ml-api` — Python/FastAPI. SigLIP embeddings, object detection, face
   descriptors. Internal-only.
-- `captioner` — new Python/FastAPI microservice (spec 3/3). VLM captions.
+- `captioner` — new Python/FastAPI microservice (spec 3/3), sibling to
+  `ml-api` in the ML layer but its own process, not a router inside ml-api
+  (spec 3/3 justifies this against the orthogonality constraint). VLM
+  captions via a provider-abstracted interface (Anthropic/OpenAI/Google
+  official SDKs, a documented local-VLM backend not built yet) and, once
+  RV34's gate clears, caption text embeddings via ml-api's `/text-embed`.
   Internal-only.
 - `mcp-gallery` — new thin process (spec 3/4). Calls `gallery`'s existing HTTP
   API; not a plugin, a client, like a browser.

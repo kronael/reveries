@@ -552,3 +552,31 @@ code review alone. The name asserts a coverage level the file does not provide.
 - **Status:** open
 - **Fix:** name the file for what it is, and add a gated test that loads real
   weights and asserts a sane ranking for a known image and query.
+
+## RV35 — A server-side semantic query returns the whole library (2026-08-05, open)
+
+`semanticQueryPlugin` is registered only in the browser's plugin manager
+(`packages/webapp/src/AppContext.tsx:10`). The server builds its own plugin
+manager (`packages/server/src/index.js:81`) and never loads it, and
+`packages/query` has no handling for a `semantic` key. A query made directly
+against the HTTP API — `GET /api/database.json?q=semantic:dog` — therefore
+reaches the comparison table with an unknown key.
+
+An unsupported comparison matches everything, which is verified behaviour
+rather than inference: `go/parity/query_table.test.mjs` asserts it against the
+real oracle filter. So the request does not fail and does not return nothing;
+it returns the entire library, unranked, indistinguishable from a successful
+search. Only the browser gets real semantic scoring, because only the browser
+loads the plugin.
+
+This blocks any non-browser client of the query API, which is precisely what an
+MCP agent surface would be.
+
+- **Severity:** high
+- **Scope:** query API, semantic search
+- **Affected:** every semantic query not issued by the webapp
+- **Source:** packages/webapp/src/AppContext.tsx:10, packages/server/src/index.js:81
+- **Status:** open
+- **Fix:** register one shared semantic query plugin in both the browser and
+  server plugin managers, or reject an unknown comparison key instead of
+  matching everything.
