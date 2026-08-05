@@ -477,3 +477,78 @@ pins the oracle's behaviour so the divergence is revisited if it is fixed.
 - **Source:** packages/extractor/src/extract/meta/raw-preview-exif.js:26
 - **Status:** open
 - **Fix:**
+
+## RV31 — The gallery entry point cannot start (2026-08-05, open)
+
+`gallery.js` imports `@home-gallery/logger` as its first statement, but the
+root `package.json` does not depend on it. Nineteen of the twenty workspace
+packages are listed; `logger` and `types` are not. After the project's own
+documented setup (`make prepare`, which runs `pnpm install`), the package is
+absent from the root `node_modules/@home-gallery/` and the entry point exits
+before printing usage.
+
+Reproduced: `node gallery.js --help` fails with
+`ERR_MODULE_NOT_FOUND: Cannot find package '@home-gallery/logger'`. Nothing
+downstream — index, extract, database, server — is reachable. The defect is in
+the tracked manifest, so it affects the main tree as well. The Docker image
+bundles through `scripts/bundle.js` and was not verified against this.
+
+- **Severity:** critical
+- **Scope:** repository packaging
+- **Affected:** every local run of the gallery CLI
+- **Source:** package.json (root dependencies), gallery.js:14
+- **Status:** open
+- **Fix:** add `@home-gallery/logger` to the root dependencies and regenerate
+  the lockfile. Check whether `@home-gallery/types` is needed at runtime too.
+
+## RV32 — Extraction reports success when every ML call fails (2026-08-05, open)
+
+The api server stage stops calling the ML service after five consecutive
+failures and logs one warning, and the extract command catches every error and
+logs it without setting an exit status. Running `extract` against an
+unreachable or misconfigured ML service therefore completes with exit code 0
+and a gallery that looks fully built but carries no semantic, object or face
+data. Nothing tells the user which entries were skipped or that the stage
+disabled itself.
+
+This contradicts the project's own rule that an error on a user-facing path
+must surface to the user rather than only being logged.
+
+- **Severity:** high
+- **Scope:** extraction, ML boundary
+- **Affected:** any extraction run while the ML service is down or misconfigured
+- **Source:** packages/cli/src/extractor.js:167, packages/extractor/src/extract/image/api-server.js:11
+- **Status:** open
+- **Fix:**
+
+## RV33 — Every face is labelled "unknown ~0y" (2026-08-05, open)
+
+The face adapter returns hardcoded `gender: "unknown"`, `genderProbability: 0`
+and `age: 0`, because SFace and YuNet do not estimate them — the legacy
+face-api model did. The browser renders those fields unconditionally beside
+every detected face, so each face box in the product permanently displays a
+placeholder as though it were a measurement.
+
+- **Severity:** medium
+- **Scope:** face annotation UI
+- **Affected:** every detected face
+- **Source:** ml-api/faces.py:99, packages/webapp/src/single/MediaAnnotations.tsx:50
+- **Status:** open
+- **Fix:** stop returning fields the model cannot produce, and render the label
+  only when the descriptor model supplies them.
+
+## RV34 — The ML integration tests load no models (2026-08-05, open)
+
+`ml-api/tests/integration/test_adapters.py` replaces the model and processor
+with mocks, so it exercises no SigLIP, detection or face weights. Nothing in
+the repository loads a real model in any test, which means the semantic search
+path has never been observed producing a correct ranking — the claim rests on
+code review alone. The name asserts a coverage level the file does not provide.
+
+- **Severity:** high
+- **Scope:** ML test coverage
+- **Affected:** confidence in every AI feature
+- **Source:** ml-api/tests/integration/test_adapters.py
+- **Status:** open
+- **Fix:** name the file for what it is, and add a gated test that loads real
+  weights and asserts a sane ranking for a known image and query.
