@@ -580,3 +580,37 @@ MCP agent surface would be.
 - **Fix:** register one shared semantic query plugin in both the browser and
   server plugin managers, or reject an unknown comparison key instead of
   matching everything.
+
+## RV36 — The gallery image referenced a base tag that does not exist (2026-08-05, fixed)
+
+Both stages of the Dockerfile pinned `node:22.23.2-alpine3.22`. That tag is not
+published; `docker manifest inspect` reports `manifest unknown`, and a build
+fails on the first instruction. The image had therefore never been buildable
+from this Dockerfile, which is consistent with README's note that the
+production path has not been exercised.
+
+- **Severity:** critical
+- **Scope:** container build
+- **Affected:** every attempt to build the gallery image
+- **Source:** Dockerfile:2, Dockerfile:21
+- **Status:** fixed
+- **Fix:** pin `node:22.23.2-alpine`, which publishes the same Node version.
+
+## RV37 — Config paths resolve against the config file, undocumented (2026-08-05, open)
+
+A relative path in the configuration resolves against the directory holding the
+configuration file, not the working directory. A config at `data/gallery.config.yml`
+naming `./data/photos` resolves to `data/data/photos` and the run fails with
+"Source directory does not exist". The behavior is defensible but is documented
+nowhere, and the error names the doubled path without explaining why, so the
+natural fix a user attempts is the wrong one.
+
+Compounding it, that failure exits 0 (see RV32), so a scripted run reports
+success having indexed nothing.
+
+- **Severity:** low
+- **Scope:** configuration
+- **Affected:** any relative path in a configuration file
+- **Source:** packages/cli/src/config/resolve-config.js
+- **Status:** open
+- **Fix:** document it, and name the config directory in the error message.
