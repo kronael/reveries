@@ -644,3 +644,46 @@ ML image had not been exercised.
   tokenizer rather than SigLIP's SentencePiece-backed class, keep the slow
   image processor, and add `timm`. A real-weights startup test is still owed,
   since a mocked suite cannot catch a missing backend.
+
+## RV39 — The semantic search threshold rejects every result (2026-08-05, open)
+
+`semanticQueryPlugin.ts:34` sets `MIN_SIMILARITY = 0.5` and `scoreEntry`
+returns `similarity >= MIN_SIMILARITY`, so an entry only matches when the
+cosine similarity between the query text embedding and the stored image
+embedding reaches 0.5.
+
+Measured against the real model for the first time (SigLIP
+`google/siglip-base-patch16-256`, 16 photos, eight hand-labelled queries), the
+similarity of a *correct* match lies between 0.04 and 0.14:
+
+```
+a dog                    -> golden-retriever.jpg   0.0912
+a field of sunflowers    -> sunflower-field.jpg    0.1333
+a city skyline at night  -> city-night.jpg         0.0978
+sand dunes in a desert   -> desert-dunes.jpg       0.1142
+a cat                    -> cat-window.jpg         0.1059
+a lake in the mountains  -> mountain-lake.jpg      0.0913
+a beach at sunset        -> beach-sunset.jpg       0.0601
+```
+
+Every one of these is an order of magnitude below the threshold, so the filter
+rejects them all. Semantic search in the browser returns nothing, for every
+query, always. SigLIP scores a text–image pair through a learned logit scale
+and bias rather than raw cosine, so a threshold borrowed from a different
+similarity scale cannot work here.
+
+The ranking itself is sound: top-1 accuracy was 7/8 on the same run, the miss
+scoring 0.0041. The retrieval works; only the cutoff is wrong.
+
+This was undiscoverable before now because the service could not start (RV38)
+and no test loads real weights (RV34).
+
+- **Severity:** critical
+- **Scope:** semantic search
+- **Affected:** every semantic query made from the browser
+- **Source:** packages/webapp/src/plugin/semanticQueryPlugin.ts:34
+- **Status:** open
+- **Fix:** derive the cutoff from measured scores on a labelled fixture set
+  rather than assuming a scale, and record it beside the model identity so a
+  model change re-derives it. Consider ranking without a cutoff and limiting by
+  count instead.
