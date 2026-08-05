@@ -12,6 +12,7 @@ prepare:
 build:
 	mkdir -p dist
 	$(GO) build -o dist/parity ./cmd/parity
+	$(GO) build -o dist/gallery ./cmd/gallery
 
 oracle:
 	@test "$$($(NODE) --version)" = "v22.23.2"
@@ -29,7 +30,7 @@ test:
 		./internal/database ./internal/events ./internal/extractor \
 		./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
-		./internal/storage ./internal/stream ./cmd/parity
+		./internal/storage ./internal/stream ./cmd/gallery ./cmd/parity
 
 parity: build oracle
 	TZ=UTC LANG=C.UTF-8 NODE_OPTIONS= PARITY_BIN="$(CURDIR)/dist/parity" \
@@ -98,14 +99,14 @@ right:
 		./internal/cli ./internal/common ./internal/database ./internal/events \
 		./internal/extractor ./internal/logging ./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
-		./internal/storage ./internal/stream ./cmd/parity
+		./internal/storage ./internal/stream ./cmd/gallery ./cmd/parity
 	$(STATICCHECK) \
 		./internal/cli ./internal/common ./internal/database ./internal/events \
 		./internal/extractor ./internal/logging ./internal/parity \
 		./internal/plugins ./internal/query ./internal/server \
-		./internal/storage ./internal/stream ./cmd/parity
+		./internal/storage ./internal/stream ./cmd/gallery ./cmd/parity
 	$(GOVULNCHECK) ./...
 
 clean:
-	rm -f dist/parity
+	rm -f dist/parity dist/gallery
 	rmdir dist 2>/dev/null || true
