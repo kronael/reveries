@@ -12,7 +12,8 @@ RUN uv sync --frozen --no-dev --no-install-project
 FROM base AS models
 
 COPY config.py download_models.py ./
-ENV MODEL_DIR=/models
+ENV MODEL_DIR=/models \
+    HF_HOME=/models/hf
 RUN uv run python download_models.py
 
 FROM python:3.13.5-slim-bookworm
@@ -28,6 +29,7 @@ COPY config.py faces.py main.py model_utils.py objects.py routes.py siglip.py ./
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     MODEL_DIR=/models \
+    HF_HOME=/models/hf \
     PATH="/srv/app/reveries-ml-api/.venv/bin:$PATH" \
     PORT=3001
 
