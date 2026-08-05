@@ -1,5 +1,5 @@
 # Image builder
-FROM node:22.23.2-alpine3.22 AS builder
+FROM node:22.23.2-alpine AS builder
 ARG TARGETPLATFORM
 ARG NO_SHARP
 
@@ -18,7 +18,7 @@ RUN node scripts/bundle.js --bundle-file=bundle-docker.yml && \
 
 
 # Final image
-FROM node:22.23.2-alpine3.22
+FROM node:22.23.2-alpine
 LABEL org.opencontainers.image.title="Reveries Gallery"
 
 RUN apk add --no-cache \
