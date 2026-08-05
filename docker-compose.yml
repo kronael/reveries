@@ -22,38 +22,21 @@ services:
   gallery:
     build:
       context: .
-    image: reveries-gallery:local
+      dockerfile: Dockerfile.gallery
+    image: reveries-go:local
     init: true
     depends_on:
       ml-api:
-        condition: service_healthy
+        condition: service_started
     environment:
-      GALLERY_API_SERVER: http://ml-api:3001
-      GALLERY_API_SERVER_CONCURRENT: "1"
-      GALLERY_API_SERVER_TIMEOUT: "60"
-      GALLERY_BASE_DIR: /srv/data/reveries
-      GALLERY_CONFIG_DIR: /srv/data/reveries/config
-      GALLERY_CACHE_DIR: /srv/data/reveries/cache
       GALLERY_CONFIG: /srv/data/reveries/config/gallery.config.yml
-      GALLERY_OPEN_BROWSER: "false"
-      GALLERY_WATCH_POLL_INTERVAL: "300"
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries}:/srv/data/reveries"
     ports:
-      - "3000:3000"
+      - "${REVERIES_PORT:-3000}:3000"
     user: "${UID:-1000}:${GID:-1000}"
-    command: ["run", "server"]
-    healthcheck:
-      test:
-        - CMD
-        - wget
-        - --quiet
-        - --tries=1
-        - --spider
-        - http://127.0.0.1:3000/
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
-    mem_limit: 2g
+    # No healthcheck: the runtime image is distroless and carries no shell or
+    # wget to run one with. The server answers /health and /ready for anything
+    # outside the container that wants to ask.
+    mem_limit: 512m
     restart: unless-stopped
