@@ -131,10 +131,11 @@ function transformSemanticQuery(ast: TAst): TAst {
 }
 
 function orderBySemantic(ast: TAst): TAst {
-  if (ast.orderBy || !findAst(ast.value as TAst, child => (
+  const semantic = findAst(ast.value as TAst, child => (
     (child.type == 'keyValue' || child.type == 'cmp') &&
     child.key == 'semantic'
-  )).length) {
+  ))
+  if (ast.orderBy || !semantic.length) {
     return ast
   }
   return {...ast, orderBy: semanticOrder(ast.col)}
