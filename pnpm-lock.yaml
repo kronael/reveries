@@ -642,6 +642,9 @@ importers:
       '@home-gallery/query':
         specifier: file:../query
         version: link:../query
+      body-parser:
+        specifier: ^2.2.1
+        version: 2.3.0
       compression:
         specifier: ^1.8.1
         version: 1.8.1
