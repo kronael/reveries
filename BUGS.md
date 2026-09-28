@@ -687,3 +687,28 @@ and no test loads real weights (RV34).
   rather than assuming a scale, and record it beside the model identity so a
   model change re-derives it. Consider ranking without a cutoff and limiting by
   count instead.
+
+## RV40 — INSTALL.md deploys the image the product replaced (2026-09-28, open)
+
+`make image` builds three images (`Makefile:26-28`): the Node gallery
+`reveries-gallery:local`, the Go gallery `reveries-go:local`, and
+`reveries-ml-api:local`. INSTALL.md:25-26 names two of them and omits the Go
+image entirely, then tells the reader to serve from `reveries-gallery:local`
+with `command: ["run", "server"]` (INSTALL.md:78). The root
+`docker-compose.yml:26` and README both serve from `reveries-go:local`.
+
+A reader who follows INSTALL.md end to end gets the 560MB Node server the Go
+port replaced, not the 14.7MB distroless binary the project ships, and a
+compose file that disagrees with the one in the repository root. The pipeline
+commands at INSTALL.md:106 are correct as they stand — index, extract and
+database build are still the TypeScript CLI — so only the serving half is
+wrong.
+
+- **Severity:** medium
+- **Scope:** deployment documentation
+- **Affected:** any instance installed by following INSTALL.md
+- **Source:** INSTALL.md:25-26,78 against Makefile:27 and docker-compose.yml:26
+- **Status:** open
+- **Fix:** point the "Build the image", "Run it" and "Adding the ML service"
+  sections at `reveries-go:local`, and reconcile the embedded compose file
+  with the root one rather than keeping a second copy of it.
