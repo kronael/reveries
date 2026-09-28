@@ -33,7 +33,7 @@ type TSemanticQueryState = {
 type TEmbeddingCache = Map<string, Promise<TSemanticEmbedding>>
 
 const MAX_CACHE_ENTRIES = 32
-const MIN_SIMILARITY = 0.5
+const MIN_SIMILARITY = 0.05
 
 /**
  * Semantic text to image search over the SigLIP embeddings of the database.
