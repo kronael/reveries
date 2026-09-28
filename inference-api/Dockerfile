@@ -4,7 +4,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.8 /uv /uvx /bin/
-WORKDIR /srv/app/reveries-ml-api
+WORKDIR /srv/app/reveries-inference-api
 
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
@@ -21,16 +21,16 @@ FROM python:3.13.5-slim-bookworm
 RUN groupadd --system reveries \
   && useradd --system --gid reveries --home /nonexistent reveries
 
-WORKDIR /srv/app/reveries-ml-api
-COPY --from=base /srv/app/reveries-ml-api/.venv .venv
+WORKDIR /srv/app/reveries-inference-api
+COPY --from=base /srv/app/reveries-inference-api/.venv .venv
 COPY --from=models /models /models
-COPY config.py faces.py main.py model_utils.py objects.py routes.py siglip.py ./
+COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py ./
 
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \
     MODEL_DIR=/models \
     HF_HOME=/models/hf \
-    PATH="/srv/app/reveries-ml-api/.venv/bin:$PATH" \
+    PATH="/srv/app/reveries-inference-api/.venv/bin:$PATH" \
     PORT=3001
 
 USER reveries

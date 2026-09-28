@@ -1,37 +1,44 @@
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from config import Settings, get_settings
+from contract import build_contract_router
 from routes import ApiError, Models, router
+from services import EMBEDDINGS_SERVICE, VISION_SERVICE, Adapter, Service
 
 log = logging.getLogger(__name__)
 
 type ModelLoader = Callable[[Settings], Models]
 
+ALL_ADAPTERS = (Adapter.SIGLIP, Adapter.OBJECTS, Adapter.FACES)
 
-def load_models(settings: Settings) -> Models:
+
+def load_models(settings: Settings, adapters: tuple[Adapter, ...]) -> Models:
     from faces import Faces
     from objects import Objects
     from siglip import Siglip
 
     return Models(
-        siglip=Siglip.load(settings),
-        objects=Objects.load(settings),
-        faces=Faces.load(settings),
+        siglip=Siglip.load(settings) if Adapter.SIGLIP in adapters else None,
+        objects=Objects.load(settings) if Adapter.OBJECTS in adapters else None,
+        faces=Faces.load(settings) if Adapter.FACES in adapters else None,
     )
 
 
 def create_app(
     settings: Settings | None = None,
     model_loader: ModelLoader | None = None,
+    service: Service | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
-    model_loader = model_loader or load_models
+    adapters = service.adapters if service else ALL_ADAPTERS
+    model_loader = model_loader or partial(load_models, adapters=adapters)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -42,8 +49,13 @@ def create_app(
         yield
         del app.state.models
 
-    app = FastAPI(title="Reveries ML API", lifespan=lifespan)
+    title = f"Reveries {service.name}" if service else "Reveries inference API"
+    app = FastAPI(title=title, lifespan=lifespan)
     app.include_router(router)
+    if service:
+        app.include_router(
+            build_contract_router(service.name, service.version, service.capabilities)
+        )
 
     @app.exception_handler(ApiError)
     async def handle_api_error(
@@ -90,3 +102,5 @@ def create_app(
 
 
 app = create_app()
+embeddings_app = create_app(service=EMBEDDINGS_SERVICE)
+vision_app = create_app(service=VISION_SERVICE)

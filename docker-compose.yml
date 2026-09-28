@@ -1,9 +1,10 @@
 services:
-  ml-api:
+  inference-embeddings:
     build:
-      context: ./ml-api
-    image: reveries-ml-api:local
+      context: ./inference-api
+    image: reveries-inference-api:local
     init: true
+    command: ["main:embeddings_app", "--host", "0.0.0.0", "--port", "3001"]
     environment:
       PORT: "3001"
     healthcheck:
@@ -16,7 +17,28 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
-    mem_limit: 4g
+    mem_limit: 3g
+    restart: unless-stopped
+
+  inference-vision:
+    build:
+      context: ./inference-api
+    image: reveries-inference-api:local
+    init: true
+    command: ["main:vision_app", "--host", "0.0.0.0", "--port", "3001"]
+    environment:
+      PORT: "3001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/ready', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    mem_limit: 3g
     restart: unless-stopped
 
   gallery:
@@ -26,7 +48,9 @@ services:
     image: reveries-go:local
     init: true
     depends_on:
-      ml-api:
+      inference-embeddings:
+        condition: service_started
+      inference-vision:
         condition: service_started
     environment:
       GALLERY_CONFIG: /srv/data/reveries/config/gallery.config.yml

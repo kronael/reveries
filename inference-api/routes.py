@@ -41,9 +41,9 @@ class FaceAdapter(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Models:
-    siglip: SiglipAdapter
-    objects: ObjectAdapter
-    faces: FaceAdapter
+    siglip: SiglipAdapter | None = None
+    objects: ObjectAdapter | None = None
+    faces: FaceAdapter | None = None
 
 
 class TextRequest(BaseModel):
@@ -65,6 +65,16 @@ class TextRequest(BaseModel):
 def get_models(request: Request) -> Models:
     models: Models = request.app.state.models
     return models
+
+
+def require_adapter[T](adapter: T | None, capability: str) -> T:
+    if adapter is None:
+        raise ApiError(
+            503,
+            "capability_not_served",
+            f"This service does not serve {capability}",
+        )
+    return adapter
 
 
 def get_created() -> str:
@@ -127,7 +137,7 @@ async def ready(request: Request) -> dict[str, str]:
 @router.post("/embeddings")
 async def embeddings(request: Request) -> dict[str, object]:
     body, image = await read_image(request)
-    model = get_models(request).siglip
+    model = require_adapter(get_models(request).siglip, "embeddings")
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,
@@ -142,7 +152,7 @@ async def text_embed(
     payload: TextRequest,
     request: Request,
 ) -> dict[str, object]:
-    model = get_models(request).siglip
+    model = require_adapter(get_models(request).siglip, "text-embed")
     return {
         "model": model.model_name,
         "version": model.version,
@@ -155,7 +165,7 @@ async def text_embed(
 @router.post("/objects")
 async def objects(request: Request) -> dict[str, object]:
     body, image = await read_image(request)
-    model = get_models(request).objects
+    model = require_adapter(get_models(request).objects, "objects")
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,
@@ -172,7 +182,7 @@ async def objects(request: Request) -> dict[str, object]:
 @router.post("/faces")
 async def faces(request: Request) -> dict[str, object]:
     body, image = await read_image(request)
-    model = get_models(request).faces
+    model = require_adapter(get_models(request).faces, "faces")
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,

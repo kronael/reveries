@@ -1,0 +1,95 @@
+"""The two inference services and what each declares to the gallery.
+
+Embeddings and vision are separate deployables because they load different
+weights. A gallery that only wants semantic search never pays for the object
+and face models, each service answers `/ready` for its own weights, and losing
+one leaves the other serving.
+
+Every capability writes the storage suffix the gallery already uses for that
+data, so a conforming service replaces the hard-coded extractor path without
+moving any file.
+"""
+
+from dataclasses import dataclass
+from enum import Enum
+
+from contract import (
+    EMBEDDINGS_SCHEMA,
+    FACES_SCHEMA,
+    IMAGE_MEDIA_TYPES,
+    OBJECTS_SCHEMA,
+    Capability,
+    FieldPath,
+    Hook,
+)
+from routes import embeddings, faces, objects
+
+
+class Adapter(str, Enum):
+    SIGLIP = "siglip"
+    OBJECTS = "objects"
+    FACES = "faces"
+
+
+@dataclass(frozen=True, slots=True)
+class Service:
+    name: str
+    version: str
+    adapters: tuple[Adapter, ...]
+    capabilities: tuple[Capability, ...]
+
+
+EXTRACT_AND_MAP = (Hook.EXTRACTOR, Hook.DATABASE)
+
+SEMANTIC_EMBEDDINGS = Capability(
+    name="semanticEmbeddings",
+    hooks=EXTRACT_AND_MAP,
+    entry_suffix="semantic-embeddings.json",
+    media_types=IMAGE_MEDIA_TYPES,
+    fields=(
+        FieldPath("model", "plugin.inferenceEmbeddings.model"),
+        FieldPath("version", "plugin.inferenceEmbeddings.version"),
+    ),
+    schema=EMBEDDINGS_SCHEMA,
+    extract=embeddings,
+)
+
+OBJECT_DETECTION = Capability(
+    name="objects",
+    hooks=EXTRACT_AND_MAP,
+    entry_suffix="objects.json",
+    media_types=IMAGE_MEDIA_TYPES,
+    fields=(
+        FieldPath("model", "plugin.inferenceVision.objects.model"),
+        FieldPath("data", "plugin.inferenceVision.objects.data"),
+    ),
+    schema=OBJECTS_SCHEMA,
+    extract=objects,
+)
+
+FACE_DETECTION = Capability(
+    name="faces",
+    hooks=EXTRACT_AND_MAP,
+    entry_suffix="faces.json",
+    media_types=IMAGE_MEDIA_TYPES,
+    fields=(
+        FieldPath("descriptorModel", "plugin.inferenceVision.faces.descriptorModel"),
+        FieldPath("data", "plugin.inferenceVision.faces.data"),
+    ),
+    schema=FACES_SCHEMA,
+    extract=faces,
+)
+
+EMBEDDINGS_SERVICE = Service(
+    name="inferenceEmbeddings",
+    version="1.0.0",
+    adapters=(Adapter.SIGLIP,),
+    capabilities=(SEMANTIC_EMBEDDINGS,),
+)
+
+VISION_SERVICE = Service(
+    name="inferenceVision",
+    version="1.0.0",
+    adapters=(Adapter.OBJECTS, Adapter.FACES),
+    capabilities=(OBJECT_DETECTION, FACE_DETECTION),
+)
