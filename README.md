@@ -5,18 +5,53 @@ Reveries is a self-hosted photo and video gallery derived from
 file-based indexing, extraction, database, server, and React browser workflow,
 and adds local SigLIP text-to-image search.
 
-The repository is currently in a migration checkpoint:
+## Why not Immich
 
-- `packages/*` is the pinned TypeScript behavior oracle.
-- `ml-api/` is the standalone Python 3.13 FastAPI inference service.
-- the gallery backend and CLI are being ported to Go against differential
-  fixtures; React remains the frontend.
-- extensions will be ordinary Go packages linked into one deterministic
-  registry. Runtime Go `.so` loading is not part of the portable contract.
+[Immich](https://github.com/immich-app/immich) does more, for more people, with
+more hands on it: semantic search, face clustering, OCR and mobile auto-upload,
+in production today. Reveries forked HomeGallery anyway, for three reasons the
+prior-art sweep weighed — see
+[the prior-art spec](specs/0/1-gallery-prior-art.md).
 
-Do not treat this checkpoint as a release. The lightweight Python and semantic
-query tests pass, but the production ML image and full extraction path have not
-been exercised on this host because available memory is insufficient.
+- It is small enough to hold in one head: roughly 48k lines against Immich's
+  245k across four languages.
+- It needs nothing to run. Flat files and a newline-delimited JSON database —
+  no Postgres, no Redis, no vector-index server to operate.
+- MIT, with a first-class plugin system. Extractor, database mapper and query
+  extension points were already there, and the SigLIP search is built on them.
+
+The name states the intent: a *reverie* is a state of dreamy musing. Memories
+should surface by meaning rather than by the folder someone filed them in, so
+search is the interface rather than a tree. That is intent, not a description
+of the current browser, which is still HomeGallery's.
+
+[USELESS.md](USELESS.md) is the case against all of this, kept in the
+repository on purpose. It argues the three reasons above do not justify the
+engineering that has gone in, and it is worth reading before believing this
+section.
+
+## What runs today
+
+- `go/cmd/gallery` is the server. It serves the React build, the database,
+  storage files, events, health and readiness from a 14.7MB distroless image.
+  Against the TypeScript server on the same data, `GET /api/database.json` is
+  byte-identical across six paging variants, and previews are byte-identical.
+- `packages/*` is the pinned TypeScript oracle, and still the only CLI —
+  index, extract and database build have no Go equivalent yet.
+- `ml-api/` is the standalone Python 3.13 FastAPI inference service, owning
+  SigLIP embeddings, object detection and face descriptors. The gallery
+  reaches it over HTTP.
+- `packages/webapp` is React 19 and Vite, built when the image is built. No
+  Node process ships in the gallery image.
+
+Semantic search retrieves correctly and is unreachable in the product. Against
+real weights on a sixteen-photo library, top-1 accuracy is 7 of 8. In the
+browser every query returns nothing, because the plugin's minimum similarity is
+0.5 while SigLIP's scores for correct matches fall between 0.04 and 0.14
+(BUGS.md RV39). Outside the browser the same query returns the whole library,
+because the plugin is registered only in the browser (RV35). Both are open.
+
+This is not a release.
 
 ## Development
 
@@ -48,10 +83,6 @@ The ML API retains the extractor-facing routes:
 - `POST /text-embed`
 - `POST /objects`
 - `POST /faces`
-
-See [the Python boundary spec](specs/1/1-python-ml-api.md),
-[the Go port spec](specs/2/1-go-gallery-port.md), and
-[the migration guide](docs/MIGRATION.md).
 
 ## Running it
 
@@ -145,6 +176,17 @@ GALLERY_URL=http://localhost:49179 npx playwright test
 The suite runs against whatever is already serving, so it holds for the Go
 server, the TypeScript server, or a deployed instance. Give it `PARITY_URL` to
 compare two servers byte for byte.
+
+## Where things are written down
+
+- [specs/index.md](specs/index.md) — every design document with its status:
+  the prior-art sweep as 0/1, the Python ML boundary as 1/1, the Go port as
+  2/1, and the product direction as 3/1 through 3/4.
+- [USELESS.md](USELESS.md) — the dated, cited case against the project.
+- [BUGS.md](BUGS.md) — the open defect queue, RV1 onward.
+- [INSTALL.md](INSTALL.md) — deploying an instance under systemd.
+- [docs/MIGRATION.md](docs/MIGRATION.md) — moving an existing library from
+  MobileNet similarity to SigLIP embeddings.
 
 ## License and attribution
 
