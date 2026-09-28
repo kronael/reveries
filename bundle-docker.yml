@@ -2,7 +2,6 @@ packages:
   - './packages/cli'
 includes:
   - ./package.json
-  - ./CHANGELOG.md
   - ./README.md
   - ./LICENSE
   - ./gallery.js

@@ -150,3 +150,8 @@ compare two servers byte for byte.
 
 MIT. Reveries retains attribution to HomeGallery and its author Sebastian
 Felis; see [LICENSE](LICENSE).
+
+The fork point is upstream commit `bb6c774` (2026-01-26): HomeGallery 1.20.0
+plus its then-unreleased Vite webapp work. This is a shallow clone, so
+upstream's history and changelog are not carried here — they are at
+[xemle/home-gallery](https://github.com/xemle/home-gallery).
