@@ -688,7 +688,7 @@ and no test loads real weights (RV34).
   model change re-derives it. Consider ranking without a cutoff and limiting by
   count instead.
 
-## RV40 — INSTALL.md deploys the image the product replaced (2026-09-28, open)
+## RV47 — INSTALL.md deploys the image the product replaced (2026-09-28, open)
 
 `make image` builds three images (`Makefile:26-28`): the Node gallery
 `reveries-gallery:local`, the Go gallery `reveries-go:local`, and
