@@ -6,7 +6,7 @@ import open from 'open'
 import { ProcessManager } from '@home-gallery/common'
 
 import Logger from '@home-gallery/logger'
-import { createPluginManager, QueryExecutor } from '@home-gallery/plugin'
+import { createPluginManager, QueryExecutor, SemanticQueryPlugin } from '@home-gallery/plugin'
 
 const log = Logger('server')
 
@@ -78,7 +78,7 @@ export async function startServer(options) {
     processManager: new ProcessManager(),
   }
   /** @type {import('@home-gallery/types').TGalleryPluginManager} */
-  const pluginManager = await createPluginManager(options.config, context)
+  const pluginManager = await createPluginManager(options.config, context, [SemanticQueryPlugin])
   context.pluginManager = pluginManager
   context.executeQuery = createQueryExecutor(pluginManager)
 

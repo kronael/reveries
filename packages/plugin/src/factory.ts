@@ -8,9 +8,12 @@ import { createDatabaseMapperStream as createDatabaseMapperFactory } from "./dat
 
 const log = Logger('pluginManager.factory')
 
-export async function createPluginManager(config: any, context: TGalleryContext = {type: 'serverContext', plugin: {}}) {
+export async function createPluginManager(config: any, context: TGalleryContext = {type: 'serverContext', plugin: {}}, builtInPlugins: TPlugin[] = []) {
   const t0 = Date.now()
   const manager = new PluginManager(config, context)
+  for (const plugin of builtInPlugins) {
+    await manager.addPlugin(plugin)
+  }
   await manager.loadPlugins()
   const plugins = manager.getPlugins()
   log.info(t0, `Initialized plugin manager with ${plugins.length} plugins`)

@@ -1,12 +1,12 @@
 import type {
   TAst,
+  TGalleryConfig,
   TPlugin,
   TPluginManager,
   TQueryAst,
   TQueryContext,
   TQueryPlugin,
 } from "@home-gallery/types";
-import {toAbsoluteUrl} from "../utils/toAbsoluteUrl";
 
 type TSemanticEmbedding = {
   model: string
@@ -30,88 +30,114 @@ type TSemanticQueryState = {
   scores: TSemanticScore[]
 }
 
+type TEmbeddingCache = Map<string, Promise<TSemanticEmbedding>>
+
 const MAX_CACHE_ENTRIES = 32
 const MIN_SIMILARITY = 0.5
-const embeddingCache = new Map<string, Promise<TSemanticEmbedding>>()
 
-const SemanticQueryPlugin: TPlugin = {
+/**
+ * Semantic text to image search over the SigLIP embeddings of the database.
+ *
+ * Register it in the browser plugin manager and in the server plugin manager.
+ * The browser reads its text embeddings from the gallery's own `text-embed`
+ * route and rewrites free text into a semantic comparison; the server calls
+ * the configured `extractor.apiServer` and only answers an explicit
+ * `semantic:` term, since free text on the query API is the bag of words
+ * match of `@home-gallery/query`.
+ */
+export const SemanticQueryPlugin: TPlugin = {
   name: 'semantic',
   version: '1.0',
   async initialize(manager: TPluginManager) {
-    manager.register('query', semanticQuery)
+    manager.register('query', createSemanticQuery(manager))
   }
 }
 
-export default SemanticQueryPlugin
+function createSemanticQuery(manager: TPluginManager): TQueryPlugin {
+  const isBrowser = manager.getContext().type == 'browserContext'
+  const url = textEmbedUrl(isBrowser, manager.getConfig())
+  const embeddingCache: TEmbeddingCache = new Map()
 
-const semanticQuery: TQueryPlugin = {
-  name: 'semantic',
-  order: 10,
-  transformRules: [
-    {
-      types: ['query'],
-      transform: transformSemanticQuery,
-    },
-    {
-      types: ['keyValue'],
-      keys: ['semantic'],
-      transform(ast) {
-        const valueAst = ast.value as TAst
-        return {
-          ...ast,
-          type: 'cmp',
-          op: ':',
-          value: {
-            type: 'text',
-            value: `${valueAst?.value || ''}`,
-            col: valueAst?.col ?? ast.col,
+  return {
+    name: 'semantic',
+    order: 10,
+    transformRules: [
+      {
+        types: ['query'],
+        transform: isBrowser ? transformSemanticQuery : orderBySemantic,
+      },
+      {
+        types: ['keyValue'],
+        keys: ['semantic'],
+        transform(ast) {
+          const valueAst = ast.value as TAst
+          return {
+            ...ast,
+            type: 'cmp',
+            op: ':',
+            value: {
+              type: 'text',
+              value: `${valueAst?.value || ''}`,
+              col: valueAst?.col ?? ast.col,
+            }
           }
         }
+      },
+    ],
+    async prepareQuery(ast, context) {
+      const comparisons = findAst(ast, child => (
+        child.type == 'cmp' &&
+        child.key == 'semantic' &&
+        child.op == ':'
+      ))
+      const preparedComparisons = new WeakMap<TQueryAst, TSemanticScore | null>()
+      const scores: TSemanticScore[] = []
+      for (const comparison of comparisons) {
+        const value = comparison.value as TAst
+        const text = `${value?.value || ''}`.trim()
+        if (!text) {
+          preparedComparisons.set(comparison, null)
+          continue
+        }
+        const embedding = await getTextEmbedding(embeddingCache, url, text)
+        const score: TSemanticScore = {
+          embedding,
+          scores: new WeakMap<object, number>(),
+        }
+        preparedComparisons.set(comparison, score)
+        scores.push(score)
       }
+      context.plugin.semantic = {
+        comparisons: preparedComparisons,
+        scores,
+      } satisfies TSemanticQueryState
     },
-  ],
-  async prepareQuery(ast, context) {
-    const comparisons = findAst(ast, child => (
-      child.type == 'cmp' &&
-      child.key == 'semantic' &&
-      child.op == ':'
-    ))
-    const preparedComparisons = new WeakMap<TQueryAst, TSemanticScore | null>()
-    const scores: TSemanticScore[] = []
-    for (const comparison of comparisons) {
-      const value = comparison.value as TAst
-      const text = `${value?.value || ''}`.trim()
-      if (!text) {
-        preparedComparisons.set(comparison, null)
-        continue
-      }
-      const embedding = await getTextEmbedding(text)
-      const score: TSemanticScore = {
-        embedding,
-        scores: new WeakMap<object, number>(),
-      }
-      preparedComparisons.set(comparison, score)
-      scores.push(score)
+    queryHandler(ast, context) {
+      return handleSemanticCmp(ast, context) || handleSemanticOrder(ast, context)
     }
-    context.plugin.semantic = {
-      comparisons: preparedComparisons,
-      scores,
-    } satisfies TSemanticQueryState
-  },
-  queryHandler(ast, context) {
-    return handleSemanticCmp(ast, context) || handleSemanticOrder(ast, context)
   }
+}
+
+function textEmbedUrl(isBrowser: boolean, config: TGalleryConfig): string {
+  if (isBrowser) {
+    return new URL('text-embed', globalThis.document.baseURI).href
+  }
+  const apiServerUrl = config.extractor?.apiServer?.url
+  return apiServerUrl ? `${apiServerUrl.replace(/\/$/, '')}/text-embed` : ''
 }
 
 function transformSemanticQuery(ast: TAst): TAst {
-  const value = transformFreeText(ast.value as TAst)
-  if (!ast.orderBy && findAst(value, child => (
+  return orderBySemantic({...ast, value: transformFreeText(ast.value as TAst)})
+}
+
+function orderBySemantic(ast: TAst): TAst {
+  if (ast.orderBy || !findAst(ast.value as TAst, child => (
     (child.type == 'keyValue' || child.type == 'cmp') &&
     child.key == 'semantic'
   )).length) {
-    return {...ast, value, orderBy: semanticOrder(ast.col)}
+    return ast
   }
-  return {...ast, value}
+  return {...ast, orderBy: semanticOrder(ast.col)}
 }
 
 function transformFreeText(ast: TAst | undefined): TAst | undefined {
@@ -212,16 +238,23 @@ function findAst(
   return result
 }
 
-async function getTextEmbedding(text: string): Promise<TSemanticEmbedding> {
+async function getTextEmbedding(
+  cache: TEmbeddingCache,
+  url: string,
+  text: string,
+): Promise<TSemanticEmbedding> {
+  if (!url) {
+    throw new Error('Semantic search failed: ML API is not configured')
+  }
   const key = text.toLocaleLowerCase()
-  const cached = embeddingCache.get(key)
+  const cached = cache.get(key)
   if (cached) {
-    embeddingCache.delete(key)
-    embeddingCache.set(key, cached)
+    cache.delete(key)
+    cache.set(key, cached)
     return cached
   }
 
-  const request = fetch(toAbsoluteUrl('text-embed'), {
+  const request = fetch(url, {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({text}),
@@ -244,17 +277,17 @@ async function getTextEmbedding(text: string): Promise<TSemanticEmbedding> {
       data: body.data,
     }
   }).catch(error => {
-    embeddingCache.delete(key)
+    cache.delete(key)
     throw error
   })
 
-  embeddingCache.set(key, request)
-  while (embeddingCache.size > MAX_CACHE_ENTRIES) {
-    const oldest = embeddingCache.keys().next().value
+  cache.set(key, request)
+  while (cache.size > MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value
     if (oldest === undefined) {
       break
     }
-    embeddingCache.delete(oldest)
+    cache.delete(oldest)
   }
   return request
 }

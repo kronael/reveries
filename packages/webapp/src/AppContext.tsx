@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react"
+import { SemanticQueryPlugin } from "@home-gallery/plugin"
 import { BrowserPluginManager } from "./plugin/browserPluginManager"
 import AppLoading from "./init/AppLoading"
 import { useAppConfig } from "./config/useAppConfig"
@@ -7,7 +8,6 @@ import Logger from '@home-gallery/logger'
 import DefaultQueryPlugin from "./plugin/defaultQueryPlugin"
 import SimilarQueryPlugin from "./plugin/similarQueryPlugin"
 import FaceQueryPlugin from "./plugin/faceQueryPlugin"
-import SemanticQueryPlugin from "./plugin/semanticQueryPlugin"
 
 type TAppContext = {
   pluginManager: BrowserPluginManager

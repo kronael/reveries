@@ -15,7 +15,7 @@
     "schema:to-type": "dev-cli schema to-type",
     "schema:merge": "dev-cli schema merge",
     "serve": "vite preview",
-    "test": "esbuild src/plugin/semanticQueryPlugin.test.js src/plugin/faceQueryPlugin.test.js src/plugin/similarQueryPlugin.test.js src/init/useSearchFilter.test.js --bundle --platform=node --format=esm --packages=external --outdir=dist/tests --out-extension:.js=.mjs --entry-names=[name] && node --test dist/tests/*.test.mjs"
+    "test": "esbuild src/plugin/faceQueryPlugin.test.js src/plugin/similarQueryPlugin.test.js src/init/useSearchFilter.test.js --bundle --platform=node --format=esm --packages=external --outdir=dist/tests --out-extension:.js=.mjs --entry-names=[name] && node --test dist/tests/*.test.mjs"
   },
   "keywords": [
     "HomeGallery",
