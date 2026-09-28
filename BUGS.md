@@ -554,7 +554,7 @@ code review alone. The name asserts a coverage level the file does not provide.
 - **Fix:** name the file for what it is, and add a gated test that loads real
   weights and asserts a sane ranking for a known image and query.
 
-## RV35 — A server-side semantic query returns the whole library (2026-08-05, open)
+## RV35 — ✅ FIXED 2026-09-28 A server-side semantic query returns the whole library (2026-08-05, open)
 
 `semanticQueryPlugin` is registered only in the browser's plugin manager
 (`packages/webapp/src/AppContext.tsx:10`). The server builds its own plugin
@@ -577,10 +577,17 @@ MCP agent surface would be.
 - **Scope:** query API, semantic search
 - **Affected:** every semantic query not issued by the webapp
 - **Source:** packages/webapp/src/AppContext.tsx:10, packages/server/src/index.js:81
-- **Status:** open
-- **Fix:** register one shared semantic query plugin in both the browser and
-  server plugin managers, or reject an unknown comparison key instead of
-  matching everything.
+- **Status:** resolved-not-yet-removed
+- **Fix:** 274929d. The plugin moved to
+  `packages/plugin/src/query/semanticQueryPlugin.ts` and both bootstraps
+  register that one module: `AppContext` as before, and `startServer` through
+  `createPluginManager`'s new built-in plugin list. The server reads text
+  embeddings from `extractor.apiServer` rather than proxying through its own
+  route, and fails the request when that is unconfigured. Against the sixteen
+  photo fixture gallery, `GET /api/database.json?q=semantic:dog` returns one
+  entry and `q=bogus:dog` still returns all sixteen. The narrower registration
+  fix only; the unknown key question is RV40 and the free text question is
+  RV41.
 
 ## RV36 — The gallery image referenced a base tag that does not exist (2026-08-05, fixed)
 
@@ -646,7 +653,7 @@ ML image had not been exercised.
   image processor, and add `timm`. A real-weights startup test is still owed,
   since a mocked suite cannot catch a missing backend.
 
-## RV39 — The semantic search threshold rejects every result (2026-08-05, open)
+## RV39 — ✅ FIXED 2026-09-28 The semantic search threshold rejects every result (2026-08-05, open)
 
 `semanticQueryPlugin.ts:34` sets `MIN_SIMILARITY = 0.5` and `scoreEntry`
 returns `similarity >= MIN_SIMILARITY`, so an entry only matches when the
@@ -683,8 +690,149 @@ and no test loads real weights (RV34).
 - **Scope:** semantic search
 - **Affected:** every semantic query made from the browser
 - **Source:** packages/webapp/src/plugin/semanticQueryPlugin.ts:34
+- **Status:** resolved-not-yet-removed
+- **Fix:** 660ae2c. `MIN_SIMILARITY` is 0.05, derived rather than assumed.
+  Eight hand-labelled queries against the sixteen fixture photos, real
+  `siglip-base-patch16-256` weights through the running ml-api, give 128
+  (query, photo) pairs: 8 relevant, 120 irrelevant. Top-1 accuracy 8 of 8.
+  Relevant similarities span 0.0363 to 0.1316 and irrelevant reach 0.0956, so
+  the distributions overlap and no cutoff separates them cleanly. Every cutoff
+  in (0.0467, 0.0659] yields the same maximal F1 of 0.8235 (precision 0.778,
+  recall 0.875, tp 7, fp 2, fn 1); 0.05 sits inside that interval. The old 0.5
+  scores tp 0, fp 0, fn 8 — it rejected all eight correct matches. Spec 3/3's
+  evidence gate rederives this on its own ~30 photo fixture set; sixteen photos
+  and eight queries are what exists today, not the final answer, and the
+  cutoff is not yet recorded beside the model identity.
+
+## RV40 — An unknown comparison key matches every entry (2026-09-28, proposed)
+
+`cmpFilter` sets `ast.filter = () => true` when no entry in its `cmpFilters`
+table matches the key, and reports the miss only through `queryErrorHandler` —
+which defaults to `ignoreUnknownExpressions` and, server-side, is a plain
+`log.info` that never fails the request. Observed against the fixture gallery
+after RV35 was fixed: `GET /api/database.json?q=bogus:dog` answers 200 with all
+sixteen entries while `q=semantic:dog` answers with one, and the server logs
+`Query error occured: undefined`.
+
+A key written with an explicit comparison operator is a scope the caller chose.
+Silently ignoring it turns a typo, a disabled feature or a plugin that failed to
+load into a result that looks correct — the same failure shape RV35 had, for
+every key other than `semantic`. The fail-closed instinct of spec 3/1's
+persistence contract argues for a hard query error.
+
+This is not decided here. The blast radius is every mistyped key, and the
+behaviour is a pinned parity fixture: `go/parity/query_table.test.mjs`'s "an
+unusable comparison matches everything" asserts `[true, true, true]` against the
+real oracle filter, so the oracle and the fixture would have to change together.
+It needs its own sign-off.
+
+- **Severity:** high
+- **Scope:** query API
+- **Affected:** every query naming a key no plugin handles
+- **Source:** packages/query/src/query/cmp-filter.js:115, packages/server/src/api/database/queryContext.js:16
+- **Status:** proposed
+- **Fix:**
+
+## RV41 — Free text means different things in the browser and the API (2026-09-28, proposed)
+
+`SemanticQueryPlugin`'s query-level transform rewrites bare words into
+`semantic:<text>` and orders the result by similarity. Registering it
+server-side unchanged would have turned `GET /api/database.json?q=dog` from the
+`stringifyEntry` bag of words match it is today into a semantic search, and tied
+every text query to ml-api being reachable. That is a contract change to a
+working route with a blast radius past `semantic:`, so RV35's fix applies the
+rewrite only in a `browserContext`; the server answers an explicit `semantic:`
+term and leaves free text alone.
+
+The product question stays open. The webapp's search box is semantic-first, and
+an MCP agent (spec 3/4) searching "dog" would plausibly want the same ranking.
+Agreeing the two means moving the rewrite into both registrations and deciding
+at the same time what a text query does when ml-api is down.
+
+- **Severity:** medium
+- **Scope:** query API, semantic search
+- **Affected:** free text queries made outside the browser
+- **Source:** packages/plugin/src/query/semanticQueryPlugin.ts
+- **Status:** proposed
+- **Fix:**
+
+## RV42 — The server package does not declare its body parser (2026-09-28, fixed)
+
+`packages/server/src/app.js` imports `body-parser` by name while
+`packages/server/package.json` listed only `express`. pnpm links a package's
+declared dependencies and nothing else, so `body-parser` sat in the store as a
+transitive dependency of express and never appeared in
+`packages/server/node_modules`. `node gallery.js server` exited before listening
+with `ERR_MODULE_NOT_FOUND: Cannot find package 'body-parser' imported from
+packages/server/dist/app.js`.
+
+This is RV31 one layer down. RV31's gate, `node gallery.js --help`, never
+reaches `app.js`, so the entry point was runnable and the server still was not.
+The Docker image hides it because `scripts/bundle.js` resolves imports at build
+time.
+
+- **Severity:** critical
+- **Scope:** repository packaging
+- **Affected:** every local run of `gallery server`
+- **Source:** packages/server/src/app.js:5, packages/server/package.json
+- **Status:** fixed
+- **Fix:** 3291595, declaring `body-parser` at the range express resolves.
+
+## RV43 — The bundle test imports an undeclared tar-stream (2026-09-28, open)
+
+`packages/bundle/src/index.test.ts` imports `extract` from `tar-stream`, but
+`packages/bundle/package.json` declares only `tar-fs`. `pnpm test` fails the
+bundle package with `Cannot find package 'tar-stream' imported from
+packages/bundle/src/index.test.ts`, and because `pnpm -r` bails on the first
+failure the package suites after it never run at all — the repository's own
+`make test` reports one failure and silently skips most of the tree.
+
+- **Severity:** medium
+- **Scope:** repository packaging, test suite
+- **Affected:** `make test`, every package after bundle in a bailing run
+- **Source:** packages/bundle/src/index.test.ts:6, packages/bundle/package.json:43
 - **Status:** open
-- **Fix:** derive the cutoff from measured scores on a labelled fixture set
-  rather than assuming a scale, and record it beside the model identity so a
-  model change re-derives it. Consider ranking without a cutoff and limiting by
-  count instead.
+- **Fix:** declare `tar-stream` as a dev dependency of the bundle package.
+
+## RV44 — Parity cannot run once the server package has been built (2026-09-28, open)
+
+`go/parity/webapp_oracle.mjs` installs its own `index.html` into
+`packages/server/dist/public` and throws `refusing to overwrite existing ...`
+when one is already there. `make -C go parity` depends on the `oracle` target,
+which runs `pnpm --filter @home-gallery/server build`, whose `postbuild` copies
+`../webapp/dist/**` into exactly that directory. All three webapp parity tests
+therefore fail in any tree where the webapp has been built, which `make build`
+does.
+
+Removing `packages/server/dist/public/index.html` and rerunning the same file
+passes. The guard is right to refuse to clobber a real build; the oracle should
+not be serving out of the built directory in the first place.
+
+- **Severity:** medium
+- **Scope:** parity harness
+- **Affected:** `make -C go parity` after any `make build`
+- **Source:** go/parity/webapp_oracle.mjs:32, packages/server/package.json (postbuild)
+- **Status:** open
+- **Fix:** render the fixture from a temporary directory the oracle owns and
+  points the webapp middleware at.
+
+## RV45 — A video that cannot be probed extracts without an error (2026-09-28, open)
+
+`ffprobe`'s task catches every failure from the spawn and from the JSON parse
+and only logs a warning, so a missing, unreadable or non-executable `ffprobe`
+leaves the entry with no `ffprobe.json` and reports success. Observed on this
+host: the vendored `@ffprobe-installer/linux-x64` binary had lost its executable
+bit, and the parity oracle returned `{"data":null,"error":null}` — no data and
+no error, so four parity tests failed with a null dereference instead of a
+diagnosis.
+
+This is RV32 in the video stage: the pipeline exits 0 with a gallery missing the
+data it claims to have extracted.
+
+- **Severity:** high
+- **Scope:** extraction, video metadata
+- **Affected:** every video whose probe fails
+- **Source:** packages/extractor/src/extract/meta/ffprobe.js:34
+- **Status:** open
+- **Fix:** let the stage fail and record the entry in the failure manifest spec
+  3/1 defines, rather than logging and continuing.
