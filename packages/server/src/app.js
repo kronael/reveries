@@ -9,6 +9,7 @@ import { loggerMiddleware } from './logger-middleware.js'
 import { databaseApi } from './api/database/index.js';
 import { treeApi } from './api/database/tree/index.js';
 import { eventsApi } from './api/events/index.js';
+import { pluginsApi } from './api/plugins.js';
 import { sourcesApi } from './api/sources.js';
 import { textEmbedApi } from './api/text-embed.js';
 import { webapp } from './webapp.js';
@@ -72,6 +73,7 @@ export async function createApp(context) {
   await databaseApi(context)
   await treeApi(context)
   await sourcesApi(context)
+  await pluginsApi(context)
   await debugApi(context)
 
   await webappMiddleware(context)
