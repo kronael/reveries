@@ -1,4 +1,4 @@
-name = reveries-ml-api
+name = reveries-inference-api
 PYTHONPATH := .
 export PYTHONPATH
 

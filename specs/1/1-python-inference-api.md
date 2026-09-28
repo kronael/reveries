@@ -2,21 +2,25 @@
 status: partial
 ---
 
-# Python ML API
+# Python inference API
 
 ## Problem
 
 The gallery needs one image/text embedding space for semantic retrieval, but the
-prototype mixed a JavaScript ML runtime into the Node monorepo, discarded image
-vectors while building the browser database, and performed remote work inside
-synchronous query predicates. The gallery also lacked a same-origin route to
-the separate ML service.
+prototype mixed a JavaScript inference runtime into the Node monorepo, discarded
+image vectors while building the browser database, and performed remote work
+inside synchronous query predicates. The gallery also lacked a same-origin route
+to the separate inference service.
 
 ## Approach
 
-`ml-api/` is a standalone Python 3.13 FastAPI deployable. It preserves the
+`inference-api/` is a standalone Python 3.13 FastAPI codebase deployed as two
+services, `inference-embeddings` and `inference-vision`. It preserves the
 existing `/health`, `/embeddings`, `/text-embed`, `/objects`, and `/faces`
-contracts so the Node extractor remains an HTTP client. SigLIP image and text
+contracts so the Node extractor remains an HTTP client. Each service loads only
+its own weights and answers 503 `capability_not_served` for a route whose model
+it does not hold, so readiness means readiness for what that service claims.
+SigLIP image and text
 adapters share one loaded model and return normalized vectors carrying the same
 model and version identity. Model adapters load once during application
 lifespan and are injectable for model-free API tests. Inference runs in worker
@@ -50,17 +54,24 @@ configured extractor API URL. This keeps browser configuration and
 cross-origin policy out of the public client.
 
 Migration preserves old metadata until fresh extraction replaces it. Local
-Compose builds explicit Reveries gallery and ML images, exposes only the
+Compose builds explicit Reveries gallery and inference images, exposes only the
 gallery port, and mounts project data below `/srv/data/reveries`.
 
 ## Code pointers
 
-- `ml-api/main.py` — application composition and lifespan ownership.
-- `ml-api/routes.py` — stable HTTP compatibility boundary.
-- `ml-api/config.py` — environment configuration and pinned model locations.
-- `ml-api/siglip.py` — shared SigLIP image/text projection space.
-- `ml-api/objects.py` — object-detection adapter and legacy response mapping.
-- `ml-api/faces.py` — face-detection/descriptor adapter and legacy mapping.
+- `inference-api/main.py` — application composition and lifespan ownership;
+  builds the combined app and the two per-service apps.
+- `inference-api/services.py` — which models each service loads and what it
+  declares to the gallery.
+- `inference-api/contract.py` — the plugin-contract routes of specs/3/2.
+- `inference-api/routes.py` — stable HTTP compatibility boundary.
+- `inference-api/config.py` — environment configuration and pinned model
+  locations.
+- `inference-api/siglip.py` — shared SigLIP image/text projection space.
+- `inference-api/objects.py` — object-detection adapter and legacy response
+  mapping.
+- `inference-api/faces.py` — face-detection/descriptor adapter and legacy
+  mapping.
 - `packages/plugin/src/query/queryExecutor.ts` — async preparation seam before
   synchronous execution.
 - `packages/webapp/src/plugin/semanticQueryPlugin.ts` — semantic syntax,

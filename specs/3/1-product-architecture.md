@@ -50,7 +50,8 @@ broken) and no logic gaps.
 - `gallery` — Go binary (`cmd/gallery`). Owns the HTTP surface (static webapp,
   database/query/events/media routes, auth), the CLI, and source-watching
   import. The only public-facing process.
-- `ml-api` — Python/FastAPI. SigLIP embeddings, object detection, face
+- `inference-api` — Python/FastAPI, deployed as `inference-embeddings` and
+  `inference-vision`. SigLIP embeddings, object detection, face
   descriptors, and (once RV35 and RV34 clear, per spec 3/3) the only server
   a search query needs to reach. Internal-only.
 - `mcp-gallery` — new thin process (spec 3/4). Calls `gallery`'s existing HTTP
@@ -63,11 +64,12 @@ broken) and no logic gaps.
 No `captioner` ships in this topology. Per the owner's decision, captioning
 is deferred — see spec 3/3's "Deferred" section — and returns only if
 semantic search alone proves insufficient. Nothing else in this topology
-changes if it does: `captioner` would still be a sibling ML-layer service,
-not a router inside `ml-api`, for the reasons spec 3/3 already states.
+changes if it does: `captioner` would still be a sibling inference-layer
+service, not a router inside an existing one, for the reasons spec 3/3 already
+states.
 
 Plugins-as-microservices (spec 3/2) is why Go never needs a JS runtime:
-ml-api (and any future plugin, per spec 3/2) is an HTTP service regardless
+an inference service (and any other plugin, per spec 3/2) is HTTP regardless
 of which language calls it, so "replace the Node backend" and "plugins are
 separate services" are the same decision seen from two sides.
 
@@ -98,7 +100,7 @@ have Go orchestration; index and CLI execution have no Go code at all yet.
 
 ### Gate B — `cmd/gallery` full pipeline
 
-Ports index, extract (calling ml-api/any plugin per spec 3/2), database
+Ports index, extract (calling any plugin per spec 3/2), database
 build, CLI dispatch, and source watch. Node is removed from every
 runtime image only once this passes; it survives solely as a webapp build
 dependency in CI/dev images, exactly as the Dockerfile's builder stage already

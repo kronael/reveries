@@ -716,7 +716,7 @@ wheels = [
 ]
 
 [[package]]
-name = "reveries-ml-api"
+name = "reveries-inference-api"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

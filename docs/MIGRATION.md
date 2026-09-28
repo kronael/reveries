@@ -4,7 +4,7 @@ SigLIP semantic embeddings supplement the existing MobileNet similarity data.
 The migration does not delete legacy metadata: visual-similarity queries keep
 working while new image/text vectors are generated.
 
-Start the local ML service on port 3001, then inspect the configured storage:
+Start the local inference service on port 3001, then inspect the configured storage:
 
 ```sh
 ./scripts/migrate-to-siglip.sh

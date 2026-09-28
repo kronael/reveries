@@ -7,7 +7,7 @@ status: active
 ## Outcome
 
 Replace the Node gallery backend and CLI with one Go binary while retaining the
-React webapp and the Python ML service. The first shippable Go version must be a
+React webapp and the Python inference service. The first shippable Go version must be a
 behavioral transcode, not a redesign: existing configuration, commands, file
 formats, URLs, browser data, and failure behavior remain compatible.
 
@@ -93,5 +93,6 @@ A mismatch is fixed in Go unless a TypeScript defect is first recorded in
 - The existing React build is served unchanged by Go.
 - SIGINT and SIGTERM stop HTTP, pipeline, and child processes gracefully.
 - The final gallery image contains the Go binary and static webapp only.
-- Compose exposes only gallery; ML remains internal and reports readiness.
+- Compose exposes only gallery; inference remains internal and reports
+  readiness.
 - Production-data smoke tests pass within measured host memory and disk limits.

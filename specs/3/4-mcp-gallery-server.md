@@ -76,7 +76,7 @@ on-disk file format.
 **Resources:** `gallery://database` (paginated entries), `gallery://entry/{id}`
 (entry including tags, EXIF/date/camera/geo, detected objects, and face
 count/expressions — the last carries placeholder age/gender fields per
-RV33, `ml-api/faces.py:99`, and must not be presented to an agent as a
+RV33, `inference-api/faces.py:99`, and must not be presented to an agent as a
 measurement — plus preview URLs), `gallery://collections`,
 `gallery://collection/{id}`.
 

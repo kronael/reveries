@@ -35,7 +35,7 @@ is browser-only today, and it fails silently and wrongly for every other
 caller.
 
 **RV34 (verified, restated).** Nothing in this repository has ever loaded
-real SigLIP weights in a test. `ml-api/tests/integration/test_adapters.py`
+real SigLIP weights in a test. `inference-api/tests/integration/test_adapters.py`
 mocks the model and processor entirely (`Mock()` in place of both). The
 "semantic search works well" claim the owner's condition rests on has never
 been observed — only reviewed as code.
@@ -146,14 +146,14 @@ close, or it may turn out to be exactly why results feel wrong today.
 it's exact-match identity, not a quality knob. What the real-weights run
 must still check is that it never spuriously rejects a valid comparison in
 practice: confirm that image embeddings (`/embeddings`) and text embeddings
-(`/text-embed`) produced by the *same* running ml-api instance always report
+(`/text-embed`) produced by the *same* running inference service always report
 identical `{model, version, dimensions}`. This is a correctness check the
 gate performs once, not a tunable.
 
 ## Approach — quality levers available without captions
 
 - **Model size.** `google/siglip-base-patch16-256`
-  (`ml-api/config.py:26`) is explicitly the *base* variant; larger SigLIP
+  (`inference-api/config.py:26`) is explicitly the *base* variant; larger SigLIP
   variants generally retrieve better at higher memory cost. Given RV7's
   memory crisis (~1.7GB free RAM, a prior model process already OOM-killed),
   upgrading model size is not viable on this host without freeing capacity
@@ -166,7 +166,7 @@ gate performs once, not a tunable.
   (`apiServerPreviewSizeFilter`, `api-server.js:107`, applied against
   `previewSizes: [1920, 1280, 800, 320, 128]`, `expand-defaults.js:61`).
   SigLIP-base-patch16-256 operates natively at 256×256 —
-  `ml-api/siglip.py:43,50`'s `self.processor(images=image, ...)` downsamples
+  `inference-api/siglip.py:43,50`'s `self.processor(images=image, ...)` downsamples
   whatever it receives to that resolution regardless. Feeding anything
   above 256px provides zero additional information to this model; this
   dimension is not a lever worth tuning.
@@ -189,7 +189,7 @@ scratch when that happens; it is parked, not lost.
 ### Captioning backend
 
 `captioner`, a separate HTTP microservice under spec 3/2's contract (its own
-process, not a router inside `ml-api` — ml-api's shape is "no egress, local
+process, not a router inside an inference service — their shape is "no egress, local
 weights baked in at build time"; captioning's is the opposite, and merging
 them means one process answers `/ready` with two unrelated meanings).
 Provider-abstracted: `caption(image_bytes, mime_type, prompt) -> {text,
@@ -227,7 +227,7 @@ exit.
 
 ### The fusion rule (parked, not active)
 
-If captioning returns, caption text gets embedded via ml-api's existing
+If captioning returns, caption text gets embedded via the inference service's existing
 `/text-embed` (same SigLIP text tower, same space as image embeddings — no
 second, incompatible space), stored as `caption-embedding.json` in the same
 shape as `semantic-embeddings.json`, mapped to `media.captionEmbedding`

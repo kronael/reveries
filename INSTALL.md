@@ -23,13 +23,13 @@ make image
 ```
 
 This builds `reveries-gallery:local` from the root `Dockerfile` and
-`reveries-ml-api:local` from `ml-api/`. The gallery image bundles the Node
-runtime, the CLI, the server, and the React build — the webapp is served by the
-gallery process itself from `packages/server/dist/public`, so there is no
-separate web server.
+`reveries-inference-api:local` from `inference-api/`. The gallery image bundles
+the Node runtime, the CLI, the server, and the React build — the webapp is
+served by the gallery process itself from `packages/server/dist/public`, so
+there is no separate web server.
 
-The ML image is only needed for semantic search, object detection, and faces.
-The gallery runs without it; those features are simply absent.
+The inference image is only needed for semantic search, object detection, and
+faces. The gallery runs without it; those features are simply absent.
 
 ## Create an instance
 
@@ -158,16 +158,22 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:49179/
 curl -s http://127.0.0.1:49179/api/database.json | head -c 200
 ```
 
-## Adding the ML service
+## Adding the inference services
 
-Semantic search needs `ml-api` reachable from the gallery. Add it to the same
-compose file as a second service and point the gallery at it with
-`GALLERY_API_SERVER`, then re-run `extract` so embeddings are generated —
-extraction skips an entry whose embedding file already exists, so entries
-extracted without ML do not gain embeddings until their artifacts are removed.
+Semantic search needs `inference-embeddings` reachable from the gallery. Add
+both inference services to the same compose file and point the gallery at the
+embeddings one with `GALLERY_API_SERVER`, then re-run `extract` so embeddings
+are generated — extraction skips an entry whose embedding file already exists,
+so entries extracted without inference do not gain embeddings until their
+artifacts are removed.
 
-The ML service loads SigLIP and wants roughly 4GB. On a host without it the
-service will be OOM-killed; the gallery keeps working without semantic search.
+Register them as plugins instead by listing their URLs under
+`pluginManager.plugins`; `GET /api/plugins.json` then reports both, their live
+readiness, and the entry fields each one writes.
+
+Together the services load SigLIP, a detector and a face recogniser and want
+roughly 4GB. On a host without it they are OOM-killed; the gallery keeps
+working without semantic search.
 
 ## Removing an instance
 

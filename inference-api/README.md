@@ -1,4 +1,4 @@
-# Reveries ML API
+# Reveries inference API
 
 Python 3.13 FastAPI service for SigLIP image/text embeddings, object detection,
 and face annotations. The Node gallery calls it over HTTP; model files are
