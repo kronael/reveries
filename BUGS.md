@@ -858,3 +858,190 @@ the same plugins the browser has.
 - **Source:** packages/webapp/src/plugin/defaultQueryPlugin.ts:48, packages/webapp/src/plugin/similarQueryPlugin.ts:4, packages/webapp/src/plugin/faceQueryPlugin.ts:4
 - **Status:** open
 - **Fix:** name each plugin after what it is, as `semantic` already does.
+
+## RV48 — The extraction boundary is named three different ways (2026-09-28, proposed)
+
+The same HTTP boundary is `extractor.apiServer` in configuration, "ML API" in
+the CLI help and in the server's error bodies, and "the inference service" in
+every document after the 2026-09-28 naming sweep. `apiServer` says nothing about
+what is on the other end — every plugin service is an API server — and "ML"
+is the word the owner has retired.
+
+The rename is one decision across three surfaces that a user or a test depends
+on, which is why it is recorded instead of applied:
+
+- `extractor.apiServer` is a user-facing config key. Renaming it breaks every
+  existing `gallery.config.yml` unless the old key is accepted as an alias, and
+  an alias is a second path through `expand-defaults.js`.
+- `--api-server`'s describe strings are compared by the parity harness against
+  `go/internal/cli/commands.go`, so both sides change together or `make -C go
+  parity` fails.
+- The server's error bodies are asserted verbatim by
+  `packages/webapp/src/init/useSearchFilter.test.js` and
+  `packages/server/src/api/text-embed.test.js`.
+
+The directory, the spec file and every document were renamed to inference
+vocabulary on 2026-09-28. These four are what was deliberately left behind.
+
+- **Severity:** low
+- **Scope:** configuration, CLI help, server error bodies
+- **Affected:** anyone reading the config or an error message after the docs
+- **Source:** packages/cli/src/config/expand-defaults.js:75, packages/cli/src/server.js:147, packages/server/src/api/text-embed.js:11, packages/plugin/src/query/semanticQueryPlugin.ts:248
+- **Status:** proposed
+- **Fix:** rename to `extractor.inference` with the old key accepted for one
+  release, and move the CLI and error prose in the same change.
+
+## RV49 — `gallery plugin list --json` prints the plugin object where its name belongs (2026-09-28, open)
+
+`listPluginsJson` builds `{name: plugin, version: plugin.version, ...}` — the
+whole plugin object, including its `initialize` function, lands under `name`.
+`JSON.stringify` drops the function and emits the remaining fields as a nested
+object, so the JSON listing carries `"name":{"name":"...","version":"..."}`
+while the human listing beside it prints the name correctly.
+
+The JSON form is the one a script reads.
+
+- **Severity:** medium
+- **Scope:** CLI plugin listing
+- **Affected:** every consumer of `gallery plugin list --json`
+- **Source:** packages/cli/src/plugin.js:266
+- **Status:** open
+- **Fix:** `name: plugin.name`.
+
+## RV50 — Regenerating the config schema strips its trailing newline (2026-09-28, open)
+
+`pnpm build:config` writes `gallery.config.schema.json` and
+`gallery.config-example.yml` without a final newline, so a regeneration that
+changes nothing else still produces a two-line diff and a "\ No newline at end
+of file" marker. Both committed files have the newline, so every regeneration
+either adds noise or is hand-corrected afterwards.
+
+`packages/extractor/extractor.schema.json` loses its newline the same way, and
+the webapp's generated `packages/webapp/src/config/AppConfig.ts` comes back
+re-wrapped onto one line, so three generated files in the tree do not reproduce
+themselves.
+
+Found while adding the plugin-service URL form to `pluginManager.plugins` on
+2026-09-28; the trailing newline was restored by hand and the two unrelated
+files were reverted.
+
+- **Severity:** low
+- **Scope:** config schema and type generation
+- **Affected:** every regeneration of the root config files, the extractor
+  schema and the webapp config types
+- **Source:** package.json:80 (`schema:merge:root`, `schema:to-yaml`)
+- **Status:** open
+- **Fix:** write a trailing newline in the `dev-cli schema` writers.
+
+## RV51 — Plugin state has no view in the webapp (2026-09-28, proposed)
+
+`GET /api/plugins.json` reports every registered plugin, each service's live
+`/ready` result, the entry fields each capability writes, and every configured
+URL that failed to register. Nothing in the webapp renders it, so the
+demonstration that spec 3/2 describes is visible only to someone with `curl` or
+the CLI.
+
+A read-only panel listing plugin, kind, state and contributed fields is the
+whole ask; it needs a route, a navbar entry and translations, which is more than
+the API route cost and is why it is recorded rather than bundled into the
+contract work.
+
+- **Severity:** low
+- **Scope:** webapp
+- **Affected:** anyone judging whether the plugin design works without a terminal
+- **Source:** packages/server/src/api/plugins.js:57
+- **Status:** proposed
+- **Fix:** one page over `/api/plugins.json`, no new process.
+
+## RV52 — A failed plugin creation prints `foobar` (2026-09-28, open)
+
+`gallery plugin create`'s error path logs the literal string `foobar` before the
+real log line. A debug print reaches the user on the failure path, on stdout,
+ahead of the diagnosis.
+
+- **Severity:** low
+- **Scope:** CLI plugin creation
+- **Affected:** every failed `gallery plugin create`
+- **Source:** packages/cli/src/plugin.js:108
+- **Status:** open
+- **Fix:** delete the line.
+
+## RV53 — An unmet plugin dependency is skipped, not failed (2026-09-28, proposed)
+
+`resolveValid` catches the resolve error, logs a warning, drops the plugin and
+retries with the rest. A plugin whose dependency is missing therefore
+disappears: nothing it registered is present, no command fails, and the
+extraction or database stage it owned simply does not run. This is the silent
+skip that spec 3/2 forbids for plugin services, still in force for the
+dependency check that precedes registration.
+
+It is not fixed here because the function is a pinned parity fixture —
+`go/parity/plugins.test.mjs` runs `resolveValid` against
+`go/internal/plugins/resolve.go` — so the oracle, the Go port and the fixture
+would have to change together, and the blast radius is every plugin with a
+`requires` entry, not just services.
+
+`GET /api/plugins.json` covers the service case: a descriptor that never
+registered keeps an entry with its reason. A compiled plugin dropped this way
+still vanishes.
+
+- **Severity:** medium
+- **Scope:** plugin dependency resolution
+- **Affected:** any plugin with an unsatisfied `requires`
+- **Source:** packages/plugin/src/manager/load/resolve.ts:74
+- **Status:** proposed
+- **Fix:** fail the manager startup, in the oracle and the Go port together.
+
+## RV54 — A plugin service that is down at startup has no stage to fail (2026-09-28, open)
+
+The failure manifest of spec 3/2 records an entry a plugin could not process,
+and it works for a plugin that goes DOWN during a run: killing
+`inferenceVision` mid-extract on 2026-09-28 left 40 of 85 entries with
+`objects.json` and put the other 45 in `inferenceVision-failures.ndjson`, with
+no overlap.
+
+A service that is already unreachable when the command starts behaves
+differently. `GET /plugin.json` fails, so the gallery never learns the
+capabilities, never registers the extraction stage, and there is no stage to
+record a per-entry failure from. The registration failure is logged at error
+level and `GET /api/plugins.json` keeps the entry with its reason, so it is not
+invisible — but per entry it is exactly the "nothing to do here" the spec
+forbids, and a full run against a dead plugin produces an empty manifest.
+
+The same gap costs data at database-build time: with `inferenceVision`
+unreachable, `gallery database` produced 85 entries and no
+`plugin.inferenceVision` block at all, although 40 of them had `objects.json`
+sitting in storage. Restarting the service and rebuilding recovered all 40. The
+field paths live only in the descriptor, so an unreachable plugin means already
+extracted data is silently left out of the database.
+
+- **Severity:** high
+- **Scope:** plugin service registration, database build
+- **Affected:** any run started while a configured plugin service is down
+- **Source:** packages/plugin/src/manager/load/loader.ts:82, packages/plugin/src/manager/manager.ts:97
+- **Status:** open
+- **Fix:** cache the last successful descriptor per URL beside the failure
+  manifest and register from the cache when the fetch fails, so the stages
+  exist, the field paths survive, and every skipped entry is recorded.
+
+## RV55 — Extraction exits 0 with a full failure manifest (2026-09-28, open)
+
+The mid-run stop above wrote 92 lines to `inferenceVision-failures.ndjson` and
+`gallery extract` still exited 0 and logged "Extract all meta data and
+calculated all preview files from 85 entries". Spec 3/1's extraction exit-status
+rule says a durable per-plugin failure manifest fails the command; the manifest
+now exists and nothing reads it.
+
+This is RV32 with the evidence the manifest provides: RV32 recorded that the
+stage disables itself after repeated failures and still reports success. The
+manifest makes the non-zero exit cheap to implement — the count of lines written
+during the run is the condition — and changes the exit code of `extract`, which
+is a pinned CLI behaviour, so it needs the same sign-off RV32 is waiting on.
+
+- **Severity:** high
+- **Scope:** extraction exit status
+- **Affected:** any automated pipeline that trusts `gallery extract`'s status
+- **Source:** packages/plugin/src/manager/remote/manifest.ts:26, packages/cli/src/extractor.js:158
+- **Status:** open
+- **Fix:** fail the command when the run appended to any failure manifest,
+  together with RV32.
