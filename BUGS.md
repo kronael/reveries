@@ -478,7 +478,7 @@ pins the oracle's behaviour so the divergence is revisited if it is fixed.
 - **Status:** open
 - **Fix:**
 
-## RV31 — The gallery entry point cannot start (2026-08-05, open)
+## RV31 — ✅ FIXED 2026-08-05 The gallery entry point cannot start (2026-08-05, open)
 
 `gallery.js` imports `@home-gallery/logger` as its first statement, but the
 root `package.json` does not depend on it. Nineteen of the twenty workspace
@@ -497,9 +497,10 @@ bundles through `scripts/bundle.js` and was not verified against this.
 - **Scope:** repository packaging
 - **Affected:** every local run of the gallery CLI
 - **Source:** package.json (root dependencies), gallery.js:14
-- **Status:** open
-- **Fix:** add `@home-gallery/logger` to the root dependencies and regenerate
-  the lockfile. Check whether `@home-gallery/types` is needed at runtime too.
+- **Status:** resolved-not-yet-removed
+- **Fix:** 256af8a. `node gallery.js --help` prints usage again.
+  `@home-gallery/types` is not needed at runtime: no built `dist` file imports
+  it, only JSDoc type annotations name it, so it stays a dev dependency.
 
 ## RV32 — Extraction reports success when every ML call fails (2026-08-05, open)
 
