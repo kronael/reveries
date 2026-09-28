@@ -836,3 +836,25 @@ data it claims to have extracted.
 - **Status:** open
 - **Fix:** let the stage fail and record the entry in the failure manifest spec
   3/1 defines, rather than logging and continuing.
+
+## RV46 — Three browser query plugins are all named "default" (2026-09-28, open)
+
+`DefaultQueryPlugin`, `SimilarQueryPlugin` and `FaceQueryPlugin` each declare
+`name: 'default'`; only their query extensions carry distinct names. The browser
+loader pushes plugins without checking, so the collision is invisible today, but
+`pluginManager.disabled: ['default']` disables all three at once and the plugin
+name is the only handle a configuration has.
+
+It stops being invisible the moment any of them follows `SemanticQueryPlugin`
+into the server. `PluginLoader.addPlugin` throws `Duplicate plugin name default`
+on the second one, so registering two of these in the same
+`createPluginManager` call fails the plugin manager at startup. That is the
+obvious next step for a server-side query surface — spec 3/4's MCP tools need
+the same plugins the browser has.
+
+- **Severity:** medium
+- **Scope:** browser query plugins
+- **Affected:** disabling a plugin by name; any server-side registration of two of them
+- **Source:** packages/webapp/src/plugin/defaultQueryPlugin.ts:48, packages/webapp/src/plugin/similarQueryPlugin.ts:4, packages/webapp/src/plugin/faceQueryPlugin.ts:4
+- **Status:** open
+- **Fix:** name each plugin after what it is, as `semantic` already does.
