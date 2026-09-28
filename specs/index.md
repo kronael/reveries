@@ -1,5 +1,6 @@
 | Spec | Status | Summary |
 |------|--------|---------|
+| [0/1-gallery-prior-art.md](0/1-gallery-prior-art.md) | reference | Immich/HomeGallery/PhotoPrism sweep that chose the fork base |
 | [1/1-python-ml-api.md](1/1-python-ml-api.md) | partial | Python ML service and semantic-search boundary |
 | [2/1-go-gallery-port.md](2/1-go-gallery-port.md) | active — plugin section superseded by 3/2 | Faithful Go backend, CLI, and compiled extensions |
 | [3/1-product-architecture.md](3/1-product-architecture.md) | proposed | Target topology, Go-as-server cutover gates, fail-closed persistence contract |
