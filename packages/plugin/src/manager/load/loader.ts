@@ -5,19 +5,27 @@ import url from 'url'
 import { TGalleryConfig, TLogger, TPlugin } from "@home-gallery/types";
 import Logger from "@home-gallery/logger";
 
-import { TPluginContext } from "../types.js";
+import { TPluginContext, TPluginService } from "../types.js";
 import { PluginSchema } from '../pluginSchemas.js';
+import { RemotePluginClient } from '../remote/client.js';
+import { TRemoteDescriptor, parseDescriptor } from '../remote/descriptor.js';
+import { assertSupportedSchema } from '../remote/jsonSchema.js';
+import { IMAGE_PREVIEW_PLUGIN, TCapabilitySchemas, createRemotePlugin } from '../remote/remotePlugin.js';
 import { resolveBrowserEntry, resolvePackageEntry } from './pkg.js';
 import { resolveValid } from './resolve.js';
+
+const REMOTE_TIMEOUT = 30
 
 type TPluginOption = {
   file?: string
   publicDir?: string
   browserOnly?: boolean
+  service?: TPluginService
 }
 
 export class PluginLoader {
   plugins: TPluginContext[] = []
+  services: TPluginService[] = []
   log: TLogger = Logger('pluginLoader')
   config: TGalleryConfig
 
@@ -57,9 +65,51 @@ export class PluginLoader {
       plugin,
       file: options.file || null,
       publicDir: options.publicDir || null,
+      service: options.service || null,
       initialized: false
     })
     return plugin
+  }
+
+  /**
+   * Registers one plugin service from its base URL.
+   *
+   * The URL is the whole gallery-side configuration: name, version, wire
+   * version and every hook detail come from the descriptor the service
+   * serves. The result is an ordinary plugin, so the duplicate-name check and
+   * the dependency resolution below apply to it unchanged.
+   */
+  async loadRemotePlugin(url: string) {
+    const client = new RemotePluginClient(url, REMOTE_TIMEOUT)
+    const service: TPluginService = {url, client, descriptor: null, registered: false, error: null}
+    this.services.push(service)
+
+    try {
+      const descriptor = await parseDescriptor(await client.getDescriptor(), url)
+      service.descriptor = descriptor
+
+      const schemas = await this.#loadExtractSchemas(client, descriptor)
+      const servesExtraction = this.plugins.some(ctx => ctx.plugin.name == IMAGE_PREVIEW_PLUGIN)
+      const plugin = await this.addPlugin(createRemotePlugin(descriptor, client, schemas, servesExtraction), {service})
+      service.registered = !!plugin
+      return plugin
+    } catch (err: any) {
+      service.error = `${err.message || err}`
+      throw err
+    }
+  }
+
+  async #loadExtractSchemas(client: RemotePluginClient, descriptor: TRemoteDescriptor) {
+    const schemas: TCapabilitySchemas = {}
+    for (let capability of descriptor.capabilities) {
+      if (!capability.hooks.includes('extractor')) {
+        continue
+      }
+      const schema = await client.getExtractSchema(capability.name)
+      assertSupportedSchema(schema, `${descriptor.name}.${capability.name}`)
+      schemas[capability.name] = schema
+    }
+    return schemas
   }
 
   async readPackageJson(file: string) {

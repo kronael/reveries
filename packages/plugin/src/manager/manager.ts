@@ -9,6 +9,13 @@ import { PluginLoader } from './load/loader.js'
 import { proxyRegisterForPlugin } from './pluginRegistryProxy.js'
 import { toCamelName } from '../utils/nameConverter.js'
 
+function toServiceUrl(entry: any): string | null {
+  if (typeof entry == 'object' && entry != null && typeof entry.url == 'string') {
+    return entry.url
+  }
+  return null
+}
+
 export class PluginManager implements TServerPluginManager {
   log: TLogger = Logger('pluginManager')
 
@@ -80,11 +87,19 @@ export class PluginManager implements TServerPluginManager {
   }
 
   async loadPlugins() {
-    const files = this.config.pluginManager?.plugins || []
-    for (let file of files) {
-      await this.loader.loadPlugin(file)
+    const entries = this.config.pluginManager?.plugins || []
+    for (let entry of entries) {
+      const url = toServiceUrl(entry)
+      if (url) {
+        await this.loader.loadRemotePlugin(url)
+          .catch(err => {
+            this.log.error(err, `Failed to register plugin service ${url}: ${err}`)
+          })
+        continue
+      }
+      await this.loader.loadPlugin(entry)
         .catch(err => {
-          this.log.warn(err, `Failed to load plugin from file ${file}: ${err}`)
+          this.log.warn(err, `Failed to load plugin from file ${entry}: ${err}`)
         })
     }
 
@@ -105,6 +120,10 @@ export class PluginManager implements TServerPluginManager {
 
   getExtensions(): TPluginExtension[] {
     return this.registry.getExtensions()
+  }
+
+  getPluginServices() {
+    return this.loader.services
   }
 
   getPlugins(): TPlugin[] {

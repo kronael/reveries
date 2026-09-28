@@ -11,6 +11,12 @@ import { TLocalStorageFile, TLocalStorageDir, TStorage, TStorageEntry } from "@h
 
 const log = Logger('plugin.storage')
 
+export function toMetaKey(suffix: string) {
+  return suffix.toLowerCase()
+    .replaceAll(/\.json(\.gz)?$/g, '')
+    .replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+}
+
 export class Storage implements TStorage {
   #dir: string
 
@@ -26,12 +32,6 @@ export class Storage implements TStorage {
       dir,
       name,
     }
-  }
-
-  #getMetaKey(suffix: string) {
-    return suffix.toLowerCase()
-      .replaceAll(/\.json(\.gz)?$/g, '')
-      .replace(/-([a-z])/g, (_, c) => c.toUpperCase())
   }
 
   hasFile(entry: TStorageEntry, suffix: string): boolean {
@@ -52,7 +52,7 @@ export class Storage implements TStorage {
   }
 
   async #readJson(entry: TStorageEntry, suffix: string) {
-    const metaKey = this.#getMetaKey(suffix)
+    const metaKey = toMetaKey(suffix)
     if (entry.meta[metaKey]) {
       return entry.meta[metaKey]
     }
@@ -112,7 +112,7 @@ export class Storage implements TStorage {
     }
     streams.push(write)
     await pipeline(streams)
-    const metaKey = this.#getMetaKey(suffix)
+    const metaKey = toMetaKey(suffix)
     entry.meta[metaKey] = data
   }
 
@@ -152,7 +152,7 @@ export class Storage implements TStorage {
     return fs.access(storageFile)
       .then(() => fs.unlink(storageFile), () => false)
       .then(() => {
-        const metaKey = this.#getMetaKey(suffix)
+        const metaKey = toMetaKey(suffix)
         if (entry.meta[metaKey]) {
           delete entry.meta[metaKey]
         }

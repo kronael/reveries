@@ -762,13 +762,29 @@
           }
         },
         "plugins": {
-          "description": "List of dedicated plugin files",
+          "description": "List of dedicated plugin files or plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
           "type": "array",
           "examples": [
-            "./my-plugin"
+            "./my-plugin",
+            {
+              "url": "http://127.0.0.1:3001"
+            }
           ],
           "items": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "description": "Base URL of the plugin service",
+                    "type": "string"
+                  }
+                }
+              }
+            ]
           }
         },
         "disabled": {
