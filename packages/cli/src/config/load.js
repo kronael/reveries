@@ -5,6 +5,7 @@ import os from 'os'
 import { findConfig } from './find-config.js'
 import { readConfig } from './read.js'
 import { validateConfig } from './validate.js'
+import { validateSchema } from './validate-schema.js'
 
 export const load = async (file, required = true, autoConfig = true) => {
   let foundConfig = false
@@ -29,6 +30,7 @@ export const load = async (file, required = true, autoConfig = true) => {
   }
   const configFile = file || foundConfig
   const config = await readConfig(configFile, env)
+  validateSchema(config)
   await validateConfig(config)
   return {
     configFile,
