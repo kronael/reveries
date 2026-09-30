@@ -369,7 +369,7 @@ t.test('remote plugin extraction split', async t => {
     let failed = 0
     let both = 0
 
-    for (const batch of fc.sample(batchArb, {numRuns: 200, seed: SPLIT_SEED})) {
+    for (const batch of fc.sample(batchArb, {numRuns: 1000, seed: SPLIT_SEED})) {
       const split = await runBatch(batch)
       kept += split.kept.length
       failed += split.failed.length
@@ -380,7 +380,7 @@ t.test('remote plugin extraction split', async t => {
 
     t.ok(kept > 0, `${kept} entries were kept`)
     t.ok(failed > 0, `${failed} entries failed`)
-    t.ok(both > 100, `${both} of 200 batches split into both sides`)
+    t.ok(both > 500, `${both} of 1000 batches split into both sides`)
     t.same(Object.keys(stages).sort(), ['extract', 'ready', 'validate'])
     Object.entries(stages).forEach(([stage, count]) => t.comment(`failed at ${stage}: ${count}`))
   })
@@ -398,9 +398,9 @@ t.test('remote plugin extraction split', async t => {
         batch.map(entry => entry.sha1sum).sort(),
         'every entry appears in exactly one side',
       )
-    }), {numRuns: 200, seed: SPLIT_SEED})
+    }), {numRuns: 1000, seed: SPLIT_SEED})
 
-    t.pass('200 generated batches partition into kept and failed')
+    t.pass('1000 generated batches partition into kept and failed')
   })
 
   t.test('a kept entry satisfies the schema and a failed one carries its reason', async t => {
@@ -415,7 +415,7 @@ t.test('remote plugin extraction split', async t => {
         assert.ok(['ready', 'extract', 'validate'].includes(failure.stage), `unknown stage ${failure.stage}`)
         assert.ok(failure.error.length > 0, 'a failed entry carries a reason')
       }
-    }), {numRuns: 200, seed: SPLIT_SEED})
+    }), {numRuns: 1000, seed: SPLIT_SEED})
 
     t.pass('no entry lands on the wrong side of the split')
   })
