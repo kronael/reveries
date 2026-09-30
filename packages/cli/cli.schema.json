@@ -6,8 +6,6 @@
   "type": "object",
   "properties": {
     "sources": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#sources",
       "title": "Sources",
       "description": "Sources\n\nList of media source directories. These can be read only.\n\nAll sources are used to build the gallery database. If you need\ndifferent databases or gallery instances use different gallery\nconfigurations",
       "default": [],
@@ -219,8 +217,6 @@
       }
     },
     "logger": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#logger",
       "description": "Logger settings",
       "type": "array",
       "items": {

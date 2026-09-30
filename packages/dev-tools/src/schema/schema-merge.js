@@ -64,6 +64,15 @@ export async function schemaMerge() {
   console.log(`Created types in ${typeFile}`)
 }
 
+/**
+ * @param {JsonSchemaNode | JsonSchema} subSchema
+ * @returns {JsonSchemaNode}
+ */
+function withoutIdentity(subSchema) {
+  const { $id, $schema, ...node } = subSchema
+  return node
+}
+
 function getSchemaPath(/** @type {JsonSchema} */ schema) {
   try {
     const url = new URL(schema.$id)
@@ -113,7 +122,7 @@ export function insertSchema(node, subSchema, path) {
   if (path.length) {
     const name = path.shift() || ''
     if (!path.length) {
-      node.properties[name] = subSchema
+      node.properties[name] = withoutIdentity(subSchema)
       return
     }
 

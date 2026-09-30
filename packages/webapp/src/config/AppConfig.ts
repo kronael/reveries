@@ -15,11 +15,7 @@ export type PluginUrls = string[];
  * The feature flags can also be disabled by query param 'disabled'
  */
 export type FeatureFlags = (
-  | ("serverEvents" | "events" | "edit")
-  | "database"
-  | "pwa"
-  | ("offlineDatabase" | "worker")
-  | string
+  ("serverEvents" | "events" | "edit") | "database" | "pwa" | ("offlineDatabase" | "worker") | string
 )[];
 /**
  * List of downloadable media sources. This list will be injected from the server

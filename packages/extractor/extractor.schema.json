@@ -24,8 +24,6 @@
           "type": "string"
         },
         "image": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.image",
           "type": "object",
           "properties": {
             "previewSizes": {
@@ -48,8 +46,6 @@
           }
         },
         "video": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.video",
           "type": "object",
           "properties": {
             "previewSize": {
@@ -108,8 +104,6 @@
           }
         },
         "apiServer": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.apiServer",
           "type": "object",
           "properties": {
             "url": {
@@ -144,8 +138,6 @@
           }
         },
         "geoReverse": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.geoReverse",
           "type": "object",
           "properties": {
             "url": {
@@ -166,8 +158,6 @@
           }
         },
         "useNative": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.useNative",
           "type": "array",
           "items": {
             "anyOf": [

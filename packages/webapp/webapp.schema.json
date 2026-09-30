@@ -16,8 +16,6 @@
           "default": "Home Gallery"
         },
         "pluginManager": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.pluginManager",
           "title": "PluginManager",
           "type": "object",
           "properties": {
@@ -33,8 +31,6 @@
           }
         },
         "disabled": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.disabled",
           "title": "FeatureFlags",
           "description": "List of feature flags to disable. By default all features are enabled.\n\nThe feature flags can also be disabled by query param 'disabled'",
           "default": [],
@@ -76,8 +72,6 @@
           }
         },
         "sources": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.sources",
           "title": "MediaSources",
           "description": "List of downloadable media sources. This list will be injected from the server",
           "default": [],
@@ -96,8 +90,6 @@
           }
         },
         "pages": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.pages",
           "title": "Pages",
           "description": "Customize pages",
           "default": [],
@@ -124,8 +116,6 @@
               }
             },
             "mediaView": {
-              "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.pages.mediaView",
               "title": "MediaViewPage",
               "description": "Customize single media view",
               "default": [],
@@ -160,8 +150,6 @@
           }
         },
         "format": {
-          "$schema": "https://json-schema.org/draft/2020-12/schema",
-          "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.format",
           "title": "FormatUtils",
           "description": "Date format as in linux date command\n  %b month name\n  %d day of month, eg 01\n  %m month, eg 12\n  %Y 4 full year, eg 2025\n  %y 2-digit year, eg 25\n  %a short weekday name, eg. Mon\n  %A full weekday name, eg. Monday\n  %H hour eg 18\n  %I hour eg 06 (12-hour clock)\n  %p am/AM\n  %P AM/PM\n  %M minute, eg 06\n  %S seconds, eg 45",
           "default": [],

@@ -52,6 +52,34 @@ test('insertSchema()', async t => {
   })
 
 
+  await t.test('drops the identity the path already encodes', async () => {
+    const target = {
+      type: 'object',
+      properties: {}
+    }
+
+    insertSchema(target, {
+      $schema: 'https://json-schema.org/draft/2020-12/schema',
+      $id: 'https://schema.home-gallery.org/gallery.config.schema.json#foo.bar',
+      type: 'string',
+    }, ['foo', 'bar'])
+
+
+    assert.deepEqual(target, {
+      type: 'object',
+      properties: {
+        foo: {
+          type: 'object',
+          properties: {
+            bar: {
+              type: 'string'
+            }
+          }
+        }
+      }
+    })
+  })
+
   await t.test('Root merge', async () => {
     const target = {
       type: 'object',
