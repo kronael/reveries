@@ -3,6 +3,7 @@
   "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#webapp.pluginManager",
   "title": "PluginManager",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "plugins": {
       "title": "PluginUrls",

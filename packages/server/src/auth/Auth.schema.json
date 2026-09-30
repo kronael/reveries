@@ -3,9 +3,11 @@
   "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#server.auth",
   "type": "object",
   "description": "Enable basic authentication users and ip whitelist rules which require no authentication",
+  "additionalProperties": false,
   "properties": {
     "public": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "filter": {
           "description": "Database filter for anonymous users",
@@ -20,8 +22,14 @@
       "items": {
         "anyOf": [
           {
-            "description": "Simple username:password pair",
+            "description": "Simple username:password pair\n\nA single pair is rewritten to username and password properties at load",
             "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "additionalProperties": {
+              "examples": ["s3cr3t"],
+              "type": "string"
+            },
             "properties": {
               "johndoe": {
                 "examples": ["s3cr3t"],
@@ -32,6 +40,8 @@
           {
             "description": "User object with dedicated username, password properties",
             "type": "object",
+            "required": ["username", "password"],
+            "additionalProperties": false,
             "properties": {
               "username": {
                 "type": "string",
@@ -58,6 +68,8 @@
         "anyOf": [
           {
             "type": "object",
+            "required": ["allow"],
+            "additionalProperties": false,
             "properties": {
               "allow": {
                 "description": "Allow rules without authentication like localhost",
@@ -68,9 +80,26 @@
           },
           {
             "type": "object",
+            "required": ["deny"],
+            "additionalProperties": false,
             "properties": {
               "deny": {
                 "description": "Deny rules which hosts requires authentication like all",
+                "examples": ["all", "localhost", "192.168/16"],
+                "type": "string"
+              }
+            }
+          },
+          {
+            "description": "Rule with dedicated type and value properties\n\nA single allow or deny pair is rewritten to this shape at load",
+            "type": "object",
+            "required": ["type", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "enum": ["allow", "deny"]
+              },
+              "value": {
                 "examples": ["all", "localhost", "192.168/16"],
                 "type": "string"
               }

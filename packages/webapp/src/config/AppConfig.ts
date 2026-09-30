@@ -23,7 +23,6 @@ export type FeatureFlags = (
 export type MediaSources = {
   downloadable?: boolean;
   indexName?: string;
-  [k: string]: unknown;
 }[];
 export type MediaViewDisableFlags = (("detail" | "map" | "similar" | "annotation" | "edit" | "tag") | "nav")[];
 
@@ -47,11 +46,9 @@ export interface AppConfig {
   sources?: MediaSources;
   pages?: Pages;
   format?: FormatUtils;
-  [k: string]: unknown;
 }
 export interface PluginManager {
   plugins?: PluginUrls;
-  [k: string]: unknown;
 }
 /**
  * Customize pages
@@ -59,14 +56,12 @@ export interface PluginManager {
 export interface Pages {
   disabled?: (("edit" | "date" | "video" | "map" | "tag") | string)[];
   mediaView?: MediaViewPage;
-  [k: string]: unknown;
 }
 /**
  * Customize single media view
  */
 export interface MediaViewPage {
   disabled?: MediaViewDisableFlags;
-  [k: string]: unknown;
 }
 /**
  * Date format as in linux date command
@@ -105,5 +100,4 @@ export interface FormatUtils {
    * time format with hour and minute
    */
   hourMinute?: string;
-  [k: string]: unknown;
 }

@@ -5,6 +5,7 @@
   "description": "Customize pages",
   "default": [],
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "disabled": {
       "type": "array",

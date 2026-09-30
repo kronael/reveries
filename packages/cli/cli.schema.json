@@ -22,6 +22,10 @@
           {
             "description": "Source directory with custom settings",
             "type": "object",
+            "required": [
+              "dir"
+            ],
+            "additionalProperties": false,
             "properties": {
               "dir": {
                 "description": "Path of source directory",
@@ -108,6 +112,7 @@
     "storage": {
       "description": "Storage settings",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "dir": {
           "type": "string",
@@ -117,6 +122,7 @@
     },
     "database": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "file": {
           "type": "string",
@@ -156,6 +162,7 @@
     },
     "events": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "file": {
           "type": "string",
@@ -166,6 +173,7 @@
     "pluginManager": {
       "description": "Plugin manager settings",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "dirs": {
           "description": "Load plugins from following directories.\n\nEach file or directory is handled as plugin",
@@ -193,6 +201,10 @@
               },
               {
                 "type": "object",
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false,
                 "properties": {
                   "url": {
                     "description": "Base URL of the plugin service",
@@ -224,6 +236,10 @@
           {
             "description": "Console logger",
             "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
             "properties": {
               "type": {
                 "const": "console"
@@ -250,6 +266,10 @@
           {
             "description": "File logger",
             "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
             "properties": {
               "type": {
                 "const": "file"

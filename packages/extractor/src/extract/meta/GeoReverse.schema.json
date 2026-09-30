@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.geoReverse",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "url": {
       "type": "string",
@@ -9,11 +10,20 @@
     },
     "addressLanguage": {
       "description": "Preffered address language of geo code reverse lookups",
-      "type": "array",
       "default": ["en", "de"],
-      "items": {
-        "type": "string"
-      }
+      "anyOf": [
+        {
+          "description": "Comma separated list of languages",
+          "type": "string",
+          "examples": ["en", "en,de"]
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
     }
   }
 }

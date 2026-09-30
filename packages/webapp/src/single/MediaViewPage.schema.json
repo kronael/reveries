@@ -5,6 +5,7 @@
   "description": "Customize single media view",
   "default": [],
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "disabled": {
       "title": "MediaViewDisableFlags",

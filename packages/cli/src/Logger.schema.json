@@ -8,6 +8,8 @@
       {
         "description": "Console logger",
         "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
         "properties": {
           "type": {
             "const": "console"
@@ -26,6 +28,8 @@
       {
         "description": "File logger",
         "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
         "properties": {
           "type": {
             "const": "file"

@@ -4,6 +4,7 @@
   "title": "GalleryConfig",
   "description": "HomeGallery configuration file\n\nDefault configuration file is gallery.config.yml.\nJSON format is also supported (gallery.config.json)\n\nDirectory value examples:\n- /absolute/directory\n- relative/directory/to/current/working/dir\n- ~/directory/in/your/home\n- ./relative/directory/to/configuration/file\n\nVariable replacement example:\n\n  baseDir: '~'\n  configDir: '{baseDir}/.config/home-gallery'\n\nconfigDir is replaced to '~/.config/home-gallery' and than to '$HOME/.config/home-gallery'\n\nVariables are overwritten by environment variables\n\nVariables are baseDir, configDir, configPrefix, cacheDir and dir in sources\nor environment variables GALLERY_BASE_DIR, GALLERY_CONFIG_DIR, GALLERY_CONFIG_PREFIX, GALLERY_CACHE_DIR",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "baseDir": {
       "description": "Base directory",
@@ -41,6 +42,10 @@
           {
             "description": "Source directory with custom settings",
             "type": "object",
+            "required": [
+              "dir"
+            ],
+            "additionalProperties": false,
             "properties": {
               "dir": {
                 "description": "Path of source directory",
@@ -127,6 +132,7 @@
     "extractor": {
       "description": "Extractor settings",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "excludes": {
           "description": "Exclude file patterns",
@@ -144,6 +150,7 @@
         },
         "image": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "previewSizes": {
               "type": "array",
@@ -166,6 +173,7 @@
         },
         "video": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "previewSize": {
               "description": "used as preview size and preview filename",
@@ -224,6 +232,7 @@
         },
         "apiServer": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "url": {
               "description": "URL of the API server\n\nIn docker compose this is overwritten by GALLERY_API_SERVER env",
@@ -258,6 +267,7 @@
         },
         "geoReverse": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "url": {
               "type": "string",
@@ -265,14 +275,26 @@
             },
             "addressLanguage": {
               "description": "Preffered address language of geo code reverse lookups",
-              "type": "array",
               "default": [
                 "en",
                 "de"
               ],
-              "items": {
-                "type": "string"
-              }
+              "anyOf": [
+                {
+                  "description": "Comma separated list of languages",
+                  "type": "string",
+                  "examples": [
+                    "en",
+                    "en,de"
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
             }
           }
         },
@@ -297,12 +319,40 @@
               }
             ]
           }
+        },
+        "stream": {
+          "description": "Entry stream settings of the extractor",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "concurrent": {
+              "description": "Number of entries processed in parallel. 0 processes one entry after another",
+              "type": "number",
+              "default": 0
+            },
+            "skip": {
+              "description": "Number of entries to skip before extraction starts",
+              "type": "number",
+              "default": 0
+            },
+            "limit": {
+              "description": "Maximum number of entries to process. 0 processes all entries",
+              "type": "number",
+              "default": 0
+            },
+            "printEntry": {
+              "description": "Log every processed entry",
+              "type": "boolean",
+              "default": false
+            }
+          }
         }
       }
     },
     "storage": {
       "description": "Storage settings",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "dir": {
           "type": "string",
@@ -312,6 +362,7 @@
     },
     "database": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "file": {
           "type": "string",
@@ -351,6 +402,7 @@
     },
     "events": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "file": {
           "type": "string",
@@ -360,6 +412,7 @@
     },
     "server": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "port": {
           "default": 3000,
@@ -414,9 +467,11 @@
         "auth": {
           "type": "object",
           "description": "Enable basic authentication users and ip whitelist rules which require no authentication",
+          "additionalProperties": false,
           "properties": {
             "public": {
               "type": "object",
+              "additionalProperties": false,
               "properties": {
                 "filter": {
                   "description": "Database filter for anonymous users",
@@ -433,8 +488,16 @@
               "items": {
                 "anyOf": [
                   {
-                    "description": "Simple username:password pair",
+                    "description": "Simple username:password pair\n\nA single pair is rewritten to username and password properties at load",
                     "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 1,
+                    "additionalProperties": {
+                      "examples": [
+                        "s3cr3t"
+                      ],
+                      "type": "string"
+                    },
                     "properties": {
                       "johndoe": {
                         "examples": [
@@ -447,6 +510,11 @@
                   {
                     "description": "User object with dedicated username, password properties",
                     "type": "object",
+                    "required": [
+                      "username",
+                      "password"
+                    ],
+                    "additionalProperties": false,
                     "properties": {
                       "username": {
                         "type": "string",
@@ -479,6 +547,10 @@
                 "anyOf": [
                   {
                     "type": "object",
+                    "required": [
+                      "allow"
+                    ],
+                    "additionalProperties": false,
                     "properties": {
                       "allow": {
                         "description": "Allow rules without authentication like localhost",
@@ -493,9 +565,38 @@
                   },
                   {
                     "type": "object",
+                    "required": [
+                      "deny"
+                    ],
+                    "additionalProperties": false,
                     "properties": {
                       "deny": {
                         "description": "Deny rules which hosts requires authentication like all",
+                        "examples": [
+                          "all",
+                          "localhost",
+                          "192.168/16"
+                        ],
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "description": "Rule with dedicated type and value properties\n\nA single allow or deny pair is rewritten to this shape at load",
+                    "type": "object",
+                    "required": [
+                      "type",
+                      "value"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "enum": [
+                          "allow",
+                          "deny"
+                        ]
+                      },
+                      "value": {
                         "examples": [
                           "all",
                           "localhost",
@@ -522,9 +623,11 @@
         },
         "api": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "tree": {
               "type": "object",
+              "additionalProperties": false,
               "properties": {
                 "monthGroupSize": {
                   "type": "number",
@@ -537,6 +640,10 @@
               }
             }
           }
+        },
+        "remoteConsoleToken": {
+          "description": "Enables the remote browser console of the webapp when set.\n\nThe token is required by the debug API and the webapp console injection",
+          "type": "string"
         }
       }
     },
@@ -544,6 +651,7 @@
       "title": "AppConfig",
       "description": "Configuration for webapp module",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "title": {
           "type": "string",
@@ -553,6 +661,7 @@
         "pluginManager": {
           "title": "PluginManager",
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "plugins": {
               "title": "PluginUrls",
@@ -613,6 +722,7 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "downloadable": {
                 "type": "boolean",
@@ -629,6 +739,7 @@
           "description": "Customize pages",
           "default": [],
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "disabled": {
               "type": "array",
@@ -655,6 +766,7 @@
               "description": "Customize single media view",
               "default": [],
               "type": "object",
+              "additionalProperties": false,
               "properties": {
                 "disabled": {
                   "title": "MediaViewDisableFlags",
@@ -689,6 +801,7 @@
           "description": "Date format as in linux date command\n  %b month name\n  %d day of month, eg 01\n  %m month, eg 12\n  %Y 4 full year, eg 2025\n  %y 2-digit year, eg 25\n  %a short weekday name, eg. Mon\n  %A full weekday name, eg. Monday\n  %H hour eg 18\n  %I hour eg 06 (12-hour clock)\n  %p am/AM\n  %P AM/PM\n  %M minute, eg 06\n  %S seconds, eg 45",
           "default": [],
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "date": {
               "description": "Date format",
@@ -722,6 +835,7 @@
     "pluginManager": {
       "description": "Plugin manager settings",
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "dirs": {
           "description": "Load plugins from following directories.\n\nEach file or directory is handled as plugin",
@@ -749,6 +863,10 @@
               },
               {
                 "type": "object",
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": false,
                 "properties": {
                   "url": {
                     "description": "Base URL of the plugin service",
@@ -780,6 +898,10 @@
           {
             "description": "Console logger",
             "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
             "properties": {
               "type": {
                 "const": "console"
@@ -806,6 +928,10 @@
           {
             "description": "File logger",
             "type": "object",
+            "required": [
+              "type"
+            ],
+            "additionalProperties": false,
             "properties": {
               "type": {
                 "const": "file"

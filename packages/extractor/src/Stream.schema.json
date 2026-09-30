@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/xemle/home-gallery/master/gallery.config.schema.json#extractor.stream",
+  "description": "Entry stream settings of the extractor",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "concurrent": {
+      "description": "Number of entries processed in parallel. 0 processes one entry after another",
+      "type": "number",
+      "default": 0
+    },
+    "skip": {
+      "description": "Number of entries to skip before extraction starts",
+      "type": "number",
+      "default": 0
+    },
+    "limit": {
+      "description": "Maximum number of entries to process. 0 processes all entries",
+      "type": "number",
+      "default": 0
+    },
+    "printEntry": {
+      "description": "Log every processed entry",
+      "type": "boolean",
+      "default": false
+    }
+  }
+}
