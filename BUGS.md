@@ -1271,3 +1271,27 @@ sits, which is why it went unnoticed. The dead error branch is the tell.
 - **Status:** open
 - **Fix:** `if (index >= 0)`, and decide whether the example should carry an
   uncommented marker for the replace to find.
+
+## RV63 — Pyright walks the inference venv, so `make right` cannot run (2026-09-30, open)
+
+`inference-api/pyproject.toml:43` sets `exclude = ["tests",
+"download_models.py"]` and omits `.venv`, which holds 1.2GB of torch and
+transformers inside the project directory. Pyright therefore analyses the
+whole virtual environment to check 10 source files. On this host, already at
+11 of 16GB, the run produces no output and is killed: one attempt exited 247,
+a later one was still silent after 28 minutes.
+
+So the `right` gate is half-verified on every change. The TypeScript half
+passes and the Python half never completes, which reads as "could not verify"
+in report after report rather than as a fixable configuration gap. The same
+capacity wall is recorded in RV7, but this instance is not a capacity problem
+— it is a missing exclude.
+
+- **Severity:** medium
+- **Scope:** inference service type checking
+- **Affected:** `make right`, and every claim that depends on it
+- **Source:** `inference-api/pyproject.toml:43` against `inference-api/.venv`
+- **Status:** open
+- **Fix:** add `.venv` to the pyright `exclude` list, or set `venvPath` and
+  `venv` so pyright resolves imports from the environment without analysing
+  it. Re-run `make -C inference-api right` and record the real duration.
