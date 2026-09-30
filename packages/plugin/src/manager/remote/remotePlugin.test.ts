@@ -351,7 +351,7 @@ const runBatch = async (batch: {sha1sum: string, probe: TEntryProbe}[]) => {
     colourSchema,
     storage as any,
     [PREVIEW_SUFFIX],
-    recorder as any,
+    recorder,
   )
 
   for (const {sha1sum, probe} of batch) {
