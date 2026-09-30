@@ -22,9 +22,6 @@
           {
             "description": "Source directory with custom settings",
             "type": "object",
-            "required": [
-              "dir"
-            ],
             "additionalProperties": false,
             "properties": {
               "dir": {
@@ -201,9 +198,6 @@
               },
               {
                 "type": "object",
-                "required": [
-                  "url"
-                ],
                 "additionalProperties": false,
                 "properties": {
                   "url": {
@@ -236,9 +230,6 @@
           {
             "description": "Console logger",
             "type": "object",
-            "required": [
-              "type"
-            ],
             "additionalProperties": false,
             "properties": {
               "type": {
@@ -266,9 +257,6 @@
           {
             "description": "File logger",
             "type": "object",
-            "required": [
-              "type"
-            ],
             "additionalProperties": false,
             "properties": {
               "type": {

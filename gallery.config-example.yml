@@ -51,12 +51,12 @@
 #
 # default: []
 #
-sources:
+#sources:
   # Simple source directory with default settings
   #- /home/me/Photos
   # Source directory with custom settings
   # [dir property] Path of source directory
-  - dir: /home/me/Photos
+  #- dir: /home/me/Photos
     # Index filename which must be unique
     #
     # For directory /mnt/photos the index file is {configDir}/photos.idx
@@ -247,64 +247,7 @@ sources:
   # default: '{configDir}/{configPrefix}events.db'
   #file: '{configDir}/{configPrefix}events.db'
 
-server:
-  # Enable basic authentication users and ip whitelist rules which require no authentication
-  auth:
-    #
-    # Passwords can be in plain text, {SHA} or {SHA256-salted}.
-    #
-    # Hashed password can be generated via
-    #   node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" 'password'
-    #   {SHA256-salted}FkcbhhcHYW0DdE9u.P9Ik9MG8ldtO0fzGB+RV186vi8PZMomsya5OWC0AEiA=
-    #   node -e "pw=process.argv[1]||'';sha1=require('crypto').createHash('sha1').update(pw).digest('base64');console.log('{SHA}'+sha1)" password
-    #   {SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g=
-    #
-    users:
-      # Simple username:password pair
-      #
-      # A single pair is rewritten to username and password properties at load
-      #- johndoe: s3cr3t
-      # User object with dedicated username, password properties
-      - username: guest
-        password: '{SHA256-salted}W1jrZgK81z06YLhA.qTSmeyYtPP19ZEpGiiAyVn61nly4jqbuuGoSefzLm98='
-        # Database filter for the user
-        #filter: 'year >= 2019 not tag:private'
-    #
-    # Rules when the request need authentication
-    # First matching rule wins.
-    #
-    # For public gallery use
-    # rules:
-    #   - allow: localhost
-    #   - deny: all
-    #
-    rules:
-      # [allow property] Allow rules without authentication like localhost
-      #
-      # examples:
-      #   * all
-      #   * localhost
-      #   * '192.168/16'
-      - allow: all
-      # [deny property] Deny rules which hosts requires authentication like all
-      #
-      # examples:
-      #   * all
-      #   * localhost
-      #   * '192.168/16'
-      - deny: all
-      # Rule with dedicated type and value properties
-      #
-      # A single allow or deny pair is rewritten to this shape at load
-      - type: allow # one of: allow, deny
-        # examples:
-        #   * all
-        #   * localhost
-        #   * '192.168/16'
-        value: all
-    #public:
-      # Database filter for anonymous users
-      #filter: 'year >= 2024 tag:public'
+#server:
   # default: 3000
   #port: 3000
   # default: '0.0.0.0'
@@ -322,6 +265,63 @@ server:
   #publicUrl: 'https://acme.com/gallery'
   # Open browser when server starts
   #openBrowser: true
+  # Enable basic authentication users and ip whitelist rules which require no authentication
+  #auth:
+    #public:
+      # Database filter for anonymous users
+      #filter: 'year >= 2024 tag:public'
+    #
+    # Passwords can be in plain text, {SHA} or {SHA256-salted}.
+    #
+    # Hashed password can be generated via
+    #   node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" 'password'
+    #   {SHA256-salted}FkcbhhcHYW0DdE9u.P9Ik9MG8ldtO0fzGB+RV186vi8PZMomsya5OWC0AEiA=
+    #   node -e "pw=process.argv[1]||'';sha1=require('crypto').createHash('sha1').update(pw).digest('base64');console.log('{SHA}'+sha1)" password
+    #   {SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g=
+    #
+    #users:
+      # Simple username:password pair
+      #
+      # A single pair is rewritten to username and password properties at load
+      #- johndoe: s3cr3t
+      # User object with dedicated username, password properties
+      #- username: guest
+        #password: '{SHA256-salted}W1jrZgK81z06YLhA.qTSmeyYtPP19ZEpGiiAyVn61nly4jqbuuGoSefzLm98='
+        # Database filter for the user
+        #filter: 'year >= 2019 not tag:private'
+    #
+    # Rules when the request need authentication
+    # First matching rule wins.
+    #
+    # For public gallery use
+    # rules:
+    #   - allow: localhost
+    #   - deny: all
+    #
+    #rules:
+      # [allow property] Allow rules without authentication like localhost
+      #
+      # examples:
+      #   * all
+      #   * localhost
+      #   * '192.168/16'
+      #- allow: all
+      # [deny property] Deny rules which hosts requires authentication like all
+      #
+      # examples:
+      #   * all
+      #   * localhost
+      #   * '192.168/16'
+      #- deny: all
+      # Rule with dedicated type and value properties
+      #
+      # A single allow or deny pair is rewritten to this shape at load
+      #- type: allow # one of: allow, deny
+        # examples:
+        #   * all
+        #   * localhost
+        #   * '192.168/16'
+        #value: all
   # Import sources on server start
   #
   # default: true
@@ -448,20 +448,7 @@ server:
     #hourMinute: '%H:%M'
 
 # Plugin manager settings
-pluginManager:
-  #
-  # List of dedicated plugin files or plugin service URLs.
-  #
-  # A plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json
-  #
-  # examples:
-  #   * './my-plugin'
-  #   * {"url":"http://127.0.0.1:3001"}
-  #
-  plugins:
-    #- ...any string
-    # [url property] Base URL of the plugin service
-    - url: ""
+#pluginManager:
   #
   # Load plugins from following directories.
   #
@@ -473,6 +460,19 @@ pluginManager:
   #dirs:
     #- ...any string
   #
+  # List of dedicated plugin files or plugin service URLs.
+  #
+  # A plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json
+  #
+  # examples:
+  #   * './my-plugin'
+  #   * {"url":"http://127.0.0.1:3001"}
+  #
+  #plugins:
+    #- ...any string
+    # [url property] Base URL of the plugin service
+    #- url: ""
+  #
   # Disable plugins by name or by name.extension
   #
   # examples:
@@ -482,9 +482,9 @@ pluginManager:
     #- ...any string
 
 # Logger settings
-logger:
+#logger:
   # Console logger
-  - type: console
+  #- type: console
     # Log level
     #
     # default: info
@@ -492,7 +492,7 @@ logger:
     # Use newline delimited JSON if format is set to json
     #format: json
   # File logger
-  - type: file
+  #- type: file
     # Log level
     #
     # default: debug

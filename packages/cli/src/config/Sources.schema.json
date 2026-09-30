@@ -15,7 +15,6 @@
       {
         "description": "Source directory with custom settings",
         "type": "object",
-        "required": ["dir"],
         "additionalProperties": false,
         "properties": {
           "dir": {

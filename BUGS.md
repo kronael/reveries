@@ -1061,6 +1061,10 @@ whatever it was given, so `database: {filee: ...}` kept the typo, added the
 `database.file` default beside it, and the run continued on the default. Spec
 3/1's fail-closed persistence contract names this first.
 
+`additionalProperties: false` shipped; `required` did not, because the example
+generator turns a required key's whole branch on and that breaks
+`gallery run init` — RV61 has the evidence and the fix.
+
 The check rejects three things that previously passed silently and are not
 fixed here: a root key that only holds a YAML anchor (`defaults: &d`, as in
 `go/parity/cli_read.test.mjs:119`), the CLI-argument sections `export`,
@@ -1205,3 +1209,65 @@ gate catches this either way.
 - **Status:** proposed
 - **Fix:** give the injected config its own schema beside the config section's,
   and declare `entries`, `basePath` and `injectRemoteConsole` there.
+
+## RV61 — A required key uncomments its whole branch in the example config (2026-09-30, proposed)
+
+`schema-to-yaml` renders a required property uncommented and propagates that
+up the ancestor chain: `YamlNode`'s constructor calls `setRequired()`, which
+walks to the parent. `schema-to-yaml.test.js:73` pins it — an optional `foo`
+with a required `foo.baz` renders `foo:` and `baz: 0` both active — so it is
+deliberate, not an accident.
+
+It has never run against this schema, because the schema had no `required` at
+all until RV56. Adding it broke `gallery run init`. Every key that `required`
+can be justified for sits inside an optional branch whose example values are
+placeholders, so uncommenting the branch activates them. With
+`required: ["dir"]` on the `sources` object, `required: ["type"]` on
+`logger[]`, `required: ["url"]` on `pluginManager.plugins[]` and the
+`server.auth` pairs, `gallery run init` produced a config with 17 active lines
+instead of 2: a second source pointing at `/home/me/Photos`, a `guest` user
+with the example password, `allow: all`, `deny: all` and `type: allow` rules
+all at once, `plugins: [{url: ""}]`, and a `logger` block. It then failed to
+load on the placeholder source directory.
+
+RV56 therefore shipped `additionalProperties: false` without `required`. An
+unknown key is still a hard error; a missing one is not. The gap is real —
+`sources: [{offline: true}]` with no `dir`, `logger: [{level: info}]` with no
+`type`, and `pluginManager.plugins: [{}]` with no `url` are all accepted, and
+each one reaches a reader that does not guard against it.
+
+The fix is a redesign of the generator's own contract, which is why it is a
+proposal: a property should render uncommented only when its parent renders
+uncommented, so `required` describes the object's shape rather than switching
+the example on. That changes `schema-to-yaml.test.js:73` and every generated
+example, and it should land before `required` is added to the schema.
+
+- **Severity:** medium
+- **Scope:** config example generation, and `required` in the config schema
+- **Affected:** `gallery run init`, and the five `required` sets RV56 could not ship
+- **Source:** packages/dev-tools/src/schema/YamlNode.js:47, packages/dev-tools/src/schema/schema-to-yaml.test.js:73
+- **Status:** proposed
+- **Fix:** compute presence downward from the root instead of propagating
+  `required` upward, then add `required` to the source schemas.
+
+## RV62 — A missing sources marker appends instead of failing the init (2026-09-30, open)
+
+`setData` finds the `sources:` marker with `findIndex` and then tests
+`if (index)`. `findIndex` returns `-1` when the marker is absent, which is
+truthy, so `lines.splice(-1, 2, ...)` inserts the source list one line from
+the end of the file instead of throwing the "Source marker could not be found"
+error the next branch exists to raise. `gallery.config-example.yml` comments
+every line, so the marker never matches and every `gallery run init` has taken
+this path: the config it writes carries its `sources` at line 504 rather than
+at line 54.
+
+The result happens to load, because YAML does not care where a top-level key
+sits, which is why it went unnoticed. The dead error branch is the tell.
+
+- **Severity:** low
+- **Scope:** configuration initialization
+- **Affected:** every `gallery run init`
+- **Source:** packages/cli/src/config/init.js:11
+- **Status:** open
+- **Fix:** `if (index >= 0)`, and decide whether the example should carry an
+  uncommented marker for the replace to find.

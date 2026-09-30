@@ -8,7 +8,6 @@
       {
         "description": "Console logger",
         "type": "object",
-        "required": ["type"],
         "additionalProperties": false,
         "properties": {
           "type": {
@@ -28,7 +27,6 @@
       {
         "description": "File logger",
         "type": "object",
-        "required": ["type"],
         "additionalProperties": false,
         "properties": {
           "type": {
