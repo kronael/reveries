@@ -925,6 +925,11 @@ Found while adding the plugin-service URL form to `pluginManager.plugins` on
 2026-09-28; the trailing newline was restored by hand and the two unrelated
 files were reverted.
 
+Recurred on 2026-09-30 in RV56 and RV57. The trailing newline was restored by
+hand again on all three files; `AppConfig.ts` could not be reverted this time,
+because that regeneration is part of the change, so its `FeatureFlags` rewrap
+is now committed.
+
 - **Severity:** low
 - **Scope:** config schema and type generation
 - **Affected:** every regeneration of the root config files, the extractor
@@ -1045,3 +1050,158 @@ is a pinned CLI behaviour, so it needs the same sign-off RV32 is waiting on.
 - **Status:** open
 - **Fix:** fail the command when the run appended to any failure manifest,
   together with RV32.
+
+## RV56 — ✅ FIXED 2026-09-30 Config failed open on an unknown or mistyped key (2026-09-30, open)
+
+`gallery.config.schema.json` was 853 lines of draft-2020-12 with zero
+`required` and zero `additionalProperties: false`, and no validator ever ran
+it — its only consumer was `json-schema-to-typescript` in
+`packages/dev-tools`, which generates types. `expandConfigDefaults` spreads
+whatever it was given, so `database: {filee: ...}` kept the typo, added the
+`database.file` default beside it, and the run continued on the default. Spec
+3/1's fail-closed persistence contract names this first.
+
+The check rejects three things that previously passed silently and are not
+fixed here: a root key that only holds a YAML anchor (`defaults: &d`, as in
+`go/parity/cli_read.test.mjs:119`), the CLI-argument sections `export`,
+`exportMeta`, `remote`, `createPlugin`, `fileIndex`, `storage.dryRun` and
+`database.updated` when written into the config file rather than supplied by
+`mapArgs` after the load, and `database.supportedTypes` as an array — see
+RV59.
+
+- **Severity:** high
+- **Scope:** configuration load
+- **Affected:** every mistyped configuration key
+- **Source:** packages/cli/src/config/expand-defaults.js:24, gallery.config.schema.json
+- **Status:** resolved-not-yet-removed
+- **Fix:** 6384392, 3b065a9
+
+## RV57 — ✅ FIXED 2026-09-30 The generated config schema was not a valid draft-2020-12 document (2026-09-30, open)
+
+`insertSchema` takes the insertion path from each sub-schema's `$id` fragment
+— `#extractor.apiServer` means `properties.extractor.apiServer` — and then
+inserts the sub-schema with that `$id` still on it. Draft 2019-09 and later
+forbid a non-empty fragment in `$id`, so Ajv 8 refused the whole file with
+fifteen `$id must match pattern "^[^#]*#?$"` errors and no validator could
+load it. `json-schema-to-typescript` ignores `$id`, which is why the only
+consumer never noticed.
+
+- **Severity:** high
+- **Scope:** config schema generation
+- **Affected:** every merged schema — the root and all four package aggregates
+- **Source:** packages/dev-tools/src/schema/schema-merge.js:116
+- **Status:** resolved-not-yet-removed
+- **Fix:** 027a0e3
+
+## RV58 — Four config settings are read under a misspelled key (2026-09-30, open)
+
+Four documented settings have never had any effect, because the reader spells
+the key differently from the schema that documents it:
+
+- `sources[].maxFileSize` is read as `source.maxFilesize`
+  (`packages/cli/src/tasks/import-sources.js:22,23`).
+- `extractor.image.previewQuality` is read as
+  `config?.extrator?.image?.previewQuality`
+  (`packages/extractor/src/extract/image/image-resizer.js:152`), so the
+  quality is always the literal 80 even though `expand-defaults.js:62` and
+  `go/internal/cli/defaults.go:51` both set the key.
+- `server.api.tree.ignoreRecentYears` is read as
+  `treeConfig.irgnoreRecentYears`
+  (`packages/server/src/api/database/tree/index.js:17`).
+- `--remote-console-token` writes `server.removeConsoleToken`
+  (`packages/cli/src/server.js:44`) while
+  `packages/server/src/api/debug/index.js:9` and
+  `packages/server/src/webapp-middleware.js:32` read
+  `server.remoteConsoleToken`. `go/internal/cli/arg_mappings.go:125` carries
+  the misspelling deliberately, with a comment, for parity.
+
+RV56's fail-closed check makes the first one visible from the outside: a
+configuration that spells `maxFilesize` the way the code reads it is now
+rejected, and the spelling the schema documents is still ignored.
+
+Fixing any of them changes behaviour for configurations that already set the
+working spelling, and the fourth is a pinned parity mapping, so all four need
+the oracle and the Go port changed together.
+
+- **Severity:** medium
+- **Scope:** configuration keys
+- **Affected:** `maxFileSize`, `previewQuality`, `ignoreRecentYears` and
+  `--remote-console-token`
+- **Source:** packages/cli/src/tasks/import-sources.js:22, packages/extractor/src/extract/image/image-resizer.js:152, packages/server/src/api/database/tree/index.js:17, packages/cli/src/server.js:44
+- **Status:** open
+- **Fix:** correct each reader and its Go counterpart in one change, with a
+  parity fixture per key.
+
+## RV59 — Seven schema defaults disagree with the defaults the code assigns (2026-09-30, open)
+
+The schema documents one default and the code assigns another. In every case
+both `expand-defaults.js` and `go/internal/cli/defaults.go` agree with each
+other and only the schema differs, so the schema is the outlier rather than
+the authority:
+
+| Path | schema | code |
+|---|---|---|
+| `extractor.apiServer.concurrent` | 30 | 5 (`expand-defaults.js:78`, `defaults.go:64`) |
+| `extractor.geoReverse.addressLanguage` | `["en", "de"]` | `"en"` (`expand-defaults.js:72`, `defaults.go:59`) |
+| `extractor.video.maxVideoBitRate` | 30 | 4000 (`video-utils.js:52`) |
+| `server.api.tree.monthGroupSize` | 4 | 3 (`tree/index.js:17`) |
+| `server.importSources` | `true` | never set, so falsy (`expand-defaults.js:93-100`) |
+| `webapp.format.date` | `%d.%m.%Y` | `%d.%m.%y` (`Details.tsx:19`) |
+| `database.supportedTypes` | a scalar `enum` | an array (`packages/cli/src/database.js:6`, `command_defaults.go:10`) |
+
+`maxVideoBitRate: 30` sits directly below `frameRate: 30` in
+`Video.schema.json` and looks copied from it.
+
+RV56 widened `addressLanguage` to accept the string the code assigns, because
+`getAcceptLanguageValue` splits a string on commas, but left the declared
+default alone. `database.supportedTypes` is the one that now rejects
+something: a user who writes the array the code itself assigns fails the enum.
+
+Not fixed here: changing a code default changes runtime behaviour in two
+implementations at once and needs a parity fixture per value, and changing a
+schema default rewrites the generated `gallery.config-example.yml` that
+documents it.
+
+- **Severity:** medium
+- **Scope:** config defaults and their documentation
+- **Affected:** seven settings, and the example config generated from them
+- **Source:** gallery.config.schema.json, packages/cli/src/config/expand-defaults.js, go/internal/cli/defaults.go
+- **Status:** open
+- **Fix:** decide each value once, then change the schema, the oracle and the
+  Go defaults together.
+
+## RV60 — One schema is both the webapp config section and the injected AppConfig (2026-09-30, open)
+
+`packages/webapp/webapp.schema.json` generates
+`packages/webapp/src/config/AppConfig.ts` *and* supplies the `webapp` section
+of the config file. The two objects are not the same: the server injects
+`entries` (`packages/server/src/webapp-middleware.js:39,48`), `basePath` and
+`injectRemoteConsole` (`:31-32`) into the object the browser reads as
+`AppConfig`, and none of the three is in the schema.
+
+RV56 closed the `webapp` node, which was right for the config file and
+removed the `[k: string]: unknown` index signature that had been hiding the
+mismatch. `packages/webapp` now reports three type errors it did not before,
+on top of the 150 it already had:
+
+```
+src/config/useAppConfig.ts(10,3): 'entries' does not exist in type 'AppConfig'
+src/init/useLoadDatabase.ts(21,25): Property 'entries' does not exist on type 'AppConfig'
+src/list/scrollbar/index.tsx(35,106): AppConfig.FormatUtils is not assignable to utils/FormatUtils.FormatUtils
+```
+
+Declaring the injected keys in the schema would make them accepted config
+file keys, which is the opposite of what RV56 is for, so the fix is to split
+the injected `AppConfig` schema from the `webapp` config section. That is a
+new contract for the server/webapp boundary and needs sign-off.
+
+`make right` does not typecheck `packages/webapp`, so nothing in the declared
+gate catches this either way.
+
+- **Severity:** medium
+- **Scope:** webapp config contract
+- **Affected:** `AppConfig` consumers and the `webapp` config section
+- **Source:** packages/webapp/webapp.schema.json, packages/server/src/webapp-middleware.js:31
+- **Status:** proposed
+- **Fix:** give the injected config its own schema beside the config section's,
+  and declare `entries`, `basePath` and `injectRemoteConsole` there.
