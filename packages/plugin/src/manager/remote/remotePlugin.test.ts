@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+import fc from 'fast-check'
 import fs from 'fs/promises'
 import http from 'http'
 import path from 'path'
@@ -6,7 +8,9 @@ import t from 'tap'
 import { TPlugin } from '@home-gallery/types'
 
 import { PluginManager } from '../manager.js'
-import { IMAGE_PREVIEW_PLUGIN } from './remotePlugin.js'
+import { validateBySchema } from './jsonSchema.js'
+import { TFailureRecord } from './manifest.js'
+import { createExtractorTask, IMAGE_PREVIEW_PLUGIN, TEntryProbe } from './remotePlugin.js'
 
 type TServiceOption = {
   descriptor: any
@@ -15,6 +19,7 @@ type TServiceOption = {
 }
 
 const PREVIEW_SUFFIX = 'image-preview-800.jpg'
+const SPLIT_SEED = 20260930
 
 const extractorContext = {
   type: 'extractorContext',
@@ -81,13 +86,16 @@ async function startService(option: TServiceOption) {
 }
 
 const createStorage = () => {
-  const written: {[suffix: string]: any} = {}
+  const writes: {entry: string, suffix: string, data: unknown}[] = []
   return {
-    written,
+    writes,
+    get written() {
+      return Object.fromEntries(writes.map(write => [write.suffix, write.data]))
+    },
     hasFile: (_: any, suffix: string) => suffix == PREVIEW_SUFFIX,
     readFile: async () => Buffer.from('not a real jpeg'),
-    writeFile: async (_: any, suffix: string, data: any) => {
-      written[suffix] = data
+    writeFile: async (entry: any, suffix: string, data: any) => {
+      writes.push({entry: entry.sha1sum, suffix, data})
     },
   }
 }
@@ -264,5 +272,151 @@ t.test('remote plugin database mapping', async t => {
 
     t.same(media.plugin.dominantColour.rgb, [10, 20, 30])
     t.equal(media.id, 'abc123')
+  })
+})
+
+const channelArb = fc.integer({min: 0, max: 255})
+
+const answerArb = fc.oneof(
+  {weight: 6, arbitrary: fc.record({rgb: fc.array(channelArb, {minLength: 3, maxLength: 3})})},
+  {weight: 2, arbitrary: fc.record({rgb: fc.array(channelArb, {maxLength: 5})})},
+  {weight: 1, arbitrary: fc.constant({})},
+  {weight: 1, arbitrary: fc.jsonValue()},
+)
+
+const probeArb = fc.oneof(
+  fc.record({
+    failure: fc.record({
+      stage: fc.constantFrom('ready', 'extract'),
+      error: fc.string({minLength: 1, maxLength: 20}),
+    }),
+    data: fc.constant(undefined),
+  }),
+  fc.record({failure: fc.constant(undefined), data: answerArb}),
+)
+
+const sha1sumArb = fc.string({
+  unit: fc.constantFrom(...'0123456789abcdef'),
+  minLength: 8,
+  maxLength: 8,
+})
+
+const batchArb = fc.uniqueArray(
+  fc.record({sha1sum: sha1sumArb, probe: probeArb}),
+  {minLength: 1, maxLength: 20, selector: entry => entry.sha1sum},
+)
+
+const createClient = () => {
+  let probe: TEntryProbe = {failure: undefined, data: undefined}
+  return {
+    use: (next: TEntryProbe) => {
+      probe = next
+    },
+    getHealth: async () => probe.failure?.stage == 'ready'
+      ? {ready: false, error: probe.failure.error}
+      : {ready: true, error: null},
+    extract: async () => {
+      if (probe.failure?.stage == 'extract')
+        throw new Error(probe.failure.error)
+      return probe.data
+    },
+  }
+}
+
+const createRecorder = () => {
+  const failures: TFailureRecord[] = []
+  return {
+    failures,
+    file: 'dominantColour-failures.ndjson',
+    record: async (failure: TFailureRecord) => {
+      failures.push(failure)
+    },
+  }
+}
+
+/**
+ * Runs the real extraction task over one batch and reports the split it made.
+ *
+ * `kept` is what reached storage and `failed` is what reached the manifest —
+ * the same two places the 85-entry run counted.
+ */
+const runBatch = async (batch: {sha1sum: string, probe: TEntryProbe}[]) => {
+  const client = createClient()
+  const storage = createStorage()
+  const recorder = createRecorder()
+  const task = createExtractorTask(
+    colourDescriptor(),
+    colourDescriptor().capabilities[0],
+    client as any,
+    colourSchema,
+    storage as any,
+    [PREVIEW_SUFFIX],
+    recorder as any,
+  )
+
+  for (const {sha1sum, probe} of batch) {
+    client.use(probe)
+    await task.task({...imageEntry(), sha1sum})
+  }
+
+  return {kept: storage.writes, failed: recorder.failures}
+}
+
+t.test('remote plugin extraction split', async t => {
+  t.test('the generated batches reach both sides and every failure stage', async t => {
+    const stages: {[stage: string]: number} = {}
+    let kept = 0
+    let failed = 0
+    let both = 0
+
+    for (const batch of fc.sample(batchArb, {numRuns: 200, seed: SPLIT_SEED})) {
+      const split = await runBatch(batch)
+      kept += split.kept.length
+      failed += split.failed.length
+      if (split.kept.length && split.failed.length)
+        both++
+      split.failed.forEach(failure => stages[failure.stage] = (stages[failure.stage] || 0) + 1)
+    }
+
+    t.ok(kept > 0, `${kept} entries were kept`)
+    t.ok(failed > 0, `${failed} entries failed`)
+    t.ok(both > 100, `${both} of 200 batches split into both sides`)
+    t.same(Object.keys(stages).sort(), ['extract', 'ready', 'validate'])
+    Object.entries(stages).forEach(([stage, count]) => t.comment(`failed at ${stage}: ${count}`))
+  })
+
+  t.test('kept plus failed is the batch, disjoint, each entry once', async t => {
+    await fc.assert(fc.asyncProperty(batchArb, async batch => {
+      const {kept, failed} = await runBatch(batch)
+      const keptEntries = kept.map(write => write.entry)
+      const failedEntries = failed.map(failure => failure.entry)
+
+      assert.equal(kept.length + failed.length, batch.length, 'kept plus failed is the batch total')
+      assert.deepEqual(keptEntries.filter(entry => failedEntries.includes(entry)), [], 'kept and failed are disjoint')
+      assert.deepEqual(
+        [...keptEntries, ...failedEntries].sort(),
+        batch.map(entry => entry.sha1sum).sort(),
+        'every entry appears in exactly one side',
+      )
+    }), {numRuns: 200, seed: SPLIT_SEED})
+
+    t.pass('200 generated batches partition into kept and failed')
+  })
+
+  t.test('a kept entry satisfies the schema and a failed one carries its reason', async t => {
+    await fc.assert(fc.asyncProperty(batchArb, async batch => {
+      const {kept, failed} = await runBatch(batch)
+
+      for (const write of kept) {
+        assert.equal(write.suffix, 'dominant-colour.json', 'a kept entry is written under the capability suffix')
+        assert.equal(validateBySchema(write.data, colourSchema), null, 'a kept entry satisfies the schema')
+      }
+      for (const failure of failed) {
+        assert.ok(['ready', 'extract', 'validate'].includes(failure.stage), `unknown stage ${failure.stage}`)
+        assert.ok(failure.error.length > 0, 'a failed entry carries a reason')
+      }
+    }), {numRuns: 200, seed: SPLIT_SEED})
+
+    t.pass('no entry lands on the wrong side of the split')
   })
 })

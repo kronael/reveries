@@ -17,6 +17,34 @@ const READY_TTL = 5000
 
 export type TCapabilitySchemas = {[capability: string]: TJsonSchema}
 
+export type TEntryProbe = {
+  failure: {stage: string, error: string} | undefined
+  data: unknown
+}
+
+export type TEntryOutcome =
+  | {kept: true, data: unknown}
+  | {kept: false, stage: string, error: string}
+
+/**
+ * Which side of the extraction split one entry falls on.
+ *
+ * Every probe lands on exactly one side: an entry the stage could not process
+ * is a failure with a stage and a reason, never an entry passed through
+ * untouched. The caller writes a kept entry and records a failed one, so kept
+ * plus failed is the number of entries the stage saw.
+ */
+export function classifyEntry(probe: TEntryProbe, schema: TJsonSchema): TEntryOutcome {
+  if (probe.failure)
+    return {kept: false, ...probe.failure}
+
+  const invalid = validateBySchema(probe.data, schema)
+  if (invalid)
+    return {kept: false, stage: 'validate', error: invalid}
+
+  return {kept: true, data: probe.data}
+}
+
 /**
  * Turns a fetched descriptor into an ordinary plugin.
  *
@@ -78,7 +106,7 @@ function createExtractor(
   }
 }
 
-function createExtractorTask(
+export function createExtractorTask(
   descriptor: TRemoteDescriptor,
   capability: TRemoteCapability,
   client: RemotePluginClient,
@@ -96,18 +124,25 @@ function createExtractorTask(
     await manifest.record({entry: entry.sha1sum, capability: capability.name, stage, error})
   }
 
-  const isReady = async (entry: TExtractorEntry) => {
-    if (Date.now() < readyUntil)
-      return true
-
-    const health = await client.getHealth()
-    if (!health.ready) {
-      readyUntil = 0
-      await recordFailure(entry, 'ready', health.error || 'not ready')
-      return false
+  const probeEntry = async (entry: TExtractorEntry): Promise<TEntryProbe> => {
+    if (Date.now() >= readyUntil) {
+      const health = await client.getHealth()
+      if (!health.ready) {
+        readyUntil = 0
+        return {failure: {stage: 'ready', error: health.error || 'not ready'}, data: undefined}
+      }
+      readyUntil = Date.now() + READY_TTL
     }
-    readyUntil = Date.now() + READY_TTL
-    return true
+
+    const suffix = previewSuffix(entry)!
+    const buffer = await storage.readFile(entry, suffix)
+
+    return client.extract(capability.name, buffer)
+      .then(data => ({failure: undefined, data}))
+      .catch((err: any) => {
+        readyUntil = 0
+        return {failure: {stage: 'extract', error: `${err.message || err}`}, data: undefined}
+      })
   }
 
   return {
@@ -119,28 +154,11 @@ function createExtractorTask(
       return !!previewSuffix(entry)
     },
     async task(entry: TExtractorEntry) {
-      if (!await isReady(entry))
-        return
+      const outcome = classifyEntry(await probeEntry(entry), schema)
+      if (!outcome.kept)
+        return recordFailure(entry, outcome.stage, outcome.error)
 
-      const suffix = previewSuffix(entry)!
-      const buffer = await storage.readFile(entry, suffix)
-
-      const data = await client.extract(capability.name, buffer)
-        .catch(async (err: any) => {
-          readyUntil = 0
-          await recordFailure(entry, 'extract', `${err.message || err}`)
-          return undefined
-        })
-      if (typeof data == 'undefined')
-        return
-
-      const invalid = validateBySchema(data, schema)
-      if (invalid) {
-        await recordFailure(entry, 'validate', invalid)
-        return
-      }
-
-      await storage.writeFile(entry, capability.entrySuffix, data)
+      await storage.writeFile(entry, capability.entrySuffix, outcome.data)
     },
   }
 }
