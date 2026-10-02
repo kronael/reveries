@@ -1320,3 +1320,88 @@ capacity wall is recorded in RV7, but this instance is not a capacity problem
 - **Fix:** add `.venv` to the pyright `exclude` list, or set `venvPath` and
   `venv` so pyright resolves imports from the environment without analysing
   it. Re-run `make -C inference-api right` and record the real duration.
+
+## RV64 — The Go server serves no search (2026-10-02, open)
+
+`go/cmd/gallery` registers eight routes (`go/cmd/gallery/main.go:273-280`) and
+none of them is `text-embed`. The browser's semantic plugin posts the query
+text to the gallery's own `text-embed` route
+(`packages/plugin/src/query/semanticQueryPlugin.ts:123`), which only the
+TypeScript server answers (`packages/server/src/api/text-embed.js`). On the Go
+server the request falls through to the webapp handler.
+
+`handleDatabase` (`go/cmd/gallery/main.go:333`) reads `offset` and `limit` and
+nothing else, so `GET /api/database.json?q=semantic:dog` returns the whole
+library instead of the one entry the TypeScript server returns. RV35 and RV39
+are fixed in the TypeScript server only. The image the README ships is the Go
+one, so the product the README describes has no working search.
+
+- **Severity:** high
+- **Scope:** Go server, semantic and text search
+- **Affected:** every deployment of `reveries-go:local`
+- **Source:** `go/cmd/gallery/main.go:273-280,333`
+- **Status:** open
+- **Fix:** proxy `text-embed` to `extractor.apiServer` as
+  `packages/server/src/api/text-embed.js` does, then port the query filter
+  behind the existing query AST, with a parity fixture against
+  `?q=semantic:dog`.
+
+## RV65 — The Go server ignores `server.auth` (2026-10-02, open)
+
+The TypeScript server mounts `getAuthMiddleware(config)` in front of every
+route (`packages/server/src/app.js:63`), so `server.auth.users` and
+`server.auth.rules` gate the gallery. `go/cmd/gallery` reads neither: no file
+under `go/cmd/gallery` names auth, and the eight routes it registers
+(`go/cmd/gallery/main.go:273-280`) answer anyone who can reach the port. A
+configuration that protects the TypeScript gallery publishes the same photos
+openly once the Go image replaces it. The 2026-09-26 host audit found port
+49179 answering 200 without credentials on the internal network.
+
+- **Severity:** high (security)
+- **Scope:** Go server, access control
+- **Affected:** every `reveries-go:local` deployment with `server.auth` set
+- **Source:** `go/cmd/gallery/main.go:273-280` against `packages/server/src/app.js:63`
+- **Status:** open
+- **Fix:** port the auth middleware (users, allow/deny rules, the
+  `keyValueToProps` shape) with a parity fixture, and refuse to start when
+  `server.auth` is set and cannot be enforced.
+
+## RV66 — The Go server lacks four routes the TypeScript server serves (2026-10-02, open)
+
+Beyond search (RV64) and auth (RV65), the TypeScript server answers
+`GET /api/plugins.json`, `GET /api/database/tree/:hash`, `/api/sources` and
+`POST /api/debug/console` (`packages/server/src/api/`), plus CORS and
+compression middleware (`packages/server/src/app.js:58-59`). The Go server has
+none of them, and the README documents `GET /api/plugins.json` as served. The
+Node server cannot be retired while any of these are in use.
+
+- **Severity:** medium
+- **Scope:** Go server, HTTP parity
+- **Affected:** plugin status view, tree browsing, source file access, remote console
+- **Source:** `go/cmd/gallery/main.go:273-280` against `packages/server/src/app.js:58-77`
+- **Status:** open
+- **Fix:** port each route behind a byte-identity fixture, as `database.json`
+  was; drop any route the product no longer wants by decision, not by omission.
+
+## RV67 — The Go toolchains carry known standard library vulnerabilities (2026-10-02, open)
+
+`make -C go right` fails at `govulncheck ./...`: five reachable standard
+library vulnerabilities in go1.25.12, the floor `go/go.mod:3` sets and the
+toolchain a local build selects — GO-2026-6218 (`net/url`), GO-2026-6090
+(`crypto/tls`), GO-2026-6089 and GO-2026-5026 (`net/http`), and GO-2026-5972
+(`encoding/asn1`), all fixed in go1.25.13. The shipped image builds with
+`golang:1.27rc2-bookworm` (`Dockerfile.gallery:7`), a release candidate the
+local govulncheck cannot analyse (`"ConnectionStateContextKey" is not a type`
+under go1.27.1), so the binary that ships is unchecked.
+
+`go vet` and staticcheck pass; only the vulnerability scan fails. The
+`net/http` and `crypto/tls` findings sit on the server's request path.
+
+- **Severity:** high (security)
+- **Scope:** Go toolchain, shipped gallery binary
+- **Affected:** `dist/gallery` built locally, and `reveries-go:local`
+- **Source:** `go/go.mod:3`, `Dockerfile.gallery:7`
+- **Status:** open
+- **Fix:** raise the `go` floor to go1.25.13, move the image to a released Go
+  1.27 patch, and rebuild govulncheck with that toolchain so the shipped
+  binary is the one scanned.
