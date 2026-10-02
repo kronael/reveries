@@ -44,10 +44,11 @@ section.
 - `packages/webapp` is React 19 and Vite, built when the image is built. No
   Node process ships in the gallery image.
 
-Semantic search works in the browser and through the query API. Against real
-weights on a sixteen-photo library, top-1 accuracy is 8 of 8, and the cutoff of
-0.05 comes from those measured scores rather than an assumed scale (BUGS.md
-RV39, RV35).
+Semantic search works on the TypeScript server, in the browser and through the
+query API. Against real weights on a sixteen-photo library, top-1 accuracy is
+8 of 8, and the cutoff of 0.05 comes from those measured scores rather than an
+assumed scale (BUGS.md RV39, RV35). The Go server does not search yet: it has
+no `text-embed` route and ignores `q=` (RV64).
 
 This is a checkpoint, not a finished product: index, extract and database build
 still need the TypeScript CLI.
