@@ -704,7 +704,7 @@ and no test loads real weights (RV34).
   and eight queries are what exists today, not the final answer, and the
   cutoff is not yet recorded beside the model identity.
 
-## RV40 — An unknown comparison key matches every entry (2026-09-28, proposed)
+## RV40 — An unknown comparison key matches every entry (2026-09-28, decided)
 
 `cmpFilter` sets `ast.filter = () => true` when no entry in its `cmpFilters`
 table matches the key, and reports the miss only through `queryErrorHandler` —
@@ -720,18 +720,25 @@ load into a result that looks correct — the same failure shape RV35 had, for
 every key other than `semantic`. The fail-closed instinct of spec 3/1's
 persistence contract argues for a hard query error.
 
-This is not decided here. The blast radius is every mistyped key, and the
-behaviour is a pinned parity fixture: `go/parity/query_table.test.mjs`'s "an
-unusable comparison matches everything" asserts `[true, true, true]` against the
-real oracle filter, so the oracle and the fixture would have to change together.
-It needs its own sign-off.
+The blast radius is every mistyped key, and the behaviour is a pinned parity
+fixture: `go/parity/query_table.test.mjs`'s "an unusable comparison matches
+everything" asserts `[true, true, true]` against the real oracle filter. The
+decision (D5) leaves the oracle and the browser as they are and fails closed on
+the Go server only.
 
 - **Severity:** high
 - **Scope:** query API
 - **Affected:** every query naming a key no plugin handles
 - **Source:** packages/query/src/query/cmp-filter.js:115, packages/server/src/api/database/queryContext.js:16
-- **Status:** proposed
-- **Fix:**
+- **Status:** decided
+- **Fix:** on the Go server a `cmp` no table row or plugin serves, and a
+  `keyValue` no rule rewrites, ends the query with `Unknown cmp mapping.
+  key=<key>, op=<op>` (`op` is `:` for a `keyValue`), which `GET
+  /api/database.json?q=` answers as a 400 with `Failed to filter database with
+  query '<q>': Error: <message>`. `go/parity/query_run.test.mjs` pins the
+  divergence (the oracle answers every entry) and `search.spec.js` checks the
+  body over HTTP. Every other query error keeps the oracle's behaviour: logged,
+  not fatal.
 
 ## RV41 — Free text means different things in the browser and the API (2026-09-28, proposed)
 
@@ -1538,6 +1545,26 @@ The rest are unknown types from the `transformers` and `cv2` APIs in
   `contract.py` and `main.py` register by decorator stay clear of
   `reportUnusedFunction`. No test: the check is the test.
 
+## RV73 — A user filter that does not parse is skipped, showing that user everything (2026-10-04, open)
+
+`createUsername2FilterAst` (`packages/server/src/auth/userFilter.js:36-46`)
+logs a warning and `continue`s when `parse(user.filter)` rejects, and logs at
+info and continues when the parsed query has no `value` (a filter that is only
+an `order by`). The user then has no filter, so a typo in `filter: 'not
+object:boat'` turns an access restriction into full access with one log line.
+A filter naming a key nothing serves is not skipped but matches every entry
+(RV40), which is the same exposure. The Go server refuses to start in all
+three cases and names the user.
+
+- **Severity:** high
+- **Scope:** TypeScript server, per-user access control
+- **Affected:** `packages/server/dist/auth/userFilter.js`; the frozen oracle
+- **Source:** `packages/server/src/auth/userFilter.js:36-46`
+- **Status:** open
+- **Fix:** none in the oracle unless the owner rules it a proven bug fix;
+  `NewUserFilter` and `NewQueryExecutor` (`go/internal/server`) fail closed and
+  `TestAFilterThatCannotRunFailsStartup` pins it.
+
 ## RV74 — The TypeScript server emits root-absolute URLs (2026-10-04, ruled)
 
 `packages/server/src/webapp.js:38` keeps the shipped `<base href="/">` and
@@ -1596,3 +1623,41 @@ carry no such letters.
 - **Fix:** a `common.JSToLower` with the two rules (U+0130 expansion and the
   Final_Sigma context), used by `ToLower`; pin it against Node with a parity
   case that carries both letters.
+
+## RV83 — A filtered user can fetch the files of an entry the filter hides (2026-10-04, open)
+
+`user filter` rewrites queries, so it holds for `database.json`, the index page
+and the share pages. `/files/<path>` serves any file under the storage
+directory to anyone the auth gate lets through (`handleFiles`; Node's
+`api/files` is the same), so a user whose filter hides an entry still gets its
+previews and originals by URL. A path is a content hash, so it has to be known
+first; the events routes do not run a query either and carry entry ids.
+
+- **Severity:** medium
+- **Scope:** Go and TypeScript servers, per-user access control
+- **Affected:** `/files/*`, `/api/events.json`, `/api/events/stream`, and every
+  other route that does not run a query
+- **Source:** `go/cmd/gallery/main.go` `handleFiles`, `packages/server/src/api/storage`
+- **Status:** open
+- **Fix:** the tag ACL step's server-side enforcement on every surface: resolve
+  a storage path to its owning entry and run it through the user's query
+  before serving.
+
+## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
+
+Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
+make `req.query.q` an array or an object, and `parse` then fails with `text?.trim
+is not a function`; Go's `url.Query` treats `q[x]` as another key, so the same
+request answers every entry (filtered for the user). Only a repeated `q=a&q=b`
+is mirrored (`server.QueryText`). A malformed percent escape in a share id
+(`/view/%zz`) is a 400 from Express's param decoding; Go renders the page with no
+entry. Neither reveals an entry a user may not see.
+
+- **Severity:** low
+- **Scope:** Go server, request parsing
+- **Affected:** `GET /api/database.json?q[...]=`, `/view/<bad escape>`
+- **Source:** `go/cmd/gallery/main.go` `handleDatabase`, `go/internal/server/social_meta_tags.go` `SharePath`
+- **Status:** open
+- **Fix:** read the bracket forms in `QueryText`'s caller and answer the same
+  400; answer 400 for an id that does not decode. Pin both in
+  `go/cmd/gallery/query_test.go`.
