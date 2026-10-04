@@ -28,6 +28,8 @@ import (
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
@@ -106,6 +108,9 @@ type Gallery struct {
 	logger *log.Logger
 	auth   *server.Auth
 
+	// queries runs every query the gallery answers.
+	queries *plugins.QueryExecutor
+
 	// webapp is the state every index page shares; basePath is the configured
 	// base of the browser application and injectRemoteConsole says whether
 	// the page loads the remote console.
@@ -121,7 +126,7 @@ type Gallery struct {
 	// mutex guards the loaded database, which a reload replaces.
 	mutex    sync.RWMutex
 	header   *common.JSObject
-	entries  []any
+	entries  []*query.Entry
 	loadedAt time.Time
 }
 
@@ -176,6 +181,13 @@ func loadGallery(configFile string) (*Gallery, error) {
 
 	logger := log.New(os.Stdout, "[gallery] ", 0)
 	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
+	queries, err := server.NewQueryExecutor(server.QuerySettings{
+		Users:        config.authUsers(),
+		PublicFilter: config.publicFilter(),
+	}, logger.Printf)
+	if err != nil {
+		return nil, err
+	}
 
 	prefixOrBase := config.Server.Prefix
 	if prefixOrBase == "" {
@@ -195,6 +207,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 		config:   config,
 		logger:   logger,
 		auth:     auth,
+		queries:  queries,
 		webapp: server.StaticWebappState(
 			config.Webapp.object(), config.downloadableSources(),
 		),
@@ -227,7 +240,7 @@ func (gallery *Gallery) reload() error {
 
 // readDatabase reads a gzipped gallery database, keeping the property order of
 // its header so the served body matches the file.
-func readDatabase(file string) (*common.JSObject, []any, error) {
+func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	handle, err := os.Open(file)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open database %s: %w", file, err)
@@ -241,16 +254,16 @@ func readDatabase(file string) (*common.JSObject, []any, error) {
 	defer reader.Close()
 
 	// The document is read key by key so the header keeps the order the file
-	// wrote, and each entry is kept as the bytes it was stored as. Decoding
-	// entries into maps would re-encode them with sorted keys, which is what
-	// the entry hash wants and what an HTTP response must not do.
+	// wrote, and each entry keeps the bytes it was stored as next to its
+	// decoded fields. Re-encoding the fields would sort their keys, which is
+	// what the entry hash wants and what an HTTP response must not do.
 	decoder := json.NewDecoder(reader)
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
 		return nil, nil, fmt.Errorf("parse database %s: not an object", file)
 	}
 
 	header := &common.JSObject{}
-	entries := []any{}
+	entries := []*query.Entry{}
 	for decoder.More() {
 		token, err := decoder.Token()
 		if err != nil {
@@ -266,8 +279,14 @@ func readDatabase(file string) (*common.JSObject, []any, error) {
 			if err := decoder.Decode(&raw); err != nil {
 				return nil, nil, fmt.Errorf("parse database %s data: %w", file, err)
 			}
-			entries = make([]any, len(raw))
-			for index, entry := range raw {
+			entries = make([]*query.Entry, len(raw))
+			for index, data := range raw {
+				entry, err := query.DecodeEntry(data)
+				if err != nil {
+					return nil, nil, fmt.Errorf(
+						"parse database %s entry %d: %w", file, index, err,
+					)
+				}
 				entries[index] = entry
 			}
 			continue
@@ -348,6 +367,12 @@ func (gallery *Gallery) logStartup() {
 	}
 }
 
+func (gallery *Gallery) loadedEntries() []*query.Entry {
+	gallery.mutex.RLock()
+	defer gallery.mutex.RUnlock()
+	return gallery.entries
+}
+
 func (gallery *Gallery) entryCount() int {
 	gallery.mutex.RLock()
 	defer gallery.mutex.RUnlock()
@@ -368,10 +393,11 @@ func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request)
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
 }
 
-// handleDatabase answers a database request, paging when asked to.
+// handleDatabase answers a database request with the entries its q parameter
+// selects for the requesting user, paging when asked to.
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
 	gallery.mutex.RLock()
-	header, entries := gallery.header, gallery.entries
+	header, loaded := gallery.header, gallery.entries
 	gallery.mutex.RUnlock()
 
 	if header == nil {
@@ -379,12 +405,26 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		return
 	}
 
+	text, display, err := server.QueryText(request.URL.Query()["q"])
+	var selected []*query.Entry
+	if err == nil {
+		selected, err = gallery.query(request, loaded, text)
+	}
+	if err != nil {
+		gallery.logf("Failed to filter database with query '%s': %s",
+			display, server.ErrorChain(err))
+		writeError(writer, http.StatusBadRequest,
+			"Failed to filter database with query '"+display+"': "+common.JSError(err))
+		return
+	}
+	entries := rawEntries(selected)
+
 	// The parameters stay the strings they arrived as. The gallery decides
 	// whether a page was asked for by truthiness, and "0" is a truthy string
 	// where the number zero is not.
-	query := request.URL.Query()
-	offset := queryParam(query, "offset")
-	limit := queryParam(query, "limit")
+	params := request.URL.Query()
+	offset := queryParam(params, "offset")
+	limit := queryParam(params, "limit")
 
 	paginated := server.DatabasePaginated(offset, limit)
 	page := server.DatabasePage{}
@@ -494,7 +534,22 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	}
 
 	username, _ := server.RequestUser(request.Context())
-	state := server.RequestWebappState(gallery.webapp, username, gallery.firstEntries())
+	loaded := gallery.loadedEntries()
+	share, err := gallery.sharePage(request, loaded)
+	if err != nil {
+		gallery.logf("Failed to query the shared entry: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError,
+			"Failed to query the shared entry. Please see server logs for details")
+		return
+	}
+	entries := share.entries
+	if !share.shared {
+		entries = gallery.firstEntries(request, loaded)
+	}
+	state := server.RequestWebappState(gallery.webapp, username, entries)
+	if share.disableFeatures {
+		state = server.ShareWebappState(state)
+	}
 	serialized, err := json.Marshal(state)
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError,
@@ -511,23 +566,15 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		InjectRemoteConsole: gallery.injectRemoteConsole,
 		SerializedState:     string(serialized),
 	})
+	if share.metaTags != "" {
+		page = server.InjectSocialMetaTags(page, share.metaTags)
+	}
 
 	for _, header := range server.WebappHeaders() {
 		writer.Header().Set(header[0], header[1])
 	}
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write([]byte(page))
-}
-
-func (gallery *Gallery) firstEntries() []any {
-	gallery.mutex.RLock()
-	entries := gallery.entries
-	gallery.mutex.RUnlock()
-
-	if len(entries) > initialEntryCount {
-		entries = entries[:initialEntryCount]
-	}
-	return entries
 }
 
 func (gallery *Gallery) logf(format string, args ...any) {

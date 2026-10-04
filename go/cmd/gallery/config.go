@@ -131,6 +131,24 @@ type mediaViewConfig struct {
 	Disabled []string `json:"disabled,omitempty"`
 }
 
+func (pages *pagesConfig) object() *common.JSObject {
+	object := &common.JSObject{}
+	if len(pages.Disabled) > 0 {
+		object.Properties = append(object.Properties,
+			common.Property{Name: "disabled", Value: pages.Disabled})
+	}
+	if pages.MediaView != nil {
+		mediaView := &common.JSObject{}
+		if len(pages.MediaView.Disabled) > 0 {
+			mediaView.Properties = append(mediaView.Properties,
+				common.Property{Name: "disabled", Value: pages.MediaView.Disabled})
+		}
+		object.Properties = append(object.Properties,
+			common.Property{Name: "mediaView", Value: mediaView})
+	}
+	return object
+}
+
 type formatConfig struct {
 	Date       *string `json:"date,omitempty"`
 	MonthYear  *string `json:"monthYear,omitempty"`
@@ -290,12 +308,6 @@ func (config *galleryConfig) validateAuth() error {
 				"server.auth.users[%d] needs a username and a password", index,
 			)
 		}
-		if user.Filter != nil {
-			return errAuthFilter
-		}
-	}
-	if auth.Public != nil && auth.Public.Filter != nil {
-		return errAuthFilter
 	}
 	for index, rule := range auth.Rules {
 		if !server.IsRuleValue(rule.Value) {
@@ -307,8 +319,6 @@ func (config *galleryConfig) validateAuth() error {
 	}
 	return nil
 }
-
-var errAuthFilter = errors.New("server.auth user filters are not supported yet")
 
 func (config *galleryConfig) authUsers() []server.User {
 	auth := config.Server.Auth
@@ -322,6 +332,14 @@ func (config *galleryConfig) authUsers() []server.User {
 		}
 	}
 	return users
+}
+
+func (config *galleryConfig) publicFilter() *string {
+	auth := config.Server.Auth
+	if auth == nil || auth.Public == nil {
+		return nil
+	}
+	return auth.Public.Filter
 }
 
 func (config *galleryConfig) authRules() []server.Rule {
@@ -372,7 +390,7 @@ func (webapp *webappConfig) object() *common.JSObject {
 		add("sources", webapp.Sources)
 	}
 	if webapp.Pages != nil {
-		add("pages", webapp.Pages)
+		add("pages", webapp.Pages.object())
 	}
 	if webapp.Format != nil {
 		add("format", webapp.Format)

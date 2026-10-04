@@ -70,16 +70,6 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"server.auth.users[0]", "username and a password"},
 		},
 		{
-			"user filter",
-			"server: {auth: {users: [{username: a, password: b, filter: 'year > 2020'}]}}\n",
-			[]string{"user filters are not supported"},
-		},
-		{
-			"public filter",
-			"server: {auth: {users: [{username: a, password: b}], public: {filter: 'tag:x'}}}\n",
-			[]string{"user filters are not supported"},
-		},
-		{
 			"rule value",
 			"server: {auth: {users: [{username: a, password: b}], rules: [{type: allow, value: lan}]}}\n",
 			[]string{"server.auth.rules[0].value", `"lan"`},
@@ -133,6 +123,11 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   auth:
     users: [{username: a, password: b}]
     rules: [{type: allow, value: all}]
+`},
+		{"user filters", `server:
+  auth:
+    users: [{username: a, password: b, filter: 'year > 2020'}]
+    public: {filter: 'tag:x'}
 `},
 		{"every webapp key", `webapp:
   title: T
