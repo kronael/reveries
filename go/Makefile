@@ -79,6 +79,8 @@ parity: build oracle
 		parity/query_compare.test.mjs \
 		parity/query_filters.test.mjs \
 		parity/query_order.test.mjs \
+		parity/query_run.test.mjs \
+		parity/query_transform.test.mjs \
 		parity/query_table.test.mjs \
 		parity/query_parser.test.mjs \
 		parity/query_utils.test.mjs \

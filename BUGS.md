@@ -1576,3 +1576,23 @@ sees only the expanded result, so it cannot catch this.
 - **Status:** open
 - **Fix:** make `withDefaults` report a non-object so `ReadConfig` fails and
   names the section; pin it with a `cli` unit test.
+
+## RV78 — Go lowercases text differently from JavaScript for two letters (2026-10-04, open)
+
+`query.ToLower` calls `strings.ToLower`, which maps each rune on its own.
+`String.prototype.toLowerCase` applies Unicode special casing: `İ` (U+0130)
+becomes `i` plus U+0307 where Go gives `i`, and a capital sigma at the end of a
+word becomes `ς` where Go gives `σ`. A bare word is lowercased on both sides of
+a match (`StringifyEntry`'s text and the needle), so a query still matches its
+own text in Go; a query for `σ` matches `ΟΔΟΣ` in Go and not in the oracle.
+Found while writing `go/parity/query_run.test.mjs`, whose entries therefore
+carry no such letters.
+
+- **Severity:** low
+- **Scope:** query matching, non-Latin and Turkish text
+- **Affected:** every comparison that lowercases (`ToLower` in `go/internal/query/filter_utils.go`)
+- **Source:** `go/internal/query/filter_utils.go` `ToLower`
+- **Status:** open
+- **Fix:** a `common.JSToLower` with the two rules (U+0130 expansion and the
+  Final_Sigma context), used by `ToLower`; pin it against Node with a parity
+  case that carries both letters.

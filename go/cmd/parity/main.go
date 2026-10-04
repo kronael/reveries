@@ -111,6 +111,8 @@ func run() error {
 		"query.table":              handleQueryTable,
 		"query.filters":            handleQueryFilters,
 		"query.order":              handleQueryOrder,
+		"query.run":                handleQueryRun,
+		"query.transform":          handleQueryTransform,
 		"query.utils":              handleQueryUtils,
 		"server":                   handleServer,
 		"server.social":            handleSocial,
