@@ -1,0 +1,84 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
+)
+
+// QuerySettings is what the server's query executor is built from.
+type QuerySettings struct {
+	Users        []User
+	PublicFilter *string
+}
+
+// NewQueryExecutor composes the plugins the server queries with.
+//
+// Every user filter is run once against no entries, so a filter that names a
+// key nothing serves fails here, naming the user, instead of failing on that
+// user's first request or being skipped.
+func NewQueryExecutor(
+	settings QuerySettings, logf func(string, ...any),
+) (*plugins.QueryExecutor, error) {
+	executor := plugins.NewQueryExecutor()
+
+	filter, err := NewUserFilter(settings.Users, settings.PublicFilter, logf)
+	if err != nil {
+		return nil, err
+	}
+	if filter == nil {
+		return executor, nil
+	}
+	executor.AddQueryPlugins([]plugins.QueryPlugin{filter})
+
+	for _, name := range filter.names {
+		queryContext := NewQueryContext(&PluginRequest{Username: name}, logf)
+		_, err := executor.Execute(context.Background(), nil, "", queryContext)
+		if err != nil {
+			return nil, fmt.Errorf(
+				"server.auth user %q: the filter cannot run: %s",
+				name, ErrorChain(err),
+			)
+		}
+	}
+	return executor, nil
+}
+
+// QueryText reads the q parameter of a request into the text to query and the
+// text an error message names it by. An absent parameter queries everything
+// and is named undefined, as a template literal names it.
+//
+// Several values are an array in the TypeScript server, which fails to parse
+// one; the error here carries that message, and the display joins the values.
+func QueryText(values []string) (text, display string, err error) {
+	switch len(values) {
+	case 0:
+		return "", "undefined", nil
+	case 1:
+		return values[0], values[0], nil
+	}
+	cause := errors.New("text?.trim is not a function")
+	display = strings.Join(values, ",")
+	return "", display, &plugins.QueryError{
+		Message: "Failed to parse query '" + display + "': TypeError: " +
+			cause.Error(),
+		Cause: cause,
+	}
+}
+
+// ErrorChain renders an error followed by every error it wraps, so a log
+// line names the cause a response body hides. A wrapped error whose text the
+// wrapper already ends with is not repeated.
+func ErrorChain(err error) string {
+	parts := []string{}
+	for ; err != nil; err = errors.Unwrap(err) {
+		text := err.Error()
+		if len(parts) == 0 || !strings.HasSuffix(parts[len(parts)-1], text) {
+			parts = append(parts, text)
+		}
+	}
+	return strings.Join(parts, ": ")
+}
