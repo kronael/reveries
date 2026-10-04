@@ -1,0 +1,58 @@
+[
+ {
+  "file": "golden-retriever.jpg",
+  "query": "golden retriever dog",
+  "commons": "File:D\u00fclmen, Hausd\u00fclmen, Golden Retriever -- 2022 -- 5530.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<bdi><a href=\"https://www.wikidata.org/wiki/Q34788025\" class=\"extiw\" title=\"d:Q34788025\"><span title=\"German photographe"
+ },
+ {
+  "file": "beach-sunset.jpg",
+  "query": "beach sunset sea",
+  "commons": "File:Sailing boat at sunset, Ionian Sea, Albania.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Liridon\" title=\"User:Liridon\">Liridon</a>"
+ },
+ {
+  "file": "mountain-lake.jpg",
+  "query": "mountain lake reflection",
+  "commons": "File:Mount Shasta, Lake Siskiyou, SW view.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Radomianin\" title=\"User:Radomianin\">Radomianin</a>"
+ },
+ {
+  "file": "city-night.jpg",
+  "query": "night city skyline",
+  "commons": "File:\u00c9difice Price at night, Quebec city, Canada.jpg",
+  "license": "CC0",
+  "artist": "<bdi><a href=\"https://www.wikidata.org/wiki/Q115464159\" class=\"extiw\" title=\"d:Q115464159\"><span title=\"developer analys"
+ },
+ {
+  "file": "sunflower-field.jpg",
+  "query": "sunflower field summer",
+  "commons": "File:Sunflower field Summer 2023 July.jpg",
+  "license": "CC BY-SA 4.0",
+  "artist": "<a href=\"//commons.wikimedia.org/w/index.php?title=User:Emilrex&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"User:E"
+ },
+ {
+  "file": "desert-dunes.jpg",
+  "query": "sand dunes",
+  "commons": "File:Sossusvlei Dune Rippled cropped.jpg",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Domob\" title=\"User:Domob\">Daniel Kraft</a>"
+ },
+ {
+  "file": "cat-window.jpg",
+  "query": "domestic cat",
+  "commons": "File:Cat November 2010-1a.jpg",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a href=\"//commons.wikimedia.org/wiki/User:Alvesgaspar\" title=\"User:Alvesgaspar\">Alvesgaspar</a>"
+ },
+ {
+  "file": "butterfly-flower.jpg",
+  "query": "butterfly flower",
+  "commons": "File:Asclepias syriaca selyemk\u00f3r\u00f3.jpg",
+  "license": "CC BY-SA 3.0",
+  "artist": "<a rel=\"nofollow\" class=\"external text\" href=\"http://zsoldosmarton.freeblog.hu/archives/2007/08/\">Zsoldos M\u00e1rton</a>"
+ }
+]
