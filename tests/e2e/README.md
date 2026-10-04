@@ -71,7 +71,9 @@ links the storage, so events written during a run never change the tree.
 `tests/fixtures/gallery/gallery.auth.config.yml` is the same gallery with two
 users and `rules: [{type: deny, value: all}]`. Its credentials are for the
 tests only: `owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` /
-`agent-e2e` (`{SHA}`). `make e2e-local` exports them as the `AUTH_` variables.
+`agent-e2e` (`{SHA}`). `agent` has the filter `not object:boat`, which
+`search.spec.js` checks on every route that queries. `make e2e-local` exports
+them as the `AUTH_` variables.
 `tests/e2e/prefix-proxy.mjs <port> <prefix> <target-url>` is the proxy: it
 forwards `/<prefix>/...` to the target with the prefix removed, leaves
 `Location` headers untouched and answers 404 for any path outside the prefix.

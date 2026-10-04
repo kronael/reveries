@@ -13,6 +13,7 @@ server:
         password: '{SHA256-salted}pqBACtHwZ3TT/vex.HC8gr2Ve/4X9201Ty8qdgPMoqWnhMKK/8PWk0tjscVo='
       - username: agent
         password: '{SHA}fN08uuSYI0uzdDlPjqRJIXNqBUM='
+        filter: not object:boat
     rules:
       - type: deny
         value: all
