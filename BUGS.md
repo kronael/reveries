@@ -1405,3 +1405,62 @@ under go1.27.1), so the binary that ships is unchecked.
 - **Fix:** raise the `go` floor to go1.25.13, move the image to a released Go
   1.27 patch, and rebuild govulncheck with that toolchain so the shipped
   binary is the one scanned.
+
+## RV68 — The Go server serves the database without its events (2026-10-04, open)
+
+`reload` (`go/cmd/gallery/main.go:198`) reads `database.db` and nothing else.
+The TypeScript server applies `events.db` to every entry when it loads the
+file (`packages/server/src/api/database/read-database.js:54`) and again on
+each `userAction` it receives (`packages/server/src/api/database/index.js:60`),
+so a tag added through `POST /api/events` is part of what
+`GET /api/database.json` answers. On the Go server the event is appended and
+broadcast, and the served entry never changes: `q=tag:<name>` matches nothing
+and the entry carries no `tags` for any client that does not replay
+`/api/events.json` itself. The browser does replay it, which is why the gap is
+invisible in the webapp and fatal for the query API and an MCP agent.
+
+- **Severity:** high
+- **Scope:** Go server, events, query API
+- **Affected:** every non-browser reader of the database after a tag
+- **Source:** `go/cmd/gallery/main.go:198` against `packages/server/src/api/database/read-database.js:54`
+- **Status:** open
+- **Fix:** apply `events.Apply` at load and after each accepted event,
+  re-rendering the entry with its key order kept; pin with a differential
+  fixture over a tagged fixture gallery. A test is owed with the fix.
+
+## RV69 — The Go server never reloads a rebuilt database (2026-10-04, open)
+
+`loadGallery` calls `reload` once (`go/cmd/gallery/main.go:188`) and nothing
+calls it again. The TypeScript server watches the database directory
+(`packages/server/src/api/database/read-database.js:93`) and re-reads the file
+when `gallery database` writes a new one. A library re-indexed and rebuilt
+while the Go image serves it keeps serving the old database until the
+container restarts, so the documented pipeline (`index`, `extract`,
+`database`, then look at the gallery) shows nothing new.
+
+- **Severity:** medium
+- **Scope:** Go server, database lifecycle
+- **Affected:** every rebuild against a running Go gallery
+- **Source:** `go/cmd/gallery/main.go:188`
+- **Status:** open
+- **Fix:** poll the database file's mtime and size on a short interval and
+  `reload` on change; a watcher needs a dependency the port does not carry.
+  A test is owed with the fix.
+
+## RV70 — The Node image installs with npm against a pnpm lockfile (2026-10-04, open)
+
+`Dockerfile:13` runs `npm install` in a workspace whose lockfile is
+`pnpm-lock.yaml`; npm ignores it, so the image resolves every dependency
+afresh and two builds a week apart can differ. The image is still required:
+`Dockerfile.gallery:18` takes the webapp bundle from `reveries-gallery:local`,
+and the batch pipeline (`index`, `extract`, `database`) runs from it. The
+image is absent on this host today, so the Go image cannot be rebuilt until
+it is.
+
+- **Severity:** medium
+- **Scope:** container build, reproducibility
+- **Affected:** `reveries-gallery:local` and, through it, `reveries-go:local`
+- **Source:** `Dockerfile:13`, `Dockerfile.gallery:18`
+- **Status:** open
+- **Fix:** install with the pinned pnpm and `--frozen-lockfile` in the builder
+  stage, as `make prepare` does. No test — ops.
