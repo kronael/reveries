@@ -1389,7 +1389,7 @@ Node server cannot be retired while any of these are in use.
 - **Fix:** port each route behind a byte-identity fixture, as `database.json`
   was; drop any route the product no longer wants by decision, not by omission.
 
-## RV67 — The Go toolchains carry known standard library vulnerabilities (2026-10-02, open)
+## RV67 — ✅ FIXED 2026-10-04 The Go toolchains carry known standard library vulnerabilities (2026-10-02, open)
 
 `make -C go right` fails at `govulncheck ./...`: five reachable standard
 library vulnerabilities in go1.25.12, the floor `go/go.mod:3` sets and the
@@ -1407,10 +1407,16 @@ under go1.27.1), so the binary that ships is unchecked.
 - **Scope:** Go toolchain, shipped gallery binary
 - **Affected:** `dist/gallery` built locally, and `reveries-go:local`
 - **Source:** `go/go.mod:3`, `Dockerfile.gallery:7`
-- **Status:** open
-- **Fix:** raise the `go` floor to go1.25.13, move the image to a released Go
-  1.27 patch, and rebuild govulncheck with that toolchain so the shipped
-  binary is the one scanned.
+- **Status:** resolved-not-yet-removed
+- **Fix:** adf9fbc raises the `go` line to 1.27.1 and the image base to the
+  released `golang:1.27.1-bookworm`. The local build selects the same go1.27.1
+  through `go.mod`. `make -C go right` builds `dist/govulncheck` (v1.5.0) and
+  `dist/staticcheck` (v0.8.1) with that toolchain, and govulncheck prints `No
+  vulnerabilities found.` go1.26.5 was rejected: it reports GO-2026-6218
+  (`net/url`), GO-2026-6090 (`crypto/tls`), GO-2026-6089 and GO-2026-5026
+  (`net/http`) and GO-2026-5972 (`encoding/asn1`), all fixed in go1.26.6. The
+  host staticcheck, built with go1.27rc2, cannot read go1.27.1 export data, so
+  it is built per toolchain too.
 
 ## RV68 — The Go server serves the database without its events (2026-10-04, open)
 
