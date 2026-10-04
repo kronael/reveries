@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
@@ -13,9 +14,16 @@ import (
 type QuerySettings struct {
 	Users        []User
 	PublicFilter *string
+
+	// APIServerURL is the inference service semantic terms are embedded by;
+	// empty when none is configured. APIServerTimeout is how long it has to
+	// answer one request.
+	APIServerURL     string
+	APIServerTimeout time.Duration
 }
 
-// NewQueryExecutor composes the plugins the server queries with.
+// NewQueryExecutor composes the plugins the server queries with: semantic
+// search always, and the user filter when a user or the public has one.
 //
 // Every user filter is run once against no entries, so a filter that names a
 // key nothing serves fails here, naming the user, instead of failing on that
@@ -24,6 +32,9 @@ func NewQueryExecutor(
 	settings QuerySettings, logf func(string, ...any),
 ) (*plugins.QueryExecutor, error) {
 	executor := plugins.NewQueryExecutor()
+	executor.AddQueryPlugins([]plugins.QueryPlugin{
+		NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout),
+	})
 
 	filter, err := NewUserFilter(settings.Users, settings.PublicFilter, logf)
 	if err != nil {
