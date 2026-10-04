@@ -81,6 +81,39 @@ export const unknownKeyMessage = query => {
   return message
 }
 
+// The server.auth section the user filter rows run under: one user with a
+// filter and a public filter for everyone else.
+export const userAuth = {
+  users: [{ username: 'agent', password: 'x', filter: 'not object:boat' }],
+  publicFilter: 'year:2010',
+}
+
+// A configured user named anonymous keeps the name, and the public filter is
+// dropped.
+export const anonymousAuth = {
+  users: [{ username: 'anonymous', password: 'x', filter: 'type:image' }],
+  publicFilter: 'year:2010',
+}
+
+export const userRows = [
+  { text: 'clock', user: 'agent' },
+  { text: 'boat', user: 'agent' },
+  { text: 'object:boat', user: 'agent' },
+  { text: 'object:dog', user: 'agent' },
+  { text: 'order by width', user: 'agent' },
+  { text: 'not boat order by date asc', user: 'agent' },
+  { text: '', user: 'agent' },
+  { text: '', user: 'owner' },
+  { text: 'object:boat', user: 'owner' },
+  { text: '', user: undefined },
+  { text: 'dog', user: undefined },
+  { text: 'year:2026', user: undefined },
+  { text: '(', user: 'agent' },
+]
+
+// Repeated q parameters reach the oracle as an array.
+export const repeatedRows = [{ values: ['a', 'b'] }, { values: ['x', 'y', 'z'] }]
+
 // Entries the oracle's stringifyEntry reads in surprising ways or throws on.
 export const malformedEntries = [
   { id: 'abcdefghijklmnop', type: 'image', files: [] },

@@ -3,7 +3,15 @@ import { spawnSync } from 'node:child_process'
 import test from 'node:test'
 
 import { assertParity } from './compare.mjs'
-import { fixtureEntries, queryRows, unknownKeyRows } from './query_cases.mjs'
+import {
+  anonymousAuth,
+  fixtureEntries,
+  queryRows,
+  repeatedRows,
+  unknownKeyRows,
+  userAuth,
+  userRows,
+} from './query_cases.mjs'
 
 const parityBinary = process.env.PARITY_BIN
 const oracleScript = new URL('./query_transform_oracle.mjs', import.meta.url).pathname
@@ -50,6 +58,19 @@ test('the transformed query tree matches the oracle', () => {
   queries.forEach((text, index) => {
     assertParity(`query ${JSON.stringify(text)}`, go.results[index], oracle.results[index])
   })
+})
+
+test('the user filter joins the tree the oracle builds for that user', () => {
+  for (const auth of [userAuth, anonymousAuth]) {
+    const request = { auth, queries: [...userRows, ...repeatedRows] }
+    const oracle = runOracle(request)
+    const go = runGo(request)
+    request.queries.forEach((row, index) => {
+      assertParity(`${JSON.stringify(row)}`, go.results[index], oracle.results[index])
+    })
+  }
+  const request = { auth: userAuth, queries: [{ text: 'boat', user: 'agent' }] }
+  assert.equal(runOracle(request).results[0].stringified, 'and(not(object = boat), boat)')
 })
 
 test('a duplicate term is removed whatever its position', () => {

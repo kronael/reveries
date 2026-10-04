@@ -4,11 +4,15 @@ import test from 'node:test'
 
 import { assertParity } from './compare.mjs'
 import {
+  anonymousAuth,
   fixtureEntries,
   malformedEntries,
   queryRows,
+  repeatedRows,
   unknownKeyMessage,
   unknownKeyRows,
+  userAuth,
+  userRows,
 } from './query_cases.mjs'
 
 const parityBinary = process.env.PARITY_BIN
@@ -73,6 +77,52 @@ test('a comparison nothing serves is refused where the oracle matches everything
       { error: unknownKeyMessage(text) },
       `Go ${text}`,
     )
+  })
+})
+
+test('a user filter selects what the oracle selects for that user', () => {
+  for (const auth of [userAuth, anonymousAuth]) {
+    const request = { entries, auth, queries: userRows }
+    const oracle = runOracle(request)
+    const go = runGo(request)
+    userRows.forEach((row, index) => {
+      assertParity(`${row.user} ${JSON.stringify(row.text)}`, go.results[index], oracle.results[index])
+    })
+  }
+})
+
+test('a user filter hides what it names from that user only', () => {
+  const request = { entries, auth: userAuth, queries: userRows }
+  const oracle = runOracle(request)
+  const rows = (text, user) => {
+    const index = userRows.findIndex(row => row.text == text && row.user == user)
+    return oracle.results[index]
+  }
+  assert.ok(rows('object:boat', 'owner').ids.length > 0)
+  assert.deepEqual(rows('object:boat', 'agent').ids, [])
+  assert.equal(rows('', 'owner').ids.length, 16)
+  const withBoat = runOracle({ entries, queries: ['object:boat'] }).results[0].ids
+  assert.ok(withBoat.length > 0)
+  assert.equal(rows('', 'agent').ids.length, 16 - withBoat.length)
+  assert.ok(withBoat.every(id => !rows('', 'agent').ids.includes(id)))
+  const publicIds = rows('', undefined).ids
+  assert.ok(publicIds.length > 0 && publicIds.length < 16)
+  assert.deepEqual(
+    publicIds,
+    runOracle({ entries, queries: ['year:2010'] }).results[0].ids,
+  )
+})
+
+test('a repeated q fails to parse, as it does in the oracle', () => {
+  const request = { entries, queries: repeatedRows }
+  const oracle = runOracle(request)
+  const go = runGo(request)
+  assert.equal(
+    oracle.results[0].error,
+    "Failed to parse query 'a,b': TypeError: text?.trim is not a function",
+  )
+  repeatedRows.forEach((row, index) => {
+    assertParity(`q ${row.values}`, go.results[index], oracle.results[index])
   })
 })
 
