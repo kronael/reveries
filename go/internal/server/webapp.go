@@ -1,6 +1,11 @@
 package server
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
+
+var baseTag = regexp.MustCompile(`<base href="[^"]*">`)
 
 // WebappLogModule is the @home-gallery/logger module name the webapp route
 // logs under.
@@ -25,19 +30,65 @@ type WebappState struct {
 	SerializedState     string
 }
 
+// IsIndex reports whether a request path is the index page, which the static
+// assets never serve.
+func IsIndex(path string) bool {
+	return path == "/" || path == "/index.html"
+}
+
+// BrowserBasePath gives a base path its leading and trailing slash. A path
+// with a scheme, such as http://example.com/gallery, keeps its start.
+func BrowserBasePath(basePath string) string {
+	path := basePath
+	if path == "" {
+		path = "/"
+	}
+	if !strings.HasPrefix(path, "/") && !strings.Contains(path, "://") {
+		path = "/" + path
+	}
+	if !strings.HasSuffix(path, "/") {
+		path += "/"
+	}
+	return path
+}
+
+// RouterPrefix is the path the router mounts under: the base path without its
+// trailing slash, except for the root.
+func RouterPrefix(basePath string) string {
+	path := BrowserBasePath(basePath)
+	if len(path) >= 2 && path[len(path)-2] != '/' {
+		return strings.TrimSuffix(path, "/")
+	}
+	return path
+}
+
+// RelativeBase points a page back at the application root from the requested
+// path, so the gallery works behind a proxy that strips a prefix: "/" and
+// "/view" give "./", "/view/abc" gives "../".
+func RelativeBase(path string) string {
+	depth := strings.Count(strings.TrimPrefix(path, "/"), "/")
+	if depth == 0 {
+		return "./"
+	}
+	return strings.Repeat("../", depth)
+}
+
 // InjectWebapp rewrites the index page for one request.
 //
-// Each replacement hits the first occurrence only, and a base path of "/" is
-// left alone so the shipped document keeps its root base.
+// Each replacement hits the first occurrence only. The first base tag is
+// rewritten whatever it holds, and a base path of "/" or none leaves the
+// shipped document alone. The remote console script is injected relative, so
+// it resolves against the base like every other URL.
 func InjectWebapp(html string, state WebappState) string {
 	if state.BasePath != "" && state.BasePath != "/" {
-		html = strings.Replace(
-			html, `<base href="/">`, `<base href="`+state.BasePath+`">`, 1,
-		)
+		if span := baseTag.FindStringIndex(html); span != nil {
+			html = html[:span[0]] + `<base href="` + state.BasePath + `">` +
+				html[span[1]:]
+		}
 	}
 	if state.InjectRemoteConsole {
 		html = strings.Replace(
-			html, "</head>", `<script src="/remote-console.js"></script></head>`, 1,
+			html, "</head>", `<script src="remote-console.js"></script></head>`, 1,
 		)
 	}
 	return strings.Replace(

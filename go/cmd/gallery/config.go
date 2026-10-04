@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/cli"
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 // galleryConfig is the part of the configuration the server reads, decoded
@@ -120,21 +122,23 @@ type webappSource struct {
 	IndexName    string `json:"indexName"`
 }
 
+// The pages and format sections are marshalled into the index page state, so
+// a key the file leaves out stays out of it.
 type pagesConfig struct {
-	Disabled  []string         `json:"disabled"`
-	MediaView *mediaViewConfig `json:"mediaView"`
+	Disabled  []string         `json:"disabled,omitempty"`
+	MediaView *mediaViewConfig `json:"mediaView,omitempty"`
 }
 
 type mediaViewConfig struct {
-	Disabled []string `json:"disabled"`
+	Disabled []string `json:"disabled,omitempty"`
 }
 
 type formatConfig struct {
-	Date       *string `json:"date"`
-	MonthYear  *string `json:"monthYear"`
-	Year       *string `json:"year"`
-	Time       *string `json:"time"`
-	HourMinute *string `json:"hourMinute"`
+	Date       *string `json:"date,omitempty"`
+	MonthYear  *string `json:"monthYear,omitempty"`
+	Year       *string `json:"year,omitempty"`
+	Time       *string `json:"time,omitempty"`
+	HourMinute *string `json:"hourMinute,omitempty"`
 }
 
 // apiServerConfig is the inference service the server calls, read from
@@ -237,25 +241,6 @@ func decodeStrict(data []byte, target any) error {
 	return decoder.Decode(target)
 }
 
-// routerPrefix is the path the router mounts under: the prefix with a leading
-// slash and no trailing one, "/" for none.
-func routerPrefix(prefix string) string {
-	path := prefix
-	if path == "" {
-		path = "/"
-	}
-	if !strings.HasPrefix(path, "/") && !strings.Contains(path, "://") {
-		path = "/" + path
-	}
-	if !strings.HasSuffix(path, "/") {
-		path += "/"
-	}
-	if len(path) >= 2 && path[len(path)-2] != '/' {
-		return strings.TrimSuffix(path, "/")
-	}
-	return path
-}
-
 // validate checks the values the server cannot run with. Each error names
 // the key it is about.
 func (config *galleryConfig) validate() error {
@@ -267,7 +252,7 @@ func (config *galleryConfig) validate() error {
 		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
 	}
 
-	if routerPrefix(config.Server.Prefix) != "/" {
+	if server.RouterPrefix(config.Server.Prefix) != "/" {
 		return fmt.Errorf(
 			"server.prefix %q is not supported by the Go server; "+
 				"use server.basePath behind a reverse proxy",
@@ -275,19 +260,135 @@ func (config *galleryConfig) validate() error {
 		)
 	}
 
-	if auth := config.Server.Auth; auth != nil {
-		for index, rule := range auth.Rules {
-			if rule.Type != "allow" && rule.Type != "deny" {
-				return fmt.Errorf(
-					"server.auth.rules[%d].type: %q is not allow or deny",
-					index, rule.Type,
-				)
-			}
-		}
+	if err := config.validateAuth(); err != nil {
+		return err
 	}
 
 	if timeout := config.APIServer.Timeout; timeout != nil && *timeout < 0 {
 		return fmt.Errorf("extractor.apiServer.timeout: %v is negative", *timeout)
 	}
 	return nil
+}
+
+// validateAuth refuses an auth block the server cannot enforce. A user
+// without a name or password, a rule the whitelist cannot read and a filter
+// the server does not apply would each otherwise run as a looser gate than the
+// file says.
+func (config *galleryConfig) validateAuth() error {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	for index, rule := range auth.Rules {
+		if rule.Type != "allow" && rule.Type != "deny" {
+			return fmt.Errorf(
+				"server.auth.rules[%d].type: %q is not allow or deny",
+				index, rule.Type,
+			)
+		}
+	}
+	if len(auth.Users) == 0 {
+		return nil
+	}
+	for index, user := range auth.Users {
+		if user.Username == "" || user.Password == "" {
+			return fmt.Errorf(
+				"server.auth.users[%d] needs a username and a password", index,
+			)
+		}
+		if user.Filter != nil {
+			return errAuthFilter
+		}
+	}
+	if auth.Public != nil && auth.Public.Filter != nil {
+		return errAuthFilter
+	}
+	for index, rule := range auth.Rules {
+		if !server.IsRuleValue(rule.Value) {
+			return fmt.Errorf(
+				"server.auth.rules[%d].value %q is not all, localhost or an IPv4 network",
+				index, rule.Value,
+			)
+		}
+	}
+	return nil
+}
+
+var errAuthFilter = errors.New("server.auth user filters are not supported yet")
+
+// authUsers lists the configured users. It is empty without an auth block.
+func (config *galleryConfig) authUsers() []server.User {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	users := make([]server.User, len(auth.Users))
+	for index, user := range auth.Users {
+		users[index] = server.User{
+			Username: user.Username, Password: user.Password, Filter: user.Filter,
+		}
+	}
+	return users
+}
+
+// authRules lists the configured whitelist rules. It is nil when the file
+// names none, which selects the default rules, and empty when the file names
+// an empty list, which allows every client.
+func (config *galleryConfig) authRules() []server.Rule {
+	auth := config.Server.Auth
+	if auth == nil || auth.Rules == nil {
+		return nil
+	}
+	rules := make([]server.Rule, len(auth.Rules))
+	for index, rule := range auth.Rules {
+		rules[index] = server.Rule{Type: rule.Type, Value: rule.Value}
+	}
+	return rules
+}
+
+// downloadableSources lists the sources the index page offers for download.
+func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
+	sources := make([]server.Source, len(config.Sources))
+	for index, source := range config.Sources {
+		sources[index] = server.Source{
+			Index:        source.Index,
+			Dir:          source.Dir,
+			Offline:      source.Offline,
+			Downloadable: source.Downloadable,
+		}
+	}
+	return server.DownloadableSources(sources)
+}
+
+// object is the webapp section as the index page state starts from it: the
+// keys the file sets, in schema order.
+func (webapp *webappConfig) object() *common.JSObject {
+	object := &common.JSObject{}
+	if webapp == nil {
+		return object
+	}
+	add := func(name string, value any) {
+		object.Properties = append(object.Properties, common.Property{
+			Name: name, Value: value,
+		})
+	}
+	if webapp.Title != "" {
+		add("title", webapp.Title)
+	}
+	if webapp.PluginManager != nil {
+		add("pluginManager", webapp.PluginManager)
+	}
+	if webapp.Disabled != nil {
+		add("disabled", webapp.Disabled)
+	}
+	if webapp.Sources != nil {
+		add("sources", webapp.Sources)
+	}
+	if webapp.Pages != nil {
+		add("pages", webapp.Pages)
+	}
+	if webapp.Format != nil {
+		add("format", webapp.Format)
+	}
+	return object
 }

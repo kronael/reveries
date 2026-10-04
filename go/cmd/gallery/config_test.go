@@ -64,6 +64,26 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			"server: {auth: {rules: [{allow: 127/8}, {type: maybe, value: x}]}}\n",
 			[]string{"server.auth.rules[1].type"},
 		},
+		{
+			"user without a password",
+			"server: {auth: {users: [{username: a, password: ''}]}}\n",
+			[]string{"server.auth.users[0]", "username and a password"},
+		},
+		{
+			"user filter",
+			"server: {auth: {users: [{username: a, password: b, filter: 'year > 2020'}]}}\n",
+			[]string{"user filters are not supported"},
+		},
+		{
+			"public filter",
+			"server: {auth: {users: [{username: a, password: b}], public: {filter: 'tag:x'}}}\n",
+			[]string{"user filters are not supported"},
+		},
+		{
+			"rule value",
+			"server: {auth: {users: [{username: a, password: b}], rules: [{type: allow, value: lan}]}}\n",
+			[]string{"server.auth.rules[0].value", `"lan"`},
+		},
 		{"fractional port", "server: {port: 3000.5}\n", []string{"server.port"}},
 		{"huge port", "server: {port: 70000}\n", []string{"server.port"}},
 		{"null port", "server: {port: ~}\n", []string{"server.port"}},
@@ -111,8 +131,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   remoteConsoleToken: t
   api: {tree: {monthGroupSize: 4, ignoreRecentYears: 4}}
   auth:
-    public: {filter: "tag:public"}
-    users: [{username: a, password: b, filter: "year > 2020"}]
+    users: [{username: a, password: b}]
     rules: [{type: allow, value: all}]
 `},
 		{"every webapp key", `webapp:
@@ -198,23 +217,6 @@ func TestReadGalleryConfigDefaultsTheAPIServer(t *testing.T) {
 	}
 	if port := config.Server.Port; port == nil || *port != 3000 {
 		t.Errorf("port = %v", port)
-	}
-}
-
-func TestRouterPrefix(t *testing.T) {
-	cases := map[string]string{
-		"":          "/",
-		"/":         "/",
-		"gallery":   "/gallery",
-		"/gallery":  "/gallery",
-		"/gallery/": "/gallery",
-		"/a/b/":     "/a/b",
-		"//":        "//",
-	}
-	for prefix, want := range cases {
-		if got := routerPrefix(prefix); got != want {
-			t.Errorf("routerPrefix(%q) = %q, want %q", prefix, got, want)
-		}
 	}
 }
 

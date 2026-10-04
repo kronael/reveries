@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -98,11 +99,19 @@ type Gallery struct {
 	StorageDir   string
 	WebappDir    string
 	Address      string
-	Title        string
 	KeyFile      string
 	CertFile     string
 
 	config *galleryConfig
+	logger *log.Logger
+	auth   *server.Auth
+
+	// webapp is the state every index page shares; basePath is the configured
+	// base of the browser application and injectRemoteConsole says whether
+	// the page loads the remote console.
+	webapp              *common.JSObject
+	basePath            string
+	injectRemoteConsole bool
 
 	// streams are the browsers watching for events.
 	streams *eventStreams
@@ -165,9 +174,12 @@ func loadGallery(configFile string) (*Gallery, error) {
 		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
 	}
 
-	title := "Home Gallery"
-	if config.Webapp != nil && config.Webapp.Title != "" {
-		title = config.Webapp.Title
+	logger := log.New(os.Stdout, "[gallery] ", 0)
+	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
+
+	prefixOrBase := config.Server.Prefix
+	if prefixOrBase == "" {
+		prefixOrBase = config.Server.BasePath
 	}
 
 	gallery := &Gallery{
@@ -178,11 +190,17 @@ func loadGallery(configFile string) (*Gallery, error) {
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),
-		Title:    title,
 		KeyFile:  resolve(config.Server.Key),
 		CertFile: resolve(config.Server.Cert),
 		config:   config,
-		streams:  newEventStreams(),
+		logger:   logger,
+		auth:     auth,
+		webapp: server.StaticWebappState(
+			config.Webapp.object(), config.downloadableSources(),
+		),
+		basePath:            server.BrowserBasePath(prefixOrBase),
+		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
+		streams:             newEventStreams(),
 	}
 	if err := gallery.reload(); err != nil {
 		return nil, err
@@ -268,19 +286,9 @@ func readDatabase(file string) (*common.JSObject, []any, error) {
 
 // serve runs the HTTP server until a signal stops it.
 func serve(gallery *Gallery) error {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", gallery.handleHealth)
-	mux.HandleFunc("/ready", gallery.handleReady)
-	mux.HandleFunc("/api/database.json", gallery.handleDatabase)
-	mux.HandleFunc("GET /api/events.json", gallery.handleEvents)
-	mux.HandleFunc("POST /api/events", gallery.handlePushEvent)
-	mux.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
-	mux.HandleFunc("/files/", gallery.handleFiles)
-	mux.HandleFunc("/", gallery.handleWebapp)
-
 	httpServer := &http.Server{
 		Addr:              gallery.Address,
-		Handler:           mux,
+		Handler:           gallery.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -427,24 +435,65 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	server.ServeSourceFile(writer, request, file)
 }
 
-// handleWebapp serves the browser application, injecting the state its first
-// render needs. Any unknown path returns the application, because the routes
-// belong to the browser.
-func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
-	name := strings.TrimPrefix(request.URL.Path, "/")
-	if name != "" && name != "index.html" {
-		root, err := filepath.Abs(gallery.WebappDir)
-		if err == nil {
-			file := filepath.Join(root, filepath.FromSlash(name))
-			if file == root || strings.HasPrefix(file, root+string(filepath.Separator)) {
-				if info, err := os.Stat(file); err == nil && !info.IsDir() {
-					http.ServeFile(writer, request, file)
-					return
-				}
+// routes builds the handler tree. The static assets of the webapp, the health
+// probes and the user naming come before the auth gate; every API, the files
+// and the index page sit behind it.
+func (gallery *Gallery) routes() http.Handler {
+	protected := http.NewServeMux()
+	protected.HandleFunc("/api/database.json", gallery.handleDatabase)
+	protected.HandleFunc("GET /api/events.json", gallery.handleEvents)
+	protected.HandleFunc("POST /api/events", gallery.handlePushEvent)
+	protected.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
+	protected.HandleFunc("/files/", gallery.handleFiles)
+	protected.HandleFunc("/", gallery.handleWebapp)
+
+	outer := http.NewServeMux()
+	outer.HandleFunc("/health", gallery.handleHealth)
+	outer.HandleFunc("/ready", gallery.handleReady)
+	outer.Handle("/", gallery.staticAssets(gallery.auth.Middleware(protected)))
+	return server.WithUser(outer)
+}
+
+// staticAssets serves a file of the webapp build, which needs no credentials,
+// and passes everything else to next. The index page is never a plain file:
+// it carries per request state.
+func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet || request.Method == http.MethodHead {
+			if file := gallery.assetFile(request.URL.Path); file != "" {
+				http.ServeFile(writer, request, file)
+				return
 			}
 		}
-	}
+		next.ServeHTTP(writer, request)
+	})
+}
 
+// assetFile resolves a request path to a regular file inside the webapp
+// directory, or "" when it names none.
+func (gallery *Gallery) assetFile(requestPath string) string {
+	if server.IsIndex(requestPath) {
+		return ""
+	}
+	root, err := filepath.Abs(gallery.WebappDir)
+	if err != nil {
+		return ""
+	}
+	file := filepath.Join(root, filepath.FromSlash(requestPath))
+	if !strings.HasPrefix(file, root+string(filepath.Separator)) {
+		return ""
+	}
+	info, err := os.Stat(file)
+	if err != nil || info.IsDir() {
+		return ""
+	}
+	return file
+}
+
+// handleWebapp serves the index page of the browser application with the
+// state its first render needs. Any unknown path returns the application,
+// because the routes belong to the browser.
+func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
 	html, err := os.ReadFile(filepath.Join(gallery.WebappDir, "index.html"))
 	if err != nil {
 		writeError(writer, http.StatusNotFound,
@@ -452,14 +501,23 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	serialized, err := json.Marshal(gallery.webappState())
-	state := string(serialized)
+	username, _ := server.RequestUser(request.Context())
+	state := server.RequestWebappState(gallery.webapp, username, gallery.firstEntries())
+	serialized, err := json.Marshal(state)
 	if err != nil {
-		state = "{}"
+		writeError(writer, http.StatusInternalServerError,
+			"Could not render the page state. Please see server logs for details")
+		return
+	}
+
+	basePath := gallery.basePath
+	if basePath == "/" {
+		basePath = server.RelativeBase(request.URL.Path)
 	}
 	page := server.InjectWebapp(string(html), server.WebappState{
-		BasePath:        relativeBase(request.URL.Path),
-		SerializedState: state,
+		BasePath:            basePath,
+		InjectRemoteConsole: gallery.injectRemoteConsole,
+		SerializedState:     string(serialized),
 	})
 
 	for _, header := range server.WebappHeaders() {
@@ -469,43 +527,21 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	_, _ = writer.Write([]byte(page))
 }
 
-// relativeBase points the page back at the application root from the
-// requested path, so the gallery works behind a proxy that strips a prefix:
-// "/" and "/view" give "./", "/view/abc" gives "../".
-func relativeBase(path string) string {
-	depth := strings.Count(strings.TrimPrefix(path, "/"), "/")
-	if depth == 0 {
-		return "./"
-	}
-	return strings.Repeat("../", depth)
-}
-
-// webappState is what the index page carries into the browser.
-func (gallery *Gallery) webappState() *common.JSObject {
+// firstEntries are the leading entries of the database, which the index page
+// carries so the first screen renders before the browser has fetched it.
+func (gallery *Gallery) firstEntries() []any {
 	gallery.mutex.RLock()
 	entries := gallery.entries
 	gallery.mutex.RUnlock()
 
-	first := entries
-	if len(first) > initialEntryCount {
-		first = first[:initialEntryCount]
+	if len(entries) > initialEntryCount {
+		entries = entries[:initialEntryCount]
 	}
-
-	state := &common.JSObject{}
-	state.Properties = append(state.Properties,
-		common.Property{Name: "title", Value: gallery.Title},
-		common.Property{Name: "disabled", Value: []any{}},
-		common.Property{Name: "pluginManager", Value: &common.JSObject{
-			Properties: []common.Property{{Name: "plugins", Value: []any{}}},
-		}},
-		common.Property{Name: "sources", Value: []any{}},
-		common.Property{Name: "entries", Value: first},
-	)
-	return state
+	return entries
 }
 
 func (gallery *Gallery) logf(format string, args ...any) {
-	fmt.Fprintf(os.Stdout, "[gallery] "+format+"\n", args...)
+	gallery.logger.Printf(format, args...)
 }
 
 // queryParam reads a query parameter as the gallery sees it: the string it
