@@ -86,6 +86,7 @@ parity: build oracle
 		parity/query_utils.test.mjs \
 		parity/query_cache.test.mjs \
 		parity/sanitize.test.mjs \
+		parity/semantic.test.mjs \
 		parity/server.test.mjs \
 		parity/social.test.mjs \
 		parity/sources.test.mjs \

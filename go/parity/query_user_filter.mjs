@@ -1,17 +1,28 @@
 /**
- * Shared by the query oracles: the user filter plugin the TypeScript server
- * registers, and the request a query runs with once the request names users.
+ * Shared by the query oracles: the plugins the TypeScript server registers (the
+ * semantic plugin always, the user filter when users are named), and the
+ * request a query runs with once the request names users.
  */
 import { QueryExecutor } from '../../packages/plugin/dist/query/queryExecutor.js'
+import { SemanticQueryPlugin } from '../../packages/plugin/dist/query/semanticQueryPlugin.js'
 import userFilterPlugin from '../../packages/server/dist/auth/userFilter.js'
 import { createQueryContext } from '../../packages/server/dist/api/database/queryContext.js'
 
 const silent = { trace() {}, debug() {}, info() {}, warn() {}, error() {} }
 
-/** A query executor, with the user filter plugin when `auth` names users. */
-export async function createExecutor(auth, extraPlugins = []) {
+/**
+ * A query executor with the semantic plugin, which embeds its terms through the
+ * inference service at `apiServerUrl`, and with the user filter plugin when
+ * `auth` names users.
+ */
+export async function createExecutor(auth, extraPlugins = [], apiServerUrl = '') {
   const executor = new QueryExecutor()
   const registered = []
+  await SemanticQueryPlugin.initialize({
+    getConfig: () => ({ extractor: { apiServer: { url: apiServerUrl } } }),
+    getContext: () => ({ type: 'serverContext' }),
+    register: (_type, plugin) => registered.push(plugin),
+  })
   if (auth) {
     await userFilterPlugin.initialize({
       createLogger: () => silent,

@@ -23,7 +23,7 @@ for (const query of request.queries) {
     prepareQuery: async queryAst => {
       ast = JSON.parse(JSON.stringify(queryAst))
     },
-  }])
+  }], request.apiServerUrl)
   const context = createContext(request.auth, input)
   try {
     await executor.execute([], textOf(input), context)

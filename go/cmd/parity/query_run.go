@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
@@ -16,6 +17,9 @@ type queryRunRequest struct {
 	Entries   []json.RawMessage `json:"entries"`
 	Queries   []queryRunInput   `json:"queries"`
 	Auth      *queryRunAuth     `json:"auth"`
+
+	// APIServerURL is the inference service semantic terms are embedded by.
+	APIServerURL string `json:"apiServerUrl"`
 }
 
 // queryRunAuth is the server.auth section the user filter plugin reads. When
@@ -45,7 +49,10 @@ func (input *queryRunInput) UnmarshalJSON(data []byte) error {
 }
 
 func (request *queryRunRequest) executor() (*plugins.QueryExecutor, error) {
-	settings := server.QuerySettings{}
+	settings := server.QuerySettings{
+		APIServerURL:     request.APIServerURL,
+		APIServerTimeout: 30 * time.Second,
+	}
 	if request.Auth != nil {
 		for _, user := range request.Auth.Users {
 			settings.Users = append(settings.Users, server.User{

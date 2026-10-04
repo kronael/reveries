@@ -33,6 +33,10 @@ export function fixtureEntries() {
   return entries
 }
 
+// The inference service the query rows run against: a closed port, so only
+// the semantic terms that ask nothing run.
+export const closedPort = 'http://127.0.0.1:1'
+
 export function queryRows(entries) {
   const retriever = entryNamed(entries, 'golden-retriever.jpg')
   return [
@@ -61,12 +65,14 @@ export function queryRows(entries) {
     'tag:holiday order by updated', 'order by bogus',
     'exists(bogus)', 'bogus in (a)', 'bogus in [1:2]', 'count(bogus) > 1',
     '(', 'width >', 'tag in (', '"dog"', '"golden retriever"',
+    'semantic:""', 'order by semantic',
   ]
 }
 
 // The comparison the Go server refuses instead of matching every entry.
 export const unknownKeyRows = [
   'bogus:dog', 'bogus=dog', 'year:abc', 'type:foo', 'date:2010-11-21',
+  'semantic=dog',
 ]
 
 export const unknownKeyMessage = query => {
@@ -76,6 +82,7 @@ export const unknownKeyMessage = query => {
     'year:abc': 'Unknown cmp mapping. key=year, op==',
     'type:foo': 'Unknown cmp mapping. key=type, op==',
     'date:2010-11-21': 'Unknown cmp mapping. key=date, op=:',
+    'semantic=dog': 'Unknown cmp mapping. key=semantic, op==',
   }[query]
   if (!message) throw new Error(`no refusal is expected for ${query}`)
   return message

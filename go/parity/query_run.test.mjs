@@ -5,6 +5,7 @@ import test from 'node:test'
 import { assertParity } from './compare.mjs'
 import {
   anonymousAuth,
+  closedPort,
   fixtureEntries,
   malformedEntries,
   queryRows,
@@ -45,7 +46,7 @@ const entries = fixtureEntries()
 const queries = queryRows(entries)
 
 test('every query selects the entries the oracle selects, in its order', () => {
-  const request = { entries, queries }
+  const request = { entries, queries, apiServerUrl: closedPort }
   const oracle = runOracle(request)
   const go = runGo(request)
   queries.forEach((text, index) => {
@@ -54,7 +55,7 @@ test('every query selects the entries the oracle selects, in its order', () => {
 })
 
 test('the queries select something and order something', () => {
-  const oracle = runOracle({ entries, queries })
+  const oracle = runOracle({ entries, queries, apiServerUrl: closedPort })
   const ids = text => oracle.results[queries.indexOf(text)].ids
   assert.equal(ids('').length, 16)
   assert.equal(ids('object:dog').length, 1)
@@ -67,7 +68,7 @@ test('the queries select something and order something', () => {
 // server answers it with an error instead, so a typo or a plugin that did not
 // load cannot pass for a full-library match.
 test('a comparison nothing serves is refused where the oracle matches everything', () => {
-  const request = { entries, queries: unknownKeyRows }
+  const request = { entries, queries: unknownKeyRows, apiServerUrl: closedPort }
   const oracle = runOracle(request)
   const go = runGo(request)
   unknownKeyRows.forEach((text, index) => {

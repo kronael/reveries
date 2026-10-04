@@ -25,7 +25,7 @@ if (request.operation == 'stringifyEntry') {
   })
   writeSync(3, JSON.stringify({ results }))
 } else {
-  const executor = await createExecutor(request.auth)
+  const executor = await createExecutor(request.auth, [], request.apiServerUrl)
   const results = []
   for (const query of request.queries) {
     const input = inputOf(query)

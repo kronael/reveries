@@ -5,6 +5,7 @@ import test from 'node:test'
 import { assertParity } from './compare.mjs'
 import {
   anonymousAuth,
+  closedPort,
   fixtureEntries,
   queryRows,
   repeatedRows,
@@ -52,7 +53,7 @@ const queries = [
 ]
 
 test('the transformed query tree matches the oracle', () => {
-  const request = { queries }
+  const request = { queries, apiServerUrl: closedPort }
   const oracle = runOracle(request)
   const go = runGo(request)
   queries.forEach((text, index) => {

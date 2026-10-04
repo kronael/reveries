@@ -123,6 +123,7 @@ func run() error {
 		"server.error":             handleAPIError,
 		"server.events":            handleServerEvents,
 		"server.sanitize":          handleSanitize,
+		"server.text-embed":        handleTextEmbed,
 		"server.sources":           handleSources,
 		"server.query-cache":       handleQueryCache,
 		"server.webapp":            handleWebapp,
