@@ -40,7 +40,9 @@ explicit = true
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
-exclude = ["tests", "download_models.py"]
+exclude = ["tests", "download_models.py", ".venv"]
+venvPath = "."
+venv = ".venv"
 
 [tool.ruff]
 line-length = 88
