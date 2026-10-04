@@ -103,6 +103,71 @@ test('a view page carries one entry and its meta tags, a share page disables edi
   expect(missing).not.toContain('og:title')
 })
 
+const expectML = process.env.EXPECT_ML === '1'
+
+const unavailable = {
+  error: { code: 'ml_api_unavailable', message: 'ML API is unavailable' },
+}
+
+test.describe('semantic search', () => {
+  const embed = (request, text) => request.post('text-embed', { data: { text } })
+
+  /** The text-embed answer, or a skip when the inference service is not up. */
+  const embedOrSkip = async request => {
+    const response = await embed(request, 'a dog')
+    const unreachable = response.status() == 502
+    test.skip(
+      unreachable && !expectML,
+      'inference-embeddings unreachable (text-embed 502)',
+    )
+    expect(response.status(), 'text-embed with the service expected').toBe(200)
+    return response
+  }
+
+  const firstFilename = async (request, q) => {
+    const { data } = await (await query(request, q)).json()
+    return { count: data.length, first: data[0]?.files[0].filename }
+  }
+
+  test('text-embed answers an embedding, or says the service is unreachable', async ({ request }) => {
+    const response = await embed(request, 'a dog')
+    if (response.status() == 502) {
+      expect(await response.json()).toEqual(unavailable)
+      expect(expectML, 'EXPECT_ML=1 needs the inference service').toBe(false)
+      return
+    }
+    expect(response.status()).toBe(200)
+    const body = await response.json()
+    expect(body.model).toBe('siglip')
+    expect(typeof body.version).toBe('string')
+    expect(body.data.length).toBeGreaterThan(0)
+    expect(body.data.every(value => typeof value == 'number')).toBe(true)
+  })
+
+  test('a semantic term without the service fails the query', async ({ request }) => {
+    const response = await embed(request, 'a dog')
+    test.skip(response.status() != 502, 'the inference service is reachable')
+
+    const failed = await query(request, 'semantic:dog')
+    expect(failed.status()).toBe(400)
+    expect((await failed.json()).error.message).toBe(
+      "Failed to filter database with query 'semantic:dog': Error: Failed to prepare query",
+    )
+    expect((await query(request, 'dog')).status(), 'free text needs no service').toBe(200)
+  })
+
+  test('the entry a text names comes first', async ({ request }) => {
+    await embedOrSkip(request)
+
+    const dog = await firstFilename(request, 'semantic:dog')
+    expect(dog.first).toBe('golden-retriever.jpg')
+
+    const skyline = await firstFilename(request, 'semantic:"a city skyline at night"')
+    console.log(`semantic:"a city skyline at night": ${skyline.count} entries`)
+    expect(skyline.first).toBe('city-night.jpg')
+  })
+})
+
 const authURL = process.env.AUTH_GALLERY_URL
 const authBase = authURL && (authURL.endsWith('/') ? authURL : `${authURL}/`)
 
