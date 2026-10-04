@@ -1714,3 +1714,21 @@ neither.
 - **Fix:** answer 415 for a charset that is not `utf-*` and for a
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/parity/semantic.test.mjs`.
+
+## RV87 — The dev ML container is OOM-killed during a full extract (2026-10-04, open)
+
+During the 176-photo extract on the dev instance, the kernel killed
+`reveries_dev-ml-api-1` twice at its 5 GB limit. The extract then stopped with
+"Too many errors" and still exited 0. The photo-set worker reported that the
+container's memory grows until the kill; nobody has measured the growth or
+found its cause. The host also had full swap at the time, so host pressure may
+be part of it.
+
+- **Severity:** medium
+- **Scope:** `inference-api` under a long extract; `gallery extract` exit code
+- **Affected:** any full extract of more than a few dozen photos on this host
+- **Source:** photo-set worker report, 2026-10-04 (not reproduced here)
+- **Status:** open
+- **Fix:** measure the container's RSS over one extract to confirm growth, then
+  find what it keeps per request. Separately, decide whether extract must exit
+  non-zero when it gives up.
