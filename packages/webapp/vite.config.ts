@@ -32,34 +32,34 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'logo.svg'],
         manifest: {
-          id: '/',
+          id: './',
           name: 'HomeGallery App',
           short_name: 'HomeGallery',
           description: 'All personal photos in your pocket',
           start_url: '.',
-          scope: '/',
+          scope: './',
           display: 'fullscreen',
           orientation: 'any',
           theme_color: '#000000',
           background_color: '#eee',
           icons: [
             {
-              src: '/favicon.ico',
+              src: 'favicon.ico',
               type: 'image/x-icon',
               sizes: '64x64 32x32 24x24 16x16'
             },
             {
-              src: '/logo192.png',
+              src: 'logo192.png',
               type: 'image/png',
               sizes: '192x192'
             },
             {
-              src: '/logo512.png',
+              src: 'logo512.png',
               type: 'image/png',
               sizes: '512x512'
             },
             {
-              src: '/logo.svg',
+              src: 'logo.svg',
               type: 'image/svg+xml',
               sizes: '512x512'
             }
