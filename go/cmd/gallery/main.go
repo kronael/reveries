@@ -181,9 +181,12 @@ func loadGallery(configFile string) (*Gallery, error) {
 
 	logger := log.New(os.Stdout, "[gallery] ", 0)
 	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
+	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{
-		Users:        config.authUsers(),
-		PublicFilter: config.publicFilter(),
+		Users:            config.authUsers(),
+		PublicFilter:     config.publicFilter(),
+		APIServerURL:     apiServerURL,
+		APIServerTimeout: apiServerTimeout,
 	}, logger.Printf)
 	if err != nil {
 		return nil, err
@@ -476,7 +479,11 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 }
 
 func (gallery *Gallery) routes() http.Handler {
+	apiServerURL, apiServerTimeout := gallery.config.apiServer()
 	protected := http.NewServeMux()
+	protected.Handle("POST /text-embed", server.TextEmbedHandler(
+		apiServerURL, apiServerTimeout, gallery.logf,
+	))
 	protected.HandleFunc("/api/database.json", gallery.handleDatabase)
 	protected.HandleFunc("GET /api/events.json", gallery.handleEvents)
 	protected.HandleFunc("POST /api/events", gallery.handlePushEvent)
@@ -597,14 +604,7 @@ func writeJSON(writer http.ResponseWriter, status int, body any) {
 }
 
 func writeError(writer http.ResponseWriter, status int, message string) {
-	body, err := server.ErrorBody(status, message)
-	if err != nil {
-		http.Error(writer, message, status)
-		return
-	}
-	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-	writer.WriteHeader(status)
-	_, _ = writer.Write([]byte(body))
+	server.WriteError(writer, status, message)
 }
 
 // environment reads the process environment as the configuration reader wants

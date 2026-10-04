@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/common"
@@ -318,6 +319,22 @@ func (config *galleryConfig) validateAuth() error {
 		}
 	}
 	return nil
+}
+
+// apiServer reports the inference service the server calls and how long it
+// has to answer. A null url is no service, and a null timeout is no time at
+// all, as the TypeScript server reads them.
+func (config *galleryConfig) apiServer() (string, time.Duration) {
+	api := config.APIServer
+	var url string
+	if api.URL != nil {
+		url = *api.URL
+	}
+	var timeout time.Duration
+	if api.Timeout != nil {
+		timeout = time.Duration(*api.Timeout * float64(time.Second))
+	}
+	return url, timeout
 }
 
 func (config *galleryConfig) authUsers() []server.User {
