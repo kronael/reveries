@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1052,6 +1053,36 @@ func TestParseConfigNormalisesYamlNumbers(t *testing.T) {
 	port := config["server"].(map[string]any)["port"]
 	if _, ok := port.(float64); !ok {
 		t.Errorf("port = %T, want a float", port)
+	}
+}
+
+func TestParseConfigRejectsADocumentThatIsNotAnObject(t *testing.T) {
+	cases := []struct {
+		name   string
+		raw    string
+		format ConfigFormat
+		kind   string
+	}{
+		{"empty yaml", "", ConfigFormatYAML, "empty"},
+		{"comment yaml", "# nothing\n", ConfigFormatYAML, "empty"},
+		{"null json", "null", ConfigFormatJSON, "empty"},
+		{"list", "- a\n", ConfigFormatYAML, "a list"},
+		{"string", "text\n", ConfigFormatYAML, "a string"},
+		{"number", "42\n", ConfigFormatYAML, "a number"},
+		{"boolean", "true\n", ConfigFormatYAML, "a boolean"},
+		{"json list", "[]", ConfigFormatJSON, "a list"},
+	}
+	for _, test := range cases {
+		_, err := ParseConfig([]byte(test.raw), test.format)
+		var notObject *NotObjectError
+		if !errors.As(err, &notObject) || notObject.Kind != test.kind {
+			t.Errorf("%s: error = %v, want kind %q", test.name, err, test.kind)
+			continue
+		}
+		want := "configuration is " + test.kind + ", not an object"
+		if err.Error() != want {
+			t.Errorf("%s: error = %q, want %q", test.name, err, want)
+		}
 	}
 }
 
