@@ -186,48 +186,52 @@ func handleQueryOrder(decoder *json.Decoder) (any, error) {
 		return nil, fmt.Errorf("decode query order request: %w", err)
 	}
 
-	entries := make([]any, len(request.Entries))
-	for index, entry := range request.Entries {
-		entries[index] = entry
-	}
-
-	scoreOf := func(entry any) float64 {
-		object, _ := entry.(map[string]any)
-		if request.Count {
-			score, _, _ := query.OrderCountScore(object, request.Key)
-			return score
-		}
-		score, _, _ := query.OrderScore(object, request.Key)
-		return score
-	}
-	dateOf := func(entry any) string {
-		object, _ := entry.(map[string]any)
-		date, _ := object["date"].(string)
-		return date
-	}
-
-	direction := query.OrderAscending
-	known := false
-	if len(request.Entries) > 0 {
-		if request.Count {
-			_, direction, known = query.OrderCountScore(request.Entries[0], request.Key)
-		} else {
-			_, direction, known = query.OrderScore(request.Entries[0], request.Key)
+	key := &query.Node{Type: "orderKey", Value: request.Key, HasValue: true}
+	if request.Count {
+		key = &query.Node{
+			Type: "orderFn", Function: "count", HasFunction: true,
+			Value: request.Key, HasValue: true,
 		}
 	}
+	order := &query.Node{
+		Type: "orderBy", Value: key, HasValue: true,
+		Direction: false, HasDirection: true,
+	}
+	root := &query.Node{Type: "query", OrderBy: order, HasOrderBy: true}
 
-	ordered := query.SortEntries(entries, scoreOf, dateOf, direction)
+	reasons := []string{}
+	context := &query.Context{
+		HandleError: func(_ *query.Node, _ *query.Context, reason string) (bool, error) {
+			reasons = append(reasons, reason)
+			return false, nil
+		},
+	}
+	if err := query.Assemble(root, context); err != nil {
+		return nil, err
+	}
+
+	entries := make([]*query.Entry, len(request.Entries))
+	for index, fields := range request.Entries {
+		entries[index] = &query.Entry{Fields: fields}
+	}
+	ordered, err := root.Sort(entries)
+	if err != nil {
+		return nil, err
+	}
+
 	names := []string{}
 	for _, entry := range ordered {
-		object, _ := entry.(map[string]any)
-		name, _ := object["id"].(string)
+		name, _ := entry.Fields["id"].(string)
 		names = append(names, name)
 	}
-
+	direction, ok := key.Direction.(string)
+	if !ok {
+		direction = "asc"
+	}
 	return map[string]any{
 		"order":     names,
-		"direction": string(direction),
-		"known":     known,
+		"direction": direction,
+		"known":     len(reasons) == 0,
 	}, nil
 }
 
