@@ -30,28 +30,38 @@ cleanup() {
     cat "$work"/*.log 2>/dev/null || true
   fi
   rm -f "$work"/*.log "$work"/*.yml "$work"/*.db "$work/storage"
+  rm -f "$work"/auth/*.yml "$work"/auth/*.db "$work/auth/storage"
+  rmdir "$work/auth" 2>/dev/null || true
   rmdir "$work"
 }
 trap cleanup EXIT INT TERM
 
-start_gallery() {
-  local name=$1 config=$2 port pid
-  port=$(node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
-  sed -i "s/^  port: .*/  port: $port/" "$config"
-  go/dist/gallery serve -c "$config" >"$work/$name.log" 2>&1 &
-  pid=$!
-  pids+=("$pid")
-  local tries=0
-  until curl -sf "http://127.0.0.1:$port/health" >/dev/null
+free_port() {
+  node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'
+}
+
+wait_for() {
+  local name=$1 url=$2 tries=0
+  until curl -sf "$url" >/dev/null
   do
     tries=$((tries + 1))
     if ((tries > 50))
     then
-      echo "Failed: $name did not answer /health"
+      echo "Failed: $name did not answer $url"
       exit 1
     fi
     sleep 0.2
   done
+}
+
+start_gallery() {
+  local name=$1 config=$2 port pid
+  port=$(free_port)
+  sed -i "s/^  port: .*/  port: $port/" "$config"
+  go/dist/gallery serve -c "$config" >"$work/$name.log" 2>&1 &
+  pid=$!
+  pids+=("$pid")
+  wait_for "$name" "http://127.0.0.1:$port/health"
   printf -v "${name}_port" %s "$port"
   printf -v "${name}_pid" %s "$pid"
 }
@@ -66,6 +76,26 @@ extractor:
 EOF
 
 start_gallery gallery "$work/gallery.config.yml"
+
+mkdir "$work/auth"
+cp "$fixture/gallery.auth.config.yml" "$work/auth/gallery.config.yml"
+cp "$fixture/database.db" "$work/auth/database.db"
+ln -s "$PWD/$fixture/storage" "$work/auth/storage"
+start_gallery auth "$work/auth/gallery.config.yml"
+
+prefix=reveries
+prefix_port=$(free_port)
+node tests/e2e/prefix-proxy.mjs "$prefix_port" "$prefix" "http://127.0.0.1:$gallery_port" \
+  >"$work/prefix.log" 2>&1 &
+pids+=("$!")
+wait_for prefix "http://127.0.0.1:$prefix_port/$prefix/health"
+
+export AUTH_GALLERY_URL="http://127.0.0.1:$auth_port"
+export AUTH_GALLERY_USER=owner
+export AUTH_GALLERY_PASSWORD=owner-e2e
+export AUTH_AGENT_USER=agent
+export AUTH_AGENT_PASSWORD=agent-e2e
+export PREFIX_GALLERY_URL="http://127.0.0.1:$prefix_port/$prefix/"
 
 make e2e GALLERY_URL="http://127.0.0.1:$gallery_port"
 passed=true

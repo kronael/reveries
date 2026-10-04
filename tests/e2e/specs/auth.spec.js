@@ -1,0 +1,111 @@
+import { test, expect, request as playwrightRequest } from '@playwright/test'
+
+/**
+ * Access control of a gallery configured with users and `deny all`.
+ *
+ * The server under test is AUTH_GALLERY_URL, not GALLERY_URL: the other specs
+ * run against an open gallery. `make e2e-local` starts both. Without the
+ * variable the specs skip, so an instance that is open on purpose is not
+ * failed for it.
+ */
+
+const url = process.env.AUTH_GALLERY_URL
+const baseURL = url && (url.endsWith('/') ? url : `${url}/`)
+const owner = {
+  username: process.env.AUTH_GALLERY_USER,
+  password: process.env.AUTH_GALLERY_PASSWORD,
+}
+const agent = {
+  username: process.env.AUTH_AGENT_USER,
+  password: process.env.AUTH_AGENT_PASSWORD,
+}
+
+test.describe('a gallery with users', () => {
+  test.skip(!url, 'AUTH_GALLERY_URL is not set')
+  test.use({ baseURL })
+
+  const anonymous = async (extraHTTPHeaders = {}) =>
+    playwrightRequest.newContext({ baseURL, extraHTTPHeaders })
+
+  const asUser = async ({ username, password }) =>
+    playwrightRequest.newContext({
+      baseURL,
+      httpCredentials: { username, password, send: 'always' },
+    })
+
+  test('a request without credentials is challenged', async () => {
+    const context = await anonymous()
+    const response = await context.get('api/database.json')
+
+    expect(response.status()).toBe(401)
+    expect(response.headers()['www-authenticate']).toBe('Basic realm="HomeGallery"')
+    expect(await response.text()).toBe('Authentication required')
+    await context.dispose()
+  })
+
+  test('a forwarded loopback address does not open a deny-all gallery', async () => {
+    const context = await anonymous({ 'X-Forwarded-For': '127.0.0.1' })
+
+    for (const path of ['api/database.json', './', 'api/events.json']) {
+      const response = await context.get(path)
+      expect(response.status(), path).toBe(401)
+    }
+    await context.dispose()
+  })
+
+  test('a wrong password is refused', async () => {
+    const context = await asUser({ username: owner.username, password: 'not-the-password' })
+    const response = await context.get('api/database.json')
+
+    expect(response.status()).toBe(401)
+    await context.dispose()
+  })
+
+  test('both configured users can read the database', async () => {
+    for (const user of [owner, agent]) {
+      const context = await asUser(user)
+      const response = await context.get('api/database.json')
+
+      expect(response.status(), user.username).toBe(200)
+      expect((await response.json()).data.length, user.username).toBeGreaterThan(0)
+      await context.dispose()
+    }
+  })
+
+  test('files are behind the gate', async () => {
+    const authed = await asUser(owner)
+    const database = await (await authed.get('api/database.json')).json()
+    const preview = database.data[0].previews[0]
+    await authed.dispose()
+
+    const context = await anonymous()
+    expect((await context.get(`files/${preview}`)).status()).toBe(401)
+    await context.dispose()
+
+    const again = await asUser(agent)
+    expect((await again.get(`files/${preview}`)).status()).toBe(200)
+    await again.dispose()
+  })
+
+  test('the webapp assets and the probes need no credentials', async () => {
+    const context = await anonymous()
+
+    expect((await context.get('favicon.ico')).status()).toBe(200)
+    expect((await context.get('health')).status()).toBe(200)
+    expect((await context.get('ready')).status()).toBe(200)
+    await context.dispose()
+  })
+
+  test('the index page of a named user disables the service worker', async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL,
+      httpCredentials: { ...owner, send: 'always' },
+    })
+    const page = await context.newPage()
+    await page.goto('./')
+
+    const state = await page.evaluate(() => window.__homeGallery)
+    expect(state.disabled).toContain('pwa')
+    await context.close()
+  })
+})
