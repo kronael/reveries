@@ -1,50 +1,69 @@
 package plugins
 
 import (
+	"context"
+	"errors"
 	"sort"
 	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
-// QueryPlugin is a registered query extension. The zero order is treated as
-// one, so an unordered plugin sorts with the defaults.
-type QueryPlugin struct {
-	Name           string
-	Order          float64
-	HasTextFn      bool
-	HasPrepare     bool
-	HasHandler     bool
-	TransformRules []string
-	// TextValue is what this plugin's text function contributes.
-	TextValue string
-	// HandlerResult is whether this plugin's error handler claims the error.
-	HandlerResult bool
+// QueryPlugin is a registered query extension. A zero Order sorts as one, so
+// an unordered plugin sorts with the defaults. What else a plugin does it
+// declares by implementing the optional interfaces below.
+type QueryPlugin interface {
+	Name() string
+	Order() float64
+}
+
+// QueryTexter adds text to what a bare word in a query is matched against.
+type QueryTexter interface {
+	QueryText(entry *query.Entry) string
+}
+
+// QueryTransformer adds rewrite rules that run after the built in ones.
+type QueryTransformer interface {
+	QueryTransformRules() []query.TransformRule
+}
+
+// QueryPreparer reads the transformed query before its filter is built, to
+// fetch whatever the filter needs.
+type QueryPreparer interface {
+	PrepareQuery(ctx context.Context, ast *query.Node, queryContext *query.Context) error
+}
+
+// QueryHandler claims a query error before the context's own handler sees
+// it. It may set the node's Filter or Score as it claims.
+type QueryHandler interface {
+	HandleQuery(node *query.Node, queryContext *query.Context, reason string) (bool, error)
 }
 
 func pluginOrder(plugin QueryPlugin) float64 {
-	if plugin.Order == 0 {
+	if plugin.Order() == 0 {
 		return 1
 	}
-	return plugin.Order
+	return plugin.Order()
 }
 
-// QueryExecutor composes the query behaviour of every registered plugin.
+// QueryExecutor runs a query through the parse, transform, prepare, filter and
+// sort phases, composing the behaviour of every registered plugin.
 type QueryExecutor struct {
-	plugins   []QueryPlugin
-	baseRules []string
+	plugins []QueryPlugin
 }
 
-// NewQueryExecutor starts from the built in transform rules.
-func NewQueryExecutor(baseRules []string) *QueryExecutor {
-	return &QueryExecutor{baseRules: baseRules}
+// NewQueryExecutor starts with no plugins.
+func NewQueryExecutor() *QueryExecutor {
+	return &QueryExecutor{}
 }
 
-// AddQueryPlugins registers plugins and re-sorts every derived list. The sort
-// is stable, so plugins of equal order keep their registration order.
+// AddQueryPlugins registers plugins and re-sorts them by order. The
+// comparator claims "before" in both directions for equal orders, which
+// reverses plugins of the same order rather than keeping them in
+// registration order.
 func (executor *QueryExecutor) AddQueryPlugins(plugins []QueryPlugin) {
 	executor.plugins = append(executor.plugins, plugins...)
-	// The comparator claims "before" in both directions for equal orders,
-	// which reverses plugins of the same order rather than keeping them in
-	// registration order. See BUGS.md RV16.
 	sort.SliceStable(executor.plugins, func(left, right int) bool {
 		return pluginOrder(executor.plugins[left]) <= pluginOrder(executor.plugins[right])
 	})
@@ -57,48 +76,174 @@ func (executor *QueryExecutor) Plugins() []QueryPlugin {
 
 // TransformRules reports the built in rules followed by every plugin's rules
 // in plugin order.
-func (executor *QueryExecutor) TransformRules() []string {
-	rules := make([]string, 0, len(executor.baseRules))
-	rules = append(rules, executor.baseRules...)
+func (executor *QueryExecutor) TransformRules() []query.TransformRule {
+	rules := append([]query.TransformRule{}, query.TransformRules...)
 	for _, plugin := range executor.plugins {
-		rules = append(rules, plugin.TransformRules...)
+		if transformer, ok := plugin.(QueryTransformer); ok {
+			rules = append(rules, transformer.QueryTransformRules()...)
+		}
 	}
 	return rules
 }
 
-// ComposeText renders the searchable text of an entry: the context text
-// followed by every plugin's contribution, separated by spaces.
+// ComposeText renders the searchable text of an entry: the base text followed
+// by every plugin's contribution, separated by spaces.
 //
 // The separator is added even when no plugin contributes, so the result of a
 // bare executor ends with a space.
-func (executor *QueryExecutor) ComposeText(base string) string {
-	parts := []string{}
+func (executor *QueryExecutor) ComposeText(base string, entry *query.Entry) string {
+	texts := []string{}
 	for _, plugin := range executor.plugins {
-		if plugin.HasTextFn {
-			parts = append(parts, plugin.TextValue)
+		if texter, ok := plugin.(QueryTexter); ok {
+			texts = append(texts, texter.QueryText(entry))
 		}
 	}
-	return base + " " + strings.Join(parts, " ")
+	return base + " " + strings.Join(texts, " ")
 }
 
-// HandleQueryError reports whether any handler claims the error. Plugin
-// handlers are asked first, then the one the context supplied.
-func (executor *QueryExecutor) HandleQueryError(contextHandler bool) bool {
+func (executor *QueryExecutor) claim(
+	node *query.Node, queryContext *query.Context, reason string,
+) (bool, error) {
 	for _, plugin := range executor.plugins {
-		if plugin.HasHandler && plugin.HandlerResult {
-			return true
+		handler, ok := plugin.(QueryHandler)
+		if !ok {
+			continue
+		}
+		claimed, err := handler.HandleQuery(node, queryContext, reason)
+		if err != nil || claimed {
+			return claimed, err
 		}
 	}
-	return contextHandler
+	return false, nil
 }
 
-// QueryPreparers reports the plugins that prepare a query, in plugin order.
-func (executor *QueryExecutor) QueryPreparers() []string {
-	names := []string{}
+// HandleQueryError asks each plugin handler in order whether it claims the
+// error, then the handler of queryContext. An error from a handler is
+// returned as it is.
+func (executor *QueryExecutor) HandleQueryError(
+	node *query.Node, queryContext *query.Context, reason string,
+) (bool, error) {
+	claimed, err := executor.claim(node, queryContext, reason)
+	if err != nil || claimed {
+		return claimed, err
+	}
+	return queryContext.HandleError(node, queryContext, reason)
+}
+
+// Preparers reports the plugins that prepare a query, in plugin order.
+func (executor *QueryExecutor) Preparers() []QueryPreparer {
+	preparers := []QueryPreparer{}
 	for _, plugin := range executor.plugins {
-		if plugin.HasPrepare {
-			names = append(names, plugin.Name)
+		if preparer, ok := plugin.(QueryPreparer); ok {
+			preparers = append(preparers, preparer)
 		}
 	}
-	return names
+	return preparers
+}
+
+// QueryResult is what a query selected, and how it read the query.
+type QueryResult struct {
+	Entries     []*query.Entry
+	QueryAST    *query.Node
+	Stringified string
+}
+
+// QueryError is a failed query phase. Message is what the Node executor's
+// Error carries; Cause is for logs and is not part of the message.
+type QueryError struct {
+	Message string
+	Cause   error
+}
+
+func (err *QueryError) Error() string {
+	return err.Message
+}
+
+func (err *QueryError) Unwrap() error {
+	return err.Cause
+}
+
+// Execute selects the entries that satisfy text, in the order text asks for.
+// entries is not modified.
+//
+// A comparison nothing serves ends the query with the *query.UnknownKeyError
+// that queryContext.HandleError returned for it; every other failure is a
+// *QueryError.
+func (executor *QueryExecutor) Execute(
+	ctx context.Context,
+	entries []*query.Entry,
+	text string,
+	queryContext *query.Context,
+) (*QueryResult, error) {
+	parsed, err := query.Parse(text)
+	if err != nil {
+		return nil, &QueryError{
+			Message: "Failed to parse query '" + text + "': " + common.JSError(err),
+			Cause:   err,
+		}
+	}
+	ast := query.CloneAST(parsed)
+
+	proxy := &query.Context{
+		Plugin: queryContext.Plugin,
+		Text: func(entry *query.Entry) (string, error) {
+			base, err := queryContext.Text(entry)
+			if err != nil {
+				return "", err
+			}
+			return executor.ComposeText(base, entry), nil
+		},
+		HandleError: func(
+			node *query.Node, current *query.Context, reason string,
+		) (bool, error) {
+			claimed, err := executor.claim(node, current, reason)
+			if err != nil || claimed {
+				return claimed, err
+			}
+			return queryContext.HandleError(node, current, reason)
+		},
+	}
+
+	ast = query.TransformAST(ast, proxy, executor.TransformRules(), query.SimplifyRules)
+	stringified, _ := query.StringifyAST(ast).(string)
+
+	for _, preparer := range executor.Preparers() {
+		if err := preparer.PrepareQuery(ctx, ast, proxy); err != nil {
+			return nil, &QueryError{Message: "Failed to prepare query", Cause: err}
+		}
+	}
+
+	if err := query.Assemble(ast, proxy); err != nil {
+		var unknown *query.UnknownKeyError
+		if errors.As(err, &unknown) {
+			return nil, err
+		}
+		return nil, &QueryError{
+			Message: "Failed to create query filter and sort function",
+			Cause:   err,
+		}
+	}
+
+	filtered := []*query.Entry{}
+	for _, entry := range entries {
+		matched, err := ast.Filter(entry)
+		if err != nil {
+			return nil, &QueryError{
+				Message: "Failed to filter entries by queryFilter",
+				Cause:   err,
+			}
+		}
+		if matched {
+			filtered = append(filtered, entry)
+		}
+	}
+
+	sorted, err := ast.Sort(filtered)
+	if err != nil {
+		return nil, &QueryError{
+			Message: "Failed to sort filtered entries by querySort",
+			Cause:   err,
+		}
+	}
+	return &QueryResult{Entries: sorted, QueryAST: ast, Stringified: stringified}, nil
 }

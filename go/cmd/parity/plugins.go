@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
 type pluginsRequest struct {
@@ -205,34 +207,104 @@ func handlePluginsSchema(request pluginsRequest) (any, error) {
 	return map[string]any{"valid": true, "error": nil}, nil
 }
 
+type fixtureQueryPlugin struct {
+	name  string
+	order float64
+}
+
+func (plugin fixtureQueryPlugin) Name() string   { return plugin.name }
+func (plugin fixtureQueryPlugin) Order() float64 { return plugin.order }
+
+type fixtureTexter struct {
+	fixtureQueryPlugin
+	text string
+}
+
+func (plugin fixtureTexter) QueryText(*query.Entry) string { return plugin.text }
+
+type fixtureTransformer struct {
+	fixtureQueryPlugin
+	names []string
+}
+
+func (plugin fixtureTransformer) QueryTransformRules() []query.TransformRule {
+	return make([]query.TransformRule, len(plugin.names))
+}
+
+type fixturePreparer struct{ fixtureQueryPlugin }
+
+func (fixturePreparer) PrepareQuery(context.Context, *query.Node, *query.Context) error {
+	return nil
+}
+
+type fixtureHandler struct {
+	fixtureQueryPlugin
+	result bool
+}
+
+func (plugin fixtureHandler) HandleQuery(
+	*query.Node, *query.Context, string,
+) (bool, error) {
+	return plugin.result, nil
+}
+
 func handlePluginsQueryExecutor(request pluginsRequest) (any, error) {
-	executor := plugins.NewQueryExecutor(request.BaseRules)
+	executor := plugins.NewQueryExecutor()
 
 	queryPlugins := make([]plugins.QueryPlugin, len(request.QueryPlugins))
 	for index, plugin := range request.QueryPlugins {
-		queryPlugins[index] = plugins.QueryPlugin{
-			Name:           plugin.Name,
-			Order:          plugin.Order,
-			HasTextFn:      plugin.TextValue != "",
-			HasPrepare:     plugin.Prepare,
-			HasHandler:     plugin.Handler,
-			TransformRules: plugin.TransformRules,
-			TextValue:      plugin.TextValue,
-			HandlerResult:  plugin.HandlerResult,
+		base := fixtureQueryPlugin{name: plugin.Name, order: plugin.Order}
+		switch {
+		case plugin.TextValue != "":
+			queryPlugins[index] = fixtureTexter{base, plugin.TextValue}
+		case plugin.Prepare:
+			queryPlugins[index] = fixturePreparer{base}
+		case plugin.Handler:
+			queryPlugins[index] = fixtureHandler{base, plugin.HandlerResult}
+		case len(plugin.TransformRules) > 0:
+			queryPlugins[index] = fixtureTransformer{base, plugin.TransformRules}
+		default:
+			queryPlugins[index] = base
 		}
 	}
 	executor.AddQueryPlugins(queryPlugins)
 
 	names := []string{}
+	preparers := []string{}
+	rules := append([]string{}, request.BaseRules...)
 	for _, plugin := range executor.Plugins() {
-		names = append(names, plugin.Name)
+		names = append(names, plugin.Name())
+		if _, ok := plugin.(plugins.QueryPreparer); ok {
+			preparers = append(preparers, plugin.Name())
+		}
+		if transformer, ok := plugin.(fixtureTransformer); ok {
+			rules = append(rules, transformer.names...)
+		}
 	}
+
+	contributed := len(executor.TransformRules()) - len(query.TransformRules)
+	if contributed != len(rules)-len(request.BaseRules) {
+		return nil, fmt.Errorf("executor contributed %d rules, fixture named %d",
+			contributed, len(rules)-len(request.BaseRules))
+	}
+
+	handled, err := executor.HandleQueryError(
+		&query.Node{},
+		&query.Context{HandleError: func(*query.Node, *query.Context, string) (bool, error) {
+			return request.ContextHandler, nil
+		}},
+		"reason",
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
 		"order":     names,
-		"rules":     executor.TransformRules(),
-		"text":      executor.ComposeText(request.BaseText),
-		"preparers": executor.QueryPreparers(),
-		"handled":   executor.HandleQueryError(request.ContextHandler),
+		"rules":     rules,
+		"text":      executor.ComposeText(request.BaseText, nil),
+		"preparers": preparers,
+		"handled":   handled,
 	}, nil
 }
 
