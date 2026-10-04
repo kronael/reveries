@@ -3,8 +3,9 @@
 GO ?= go
 NODE ?= node
 PNPM ?= pnpm
-STATICCHECK ?= staticcheck
-GOVULNCHECK ?= govulncheck
+GO_VERSION := $(shell sed -n 's/^go //p' go.mod)
+STATICCHECK ?= $(CURDIR)/dist/staticcheck
+GOVULNCHECK ?= $(CURDIR)/dist/govulncheck
 
 prepare:
 	$(GO) mod download
@@ -94,7 +95,7 @@ parity: build oracle
 
 test-all: test parity
 
-right:
+right: dist/staticcheck dist/govulncheck
 	$(GO) vet \
 		./internal/cli ./internal/common ./internal/database ./internal/events \
 		./internal/extractor ./internal/logging ./internal/parity \
@@ -107,6 +108,12 @@ right:
 		./internal/storage ./internal/stream ./cmd/gallery ./cmd/parity
 	$(GOVULNCHECK) ./...
 
+dist/staticcheck: PKG := honnef.co/go/tools/cmd/staticcheck@v0.8.1
+dist/govulncheck: PKG := golang.org/x/vuln/cmd/govulncheck@v1.5.0
+dist/staticcheck dist/govulncheck: go.mod
+	mkdir -p dist
+	GOTOOLCHAIN=go$(GO_VERSION) GOBIN=$(CURDIR)/dist $(GO) install $(PKG)
+
 clean:
-	rm -f dist/parity dist/gallery
+	rm -f dist/parity dist/gallery dist/staticcheck dist/govulncheck
 	rmdir dist 2>/dev/null || true

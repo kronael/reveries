@@ -4,7 +4,7 @@
 # bundle, and the final image carries neither toolchain — a static binary and
 # the bundle.
 
-FROM golang:1.27rc2-bookworm AS server
+FROM golang:1.27.1-bookworm AS server
 
 WORKDIR /build/go
 COPY go/go.mod go/go.sum ./
