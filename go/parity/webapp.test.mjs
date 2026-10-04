@@ -30,6 +30,23 @@ function runGo(request) {
   return JSON.parse(result.stdout.toString())
 }
 
+// The Go server injects the console script relative (RV74): its body is the
+// oracle's with the root-absolute source made relative.
+const relativeConsole = result => ({
+  ...result,
+  body: result.body.replace('src="/remote-console.js"', 'src="remote-console.js"'),
+})
+
+const relativePage =
+  '<html><head><base href="./"><script>window.__homeGallery={}</script></head><body></body></html>'
+
+// The Go server rewrites the first base tag whatever it holds (RV74), the
+// oracle only the one that is exactly "/".
+const rewrittenBase = basePath => result => ({
+  ...result,
+  body: result.body.replace('<base href="./">', `<base href="${basePath}">`),
+})
+
 const cases = [
   { label: 'a root base path is left alone', basePath: '/', state: {} },
   { label: 'a sub path rewrites the base tag', basePath: '/gallery/', state: {} },
@@ -40,11 +57,26 @@ const cases = [
     basePath: '/',
     injectRemoteConsole: true,
     state: {},
+    pinned: relativeConsole,
   },
   {
     label: 'a base path and the console combine',
     basePath: '/gallery/',
     injectRemoteConsole: true,
+    state: {},
+    pinned: relativeConsole,
+  },
+  {
+    label: 'a relative base tag is left alone by the oracle and rewritten by Go',
+    basePath: '/gallery/',
+    page: relativePage,
+    state: {},
+    pinned: rewrittenBase('/gallery/'),
+  },
+  {
+    label: 'a relative base tag stays under a root base path',
+    basePath: '/',
+    page: relativePage,
     state: {},
   },
   { label: 'the state is serialized', basePath: '/', state: { entries: [], disabled: ['edit'] } },
@@ -65,12 +97,29 @@ test('the webapp index injection matches the oracle', () => {
     basePath: testCase.basePath ?? '',
     injectRemoteConsole: testCase.injectRemoteConsole ?? false,
     state: testCase.state,
+    page: testCase.page,
   }))
   const oracle = runOracle({ operation: 'batch', requests })
   const go = runGo({ operation: 'batch', requests })
   for (const [index, testCase] of cases.entries()) {
-    assertParity(`webapp ${testCase.label}`, go.results[index], oracle.results[index])
+    const expected = testCase.pinned ? testCase.pinned(oracle.results[index]) : oracle.results[index]
+    assertParity(`webapp ${testCase.label}`, go.results[index], expected)
   }
+})
+
+test('the pinned divergences are real', () => {
+  const withConsole = runOracle({
+    operation: 'webapp', basePath: '/', injectRemoteConsole: true, state: {},
+  })
+  assert.match(withConsole.body, /<script src="\/remote-console.js"><\/script>/)
+  assert.match(
+    runGo({ operation: 'webapp', basePath: '/', injectRemoteConsole: true, state: {} }).body,
+    /<script src="remote-console.js"><\/script>/,
+  )
+
+  const base = { operation: 'webapp', basePath: '/gallery/', page: relativePage, state: {} }
+  assert.match(runOracle(base).body, /<base href="\.\/">/)
+  assert.match(runGo(base).body, /<base href="\/gallery\/">/)
 })
 
 test('the index page is never cached', () => {

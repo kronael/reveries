@@ -17,6 +17,7 @@ type webappRequest struct {
 	BasePath            string          `json:"basePath"`
 	InjectRemoteConsole bool            `json:"injectRemoteConsole"`
 	State               json.RawMessage `json:"state"`
+	Page                string          `json:"page"`
 
 	Requests []webappRequest `json:"requests"`
 }
@@ -43,7 +44,11 @@ func renderWebapp(request webappRequest) any {
 		state = "undefined"
 	}
 
-	body := server.InjectWebapp(webappPage, server.WebappState{
+	page := request.Page
+	if page == "" {
+		page = webappPage
+	}
+	body := server.InjectWebapp(page, server.WebappState{
 		BasePath:            request.BasePath,
 		InjectRemoteConsole: request.InjectRemoteConsole,
 		SerializedState:     state,

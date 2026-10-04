@@ -170,3 +170,162 @@ test('server parity comparator has teeth', () => {
     /perturbed rules parity mismatch/,
   )
 })
+
+const users = [
+  { username: 'alice', password: '{SHA256-salted}hr8bVIove6w/esTk.wMXPDSIkhCzGTLUzayoaq9hSXMbKFSh4lTxf2eInS8Q=' },
+  { username: 'bob', password: '{SHA}GpHWL3ymc5liWkNopqtdSjuqYHM=' },
+  { username: 'carol', password: '{PLAIN}plain' },
+  { username: 'dave', password: 'bare' },
+  { username: 'erin', password: '{SHA256-salted}nodot' },
+]
+
+test('user passwords match as the oracle matches them', () => {
+  const cases = [
+    ['alice', 'secret'],
+    ['alice', 'Secret'],
+    ['alice', 'secret '],
+    ['bob', 'pw'],
+    ['bob', 'PW'],
+    ['carol', 'plain'],
+    ['carol', '{PLAIN}plain'],
+    ['carol', 'other'],
+    ['dave', 'bare'],
+    ['dave', 'other'],
+    ['erin', '{SHA256-salted}nodot'],
+    ['erin', 'nodot'],
+    ['alice', ''],
+    ['', 'secret'],
+    ['', ''],
+    ['nobody', 'secret'],
+    ['Alice', 'secret'],
+  ]
+  const results = assertBatchParity(
+    'matches user',
+    cases.map(([username, password]) => ({ operation: 'matchesUser', users, username, password })),
+  )
+  assert.deepEqual(
+    results.map(result => result.matches),
+    [true, false, false, true, false, true, false, false, true, false, false, false, false, false, false, false, false],
+  )
+})
+
+// Divergence RV71: the oracle crashes on a user name that is a member of
+// Object.prototype, the Go server does not know it as a user.
+test('a user named after an Object.prototype member is unknown to the Go server', () => {
+  for (const username of ['constructor', 'toString', '__proto__']) {
+    const request = { operation: 'matchesUser', users, username, password: 'x' }
+    assert.deepEqual(runOracle(request), { throws: true }, `oracle ${username}`)
+    assert.deepEqual(runGo(request), { matches: false }, `go ${username}`)
+  }
+})
+
+const basic = userinfo => `Basic ${Buffer.from(userinfo).toString('base64')}`
+const remote = { 'x-forwarded-for': '10.0.0.1' }
+const withBasic = (userinfo, headers = remote) => ({ ...headers, authorization: basic(userinfo) })
+
+const authCases = [
+  { label: 'loopback without credentials', users, headers: {} },
+  { label: 'remote without credentials', users, headers: remote },
+  ...[
+    ['alice', 'secret'],
+    ['bob', 'pw'],
+    ['carol', 'plain'],
+    ['dave', 'bare'],
+  ].map(([user, pw]) => ({ label: `remote ${user} right`, users, headers: withBasic(`${user}:${pw}`) })),
+  { label: 'wrong password', users, headers: withBasic('alice:wrong') },
+  { label: 'no colon', users, headers: withBasic('alice') },
+  { label: 'extra colon', users, headers: withBasic('alice:secret:extra') },
+  { label: 'empty password', users, headers: withBasic('alice:') },
+  { label: 'empty user', users, headers: withBasic(':secret') },
+  { label: 'colon only', users, headers: { ...remote, authorization: 'Basic Og==' } },
+  { label: 'url-safe alphabet', users, headers: { ...remote, authorization: `Basic ${Buffer.from('alice:s~~ret').toString('base64url')}` } },
+  { label: 'missing padding', users, headers: { ...remote, authorization: `Basic ${Buffer.from('bob:pw').toString('base64').replace(/=+$/, '')}` } },
+  { label: 'url-safe user with high bytes', users, headers: { ...remote, authorization: `Basic ${Buffer.from([0x61, 0xfb, 0xff, 0x3a, 0x70]).toString('base64url')}` } },
+  { label: 'embedded space in the payload', users, headers: { ...remote, authorization: `Basic ${basic('alice:secret').slice(6, 12)} ${basic('alice:secret').slice(12)}` } },
+  { label: 'stray star in the payload', users, headers: { ...remote, authorization: `Basic ${basic('alice:secret').slice(6, 12)}*${basic('alice:secret').slice(12)}` } },
+  { label: 'lower case scheme', users, headers: { ...remote, authorization: basic('alice:secret').replace('Basic', 'basic') } },
+  { label: 'bearer', users, headers: { ...remote, authorization: 'Bearer x' } },
+  { label: 'only the first part is read', users, headers: { ...remote, authorization: `${basic('alice:secret')} ignored` } },
+  { label: 'user from loopback is named, not checked', users, headers: { authorization: basic('mallory:x') } },
+  { label: 'deny all refuses loopback', users, rules: [{ type: 'deny', value: 'all' }], headers: { 'x-forwarded-for': '127.0.0.1' } },
+  { label: 'deny all with credentials', users, rules: [{ type: 'deny', value: 'all' }], headers: withBasic('alice:secret', {}) },
+  { label: 'empty rules allow everyone', users, rules: [], headers: remote },
+  { label: 'allow a network', users, rules: [{ type: 'allow', value: '10/8' }, { type: 'deny', value: 'all' }], headers: remote },
+  { label: 'forwarded list uses the leftmost address', users, headers: { 'x-forwarded-for': ['127.0.0.1', '10.0.0.1'] } },
+  { label: 'no users, remote', users: [], headers: remote },
+  { label: 'no users, credentials are only named', users: [], headers: withBasic('alice:wrong') },
+  { label: 'no users, deny all is not applied', users: [], rules: [{ type: 'deny', value: 'all' }], headers: remote },
+]
+
+// Statuses only: the oracle answers its error page, the Go server a plain
+// 500 with the same status.
+const statusOnlyCases = [
+  { label: 'a Basic header without a payload', users, headers: { ...remote, authorization: 'Basic' } },
+  // Header values lose their trailing blanks on the wire, so this is "Basic".
+  { label: 'two spaces after the scheme', users, headers: { ...remote, authorization: 'Basic  ' } },
+]
+
+test('requests through the auth middleware are answered as the oracle answers', () => {
+  const requests = authCases.map(({ users: caseUsers, rules, headers }) => ({
+    operation: 'authRequest',
+    users: caseUsers,
+    rules,
+    headers,
+  }))
+  const results = assertBatchParity('auth request', requests)
+  const statuses = new Set(results.map(result => result.status))
+  assert.deepEqual([...statuses].sort(), [200, 401])
+  assert.ok(results.some(result => result.wwwAuthenticate === 'Basic realm="HomeGallery"'))
+})
+
+test('a Basic header without a payload is a server error in both', () => {
+  for (const { users: caseUsers, headers } of statusOnlyCases) {
+    const request = { operation: 'authRequest', users: caseUsers, headers }
+    assert.equal(runOracle(request).status, 500)
+    assert.equal(runGo(request).status, 500)
+  }
+})
+
+// Divergence RV71: the oracle crashes with a 500 on a user name that is a
+// member of Object.prototype, the Go server answers 401.
+test('a user named constructor is refused by the Go server', () => {
+  const request = { operation: 'authRequest', users, headers: withBasic('constructor:x') }
+  assert.equal(runOracle(request).status, 500)
+  const go = runGo(request)
+  assert.equal(go.status, 401)
+  assert.equal(go.wwwAuthenticate, 'Basic realm="HomeGallery"')
+})
+
+test('the client address is the one the oracle reports', () => {
+  const values = [
+    undefined,
+    [''],
+    ['1.2.3.4'],
+    ['1.2.3.4, 5.6.7.8'],
+    ['  1.2.3.4  ,  5.6.7.8 '],
+    [',,'],
+    ['a b, c'],
+    ['1.1.1.1', '2.2.2.2'],
+    ['unknown'],
+    ['::1'],
+    ['127.0.0.1'],
+  ]
+  const results = assertBatchParity(
+    'client ip',
+    values.map(forwardedFor => ({ operation: 'clientIp', forwardedFor })),
+  )
+  assert.equal(results[0].ip, '127.0.0.1')
+  assert.equal(results[3].ip, '1.2.3.4')
+})
+
+test('the auth parity comparator has teeth', () => {
+  const request = { operation: 'authRequest', users, headers: remote }
+  const expected = runOracle(request)
+  assert.equal(expected.status, 401)
+  const perturbed = structuredClone(expected)
+  perturbed.status = 200
+  assert.throws(
+    () => assertParity('perturbed auth', perturbed, expected),
+    /perturbed auth parity mismatch/,
+  )
+})

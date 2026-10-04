@@ -40,7 +40,9 @@ async function removeFixture(dir) {
   await rmdir(dir).catch(() => {})
 }
 
-async function renderCase(testCase, webapp) {
+async function renderCase(testCase, webapp, dir) {
+  await writeFile(path.join(dir, 'public', 'index.html'), testCase.page ?? PAGE, 'utf-8')
+
   const router = express.Router()
   router.use((req, _res, next) => {
     req.webapp = {
@@ -89,7 +91,7 @@ try {
   const webapp = await import(pathToFileURL(path.join(dir, 'webapp.js')).href)
   const results = []
   for (const nested of request.requests ?? [request]) {
-    results.push(await renderCase(nested, webapp))
+    results.push(await renderCase(nested, webapp, dir))
   }
   writeSync(3, JSON.stringify(request.requests ? { results } : results[0]))
 } finally {
