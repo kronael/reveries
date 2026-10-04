@@ -740,7 +740,7 @@ the Go server only.
   body over HTTP. Every other query error keeps the oracle's behaviour: logged,
   not fatal.
 
-## RV41 — Free text means different things in the browser and the API (2026-09-28, proposed)
+## RV41 — Free text means different things in the browser and the API (2026-09-28, decided)
 
 `SemanticQueryPlugin`'s query-level transform rewrites bare words into
 `semantic:<text>` and orders the result by similarity. Registering it
@@ -760,8 +760,12 @@ at the same time what a text query does when ml-api is down.
 - **Scope:** query API, semantic search
 - **Affected:** free text queries made outside the browser
 - **Source:** packages/plugin/src/query/semanticQueryPlugin.ts
-- **Status:** proposed
-- **Fix:**
+- **Status:** decided
+- **Fix:** free text on the API stays the bag of words match, and `semantic:`
+  is the explicit term (D6). The Go server's semantic plugin
+  (`go/internal/server/semantic.go`) rewrites no free text, so a text query
+  needs no inference service. An MCP `search` tool takes a separate `semantic`
+  argument and folds it into `semantic:"<text>"`.
 
 ## RV42 — The server package does not declare its body parser (2026-09-28, fixed)
 
@@ -1334,7 +1338,7 @@ capacity wall is recorded in RV7, but this instance is not a capacity problem
   `venvPath` and `venv`. `make -C inference-api right` completes in 18s; the
   errors it now reports are RV72.
 
-## RV64 — The Go server serves no search (2026-10-02, open)
+## RV64 — ✅ FIXED 2026-10-04 The Go server serves no search (2026-10-02, open)
 
 `go/cmd/gallery` registers eight routes (`go/cmd/gallery/main.go:273-280`) and
 none of them is `text-embed`. The browser's semantic plugin posts the query
@@ -1353,11 +1357,26 @@ one, so the product the README describes has no working search.
 - **Scope:** Go server, semantic and text search
 - **Affected:** every deployment of `reveries-go:local`
 - **Source:** `go/cmd/gallery/main.go:273-280,333`
-- **Status:** open
-- **Fix:** proxy `text-embed` to `extractor.apiServer` as
-  `packages/server/src/api/text-embed.js` does, then port the query filter
-  behind the existing query AST, with a parity fixture against
-  `?q=semantic:dog`.
+- **Status:** resolved-not-yet-removed
+- **Fix:** 06bea5c and fc64724. `POST /text-embed` proxies to
+  `extractor.apiServer` as `text-embed.js` does (503 `ml_api_unconfigured` for
+  `url: ''`, 502 `ml_api_unavailable`, the service's status and JSON body
+  otherwise, `apiServer.timeout` applied). `server.NewQueryExecutor` always
+  registers the semantic plugin (`go/internal/server/semantic.go`): `semantic:`
+  becomes a comparison, a query with one and no order is ordered by similarity,
+  and prepare embeds each distinct term once (32 term cache, lowercased key).
+  An entry matches at cosine 0.05 or more in the same model, version and
+  dimensions. Free text stays a bag of words (RV41). `semantic.test.mjs`
+  compares ids and order with the oracle over synthetic embeddings (cutoff
+  boundary, other version, model, dimensions, `schema: "1"`) and over the
+  fixture gallery, the transformed trees, the error messages, and the route
+  against Express with its JSON body parser. Two inputs differ and are pinned:
+  `semantic=dog` answers every entry in the oracle and a 400 here (D5), and
+  the route reads an empty JSON body as `{}` as `body-parser` 2.3 does. Against
+  the dev `siglip-base-patch16-256` service, `q=semantic:dog` selects the
+  retriever alone and `q=semantic:"a city skyline at night"` selects three
+  entries, `city-night.jpg` first. A user filter with a semantic term embeds at
+  startup (RV85) and the route reads fewer body encodings (RV86).
 
 ## RV65 — ✅ FIXED 2026-10-04 The Go server ignores `server.auth` (2026-10-02, open)
 
@@ -1661,3 +1680,37 @@ entry. Neither reveals an entry a user may not see.
 - **Fix:** read the bracket forms in `QueryText`'s caller and answer the same
   400; answer 400 for an id that does not decode. Pin both in
   `go/cmd/gallery/query_test.go`.
+
+## RV85 — A user filter with a semantic term calls the inference service at startup (2026-10-04, open)
+
+`server.NewQueryExecutor` runs each user's filter once against no entries, so
+a filter naming a key nothing serves fails at startup. The semantic plugin is
+registered there, so a filter such as `semantic:dog` is prepared by that run
+and asks `extractor.apiServer` for an embedding before the server listens: a
+service that is down refuses to start the gallery, and every start spends a
+request. A filter of this shape also embeds on every query of that user.
+
+- **Severity:** low
+- **Scope:** Go server, per-user filters
+- **Affected:** a `server.auth` user or public filter containing `semantic:`
+- **Source:** `go/internal/server/query_executor.go` `NewQueryExecutor`
+- **Status:** open
+- **Fix:** refuse a `semantic:` term in a user filter with an error naming the
+  user, or run the startup check without the semantic plugin's prepare phase.
+
+## RV86 — The Go text-embed route reads fewer body encodings than body-parser (2026-10-04, open)
+
+`bodyParser.json` answers 415 for a charset other than `utf-*` and inflates a
+`gzip`, `deflate` or `br` request body. `server.TextEmbedHandler` reads every
+JSON body as UTF-8 and does not inflate: a compressed body is a 400 (it is not
+JSON), and a body in another charset is forwarded as it came. The browser sends
+neither.
+
+- **Severity:** low
+- **Scope:** Go server, `POST /text-embed`
+- **Affected:** clients that compress or re-encode the request body
+- **Source:** `go/internal/server/text_embed.go` `readJSONBody`
+- **Status:** open
+- **Fix:** answer 415 for a charset that is not `utf-*` and for a
+  `Content-Encoding` other than identity, or inflate the three encodings; pin
+  the choice in `go/parity/semantic.test.mjs`.
