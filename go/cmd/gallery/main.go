@@ -427,6 +427,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		state = "{}"
 	}
 	page := server.InjectWebapp(string(html), server.WebappState{
+		BasePath:        relativeBase(request.URL.Path),
 		SerializedState: state,
 	})
 
@@ -435,6 +436,17 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	}
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write([]byte(page))
+}
+
+// relativeBase points the page back at the application root from the
+// requested path, so the gallery works behind a proxy that strips a prefix:
+// "/" and "/view" give "./", "/view/abc" gives "../".
+func relativeBase(path string) string {
+	depth := strings.Count(strings.TrimPrefix(path, "/"), "/")
+	if depth == 0 {
+		return "./"
+	}
+	return strings.Repeat("../", depth)
 }
 
 // webappState is what the index page carries into the browser.
