@@ -1,0 +1,293 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/cli"
+)
+
+// galleryConfig is the part of the configuration the server reads, decoded
+// after cli.ReadConfig has expanded the defaults and resolved the paths.
+//
+// Every section the server reads rejects keys it does not know, so a typo
+// fails startup. Sections it does not read are left alone: the whole file is
+// validated against gallery.config.schema.json by the TypeScript CLI.
+type galleryConfig struct {
+	Server    serverConfig
+	Database  databaseConfig
+	Events    eventsConfig
+	Storage   storageConfig
+	Sources   []sourceConfig
+	Webapp    *webappConfig
+	APIServer apiServerConfig
+	Plugins   []pluginEntry
+}
+
+type serverConfig struct {
+	Port               *float64         `json:"port"`
+	Host               string           `json:"host"`
+	Key                string           `json:"key"`
+	Cert               string           `json:"cert"`
+	Prefix             string           `json:"prefix"`
+	BasePath           string           `json:"basePath"`
+	PublicURL          string           `json:"publicUrl"`
+	OpenBrowser        *bool            `json:"openBrowser"`
+	Auth               *authConfig      `json:"auth"`
+	ImportSources      *bool            `json:"importSources"`
+	WatchSources       *bool            `json:"watchSources"`
+	API                *serverAPIConfig `json:"api"`
+	RemoteConsoleToken string           `json:"remoteConsoleToken"`
+}
+
+type authConfig struct {
+	Public *publicAuthConfig `json:"public"`
+	Users  []userConfig      `json:"users"`
+	Rules  []ruleConfig      `json:"rules"`
+}
+
+type publicAuthConfig struct {
+	Filter *string `json:"filter"`
+}
+
+type userConfig struct {
+	Username string  `json:"username"`
+	Password string  `json:"password"`
+	Filter   *string `json:"filter"`
+}
+
+type ruleConfig struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+type serverAPIConfig struct {
+	Tree *treeConfig `json:"tree"`
+}
+
+type treeConfig struct {
+	MonthGroupSize    *float64 `json:"monthGroupSize"`
+	IgnoreRecentYears *float64 `json:"ignoreRecentYears"`
+}
+
+type databaseConfig struct {
+	File            string   `json:"file"`
+	ExcludeFromFile string   `json:"excludeFromFile"`
+	MaxMemory       *float64 `json:"maxMemory"`
+	Excludes        []string `json:"excludes"`
+	SupportedTypes  *string  `json:"supportedTypes"`
+}
+
+type eventsConfig struct {
+	File string `json:"file"`
+}
+
+type storageConfig struct {
+	Dir string `json:"dir"`
+}
+
+type sourceConfig struct {
+	Dir              string   `json:"dir"`
+	Index            string   `json:"index"`
+	ExcludeFromFile  string   `json:"excludeFromFile"`
+	ExcludeIfPresent string   `json:"excludeIfPresent"`
+	MaxFileSize      string   `json:"maxFileSize"`
+	Matcher          string   `json:"matcher"`
+	Excludes         []string `json:"excludes"`
+	Offline          bool     `json:"offline"`
+	Downloadable     bool     `json:"downloadable"`
+}
+
+type webappConfig struct {
+	Title         string               `json:"title"`
+	PluginManager *webappPluginManager `json:"pluginManager"`
+	Disabled      []string             `json:"disabled"`
+	Sources       []webappSource       `json:"sources"`
+	Pages         *pagesConfig         `json:"pages"`
+	Format        *formatConfig        `json:"format"`
+}
+
+type webappPluginManager struct {
+	Plugins []string `json:"plugins"`
+}
+
+type webappSource struct {
+	Downloadable bool   `json:"downloadable"`
+	IndexName    string `json:"indexName"`
+}
+
+type pagesConfig struct {
+	Disabled  []string         `json:"disabled"`
+	MediaView *mediaViewConfig `json:"mediaView"`
+}
+
+type mediaViewConfig struct {
+	Disabled []string `json:"disabled"`
+}
+
+type formatConfig struct {
+	Date       *string `json:"date"`
+	MonthYear  *string `json:"monthYear"`
+	Year       *string `json:"year"`
+	Time       *string `json:"time"`
+	HourMinute *string `json:"hourMinute"`
+}
+
+// apiServerConfig is the inference service the server calls, read from
+// extractor.apiServer.
+type apiServerConfig struct {
+	URL        *string  `json:"url"`
+	Timeout    *float64 `json:"timeout"`
+	Concurrent *float64 `json:"concurrent"`
+	Disable    []string `json:"disable"`
+}
+
+// pluginEntry is one pluginManager.plugins item: a file the Go server does
+// not load, or a plugin service named by its URL.
+type pluginEntry struct {
+	File string
+	URL  string
+}
+
+func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && trimmed[0] == '"' {
+		return json.Unmarshal(trimmed, &entry.File)
+	}
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return errors.New("plugin must be a file name or an object with a url")
+	}
+	var object struct {
+		URL string `json:"url"`
+	}
+	if err := decodeStrict(trimmed, &object); err != nil {
+		return err
+	}
+	entry.URL = object.URL
+	return nil
+}
+
+// readGalleryConfig reads and expands a configuration file and decodes the
+// sections the server reads.
+func readGalleryConfig(file string, env map[string]string) (*galleryConfig, error) {
+	raw, err := cli.ReadConfig(file, env)
+	if err != nil {
+		return nil, err
+	}
+
+	config := &galleryConfig{}
+	sections := []struct {
+		path   string
+		target any
+	}{
+		{"server", &config.Server},
+		{"database", &config.Database},
+		{"events", &config.Events},
+		{"storage", &config.Storage},
+		{"sources", &config.Sources},
+		{"webapp", &config.Webapp},
+		{"extractor.apiServer", &config.APIServer},
+		{"pluginManager.plugins", &config.Plugins},
+	}
+	for _, section := range sections {
+		if err := decodeSection(raw, section.path, section.target); err != nil {
+			return nil, err
+		}
+	}
+	if err := config.validate(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+// decodeSection decodes the value at a dotted path into target, rejecting
+// keys target does not declare. A missing or null value leaves target zero.
+func decodeSection(config map[string]any, path string, target any) error {
+	var value any = config
+	walked := ""
+	for _, name := range strings.Split(path, ".") {
+		object, ok := value.(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s: not an object", walked)
+		}
+		value = object[name]
+		walked = strings.TrimPrefix(walked+"."+name, ".")
+	}
+	if value == nil {
+		return nil
+	}
+
+	data, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := decodeStrict(data, target); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+func decodeStrict(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target)
+}
+
+// routerPrefix is the path the router mounts under: the prefix with a leading
+// slash and no trailing one, "/" for none.
+func routerPrefix(prefix string) string {
+	path := prefix
+	if path == "" {
+		path = "/"
+	}
+	if !strings.HasPrefix(path, "/") && !strings.Contains(path, "://") {
+		path = "/" + path
+	}
+	if !strings.HasSuffix(path, "/") {
+		path += "/"
+	}
+	if len(path) >= 2 && path[len(path)-2] != '/' {
+		return strings.TrimSuffix(path, "/")
+	}
+	return path
+}
+
+// validate checks the values the server cannot run with. Each error names
+// the key it is about.
+func (config *galleryConfig) validate() error {
+	port := config.Server.Port
+	if port == nil {
+		return errors.New("server.port: must be a number")
+	}
+	if *port != math.Trunc(*port) || *port < 0 || *port > 65535 {
+		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
+	}
+
+	if routerPrefix(config.Server.Prefix) != "/" {
+		return fmt.Errorf(
+			"server.prefix %q is not supported by the Go server; "+
+				"use server.basePath behind a reverse proxy",
+			config.Server.Prefix,
+		)
+	}
+
+	if auth := config.Server.Auth; auth != nil {
+		for index, rule := range auth.Rules {
+			if rule.Type != "allow" && rule.Type != "deny" {
+				return fmt.Errorf(
+					"server.auth.rules[%d].type: %q is not allow or deny",
+					index, rule.Type,
+				)
+			}
+		}
+	}
+
+	if timeout := config.APIServer.Timeout; timeout != nil && *timeout < 0 {
+		return fmt.Errorf("extractor.apiServer.timeout: %v is negative", *timeout)
+	}
+	return nil
+}

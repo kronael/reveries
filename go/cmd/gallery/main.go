@@ -26,7 +26,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
@@ -100,6 +99,10 @@ type Gallery struct {
 	WebappDir    string
 	Address      string
 	Title        string
+	KeyFile      string
+	CertFile     string
+
+	config *galleryConfig
 
 	// streams are the browsers watching for events.
 	streams *eventStreams
@@ -126,7 +129,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 	}
 	configDir := filepath.Dir(absoluteConfig)
 
-	config, err := cli.ReadConfig(absoluteConfig, environment())
+	config, err := readGalleryConfig(absoluteConfig, environment())
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
@@ -138,9 +141,9 @@ func loadGallery(configFile string) (*Gallery, error) {
 		return filepath.Join(configDir, value)
 	}
 
-	databaseFile := resolve(configString(config, "database", "file"))
-	eventsFile := resolve(configString(config, "events", "file"))
-	storageDir := resolve(configString(config, "storage", "dir"))
+	databaseFile := resolve(config.Database.File)
+	eventsFile := resolve(config.Events.File)
+	storageDir := resolve(config.Storage.Dir)
 	if databaseFile == "" {
 		return nil, fmt.Errorf(
 			"database.file is not set in %s (paths resolve against %s)",
@@ -162,18 +165,9 @@ func loadGallery(configFile string) (*Gallery, error) {
 		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
 	}
 
-	host := configString(config, "server", "host")
-	if host == "" {
-		host = "0.0.0.0"
-	}
-	port := configNumber(config, "server", "port")
-	if port == 0 {
-		port = 3000
-	}
-
-	title := configString(config, "webapp", "title")
-	if title == "" {
-		title = "Home Gallery"
+	title := "Home Gallery"
+	if config.Webapp != nil && config.Webapp.Title != "" {
+		title = config.Webapp.Title
 	}
 
 	gallery := &Gallery{
@@ -181,9 +175,14 @@ func loadGallery(configFile string) (*Gallery, error) {
 		EventsFile:   eventsFile,
 		StorageDir:   storageDir,
 		WebappDir:    webappDir,
-		Address:      net.JoinHostPort(host, strconv.Itoa(int(port))),
-		Title:        title,
-		streams:      newEventStreams(),
+		Address: net.JoinHostPort(
+			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
+		),
+		Title:    title,
+		KeyFile:  resolve(config.Server.Key),
+		CertFile: resolve(config.Server.Cert),
+		config:   config,
+		streams:  newEventStreams(),
 	}
 	if err := gallery.reload(); err != nil {
 		return nil, err
@@ -288,11 +287,24 @@ func serve(gallery *Gallery) error {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
 
+	listener, err := net.Listen("tcp", gallery.Address)
+	if err != nil {
+		return err
+	}
+	gallery.logStartup()
+
 	failed := make(chan error, 1)
 	go func() {
-		gallery.logf("serving %d entries on %s", gallery.entryCount(), gallery.Address)
-		if err := httpServer.ListenAndServe(); err != nil &&
-			!errors.Is(err, http.ErrServerClosed) {
+		gallery.logf(
+			"serving %d entries on %s", gallery.entryCount(), listener.Addr(),
+		)
+		var err error
+		if gallery.KeyFile != "" && gallery.CertFile != "" {
+			err = httpServer.ServeTLS(listener, gallery.CertFile, gallery.KeyFile)
+		} else {
+			err = httpServer.Serve(listener)
+		}
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}
 	}()
@@ -307,6 +319,25 @@ func serve(gallery *Gallery) error {
 	shutdownContext, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return httpServer.Shutdown(shutdownContext)
+}
+
+// logStartup says which configured features the Go server does not provide.
+func (gallery *Gallery) logStartup() {
+	for _, plugin := range gallery.config.Plugins {
+		if plugin.File != "" {
+			gallery.logf(
+				"plugin %s is a file plugin, which the Go server does not load",
+				plugin.File,
+			)
+		}
+	}
+	importSources := gallery.config.Server.ImportSources
+	if importSources != nil && *importSources {
+		gallery.logf(
+			"server.importSources is true; the Go server does not import " +
+				"sources, run the batch CLI",
+		)
+	}
 }
 
 func (gallery *Gallery) entryCount() int {
@@ -475,37 +506,6 @@ func (gallery *Gallery) webappState() *common.JSObject {
 
 func (gallery *Gallery) logf(format string, args ...any) {
 	fmt.Fprintf(os.Stdout, "[gallery] "+format+"\n", args...)
-}
-
-// configString reads a nested string from the configuration.
-func configString(config map[string]any, section, name string) string {
-	values, _ := config[section].(map[string]any)
-	if values == nil {
-		return ""
-	}
-	value, _ := values[name].(string)
-	return value
-}
-
-// configNumber reads a nested number from the configuration.
-func configNumber(config map[string]any, section, name string) float64 {
-	values, _ := config[section].(map[string]any)
-	if values == nil {
-		return 0
-	}
-	switch value := values[name].(type) {
-	case float64:
-		return value
-	case int:
-		return float64(value)
-	case string:
-		number, err := strconv.ParseFloat(value, 64)
-		if err != nil {
-			return 0
-		}
-		return number
-	}
-	return 0
 }
 
 // queryParam reads a query parameter as the gallery sees it: the string it
