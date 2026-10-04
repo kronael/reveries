@@ -1,12 +1,17 @@
-package logging
+package common
 
 const replacementCharacter = "\ufffd"
 
-type utf8Decoder struct {
+// UTF8Decoder decodes a byte stream the way Node's StringDecoder does: an
+// invalid sequence becomes U+FFFD per maximal subpart and a sequence cut at a
+// chunk edge is held until the next chunk.
+type UTF8Decoder struct {
 	pending []byte
 }
 
-func (decoder *utf8Decoder) Decode(data []byte, final bool) []byte {
+// Decode returns the valid UTF-8 of the pending bytes plus data. With final
+// set, a trailing partial sequence is replaced instead of held.
+func (decoder *UTF8Decoder) Decode(data []byte, final bool) []byte {
 	input := make([]byte, 0, len(decoder.pending)+len(data))
 	input = append(input, decoder.pending...)
 	input = append(input, data...)
@@ -14,7 +19,7 @@ func (decoder *utf8Decoder) Decode(data []byte, final bool) []byte {
 
 	output := make([]byte, 0, len(input))
 	for index := 0; index < len(input); {
-		length, validSecond := utf8Sequence(input[index])
+		length, validSecond := decoderSequence(input[index])
 		if length == 1 {
 			if input[index] < 0x80 {
 				output = append(output, input[index])
@@ -60,7 +65,7 @@ func (decoder *utf8Decoder) Decode(data []byte, final bool) []byte {
 	return output
 }
 
-func utf8Sequence(first byte) (int, func(byte) bool) {
+func decoderSequence(first byte) (int, func(byte) bool) {
 	switch {
 	case first >= 0xc2 && first <= 0xdf:
 		return 2, isContinuation
@@ -85,4 +90,10 @@ func utf8Sequence(first byte) (int, func(byte) bool) {
 
 func isContinuation(value byte) bool {
 	return value >= 0x80 && value <= 0xbf
+}
+
+// DecodeUTF8 decodes a whole buffer as Buffer.toString() does.
+func DecodeUTF8(data []byte) string {
+	decoder := &UTF8Decoder{}
+	return string(decoder.Decode(data, true))
 }

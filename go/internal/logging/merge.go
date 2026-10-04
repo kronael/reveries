@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 var ErrNilReader = errors.New("merged log reader must not be nil")
@@ -16,7 +18,7 @@ func (router *Router) Merge(reader io.Reader) error {
 	if err != nil {
 		return err
 	}
-	decoder := &utf8Decoder{}
+	decoder := &common.UTF8Decoder{}
 	buffer := make([]byte, 32*1024)
 	for {
 		count, readErr := reader.Read(buffer)
