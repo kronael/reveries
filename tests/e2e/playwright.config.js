@@ -5,7 +5,9 @@ import { defineConfig, devices } from '@playwright/test'
  * GALLERY_URL. It never starts one itself, so the same suite can check the
  * Go server, the TypeScript server, or a deployed instance.
  */
-const baseURL = process.env.GALLERY_URL || 'http://127.0.0.1:49179'
+const url = process.env.GALLERY_URL || 'http://127.0.0.1:49179'
+const baseURL = url.endsWith('/') ? url : `${url}/`
+const { GALLERY_USER, GALLERY_PASSWORD } = process.env
 
 export default defineConfig({
   testDir: './specs',
@@ -16,6 +18,13 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'report' }]],
   use: {
     baseURL,
+    ...(GALLERY_USER && {
+      httpCredentials: {
+        username: GALLERY_USER,
+        password: GALLERY_PASSWORD ?? '',
+        send: 'always',
+      },
+    }),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

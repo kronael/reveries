@@ -13,7 +13,7 @@ import { test, expect } from '@playwright/test'
 const expectML = process.env.EXPECT_ML === '1'
 
 test('reports how much of the library carries semantic embeddings', async ({ request }) => {
-  const database = await (await request.get('/api/database.json')).json()
+  const database = await (await request.get('api/database.json')).json()
   const total = database.data.length
   const withEmbedding = database.data.filter(entry => entry.semanticEmbedding).length
 
@@ -26,7 +26,7 @@ test('reports how much of the library carries semantic embeddings', async ({ req
 })
 
 test('an embedding names the model and dimensions it came from', async ({ request }) => {
-  const database = await (await request.get('/api/database.json')).json()
+  const database = await (await request.get('api/database.json')).json()
   const embedded = database.data.filter(entry => entry.semanticEmbedding)
   test.skip(!embedded.length, 'no embeddings in this gallery')
 
@@ -47,7 +47,7 @@ test('an embedding names the model and dimensions it came from', async ({ reques
 })
 
 test('reports object and face coverage', async ({ request }) => {
-  const database = await (await request.get('/api/database.json')).json()
+  const database = await (await request.get('api/database.json')).json()
   const total = database.data.length
   const objects = database.data.filter(e => e.objects?.length).length
   const faces = database.data.filter(e => e.faces?.length).length

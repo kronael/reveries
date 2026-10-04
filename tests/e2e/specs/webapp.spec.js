@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test'
  */
 
 test('the index page carries the state the first render needs', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
 
   const state = await page.evaluate(() => window.__homeGallery)
   expect(state, 'injected state').toBeTruthy()
@@ -23,7 +23,7 @@ test('the index page carries the state the first render needs', async ({ page })
 })
 
 test('the page is not cached, so a redeployed webapp is picked up', async ({ request }) => {
-  const response = await request.get('/')
+  const response = await request.get('./')
   expect(response.headers()['cache-control']).toContain('no-cache')
   expect(response.headers()['content-type']).toContain('text/html')
 })
@@ -36,7 +36,7 @@ test('photos are rendered on the front page', async ({ page }) => {
     }
   })
 
-  await page.goto('/')
+  await page.goto('./')
   const images = page.locator('img[src*="files/"]')
   await expect(images.first()).toBeVisible({ timeout: 20000 })
 
@@ -56,13 +56,13 @@ test('the application reports no console errors on load', async ({ page }) => {
   })
   page.on('pageerror', error => errors.push(String(error)))
 
-  await page.goto('/')
+  await page.goto('./')
   await page.locator('img[src*="files/"]').first().waitFor({ timeout: 20000 })
   expect(errors).toEqual([])
 })
 
 test('opening a photo shows a larger view of it', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   const first = page.locator('img[src*="files/"]').first()
   await first.waitFor({ timeout: 20000 })
   await first.click()
@@ -75,7 +75,7 @@ test('opening a photo shows a larger view of it', async ({ page }) => {
 })
 
 test('the search box accepts a query and navigates', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   const search = page.locator('input[type="text"], input[type="search"]').first()
   if (!(await search.count())) test.skip(true, 'no search input in this build')
 
@@ -86,7 +86,7 @@ test('the search box accepts a query and navigates', async ({ page }) => {
 
 test('an unknown route still serves the application', async ({ page }) => {
   // The browser owns routing, so an unknown path is the app, not a 404 page.
-  const response = await page.goto('/years')
+  const response = await page.goto('years')
   expect(response.status()).toBe(200)
   expect(await page.evaluate(() => window.__homeGallery)).toBeTruthy()
 })
