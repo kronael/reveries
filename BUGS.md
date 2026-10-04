@@ -778,7 +778,7 @@ time.
 - **Status:** fixed
 - **Fix:** 3291595, declaring `body-parser` at the range express resolves.
 
-## RV43 — The bundle test imports an undeclared tar-stream (2026-09-28, open)
+## RV43 — ✅ FIXED 2026-10-04 The bundle test imports an undeclared tar-stream (2026-09-28, open)
 
 `packages/bundle/src/index.test.ts` imports `extract` from `tar-stream`, but
 `packages/bundle/package.json` declares only `tar-fs`. `pnpm test` fails the
@@ -791,10 +791,12 @@ failure the package suites after it never run at all — the repository's own
 - **Scope:** repository packaging, test suite
 - **Affected:** `make test`, every package after bundle in a bailing run
 - **Source:** packages/bundle/src/index.test.ts:6, packages/bundle/package.json:43
-- **Status:** open
-- **Fix:** declare `tar-stream` as a dev dependency of the bundle package.
+- **Status:** resolved-not-yet-removed
+- **Fix:** 57b8264 declares `tar-stream@^3.1.7` as a dev dependency of the
+  bundle package and refreshes its lockfile importer. `pnpm -r
+  --workspace-concurrency=1 test` runs all 16 packages and passes.
 
-## RV44 — Parity cannot run once the server package has been built (2026-09-28, open)
+## RV44 — ✅ FIXED 2026-10-04 Parity cannot run once the server package has been built (2026-09-28, open)
 
 `go/parity/webapp_oracle.mjs` installs its own `index.html` into
 `packages/server/dist/public` and throws `refusing to overwrite existing ...`
@@ -812,9 +814,13 @@ not be serving out of the built directory in the first place.
 - **Scope:** parity harness
 - **Affected:** `make -C go parity` after any `make build`
 - **Source:** go/parity/webapp_oracle.mjs:32, packages/server/package.json (postbuild)
-- **Status:** open
-- **Fix:** render the fixture from a temporary directory the oracle owns and
-  points the webapp middleware at.
+- **Status:** resolved-not-yet-removed
+- **Fix:** 9079daa. The oracle runs a byte copy of the compiled
+  `packages/server/dist/webapp.js` from a temporary directory inside
+  `packages/server/dist`, with its own `public/index.html`, and removes both
+  by name afterwards. `make -C go parity` passes in a tree whose
+  `packages/webapp/dist` exists, with `dist/public/index.html` installed by
+  the server postbuild; the 57 registered fixtures are unchanged.
 
 ## RV45 — A video that cannot be probed extracts without an error (2026-09-28, open)
 
@@ -1297,7 +1303,7 @@ sits, which is why it went unnoticed. The dead error branch is the tell.
 - **Fix:** `if (index >= 0)`, and decide whether the example should carry an
   uncommented marker for the replace to find.
 
-## RV63 — Pyright walks the inference venv, so `make right` cannot run (2026-09-30, open)
+## RV63 — ✅ FIXED 2026-10-04 Pyright walks the inference venv, so `make right` cannot run (2026-09-30, open)
 
 `inference-api/pyproject.toml:43` sets `exclude = ["tests",
 "download_models.py"]` and omits `.venv`, which holds 1.2GB of torch and
@@ -1316,10 +1322,10 @@ capacity wall is recorded in RV7, but this instance is not a capacity problem
 - **Scope:** inference service type checking
 - **Affected:** `make right`, and every claim that depends on it
 - **Source:** `inference-api/pyproject.toml:43` against `inference-api/.venv`
-- **Status:** open
-- **Fix:** add `.venv` to the pyright `exclude` list, or set `venvPath` and
-  `venv` so pyright resolves imports from the environment without analysing
-  it. Re-run `make -C inference-api right` and record the real duration.
+- **Status:** resolved-not-yet-removed
+- **Fix:** e3fc6fe adds `.venv` to the pyright `exclude` list and sets
+  `venvPath` and `venv`. `make -C inference-api right` completes in 18s; the
+  errors it now reports are RV72.
 
 ## RV64 — The Go server serves no search (2026-10-02, open)
 
@@ -1464,3 +1470,33 @@ it is.
 - **Status:** open
 - **Fix:** install with the pinned pnpm and `--frozen-lockfile` in the builder
   stage, as `make prepare` does. No test — ops.
+
+## RV72 — Pyright strict reports errors in the inference service (2026-10-04, open)
+
+With RV63 fixed, `make -C inference-api right` completes (18s) and reports 45
+errors in 6 source files, so the `right` gate now fails where it used to hang.
+The first ten:
+
+- `contract.py:192` Function "plugin_json" is not accessed
+  (reportUnusedFunction); `:196` "extract_schema" and `:200` "extract" the same
+- `faces.py:66` Condition will always evaluate to False, `Mat | ndarray` and
+  `None` have no overlap (reportUnnecessaryComparison)
+- `faces.py:68` Type of "_map_face" is partially unknown; `:68` an
+  `Any | integer | floating` argument cannot be assigned to `face: ndarray`
+- `faces.py:72` and `:73` Type of parameter "image" and "face" is partially
+  unknown, with "Expected type arguments for generic class ndarray"
+  (reportMissingTypeArgument)
+
+The rest are unknown types from the `transformers` and `cv2` APIs in
+`objects.py` and `siglip.py`, and the same classes of error in `main.py` and
+`routes.py`.
+
+- **Severity:** low
+- **Scope:** inference service type checking
+- **Affected:** `make right`, and `make -C inference-api right` in CI
+- **Source:** `inference-api/contract.py`, `faces.py`, `main.py`, `objects.py`, `routes.py`, `siglip.py`
+- **Status:** open
+- **Fix:** type the ndarray parameters, narrow the model and tokenizer
+  returns at the load boundary, and decide how the handlers
+  `contract.py` and `main.py` register by decorator stay clear of
+  `reportUnusedFunction`. No test: the check is the test.
