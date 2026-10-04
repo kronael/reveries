@@ -83,6 +83,7 @@ func run() error {
 		"common.format":            handleFormat,
 		"common.gallery-file-type": handleGalleryFileType,
 		"common.hash":              handleHash,
+		"common.js-sort":           handleJSSort,
 		"common.lru":               handleLRU,
 		"common.serialize":         handleSerialize,
 		"common.semver":            handleSemVer,

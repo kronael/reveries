@@ -65,6 +65,7 @@ parity: build oracle
 		parity/ffprobe.test.mjs \
 		parity/ffprobe_read.test.mjs \
 		parity/frames.test.mjs \
+		parity/js_sort.test.mjs \
 		parity/geo.test.mjs \
 		parity/native.test.mjs \
 		parity/persistence_common.test.mjs parity/runtime.test.mjs \
