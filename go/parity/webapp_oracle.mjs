@@ -2,17 +2,18 @@
  * Drives the real webapp index route and returns the rendered page and its
  * response headers.
  *
- * The route reads its index file from dist/public, which the webapp build
- * populates and which is absent in a server only build. The harness installs a
- * fixture there and removes it again, so it never overwrites build output.
+ * The route reads its index file from public/ next to the module, which the
+ * webapp build populates. The harness runs a byte copy of the compiled module
+ * from a directory it owns inside packages/server/dist, so the copy still
+ * resolves its dependencies and the real build output is never touched.
  *
  * The result is written to file descriptor 3.
  */
 import { writeSync } from 'node:fs'
-import { mkdir, rm, rmdir, writeFile, access } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rm, rmdir, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import express from '../../packages/server/node_modules/express/index.js'
 
@@ -22,22 +23,21 @@ const PAGE = [
   '</head><body></body></html>',
 ].join('')
 
-const publicDir = fileURLToPath(new URL('../../packages/server/dist/public/', import.meta.url))
-const indexFile = path.join(publicDir, 'index.html')
-
-const exists = async file => access(file).then(() => true, () => false)
+const serverDist = fileURLToPath(new URL('../../packages/server/dist/', import.meta.url))
 
 async function installFixture() {
-  if (await exists(indexFile)) {
-    throw new Error(`refusing to overwrite existing ${indexFile}`)
-  }
-  await mkdir(publicDir, { recursive: true })
-  await writeFile(indexFile, PAGE, 'utf-8')
+  const dir = await mkdtemp(path.join(serverDist, '.parity-webapp-'))
+  await copyFile(path.join(serverDist, 'webapp.js'), path.join(dir, 'webapp.js'))
+  await mkdir(path.join(dir, 'public'))
+  await writeFile(path.join(dir, 'public', 'index.html'), PAGE, 'utf-8')
+  return dir
 }
 
-async function removeFixture() {
-  await rm(indexFile, { force: true })
-  await rmdir(publicDir).catch(() => {})
+async function removeFixture(dir) {
+  await rm(path.join(dir, 'public', 'index.html'), { force: true })
+  await rmdir(path.join(dir, 'public')).catch(() => {})
+  await rm(path.join(dir, 'webapp.js'), { force: true })
+  await rmdir(dir).catch(() => {})
 }
 
 async function renderCase(testCase, webapp) {
@@ -84,14 +84,14 @@ const chunks = []
 for await (const chunk of process.stdin) chunks.push(chunk)
 const request = JSON.parse(Buffer.concat(chunks).toString('utf-8'))
 
-await installFixture()
+const dir = await installFixture()
 try {
-  const webapp = await import('../../packages/server/dist/webapp.js')
+  const webapp = await import(pathToFileURL(path.join(dir, 'webapp.js')).href)
   const results = []
   for (const nested of request.requests ?? [request]) {
     results.push(await renderCase(nested, webapp))
   }
   writeSync(3, JSON.stringify(request.requests ? { results } : results[0]))
 } finally {
-  await removeFixture()
+  await removeFixture(dir)
 }
