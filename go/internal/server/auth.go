@@ -40,7 +40,6 @@ const (
 	schemePlain
 )
 
-// password is a stored password in one of the gallery's schemes.
 type password struct {
 	scheme passwordScheme
 	salt   string
@@ -118,8 +117,6 @@ func parsePassword(stored string) password {
 	}
 }
 
-// jsSubstring is String.prototype.substring on UTF-16 units: both bounds are
-// clamped to the text and a start behind the end swaps them.
 func jsSubstring(units []uint16, start, end int) string {
 	start = min(max(start, 0), len(units))
 	end = min(max(end, 0), len(units))
@@ -188,8 +185,6 @@ func ClientIP(remoteAddr string, forwardedFor []string) string {
 	return addresses[len(addresses)-1]
 }
 
-// parseForwarded splits an X-Forwarded-For value from its end, rightmost entry
-// first. A comma closes an entry, a space only trims at the edges of one.
 func parseForwarded(header string) []string {
 	end, start := len(header), len(header)
 	list := []string{}

@@ -122,8 +122,6 @@ type webappSource struct {
 	IndexName    string `json:"indexName"`
 }
 
-// The pages and format sections are marshalled into the index page state, so
-// a key the file leaves out stays out of it.
 type pagesConfig struct {
 	Disabled  []string         `json:"disabled,omitempty"`
 	MediaView *mediaViewConfig `json:"mediaView,omitempty"`
@@ -270,10 +268,6 @@ func (config *galleryConfig) validate() error {
 	return nil
 }
 
-// validateAuth refuses an auth block the server cannot enforce. A user
-// without a name or password, a rule the whitelist cannot read and a filter
-// the server does not apply would each otherwise run as a looser gate than the
-// file says.
 func (config *galleryConfig) validateAuth() error {
 	auth := config.Server.Auth
 	if auth == nil {
@@ -316,7 +310,6 @@ func (config *galleryConfig) validateAuth() error {
 
 var errAuthFilter = errors.New("server.auth user filters are not supported yet")
 
-// authUsers lists the configured users. It is empty without an auth block.
 func (config *galleryConfig) authUsers() []server.User {
 	auth := config.Server.Auth
 	if auth == nil {
@@ -331,9 +324,6 @@ func (config *galleryConfig) authUsers() []server.User {
 	return users
 }
 
-// authRules lists the configured whitelist rules. It is nil when the file
-// names none, which selects the default rules, and empty when the file names
-// an empty list, which allows every client.
 func (config *galleryConfig) authRules() []server.Rule {
 	auth := config.Server.Auth
 	if auth == nil || auth.Rules == nil {
@@ -346,7 +336,6 @@ func (config *galleryConfig) authRules() []server.Rule {
 	return rules
 }
 
-// downloadableSources lists the sources the index page offers for download.
 func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
 	sources := make([]server.Source, len(config.Sources))
 	for index, source := range config.Sources {
@@ -360,8 +349,6 @@ func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
 	return server.DownloadableSources(sources)
 }
 
-// object is the webapp section as the index page state starts from it: the
-// keys the file sets, in schema order.
 func (webapp *webappConfig) object() *common.JSObject {
 	object := &common.JSObject{}
 	if webapp == nil {

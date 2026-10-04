@@ -94,7 +94,6 @@ func runServer(request serverRequest) (any, error) {
 	}
 }
 
-// paritySocketAddress is the peer the oracle's requests come from.
 const paritySocketAddress = "127.0.0.1:40000"
 
 func discardLog() *log.Logger {
@@ -109,9 +108,6 @@ func toServerUsers(users []serverUser) []server.User {
 	return result
 }
 
-// runAuthRequest sends one request through the chain the gallery mounts, in
-// front of a handler that names the user it saw, and reports what the client
-// receives. A missing rules list selects the default rules.
 func runAuthRequest(request serverRequest) (any, error) {
 	var rules []server.Rule
 	if request.Rules != nil {
@@ -140,8 +136,8 @@ func runAuthRequest(request serverRequest) (any, error) {
 			return nil, fmt.Errorf("header %s: %w", name, err)
 		}
 		for _, value := range values {
-			// The wire form: a server strips the blanks around a header value.
-			httpRequest.Header.Add(name, strings.Trim(value, " \t"))
+			received := strings.Trim(value, " \t")
+			httpRequest.Header.Add(name, received)
 		}
 	}
 	recorder := httptest.NewRecorder()
@@ -174,7 +170,6 @@ func runAuthRequest(request serverRequest) (any, error) {
 	}, nil
 }
 
-// headerValues reads a header given as one string or a list of lines.
 func headerValues(raw json.RawMessage) ([]string, error) {
 	var one string
 	if err := json.Unmarshal(raw, &one); err == nil {

@@ -40,9 +40,6 @@ type base64Decoder struct {
 	count  int
 }
 
-// group decodes one group of four characters, skipping the invalid ones. It
-// reports false when the text or the output ends, or a padding character is
-// reached.
 func (decoder *base64Decoder) group() bool {
 	var high, low byte
 	for position := range 4 {

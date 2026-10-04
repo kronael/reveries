@@ -435,9 +435,6 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	server.ServeSourceFile(writer, request, file)
 }
 
-// routes builds the handler tree. The static assets of the webapp, the health
-// probes and the user naming come before the auth gate; every API, the files
-// and the index page sit behind it.
 func (gallery *Gallery) routes() http.Handler {
 	protected := http.NewServeMux()
 	protected.HandleFunc("/api/database.json", gallery.handleDatabase)
@@ -454,9 +451,6 @@ func (gallery *Gallery) routes() http.Handler {
 	return server.WithUser(outer)
 }
 
-// staticAssets serves a file of the webapp build, which needs no credentials,
-// and passes everything else to next. The index page is never a plain file:
-// it carries per request state.
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet || request.Method == http.MethodHead {
@@ -469,8 +463,6 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	})
 }
 
-// assetFile resolves a request path to a regular file inside the webapp
-// directory, or "" when it names none.
 func (gallery *Gallery) assetFile(requestPath string) string {
 	if server.IsIndex(requestPath) {
 		return ""
@@ -527,8 +519,6 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	_, _ = writer.Write([]byte(page))
 }
 
-// firstEntries are the leading entries of the database, which the index page
-// carries so the first screen renders before the browser has fetched it.
 func (gallery *Gallery) firstEntries() []any {
 	gallery.mutex.RLock()
 	entries := gallery.entries
