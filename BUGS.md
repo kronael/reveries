@@ -1352,7 +1352,7 @@ one, so the product the README describes has no working search.
   behind the existing query AST, with a parity fixture against
   `?q=semantic:dog`.
 
-## RV65 — The Go server ignores `server.auth` (2026-10-02, open)
+## RV65 — ✅ FIXED 2026-10-04 The Go server ignores `server.auth` (2026-10-02, open)
 
 The TypeScript server mounts `getAuthMiddleware(config)` in front of every
 route (`packages/server/src/app.js:63`), so `server.auth.users` and
@@ -1367,10 +1367,20 @@ openly once the Go image replaces it. The 2026-09-26 host audit found port
 - **Scope:** Go server, access control
 - **Affected:** every `reveries-go:local` deployment with `server.auth` set
 - **Source:** `go/cmd/gallery/main.go:273-280` against `packages/server/src/app.js:63`
-- **Status:** open
-- **Fix:** port the auth middleware (users, allow/deny rules, the
-  `keyValueToProps` shape) with a parity fixture, and refuse to start when
-  `server.auth` is set and cannot be enforced.
+- **Status:** resolved-not-yet-removed
+- **Fix:** fe4738e ports `getCredentials`, the three password schemes, the
+  address whitelist with `trust proxy` client addresses, and the middleware
+  order of `app.js` (webapp assets before the gate, `/files` and every API
+  behind it, `/health` and `/ready` outside it for probes). `server.auth` fails
+  closed at startup where the TypeScript server fails open: a user without a
+  username or password, a rule value that is not `all`, `localhost` or an IPv4
+  network, and any `filter:` (until query execution lands) refuse to start. An
+  instance without `server.auth.users` stays open. `server.test.mjs` compares
+  `matchesUser`, `authRequest` and `clientIp` with the oracle, `auth.spec.js`
+  checks a `deny all` gallery over HTTP, and `cmd/gallery/auth_test.go` covers
+  the route order. Two inputs differ and are pinned: a `Basic` header without a
+  payload is a 500 in both (the body differs), and a user name that is a member
+  of `Object.prototype` is a 500 in the oracle and a 401 here (RV71).
 
 ## RV66 — The Go server lacks four routes the TypeScript server serves (2026-10-02, open)
 
@@ -1477,6 +1487,27 @@ it is.
 - **Fix:** install with the pinned pnpm and `--frozen-lockfile` in the builder
   stage, as `make prepare` does. No test — ops.
 
+## RV71 — A username naming an Object.prototype member crashes basic auth (2026-10-04, open)
+
+`users2UserMap` builds a plain object (`packages/server/src/auth/user.js:30-37`)
+and `matchesUser` reads `userMap[username].testPassword` (`user.js:4,7`), so a
+request whose user name is `constructor`, `toString` or `__proto__` finds an
+inherited member that is truthy and has no `testPassword`, and the call throws.
+Express answers 500 where an unknown user gets 401 and a log line. Credentials
+cost nothing to send, so anyone who can reach the port can produce the 500; no
+access follows from it. The Go server keeps users in a map that knows no
+inherited names and answers 401.
+
+- **Severity:** low
+- **Scope:** TypeScript server, basic auth
+- **Affected:** `packages/server/dist/auth/user.js`; the frozen oracle
+- **Source:** `packages/server/src/auth/user.js:4,7`
+- **Status:** open
+- **Fix:** read the user with `Object.hasOwn` or build the map with a null
+  prototype. The oracle stays frozen unless the owner rules it a proven bug fix;
+  `go/parity/server.test.mjs` pins the divergence (`matchesUser` and
+  `authRequest` cases for `constructor`).
+
 ## RV72 — Pyright strict reports errors in the inference service (2026-10-04, open)
 
 With RV63 fixed, `make -C inference-api right` completes (18s) and reports 45
@@ -1506,6 +1537,28 @@ The rest are unknown types from the `transformers` and `cv2` APIs in
   returns at the load boundary, and decide how the handlers
   `contract.py` and `main.py` register by decorator stay clear of
   `reportUnusedFunction`. No test: the check is the test.
+
+## RV74 — The TypeScript server emits root-absolute URLs (2026-10-04, ruled)
+
+`packages/server/src/webapp.js:38` keeps the shipped `<base href="/">` and
+`:41` injects `<script src="/remote-console.js">`, and the webapp manifest named
+`/` as its scope and every icon. Behind a proxy that strips a path prefix (the
+gallery at `https://krons.cx/reveries/`) each of them resolves against the
+origin and misses the prefix. The owner ruled on 2026-10-04 that every URL the
+gallery emits resolves against the page, so the same build works at `/` and
+under any prefix.
+
+- **Severity:** medium
+- **Scope:** index page, webapp manifest, e2e paths
+- **Affected:** the TypeScript server only; it is frozen
+- **Source:** `packages/server/src/webapp.js:38,41`
+- **Status:** ruled
+- **Fix:** none in the oracle. The Go server sends `<base href="./">` at the
+  root and one `../` per further path segment, injects `remote-console.js`
+  relative, and rewrites the first base tag whatever it holds. The webapp
+  source carries `<base href="./">` and a manifest whose `id`, `scope` and icons
+  are relative. `go/parity/webapp.test.mjs` pins both divergences, and
+  `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
 
 ## RV75 — A config section that is not a mapping is replaced by its defaults (2026-10-04, open)
 
