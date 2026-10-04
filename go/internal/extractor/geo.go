@@ -210,7 +210,7 @@ func (reverse *GeoReverse) Process(entry *Entry, position string) {
 	if err != nil {
 		reverse.logError(fmt.Sprintf(
 			"Could not query geo reverse of %s for %s by URL %s: %s",
-			entry, parsed, url, JSError(err),
+			entry, parsed, url, common.JSError(err),
 		))
 		return
 	}
@@ -236,14 +236,14 @@ func (reverse *GeoReverse) Process(entry *Entry, position string) {
 	if err != nil {
 		reverse.logWarn(fmt.Sprintf(
 			"Could not parse request body of %s for %s by URL %s: %s",
-			entry, parsed, url, JSError(err),
+			entry, parsed, url, common.JSError(err),
 		))
 		return
 	}
 
 	if err := reverse.storage.WriteFile(entry, GeoReverseSuffix, data); err != nil {
 		reverse.logError(fmt.Sprintf(
-			"Could write geo reverse of %s for %s: %s", entry, parsed, JSError(err),
+			"Could write geo reverse of %s for %s: %s", entry, parsed, common.JSError(err),
 		))
 		return
 	}

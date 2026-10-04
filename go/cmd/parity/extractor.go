@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"sync"
 
+	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/extractor"
 )
 
@@ -125,7 +126,7 @@ func runExtractor(request extractorRequest) (any, error) {
 		return map[string]any{"results": results}, nil
 	case "validateSiglip":
 		if err := extractor.ValidateSigLIPEmbedding(request.Data); err != nil {
-			return map[string]any{"valid": false, "error": extractor.JSError(err)}, nil
+			return map[string]any{"valid": false, "error": common.JSError(err)}, nil
 		}
 		return map[string]any{"valid": true, "error": nil}, nil
 	case "apiEntry":

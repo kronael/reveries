@@ -65,7 +65,7 @@ func ExtractVideoFrames(
 	if err != nil {
 		if log != nil {
 			log.Error("Could not extract video frames from " +
-				entry.String() + ": " + JSError(err))
+				entry.String() + ": " + common.JSError(err))
 		}
 		return
 	}
