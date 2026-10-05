@@ -62,15 +62,15 @@ events:
 
 server:
   host: 0.0.0.0
-  port: 3000
+  port: 49179
   openBrowser: false
 ```
 
 The instance directory is mounted at `/srv/data/reveries` inside the container,
 so the same configuration works for every instance.
 
-Write `$DIR/docker-compose.yml`, mapping the host port you want onto the
-container's 3000:
+Write `$DIR/docker-compose.yml`. The container uses the host network, so the
+gallery listens directly on `server.port`:
 
 ```yaml
 services:
@@ -82,12 +82,11 @@ services:
       GALLERY_OPEN_BROWSER: "false"
     volumes:
       - "/srv/data/reveries_dev:/srv/data/reveries"
-    ports:
-      - "49179:3000"
+    network_mode: host
     user: "1001:1001"
     command: ["run", "server"]
     healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:49179/"]
       interval: 30s
       timeout: 5s
       start_period: 20s

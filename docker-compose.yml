@@ -4,15 +4,16 @@ services:
       context: ./inference-api
     image: reveries-inference-api:local
     init: true
-    command: ["main:embeddings_app", "--host", "0.0.0.0", "--port", "3001"]
+    network_mode: host
+    command: ["main:embeddings_app", "--host", "127.0.0.1", "--port", "49180"]
     environment:
-      PORT: "3001"
+      PORT: "49180"
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/ready', timeout=3)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:49180/ready', timeout=3)"
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -25,15 +26,16 @@ services:
       context: ./inference-api
     image: reveries-inference-api:local
     init: true
-    command: ["main:vision_app", "--host", "0.0.0.0", "--port", "3001"]
+    network_mode: host
+    command: ["main:vision_app", "--host", "127.0.0.1", "--port", "49181"]
     environment:
-      PORT: "3001"
+      PORT: "49181"
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3001/ready', timeout=3)"
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:49181/ready', timeout=3)"
       interval: 30s
       timeout: 5s
       start_period: 60s
@@ -52,12 +54,13 @@ services:
         condition: service_started
       inference-vision:
         condition: service_started
+    # The gallery listens on server.port from its config, 49179 by
+    # convention; it reaches inference at 127.0.0.1:49180 and :49181.
+    network_mode: host
     environment:
       GALLERY_CONFIG: /srv/data/reveries/config/gallery.config.yml
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries}:/srv/data/reveries"
-    ports:
-      - "${REVERIES_PORT:-3000}:3000"
     user: "${UID:-1000}:${GID:-1000}"
     # No healthcheck: the runtime image is distroless and carries no shell or
     # wget to run one with. The server answers /health and /ready for anything

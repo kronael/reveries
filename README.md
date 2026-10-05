@@ -167,7 +167,7 @@ events:
   file: /srv/data/reveries/events.db
 server:
   host: 0.0.0.0
-  port: 3000
+  port: 49179
 ```
 
 Put photos in `$DIR/photos` and build the gallery. Indexing, extraction and
@@ -195,7 +195,7 @@ find $DIR/storage -name '*-image-preview-*.jpg' | wc -l
 Then serve it:
 
 ```sh
-docker run -d --name reveries -p 49179:3000 \
+docker run -d --name reveries --network host \
   -u $(id -u):$(id -g) -v $DIR:/srv/data/reveries \
   reveries-go:local
 ```
@@ -207,7 +207,7 @@ The gallery is on http://localhost:49179.
 Semantic search needs `inference-embeddings` reachable while extraction runs.
 `docker-compose.yml` in the instance directory runs both services; point
 extraction at the embeddings one with
-`GALLERY_API_SERVER=http://inference-embeddings:3001` and re-run `extract`.
+`GALLERY_API_SERVER=http://127.0.0.1:49180` and re-run `extract`.
 Extraction skips an entry whose embedding file already exists, so entries
 extracted without inference do not gain embeddings until those artifacts are
 removed.

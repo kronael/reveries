@@ -25,7 +25,6 @@ COPY --from=webapp /app/node_modules/@home-gallery/server/dist/public /app/publi
 ENV GALLERY_WEBAPP_DIR=/app/public \
     GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml
 
-EXPOSE 3000
 USER nonroot
 
 ENTRYPOINT ["/app/gallery"]
