@@ -5,7 +5,10 @@ set -Eeuo pipefail
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 DOCKER_PRIVILEGE="${DOCKER_PRIVILEGE:-}"
 GALLERY_IMAGE="${GALLERY_IMAGE:-reveries-gallery:local}"
+INFERENCE_IMAGE="${INFERENCE_IMAGE:-reveries-inference:local}"
+INFERENCE_CORPUS_DIR="${INFERENCE_CORPUS_DIR:-/srv/data/reveries_dev/photos}"
 EXPECTED_SOURCE_COMMIT="${EXPECTED_SOURCE_COMMIT:-$(git rev-parse --verify HEAD)}"
+EXPECTED_INFERENCE_SOURCE_COMMIT="${EXPECTED_INFERENCE_SOURCE_COMMIT:-$EXPECTED_SOURCE_COMMIT}"
 IMAGE_TEST_TIMEOUT_SECONDS="${IMAGE_TEST_TIMEOUT_SECONDS:-120}"
 IMAGE_TEST_UID="${IMAGE_TEST_UID:-$(id -u)}"
 IMAGE_TEST_GID="${IMAGE_TEST_GID:-$(id -g)}"
@@ -70,7 +73,7 @@ cleanup() {
   do
     if docker_cmd container inspect "$container" >/dev/null 2>&1
     then
-      if ! docker_cmd container rm --force "$container" >/dev/null
+      if ! docker_timed container rm --force "$container" >/dev/null
       then
         printf 'Failed: could not remove test container %s\n' "$container" >&2
         if [[ "$status" -eq 0 ]]
@@ -110,7 +113,7 @@ start_server() {
     args+=(--prefix "$prefix")
   fi
   containers+=("$name")
-  docker_cmd run --detach --name "$name" \
+  docker_timed run --detach --name "$name" \
     --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --env HOME=/work/data/home \
     --publish 127.0.0.1::49179 \
@@ -142,7 +145,67 @@ stop_server() {
   docker_timed container stop --time 15 "$name" >/dev/null
 }
 
+run_inference_profile() {
+  local profile=$1
+  local app=$2
+  local name="${name_prefix}-inference-${profile}"
+  local exit_code
+  local memory_peak
+  local network_mode
+  local oom_killed
+  local restart_count
+  containers+=("$name")
+  docker_timed run --detach --name "$name" \
+    --network none \
+    --volume "$INFERENCE_CORPUS_DIR:/work/corpus:ro" \
+    --volume "$PWD/inference-api/tests/models/corpus.json:/work/corpus.json:ro" \
+    --volume "$PWD/inference-api/tests/integration/test_image.py:/work/test_image.py:ro" \
+    "$INFERENCE_IMAGE" "main:${app}" --host 127.0.0.1 --port 49180 >/dev/null
+  network_mode=$(docker_cmd container inspect \
+    --format '{{.HostConfig.NetworkMode}}' "$name")
+  if [[ "$network_mode" != none ]]
+  then
+    printf 'Failed: %s profile network mode is %q\n' \
+      "$profile" "$network_mode" >&2
+    return 1
+  fi
+  if ! docker_timed exec \
+    --env IMAGE_TEST_TIMEOUT_SECONDS="$IMAGE_TEST_TIMEOUT_SECONDS" \
+    "$name" python /work/test_image.py "$profile"
+  then
+    docker_cmd container logs "$name" >&2
+    return 1
+  fi
+  memory_peak=$(docker_timed exec "$name" python -c '
+from pathlib import Path
+peak = Path("/sys/fs/cgroup/memory.peak")
+current = Path("/sys/fs/cgroup/memory.current")
+print((peak if peak.exists() else current).read_text().strip())
+')
+  if [[ ! "$memory_peak" =~ ^[0-9]+$ ]]
+  then
+    printf 'Failed: %s profile memory evidence is %q\n' \
+      "$profile" "$memory_peak" >&2
+    return 1
+  fi
+  printf 'inference %s profile peak memory: %s bytes\n' \
+    "$profile" "$memory_peak"
+  docker_timed container stop --time 15 "$name" >/dev/null
+  exit_code=$(docker_cmd container inspect --format '{{.State.ExitCode}}' "$name")
+  oom_killed=$(docker_cmd container inspect --format '{{.State.OOMKilled}}' "$name")
+  restart_count=$(docker_cmd container inspect --format '{{.RestartCount}}' "$name")
+  if [[ "$exit_code" != 0 || "$oom_killed" != false || "$restart_count" != 0 ]]
+  then
+    printf 'Failed: %s profile exit=%s oom=%s restarts=%s\n' \
+      "$profile" "$exit_code" "$oom_killed" "$restart_count" >&2
+    docker_cmd container logs "$name" >&2
+    return 1
+  fi
+  printf 'inference %s profile stopped cleanly\n' "$profile"
+}
+
 docker_cmd image inspect "$GALLERY_IMAGE" >/dev/null
+docker_cmd image inspect "$INFERENCE_IMAGE" >/dev/null
 
 image_user=$(docker_cmd image inspect --format '{{.Config.User}}' "$GALLERY_IMAGE")
 case "$image_user" in
@@ -161,6 +224,42 @@ then
     "$image_commit" "$EXPECTED_SOURCE_COMMIT" >&2
   exit 1
 fi
+
+inference_user=$(docker_cmd image inspect --format '{{.Config.User}}' \
+  "$INFERENCE_IMAGE")
+if [[ "$inference_user" != 10002:10002 ]]
+then
+  printf 'Failed: inference image user is %q, expected 10002:10002\n' \
+    "$inference_user" >&2
+  exit 1
+fi
+
+inference_commit=$(docker_cmd image inspect \
+  --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
+  "$INFERENCE_IMAGE")
+if [[ "$inference_commit" != "$EXPECTED_INFERENCE_SOURCE_COMMIT" ]]
+then
+  printf 'Failed: inference image source is %s, expected %s\n' \
+    "$inference_commit" "$EXPECTED_INFERENCE_SOURCE_COMMIT" >&2
+  exit 1
+fi
+
+if [[ ! -d "$INFERENCE_CORPUS_DIR" ]]
+then
+  printf 'Failed: inference corpus is absent: %s\n' \
+    "$INFERENCE_CORPUS_DIR" >&2
+  exit 1
+fi
+
+for file in inference-api/tests/models/corpus.json \
+  inference-api/tests/integration/test_image.py
+do
+  if [[ ! -r "$file" ]]
+  then
+    printf 'Failed: inference image test input is absent: %s\n' "$file" >&2
+    exit 1
+  fi
+done
 
 runtime_name="${name_prefix}-runtime"
 containers+=("$runtime_name")
@@ -300,3 +399,8 @@ grep --fixed-strings '"id":"image-test-event"' \
   "$tmp/data/events.ndjson" >/dev/null
 
 printf 'gallery image contract passed for %s\n' "$GALLERY_IMAGE"
+
+run_inference_profile embeddings embeddings_app
+run_inference_profile vision vision_app
+
+printf 'inference image contracts passed for %s\n' "$INFERENCE_IMAGE"

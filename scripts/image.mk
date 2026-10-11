@@ -2,6 +2,7 @@ DOCKER_BIN ?= docker
 DOCKER_PRIVILEGE ?=
 GALLERY_IMAGE ?= reveries-gallery:local
 INFERENCE_IMAGE ?= reveries-inference:local
+INFERENCE_CORPUS_DIR ?= /srv/data/reveries_dev/photos
 SOURCE_COMMIT ?= $(shell git rev-parse --verify HEAD)
 
 DOCKER_IMAGE_COMMAND := $(strip $(DOCKER_PRIVILEGE) $(DOCKER_BIN))
@@ -40,5 +41,7 @@ image-inference:
 image-test: image
 	DOCKER_BIN="$(DOCKER_BIN)" DOCKER_PRIVILEGE="$(DOCKER_PRIVILEGE)" \
 		GALLERY_IMAGE="$(GALLERY_IMAGE)" \
+		INFERENCE_IMAGE="$(INFERENCE_IMAGE)" \
+		INFERENCE_CORPUS_DIR="$(INFERENCE_CORPUS_DIR)" \
 		EXPECTED_SOURCE_COMMIT="$(SOURCE_COMMIT)" \
 		./scripts/image-test.sh
