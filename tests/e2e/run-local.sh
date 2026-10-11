@@ -29,8 +29,8 @@ cleanup() {
   then
     cat "$work"/*.log 2>/dev/null || true
   fi
-  rm -f "$work"/*.log "$work"/*.yml "$work"/*.db "$work/storage"
-  rm -f "$work"/auth/*.yml "$work"/auth/*.db "$work/auth/storage"
+  rm -f "$work"/*.log "$work"/*.yml "$work"/*.db "$work/events.db.lock" "$work/storage"
+  rm -f "$work"/auth/*.yml "$work"/auth/*.db "$work/auth/events.db.lock" "$work/auth/storage"
   rmdir "$work/auth" 2>/dev/null || true
   rmdir "$work"
 }
@@ -96,6 +96,7 @@ export AUTH_GALLERY_PASSWORD=owner-e2e
 export AUTH_AGENT_USER=agent
 export AUTH_AGENT_PASSWORD=agent-e2e
 export PREFIX_GALLERY_URL="http://127.0.0.1:$prefix_port/$prefix/"
+export LOCAL_MUTATIONS=1
 
 make e2e GALLERY_URL="http://127.0.0.1:$gallery_port"
 passed=true
