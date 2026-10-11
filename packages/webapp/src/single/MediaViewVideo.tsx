@@ -1,26 +1,26 @@
-import * as React from "react";
 import { useState, useRef, useEffect } from "react";
 import Hammer from 'hammerjs'
 
 import { getHigherPreviewUrl } from '../utils/preview'
 import { usePreviewSize } from "./usePreviewSize";
 import { classNames } from "../utils/class-names";
+import { toAbsoluteUrl } from "../utils/toAbsoluteUrl";
 
 export const MediaViewVideo = (props) => {
   const { media, dispatch } = props
   const { previews } = media;
   const [isPlaying, setIsPlaying] = useState(false)
-  const ref = useRef()
-  const gestureOverlay = useRef()
+  const ref = useRef<HTMLVideoElement>(null)
+  const gestureOverlay = useRef<HTMLDivElement>(null)
   const previewSize = usePreviewSize()
   const posterUrl = getHigherPreviewUrl(previews, previewSize) || ''
 
   const videoPreview = previews.filter(p => p.match(/video-preview/)).shift()
-  const videoUrl = videoPreview ? `files/${videoPreview}` : ''
+  const videoUrl = videoPreview ? toAbsoluteUrl(`files/${videoPreview}`) : ''
   const videoMime = videoPreview ? `video/${videoPreview.substring(videoPreview.lastIndexOf('.') + 1).toLowerCase()}` : 'video/mp4'
 
   useEffect(() => {
-    const e: HTMLElement = ref.current;
+    const e = ref.current;
     if (!e) {
       return
     }
@@ -44,8 +44,8 @@ export const MediaViewVideo = (props) => {
   }, [ref])
 
   useEffect(() => {
-    const video: HTMLMediaElement = ref.current;
-    const overlay: HTMLMediaElement = gestureOverlay.current;
+    const video = ref.current;
+    const overlay = gestureOverlay.current;
 
     if (!overlay || !video) {
       return
@@ -91,7 +91,7 @@ export const MediaViewVideo = (props) => {
   return (
     <>
       <div className="flex items-center justify-center w-full h-full">
-        <video ref={ref} controls playsinline poster={posterUrl} className="w-full h-full">
+        <video ref={ref} controls playsInline aria-label={media.files?.[0]?.filename || 'Media video'} poster={posterUrl} className="w-full h-full">
           <source src={videoUrl} type={videoMime} />
           No native video element support. Watch video file from <a href={videoUrl}>here</a>
         </video>

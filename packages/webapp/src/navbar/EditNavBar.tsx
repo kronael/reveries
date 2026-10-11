@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import * as icons from '@fortawesome/free-solid-svg-icons'
 
 import { useEditModeStore, ViewMode } from "../store/edit-mode-store";
@@ -9,7 +8,6 @@ import { NavItem } from "./NavItem";
 export const EditNavBar = ({showDialog}) => {
   const viewMode = useEditModeStore(state => state.viewMode)
 
-  const showSelected = useEditModeStore(state => state.showSelected);
   const toggleShowSelected = useEditModeStore(state => state.toggleShowSelected);
   const selectedIds = useEditModeStore(state => state.selectedIds);
   const count = useEditModeStore(state => state.count);

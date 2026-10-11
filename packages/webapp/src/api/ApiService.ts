@@ -22,24 +22,21 @@ export const addTags = async (entryIds: string[], tags: Tag[]) => {
   return pushEvent(event);
 }
 
-let eventStreamSubscribed = false;
-
 const unsavedEventHandler = new UnsavedEventHandler();
 export const eventBus = new EventBus()
 
 export const pushEvent = async (event: Event) => {
   unsavedEventHandler.addEvent(event)
-  eventBus.dispatch(event)
-  return pushEventApi(event)
-    .catch(e => {
-      console.log(`Event ${event.id} could not be sent: ${e}. Event will be lost on the next session`);
-      throw e;
-    });
-}
-
-export const eventStream = () => {
-  if (!eventStreamSubscribed) {
-    eventStreamSubscribed = true;
-    eventStreamApi(unsavedEventHandler.middleware(event => eventBus.dispatch(event)));
+  try {
+    const response = await pushEventApi(event)
+    eventBus.dispatch(event)
+    return response
+  } catch (error) {
+    unsavedEventHandler.removeEvent(event)
+    throw error
   }
 }
+
+export const eventStream = () => eventStreamApi(
+  unsavedEventHandler.middleware(event => eventBus.dispatch(event)),
+)

@@ -76,7 +76,6 @@ export const reducer = (state: TagDialogState, action: TagAction): TagDialogStat
       return {...state, inputValue: action.value, suggestions, showSuggestions: !!hasActiveSuggestion || !becomesEmpty}
     }
     case 'removeLastTag': {
-      const tags: Tag[] = [...state.tags]
       return {...state, tags: state.tags.slice(0, state.tags.length - 1), inputValue: '', suggestions: getSuggestions(state.allTags, '')}
     }
     case 'removeTag': {

@@ -1,4 +1,4 @@
-import type { Event, EventListener } from '@home-gallery/events'
+import type { Event } from '@home-gallery/events'
 import { fetchJsonWorker } from '../utils/fetch-json-worker'
 import { byPreviewSize } from '../utils/preview'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
@@ -8,12 +8,9 @@ export const mapEntriesForBrowser = entry => {
   if (entry.previews?.length) {
     entry.previews.sort(byPreviewSize)
   }
-  // reset textCache from polluted fetch command <= 1.4.1
   if (entry.textCache) {
     entry.textCache = false
   }
-  // latitude and longitude are only set for main files <= 1.6
-  // lat and lon are values from geo reverse lookup (also from side cars)
   if (entry.lat && !entry.latitude && entry.lon && !entry.longitude) {
     entry.latitude = +entry.lat
     entry.longitude = +entry.lon
@@ -30,10 +27,10 @@ export const fetchAll = async (limits, onChunk) => {
 
   const increaseLimit = (offset, limit, chunkStart) => {
     const chunkDuration = Date.now() - chunkStart
-    if (limitIndex >= limits.length - 1            // already the last limitIndex
-        || chunkDuration > MAX_CHUNK_DURATION      // long request
-        || limit != limits[limitIndex]             // non matching current limit
-        || offset % limits[limitIndex + 1] != 0) { // new limit does not match current offset
+    if (limitIndex >= limits.length - 1
+        || chunkDuration > MAX_CHUNK_DURATION
+        || limit != limits[limitIndex]
+        || offset % limits[limitIndex + 1] != 0) {
       return
     }
     limitIndex++;
@@ -72,7 +69,6 @@ export const getEvents = () => fetchJsonWorker(`api/events.json`)
 
 export const getTree = async (hash: string) => fetchJsonWorker(`api/database/tree/${hash}.json`)
 
-let eventSourceReconnectTimeout = 1000;
 const eventSourceReconnectTimeoutMax = 2 * 60 * 1000;
 
 export interface ServerEvent {
@@ -85,30 +81,52 @@ export interface ServerEvent {
 export declare type ServerEventListener = (event: ServerEvent) => void;
 
 export const eventStream = (onEvent) => {
-  const events = new EventSource(toAbsoluteUrl('api/events/stream'));
+  let active = true
+  let events: EventSource | undefined
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+  let reconnectTimeout = 1000
 
-  events.addEventListener('open', () => {
-    eventSourceReconnectTimeout = 1000;
-  })
+  const connect = () => {
+    if (!active)
+      return
 
-  events.addEventListener('message', (event: MessageEvent) => {
-    try {
-      const data = JSON.parse(event.data);
-      if (data.type == 'pong') {
-        console.log(`Connected to server events`);
+    events = new EventSource(toAbsoluteUrl('api/events/stream'))
+    events.addEventListener('open', () => {
+      reconnectTimeout = 1000
+    })
+    events.addEventListener('message', (event: MessageEvent) => {
+      try {
+        const data = JSON.parse(event.data)
+        if (data.type == 'pong')
+          console.log(`Connected to server events`)
+        onEvent(data)
+      } catch (error) {
+        console.log(`Could not read Event: ${error}`)
       }
-      onEvent(data)
-    } catch (e) {
-      console.log(`Could not read Event: ${e}`);
-    }
-  })
+    })
+    events.addEventListener('error', event => {
+      console.log(`EventSource error. Try to reconnect ${JSON.stringify(event)}`)
+      events?.close()
+      events = undefined
+      if (!active || reconnectTimer !== undefined)
+        return
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined
+        connect()
+      }, reconnectTimeout)
+      reconnectTimeout = Math.min(eventSourceReconnectTimeoutMax, reconnectTimeout * 2)
+    })
+  }
 
-  events.addEventListener('error', event => {
-    console.log(`EventSource error. Try to reconnect ${JSON.stringify(event)}`);
-    events.close();
-    setTimeout(() => eventStream(onEvent), eventSourceReconnectTimeout);
-    eventSourceReconnectTimeout = Math.min(eventSourceReconnectTimeoutMax, eventSourceReconnectTimeout * 2);
-  });
+  connect()
+  return () => {
+    active = false
+    if (reconnectTimer !== undefined) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = undefined
+    }
+    events?.close()
+  }
 }
 
 export const pushEvent = async (event: Event) => {
@@ -122,5 +140,10 @@ export const pushEvent = async (event: Event) => {
     },
     body: JSON.stringify(event)
   });
-  return response.text();
+  const body = await response.text()
+  if (!response.ok) {
+    const detail = body.trim() || `HTTP ${response.status}`
+    throw new Error(`Could not save tags: ${detail}`)
+  }
+  return body
 }

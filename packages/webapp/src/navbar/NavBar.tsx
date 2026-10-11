@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useState } from "react";
 import * as icons from '@fortawesome/free-solid-svg-icons'
 
@@ -90,13 +89,10 @@ export const NavBar = ({disableEdit = false}) => {
 
   const selectedIds = useEditModeStore(state => state.selectedIds);
 
-  const onSubmit = ({tags} : {tags: Tag[]}) => {
+  const onSubmit = async ({tags} : {tags: Tag[]}) => {
     const entryIds = Object.entries(selectedIds).filter(([_, selected]) => selected).map(([id]) => id)
-    addTags(entryIds, tags).then(() => {
-      setDialogVisible(false);
-    })
-
-    return false;
+    await addTags(entryIds, tags)
+    setDialogVisible(false)
   }
 
   const showDialog = () => {

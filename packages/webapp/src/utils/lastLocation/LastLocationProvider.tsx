@@ -14,7 +14,7 @@ const hasChanges = (currentLocation: Location, lastLocation: Location) => {
     currentLocation.hash != lastLocation.hash
 }
 
-export function LastLocationProvider({children}: {children: ReactNode}): JSX.Element {
+export function LastLocationProvider({children}: {children: ReactNode}): ReactNode {
   const location = useLocation()
 
   const [lastLocation, setLastLocation] = useState<Location>(location)

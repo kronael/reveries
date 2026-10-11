@@ -1,12 +1,10 @@
-import * as React from "react";
-import {useRef, useEffect, useLayoutEffect, useState, useMemo, forwardRef, useImperativeHandle } from "react";
+import {type CSSProperties, type ReactNode, type Ref, useRef, useEffect, useLayoutEffect, useState, useMemo, useImperativeHandle } from "react";
 
 import { throttle } from '../utils/throttle';
 
 export const useScrollTop = () => {
   const [scrollTop, setScrollTop] = useState(0);
-  const [scrollSpeed, setScrollSpeed] = useState(0);
-  const ref = useRef(null);
+  const ref = useRef<number | null>(null);
 
   useEffect(() => {
     const scroll = () => {
@@ -21,7 +19,7 @@ export const useScrollTop = () => {
     return () => window.removeEventListener('scroll', scroll)
   }, []);
 
-  return [scrollTop, setScrollTop];
+  return [scrollTop, setScrollTop] as const;
 }
 
 export const useHeight = () => {
@@ -43,10 +41,10 @@ export const useHeight = () => {
 
 export const useScrolling = () => {
   const [scrolling, setScrolling] = useState(false);
-  const ref = useRef(null);
+  const ref = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const scroll = (e) => {
+    const scroll = () => {
       if (!ref.current) {
         setScrolling(true);
       } else {
@@ -67,7 +65,7 @@ export const useScrolling = () => {
 export const useScrollSpeed = () => {
   const height = useHeight();
   const [scrollSpeed, setScrollSpeed] = useState(0);
-  const timerRef = useRef(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const delay = 200;
   const timeout = 100;
 
@@ -83,7 +81,7 @@ export const useScrollSpeed = () => {
       lastScrollTop = scrollTop;
 
       if (timerRef.current) {
-        clearTimeout(ref.current);
+        clearTimeout(timerRef.current);
       }
       timerRef.current = setTimeout(() => {
         setScrollSpeed(0);
@@ -102,6 +100,17 @@ interface IVirtualScrollRow {
   height: number;
 }
 
+export type VirtualScrollHandle = {
+  scrollToRow: ({rowIndex}: {rowIndex: number}) => void
+}
+
+type VirtualScrollProps<T extends IVirtualScrollRow> = {
+  ref?: Ref<VirtualScrollHandle>
+  items: T[]
+  padding: number
+  children: (value: {row: T, index: number, scrollSpeed: number}) => ReactNode
+}
+
 const binarySearch = (items: IVirtualScrollRow[], low: number, high: number, value: number) => {
   if (high - low < 2) {
     return low;
@@ -113,12 +122,12 @@ const binarySearch = (items: IVirtualScrollRow[], low: number, high: number, val
   return binarySearch(items, mid, high, value);
 }
 
-export const VirtualScroll = ({ref, items, padding, children}) => {
+export const VirtualScroll = <T extends IVirtualScrollRow>({ref, items, padding, children}: VirtualScrollProps<T>) => {
   const [scrollTop, setScrollTop] = useScrollTop();
   const height = useHeight();
   const scrollSpeed = useScrollSpeed();
 
-  const rowHeights: IVirtualScrollRow[] = useMemo(() => {
+  const rowHeights: T[] = useMemo(() => {
     let top = 0;
     return items.map(item => {
       const lastTop = top;
@@ -137,10 +146,10 @@ export const VirtualScroll = ({ref, items, padding, children}) => {
   }, [items, scrollTop])
 
   const renderItems = useMemo(() => {
-    const result = [];
+    const result: ReactNode[] = [];
     for (let index = Math.max(0, start - 2); index < Math.min(end + 5, items.length); index++) {
       const row = rowHeights[index];
-      const style = {
+      const style: CSSProperties = {
         position: 'absolute',
         top: row.top,
         height: row.height
@@ -154,7 +163,7 @@ export const VirtualScroll = ({ref, items, padding, children}) => {
   const style = {
     position: 'relative',
     height: `${lastRow ? lastRow.top + lastRow.height : 0}px`
-  } as React.CSSProperties;
+  } as CSSProperties;
 
   useImperativeHandle(ref, () => ({
     scrollToRow: ({rowIndex}) => {

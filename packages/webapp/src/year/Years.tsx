@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useMemo, useEffect } from "react";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import * as icons from '@fortawesome/free-solid-svg-icons'
@@ -27,7 +26,7 @@ export const Years = () => {
   const navigate = useNavigate();
 
   const yearInfos: YearInfo[] = useMemo(() => {
-    const year2info = allEntries.reduce((result, {type, date}) => {
+    const year2info = allEntries.reduce<Record<string, YearInfo>>((result, {type, date}) => {
       const year = date.substring(0, 4) || '1970'
       if (!result[year]) {
         result[year] = { year: +year, count: 0, images: 0, videos: 0 }
@@ -40,7 +39,7 @@ export const Years = () => {
         case 'video': info.videos++
       }
       return result;
-    }, [])
+    }, {})
 
     return Object.values(year2info).sort((a, b) => b.year - a.year)
   }, [allEntries]);

@@ -1,4 +1,4 @@
-import { Plugin } from 'vite'
+import type { Plugin } from 'vite'
 import type { AppConfig } from '../src/config/AppConfig.js'
 
 type InjectAppStateOptions = {

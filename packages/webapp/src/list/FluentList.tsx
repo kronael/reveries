@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSingleViewStore } from '../store/single-view-store'
@@ -7,15 +6,28 @@ import Hammer from 'hammerjs';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlay } from '@fortawesome/free-solid-svg-icons'
 
-import { useLastLocation } from '../utils/lastLocation/useLastLocation'
 import useBodyDimensions from '../utils/useBodyDimensions';
-import { VirtualScroll } from "./VirtualScroll";
+import { VirtualScroll, type VirtualScrollHandle } from "./VirtualScroll";
 import { humanizeDuration } from "../utils/format";
 import { getHigherPreviewUrl, getWidthFactor } from '../utils/preview';
 import { classNames } from '../utils/class-names'
+import type { Entry } from '../store/entry'
 
-const Cell = ({height, width, index, item, items}) => {
-  const ref = useRef();
+type FluentCell = {
+  width: number
+  height: number
+  item: Entry
+  index: number
+}
+
+type FluentRow = {
+  top: number
+  height: number
+  columns: FluentCell[]
+}
+
+const Cell = ({height, width, index, item}: FluentCell) => {
+  const ref = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const viewMode = useEditModeStore(state => state.viewMode);
 
@@ -33,7 +45,7 @@ const Cell = ({height, width, index, item, items}) => {
     navigate(`/view/${shortId}`, {state: {listLocation: location, index}});
   }
 
-  const onClick = (selectRange) => {
+  const onClick = (selectRange = false) => {
     if (viewMode === ViewMode.EDIT) {
       if (selectRange) {
         toggleRange(id);
@@ -80,15 +92,20 @@ const Cell = ({height, width, index, item, items}) => {
   });
 
   return (
-    <div ref={ref} key={id} className={classNames('relative group', {'outline outline-4 outline-primary-300 outline-offset-[-0.25rem] brightness-110 saturate-[1.3]': isSelected()})} style={style}>
-      <img className={classNames('object-cover')} style={style} src={previewUrl} loading="lazy" />
+    <button type="button" ref={ref} key={id} aria-label={`Open ${item.files?.[0]?.filename || 'media'}`} aria-pressed={viewMode === ViewMode.EDIT ? !!isSelected() : undefined} onKeyDown={(event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onClick(event.shiftKey)
+      }
+    }} className={classNames('relative group', {'outline outline-4 outline-primary-300 outline-offset-[-0.25rem] brightness-110 saturate-[1.3]': isSelected()})} style={style}>
+      <img alt={item.files?.[0]?.filename || 'Media preview'} className={classNames('object-cover')} style={style} src={previewUrl || undefined} loading="lazy" />
       {type == 'video' &&
         <span className="absolute flex flex-row items-center gap-2 px-2 text-sm text-gray-100 bg-gray-900 rounded bottom-2 right-2 lg:bg-gray-900/60 group-hover:bg-gray-900">
           <FontAwesomeIcon icon={faPlay} size="sm"/>
           {humanizeDuration(duration)}
         </span>
       }
-    </div>
+    </button>
   )
 }
 
@@ -101,7 +118,7 @@ const Row = (props) => {
   const columns = props.columns;
   return (
     <div className="flex w-full item-center" style={style}>
-      {columns.map((cell, index) => <Cell key={index} width={cell.width} height={cell.height} item={cell.item} index={cell.index} items={cell.items} />)}
+      {columns.map((cell, index) => <Cell key={index} width={cell.width} height={cell.height} item={cell.item} index={cell.index} />)}
     </div>
   )
 }
@@ -116,13 +133,13 @@ const findCellById = (rows, id) => {
   return [null, -1]
 }
 
-export const FluentList = ({rows, padding}) => {
-  const { width } = useBodyDimensions();
+export const FluentList = ({rows, padding}: {rows: FluentRow[], padding: number}) => {
+  useBodyDimensions();
 
   const lastViewId = useSingleViewStore(state => state.lastId);
   const [lastRowIndex, setLastRowIndex] = useState(-1)
 
-  const virtualScrollRef = useRef(null);
+  const virtualScrollRef = useRef<VirtualScrollHandle>(null);
 
   useLayoutEffect(() => {
     if (!lastViewId) {
@@ -131,7 +148,7 @@ export const FluentList = ({rows, padding}) => {
     const [cell, rowIndex] = findCellById(rows, lastViewId)
     if (cell && lastRowIndex != rowIndex) {
       console.log(`MediaFluent:useLayoutEffect scroll to ${lastViewId} in row ${rowIndex}`)
-      virtualScrollRef.current.scrollToRow({rowIndex});
+      virtualScrollRef.current?.scrollToRow({rowIndex});
       setLastRowIndex(rowIndex)
     } else if (!cell) {
       console.log(`MediaFluent:useLayoutEffect could not find entry with ${lastViewId}`)
@@ -140,7 +157,7 @@ export const FluentList = ({rows, padding}) => {
 
   return (
     <div className="relative w-full">
-      <VirtualScroll ref={virtualScrollRef} items={rows} padding={padding} >
+      <VirtualScroll<FluentRow> ref={virtualScrollRef} items={rows} padding={padding} >
         {({row}) => <Row height={row.height} columns={row.columns}></Row>}
       </VirtualScroll>
     </div>

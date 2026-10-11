@@ -20,7 +20,7 @@ export const useSearchStore = create<
     ["zustand/persist", SearchStore]
   ]
   >(
-  persist((set, get) => ({
+  persist((set) => ({
     query: { type: 'none' },
 
     search: (query: Search) => {

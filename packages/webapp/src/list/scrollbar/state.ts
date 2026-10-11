@@ -36,7 +36,7 @@ export const initialState: ScrollbarState = {
   showHandleDetail: false,
   isDragging: false,
   handleDetailText: '',
-  detailTextFn: (top: number) => '',
+  detailTextFn: () => '',
 
   overviewItems: [],
   showOverview: false,

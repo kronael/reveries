@@ -1,7 +1,5 @@
 import { type Entry } from "../store/entry";
 
-type DbUpgrade = (db: IDBDatabase, oldVersion: number) => void
-
 export interface TreelikeChild {
   type: string
   hash: string
@@ -40,9 +38,7 @@ type TaskItem<T> = {
  * Keep it for the sake of lazyness
  */
 export function createOfflineDatabase(baseUrl, onEntriesSize = 5000) {
-  const globalThis = typeof window != 'undefined' ? window : (typeof self != 'undefined' ? self : {})
   const version = 2
-  let db: IDBDatabase | null = null
 
   /**
    * Utils
@@ -90,7 +86,7 @@ export function createOfflineDatabase(baseUrl, onEntriesSize = 5000) {
    * IndexedDb logic
    */
   class TreeDatabase {
-    db: IDBDatabase
+    db!: IDBDatabase
     open() {
       return new Promise((resolve, reject) => {
         if (!('indexedDB' in globalThis)) {
@@ -394,7 +390,7 @@ export function createOfflineDatabase(baseUrl, onEntriesSize = 5000) {
 
     },
     // event handlers
-    onEntries() {},
-    onRemoveEntries() {}
+    onEntries(_entries: Entry[]) {},
+    onRemoveEntries(_entries: Entry[]) {}
   }
 }

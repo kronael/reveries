@@ -1,4 +1,3 @@
-import * as React from "react"
 import { useState, useMemo, useEffect } from 'react'
 import { useMap, Marker, Popup, useMapEvents } from 'react-leaflet'
 import * as L from 'leaflet'
@@ -8,6 +7,8 @@ import { EntryMarker } from './EntryMarker'
 
 import { getHigherPreviewUrl } from '../utils/preview'
 import { formatDate } from '../utils/format'
+import type { Entry } from '../store/entry'
+import type { Cluster } from './cluster'
 
 const minFn = (a, b, fn) => fn(a) <= fn(b) ? a : b
 
@@ -41,9 +42,7 @@ const ClusterDate = ({cluster, dispatch}) => {
   )
 }
 
-export const ClusterMarker = ({cluster, dispatch}) => {
-  const entry = cluster.entries[0]
-
+export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: (action: object) => void}) => {
   const icon = useMemo(() => {
     return L.divIcon({
       iconSize: L.point(1, 1),
@@ -60,7 +59,7 @@ export const ClusterMarker = ({cluster, dispatch}) => {
             {cluster.entries.slice(0, 16).map(entry => {
               return (
                 <a key={entry.shortId} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
-                  <img className="object-cover w-16 h-16 p-1 hover:cursor-pointer" src={getHigherPreviewUrl(entry.previews, 48)} alt={entry.name} />
+                  <img className="object-cover w-16 h-16 p-1 hover:cursor-pointer" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={entry.files[0]?.filename || 'Media preview'} />
                 </a>
               )
             })}
@@ -83,7 +82,7 @@ const inBounds = (entry, bounds: L.LatLngBounds) => {
 
 const MAX_BOUNDS = L.latLngBounds(L.latLng(-90, -180), L.latLng(90, 180))
 
-export const ClusterMarkers = ({entries, width, dispatch}) => {
+export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], width: number, dispatch: (action: object) => void}) => {
   const map = useMap()
   const [bounds, setBounds] = useState(MAX_BOUNDS)
 
@@ -114,7 +113,7 @@ export const ClusterMarkers = ({entries, width, dispatch}) => {
 
     // console.log(`Found ${clusters.length} clusters from ${entriesInBound.length} entries in view of ${entries.length} entries in total in ${bounds.toBBoxString()}`)
 
-    return clusters.reduce(([clusters, entries], cluster) => {
+    return clusters.reduce<[Cluster[], Entry[]]>(([clusters, entries], cluster) => {
       if (cluster.length < 5) {
         entries.push(...cluster.entries)
       } else {
@@ -128,7 +127,7 @@ export const ClusterMarkers = ({entries, width, dispatch}) => {
     <>
       {viewClusters.map(cluster => {
         return (
-          <ClusterMarker key={cluster.center} cluster={cluster} dispatch={dispatch} />
+          <ClusterMarker key={cluster.center.join(',')} cluster={cluster} dispatch={dispatch} />
         )
       })}
       {viewEntries.map(entry => {

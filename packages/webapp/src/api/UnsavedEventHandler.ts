@@ -7,13 +7,17 @@ export class UnsavedEventHandler {
     this.unsavedEvents.push(event);
   }
 
+  removeEvent(event: Event) {
+    const index = this.unsavedEvents.findIndex(item => item.id == event.id)
+    if (index >= 0)
+      this.unsavedEvents.splice(index, 1)
+  }
+
   middleware(onEvent: EventListener) {
-    const that = this;
     return (event) => {
-      const unsavedEvent = that.unsavedEvents.find(unsavedEvent => unsavedEvent.id == event.id);
+      const unsavedEvent = this.unsavedEvents.find(item => item.id == event.id);
       if (unsavedEvent) {
-        const index = that.unsavedEvents.indexOf(unsavedEvent);
-        that.unsavedEvents.splice(index, 1);
+        this.removeEvent(unsavedEvent)
       } else {
         onEvent(event);
       }

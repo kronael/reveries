@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useState, useEffect, useRef, useMemo } from "react";
 
 import { getLowerPreviewUrl } from '../utils/preview'
@@ -33,8 +32,8 @@ export const MediaViewImage = (props) => {
   return (
     <>
       <div className="relative w-full h-full">
-        <img ref={imgRef} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
-        <img className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
+        <img ref={imgRef} aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
+        <img alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
         {showAnnotations && <MediaAnnotations media={props.media} imgRef={imgRef} src={src} />}
       </div>
     </>

@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useState, useEffect } from "react";
 import {
   useParams,
@@ -21,7 +20,6 @@ import { MediaViewImage } from './MediaViewImage';
 import { MediaViewVideo } from './MediaViewVideo';
 import { Details } from './Details';
 import { Zoomable } from "./Zoomable";
-import useBodyDimensions from "../utils/useBodyDimensions";
 import { classNames } from '../utils/class-names'
 import { SingleTagDialogProvider } from "../dialog/tag-dialog-provider";
 import { useMediaViewHotkeys } from "./useMediaViewHotkeys";
@@ -41,19 +39,6 @@ const findEntryIndex = (location, entries, id) => {
   return -1;
 }
 
-const scaleDimensions = (media, device) => {
-  if (!media) {
-    return { width: device.width, height: device.height }
-  }
-  const mediaRatio = media.height / (media.width || 1);
-  const deviceRatio = device.height / (device.width || 1);
-  if (deviceRatio < mediaRatio) {
-    return { width: device.height / mediaRatio, height: device.height }
-  } else {
-    return { width: device.width, height: device.width * mediaRatio }
-  }
-}
-
 const encodeUrl = (url: string) => url.replace(/[\/]/g, char => encodeURIComponent(char))
 
 export const MediaView = () => {
@@ -63,8 +48,6 @@ export const MediaView = () => {
   let location = useLocation();
   const navigate = useNavigate();
   const listLocation = useListLocation();
-  const dimensions = useBodyDimensions();
-
   const entries = useEntryStore(state => state.entries);
   const lastIndex = useSingleViewStore(state => state.lastIndex);
   const showDetails = useSingleViewStore(state => state.showDetails);
@@ -180,7 +163,7 @@ export const MediaView = () => {
           <div className={classNames('w-full', {'h-1/2 flex-shrink-0 md:flex-shrink md:h-full': showDetails, 'h-full': !showDetails})}>
             <div className="relative w-full h-full overflow-hidden">
               {!hideNavigation && showNavigation &&
-                <MediaNav index={index} current={current} prev={prev} next={next} listLocation={listLocation} showNavigation={showNavigation} dispatch={dispatch} />
+                <MediaNav current={current} prev={prev} next={next} listLocation={listLocation} dispatch={dispatch} />
               }
               {isImage &&
                 <Zoomable key={key} childWidth={current.width} childHeight={current.height} onSwipe={onSwipe} onZoom={setZoomFactor}>

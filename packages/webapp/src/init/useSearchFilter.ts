@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useLogger, usePluginManager } from '../AppContext'
 import { useEntryStore } from '../store/entry-store'
-import type { TQueryContext } from '@home-gallery/types'
+import type { TQueryContext } from '@home-gallery/types/browser'
 import { stringifyEntry } from '@home-gallery/query'
 import { useSearchStore } from '../store/search-store'
 import { findAllEntriesByIdPrefix } from '../utils/findAllEntriesByIdPrefix'
@@ -68,7 +68,7 @@ function createQueryContext(databaseApi, log): TQueryContext {
     textFn(entry) {
       return stringifyEntry(entry)
     },
-    queryErrorHandler(ast, context, reason) {
+    queryErrorHandler(ast, _context, reason) {
       log.warn(ast, `Unhandled query ast ${ast.type}: ${reason}. Skip it`)
       return true
     },

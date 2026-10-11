@@ -1,5 +1,4 @@
-import React from 'react';
-import { useState, useRef, useLayoutEffect, FunctionComponent } from 'react';
+import { useState, useRef, useLayoutEffect, type FunctionComponent, type ReactElement } from 'react';
 import Hammer from 'hammerjs';
 import { useClientRect } from "../utils/useClientRect";
 
@@ -23,11 +22,11 @@ type ZoomableProps = {
   childHeight: number;
   onSwipe?: (ev: HammerInput) => void
   onZoom?: (zoomFactor: number) => void
-  children: React.ReactElement
+  children: ReactElement
 }
 
 export const Zoomable: FunctionComponent<ZoomableProps> = ({childWidth, childHeight, onSwipe, onZoom, children}) => {
-  const ref = useRef<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState({});
   const clientRect = useClientRect(ref);
 
@@ -45,10 +44,7 @@ export const Zoomable: FunctionComponent<ZoomableProps> = ({childWidth, childHei
     let initScale = 1;
     const [childContainsWidth, childContainsHeight] = containsSize(clientRect?.width, clientRect?.height, childWidth, childHeight)
 
-    const logEvent = (ev) => {
-      //console.log(`Type ${ev.type}`, ev);
-      //el.innerText = ev.type;
-    }
+    const logEvent = (_ev: HammerInput) => undefined
 
     const resetElement = () => {
       transform = {
