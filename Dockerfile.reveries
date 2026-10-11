@@ -31,16 +31,14 @@ RUN CGO_ENABLED=0 go build -trimpath \
 
 FROM debian:bookworm-slim
 
-ARG SOURCE_COMMIT=unknown
-
-LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
-
 RUN apt-get update -yy \
   && apt-get install -yy --no-install-recommends \
        ca-certificates \
        curl \
        ffmpeg \
+       imagemagick \
        libimage-exiftool-perl \
+       libvips-tools \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --gid 10001 reveries \
   && useradd --uid 10001 --gid reveries --home-dir /srv/data/reveries_dev \
@@ -52,7 +50,14 @@ COPY --from=webapp --chown=reveries:reveries /build/packages/webapp/dist/ /app/p
 COPY --chown=reveries:reveries gallery.config.schema.json /app/
 COPY --chown=reveries:reveries reveries.config-example.yml /app/
 COPY --chown=reveries:reveries LICENSE /app/LICENSE
+COPY --chown=reveries:reveries NOTICE /app/NOTICE
+COPY --chown=reveries:reveries licenses/homegallery-MIT.txt /app/licenses/homegallery-MIT.txt
 COPY --chown=reveries:reveries go/internal/extractor/vibrant_LICENSE.md /app/licenses/vibrant_LICENSE.md
+
+ARG SOURCE_COMMIT=unknown
+
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
 ENV REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
     REVERIES_WEBAPP_DIR=/app/public \

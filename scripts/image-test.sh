@@ -26,7 +26,7 @@ then
   exit 2
 fi
 
-for command in base64 curl grep sha1sum timeout
+for command in cp curl grep sha1sum timeout
 do
   if ! command -v "$command" >/dev/null
   then
@@ -269,31 +269,26 @@ docker_timed run --rm --name "$runtime_name" --entrypoint /bin/sh \
     test -r /app/gallery.config.schema.json
     test -r /app/reveries.config-example.yml
     test -r /app/public/index.html
+    test -r /app/LICENSE
+    test -r /app/NOTICE
+    test -r /app/licenses/homegallery-MIT.txt
+    test -r /app/licenses/vibrant_LICENSE.md
     command -v curl >/dev/null
     command -v exiftool >/dev/null
     command -v ffmpeg >/dev/null
     command -v ffprobe >/dev/null
+    command -v convert >/dev/null
+    command -v vipsthumbnail >/dev/null
     ! command -v node >/dev/null
     ! command -v pnpm >/dev/null
   '
 
 mkdir -p "$tmp/data/config" "$tmp/data/home" "$tmp/source"
-base64 --decode >"$tmp/source/photo.jpg" <<'EOF'
-/9j/4AAQSkZJRgABAQEASABIAAD/4QGSRXhpZgAATU0AKgAAAAgACAEPAAIAAAAIAAAAbgEQAAIA
-AAAIAAAAdgEaAAUAAAABAAAAfgEbAAUAAAABAAAAhgEoAAMAAAABAAIAAAITAAMAAAABAAEAAIdp
-AAQAAAABAAAAjoglAAQAAAABAAABGAAAAABUZXN0Q2FtAFBpeGVsIDgAAAAASAAAAAEAAABIAAAA
-AQAIgp0ABQAAAAEAAAD0iCcAAwAAAAEBkAAAkAAABwAAAAQwMjMykAMAAgAAABQAAAD8kQEABwAA
-AAQBAgMAkgoABQAAAAEAAAEQoAAABwAAAAQwMTAwoAEAAwAAAAH//wAAAAAAAAAAAA4AAAAFMjAy
-NjowMTowMiAwMzowNDowNQAAAAAbAAAAAQAFAAAAAQAAAAQCAwAAAAEAAgAAAAJOAAAAAAIABQAA
-AAMAAAFaAAMAAgAAAAJFAAAAAAQABQAAAAMAAAFyAAAAAAAAADAAAAABAAAABwAAAAEAAIK4AAAF
-WQAAAAsAAAABAAAAHgAAAAEAAAAAAAAAAf/bAEMACAYGBwYFCAcHBwkJCAoMFA0MCwsMGRITDxQd
-Gh8eHRocHCAkLicgIiwjHBwoNyksMDE0NDQfJzk9ODI8LjM0Mv/AAAsIAAEAAQEBEQD/xAAUAAEA
-AAAAAAAAAAAAAAAAAAAJ/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAAPwAqn//Z
-EOF
+cp tests/fixtures/runtime-photo.jpg "$tmp/source/photo.jpg"
 
 fixture_hash=$(sha1sum "$tmp/source/photo.jpg")
 fixture_hash=${fixture_hash%% *}
-expected_hash=88f4a507d88c84411c6f59d4bb619b3f7db756ac
+expected_hash=18916746acfc4e1eb758a11e96d1cb7a2f22124d
 if [[ "$fixture_hash" != "$expected_hash" ]]
 then
   printf 'Failed: fixture SHA-1 is %s, expected %s\n' \
@@ -334,8 +329,8 @@ run_container "${name_prefix}-import" run import \
   --config /work/data/config/reveries.config.yml
 
 index_file="$tmp/data/config/source.idx"
-exif_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-exif.json"
-preview_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-image-preview-800.jpg"
+exif_file="$tmp/data/storage/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-exif.json"
+preview_file="$tmp/data/storage/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg"
 failures_file="$tmp/data/storage/extraction-failures.ndjson"
 
 for file in "$tmp/data/index-contract.idx" "$index_file" "$exif_file" "$preview_file" \
@@ -361,8 +356,30 @@ probe_name="${name_prefix}-probe"
 containers+=("$probe_name")
 docker_timed run --rm --name "$probe_name" --entrypoint ffprobe \
   --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" --volume "$tmp:/work:ro" \
-  "$REVERIES_IMAGE" -v error /work/data/storage/88/f4/\
-a507d88c84411c6f59d4bb619b3f7db756ac-image-preview-800.jpg
+  "$REVERIES_IMAGE" -v error /work/data/storage/18/91/\
+6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg
+
+for backend in convert vipsthumbnail
+do
+  run_container "${name_prefix}-${backend}" extract \
+    --config /work/data/config/reveries.config.yml \
+    --index /work/data/config/source.idx \
+    --storage "/work/native-${backend}" --use-native "$backend"
+  probe_name="${name_prefix}-${backend}-probe"
+  containers+=("$probe_name")
+  dimensions=$(docker_timed run --rm --name "$probe_name" \
+    --entrypoint ffprobe --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
+    --volume "$tmp:/work:ro" "$REVERIES_IMAGE" \
+    -v error -select_streams v:0 -show_entries stream=width,height \
+    -of csv=p=0 \
+    "/work/native-${backend}/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg")
+  if [[ "$dimensions" != '800,600' ]]
+  then
+    printf 'Failed: %s preview dimensions are %s\n' \
+      "$backend" "$dimensions" >&2
+    exit 1
+  fi
+done
 
 root_name="${name_prefix}-root"
 start_server "$root_name" ""
