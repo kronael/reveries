@@ -38,7 +38,8 @@
     "@home-gallery/logger": "file:../logger",
     "@home-gallery/plugin": "file:../plugin",
     "@home-gallery/query": "file:../query",
-    "@home-gallery/types": "file:../types"
+    "@home-gallery/types": "file:../types",
+    "swr": "2.5.1"
   },
   "gallery": {
     "config": {

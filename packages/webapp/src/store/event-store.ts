@@ -34,6 +34,9 @@ export interface EventStore {
 }
 
 const _applyEvents = (events: Event[]) => {
+  events = events.filter(event => !event.actions?.some(action => (
+    action.action === 'putCollection' || action.action === 'deleteCollection'
+  )))
   if (!events.length) {
     return
   }
