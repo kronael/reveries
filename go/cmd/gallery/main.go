@@ -63,6 +63,9 @@ type Gallery struct {
 	logger *log.Logger
 	auth   *server.Auth
 
+	sources    []server.DownloadableSource
+	debugToken string
+
 	queries *plugins.QueryExecutor
 	plugins *plugins.ExtensionRegistry
 
@@ -88,10 +91,18 @@ func loadGallery(configFile string) (*Gallery, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
-	return loadConfiguredGallery(absoluteConfig, config)
+	registry := plugins.NewExtensionRegistry(nil, nil, nil)
+	if _, err := loadConfiguredPluginServices(context.Background(), config, registry); err != nil {
+		return nil, err
+	}
+	return loadConfiguredGallery(absoluteConfig, config, registry)
 }
 
-func loadConfiguredGallery(absoluteConfig string, config *galleryConfig) (*Gallery, error) {
+func loadConfiguredGallery(
+	absoluteConfig string,
+	config *galleryConfig,
+	registry *plugins.ExtensionRegistry,
+) (*Gallery, error) {
 	configDir := filepath.Dir(absoluteConfig)
 
 	resolve := func(value string) string {
@@ -124,8 +135,27 @@ func loadConfiguredGallery(absoluteConfig string, config *galleryConfig) (*Galle
 	if _, err := os.Stat(filepath.Join(webappDir, "index.html")); err != nil {
 		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
 	}
+	indexFile, _, err := server.OpenRegularFileInRoot(webappDir, "index.html")
+	if err != nil {
+		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
+	}
+	if err := indexFile.Close(); err != nil {
+		return nil, fmt.Errorf("close webapp index in %s: %w", webappDir, err)
+	}
 
 	logger := log.New(os.Stdout, "[gallery] ", 0)
+	for _, plugin := range config.Plugins {
+		if plugin.File != "" {
+			return nil, fmt.Errorf(
+				"backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service",
+				plugin.File,
+			)
+		}
+	}
+	debugToken, err := remoteDebugToken(config.Server.RemoteConsoleToken)
+	if err != nil {
+		return nil, err
+	}
 	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
 	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{
@@ -143,6 +173,13 @@ func loadConfiguredGallery(absoluteConfig string, config *galleryConfig) (*Galle
 		prefixOrBase = config.Server.BasePath
 	}
 
+	downloadableSources := config.downloadableSources()
+	browserPlugins := []string{}
+	if config.Webapp != nil && config.Webapp.PluginManager != nil {
+		browserPlugins = append(
+			browserPlugins, config.Webapp.PluginManager.Plugins...,
+		)
+	}
 	gallery := &Gallery{
 		DatabaseFile: databaseFile,
 		EventsFile:   eventsFile,
@@ -151,14 +188,17 @@ func loadConfiguredGallery(absoluteConfig string, config *galleryConfig) (*Galle
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),
-		KeyFile:  resolve(config.Server.Key),
-		CertFile: resolve(config.Server.Cert),
-		config:   config,
-		logger:   logger,
-		auth:     auth,
-		queries:  queries,
+		KeyFile:    resolve(config.Server.Key),
+		CertFile:   resolve(config.Server.Cert),
+		config:     config,
+		logger:     logger,
+		auth:       auth,
+		queries:    queries,
+		sources:    downloadableSources,
+		plugins:    registry,
+		debugToken: debugToken,
 		webapp: server.StaticWebappState(
-			config.Webapp.object(), config.downloadableSources(),
+			config.Webapp.object(), downloadableSources, browserPlugins,
 		),
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
@@ -299,12 +339,14 @@ func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
 }
 
 func (gallery *Gallery) logStartup() {
-	for _, plugin := range gallery.config.Plugins {
-		if plugin.File != "" {
-			gallery.logf(
-				"plugin %s is a file plugin, which the Go server does not load",
-				plugin.File,
-			)
+	if gallery.debugToken != "" {
+		gallery.logf("remote debug token is: %s", gallery.debugToken)
+	}
+	if gallery.plugins != nil {
+		for _, status := range gallery.plugins.Catalog() {
+			if status.Error != "" {
+				gallery.logf("plugin service %s failed: %s", status.URL, status.Error)
+			}
 		}
 	}
 	importSources := gallery.config.Server.ImportSources
@@ -377,58 +419,119 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 }
 
 func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Request) {
-	name := strings.TrimPrefix(request.URL.Path, "/files/")
-	if name == "" {
+	name, found := strings.CutPrefix(request.URL.Path, "/files/")
+	if !found {
+		name, found = strings.CutPrefix(request.URL.Path, "/view/files/")
+	}
+	if !found || name == "" {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
 
-	root, err := filepath.Abs(gallery.StorageDir)
+	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
 	if err != nil {
-		writeError(writer, http.StatusInternalServerError, "Storage is not readable")
-		return
-	}
-	file := filepath.Join(root, filepath.FromSlash(name))
-	if file != root && !strings.HasPrefix(file, root+string(filepath.Separator)) {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
-	info, err := os.Stat(file)
-	if err != nil || info.IsDir() {
-		writeError(writer, http.StatusNotFound, "File not found")
-		return
-	}
-	server.ServeSourceFile(writer, request, file)
+	// Response completion makes a close error unactionable.
+	defer handle.Close() //nolint:errcheck
+	writer.Header().Set(
+		"Cache-Control", "public, max-age=172800, immutable",
+	)
+	server.ServeOpenFile(writer, request, handle, info)
 }
 
 func (gallery *Gallery) routes() http.Handler {
 	apiServerURL, apiServerTimeout := gallery.config.apiServer()
 	protected := http.NewServeMux()
-	protected.Handle("POST /text-embed", server.TextEmbedHandler(
+	protected.Handle("/text-embed", methods(server.TextEmbedHandler(
 		apiServerURL, apiServerTimeout, gallery.logf,
+	), http.MethodPost))
+	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/database.json", methods(
+		http.HandlerFunc(gallery.handleDatabase), http.MethodGet, http.MethodHead,
 	))
-	protected.HandleFunc("/api/database.json", gallery.handleDatabase)
-	protected.HandleFunc("GET /api/database/tree/{hash}", gallery.handleTree)
-	protected.HandleFunc("GET /api/events.json", gallery.handleEvents)
-	protected.HandleFunc("POST /api/events", gallery.handlePushEvent)
-	protected.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
-	protected.HandleFunc("GET /api/plugins.json", gallery.handlePlugins)
+	protected.Handle("/api/database/tree/{hash}", methods(
+		http.HandlerFunc(gallery.handleTree), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/events.json", methods(
+		http.HandlerFunc(gallery.handleEvents), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/events", methods(
+		http.HandlerFunc(gallery.handlePushEvent), http.MethodPost,
+	))
+	protected.Handle("/api/events/stream", methods(
+		http.HandlerFunc(gallery.handleEventStream), http.MethodGet,
+	))
+	protected.Handle("/api/sources", methods(
+		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/sources/", methods(
+		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/plugins.json", methods(
+		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
+	))
 	gallery.registerCollections(protected)
-	protected.HandleFunc("/files/", gallery.handleFiles)
-	protected.HandleFunc("/", gallery.handleWebapp)
+	if gallery.debugToken != "" {
+		protected.Handle("/api/debug/console", methods(
+			http.HandlerFunc(gallery.handleDebugConsole), http.MethodPost,
+		))
+	}
+	protected.Handle("/api", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/files", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/files/", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/view/files", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/view/files/", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/plugins", methods(
+		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/plugins/", methods(
+		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/", methods(
+		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
+	))
 
 	outer := http.NewServeMux()
-	outer.HandleFunc("/health", gallery.handleHealth)
-	outer.HandleFunc("/ready", gallery.handleReady)
-	outer.Handle("/", gallery.staticAssets(gallery.auth.Middleware(protected)))
-	return finalizeGalleryRoutes(gallery, outer)
+	outer.Handle("/health", methods(
+		http.HandlerFunc(gallery.handleHealth), http.MethodGet, http.MethodHead,
+	))
+	outer.Handle("/ready", methods(
+		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
+	))
+	application := gallery.staticAssets(gallery.auth.Middleware(protected))
+	outer.Handle("/", server.CORS(server.Compression(application)))
+	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
+	return rejectUnsafePath(mountPrefix(prefix, server.WithUser(outer)))
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodGet || request.Method == http.MethodHead {
-			if file := gallery.assetFile(request.URL.Path); file != "" {
-				http.ServeFile(writer, request, file)
+			if server.IsIndex(request.URL.Path) || reservedHTTPPath(request.URL.Path) {
+				next.ServeHTTP(writer, request)
+				return
+			}
+			handle, info, err := gallery.assetFile(request.URL.Path)
+			if err == nil {
+				// Response completion makes a close error unactionable.
+				defer handle.Close() //nolint:errcheck
+				writer.Header().Set("Cache-Control", "public, max-age=3600")
+				server.ServeOpenFile(writer, request, handle, info)
+				return
+			}
+			if filepath.Ext(request.URL.Path) != "" {
+				writeError(writer, http.StatusNotFound, "File not found")
 				return
 			}
 		}
@@ -436,27 +539,25 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 	})
 }
 
-func (gallery *Gallery) assetFile(requestPath string) string {
-	if server.IsIndex(requestPath) {
-		return ""
+func (gallery *Gallery) assetFile(requestPath string) (*os.File, os.FileInfo, error) {
+	if server.IsIndex(requestPath) || reservedHTTPPath(requestPath) {
+		return nil, nil, os.ErrNotExist
 	}
-	root, err := filepath.Abs(gallery.WebappDir)
-	if err != nil {
-		return ""
-	}
-	file := filepath.Join(root, filepath.FromSlash(requestPath))
-	if !strings.HasPrefix(file, root+string(filepath.Separator)) {
-		return ""
-	}
-	info, err := os.Stat(file)
-	if err != nil || info.IsDir() {
-		return ""
-	}
-	return file
+	return server.OpenRegularFileInRoot(
+		gallery.WebappDir, strings.TrimPrefix(requestPath, "/"),
+	)
 }
 
 func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
-	html, err := os.ReadFile(filepath.Join(gallery.WebappDir, "index.html"))
+	handle, _, err := server.OpenRegularFileInRoot(gallery.WebappDir, "index.html")
+	if err != nil {
+		writeError(writer, http.StatusNotFound,
+			"Failed to read index.html. Please see server logs for details")
+		return
+	}
+	// The read result owns the response; a close error cannot change it.
+	defer handle.Close() //nolint:errcheck
+	html, err := io.ReadAll(handle)
 	if err != nil {
 		writeError(writer, http.StatusNotFound,
 			"Failed to read index.html. Please see server logs for details")
@@ -504,7 +605,9 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		writer.Header().Set(header[0], header[1])
 	}
 	writer.WriteHeader(http.StatusOK)
-	_, _ = writer.Write([]byte(page))
+	if request.Method != http.MethodHead {
+		_, _ = writer.Write([]byte(page))
+	}
 }
 
 func (gallery *Gallery) logf(format string, args ...any) {

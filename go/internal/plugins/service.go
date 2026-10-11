@@ -52,6 +52,7 @@ type ServiceStatus struct {
 	Error        string             `json:"error,omitempty"`
 	Warning      string             `json:"warning,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities,omitempty"`
+	Requires     []string           `json:"requires,omitempty"`
 	Extensions   []ExtensionStatus  `json:"extensions,omitempty"`
 }
 
@@ -211,7 +212,8 @@ func statusForService(service *RemoteService) ServiceStatus {
 		Name: service.Descriptor.Name, Version: service.Descriptor.Version,
 		URL: service.URL, APIVersion: service.Descriptor.APIVersion,
 		Ready: service.Ready, Cached: service.Cached,
-		Error: errorText, Warning: warning,
+		Requires: append([]string{}, service.Descriptor.Requires...),
+		Error:    errorText, Warning: warning,
 		Capabilities: append([]RemoteCapability{}, service.Descriptor.Capabilities...),
 	}
 }

@@ -107,7 +107,8 @@ func TestTextEmbedIsAvailableOnlyThroughPost(t *testing.T) {
 	routes := newRoutes(t, apiServer(service.URL, "5"))
 
 	page := call{path: "/text-embed", peer: loopback}.serve(routes)
-	if page.Code != 200 || !strings.Contains(page.Body.String(), "__homeGallery") {
+	if page.Code != http.StatusMethodNotAllowed ||
+		!strings.Contains(page.Body.String(), `"code":405`) {
 		t.Errorf("GET answered %d %s", page.Code, page.Body)
 	}
 	if len(service.received()) != 0 {

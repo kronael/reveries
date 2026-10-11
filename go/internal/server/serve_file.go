@@ -1,30 +1,65 @@
 package server
 
 import (
+	"errors"
 	"net/http"
+	"os"
 	"strings"
 )
 
 // ServeSourceFile sends an original file, answering range requests.
-//
-// The standard library handler covers the range arithmetic, but two details of
-// its unsatisfiable response differ from the one the gallery sends: the body
-// carries an explanation the gallery leaves empty, and Accept-Ranges is
-// omitted. Both are corrected so the response matches byte for byte.
 func ServeSourceFile(writer http.ResponseWriter, request *http.Request, file string) {
-	// A malformed range header is ignored and the whole file is sent, where
-	// the standard library would answer that it cannot be satisfied.
+	handle, err := os.Open(file)
+	if err != nil {
+		WriteError(writer, http.StatusNotFound, "File not found")
+		return
+	}
+	// Response is already complete.
+	defer handle.Close() //nolint:errcheck
+	info, err := handle.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		WriteError(writer, http.StatusNotFound, "File not found")
+		return
+	}
+	ServeOpenFile(writer, request, handle, info)
+}
+
+// OpenRegularFileInRoot opens one regular file without permitting the path or
+func OpenRegularFileInRoot(root, name string) (*os.File, os.FileInfo, error) {
+	if name == "" {
+		return nil, nil, errors.New("empty file name")
+	}
+	handle, err := os.OpenInRoot(root, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	info, err := handle.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		closeErr := handle.Close()
+		if err == nil {
+			err = errors.New("not a regular file")
+		}
+		return nil, nil, errors.Join(err, closeErr)
+	}
+	return handle, info, nil
+}
+
+// ServeOpenFile sends an already opened file with range and HEAD support.
+func ServeOpenFile(
+	writer http.ResponseWriter,
+	request *http.Request,
+	handle *os.File,
+	info os.FileInfo,
+) {
 	if header := request.Header.Get("Range"); header != "" && !isByteRangeSpec(header) {
 		request = request.Clone(request.Context())
 		request.Header.Del("Range")
 	}
 
 	recorder := &rangeResponse{ResponseWriter: writer}
-	http.ServeFile(recorder, request, file)
+	http.ServeContent(recorder, request, info.Name(), info.ModTime(), handle)
 }
 
-// isByteRangeSpec reports whether a Range header is well formed. Only the
-// bytes unit is understood, and every listed range must name a position.
 func isByteRangeSpec(header string) bool {
 	const prefix = "bytes="
 	if !strings.HasPrefix(header, prefix) {
@@ -48,7 +83,6 @@ func isByteRangeSpec(header string) bool {
 	return true
 }
 
-// isDigits reports whether a range bound is empty or numeric.
 func isDigits(value string) bool {
 	for _, character := range value {
 		if character < '0' || character > '9' {
@@ -58,7 +92,6 @@ func isDigits(value string) bool {
 	return true
 }
 
-// rangeResponse rewrites the unsatisfiable range response.
 type rangeResponse struct {
 	http.ResponseWriter
 	suppressBody bool

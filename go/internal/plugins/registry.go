@@ -213,6 +213,7 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 		status := ServiceStatus{
 			Kind: "compiled", Name: context.Plugin.Name,
 			Version: context.Plugin.Version, Ready: true,
+			Requires: append([]string{}, context.Plugin.Requires...),
 		}
 		for _, entry := range registry.entries {
 			if entry.Plugin.Name != context.Plugin.Name {

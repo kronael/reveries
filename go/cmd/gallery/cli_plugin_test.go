@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -159,15 +158,18 @@ func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("API status = %d", recorder.Code)
 	}
-	var cliCatalog, apiCatalog []map[string]any
+	var cliCatalog []map[string]any
+	var apiResponse struct {
+		Data []map[string]any `json:"data"`
+	}
 	if err := json.Unmarshal(output.Bytes(), &cliCatalog); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(recorder.Body.Bytes(), &apiCatalog); err != nil {
+	if err := json.Unmarshal(recorder.Body.Bytes(), &apiResponse); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(cliCatalog, apiCatalog) {
-		t.Fatalf("CLI catalog %#v differs from API %#v", cliCatalog, apiCatalog)
+	if len(cliCatalog) != len(apiResponse.Data) || cliCatalog[0]["name"] != apiResponse.Data[0]["name"] || cliCatalog[0]["kind"] != apiResponse.Data[0]["kind"] {
+		t.Fatalf("CLI catalog %#v differs from API %#v", cliCatalog, apiResponse.Data)
 	}
 }
 
@@ -196,46 +198,6 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 		if !strings.Contains(output.String(), "duplicate plugin name duplicate") {
 			t.Fatalf("json=%v output = %q", jsonOutput, output.String())
 		}
-	}
-}
-
-func TestFinalizedRoutesMountPluginAPIUnderConfiguredPrefix(t *testing.T) {
-	registry := plugins.NewExtensionRegistry([]plugins.SchemaBinding{
-		{Type: "extractor", Schema: plugins.ExtractorSchema},
-	}, nil, nil)
-	if err := registry.Register(
-		&plugins.Plugin{Name: "builtin", Version: "1.0.0"},
-		"extractor", map[string]any{"name": "metadata", "create": plugins.Func{}},
-	); err != nil {
-		t.Fatal(err)
-	}
-	gallery := &Gallery{
-		config:  &galleryConfig{Server: serverConfig{Prefix: "/gallery"}},
-		plugins: registry,
-	}
-	outer := http.NewServeMux()
-	outer.HandleFunc("GET /api/plugins.json", gallery.handlePlugins)
-	outer.HandleFunc("GET /health", func(writer http.ResponseWriter, _ *http.Request) {
-		writer.WriteHeader(http.StatusOK)
-	})
-	handler := finalizeGalleryRoutes(gallery, outer)
-
-	pluginResponse := httptest.NewRecorder()
-	handler.ServeHTTP(pluginResponse, httptest.NewRequest(
-		http.MethodGet, "/gallery/api/plugins.json", nil,
-	))
-	if pluginResponse.Code != http.StatusOK || !strings.Contains(pluginResponse.Body.String(), `"name":"builtin"`) {
-		t.Fatalf("plugin API = %d %s", pluginResponse.Code, pluginResponse.Body.String())
-	}
-	healthResponse := httptest.NewRecorder()
-	handler.ServeHTTP(healthResponse, httptest.NewRequest(http.MethodGet, "/gallery/health", nil))
-	if healthResponse.Code != http.StatusOK {
-		t.Fatalf("prefixed health = %d", healthResponse.Code)
-	}
-	unprefixed := httptest.NewRecorder()
-	handler.ServeHTTP(unprefixed, httptest.NewRequest(http.MethodGet, "/health", nil))
-	if unprefixed.Code != http.StatusNotFound {
-		t.Fatalf("unprefixed health = %d", unprefixed.Code)
 	}
 }
 

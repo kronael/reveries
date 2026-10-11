@@ -11,10 +11,11 @@ const defaultWebappTitle = "Home Gallery"
 // StaticWebappState is the state every index page shares: the configured
 // webapp section with title, disabled, pluginManager and sources set. A key
 // the section already holds keeps its position, and the others follow in that
-// order. The Go server loads no browser plugins, so the plugin list is empty.
+// order. The configured browser plugin URLs keep their order.
 func StaticWebappState(
 	webapp *common.JSObject,
 	sources []DownloadableSource,
+	plugins []string,
 ) *common.JSObject {
 	if webapp == nil {
 		webapp = &common.JSObject{}
@@ -39,7 +40,7 @@ func StaticWebappState(
 	state := withProperty(webapp, "title", title)
 	state = withProperty(state, "disabled", disabled)
 	state = withProperty(state, "pluginManager", &common.JSObject{
-		Properties: []common.Property{{Name: "plugins", Value: []any{}}},
+		Properties: []common.Property{{Name: "plugins", Value: plugins}},
 	})
 	return withProperty(state, "sources", listed)
 }

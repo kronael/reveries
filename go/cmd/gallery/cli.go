@@ -89,7 +89,7 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		build:      currentBuildMetadata(),
 		plugins:    plugins.NewExtensionRegistry(nil, nil, nil),
 		serve: func(launch serverLaunch) error {
-			gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config)
+			gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config, launch.Plugins)
 			if err != nil {
 				return err
 			}
@@ -100,7 +100,6 @@ func defaultCLIRuntime() (cliRuntime, error) {
 			if closer != nil {
 				defer closer.Close()
 			}
-			gallery.plugins = launch.Plugins
 			return serve(gallery)
 		},
 	}, nil

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -316,6 +317,10 @@ func decodeStrict(data []byte, target any) error {
 }
 
 func (config *galleryConfig) validate() error {
+	prefix := server.RouterPrefix(config.Server.Prefix)
+	if prefix != "/" && (!strings.HasPrefix(prefix, "/") || path.Clean(prefix) != prefix) {
+		return fmt.Errorf("server.prefix %q is not a clean URL path", config.Server.Prefix)
+	}
 	port := config.Server.Port
 	if port == nil {
 		return errors.New("server.port: must be a number")

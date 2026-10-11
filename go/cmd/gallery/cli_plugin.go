@@ -4,13 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	galleryserver "github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
@@ -59,9 +56,13 @@ func loadConfiguredPluginServices(
 			urls = append(urls, entry.URL)
 		}
 	}
+	cacheFile := ""
+	if len(urls) > 0 {
+		cacheFile = filepath.Join(config.Storage.Dir, "plugin-services.json")
+	}
 	return plugins.LoadServicesInto(ctx, registry, urls, plugins.ServiceOptions{
 		Timeout:   30 * time.Second,
-		CacheFile: filepath.Join(config.Storage.Dir, "plugin-services.json"),
+		CacheFile: cacheFile,
 	})
 }
 
@@ -130,27 +131,4 @@ func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long
 		}
 	}
 	return nil
-}
-
-func (gallery *Gallery) handlePlugins(writer http.ResponseWriter, _ *http.Request) {
-	if gallery.plugins == nil {
-		writeJSON(writer, http.StatusOK, []plugins.ServiceStatus{})
-		return
-	}
-	writeJSON(writer, http.StatusOK, gallery.plugins.Catalog())
-}
-
-func finalizeGalleryRoutes(gallery *Gallery, outer *http.ServeMux) http.Handler {
-	handler := galleryserver.WithUser(outer)
-	prefix := galleryserver.RouterPrefix(gallery.config.Server.Prefix)
-	if prefix == "/" {
-		return handler
-	}
-	mount := strings.TrimSuffix(prefix, "/")
-	prefixed := http.NewServeMux()
-	prefixed.Handle(mount+"/", http.StripPrefix(mount, handler))
-	prefixed.HandleFunc("GET "+mount, func(writer http.ResponseWriter, request *http.Request) {
-		http.Redirect(writer, request, mount+"/", http.StatusPermanentRedirect)
-	})
-	return prefixed
 }
