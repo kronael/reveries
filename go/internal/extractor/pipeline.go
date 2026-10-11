@@ -80,6 +80,7 @@ type PipelineOptions struct {
 	ExifTool             string
 	FFProbe              string
 	FFmpeg               string
+	UseNative            []string
 	ToolTimeout          time.Duration
 	Runner               CommandRunner
 	Services             *plugins.Services
@@ -540,12 +541,12 @@ func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, me
 					return err
 				}
 			}
-			var err error
-			previewSizes, err = boundedPreviewSizes(entry, previewSizes)
-			if err != nil {
-				return err
-			}
 		}
+	}
+	var err error
+	previewSizes, err = boundedPreviewSizes(entry, previewSizes, mediaType)
+	if err != nil {
+		return err
 	}
 	for _, size := range previewSizes {
 		suffix := fmt.Sprintf("image-preview-%d.jpg", size)
@@ -592,7 +593,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 		}
 	}
 	if !hasSuffix(entry.Files, entry.SHA1Sum, VideoPosterSuffix) {
-		data, err := renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+		data, err := renderFFmpegJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
 		if err != nil {
 			return err
 		}
@@ -601,7 +602,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 		}
 	}
 	poster := storage.EntryFilename(options.StorageDir, entry.SHA1Sum, VideoPosterSuffix)
-	if err := extractImage(ctx, options, poster, "", "image", entry); err != nil {
+	if err := extractImage(ctx, options, poster, "", "video", entry); err != nil {
 		return err
 	}
 	duration := videoDuration(entry)
@@ -779,9 +780,38 @@ func videoDuration(entry *storage.Entry) float64 {
 }
 
 func renderJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	if UsesNativeCommand(options.UseNative, "vipsthumbnail") {
+		return renderVipsJPEG(ctx, options, source, size)
+	}
+	if UsesNativeCommand(options.UseNative, "convert") {
+		return renderConvertJPEG(ctx, options, source, size)
+	}
+	return renderFFmpegJPEG(ctx, options, source, size)
+}
+
+func renderFFmpegJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
 	quality := max(2, 31-options.PreviewQuality*29/100)
 	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
 	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
+}
+
+func renderConvertJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	geometry := fmt.Sprintf("%dx%d", size, size)
+	return renderFile(
+		ctx, options, ".jpg", "convert", source, "-auto-orient", "-resize", geometry,
+		"-strip", "-quality", strconv.Itoa(options.PreviewQuality),
+	)
+}
+
+func renderVipsJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	geometry := fmt.Sprintf("%dx%d", size, size)
+	jpegOptions := fmt.Sprintf(
+		"Q=%d,interlace,optimize-coding,trellis-quant,overshoot-deringing,optimize-scans,quant-table=3,strip",
+		options.PreviewQuality,
+	)
+	return renderOutputFile(ctx, options, ".jpg", "vipsthumbnail", func(filename string) []string {
+		return []string{"-s", geometry, "-o", filename + "[" + jpegOptions + "]", source}
+	})
 }
 
 func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
@@ -792,19 +822,42 @@ func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string,
 	)
 }
 
-func boundedPreviewSizes(entry *storage.Entry, sizes []int) ([]int, error) {
-	raw, ok := entry.Meta.Get("rawPreviewExif")
-	if !ok {
-		return sizes, nil
+func boundedPreviewSizes(entry *storage.Entry, sizes []int, mediaType string) ([]int, error) {
+	maximum := 0
+	if mediaType == "video" {
+		raw, ok := entry.Meta.Get("ffprobe")
+		if !ok {
+			return sizes, nil
+		}
+		var metadata struct {
+			Streams []any `json:"streams"`
+		}
+		if err := json.Unmarshal(raw, &metadata); err != nil {
+			return nil, fmt.Errorf("decode ffprobe for %s: %w", entry.Filename, err)
+		}
+		maximum = int(MaxVideoSize(metadata.Streams, float64(maxPreviewSize(sizes))))
+	} else {
+		for _, name := range []string{"rawPreviewExif", "exif"} {
+			raw, ok := entry.Meta.Get(name)
+			if !ok {
+				continue
+			}
+			var metadata struct {
+				Width  float64 `json:"ImageWidth"`
+				Height float64 `json:"ImageHeight"`
+			}
+			if err := json.Unmarshal(raw, &metadata); err != nil {
+				if name == "rawPreviewExif" {
+					return nil, fmt.Errorf("decode raw preview exif for %s: %w", entry.Filename, err)
+				}
+				return nil, fmt.Errorf("decode exif for %s: %w", entry.Filename, err)
+			}
+			maximum = int(MaxImageSizeBy(metadata.Width, metadata.Height))
+			if maximum > 0 {
+				break
+			}
+		}
 	}
-	var metadata struct {
-		Width  float64 `json:"ImageWidth"`
-		Height float64 `json:"ImageHeight"`
-	}
-	if err := json.Unmarshal(raw, &metadata); err != nil {
-		return nil, fmt.Errorf("decode raw preview exif for %s: %w", entry.Filename, err)
-	}
-	maximum := int(max(metadata.Width, metadata.Height))
 	if maximum <= 0 {
 		return sizes, nil
 	}
@@ -818,6 +871,18 @@ func boundedPreviewSizes(entry *storage.Entry, sizes []int) ([]int, error) {
 }
 
 func renderFile(ctx context.Context, options PipelineOptions, extension, command string, arguments ...string) ([]byte, error) {
+	return renderOutputFile(ctx, options, extension, command, func(filename string) []string {
+		return append(arguments, filename)
+	})
+}
+
+func renderOutputFile(
+	ctx context.Context,
+	options PipelineOptions,
+	extension string,
+	command string,
+	arguments func(string) []string,
+) ([]byte, error) {
 	temporary, err := os.CreateTemp("", ".gallery-media-*"+extension)
 	if err != nil {
 		return nil, err
@@ -827,8 +892,7 @@ func renderFile(ctx context.Context, options PipelineOptions, extension, command
 		return nil, err
 	}
 	defer os.Remove(filename)
-	arguments = append(arguments, filename)
-	if _, err := runTool(ctx, options, command, arguments...); err != nil {
+	if _, err := runTool(ctx, options, command, arguments(filename)...); err != nil {
 		return nil, err
 	}
 	data, err := os.ReadFile(filename)

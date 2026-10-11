@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -35,6 +36,11 @@ type nativeConcurrencyRunner struct {
 	mutex   sync.Mutex
 	active  int
 	maximum int
+}
+
+type nativeRecordingRunner struct {
+	mutex    sync.Mutex
+	commands []string
 }
 
 func (runner *nativeConcurrencyRunner) Run(
@@ -59,6 +65,23 @@ func (runner *nativeConcurrencyRunner) Maximum() int {
 	runner.mutex.Lock()
 	defer runner.mutex.Unlock()
 	return runner.maximum
+}
+
+func (runner *nativeRecordingRunner) Run(
+	ctx context.Context,
+	name string,
+	arguments ...string,
+) ([]byte, error) {
+	runner.mutex.Lock()
+	runner.commands = append(runner.commands, name)
+	runner.mutex.Unlock()
+	return (OSCommandRunner{}).Run(ctx, name, arguments...)
+}
+
+func (runner *nativeRecordingRunner) Used(name string) bool {
+	runner.mutex.Lock()
+	defer runner.mutex.Unlock()
+	return slices.Contains(runner.commands, name)
 }
 
 func TestNativeCodecFixturesHaveExactFormatsAndDimensions(t *testing.T) {
@@ -327,6 +350,65 @@ func TestPipelineHonorsConfiguredImagePreviewSizes(t *testing.T) {
 	)
 }
 
+func TestPipelineSmallImageDoesNotUpscale(t *testing.T) {
+	requireNativeTools(t, "exiftool", "ffmpeg")
+	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
+	writeNativeJPEG(t, filepath.Join(sourceDir, "photo.jpg"), image.Rect(0, 0, 640, 480))
+	entries := updateNativeIndex(t, sourceDir, indexFile)
+	result, err := RunPipeline(context.Background(), PipelineOptions{
+		IndexFiles: []string{indexFile}, StorageDir: storageDir,
+	})
+	if err != nil {
+		t.Fatalf("result = %+v, error = %v", result, err)
+	}
+	entry := entries["photo.jpg"]
+	assertNativeArtifacts(
+		t, storageDir, entry, ExifSuffix, "image-preview-320.jpg",
+		"image-preview-128.jpg", "vibrant.json",
+	)
+	assertNativeArtifactAbsent(t, storageDir, entry, "image-preview-800.jpg")
+	assertNativeJPEGFile(
+		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-320.jpg"),
+		image.Pt(320, 240),
+	)
+}
+
+func TestPipelineUsesConfiguredNativeImageResizer(t *testing.T) {
+	requireNativeTools(t, "exiftool", "ffmpeg")
+	for _, backend := range []string{"convert", "vipsthumbnail"} {
+		t.Run(backend, func(t *testing.T) {
+			if _, err := exec.LookPath(backend); err != nil {
+				t.Skipf("required native tool %s: %v", backend, err)
+			}
+			sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
+			writeNativeJPEG(
+				t, filepath.Join(sourceDir, "photo.jpg"), image.Rect(0, 0, 1200, 600),
+			)
+			entries := updateNativeIndex(t, sourceDir, indexFile)
+			runner := &nativeRecordingRunner{}
+			result, err := RunPipeline(context.Background(), PipelineOptions{
+				IndexFiles: []string{indexFile}, StorageDir: storageDir,
+				PreviewSizes: []int{640, 256}, UseNative: []string{backend}, Runner: runner,
+			})
+			if err != nil {
+				t.Fatalf("result = %+v, error = %v", result, err)
+			}
+			if !runner.Used(backend) {
+				t.Fatalf("native commands = %v, want %s", runner.commands, backend)
+			}
+			entry := entries["photo.jpg"]
+			assertNativeArtifacts(
+				t, storageDir, entry, ExifSuffix, "image-preview-640.jpg",
+				"image-preview-256.jpg", "vibrant.json",
+			)
+			assertNativeJPEGFile(
+				t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-640.jpg"),
+				image.Pt(640, 320),
+			)
+		})
+	}
+}
+
 func TestPipelineConcurrentOneBoundsNativeCommands(t *testing.T) {
 	requireNativeTools(t, "exiftool", "ffmpeg")
 	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
@@ -395,6 +477,31 @@ func TestPipelineHonorsConfiguredVideoDimensionsAndFrameRate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPipelineSmallVideoPosterDoesNotUpscale(t *testing.T) {
+	requireNativeTools(t, "exiftool", "ffmpeg", "ffprobe")
+	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
+	createNativeVideo(t, filepath.Join(sourceDir, "video.mp4"), "640x360")
+	entries := updateNativeIndex(t, sourceDir, indexFile)
+	result, err := RunPipeline(context.Background(), PipelineOptions{
+		IndexFiles: []string{indexFile}, StorageDir: storageDir,
+		VideoPreviewSize: 320, VideoFrameCount: 1,
+	})
+	if err != nil {
+		t.Fatalf("result = %+v, error = %v", result, err)
+	}
+	entry := entries["video.mp4"]
+	assertNativeArtifacts(
+		t, storageDir, entry, ExifSuffix, FFProbeSuffix, "video-preview-320.mp4",
+		VideoPosterSuffix, "image-preview-320.jpg", "image-preview-128.jpg",
+		"video-frame-001.jpg", "vibrant.json",
+	)
+	assertNativeArtifactAbsent(t, storageDir, entry, "image-preview-800.jpg")
+	assertNativeJPEGFile(
+		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-320.jpg"),
+		image.Pt(320, 180),
+	)
 }
 
 func nativeFixture(name string) string {
