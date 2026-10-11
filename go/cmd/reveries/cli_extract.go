@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"time"
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/extractor"
@@ -13,50 +12,69 @@ import (
 )
 
 func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	indices := stringValues(invocation.values["index"])
-	storageDir := stringValue(invocation.values["storage"], "")
+	prepared, err := commandConfig(invocation, runtime, false)
+	if err != nil {
+		return err
+	}
+	if prepared.ConfigFile != "" {
+		if _, err := decodeGalleryConfig(prepared.Config); err != nil {
+			return err
+		}
+	}
+	if err := gallerycli.ValidateConfig(
+		prepared.Config, gallerycli.OSPaths(), nil,
+	); err != nil {
+		return err
+	}
+	if err := gallerycli.PrepareCommand(
+		"extractor", prepared, invocation.values,
+		gallerycli.CommandPreparation{},
+	); err != nil {
+		return err
+	}
+	config := &galleryConfig{}
+	sections := []struct {
+		path   string
+		target any
+	}{
+		{"storage", &config.Storage},
+		{"extractor.apiServer", &config.APIServer},
+		{"pluginManager.plugins", &config.Plugins},
+	}
+	for _, section := range sections {
+		if err := decodeSection(
+			prepared.Config, section.path, section.target,
+		); err != nil {
+			return err
+		}
+	}
+	if timeout := config.APIServer.Timeout; timeout != nil && *timeout < 0 {
+		return fmt.Errorf("extractor.apiServer.timeout: %v is negative", *timeout)
+	}
+	fileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
+	extractorOptions, err := extractorOptionsFromConfig(prepared.Config)
+	if err != nil {
+		return err
+	}
+	extractorOptions.IndexFiles = stringValues(fileIndex["files"])
+	extractorOptions.Journal = stringValue(fileIndex["journal"], "")
+	extractorOptions.StorageDir = config.Storage.Dir
+
 	serviceURLs := []string{}
-	extractorOptions := extractor.PipelineOptions{}
-	if address := stringValue(invocation.values["apiServer"], ""); address != "" {
+	address, timeout := config.apiServer()
+	if address != "" {
 		serviceURLs = append(serviceURLs, address)
 	}
-	if len(indices) == 0 || storageDir == "" {
-		configFile, err := commandConfigFile(invocation, runtime, true)
-		if err != nil {
-			return err
+	for _, plugin := range config.Plugins {
+		if plugin.File != "" {
+			return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
 		}
-		config, err := readGalleryConfig(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		storageDir = firstNonempty(storageDir, config.Storage.Dir)
-		extractorOptions, err = readExtractorOptions(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		if len(serviceURLs) == 0 && config.APIServer.URL != nil && *config.APIServer.URL != "" {
-			serviceURLs = append(serviceURLs, *config.APIServer.URL)
-		}
-		for _, source := range config.Sources {
-			if !source.Offline && source.Index != "" {
-				indices = append(indices, source.Index)
-			}
-		}
-		for _, plugin := range config.Plugins {
-			if plugin.File != "" {
-				return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
-			}
-			if plugin.URL != "" {
-				serviceURLs = append(serviceURLs, plugin.URL)
-			}
+		if plugin.URL != "" {
+			serviceURLs = append(serviceURLs, plugin.URL)
 		}
 	}
-	if len(indices) == 0 || storageDir == "" {
-		return fmt.Errorf("extract requires at least one --index and --storage")
-	}
-	timeout := time.Duration(numberValue(invocation.values["apiServerTimeout"], 30)) * time.Second
 	services, err := plugins.LoadServices(ctx, uniqueStrings(serviceURLs), plugins.ServiceOptions{
-		Timeout: timeout, CacheFile: filepath.Join(storageDir, "plugin-services.json"),
+		Timeout: timeout, CacheFile: filepath.Join(config.Storage.Dir, "plugin-services.json"),
 	})
 	if err != nil {
 		return err
@@ -66,25 +84,8 @@ func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRun
 			return fmt.Errorf("plugin service %s is unavailable: %s", firstNonempty(status.Name, status.URL), status.Error)
 		}
 	}
-	result, err := extractor.RunPipeline(ctx, extractor.PipelineOptions{
-		IndexFiles: indices, Journal: stringValue(invocation.values["journal"], ""),
-		StorageDir: storageDir, Skip: int(numberValue(invocation.values["skip"], float64(extractorOptions.Skip))),
-		Limit: int(numberValue(invocation.values["limit"], float64(extractorOptions.Limit))), Services: services,
-		ChecksumFrom:    firstNonempty(stringValue(invocation.values["checksumFrom"], ""), extractorOptions.ChecksumFrom),
-		Excludes:        append(extractorOptions.Excludes, stringValues(invocation.values["exclude"])...),
-		ExcludeFromFile: firstNonempty(stringValue(invocation.values["excludeFromFile"], ""), extractorOptions.ExcludeFromFile),
-		Concurrent:      int(numberValue(invocation.values["concurrent"], float64(extractorOptions.Concurrent))),
-		PreviewSizes:    extractorOptions.PreviewSizes, PreviewQuality: extractorOptions.PreviewQuality,
-		VideoPreviewSize: extractorOptions.VideoPreviewSize, VideoExtension: extractorOptions.VideoExtension,
-		VideoFrameCount: extractorOptions.VideoFrameCount, GeoURL: extractorOptions.GeoURL,
-		VideoScale: extractorOptions.VideoScale, VideoFrameRate: extractorOptions.VideoFrameRate,
-		MaxVideoBitRate: extractorOptions.MaxVideoBitRate, VideoEncoder: extractorOptions.VideoEncoder,
-		VideoPreset: extractorOptions.VideoPreset, VideoProfile: extractorOptions.VideoProfile,
-		VideoLevel: extractorOptions.VideoLevel, AddFFmpegArgs: extractorOptions.AddFFmpegArgs,
-		CustomFFmpegArgs: extractorOptions.CustomFFmpegArgs, GeoLanguages: extractorOptions.GeoLanguages,
-		RemoteConcurrent:     int(numberValue(invocation.values["apiServerConcurrent"], float64(extractorOptions.RemoteConcurrent))),
-		DisabledCapabilities: extractorOptions.DisabledCapabilities,
-	})
+	extractorOptions.Services = services
+	result, err := extractor.RunPipeline(ctx, extractorOptions)
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}
 	}
@@ -184,6 +185,7 @@ func extractorOptionsFromConfig(
 	return extractor.PipelineOptions{
 		ChecksumFrom: minimumChecksumDate,
 		Excludes:     configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
+		UseNative:  configured.UseNative,
 		Concurrent: int(configured.Stream.Concurrent), Skip: int(configured.Stream.Skip), Limit: int(configured.Stream.Limit), PreviewSizes: sizes,
 		PreviewQuality: int(configured.Image.PreviewQuality), VideoPreviewSize: int(configured.Video.PreviewSize),
 		VideoExtension: configured.Video.Extension, VideoScale: configured.Video.Scale,
