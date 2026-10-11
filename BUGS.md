@@ -1464,3 +1464,28 @@ it is.
 - **Status:** open
 - **Fix:** install with the pinned pnpm and `--frozen-lockfile` in the builder
   stage, as `make prepare` does. No test — ops.
+
+## Runtime contracts
+
+- **GO-SSE-EVENT-CONTRACT** (MED, design) — Go emits named `hello` and `event`
+  messages at `go/cmd/gallery/events.go:134` and `:148`. The browser subscribes
+  only to unnamed `message` events at `packages/webapp/src/api/api.ts:94`.
+  A connected stream does not deliver accepted tag edits to another open browser.
+  **Fix:** use the TypeScript SSE contract and verify event delivery through the
+  browser client. Open, record only; no test — design.
+
+- **SIGLIP-REVISION-WIRE-IDENTITY** (MED, traceability) —
+  `inference-api/siglip.py:57` derives `version` from the model name and omits
+  the configured checkpoint revision from `inference-api/config.py:27`.
+  Equal model, version, and dimensions cannot establish matching image/text
+  checkpoints. **Fix:** define a compatible revision identity and preserve
+  explicit deployment records until that identity reaches artifacts and queries.
+  Open, record only; no test — traceability.
+
+- **WEBAPP-TAG-SAVE-ACKNOWLEDGEMENT** (MED, design) — the save flow projects an
+  edit before posting at `packages/webapp/src/api/ApiService.ts:32`.
+  `packages/webapp/src/api/api.ts:125` resolves response text without an HTTP
+  status check. The dialog can close after a rejected write and provides no
+  durable-save confirmation. **Fix:** define accepted, pending, and failed save
+  states with visible error feedback and reconciliation of optimistic edits.
+  Open, record only; no test — design.
