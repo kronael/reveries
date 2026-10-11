@@ -1,0 +1,123 @@
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/query"
+)
+
+// ProjectEvents returns an immutable entry generation with all events applied.
+func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entry, error) {
+	if len(source) == 0 {
+		return append([]*query.Entry(nil), entries...), nil
+	}
+	taggables := make([]*events.Taggable, len(entries))
+	before := make([][]byte, len(entries))
+	for index, entry := range entries {
+		var taggable events.Taggable
+		if err := json.Unmarshal(entry.Raw, &taggable); err != nil {
+			return nil, fmt.Errorf("decode event fields for entry %d: %w", index, err)
+		}
+		data, err := json.Marshal(taggable)
+		if err != nil {
+			return nil, fmt.Errorf("encode event fields for entry %d: %w", index, err)
+		}
+		taggables[index] = &taggable
+		before[index] = data
+	}
+
+	events.Apply(taggables, source)
+	projected := append([]*query.Entry(nil), entries...)
+	for index, taggable := range taggables {
+		data, err := json.Marshal(taggable)
+		if err != nil {
+			return nil, fmt.Errorf("encode projected entry %d: %w", index, err)
+		}
+		if bytes.Equal(data, before[index]) {
+			continue
+		}
+		raw, err := mergeEventFields(entries[index].Raw, data)
+		if err != nil {
+			return nil, fmt.Errorf("project entry %d: %w", index, err)
+		}
+		projected[index], err = query.DecodeEntry(raw)
+		if err != nil {
+			return nil, fmt.Errorf("decode projected entry %d: %w", index, err)
+		}
+	}
+	return projected, nil
+}
+
+func mergeEventFields(raw json.RawMessage, projected []byte) (json.RawMessage, error) {
+	object, err := decodeOrderedObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	fields, err := decodeOrderedObject(projected)
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[string]any, len(fields.Properties))
+	for _, property := range fields.Properties {
+		values[property.Name] = property.Value
+	}
+	seen := make(map[string]bool, len(values))
+	for index, property := range object.Properties {
+		value, found := values[property.Name]
+		if !found {
+			continue
+		}
+		object.Properties[index].Value = value
+		seen[property.Name] = true
+	}
+	for _, property := range fields.Properties {
+		if seen[property.Name] {
+			continue
+		}
+		object.Properties = append(object.Properties, property)
+	}
+	data, err := json.Marshal(object)
+	return json.RawMessage(data), err
+}
+
+func decodeOrderedObject(raw []byte) (*common.JSObject, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	token, err := decoder.Token()
+	if err != nil || token != json.Delim('{') {
+		return nil, errors.New("entry is not an object")
+	}
+	object := &common.JSObject{}
+	for decoder.More() {
+		nameToken, err := decoder.Token()
+		if err != nil {
+			return nil, err
+		}
+		name, ok := nameToken.(string)
+		if !ok {
+			return nil, errors.New("entry property name is not a string")
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, err
+		}
+		object.Properties = append(object.Properties, common.Property{
+			Name: name, Value: value,
+		})
+	}
+	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
+		return nil, errors.New("entry object is not complete")
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return nil, errors.New("entry has trailing JSON")
+		}
+		return nil, err
+	}
+	return object, nil
+}

@@ -2,14 +2,20 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 
+	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
@@ -35,7 +41,7 @@ func TestPushEventRejectsBadRequestsBeforePersistence(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			filename := filepath.Join(t.TempDir(), "events.ndjson")
-			gallery := &Gallery{EventsFile: filename, streams: newEventStreams()}
+			gallery := newEventTestGallery(filename)
 			response := pushEvent(gallery, test.body)
 			if response.Code != test.status {
 				t.Fatalf("status = %d, want %d: %s", response.Code, test.status, response.Body)
@@ -49,7 +55,7 @@ func TestPushEventRejectsBadRequestsBeforePersistence(t *testing.T) {
 
 func TestPushEventPublishesOnlyTheFirstDurableAcceptance(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "events.ndjson")
-	gallery := &Gallery{EventsFile: filename, streams: newEventStreams()}
+	gallery := newEventTestGallery(filename)
 	listener := make(chan []byte, 8)
 	remove := gallery.streams.add(listener)
 	defer remove()
@@ -97,7 +103,7 @@ func TestPushEventDoesNotPublishAFailedWrite(t *testing.T) {
 	if err := os.Mkdir(filename, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	gallery := &Gallery{EventsFile: filename, streams: newEventStreams()}
+	gallery := newEventTestGallery(filename)
 	listener := make(chan []byte, 8)
 	remove := gallery.streams.add(listener)
 	defer remove()
@@ -111,11 +117,138 @@ func TestPushEventDoesNotPublishAFailedWrite(t *testing.T) {
 	assertNoPublishedEvent(t, listener)
 }
 
+func TestEventStreamUsesDefaultMessagesAndReconnectsToDurableState(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery := stateTestGallery(t, []json.RawMessage{
+			json.RawMessage(`{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"image","files":[]}`),
+		})
+		event := events.Event{
+			Type: "userAction", ID: "event-1", TargetIDs: []string{stateEntryID},
+			Actions: []events.Action{{Action: "addTag", Value: "red"}},
+		}
+		if _, err := gallery.acceptEvent(event); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		request := httptest.NewRequest(http.MethodGet, "/api/events/stream", nil)
+		request = request.WithContext(ctx)
+		response := newStreamResponse()
+		done := make(chan struct{})
+		go func() {
+			gallery.handleEventStream(response, request)
+			close(done)
+		}()
+		synctest.Wait()
+
+		want := "event: hello\ndata: {}\n\n" +
+			"data: {\"type\":\"pong\"}\n\n" +
+			"data: {\"type\":\"server\",\"action\":\"databaseReloaded\"}\n\n"
+		if body := response.body(); body != want || strings.Contains(body, "event: event") {
+			t.Fatalf("initial SSE wire = %q", body)
+		}
+		if response.Header().Get("X-Accel-Buffering") != "no" {
+			t.Fatalf("X-Accel-Buffering = %q", response.Header().Get("X-Accel-Buffering"))
+		}
+		message := []byte(`{"type":"userAction","id":"event-2"}`)
+		gallery.streams.publish(message)
+		synctest.Wait()
+		want += "data: {\"type\":\"userAction\",\"id\":\"event-2\"}\n\n"
+		if body := response.body(); body != want || strings.Contains(body, "event: event") {
+			t.Fatalf("event SSE wire = %q", body)
+		}
+		assertEntryTags(
+			t, databaseResponse(t, gallery, ""), stateEntryID,
+			[]string{"red"}, []string{"event-1"},
+		)
+
+		cancel()
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Fatal("event stream did not stop")
+		}
+	})
+}
+
+func TestEventStreamOverflowDisconnectsTheListener(t *testing.T) {
+	streams := newEventStreams()
+	listener := make(chan []byte, 8)
+	remove := streams.add(listener)
+	defer remove()
+	for index := range 9 {
+		streams.publish(fmt.Appendf(nil, "event-%d", index))
+	}
+	streams.mutex.Lock()
+	listeners := len(streams.listeners)
+	streams.mutex.Unlock()
+	if listeners != 0 {
+		t.Fatalf("listeners after overflow = %d", listeners)
+	}
+	for range 8 {
+		if _, open := <-listener; !open {
+			t.Fatal("listener closed before queued events drained")
+		}
+	}
+	if _, open := <-listener; open {
+		t.Fatal("overflowed listener remained open")
+	}
+}
+
+func TestConcurrentPushPublishesInDurableOrder(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","files":[]}`),
+	})
+	const count = 64
+	listener := make(chan []byte, count)
+	remove := gallery.streams.add(listener)
+	defer remove()
+	var group sync.WaitGroup
+	for index := range count {
+		group.Go(func() {
+			body := fmt.Sprintf(
+				`{"type":"userAction","id":"event-%d","targetIds":["%s"],`+
+					`"actions":[{"action":"addTag","value":"tag-%d"}]}`,
+				index, stateEntryID, index,
+			)
+			response := pushEvent(gallery, body)
+			if response.Code != http.StatusCreated {
+				t.Errorf("push %d = %d %s", index, response.Code, response.Body)
+			}
+		})
+	}
+	group.Wait()
+	database, err := events.Read(gallery.EventsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(database.Data) != count || len(listener) != count {
+		t.Fatalf("stored = %d, published = %d", len(database.Data), len(listener))
+	}
+	for index, stored := range database.Data {
+		var published events.Event
+		if err := json.Unmarshal(<-listener, &published); err != nil {
+			t.Fatal(err)
+		}
+		if published.ID != stored.ID {
+			t.Fatalf("event %d: published %s, stored %s", index, published.ID, stored.ID)
+		}
+	}
+}
+
 func pushEvent(gallery *Gallery, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, "/api/events", bytes.NewBufferString(body))
 	response := httptest.NewRecorder()
 	gallery.handlePushEvent(response, request)
 	return response
+}
+
+func newEventTestGallery(filename string) *Gallery {
+	return &Gallery{
+		EventsFile: filename,
+		streams:    newEventStreams(),
+		generation: &galleryGeneration{header: &common.JSObject{}},
+	}
 }
 
 func assertNoPublishedEvent(t *testing.T, listener <-chan []byte) {
@@ -125,4 +258,39 @@ func assertNoPublishedEvent(t *testing.T, listener <-chan []byte) {
 		t.Fatalf("unexpected published event: %s", message)
 	default:
 	}
+}
+
+type streamResponse struct {
+	mutex  sync.Mutex
+	header http.Header
+	status int
+	data   bytes.Buffer
+}
+
+func newStreamResponse() *streamResponse {
+	return &streamResponse{header: make(http.Header)}
+}
+
+func (response *streamResponse) Header() http.Header {
+	return response.header
+}
+
+func (response *streamResponse) WriteHeader(status int) {
+	response.mutex.Lock()
+	response.status = status
+	response.mutex.Unlock()
+}
+
+func (response *streamResponse) Write(data []byte) (int, error) {
+	response.mutex.Lock()
+	defer response.mutex.Unlock()
+	return response.data.Write(data)
+}
+
+func (response *streamResponse) Flush() {}
+
+func (response *streamResponse) body() string {
+	response.mutex.Lock()
+	defer response.mutex.Unlock()
+	return response.data.String()
 }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -80,11 +81,11 @@ type Gallery struct {
 	// streams are the browsers watching for events.
 	streams *eventStreams
 
-	// mutex guards the loaded database, which a reload replaces.
-	mutex    sync.RWMutex
-	header   *common.JSObject
-	entries  []*query.Entry
-	loadedAt time.Time
+	refreshMutex  sync.Mutex
+	stateMutex    sync.RWMutex
+	generation    *galleryGeneration
+	databaseError error
+	eventsError   error
 }
 
 // loadGallery reads the configuration and the database it names.
@@ -181,23 +182,6 @@ func loadGallery(configFile string) (*Gallery, error) {
 	return gallery, nil
 }
 
-// reload reads the database file into memory, replacing what is served.
-//
-// A database that cannot be read leaves the previous one in place, because a
-// half-written rebuild must not empty a running gallery.
-func (gallery *Gallery) reload() error {
-	header, entries, err := readDatabase(gallery.DatabaseFile)
-	if err != nil {
-		return err
-	}
-	gallery.mutex.Lock()
-	defer gallery.mutex.Unlock()
-	gallery.header = header
-	gallery.entries = entries
-	gallery.loadedAt = time.Now()
-	return nil
-}
-
 // readDatabase reads a gzipped gallery database, keeping the property order of
 // its header so the served body matches the file.
 func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
@@ -260,28 +244,45 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 			header.Properties, common.Property{Name: name, Value: value},
 		)
 	}
+	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
+		return nil, nil, fmt.Errorf("parse database %s: incomplete object", file)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return nil, nil, fmt.Errorf("parse database %s: trailing JSON", file)
+		}
+		return nil, nil, fmt.Errorf("parse database %s: %w", file, err)
+	}
 	return header, entries, nil
 }
 
 // serve runs the HTTP server until a signal stops it.
 func serve(gallery *Gallery) error {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(signals)
+	return serveWithSignals(gallery, signals)
+}
+
+func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
 	httpServer := &http.Server{
 		Addr:              gallery.Address,
 		Handler:           gallery.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
-
 	listener, err := net.Listen("tcp", gallery.Address)
 	if err != nil {
 		return err
 	}
 	gallery.logStartup()
+	watchContext, stopWatcher := context.WithCancel(context.Background())
+	watchDone := gallery.watch(watchContext)
 
 	failed := make(chan error, 1)
+	serverDone := make(chan struct{})
 	go func() {
+		defer close(serverDone)
 		gallery.logf(
 			"serving %d entries on %s", gallery.entryCount(), listener.Addr(),
 		)
@@ -298,14 +299,22 @@ func serve(gallery *Gallery) error {
 
 	select {
 	case err := <-failed:
+		stopWatcher()
+		<-watchDone
+		gallery.streams.close()
 		return err
 	case received := <-signals:
 		gallery.logf("stopping on %s", received)
 	}
+	stopWatcher()
+	<-watchDone
+	gallery.streams.close()
 
 	shutdownContext, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	return httpServer.Shutdown(shutdownContext)
+	shutdownErr := httpServer.Shutdown(shutdownContext)
+	<-serverDone
+	return shutdownErr
 }
 
 // logStartup says which configured features the Go server does not provide.
@@ -327,26 +336,15 @@ func (gallery *Gallery) logStartup() {
 	}
 }
 
-func (gallery *Gallery) loadedEntries() []*query.Entry {
-	gallery.mutex.RLock()
-	defer gallery.mutex.RUnlock()
-	return gallery.entries
-}
-
-func (gallery *Gallery) entryCount() int {
-	gallery.mutex.RLock()
-	defer gallery.mutex.RUnlock()
-	return len(gallery.entries)
-}
-
 func (gallery *Gallery) handleHealth(writer http.ResponseWriter, _ *http.Request) {
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
 }
 
 func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request) {
-	if gallery.entryCount() == 0 {
+	if err := gallery.readinessError(); err != nil {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{
-			"status": "no database",
+			"status": "reload failed",
+			"error":  err.Error(),
 		})
 		return
 	}
@@ -356,9 +354,7 @@ func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request)
 // handleDatabase answers a database request with the entries its q parameter
 // selects for the requesting user, paging when asked to.
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
-	gallery.mutex.RLock()
-	header, loaded := gallery.header, gallery.entries
-	gallery.mutex.RUnlock()
+	header, loaded := gallery.snapshot()
 
 	if header == nil {
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)

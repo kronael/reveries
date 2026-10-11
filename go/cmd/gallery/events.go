@@ -25,6 +25,7 @@ const (
 type eventStreams struct {
 	mutex     sync.Mutex
 	listeners map[chan []byte]struct{}
+	closed    bool
 }
 
 func newEventStreams() *eventStreams {
@@ -33,10 +34,19 @@ func newEventStreams() *eventStreams {
 
 func (streams *eventStreams) add(listener chan []byte) func() {
 	streams.mutex.Lock()
+	if streams.closed {
+		close(listener)
+		streams.mutex.Unlock()
+		return func() {}
+	}
 	streams.listeners[listener] = struct{}{}
 	streams.mutex.Unlock()
 	return func() {
 		streams.mutex.Lock()
+		if _, found := streams.listeners[listener]; !found {
+			streams.mutex.Unlock()
+			return
+		}
 		delete(streams.listeners, listener)
 		close(listener)
 		streams.mutex.Unlock()
@@ -50,7 +60,22 @@ func (streams *eventStreams) publish(message []byte) {
 		select {
 		case listener <- message:
 		default:
+			delete(streams.listeners, listener)
+			close(listener)
 		}
+	}
+}
+
+func (streams *eventStreams) close() {
+	streams.mutex.Lock()
+	defer streams.mutex.Unlock()
+	if streams.closed {
+		return
+	}
+	streams.closed = true
+	for listener := range streams.listeners {
+		delete(streams.listeners, listener)
+		close(listener)
 	}
 }
 
@@ -76,8 +101,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		writer, request.Body, maxEventRequestBytes,
 	))
 	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 			writeError(writer, http.StatusRequestEntityTooLarge, "Event is too large")
 			return
 		}
@@ -100,7 +124,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		writeError(writer, http.StatusBadRequest, "Could not encode the event")
 		return
 	}
-	accepted, err := events.AcceptOne(gallery.EventsFile, event)
+	accepted, err := gallery.acceptEvent(event)
 	if errors.Is(err, events.ErrEventIDConflict) {
 		writeError(writer, http.StatusConflict, "Event id conflicts with stored event")
 		return
@@ -111,9 +135,6 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		return
 	}
 
-	if accepted {
-		gallery.streams.publish(message)
-	}
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if accepted {
 		writer.WriteHeader(http.StatusCreated)
@@ -132,6 +153,7 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 
 	writer.Header().Set("Content-Type", "text/event-stream")
 	writer.Header().Set("Cache-Control", "no-store, no-cache")
+	writer.Header().Set("Content-Encoding", "none")
 	writer.Header().Set("X-Accel-Buffering", "no")
 	writer.Header().Set("Connection", "keep-alive")
 	writer.WriteHeader(http.StatusOK)
@@ -140,7 +162,15 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 	remove := gallery.streams.add(listener)
 	defer remove()
 
-	fmt.Fprint(writer, "event: hello\ndata: {}\n\n")
+	if _, err := fmt.Fprint(writer, "event: hello\ndata: {}\n\n"); err != nil {
+		return
+	}
+	if !writeStreamMessage(writer, []byte(`{"type":"pong"}`)) {
+		return
+	}
+	if !writeStreamMessage(writer, databaseReloadMessage) {
+		return
+	}
 	flusher.Flush()
 
 	keepAlive := time.NewTicker(streamKeepAlive)
@@ -154,11 +184,22 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 			if !open {
 				return
 			}
-			fmt.Fprintf(writer, "event: event\ndata: %s\n\n", message)
+			if !writeStreamMessage(writer, message) {
+				return
+			}
 			flusher.Flush()
 		case <-keepAlive.C:
-			fmt.Fprint(writer, ": keep-alive\n\n")
+			if _, err := fmt.Fprint(writer, ": keep-alive\n\n"); err != nil {
+				return
+			}
 			flusher.Flush()
 		}
 	}
+}
+
+var databaseReloadMessage = []byte(`{"type":"server","action":"databaseReloaded"}`)
+
+func writeStreamMessage(writer io.Writer, message []byte) bool {
+	_, err := fmt.Fprintf(writer, "data: %s\n\n", message)
+	return err == nil
 }
