@@ -1,5 +1,20 @@
 import math
 from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Protocol
+
+
+class LocalModelFactory[T](Protocol):
+    def __call__(
+        self,
+        pretrained_model_name_or_path: str | Path,
+        *,
+        local_files_only: bool,
+    ) -> T: ...
+
+
+class LocalModelClass[T](Protocol):
+    from_pretrained: LocalModelFactory[T]
 
 
 def normalize_vector(values: Sequence[float]) -> list[float]:
