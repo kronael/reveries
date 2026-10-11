@@ -1,9 +1,11 @@
 package events
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"slices"
 	"time"
 )
@@ -38,6 +40,13 @@ func Validate(event Event) error {
 	for _, action := range event.Actions {
 		switch action.Action {
 		case "addTag", "removeTag":
+			if action.Collection != nil {
+				return fmt.Errorf("%w: tag value must be a string", ErrInvalidEvent)
+			}
+		case "putCollection", "deleteCollection":
+			if err := validateCollectionAction(event, action); err != nil {
+				return err
+			}
 		default:
 			return fmt.Errorf(
 				"%w: unknown action %q", ErrInvalidEvent, action.Action,
@@ -85,11 +94,21 @@ func validateWireEvent(value *jsonValue) error {
 		if action.kind != jsonObject {
 			return fmt.Errorf("%w: action must be an object", ErrInvalidEvent)
 		}
-		for _, field := range []string{"action", "value"} {
-			property, exists := action.property(field)
-			if !exists || property.kind != jsonString {
-				return fmt.Errorf("%w: action %s must be a string", ErrInvalidEvent, field)
+		name, exists := action.property("action")
+		if !exists || name.kind != jsonString {
+			return fmt.Errorf("%w: action name must be a string", ErrInvalidEvent)
+		}
+		value, exists := action.property("value")
+		if name.text == "putCollection" {
+			if !exists || value.kind != jsonObject {
+				return fmt.Errorf("%w: collection value must be an object", ErrInvalidEvent)
 			}
+			var decoded Action
+			if err := json.Unmarshal(action.marshal(), &decoded); err != nil {
+				return fmt.Errorf("%w: invalid collection value: %v", ErrInvalidEvent, err)
+			}
+		} else if !exists || value.kind != jsonString {
+			return fmt.Errorf("%w: action value must be a string", ErrInvalidEvent)
 		}
 	}
 	return nil
@@ -165,7 +184,10 @@ func AcceptOne(filename string, event Event) (bool, error) {
 func sameEvent(left Event, right Event) bool {
 	if left.Type != right.Type || left.ID != right.ID ||
 		!slices.Equal(left.TargetIDs, right.TargetIDs) ||
-		!slices.Equal(left.Actions, right.Actions) {
+		!slices.EqualFunc(left.Actions, right.Actions, func(a Action, b Action) bool {
+			return a.Action == b.Action && a.Value == b.Value &&
+				reflect.DeepEqual(a.Collection, b.Collection)
+		}) {
 		return false
 	}
 	if left.Date == nil || right.Date == nil {
