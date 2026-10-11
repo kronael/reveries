@@ -26,7 +26,8 @@ func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantRaw := `{"id":"entry-1","other":1,"tags":["old","red"],` +
-		`"updated":"2026-10-11T10:00:00.000Z","appliedEventIds":["event-1"]}`
+		`"updated":"2026-10-11T10:00:00.000Z","appliedEventIds":["event-1"],` +
+		`"hash":"7b09a809864b3d20c3fb45e7d96e404faa9004bf"}`
 	if string(projected[0].Raw) != wantRaw {
 		t.Fatalf("projected raw = %s", projected[0].Raw)
 	}

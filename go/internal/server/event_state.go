@@ -32,7 +32,11 @@ func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entr
 		before[index] = data
 	}
 
-	events.Apply(taggables, source)
+	changed := events.Apply(taggables, source)
+	changedSet := make(map[*events.Taggable]bool, len(changed))
+	for _, entry := range changed {
+		changedSet[entry] = true
+	}
 	projected := append([]*query.Entry(nil), entries...)
 	for index, taggable := range taggables {
 		data, err := json.Marshal(taggable)
@@ -50,6 +54,26 @@ func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entr
 		if err != nil {
 			return nil, fmt.Errorf("decode projected entry %d: %w", index, err)
 		}
+		if !changedSet[taggable] {
+			continue
+		}
+		serialized, err := common.Serialize(
+			projected[index].Fields, []string{"hash", "appliedEventIds"},
+		)
+		if err != nil {
+			return nil, fmt.Errorf("hash projected entry %d: %w", index, err)
+		}
+		hash := common.CreateHash(serialized)
+		data, err = json.Marshal(map[string]string{"hash": hash})
+		if err != nil {
+			return nil, err
+		}
+		raw, err = mergeEventFields(raw, data)
+		if err != nil {
+			return nil, err
+		}
+		projected[index].Raw = raw
+		projected[index].Fields["hash"] = hash
 	}
 	return projected, nil
 }
