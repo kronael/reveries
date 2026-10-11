@@ -148,6 +148,12 @@ func readExtractorOptions(filename string, env map[string]string) (extractor.Pip
 	if err != nil {
 		return extractor.PipelineOptions{}, err
 	}
+	return extractorOptionsFromConfig(raw)
+}
+
+func extractorOptionsFromConfig(
+	raw map[string]any,
+) (extractor.PipelineOptions, error) {
 	var configured configuredExtractor
 	if err := decodeSection(raw, "extractor", &configured); err != nil {
 		return extractor.PipelineOptions{}, err

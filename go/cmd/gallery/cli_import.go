@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/extractor"
 	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
@@ -24,18 +25,9 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
-	sources := []gallerypipeline.Source{}
-	for _, source := range config.Sources {
-		maximum := source.MaxFileSize
-		if boolValue(invocation.values["smallFiles"], false) {
-			maximum = "20M"
-		}
-		sources = append(sources, gallerypipeline.Source{
-			Directory: source.Dir, IndexFile: source.Index, Excludes: source.Excludes,
-			ExcludeFromFile: source.ExcludeFromFile, ExcludeIfPresent: source.ExcludeIfPresent,
-			MaxFileSize: maximum, Matcher: source.Matcher, Offline: source.Offline,
-		})
-	}
+	sources := configuredPipelineSources(
+		config, boolValue(invocation.values["smallFiles"], false),
+	)
 	urls := []string{}
 	if config.APIServer.URL != nil && *config.APIServer.URL != "" {
 		urls = append(urls, *config.APIServer.URL)
@@ -54,23 +46,10 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
-	for _, status := range services.Status() {
-		if status.Error != "" {
-			return fmt.Errorf("plugin service %s is unavailable: %s", firstNonempty(status.Name, status.URL), status.Error)
-		}
+	if err := validateImportServices(services); err != nil {
+		return err
 	}
-	options := gallerypipeline.ImportOptions{
-		Sources: sources, StorageDir: config.Storage.Dir,
-		DatabaseFile: config.Database.File, Services: services, Extractor: extractorOptions,
-		DatabaseExcludes: config.Database.Excludes, DatabaseExcludeFromFile: config.Database.ExcludeFromFile,
-	}
-	if config.Database.SupportedTypes != nil {
-		for _, mediaType := range strings.Split(*config.Database.SupportedTypes, ",") {
-			if mediaType = strings.TrimSpace(mediaType); mediaType != "" {
-				options.DatabaseSupportedTypes = append(options.DatabaseSupportedTypes, mediaType)
-			}
-		}
-	}
+	options := configuredImportOptions(config, sources, extractorOptions, services)
 	report := func(result gallerypipeline.ImportResult, runErr error) error {
 		if runErr == nil {
 			_, err := fmt.Fprintf(runtime.out, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)
@@ -127,4 +106,66 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 		return &cliExitError{Code: 1, Err: err}
 	}
 	return report(result, nil)
+}
+
+func configuredPipelineSources(
+	config *galleryConfig,
+	smallFiles bool,
+) []gallerypipeline.Source {
+	sources := make([]gallerypipeline.Source, 0, len(config.Sources))
+	for _, source := range config.Sources {
+		maximum := source.MaxFileSize
+		if smallFiles {
+			maximum = "20M"
+		}
+		sources = append(sources, gallerypipeline.Source{
+			Directory: source.Dir, IndexFile: source.Index,
+			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
+			ExcludeIfPresent: source.ExcludeIfPresent,
+			MaxFileSize:      maximum, Matcher: source.Matcher,
+			Offline: source.Offline,
+		})
+	}
+	return sources
+}
+
+func configuredImportOptions(
+	config *galleryConfig,
+	sources []gallerypipeline.Source,
+	extractorOptions extractor.PipelineOptions,
+	services *plugins.Services,
+) gallerypipeline.ImportOptions {
+	options := gallerypipeline.ImportOptions{
+		Sources: sources, StorageDir: config.Storage.Dir,
+		DatabaseFile: config.Database.File, Services: services,
+		Extractor: extractorOptions, DatabaseExcludes: config.Database.Excludes,
+		DatabaseExcludeFromFile: config.Database.ExcludeFromFile,
+	}
+	if config.Database.SupportedTypes == nil {
+		return options
+	}
+	for _, mediaType := range strings.Split(*config.Database.SupportedTypes, ",") {
+		mediaType = strings.TrimSpace(mediaType)
+		if mediaType != "" {
+			options.DatabaseSupportedTypes = append(
+				options.DatabaseSupportedTypes, mediaType,
+			)
+		}
+	}
+	return options
+}
+
+func validateImportServices(services *plugins.Services) error {
+	if services == nil {
+		return nil
+	}
+	for _, status := range services.Status() {
+		if status.Error != "" {
+			return fmt.Errorf(
+				"plugin service %s is unavailable: %s",
+				firstNonempty(status.Name, status.URL), status.Error,
+			)
+		}
+	}
+	return nil
 }

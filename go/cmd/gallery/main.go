@@ -13,15 +13,14 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
+	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -30,6 +29,13 @@ import (
 const shutdownTimeout = 10 * time.Second
 
 const initialEntryCount = 50
+
+type sourceLaunch struct {
+	Import       bool
+	Watch        bool
+	Options      gallerypipeline.ImportOptions
+	WatchOptions gallerypipeline.WatchOptions
+}
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -92,7 +98,9 @@ func loadGallery(configFile string) (*Gallery, error) {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
 	registry := plugins.NewExtensionRegistry(nil, nil, nil)
-	if _, err := loadConfiguredPluginServices(context.Background(), config, registry); err != nil {
+	if _, err := loadConfiguredPluginServices(
+		context.Background(), config, registry, false,
+	); err != nil {
 		return nil, err
 	}
 	return loadConfiguredGallery(absoluteConfig, config, registry)
@@ -190,7 +198,7 @@ func loadConfiguredGallery(
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
 	}
-	if err := gallery.reload(); err != nil {
+	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
 	return gallery, nil
@@ -264,14 +272,11 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	return header, entries, nil
 }
 
-func serve(gallery *Gallery) error {
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
-	defer signal.Stop(signals)
-	return serveWithSignals(gallery, signals)
-}
-
-func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
+func serveWithContext(
+	ctx context.Context,
+	gallery *Gallery,
+	sources sourceLaunch,
+) error {
 	httpServer := &http.Server{
 		Addr:              gallery.Address,
 		Handler:           gallery.routes(),
@@ -283,10 +288,10 @@ func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
 		return err
 	}
 	gallery.logStartup()
-	watchContext, stopWatcher := context.WithCancel(context.Background())
-	watchDone := gallery.watch(watchContext)
+	lifecycleContext, stopLifecycle := context.WithCancel(ctx)
+	databaseDone := gallery.watch(lifecycleContext)
 
-	failed := make(chan error, 1)
+	serverFailed := make(chan error, 1)
 	serverDone := make(chan struct{})
 	go func() {
 		defer close(serverDone)
@@ -300,28 +305,124 @@ func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
 			err = httpServer.Serve(listener)
 		}
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			failed <- err
+			serverFailed <- err
 		}
 	}()
 
-	select {
-	case err := <-failed:
-		stopWatcher()
-		<-watchDone
-		gallery.streams.close()
-		return err
-	case received := <-signals:
-		gallery.logf("stopping on %s", received)
+	sourceResults := make(chan error, 1)
+	activeSource := sourceResults
+	sourceDone := make(chan struct{})
+	go func() {
+		defer close(sourceDone)
+		sourceResults <- runSourceLifecycle(lifecycleContext, gallery, sources)
+	}()
+
+	var runErr error
+	for runErr == nil {
+		select {
+		case err := <-serverFailed:
+			runErr = err
+		case err := <-activeSource:
+			activeSource = nil
+			if err != nil {
+				runErr = err
+			}
+		case <-ctx.Done():
+			gallery.logf("stopping")
+			stopLifecycle()
+			runErr = context.Canceled
+		}
 	}
-	stopWatcher()
-	<-watchDone
+	stopLifecycle()
+	<-sourceDone
+	<-databaseDone
 	gallery.streams.close()
 
 	shutdownContext, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	shutdownErr := httpServer.Shutdown(shutdownContext)
 	<-serverDone
-	return shutdownErr
+	if runErr == context.Canceled && ctx.Err() != nil {
+		runErr = nil
+	}
+	if activeSource != nil {
+		if sourceErr := <-sourceResults; sourceErr != nil {
+			runErr = errors.Join(runErr, sourceErr)
+		}
+	}
+	select {
+	case serverErr := <-serverFailed:
+		runErr = errors.Join(runErr, serverErr)
+	default:
+	}
+	return errors.Join(runErr, shutdownErr)
+}
+
+func runSourceLifecycle(
+	ctx context.Context,
+	gallery *Gallery,
+	launch sourceLaunch,
+) error {
+	if !launch.Import {
+		return nil
+	}
+	if err := validateImportServices(launch.Options.Services); err != nil {
+		return fmt.Errorf("prepare source import: %w", err)
+	}
+	options := launch.Options
+	report := func(result gallerypipeline.ImportResult, runErr error) error {
+		if runErr != nil {
+			return runErr
+		}
+		gallery.logf(
+			"imported %d files, extracted %d, database %d entries",
+			result.Indexed, result.Extracted, result.Entries,
+		)
+		return nil
+	}
+	if !launch.Watch {
+		result, err := gallerypipeline.Import(ctx, options)
+		if reportErr := report(result, err); reportErr != nil {
+			if errors.Is(reportErr, context.Canceled) && ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("import sources: %w", reportErr)
+		}
+		return nil
+	}
+	watchContext, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	err := gallerypipeline.Watch(
+		watchContext,
+		options,
+		launch.WatchOptions,
+		func(result gallerypipeline.ImportResult, runErr error) error {
+			if runErr != nil {
+				cancel(runErr)
+			}
+			return report(result, runErr)
+		},
+	)
+	cause := context.Cause(watchContext)
+	if cause != nil && !errors.Is(cause, context.Canceled) {
+		return fmt.Errorf("watch sources: %w", cause)
+	}
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("watch sources: %w", err)
+	}
+	return nil
+}
+
+func serverWatchOptions() gallerypipeline.WatchOptions {
+	return gallerypipeline.WatchOptions{
+		PollInterval:  time.Second,
+		Delay:         10 * time.Second,
+		MaxDelay:      10 * time.Minute,
+		ImportOnStart: true,
+	}
 }
 
 func (gallery *Gallery) logStartup() {
@@ -334,13 +435,6 @@ func (gallery *Gallery) logStartup() {
 				gallery.logf("plugin service %s failed: %s", status.URL, status.Error)
 			}
 		}
-	}
-	importSources := gallery.config.Server.ImportSources
-	if importSources != nil && *importSources {
-		gallery.logf(
-			"server.importSources is true; the Go server does not import " +
-				"sources, run the batch CLI",
-		)
 	}
 }
 

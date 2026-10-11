@@ -23,7 +23,7 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 	if registry == nil {
 		return fmt.Errorf("plugin registry is not initialized")
 	}
-	services, err := loadConfiguredPluginServices(ctx, config, registry)
+	services, err := loadConfiguredPluginServices(ctx, config, registry, false)
 	if err != nil {
 		return err
 	}
@@ -38,6 +38,7 @@ func loadConfiguredPluginServices(
 	ctx context.Context,
 	config *galleryConfig,
 	registry *plugins.ExtensionRegistry,
+	includeAPIServer bool,
 ) (*plugins.Services, error) {
 	if registry == nil {
 		return nil, fmt.Errorf("plugin registry is not initialized")
@@ -56,14 +57,25 @@ func loadConfiguredPluginServices(
 			urls = append(urls, entry.URL)
 		}
 	}
+	if includeAPIServer && config.APIServer.URL != nil {
+		urls = append(urls, *config.APIServer.URL)
+	}
+	urls = uniqueStrings(urls)
 	cacheFile := ""
 	if len(urls) > 0 {
 		cacheFile = filepath.Join(config.Storage.Dir, "plugin-services.json")
 	}
-	return plugins.LoadServicesInto(ctx, registry, urls, plugins.ServiceOptions{
+	services, err := plugins.LoadServicesInto(ctx, registry, urls, plugins.ServiceOptions{
 		Timeout:   30 * time.Second,
 		CacheFile: cacheFile,
 	})
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return services, nil
 }
 
 func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long bool) error {

@@ -52,9 +52,11 @@ type cliRuntime struct {
 }
 
 type serverLaunch struct {
+	Context    context.Context
 	ConfigFile string
 	Config     *galleryConfig
 	Plugins    *plugins.ExtensionRegistry
+	Sources    sourceLaunch
 }
 
 type cliInvocation struct {
@@ -102,7 +104,7 @@ func defaultCLIRuntime() (cliRuntime, error) {
 			if closer != nil {
 				defer closer.Close()
 			}
-			return serve(gallery)
+			return serveWithContext(launch.Context, gallery, launch.Sources)
 		},
 	}, nil
 }
@@ -257,12 +259,7 @@ func parseCLIEnv(args []string, env map[string]string) (cliInvocation, error) {
 	for _, item := range commands {
 		options = append(options, item.Options...)
 	}
-	for _, option := range options {
-		key := optionKey(option.Name)
-		if _, present := invocation.values[key]; !present && option.Default != nil {
-			invocation.values[key] = option.Default
-		}
-	}
+	applyOptionDefaults(options, invocation.values)
 	if err := applyOptionEnv(options, env, &invocation); err != nil {
 		return cliInvocation{}, err
 	}
@@ -576,7 +573,21 @@ func defaultCommand(commands []gallerycli.Command) (gallerycli.Command, bool) {
 	return gallerycli.Command{}, false
 }
 
+func applyOptionDefaults(options []gallerycli.Option, values map[string]any) {
+	for _, option := range options {
+		key := optionKey(option.Name)
+		if _, present := values[key]; !present && option.Default != nil {
+			values[key] = option.Default
+		}
+	}
+}
+
 func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
+	serverCommand, found := findCommand(gallerycli.AllCommands(), "server")
+	if !found {
+		return errors.New("server command is not registered")
+	}
+	applyOptionDefaults(serverCommand.Options, invocation.values)
 	prepared, err := commandConfig(invocation, runtime, false)
 	if err != nil {
 		return err
@@ -596,13 +607,37 @@ func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
-	if _, err := loadConfiguredPluginServices(ctx, config, runtime.plugins); err != nil {
+	importSources := config.Server.ImportSources != nil &&
+		*config.Server.ImportSources
+	includeAPIServer := importSources && len(config.Sources) > 0
+	services, err := loadConfiguredPluginServices(
+		ctx, config, runtime.plugins, includeAPIServer,
+	)
+	if err != nil {
+		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+			return nil
+		}
+		return err
+	}
+	extractorOptions, err := extractorOptionsFromConfig(prepared.Config)
+	if err != nil {
 		return err
 	}
 	return runtime.serve(serverLaunch{
+		Context:    ctx,
 		ConfigFile: prepared.ConfigFile,
 		Config:     config,
 		Plugins:    runtime.plugins,
+		Sources: sourceLaunch{
+			Import: importSources,
+			Watch: config.Server.WatchSources != nil &&
+				*config.Server.WatchSources,
+			Options: configuredImportOptions(
+				config, configuredPipelineSources(config, false),
+				extractorOptions, services,
+			),
+			WatchOptions: serverWatchOptions(),
+		},
 	})
 }
 

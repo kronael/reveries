@@ -199,6 +199,11 @@ func TestCLIServerAliasesUseNamedAndDiscoveredConfig(t *testing.T) {
 	if len(served) != 4 || served[3].ConfigFile != configFile {
 		t.Fatalf("served = %v", served)
 	}
+	for index, launch := range served {
+		if !launch.Sources.Import || !launch.Sources.Watch {
+			t.Fatalf("server alias %d source lifecycle = %+v", index, launch.Sources)
+		}
+	}
 }
 
 func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
@@ -230,6 +235,37 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	if len(launch.Config.Logger) != 2 || launch.Config.Logger[0].Level != "silent" ||
 		launch.Config.Logger[1].File != logFile {
 		t.Fatalf("prepared logger = %+v", launch.Config.Logger)
+	}
+}
+
+func TestCLIServerDefaultsOverrideConfiguredSourceLifecycleFlags(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	config := "server: {importSources: false, watchSources: false}\n" +
+		"extractor: {apiServer: {url: ''}}\n"
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	launches := []serverLaunch{}
+	runtime.serve = func(launch serverLaunch) error {
+		launches = append(launches, launch)
+		return nil
+	}
+	if err := runCLI(
+		context.Background(), []string{"server", "--config", configFile}, runtime,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCLI(context.Background(), []string{
+		"server", "--config", configFile,
+		"--no-import-sources", "--no-watch-sources",
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if len(launches) != 2 || !launches[0].Sources.Import ||
+		!launches[0].Sources.Watch || launches[1].Sources.Import ||
+		launches[1].Sources.Watch {
+		t.Fatalf("source lifecycle flags = %+v", launches)
 	}
 }
 

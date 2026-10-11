@@ -14,7 +14,6 @@ import (
 	"reflect"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -225,22 +224,18 @@ func TestConcurrentAcceptReloadAndQueryKeepsEveryDurableTag(t *testing.T) {
 	}
 }
 
-func TestServeStopsStreamsForBothStopSignals(t *testing.T) {
-	for _, signal := range []os.Signal{syscall.SIGINT, syscall.SIGTERM} {
-		t.Run(signal.String(), func(t *testing.T) {
-			gallery := stateTestGallery(t, nil)
-			gallery.Address = "127.0.0.1:0"
-			listener := make(chan []byte, 1)
-			gallery.streams.add(listener)
-			signals := make(chan os.Signal, 1)
-			signals <- signal
-			if err := serveWithSignals(gallery, signals); err != nil {
-				t.Fatal(err)
-			}
-			if _, open := <-listener; open || !gallery.streams.closed {
-				t.Fatal("stream remained open after server stop")
-			}
-		})
+func TestServeStopsStreamsWhenTheCLIContextStops(t *testing.T) {
+	gallery := stateTestGallery(t, nil)
+	gallery.Address = "127.0.0.1:0"
+	listener := make(chan []byte, 1)
+	gallery.streams.add(listener)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := serveWithContext(ctx, gallery, sourceLaunch{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, open := <-listener; open || !gallery.streams.closed {
+		t.Fatal("stream remained open after server stop")
 	}
 }
 
