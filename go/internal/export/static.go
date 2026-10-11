@@ -90,7 +90,7 @@ func ExportStatic(ctx context.Context, options StaticOptions) (StaticResult, err
 	}
 	if options.Query != "" {
 		document.Data, err = database.Select(
-			ctx, document.Data, options.Query, true,
+			ctx, document.Data, options.Query, true, nil,
 		)
 		if err != nil {
 			return StaticResult{}, err

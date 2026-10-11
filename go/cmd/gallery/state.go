@@ -9,7 +9,6 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/events"
 	"github.com/reveries-gallery/reveries/go/internal/query"
-	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 type galleryGeneration struct {
@@ -40,7 +39,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setEventsError(err)
 		return err
 	}
-	entries, err := server.ProjectEvents(baseEntries, source)
+	entries, err := query.ProjectEvents(baseEntries, source)
 	if err != nil {
 		gallery.setEventsError(err)
 		return err
@@ -75,7 +74,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	entries, err := server.ProjectEvents(generation.baseEntries, source)
+	entries, err := query.ProjectEvents(generation.baseEntries, source)
 	if err != nil {
 		gallery.setEventsError(err)
 		return err

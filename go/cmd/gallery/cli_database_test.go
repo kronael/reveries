@@ -8,13 +8,109 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/reveries-gallery/reveries/go/internal/events"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
+
+func TestCLIDatabaseRemoveQueriesEventsWithoutPersistingTheirProjection(t *testing.T) {
+	tests := []struct {
+		name             string
+		flags            []string
+		config           bool
+		explicitDatabase bool
+		events           bool
+		ids              []string
+	}{
+		{name: "remove", events: true, ids: []string{"two"}},
+		{name: "keep", events: true, flags: []string{"--keep"}, ids: []string{"one"}},
+		{name: "dry run", events: true, flags: []string{"--dry-run"}, ids: []string{"one", "two"}},
+		{name: "without events", ids: []string{"one", "two"}},
+		{name: "configured events", config: true, events: true, ids: []string{"two"}},
+		{name: "explicit database with configured events", config: true, explicitDatabase: true, events: true, ids: []string{"two"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			runtime := testCLIRuntime(t)
+			databaseFile := filepath.Join(runtime.workingDir, "database.db")
+			eventsFile := filepath.Join(runtime.workingDir, "events.db")
+			writeContractGzip(t, databaseFile,
+				`{"type":"home-gallery/database@1.3.0","created":"old",`+
+					`"data":[{"id":"one","tags":["one"]},{"id":"two","tags":["two"]}]}`,
+			)
+			if err := events.Write(eventsFile, []events.Event{{
+				Type: "userAction", ID: "hello-event", TargetIDs: []string{"one"},
+				Actions: []events.Action{{Action: "addTag", Value: "hello"}},
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			before, err := os.ReadFile(databaseFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			eventsBefore, err := os.ReadFile(eventsFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := []string{"database", "remove", "--query", "hello"}
+			if test.config {
+				configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+				writeContractFile(t, configFile, fmt.Sprintf(
+					"database: {file: %q}\nevents: {file: %q}\n",
+					databaseFile, eventsFile,
+				))
+				args = append(args, "--config", configFile)
+				if test.explicitDatabase {
+					args = append(args, "--database", databaseFile)
+				}
+			} else {
+				args = append(args, "--database", databaseFile)
+				if test.events {
+					args = append(args, "--events", eventsFile)
+				}
+			}
+			args = append(args, test.flags...)
+			if err := runCLI(t.Context(), args, runtime); err != nil {
+				t.Fatal(err)
+			}
+			_, entries, err := readDatabase(databaseFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := make([]string, len(entries))
+			for index, entry := range entries {
+				id := entry.Fields["id"].(string)
+				ids[index] = id
+				if !reflect.DeepEqual(entry.Fields["tags"], []any{id}) {
+					t.Fatalf("persisted projected tags: %v", entry.Fields)
+				}
+				for _, name := range []string{"updated", "appliedEventIds"} {
+					if _, exists := entry.Fields[name]; exists {
+						t.Fatalf("persisted projected %s: %v", name, entry.Fields)
+					}
+				}
+			}
+			if !reflect.DeepEqual(ids, test.ids) {
+				t.Fatalf("ids=%v, want %v", ids, test.ids)
+			}
+			eventsAfter, err := os.ReadFile(eventsFile)
+			if err != nil || !reflect.DeepEqual(eventsBefore, eventsAfter) {
+				t.Fatalf("remove changed durable events: %v", err)
+			}
+			if test.name == "dry run" {
+				after, err := os.ReadFile(databaseFile)
+				if err != nil || !reflect.DeepEqual(before, after) {
+					t.Fatalf("dry run changed database bytes: %v", err)
+				}
+			}
+		})
+	}
+}
 
 func TestCLIDatabaseJournalPreservesOfflineIndices(t *testing.T) {
 	runtime := testCLIRuntime(t)

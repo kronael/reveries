@@ -1,4 +1,4 @@
-package server
+package query
 
 import (
 	"bytes"
@@ -9,13 +9,12 @@ import (
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
 // ProjectEvents returns an immutable entry generation with all events applied.
-func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entry, error) {
+func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 	if len(source) == 0 {
-		return append([]*query.Entry(nil), entries...), nil
+		return append([]*Entry(nil), entries...), nil
 	}
 	taggables := make([]*events.Taggable, len(entries))
 	before := make([][]byte, len(entries))
@@ -37,7 +36,7 @@ func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entr
 	for _, entry := range changed {
 		changedSet[entry] = true
 	}
-	projected := append([]*query.Entry(nil), entries...)
+	projected := append([]*Entry(nil), entries...)
 	for index, taggable := range taggables {
 		data, err := json.Marshal(taggable)
 		if err != nil {
@@ -50,7 +49,7 @@ func ProjectEvents(entries []*query.Entry, source []events.Event) ([]*query.Entr
 		if err != nil {
 			return nil, fmt.Errorf("project entry %d: %w", index, err)
 		}
-		projected[index], err = query.DecodeEntry(raw)
+		projected[index], err = DecodeEntry(raw)
 		if err != nil {
 			return nil, fmt.Errorf("decode projected entry %d: %w", index, err)
 		}

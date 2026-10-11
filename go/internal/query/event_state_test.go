@@ -1,4 +1,4 @@
-package server
+package query
 
 import (
 	"encoding/json"
@@ -6,12 +6,11 @@ import (
 	"testing"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
 func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {
 	raw := json.RawMessage(`{"id":"entry-1","other":1,"tags":["old"]}`)
-	entry, err := query.DecodeEntry(raw)
+	entry, err := DecodeEntry(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,7 +20,7 @@ func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {
 		TargetIDs: []string{"entry-1"},
 		Actions:   []events.Action{{Action: "addTag", Value: "red"}},
 	}
-	projected, err := ProjectEvents([]*query.Entry{entry}, []events.Event{event, event})
+	projected, err := ProjectEvents([]*Entry{entry}, []events.Event{event, event})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +39,7 @@ func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {
 }
 
 func TestProjectEventsPersistsAppliedIDWhenAnActionChangesNoTag(t *testing.T) {
-	entry, err := query.DecodeEntry(json.RawMessage(`{"id":"entry-1"}`))
+	entry, err := DecodeEntry(json.RawMessage(`{"id":"entry-1"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +47,7 @@ func TestProjectEventsPersistsAppliedIDWhenAnActionChangesNoTag(t *testing.T) {
 		Type: "userAction", ID: "event-1", TargetIDs: []string{"entry-1"},
 		Actions: []events.Action{{Action: "removeTag", Value: "absent"}},
 	}
-	projected, err := ProjectEvents([]*query.Entry{entry}, []events.Event{event})
+	projected, err := ProjectEvents([]*Entry{entry}, []events.Event{event})
 	if err != nil {
 		t.Fatal(err)
 	}

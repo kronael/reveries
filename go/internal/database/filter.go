@@ -3,9 +3,12 @@ package database
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/events"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 )
@@ -13,6 +16,7 @@ import (
 // FilterOptions selects entries retained in a database rewrite.
 type FilterOptions struct {
 	DatabaseFile string
+	EventsFile   string
 	Query        string
 	Keep         bool
 	DryRun       bool
@@ -39,7 +43,15 @@ func Filter(ctx context.Context, options FilterOptions) (FilterResult, error) {
 	if !DatabaseFileType().IsCompatibleType(document.Type) {
 		return FilterResult{}, fmt.Errorf("incompatible database type %q", document.Type)
 	}
-	kept, err := Select(ctx, document.Data, options.Query, options.Keep)
+	var source []events.Event
+	if options.EventsFile != "" {
+		database, err := events.Read(options.EventsFile)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return FilterResult{}, err
+		}
+		source = database.Data
+	}
+	kept, err := Select(ctx, document.Data, options.Query, options.Keep, source)
 	if err != nil {
 		return FilterResult{}, err
 	}
@@ -66,12 +78,13 @@ func Filter(ctx context.Context, options FilterOptions) (FilterResult, error) {
 	return result, nil
 }
 
-// Select returns the raw entries retained by a query without rewriting them.
+// Select applies events when selecting entries and returns the original JSON.
 func Select(
 	ctx context.Context,
 	rawEntries []json.RawMessage,
 	queryText string,
 	keep bool,
+	source []events.Event,
 ) ([]json.RawMessage, error) {
 	entries := make([]*query.Entry, len(rawEntries))
 	for index, raw := range rawEntries {
@@ -80,6 +93,10 @@ func Select(
 			return nil, fmt.Errorf("decode entry %d: %w", index, err)
 		}
 		entries[index] = entry
+	}
+	entries, err := query.ProjectEvents(entries, source)
+	if err != nil {
+		return nil, err
 	}
 	executor := plugins.NewQueryExecutor()
 	if err := executor.AddRegistry(plugins.RegistryFromContext(ctx)); err != nil {
