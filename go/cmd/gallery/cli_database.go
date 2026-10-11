@@ -96,3 +96,32 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 	_, err = fmt.Fprintf(runtime.out, "created database %s with %d entries\n", databaseFile, result.Entries)
 	return err
 }
+
+func runDatabaseRemoveCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
+	databaseFile := stringValue(invocation.values["database"], "")
+	if databaseFile == "" {
+		configFile, err := commandConfigFile(invocation, runtime, true)
+		if err != nil {
+			return err
+		}
+		config, err := readGalleryConfig(configFile, runtime.env)
+		if err != nil {
+			return err
+		}
+		databaseFile = config.Database.File
+	}
+	queryText := stringValue(invocation.values["query"], "")
+	if queryText == "" {
+		return fmt.Errorf("database remove requires --query")
+	}
+	result, err := gallerydatabase.Filter(ctx, gallerydatabase.FilterOptions{
+		DatabaseFile: databaseFile, Query: queryText,
+		Keep:   boolValue(invocation.values["keep"], false),
+		DryRun: boolValue(invocation.values["dryRun"], false),
+	})
+	if err != nil {
+		return &cliExitError{Code: 1, Err: err}
+	}
+	_, err = fmt.Fprintf(runtime.out, "database entries %d -> %d\n", result.Before, result.After)
+	return err
+}

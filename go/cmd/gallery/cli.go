@@ -38,16 +38,17 @@ type buildMetadata struct {
 }
 
 type cliRuntime struct {
-	in         io.Reader
-	out        io.Writer
-	err        io.Writer
-	env        map[string]string
-	workingDir string
-	homeDir    string
-	galleryDir string
-	build      buildMetadata
-	plugins    *plugins.ExtensionRegistry
-	serve      func(serverLaunch) error
+	in          io.Reader
+	interactive bool
+	out         io.Writer
+	err         io.Writer
+	env         map[string]string
+	workingDir  string
+	homeDir     string
+	galleryDir  string
+	build       buildMetadata
+	plugins     *plugins.ExtensionRegistry
+	serve       func(serverLaunch) error
 }
 
 type serverLaunch struct {
@@ -79,15 +80,16 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		return cliRuntime{}, fmt.Errorf("get executable path: %w", err)
 	}
 	return cliRuntime{
-		in:         os.Stdin,
-		out:        os.Stdout,
-		err:        os.Stderr,
-		env:        environment(),
-		workingDir: workingDir,
-		homeDir:    homeDir,
-		galleryDir: filepath.Dir(executable),
-		build:      currentBuildMetadata(),
-		plugins:    plugins.NewExtensionRegistry(nil, nil, nil),
+		in:          os.Stdin,
+		interactive: stdinInteractive(),
+		out:         os.Stdout,
+		err:         os.Stderr,
+		env:         environment(),
+		workingDir:  workingDir,
+		homeDir:     homeDir,
+		galleryDir:  filepath.Dir(executable),
+		build:       currentBuildMetadata(),
+		plugins:     plugins.NewExtensionRegistry(nil, nil, nil),
 		serve: func(launch serverLaunch) error {
 			gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config, launch.Plugins)
 			if err != nil {
@@ -144,6 +146,22 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runExtractCLI(ctx, invocation, runtime)
 	case "database create":
 		runErr = runDatabaseCreateCLI(ctx, invocation, runtime)
+	case "database remove":
+		runErr = runDatabaseRemoveCLI(ctx, invocation, runtime)
+	case "storage purge":
+		runErr = runStoragePurgeCLI(invocation, runtime)
+	case "export static":
+		runErr = runExportStaticCLI(ctx, invocation, runtime)
+	case "export meta":
+		runErr = runExportMetaCLI(invocation, runtime)
+	case "fetch":
+		runErr = runFetchCLI(ctx, invocation, runtime)
+	case "cast":
+		runErr = runCastCLI(ctx, invocation, runtime)
+	case "plugin create":
+		runErr = runPluginCreateCLI(invocation, runtime)
+	case "interactive":
+		runErr = runInteractiveCLI(ctx, invocation, runtime)
 	case "run init":
 		runErr = runInit(invocation, runtime)
 	case "run import":
