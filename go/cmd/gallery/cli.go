@@ -95,6 +95,8 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		return runIndexCLI(ctx, invocation, runtime)
 	case "plugin list plugins":
 		return runPluginListCLI(ctx, invocation, runtime)
+	case "extract":
+		return runExtractCLI(ctx, invocation, runtime)
 	case "run init":
 		return runInit(invocation, runtime)
 	case "server", "run server":

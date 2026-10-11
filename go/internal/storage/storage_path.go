@@ -2,9 +2,22 @@ package storage
 
 import (
 	"path"
+	"path/filepath"
 	"strings"
 	"unicode/utf16"
 )
+
+// EntryFilename returns the local artifact path for a SHA-1 and suffix.
+func EntryFilename(storageDir, sha1sum, suffix string) string {
+	paths := GetStoragePaths(sha1sum)
+	return filepath.Join(storageDir, filepath.FromSlash(paths.Dir), paths.Prefix+"-"+suffix)
+}
+
+// EntryStorageName returns the slash-separated artifact name stored in caches.
+func EntryStorageName(sha1sum, suffix string) string {
+	paths := GetStoragePaths(sha1sum)
+	return nodePathJoin(paths.Dir, paths.Prefix+"-"+suffix)
+}
 
 func GetStoragePaths(sha1sum string) StoragePaths {
 	units := utf16.Encode([]rune(sha1sum))

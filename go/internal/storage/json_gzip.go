@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -52,14 +53,38 @@ func writeJSONGzipFile(filename string, data []byte) error {
 }
 
 func writeSafe(filename string, data []byte) error {
-	err := os.WriteFile(filename, data, 0o666)
-	if !os.IsNotExist(err) {
-		return err
-	}
 	if err := os.MkdirAll(filepath.Dir(filename), 0o777); err != nil {
 		return err
 	}
-	return os.WriteFile(filename, data, 0o666)
+	temporary, err := os.CreateTemp(filepath.Dir(filename), ".gallery-write-*")
+	if err != nil {
+		return err
+	}
+	temporaryName := temporary.Name()
+	written := false
+	defer func() {
+		if !written {
+			// Best-effort cleanup; the primary write error is returned to the caller.
+			_ = os.Remove(temporaryName)
+		}
+	}()
+	if err := temporary.Chmod(0o666); err != nil {
+		return errors.Join(err, temporary.Close())
+	}
+	if _, err := temporary.Write(data); err != nil {
+		return errors.Join(err, temporary.Close())
+	}
+	if err := temporary.Sync(); err != nil {
+		return errors.Join(err, temporary.Close())
+	}
+	if err := temporary.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(temporaryName, filename); err != nil {
+		return err
+	}
+	written = true
+	return nil
 }
 
 func unmarshalJSON(data []byte, target any) error {
