@@ -14,6 +14,7 @@ RUN uv sync --frozen --no-cache --no-dev --no-install-project
 FROM base AS models
 
 COPY config.py download_models.py ./
+COPY models/ /models/
 
 ENV HF_HOME=/models/hf \
     MODEL_DIR=/models
@@ -24,7 +25,8 @@ FROM python:3.13.5-slim-bookworm
 
 ARG SOURCE_COMMIT=unknown
 
-LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
 RUN apt-get update -yy \
   && apt-get install -yy --no-install-recommends ca-certificates libgomp1 \
@@ -38,6 +40,8 @@ WORKDIR /srv/app/reveries-inference-api
 COPY --from=base /srv/app/reveries-inference-api/.venv .venv
 COPY --from=models --chown=reveries:reveries /models /models
 COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py ./
+COPY LICENSE NOTICE ./
+COPY licenses/ licenses/
 
 ENV HF_HOME=/models/hf \
     HF_HUB_OFFLINE=1 \

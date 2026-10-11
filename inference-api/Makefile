@@ -34,7 +34,7 @@ right:
 	uv run pyright .
 
 image:
-	sudo docker build -t $(name):local .
+	$(MAKE) -C .. image-inference
 
 clean:
 	find . -type f -name '*.pyc' -delete

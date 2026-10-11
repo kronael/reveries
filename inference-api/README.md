@@ -7,6 +7,8 @@ to reclaim unused CPU inference buffers between object requests.
 
 Pinned model files are included in the production image. Runtime downloads
 are disabled. Model source notices and licenses are listed in [NOTICE](NOTICE).
+Image builds reuse the Hugging Face cache in `models/`. An empty cache downloads
+the pinned assets during the model build stage.
 
 ```sh
 make prepare

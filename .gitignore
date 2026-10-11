@@ -19,3 +19,5 @@ latest-e2e
 *.tsbuildinfo
 brun.sh
 go/gallery
+/inference-api/models/*
+!/inference-api/models/.gitkeep
