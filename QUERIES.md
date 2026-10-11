@@ -43,14 +43,15 @@ See the executable [grammar](packages/query/src/parser/grammar.ne) and [parser t
 
 | Syntax | Meaning | Supported fields |
 | --- | --- | --- |
-| `key:value` | Shorthand for `key = value` | Core text and numeric fields, plus plugin keys listed below |
-| `=` and `!=` | Equal and not equal | All comparison fields with a valid value |
+| `key:value` | Shorthand for `key = value` in core comparisons | Core text and numeric fields |
+| `=` and `!=` | Equal and not equal | Core comparison fields with a valid value |
 | `~` | Contains | `id`, text metadata, file fields, `tag`, and `object` |
 | `<`, `<=`, `>`, `>=` | Numeric or date comparison | Date parts, `date`, dimensions, `iso`, ratio, duration, coordinates, and file size |
 
 The parser accepts every comparison symbol for every identifier.
 The executor supports only the combinations in this reference.
 Unsupported combinations follow the [unknown-expression behavior](#errors-and-unknown-expressions).
+Plugins define their own operators. Semantic search requires `semantic:`; `semantic = "text"` does not request an embedding.
 
 ## Fields
 
@@ -152,7 +153,8 @@ tag:"order"
 ```
 
 Bare file values can contain slashes, as in `file:vacation/sunset.JPG`.
-When an HTTP client sends `q`, let it encode the complete query:
+For parity development against the Node reference API, let the HTTP client encode the complete query:
+The Go product API ignores this parameter.
 
 ```sh
 curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
@@ -162,7 +164,7 @@ curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
 ## Ordering
 
 Put one `order by` clause at the end of the query.
-The supported keys are `date`, `updated`, `duration`, `width`, `height`, `filesize`, and `random`.
+The supported core keys are `date`, `updated`, `duration`, `width`, `height`, `filesize`, and `random`.
 The supported count keys are `files`, `tags`, `faces`, and `objects`.
 
 ```text
@@ -178,6 +180,13 @@ Equal values use the entry date as a tie breaker in the same direction.
 
 The browser adds `order by date desc` when a normal route has no order clause.
 A year route adds ascending date order. The Node API preserves catalogue order when no plugin adds an order.
+The semantic plugin also accepts `order by semantic` with a semantic comparison.
+It defaults to descending similarity. An explicit `asc` reverses that order.
+
+```text
+semantic:"red boat" order by semantic desc
+```
+
 See [ordering](packages/query/src/query/order-by.js) and the [browser defaults](packages/webapp/src/plugin/defaultQueryPlugin.ts).
 
 ## Plugin-only keys
@@ -192,7 +201,9 @@ Browser bare text becomes one semantic expression. A query such as `red boat tag
 Node API bare text searches flattened metadata instead. That metadata includes the short ID, type, date, camera and location text,
 the first filename, tags, object classes, face expressions, and face age decades.
 
-Semantic search needs compatible model, version, and vector dimensions.
+Semantic search needs matching model, checkpoint revision, and vector dimensions.
+The current wire fields compare model, version, and dimensions; the version omits checkpoint revision.
+Operators must align image and text checkpoints separately. See [compatibility limits](ARCHITECTURE.md#compatibility-limits).
 Similar-image search uses a minimum score of `0.5`. Face search uses a distance below `0.55` and matching descriptor models.
 See the [semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts), [similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
 [face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts), and [metadata text](packages/query/src/stringify-entry.js).
@@ -206,9 +217,10 @@ See the [query executor](packages/plugin/src/query/queryExecutor.ts) and [remote
 A syntax error stops execution. The browser shows an alert and clears the result list.
 The Node database API returns HTTP 400. The Go API does not parse `q`.
 
-A valid expression with an unsupported field, operator, value, list, range, or function does not fail in the shipped browser or Node context.
+An unsupported core field, operator, value, list, range, or function does not fail in the shipped browser or Node context.
 The core executor installs a match-all filter for that clause and calls the context's error handler.
 The browser logs that it skipped the expression. The Node server logs a query error and continues.
+Plugin preparation can reject a query, including when the text embedding request fails.
 
 For example, `unknown:value tag:holiday` behaves like `tag:holiday`.
 `not unknown:value` matches no entries because `not` reverses the match-all clause.

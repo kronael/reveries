@@ -1,4 +1,4 @@
-# Gallery screens and states
+# Reveries screens and states
 
 The React app is a media browser with route-based lists and a full-screen viewer.
 This reference describes the main checkout at `3f964db2cbc353d2b92387340afb271804cbcad1`, reviewed on 2026-10-11.
@@ -33,7 +33,8 @@ Collections and MCP controls belong to [proposed work](ARCHITECTURE.md#proposed-
 ## Startup and shared navigation
 
 [AppContext](packages/webapp/src/AppContext.tsx) loads browser query plugins before showing routes.
-During that work, [AppLoading](packages/webapp/src/init/AppLoading.tsx) shows the Home Gallery loader and animated dots.
+During that work, [AppLoading](packages/webapp/src/init/AppLoading.tsx) shows animated dots and the upstream "Home Gallery" loader label.
+The installation examples set `webapp.title: Reveries` for the browser tab. The loader label is hardcoded separately.
 A rejected plugin-load promise shows "The app could not be loaded". There is no retry button in that component.
 Reloading the page starts initialization again.
 

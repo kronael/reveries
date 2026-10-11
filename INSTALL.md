@@ -42,7 +42,8 @@ Model builds and release checks require capacity beyond the safe limits recorded
 ### Local source build
 
 A complete local source build needs GNU Make, Node `22.23.2`, pnpm `10.14.0`,
-Python `3.13`, uv, and Go `1.25.12`.
+Python `3.13`, uv, and a Go toolchain that meets [go.mod](go/go.mod).
+The module declares `1.25.12` as its minimum Go version. Check the toolchain issues in [BUGS.md](BUGS.md) before release.
 Dependency preparation needs network access unless every required package is already cached.
 Check the version sources in [package.json](package.json), [go.mod](go/go.mod),
 and the [inference Makefile](inference-api/Makefile).
@@ -90,6 +91,8 @@ database:
   file: /srv/data/reveries/database.db
 events:
   file: /srv/data/reveries/events.db
+webapp:
+  title: Reveries
 server:
   host: 0.0.0.0
   port: 3000
@@ -294,6 +297,8 @@ database:
   file: /srv/data/reveries_dev/database.db
 events:
   file: /srv/data/reveries_dev/events.db
+webapp:
+  title: Reveries
 server:
   host: 127.0.0.1
   port: 49179
@@ -380,7 +385,8 @@ Export and purge operations have distinct effects. See [operator flows](FLOWS.md
 ## Install and run Playwright
 
 `tests/e2e` is a separate npm project. The root pnpm workspace does not install it.
-It has no lockfile, so install the exact `1.56.0` version named by its source manifest:
+Its manifest declares `^1.56.0` and has no lockfile.
+This example pins Playwright to `1.56.0`; transitive dependencies remain unlocked:
 
 ```sh
 cd tests/e2e

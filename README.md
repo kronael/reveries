@@ -41,7 +41,8 @@ Manual tags do not alter original files. [Product flows](FLOWS.md) explain persi
 
 ## Start from source
 
-Use GNU Make, Node `22.23.2`, pnpm `10.14.0`, Python `3.13`, uv, and Go `1.25.12`.
+Use GNU Make, Node `22.23.2`, pnpm `10.14.0`, Python `3.13`, uv, and a Go toolchain that meets `go.mod`.
+The Go module declares `1.25.12` as its minimum version. Check [toolchain issues](BUGS.md) before release.
 The versions and commands come from [package.json](package.json), [go.mod](go/go.mod),
 [Makefile](Makefile), and the [inference Makefile](inference-api/Makefile).
 
@@ -89,7 +90,8 @@ Reveries builds on [HomeGallery](https://github.com/xemle/home-gallery), created
 The upstream copyright and MIT permission notice remain in [licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt).
 Existing upstream package declarations and file notices retain their source licenses.
 Diagram sources and screenshot media credits appear in [NOTICE](NOTICE).
-The `@home-gallery/*` package names, file-format identities, and browser branding remain part of this checkout.
+The `@home-gallery/*` package names and file-format identities remain part of this checkout.
+The installation examples set the browser title to Reveries. Some hardcoded loader labels still use the upstream name.
 
 ## How to read this
 

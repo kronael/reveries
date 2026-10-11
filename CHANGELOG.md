@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+- Document every browser route, user task, and operator workflow in the product references.
+- Define supported query syntax and the Go/Node runtime differences.
+- Document source builds, absolute host paths, inference setup, and separate browser-test prerequisites.
+- Add desktop/mobile screen captures and an architecture diagram with mobile overviews.
+- Distribute Reveries under GPL-3.0-only and retain HomeGallery's full MIT notice and Sebastian Felis (xemle) attribution.
+
 ## [v0.1.0] — 20261002
 
 > Reveries v0.1.0 — first checkpoint, one line

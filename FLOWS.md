@@ -1,4 +1,4 @@
-# Gallery and operator flows
+# Reveries user and operator flows
 
 These flows describe the main checkout at `3f964db2cbc353d2b92387340afb271804cbcad1`, reviewed on 2026-10-11.
 They connect user intent to routes, requests, durable writes, and failure outcomes.

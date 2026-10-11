@@ -1,7 +1,9 @@
 # Reveries webapp development
 
 The React 19, Tailwind 4, Vite application provides Reveries' browser UI.
-It keeps HomeGallery package names and branding in this checkout.
+It keeps the `@home-gallery/*` package names in this checkout.
+Set `webapp.title: Reveries` in the gallery configuration for the browser tab.
+Some hardcoded loader labels still use the upstream name.
 The server serves its static build and injects application configuration.
 There is no separate production frontend server process.
 
