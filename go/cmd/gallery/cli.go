@@ -101,6 +101,8 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		return runDatabaseCreateCLI(ctx, invocation, runtime)
 	case "run init":
 		return runInit(invocation, runtime)
+	case "run import":
+		return runImportCLI(ctx, invocation, runtime)
 	case "server", "run server":
 		return runServerCLI(invocation, runtime)
 	default:

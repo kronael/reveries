@@ -93,8 +93,21 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		if !exists {
 			return result, fmt.Errorf("index %s does not exist", indexFile)
 		}
+		items := index.Data
+		if options.Journal != "" {
+			journal, err := galleryindex.ReadJournal(indexFile, options.Journal)
+			if err != nil {
+				return result, err
+			}
+			if journal.IndexCreated != index.Created {
+				return result, fmt.Errorf("journal is for index %s, current index was created %s", journal.IndexCreated, index.Created)
+			}
+			items = append(append([]galleryindex.Entry{}, journal.Data.Adds...), journal.Data.Changes...)
+			sort.Slice(items, func(left, right int) bool { return items[left].Filename < items[right].Filename })
+			index.Base = journal.Base
+		}
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
-		for _, item := range index.Data {
+		for _, item := range items {
 			if !item.IsFile || item.SHA1Sum == "" {
 				continue
 			}
