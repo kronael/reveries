@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useClientRect } from '../utils/useClientRect';
+import { faceLabel } from './face-label';
 
 export function MediaAnnotations({media, imgRef, src}: {media: any, imgRef: React.RefObject<HTMLImageElement | null>, src: string}) {
   const navigate = useNavigate();
@@ -47,7 +48,7 @@ export function MediaAnnotations({media, imgRef, src}: {media: any, imgRef: Reac
       }
       return (
         <div key={i} className='absolute flex items-start border border-pink-700 rounded group hover:bg-pink-900/15 hover:cursor-pointer' style={style} onClick={() => selectFace(shortId, i)}>
-          <span className="px-2 text-pink-700 rounded-br group-hover:bg-pink-700 group-hover:text-gray-200">{face.gender} ~{face.age}y</span>
+          <span className="px-2 text-pink-700 rounded-br group-hover:bg-pink-700 group-hover:text-gray-200">{faceLabel(face)}</span>
         </div>
       );
     }))

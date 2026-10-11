@@ -31,7 +31,7 @@ export type TDatabaseEntry = {
     type: string
   }[]
   objects?: {class: string, score: number}[]
-  faces?: {gender: string, age: number, descriptor?: number[]}[]
+  faces?: {gender: string, age?: number, descriptorModel?: string, descriptor?: number[]}[]
   similarityHash?: string
   semanticEmbedding?: {
     schema: number

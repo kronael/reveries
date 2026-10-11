@@ -6,8 +6,23 @@ import { imageEntry } from '../test/fixtures'
 import { MediaNav } from './MediaNav'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
+import { Details } from './Details'
+import { SingleTagDialogProvider } from '../dialog/tag-dialog-provider'
 
 describe('media elements', () => {
+  /** SFace descriptors omit measurements; legacy measurements remain visible. */
+  it('renders real face metadata without fabricated ages', () => {
+    const entry = imageEntry({faces: [
+      {gender: 'unknown', descriptorModel: 'opencv/face_recognition_sface@revision'},
+      {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
+      {gender: 'unknown', age: 0, descriptorModel: 'opencv/face_recognition_sface@revision'},
+    ]})
+    render(<SingleTagDialogProvider><Details entry={entry} dispatch={() => undefined} /></SingleTagDialogProvider>)
+    expect(screen.getAllByText('Face')).toHaveLength(2)
+    expect(screen.getByText('female (~22y)')).not.toBeNull()
+    expect(screen.queryByText(/unknown|~0y/)).toBeNull()
+  })
+
   it('renders named image and video media with prefix-relative URLs', () => {
     const image = imageEntry()
     const imageView = render(<MediaViewImage media={image} showAnnotations={false} zoomFactor={1} />)

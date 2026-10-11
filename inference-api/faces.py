@@ -103,18 +103,6 @@ class Faces:
                 },
                 "score": score,
             },
-            "gender": "unknown",
-            "genderProbability": 0.0,
-            "age": 0.0,
-            "expressions": {
-                "neutral": 1.0,
-                "happy": 0.0,
-                "sad": 0.0,
-                "angry": 0.0,
-                "fearful": 0.0,
-                "disgusted": 0.0,
-                "surprised": 0.0,
-            },
             "landmarks": {
                 "positions": points,
                 "leftEye": points[:1],

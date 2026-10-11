@@ -5,6 +5,7 @@ NODE ?= node
 PNPM ?= pnpm
 STATICCHECK ?= $(CURDIR)/dist/staticcheck
 GOVULNCHECK ?= $(CURDIR)/dist/govulncheck
+TEST_PACKAGES ?= ./...
 
 prepare:
 	$(GO) mod download
@@ -27,7 +28,7 @@ oracle:
 		--filter @home-gallery/storage build
 
 test:
-	$(GO) test -race -count=1 ./...
+	$(GO) test -race -count=1 $(TEST_PACKAGES)
 
 test-contract:
 	$(GO) test -race -count=1 -timeout=5m -v ./cmd/gallery \

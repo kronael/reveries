@@ -752,13 +752,23 @@ func normalizeFaces(raw any) []map[string]any {
 		y, _ := number(box["y"])
 		boxWidth, _ := number(box["width"])
 		boxHeight, _ := number(box["height"])
-		age, _ := number(face["age"])
 		genderScore, _ := number(face["genderProbability"])
 		gender := "unknown"
 		if genderScore > 0.7 {
 			gender, _ = face["gender"].(string)
 		}
-		result = append(result, map[string]any{"age": round(age, 1), "gender": gender, "expressions": topExpressions(face["expressions"]), "x": round(x/width, 3), "y": round(y/height, 3), "width": round(boxWidth/width, 2), "height": round(boxHeight/height, 2), "descriptorModel": model, "descriptor": descriptorValues(face["descriptor"])})
+		mapped := map[string]any{
+			"gender": gender, "x": round(x/width, 3), "y": round(y/height, 3),
+			"width": round(boxWidth/width, 2), "height": round(boxHeight/height, 2),
+			"descriptorModel": model, "descriptor": descriptorValues(face["descriptor"]),
+		}
+		if age, ok := number(face["age"]); ok {
+			mapped["age"] = round(age, 1)
+		}
+		if expressions, ok := face["expressions"]; ok {
+			mapped["expressions"] = topExpressions(expressions)
+		}
+		result = append(result, mapped)
 	}
 	return result
 }

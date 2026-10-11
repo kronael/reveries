@@ -12,6 +12,7 @@ import { formatDate, humanizeBytes, humanizeDuration } from "../utils/format";
 import { MediaViewDisableFlags } from "./MediaViewPage";
 import { FeatureFlags } from '../config/AppConfig';
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl';
+import { faceLabel } from './face-label';
 
 const sourceUrl = (index: string, filename: string) => {
   const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
@@ -282,7 +283,7 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
               </div>
               <div>
                 <p className="inline-flex flex-wrap gap-2">{entry.faces.map(face => (
-                  <span>{face.gender} (~{face.age.toFixed()}y)</span>
+                  <span>{faceLabel(face)}</span>
                 ))}</p>
               </div>
             </div>

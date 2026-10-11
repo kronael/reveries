@@ -182,3 +182,6 @@ def test_face_adapter_normalizes_the_sface_descriptor() -> None:
         "score": pytest.approx(0.9),
     }
     assert result[0]["descriptor"] == pytest.approx([0.6, 0.8])
+    assert not {"age", "gender", "genderProbability", "expressions"}.intersection(
+        result[0]
+    )
