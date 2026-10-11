@@ -17,23 +17,15 @@ func TestCLIImportRunsCompletePipelineAndCommitsIndex(t *testing.T) {
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("image"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	bin := filepath.Join(runtime.workingDir, "bin")
-	if err := os.Mkdir(bin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeExecutable(t, filepath.Join(bin, "exiftool"), "#!/bin/sh\nprintf '[{\"ImageWidth\":2,\"ImageHeight\":1}]'\n")
-	writeExecutable(t, filepath.Join(bin, "ffmpeg"), "#!/bin/sh\nfor arg do output=$arg; done\nprintf '\\377\\330fixture' > \"$output\"\n")
-	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	writeNativeImage(t, filepath.Join(sourceDir, "one.jpg"))
 	indexFile := filepath.Join(runtime.workingDir, "photos.idx")
 	storageDir := filepath.Join(runtime.workingDir, "storage")
 	databaseFile := filepath.Join(runtime.workingDir, "database.db")
 	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
 	config := "sources:\n  - dir: '" + sourceDir + "'\n    index: '" + indexFile + "'\n" +
 		"storage:\n  dir: '" + storageDir + "'\n" +
-		"database:\n  file: '" + databaseFile + "'\n"
+		"database:\n  file: '" + databaseFile + "'\n" +
+		"extractor:\n  apiServer:\n    url: ''\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}

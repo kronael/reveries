@@ -6,17 +6,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/common"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
+
+const defaultToolTimeout = 30 * time.Second
 
 // CommandRunner executes an owned native media command and returns stdout.
 type CommandRunner interface {
@@ -28,32 +36,64 @@ type OSCommandRunner struct{}
 
 func (OSCommandRunner) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, name, arguments...)
+	command.WaitDelay = time.Second
+	var stderr bytes.Buffer
+	command.Stderr = &stderr
 	output, err := command.Output()
 	if err != nil {
+		message := strings.TrimSpace(stderr.String())
+		if message != "" {
+			return nil, fmt.Errorf("run %s: %w: %s", name, err, message)
+		}
 		return nil, fmt.Errorf("run %s: %w", name, err)
 	}
 	return output, nil
 }
 
-// PipelineOptions selects index inputs, storage, tools, and remote services.
+// PipelineOptions selects index inputs, filters, storage, native tools, and services.
 type PipelineOptions struct {
-	IndexFiles []string
-	Journal    string
-	StorageDir string
-	Skip       int
-	Limit      int
-	ExifTool   string
-	FFProbe    string
-	FFmpeg     string
-	Runner     CommandRunner
-	Services   *plugins.Services
-	Now        func() time.Time
+	IndexFiles           []string
+	Journal              string
+	StorageDir           string
+	ChecksumFrom         string
+	Excludes             []string
+	ExcludeFromFile      string
+	Skip                 int
+	Limit                int
+	Concurrent           int
+	PreviewSizes         []int
+	PreviewQuality       int
+	VideoPreviewSize     int
+	VideoExtension       string
+	VideoFrameCount      int
+	VideoScale           string
+	VideoFrameRate       int
+	MaxVideoBitRate      int
+	VideoEncoder         string
+	VideoPreset          string
+	VideoProfile         string
+	VideoLevel           string
+	AddFFmpegArgs        []string
+	CustomFFmpegArgs     []string
+	GeoURL               string
+	GeoLanguages         []string
+	ExifTool             string
+	FFProbe              string
+	FFmpeg               string
+	ToolTimeout          time.Duration
+	Runner               CommandRunner
+	Services             *plugins.Services
+	RemoteConcurrent     int
+	DisabledCapabilities []string
+	Now                  func() time.Time
+	remoteSlots          chan struct{}
+	geo                  *geoCoordinator
 }
 
 // Failure records one unresolved local or remote extraction stage.
 type Failure struct {
 	Entry      string `json:"entry"`
-	Capability string `json:"capability"`
+	Capability string `json:"capability,omitempty"`
 	Stage      string `json:"stage"`
 	Error      string `json:"error"`
 }
@@ -65,11 +105,102 @@ type PipelineResult struct {
 	Failures  []Failure
 }
 
-// RunPipeline extracts indexed files and publishes caches only after artifacts.
+type extractionJob struct {
+	indexName string
+	base      string
+	item      galleryindex.Entry
+	jpeg      string
+}
+
+type extractionResult struct {
+	entry    storage.Entry
+	failures []Failure
+}
+
+type geoCoordinator struct {
+	mutex   sync.Mutex
+	last    time.Time
+	limited bool
+}
+
+// RunPipeline performs deterministic phased extraction and only publishes successful caches.
 func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, error) {
 	if options.StorageDir == "" {
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
+	setPipelineDefaults(&options)
+	options.remoteSlots = make(chan struct{}, options.RemoteConcurrent)
+	options.geo = &geoCoordinator{}
+	patterns, err := extractionPatterns(options.Excludes, options.ExcludeFromFile)
+	if err != nil {
+		return PipelineResult{}, err
+	}
+	jobs, skipped, err := collectJobs(ctx, options, patterns)
+	if err != nil {
+		return PipelineResult{}, err
+	}
+	results := make([]extractionResult, len(jobs))
+	var entryLocks sync.Map
+	workers := min(max(options.Concurrent, 1), max(len(jobs), 1))
+	queue := make(chan int)
+	var group sync.WaitGroup
+	for range workers {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for position := range queue {
+				job := jobs[position]
+				lockValue, _ := entryLocks.LoadOrStore(job.item.SHA1Sum, &sync.Mutex{})
+				lock := lockValue.(*sync.Mutex)
+				lock.Lock()
+				entry, failures := processEntry(ctx, options, job)
+				lock.Unlock()
+				results[position] = extractionResult{entry: entry, failures: failures}
+			}
+		}()
+	}
+	for position := range jobs {
+		select {
+		case queue <- position:
+		case <-ctx.Done():
+			close(queue)
+			group.Wait()
+			return PipelineResult{}, ctx.Err()
+		}
+	}
+	close(queue)
+	group.Wait()
+
+	result := PipelineResult{Processed: len(jobs), Skipped: skipped}
+	caches := map[string][]storage.Entry{}
+	for _, extracted := range results {
+		result.Failures = append(result.Failures, extracted.failures...)
+		if len(extracted.failures) != 0 || extracted.entry.SHA1Sum == "" {
+			continue
+		}
+		cacheFile := storage.GetEntryFilesCacheFilename(extracted.entry)
+		caches[cacheFile] = append(caches[cacheFile], extracted.entry)
+	}
+	cacheFiles := make([]string, 0, len(caches))
+	for name := range caches {
+		cacheFiles = append(cacheFiles, name)
+	}
+	sort.Strings(cacheFiles)
+	for _, cacheFile := range cacheFiles {
+		if _, err := storage.UpdateEntryFilesCache(options.StorageDir, cacheFile, caches[cacheFile], storage.Clock(options.Now)); err != nil {
+			return result, err
+		}
+	}
+	if err := writeFailures(options.StorageDir, result.Failures); err != nil {
+		return result, err
+	}
+	if len(result.Failures) != 0 {
+		return result, fmt.Errorf("extraction failed for %d stages", len(result.Failures))
+	}
+	return result, nil
+}
+
+func setPipelineDefaults(options *PipelineOptions) {
 	if options.Runner == nil {
 		options.Runner = OSCommandRunner{}
 	}
@@ -82,187 +213,718 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	if options.FFmpeg == "" {
 		options.FFmpeg = "ffmpeg"
 	}
-	result := PipelineResult{}
-	caches := map[string][]storage.Entry{}
-	position := 0
+	if options.ToolTimeout <= 0 {
+		options.ToolTimeout = defaultToolTimeout
+	}
+	if options.Concurrent <= 0 {
+		options.Concurrent = 1
+	}
+	if len(options.PreviewSizes) == 0 {
+		options.PreviewSizes = []int{1920, 1280, 800, 320, 128}
+	}
+	if options.PreviewQuality <= 0 {
+		options.PreviewQuality = 80
+	}
+	if options.VideoPreviewSize <= 0 {
+		options.VideoPreviewSize = 720
+	}
+	if options.VideoExtension == "" {
+		options.VideoExtension = "mp4"
+	}
+	if options.VideoFrameCount <= 0 {
+		options.VideoFrameCount = 5
+	}
+	if options.VideoFrameRate <= 0 {
+		options.VideoFrameRate = 30
+	}
+	if options.MaxVideoBitRate <= 0 {
+		options.MaxVideoBitRate = 4000
+	}
+	if options.VideoEncoder == "" {
+		options.VideoEncoder = "libx264"
+	}
+	if options.VideoPreset == "" {
+		options.VideoPreset = "slow"
+	}
+	if options.VideoProfile == "" {
+		options.VideoProfile = "baseline"
+	}
+	if options.VideoLevel == "" {
+		options.VideoLevel = "3.0"
+	}
+	if len(options.GeoLanguages) == 0 {
+		options.GeoLanguages = []string{"en"}
+	}
+	if options.RemoteConcurrent <= 0 {
+		options.RemoteConcurrent = 5
+	}
+}
+
+func collectJobs(ctx context.Context, options PipelineOptions, patterns []string) ([]extractionJob, int, error) {
+	all := []extractionJob{}
 	for _, indexFile := range options.IndexFiles {
+		if err := ctx.Err(); err != nil {
+			return nil, 0, err
+		}
 		index, exists, err := galleryindex.Read(indexFile)
 		if err != nil {
-			return result, err
+			return nil, 0, err
 		}
 		if !exists {
-			return result, fmt.Errorf("index %s does not exist", indexFile)
+			return nil, 0, fmt.Errorf("index %s does not exist", indexFile)
 		}
 		items := index.Data
+		projected := index.Data
 		if options.Journal != "" {
 			journal, err := galleryindex.ReadJournal(indexFile, options.Journal)
 			if err != nil {
-				return result, err
+				return nil, 0, err
 			}
 			if journal.IndexCreated != index.Created {
-				return result, fmt.Errorf("journal is for index %s, current index was created %s", journal.IndexCreated, index.Created)
+				return nil, 0, fmt.Errorf("journal is for index %s, current index was created %s", journal.IndexCreated, index.Created)
 			}
 			items = append(append([]galleryindex.Entry{}, journal.Data.Adds...), journal.Data.Changes...)
 			sort.Slice(items, func(left, right int) bool { return items[left].Filename < items[right].Filename })
+			projected = projectJournalEntries(projected, journal.Data)
 			index.Base = journal.Base
 		}
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
+		companions := jpegCompanions(projected, index.Base)
 		for _, item := range items {
-			if !item.IsFile || item.SHA1Sum == "" {
+			if !eligibleItem(item, options.ChecksumFrom, patterns) {
 				continue
 			}
-			if position < options.Skip {
-				position++
-				result.Skipped++
-				continue
-			}
-			if options.Limit > 0 && result.Processed >= options.Limit {
-				break
-			}
-			entry, failures, err := processEntry(ctx, options, indexName, index.Base, item)
-			if err != nil {
-				failures = append(failures, Failure{
-					Entry: indexName + ":" + item.Filename, Stage: "local", Error: err.Error(),
-				})
-			}
-			result.Failures = append(result.Failures, failures...)
-			result.Processed++
-			cacheFile := storage.GetEntryFilesCacheFilename(entry)
-			caches[cacheFile] = append(caches[cacheFile], entry)
+			all = append(all, extractionJob{indexName: indexName, base: index.Base, item: item, jpeg: companions[sidecarStem(item.Filename)]})
 		}
 	}
-	for cacheFile, entries := range caches {
-		if _, err := storage.UpdateEntryFilesCache(options.StorageDir, cacheFile, entries, storage.Clock(options.Now)); err != nil {
-			return result, err
-		}
+	skipped := min(max(options.Skip, 0), len(all))
+	all = all[skipped:]
+	if options.Limit > 0 && len(all) > options.Limit {
+		all = all[:options.Limit]
 	}
-	if err := writeFailures(options.StorageDir, result.Failures); err != nil {
-		return result, err
-	}
-	if len(result.Failures) > 0 {
-		return result, fmt.Errorf("extraction failed for %d stages", len(result.Failures))
-	}
-	return result, nil
+	return all, skipped, nil
 }
 
-func processEntry(
-	ctx context.Context,
-	options PipelineOptions,
-	indexName string,
-	base string,
-	item galleryindex.Entry,
-) (storage.Entry, []Failure, error) {
-	entry := storage.Entry{
-		IndexName: indexName, Filename: item.Filename, SHA1Sum: item.SHA1Sum,
-		Files: []string{}, Meta: storage.NewMetadata(),
+func projectJournalEntries(current []galleryindex.Entry, changes galleryindex.Changes) []galleryindex.Entry {
+	byName := make(map[string]galleryindex.Entry, len(current)+len(changes.Adds))
+	for _, entry := range current {
+		byName[entry.Filename] = entry
+	}
+	for _, entry := range changes.Removes {
+		delete(byName, entry.Filename)
+	}
+	for _, entry := range changes.Changes {
+		byName[entry.Filename] = entry
+	}
+	for _, entry := range changes.Adds {
+		byName[entry.Filename] = entry
+	}
+	result := make([]galleryindex.Entry, 0, len(byName))
+	for _, entry := range byName {
+		result = append(result, entry)
+	}
+	return result
+}
+
+func extractionPatterns(configured []string, filename string) ([]string, error) {
+	patterns := append([]string(nil), configured...)
+	if filename == "" {
+		return patterns, nil
+	}
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, fmt.Errorf("read extractor excludes %s: %w", filename, err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "#") {
+			patterns = append(patterns, line)
+		}
+	}
+	return patterns, nil
+}
+
+func eligibleItem(item galleryindex.Entry, checksumFrom string, patterns []string) bool {
+	if !item.IsFile || item.SHA1Sum == "" || item.Size <= 0 || mediaTypeByName(item.Filename) == "" {
+		return false
+	}
+	if checksumFrom != "" && item.SHA1SumDate != nil && *item.SHA1SumDate < checksumFrom {
+		return false
+	}
+	name := filepath.ToSlash(item.Filename)
+	for _, pattern := range patterns {
+		matched, _ := path.Match(pattern, name)
+		if matched || strings.HasSuffix(pattern, "/**") && strings.HasPrefix(name, strings.TrimSuffix(pattern, "**")) {
+			return false
+		}
+	}
+	return true
+}
+
+func jpegCompanions(items []galleryindex.Entry, base string) map[string]string {
+	result := map[string]string{}
+	for _, item := range items {
+		ext := strings.ToLower(filepath.Ext(item.Filename))
+		if item.IsFile && (ext == ".jpg" || ext == ".jpeg" || ext == ".jpe") {
+			if source, err := sourceFilename(base, item.Filename); err == nil {
+				result[sidecarStem(item.Filename)] = source
+			}
+		}
+	}
+	return result
+}
+
+func sidecarStem(filename string) string {
+	ext := filepath.Ext(filename)
+	stem := strings.TrimSuffix(filename, ext)
+	if second := filepath.Ext(stem); second != "" {
+		stem = strings.TrimSuffix(stem, second)
+	}
+	return strings.ToLower(filepath.ToSlash(stem))
+}
+
+func processEntry(ctx context.Context, options PipelineOptions, job extractionJob) (storage.Entry, []Failure) {
+	item := job.item
+	entry := storage.Entry{IndexName: job.indexName, Filename: item.Filename, SHA1Sum: item.SHA1Sum, Files: []string{}, Meta: storage.NewMetadata()}
+	fail := func(stage string, err error) (storage.Entry, []Failure) {
+		return entry, []Failure{{Entry: job.indexName + ":" + item.Filename, Stage: stage, Error: err.Error()}}
 	}
 	existing, err := storage.ReadEntryFiles(entry, options.StorageDir)
 	if err != nil {
-		return entry, nil, err
+		return fail("storage", err)
 	}
-	entry.Files = existing.Files
-	entry.Meta = existing.Meta
-	source, err := sourceFilename(base, item.Filename)
+	entry.Files, entry.Meta = existing.Files, existing.Meta
+	source, err := sourceFilename(job.base, item.Filename)
 	if err != nil {
-		return entry, nil, err
+		return fail("source", err)
 	}
 	mediaType := mediaTypeByName(item.Filename)
-	if mediaType == "" {
-		return entry, nil, nil
-	}
 	if !hasSuffix(entry.Files, item.SHA1Sum, ExifSuffix) {
-		output, err := options.Runner.Run(ctx, options.ExifTool, "-json", "-struct", source)
+		output, err := runTool(ctx, options, options.ExifTool, "-json", "-struct", source)
 		if err != nil {
-			return entry, nil, err
+			return fail("exif", err)
 		}
 		var documents []map[string]any
-		if err := json.Unmarshal(output, &documents); err != nil {
-			return entry, nil, fmt.Errorf("decode exif for %s: %w", item.Filename, err)
+		if err := json.Unmarshal(output, &documents); err != nil || len(documents) == 0 {
+			if err == nil {
+				err = errors.New("empty result")
+			}
+			return fail("exif", fmt.Errorf("decode %s: %w", item.Filename, err))
 		}
-		if len(documents) == 0 {
-			return entry, nil, fmt.Errorf("decode exif for %s: empty result", item.Filename)
-		}
+		normalizeExifGPS(documents[0])
 		if err := writeArtifact(&entry, options.StorageDir, ExifSuffix, documents[0]); err != nil {
-			return entry, nil, err
+			return fail("exif-write", err)
 		}
 	}
-	if mediaType == "video" && !hasSuffix(entry.Files, item.SHA1Sum, FFProbeSuffix) {
-		output, err := options.Runner.Run(ctx, options.FFProbe, append(ffprobeArguments, source)...)
+	if mediaType == "meta" {
+		return entry, nil
+	}
+	if mediaType == "video" {
+		if err := extractVideo(ctx, options, source, &entry); err != nil {
+			return fail("video", err)
+		}
+	} else {
+		if err := extractImage(ctx, options, source, job.jpeg, mediaType, &entry); err != nil {
+			return fail("image", err)
+		}
+	}
+	if err := extractVibrant(ctx, options, &entry); err != nil {
+		return fail("vibrant", err)
+	}
+	if err := extractGeo(ctx, options, &entry); err != nil {
+		return fail("geo-reverse", err)
+	}
+	failures := extractRemote(ctx, options, mediaType, &entry)
+	return entry, failures
+}
+
+func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, mediaType string, entry *storage.Entry) error {
+	previewSource := source
+	if mediaType == "rawImage" {
+		if jpeg != "" && jpeg != source {
+			previewSource = jpeg
+		} else {
+			if !hasSuffix(entry.Files, entry.SHA1Sum, RawPreviewSuffix) {
+				var data []byte
+				var err error
+				if ext := strings.ToLower(filepath.Ext(source)); ext == ".heic" || ext == ".heif" {
+					data, err = renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+				} else {
+					data, err = runTool(ctx, options, options.ExifTool, "-b", "-PreviewImage", source)
+					if err == nil && len(data) == 0 {
+						err = errors.New("RAW file has no embedded PreviewImage")
+					}
+				}
+				if err != nil {
+					return err
+				}
+				if err := writeArtifactBytes(entry, options.StorageDir, RawPreviewSuffix, data); err != nil {
+					return err
+				}
+			}
+			previewSource = storage.EntryFilename(options.StorageDir, entry.SHA1Sum, RawPreviewSuffix)
+			if !hasSuffix(entry.Files, entry.SHA1Sum, RawPreviewExifSuffix) {
+				output, err := runTool(ctx, options, options.ExifTool, "-json", "-struct", previewSource)
+				if err != nil {
+					return err
+				}
+				var documents []map[string]any
+				if err := json.Unmarshal(output, &documents); err != nil || len(documents) == 0 {
+					return fmt.Errorf("decode raw preview exif for %s", entry.Filename)
+				}
+				if err := writeArtifact(entry, options.StorageDir, RawPreviewExifSuffix, documents[0]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, size := range options.PreviewSizes {
+		suffix := fmt.Sprintf("image-preview-%d.jpg", size)
+		if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
+			previewSource = storage.EntryFilename(options.StorageDir, entry.SHA1Sum, suffix)
+			continue
+		}
+		data, err := renderJPEG(ctx, options, previewSource, size)
 		if err != nil {
-			return entry, nil, err
+			return err
+		}
+		if err := writeArtifactBytes(entry, options.StorageDir, suffix, data); err != nil {
+			return err
+		}
+		previewSource = storage.EntryFilename(options.StorageDir, entry.SHA1Sum, suffix)
+	}
+	return nil
+}
+
+func extractVideo(ctx context.Context, options PipelineOptions, source string, entry *storage.Entry) error {
+	if !hasSuffix(entry.Files, entry.SHA1Sum, FFProbeSuffix) {
+		output, err := runTool(ctx, options, options.FFProbe, append(ffprobeArguments, source)...)
+		if err != nil {
+			return err
 		}
 		var data map[string]any
 		if err := json.Unmarshal(output, &data); err != nil {
-			return entry, nil, fmt.Errorf("decode ffprobe for %s: %w", item.Filename, err)
+			return fmt.Errorf("decode ffprobe for %s: %w", entry.Filename, err)
 		}
 		data["_gallery"] = map[string]any{"version": float64(FFProbeGalleryVersion)}
-		if err := writeArtifact(&entry, options.StorageDir, FFProbeSuffix, data); err != nil {
-			return entry, nil, err
+		if err := writeArtifact(entry, options.StorageDir, FFProbeSuffix, data); err != nil {
+			return err
 		}
 	}
-	previewSuffix := "preview-800.jpg"
-	if mediaType == "video" {
-		previewSuffix = VideoPosterSuffix
+	previewSuffix := fmt.Sprintf("video-preview-%d.%s", options.VideoPreviewSize, options.VideoExtension)
+	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
+		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
+		data, err := renderFile(ctx, options, "."+options.VideoExtension, options.FFmpeg, arguments...)
+		if err != nil {
+			return err
+		}
+		if err := writeArtifactBytes(entry, options.StorageDir, previewSuffix, data); err != nil {
+			return err
+		}
 	}
-	if !hasSuffix(entry.Files, item.SHA1Sum, previewSuffix) {
-		temporary, err := os.CreateTemp("", ".gallery-preview-*.jpg")
+	if !hasSuffix(entry.Files, entry.SHA1Sum, VideoPosterSuffix) {
+		data, err := renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
 		if err != nil {
-			return entry, nil, err
+			return err
 		}
-		previewFile := temporary.Name()
-		if err := temporary.Close(); err != nil {
-			return entry, nil, err
+		if err := writeArtifactBytes(entry, options.StorageDir, VideoPosterSuffix, data); err != nil {
+			return err
 		}
-		defer func() {
-			// Best-effort cleanup; command/read errors remain primary.
-			_ = os.Remove(previewFile)
-		}()
-		arguments := []string{"-v", "error", "-y", "-i", source, "-vf", "scale='min(800,iw)':-2", "-frames:v", "1", previewFile}
-		if _, err := options.Runner.Run(ctx, options.FFmpeg, arguments...); err != nil {
-			return entry, nil, err
+	}
+	poster := storage.EntryFilename(options.StorageDir, entry.SHA1Sum, VideoPosterSuffix)
+	if err := extractImage(ctx, options, poster, "", "image", entry); err != nil {
+		return err
+	}
+	duration := videoDuration(entry)
+	for frame := 1; frame <= options.VideoFrameCount; frame++ {
+		suffix := fmt.Sprintf("video-frame-%03d.jpg", frame)
+		if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
+			continue
 		}
-		data, err := os.ReadFile(previewFile)
+		mark := duration * float64(frame-1) / float64(options.VideoFrameCount)
+		data, err := renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-ss", strconv.FormatFloat(mark, 'f', 3, 64), "-i", storage.EntryFilename(options.StorageDir, entry.SHA1Sum, previewSuffix), "-frames:v", "1", "-q:v", "2")
 		if err != nil {
-			return entry, nil, err
+			return err
 		}
-		if err := writeArtifactBytes(&entry, options.StorageDir, previewSuffix, data); err != nil {
-			return entry, nil, err
+		if err := writeArtifactBytes(entry, options.StorageDir, suffix, data); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func videoFFmpegArguments(entry *storage.Entry, options PipelineOptions) []string {
+	arguments := []string{}
+	if len(options.CustomFFmpegArgs) != 0 {
+		arguments = append(arguments, flattenFFmpegArguments(options.CustomFFmpegArgs)...)
+		if videoIsPortrait(entry) {
+			for position, argument := range arguments {
+				arguments[position] = fixRotatedScaleArgument(argument)
+			}
+		}
+	} else {
+		scale := options.VideoScale
+		if scale == "" {
+			scale = fmt.Sprintf("-2:'min(%d,ih)'", options.VideoPreviewSize)
+		}
+		if videoIsPortrait(entry) {
+			scale = swapVideoScale(scale)
+		}
+		arguments = append(arguments,
+			"-c:v", options.VideoEncoder, "-c:a", "aac",
+			"-r", strconv.Itoa(options.VideoFrameRate), "-vf", "scale="+scale+",format=yuv420p",
+			"-preset", options.VideoPreset, "-tune", "film", "-profile:v", options.VideoProfile,
+			"-level:v", options.VideoLevel, "-maxrate", strconv.Itoa(options.MaxVideoBitRate)+"k",
+			"-bufsize", strconv.Itoa(2*options.MaxVideoBitRate)+"k", "-movflags", "+faststart", "-b:a", "128k",
+		)
+	}
+	arguments = append(arguments, flattenFFmpegArguments(options.AddFFmpegArgs)...)
+	return append(arguments, "-f", options.VideoExtension)
+}
+
+func flattenFFmpegArguments(configured []string) []string {
+	result := []string{}
+	for _, value := range configured {
+		result = append(result, strings.Fields(value)...)
+	}
+	return result
+}
+
+func videoIsPortrait(entry *storage.Entry) bool {
+	raw, ok := entry.Meta.Get("ffprobe")
+	if !ok {
+		return false
+	}
+	var metadata map[string]any
+	if json.Unmarshal(raw, &metadata) != nil {
+		return false
+	}
+	streams, _ := metadata["streams"].([]any)
+	for _, rawStream := range streams {
+		stream, _ := rawStream.(map[string]any)
+		if stream["codec_type"] != "video" {
+			continue
+		}
+		list, _ := stream["side_data_list"].([]any)
+		for _, rawSideData := range list {
+			sideData, _ := rawSideData.(map[string]any)
+			rotation, _ := sideData["rotation"].(float64)
+			if sideData["side_data_type"] == "Display Matrix" && (rotation == -90 || rotation == 90) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func swapVideoScale(scale string) string {
+	parts := strings.SplitN(scale, ":", 2)
+	if len(parts) != 2 {
+		return swapVideoDimensions(scale)
+	}
+	return swapVideoDimensions(parts[1]) + ":" + swapVideoDimensions(parts[0])
+}
+
+func swapVideoDimensions(scale string) string {
+	placeholder := "__gallery_dimension__"
+	scale = strings.ReplaceAll(scale, "in_h", placeholder)
+	scale = strings.ReplaceAll(scale, "in_w", "in_h")
+	scale = strings.ReplaceAll(scale, placeholder, "in_w")
+	scale = strings.ReplaceAll(scale, "ih", placeholder)
+	scale = strings.ReplaceAll(scale, "iw", "ih")
+	return strings.ReplaceAll(scale, placeholder, "iw")
+}
+
+func fixRotatedScaleArgument(argument string) string {
+	position := strings.Index(argument, "scale=")
+	if position < 0 {
+		return argument
+	}
+	prefix := argument[:position+len("scale=")]
+	value := argument[position+len("scale="):]
+	end := videoFilterSeparator(value)
+	if end < 0 {
+		return prefix + swapVideoScale(value)
+	}
+	return prefix + swapVideoScale(value[:end]) + value[end:]
+}
+
+func videoFilterSeparator(value string) int {
+	depth := 0
+	var quote byte
+	for position := 0; position < len(value); position++ {
+		character := value[position]
+		if quote != 0 {
+			if character == quote {
+				quote = 0
+			}
+			continue
+		}
+		if character == '\'' || character == '"' {
+			quote = character
+			continue
+		}
+		switch character {
+		case '(':
+			depth++
+		case ')':
+			depth = max(0, depth-1)
+		case ',':
+			if depth == 0 {
+				return position
+			}
+		}
+	}
+	return -1
+}
+
+func videoDuration(entry *storage.Entry) float64 {
+	raw, ok := entry.Meta.Get("ffprobe")
+	if !ok {
+		return 0
+	}
+	var metadata map[string]any
+	if json.Unmarshal(raw, &metadata) != nil {
+		return 0
+	}
+	streams, _ := metadata["streams"].([]any)
+	for _, rawStream := range streams {
+		stream, _ := rawStream.(map[string]any)
+		if stream["codec_type"] != "video" {
+			continue
+		}
+		switch value := stream["duration"].(type) {
+		case string:
+			duration, _ := strconv.ParseFloat(value, 64)
+			return duration
+		case float64:
+			return value
+		}
+	}
+	format, _ := metadata["format"].(map[string]any)
+	if value, ok := format["duration"].(string); ok {
+		duration, _ := strconv.ParseFloat(value, 64)
+		return duration
+	}
+	return 0
+}
+
+func renderJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	quality := max(2, 31-options.PreviewQuality*29/100)
+	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
+	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
+}
+
+func renderFile(ctx context.Context, options PipelineOptions, extension, command string, arguments ...string) ([]byte, error) {
+	temporary, err := os.CreateTemp("", ".gallery-media-*"+extension)
+	if err != nil {
+		return nil, err
+	}
+	filename := temporary.Name()
+	if err := temporary.Close(); err != nil {
+		return nil, err
+	}
+	defer os.Remove(filename)
+	arguments = append(arguments, filename)
+	if _, err := runTool(ctx, options, command, arguments...); err != nil {
+		return nil, err
+	}
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == 0 {
+		return nil, fmt.Errorf("%s produced an empty %s artifact", command, extension)
+	}
+	return data, nil
+}
+
+func extractVibrant(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {
+	const suffix = "vibrant.json"
+	if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
+		return nil
+	}
+	preview := firstPreview(entry, options.StorageDir)
+	if preview == "" {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	value, err := extractVibrantPalette(preview)
+	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return writeArtifact(entry, options.StorageDir, suffix, value)
+}
+
+func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {
+	if options.GeoURL == "" || hasSuffix(entry.Files, entry.SHA1Sum, GeoReverseSuffix) {
+		return nil
+	}
+	raw, ok := entry.Meta.Get("exif")
+	if !ok {
+		return nil
+	}
+	var exif map[string]any
+	if err := json.Unmarshal(raw, &exif); err != nil {
+		return err
+	}
+	position, _ := exif["GPSPosition"].(string)
+	parsed, ok := ParseGeoPosition(position)
+	if !ok {
+		return nil
+	}
+	coordinator := options.geo
+	if coordinator == nil {
+		coordinator = &geoCoordinator{}
+	}
+	coordinator.mutex.Lock()
+	defer coordinator.mutex.Unlock()
+	if coordinator.limited {
+		return errors.New("geo reverse unavailable after HTTP 429")
+	}
+	if wait := time.Until(coordinator.last.Add(time.Second)); wait > 0 {
+		timer := time.NewTimer(wait)
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	coordinator.last = time.Now()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, GeoURL(options.GeoURL, parsed), nil)
+	if err != nil {
+		return err
+	}
+	request.Header.Set("User-Agent", "home-gallery/1.0.0")
+	request.Header.Set("Accept-Language", AcceptLanguage(options.GeoLanguages))
+	client := &http.Client{Timeout: min(options.ToolTimeout, 4*time.Second)}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
+	if err != nil {
+		return err
+	}
+	if !IsGeoResponseSuccessful(response.StatusCode) {
+		if response.StatusCode == GeoBandwidthLimit {
+			coordinator.limited = true
+		}
+		return fmt.Errorf("geo reverse status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
+	}
+	var value any
+	if err := json.Unmarshal(body, &value); err != nil {
+		return err
+	}
+	return writeArtifact(entry, options.StorageDir, GeoReverseSuffix, value)
+}
+
+func normalizeExifGPS(tags map[string]any) {
+	for _, name := range []string{"GPSLatitude", "GPSLongitude"} {
+		value, ok := tags[name].(string)
+		if !ok {
+			continue
+		}
+		if decimal, converted := ParseGPSCoordinate(value); converted {
+			tags[name] = decimal
+		}
+	}
+	position, ok := tags["GPSPosition"].(string)
+	if !ok {
+		return
+	}
+	if decimal, converted := ParseGPSPositionTag(position); converted {
+		tags["GPSPosition"] = decimal
+		return
+	}
+	tags["GPSPosition"] = strings.ReplaceAll(position, ", ", " ")
+}
+
+func extractRemote(ctx context.Context, options PipelineOptions, mediaType string, entry *storage.Entry) []Failure {
+	if options.Services == nil {
+		return nil
+	}
+	preview := firstPreview(entry, options.StorageDir)
+	if preview == "" {
+		return nil
+	}
+	data, err := os.ReadFile(preview)
+	if err != nil {
+		return []Failure{{Entry: entry.IndexName + ":" + entry.Filename, Stage: "remote-preview", Error: err.Error()}}
 	}
 	failures := []Failure{}
-	if options.Services != nil {
-		preview, err := os.ReadFile(storage.EntryFilename(options.StorageDir, item.SHA1Sum, previewSuffix))
-		if err != nil {
-			return entry, nil, err
+	for _, status := range options.Services.Status() {
+		service, found := options.Services.Service(status.Name)
+		if !found {
+			continue
 		}
-		for _, status := range options.Services.Status() {
-			service, found := options.Services.Service(status.Name)
-			if !found {
+		for _, capability := range service.Descriptor.Capabilities {
+			if capabilityDisabled(capability.Name, options.DisabledCapabilities) || !contains(capability.MediaTypes, mediaType) || !contains(capability.Hooks, "extractor") || hasSuffix(entry.Files, entry.SHA1Sum, capability.EntrySuffix) {
 				continue
 			}
-			for _, capability := range service.Descriptor.Capabilities {
-				if !contains(capability.MediaTypes, mediaType) || !contains(capability.Hooks, "extractor") ||
-					hasSuffix(entry.Files, item.SHA1Sum, capability.EntrySuffix) {
-					continue
-				}
-				artifact, err := service.Extract(ctx, capability.Name, preview)
-				if err != nil {
-					failures = append(failures, Failure{
-						Entry: indexName + ":" + item.Filename, Capability: status.Name + "." + capability.Name,
-						Stage: "extract", Error: err.Error(),
-					})
-					continue
-				}
-				if err := writeArtifact(&entry, options.StorageDir, capability.EntrySuffix, artifact); err != nil {
-					failures = append(failures, Failure{
-						Entry: indexName + ":" + item.Filename, Capability: status.Name + "." + capability.Name,
-						Stage: "write", Error: err.Error(),
-					})
-				}
+			select {
+			case options.remoteSlots <- struct{}{}:
+			case <-ctx.Done():
+				failures = append(failures, Failure{Entry: entry.IndexName + ":" + entry.Filename, Capability: status.Name + "." + capability.Name, Stage: "remote", Error: ctx.Err().Error()})
+				continue
+			}
+			artifact, err := service.Extract(ctx, capability.Name, data)
+			<-options.remoteSlots
+			if err == nil {
+				err = writeArtifact(entry, options.StorageDir, capability.EntrySuffix, artifact)
+			}
+			if err != nil {
+				failures = append(failures, Failure{Entry: entry.IndexName + ":" + entry.Filename, Capability: status.Name + "." + capability.Name, Stage: "remote", Error: err.Error()})
 			}
 		}
 	}
-	return entry, failures, nil
+	return failures
+}
+
+func capabilityDisabled(name string, disabled []string) bool {
+	aliases := map[string]string{"similarDetection": "semanticEmbeddings", "objectDetection": "objects", "faceDetection": "faces"}
+	for _, value := range disabled {
+		if value == name || aliases[value] == name {
+			return true
+		}
+	}
+	return false
+}
+
+func firstPreview(entry *storage.Entry, storageDir string) string {
+	for position := len(entry.Files) - 1; position >= 0; position-- {
+		name := entry.Files[position]
+		base := filepath.Base(name)
+		if strings.Contains(base, "image-preview-") || strings.HasSuffix(base, "video-poster.jpg") || strings.HasSuffix(base, "raw-preview.jpg") {
+			return filepath.Join(storageDir, filepath.FromSlash(name))
+		}
+	}
+	return ""
+}
+
+func runTool(ctx context.Context, options PipelineOptions, name string, arguments ...string) ([]byte, error) {
+	toolContext, cancel := context.WithTimeout(ctx, options.ToolTimeout)
+	defer cancel()
+	output, err := options.Runner.Run(toolContext, name, arguments...)
+	if err != nil && errors.Is(toolContext.Err(), context.DeadlineExceeded) {
+		return nil, fmt.Errorf("%s exceeded %s: %w", name, options.ToolTimeout, toolContext.Err())
+	}
+	return output, err
+}
+
+func maxPreviewSize(sizes []int) int {
+	result := 1
+	for _, size := range sizes {
+		result = max(result, size)
+	}
+	return result
 }
 
 func writeArtifact(entry *storage.Entry, storageDir, suffix string, value any) error {
@@ -292,14 +954,10 @@ func sourceFilename(base, relative string) (string, error) {
 }
 
 func mediaTypeByName(filename string) string {
-	extension := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
-	switch extension {
-	case "jpg", "jpeg", "png", "gif", "webp", "tif", "tiff", "heic", "heif", "avif":
-		return "image"
-	case "dng", "cr2", "cr3", "nef", "arw", "orf", "rw2", "raf":
-		return "rawImage"
-	case "mp4", "mov", "m4v", "avi", "mkv", "webm":
-		return "video"
+	typeName := common.GetFileTypeByExtension(filename)
+	switch typeName {
+	case common.FileTypeImage, common.FileTypeRawImage, common.FileTypeVideo, common.FileTypeMeta:
+		return string(typeName)
 	default:
 		return ""
 	}
@@ -320,7 +978,9 @@ func contains(values []string, expected string) bool {
 
 func writeFailures(storageDir string, failures []Failure) error {
 	sort.Slice(failures, func(one, other int) bool {
-		return failures[one].Entry+failures[one].Capability < failures[other].Entry+failures[other].Capability
+		left := failures[one].Entry + "\x00" + failures[one].Capability + "\x00" + failures[one].Stage
+		right := failures[other].Entry + "\x00" + failures[other].Capability + "\x00" + failures[other].Stage
+		return left < right
 	})
 	var output bytes.Buffer
 	for _, failure := range failures {
@@ -331,7 +991,6 @@ func writeFailures(storageDir string, failures []Failure) error {
 		output.Write(data)
 		output.WriteByte('\n')
 	}
-	filename := filepath.Join(storageDir, "extraction-failures.ndjson")
 	if err := os.MkdirAll(storageDir, 0o755); err != nil {
 		return err
 	}
@@ -339,26 +998,22 @@ func writeFailures(storageDir string, failures []Failure) error {
 	if err != nil {
 		return err
 	}
-	temporaryName := temporary.Name()
-	succeeded := false
+	name := temporary.Name()
+	ok := false
 	defer func() {
-		if !succeeded {
-			// Best-effort cleanup; the primary publication error is returned.
-			_ = os.Remove(temporaryName)
+		if !ok {
+			_ = os.Remove(name)
 		}
 	}()
 	if _, err := temporary.Write(output.Bytes()); err != nil {
 		return errors.Join(err, temporary.Close())
 	}
-	if err := temporary.Sync(); err != nil {
-		return errors.Join(err, temporary.Close())
-	}
-	if err := temporary.Close(); err != nil {
+	if err := errors.Join(temporary.Sync(), temporary.Close()); err != nil {
 		return err
 	}
-	if err := os.Rename(temporaryName, filename); err != nil {
+	if err := os.Rename(name, filepath.Join(storageDir, "extraction-failures.ndjson")); err != nil {
 		return err
 	}
-	succeeded = true
+	ok = true
 	return nil
 }
