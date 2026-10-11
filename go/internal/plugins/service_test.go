@@ -74,7 +74,8 @@ func TestServiceRegistryLoadsProbesExtractsAndCaches(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := offline.Status()
-	if len(status) != 1 || status[0].Ready || status[0].Error == "" {
+	if len(status) != 1 || status[0].Ready || !status[0].Cached ||
+		status[0].Error != "" || status[0].Warning == "" {
 		t.Fatalf("offline status = %+v", status)
 	}
 	service, _ = offline.Service("vision")
@@ -128,6 +129,13 @@ func TestServiceRegistryReportsNeverSeenAndRejectsHostileDescriptors(t *testing.
 			},
 			want: "unsafe field mapping",
 		},
+		{
+			label: "duplicate capability",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities = append(value.Capabilities, value.Capabilities[0])
+			},
+			want: "declares capability objects twice",
+		},
 	}
 	for _, test := range tests {
 		value := descriptor("hostile")
@@ -135,6 +143,47 @@ func TestServiceRegistryReportsNeverSeenAndRejectsHostileDescriptors(t *testing.
 		if err := validateDescriptor(value, "fixture"); err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%s: error = %v", test.label, err)
 		}
+	}
+}
+
+func TestServiceRegistryBoundsTimeoutAndResponseBody(t *testing.T) {
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		options ServiceOptions
+		want    string
+	}{
+		{
+			name: "timeout",
+			handler: func(writer http.ResponseWriter, _ *http.Request) {
+				time.Sleep(75 * time.Millisecond)
+				_, _ = writer.Write([]byte("{}"))
+			},
+			options: ServiceOptions{Timeout: 10 * time.Millisecond},
+			want:    "context deadline exceeded",
+		},
+		{
+			name: "body limit",
+			handler: func(writer http.ResponseWriter, _ *http.Request) {
+				_, _ = writer.Write([]byte(strings.Repeat("x", 128)))
+			},
+			options: ServiceOptions{MaxBody: 32},
+			want:    "exceeds 32 bytes",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			service := httptest.NewServer(test.handler)
+			defer service.Close()
+			registry, err := LoadServices(context.Background(), []string{service.URL}, test.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			status := registry.Status()
+			if len(status) != 1 || !strings.Contains(status[0].Error, test.want) {
+				t.Fatalf("status = %+v", status)
+			}
+		})
 	}
 }
 
@@ -181,6 +230,73 @@ func TestServiceRegistryRejectsUnsupportedSchemaAndDuplicateNames(t *testing.T) 
 	}
 }
 
+func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
+	registry := testRegistry(nil, nil)
+	core := &Plugin{Name: "core", Version: "1.2.0"}
+	if err := registry.Register(core, "extractor", map[string]any{
+		"name": "metadata", "create": Func{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	appDescriptor := descriptor("app")
+	appDescriptor.Requires = []string{"core@1.2", "media"}
+	mediaDescriptor := descriptor("media")
+	app := pluginServiceServer(t, appDescriptor)
+	defer app.Close()
+	media := pluginServiceServer(t, mediaDescriptor)
+	defer media.Close()
+	ctx := WithRegistry(context.Background(), registry)
+	services, err := LoadServices(ctx, []string{app.URL, media.URL}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := services.Catalog()
+	if len(catalog) != 3 || catalog[0].Kind != "compiled" || catalog[0].Name != "core" ||
+		catalog[1].Name != "media" || catalog[2].Name != "app" {
+		t.Fatalf("catalog = %+v", catalog)
+	}
+	if len(catalog[0].Extensions) != 1 || catalog[0].Extensions[0].Name != "metadata" {
+		t.Fatalf("compiled extensions = %+v", catalog[0].Extensions)
+	}
+}
+
+func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) {
+	registry := testRegistry(nil, nil)
+	core := &Plugin{Name: "core", Version: "1.0.0"}
+	if err := registry.Register(core, "extractor", map[string]any{"name": "broken"}); err == nil {
+		t.Fatal("invalid compiled extension registered")
+	}
+	if err := registry.Register(core, "extractor", map[string]any{
+		"name": "valid", "create": Func{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	broken := &Plugin{Name: "broken", Version: "1.0.0", Requires: []string{"absent"}}
+	if err := registry.Register(broken, "extractor", map[string]any{
+		"name": "valid", "create": Func{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	duplicate := pluginServiceServer(t, descriptor("core"))
+	defer duplicate.Close()
+	services, err := LoadServicesInto(
+		context.Background(), registry, []string{duplicate.URL}, ServiceOptions{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := services.Catalog()
+	var compiledFailure, dependencyFailure, serviceFailure bool
+	for _, status := range catalog {
+		compiledFailure = compiledFailure || status.Kind == "compiled" && status.Error != ""
+		dependencyFailure = dependencyFailure || status.Name == "broken" && strings.Contains(status.Error, "Missing required dependency absent")
+		serviceFailure = serviceFailure || status.Kind == "service" && strings.Contains(status.Error, "duplicate plugin name")
+	}
+	if !compiledFailure || !dependencyFailure || !serviceFailure {
+		t.Fatalf("catalog does not expose both failures: %+v", catalog)
+	}
+}
+
 func descriptor(name string) RemoteDescriptor {
 	return RemoteDescriptor{
 		Name: name, Version: "1.2.3", APIVersion: "1.0",
@@ -190,6 +306,22 @@ func descriptor(name string) RemoteDescriptor {
 			Fields: []RemoteField{{From: "score", To: "plugin.score"}},
 		}},
 	}
+}
+
+func pluginServiceServer(t *testing.T, value RemoteDescriptor) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writePluginJSON(t, writer, value)
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{"type": "object"})
+		case "/ready":
+			writePluginJSON(t, writer, map[string]any{"ready": true})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
 }
 
 func TestRemoteSchemaEnumKeepsJSONTypes(t *testing.T) {
@@ -223,6 +355,56 @@ func TestRemoteSchemaRejectsUnenforcedTypeDeclaration(t *testing.T) {
 	}, "$")
 	if err == nil {
 		t.Fatal("unsupported union type registered without validation")
+	}
+}
+
+func TestRemoteSchemaRejectsMalformedSupportedKeywords(t *testing.T) {
+	tests := []struct {
+		name   string
+		schema map[string]any
+	}{
+		{"required string", map[string]any{"required": "name"}},
+		{"required item", map[string]any{"required": []any{float64(1)}}},
+		{"required duplicate", map[string]any{"required": []any{"name", "name"}}},
+		{"empty enum", map[string]any{"enum": []any{}}},
+		{"enum object", map[string]any{"enum": map[string]any{}}},
+		{"duplicate enum", map[string]any{"enum": []any{json.Number("1"), json.Number("1.0")}}},
+		{"fractional minimum", map[string]any{"minItems": 1.5}},
+		{"negative maximum", map[string]any{"maxItems": float64(-1)}},
+		{"reversed limits", map[string]any{"minItems": float64(2), "maxItems": float64(1)}},
+		{"numeric title", map[string]any{"title": float64(1)}},
+		{"numeric schema URI", map[string]any{"$schema": float64(1)}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := AssertSupportedJSONSchema(test.schema, "$"); err == nil {
+				t.Fatalf("schema registered: %#v", test.schema)
+			}
+		})
+	}
+}
+
+func TestServiceRegistrationRejectsMalformedSupportedSchemaValue(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writePluginJSON(t, writer, descriptor("malformed-schema"))
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{
+				"type": "object", "required": "score",
+			})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer service.Close()
+	registry, err := LoadServices(context.Background(), []string{service.URL}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := registry.Status()
+	if len(status) != 1 || !strings.Contains(status[0].Error, ".required is not an array") {
+		t.Fatalf("status = %+v", status)
 	}
 }
 

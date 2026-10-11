@@ -37,7 +37,10 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 		return fmt.Errorf("inspect configuration %s: %w", configFile, err)
 	}
 
-	templateFile := filepath.Join(runtime.galleryDir, "gallery.config-example.yml")
+	templateFile, err := findConfigTemplate(runtime)
+	if err != nil {
+		return err
+	}
 	data, err := os.ReadFile(templateFile)
 	if err != nil {
 		return fmt.Errorf("read configuration template %s: %w", templateFile, err)
@@ -53,6 +56,32 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 	return err
 }
 
+func findConfigTemplate(runtime cliRuntime) (string, error) {
+	const name = "gallery.config-example.yml"
+	candidates := []string{
+		filepath.Join(runtime.galleryDir, name),
+		filepath.Join(filepath.Dir(runtime.galleryDir), name),
+		filepath.Join(filepath.Dir(filepath.Dir(runtime.galleryDir)), name),
+		filepath.Join(runtime.workingDir, name),
+	}
+	seen := map[string]bool{}
+	for _, candidate := range candidates {
+		candidate = filepath.Clean(candidate)
+		if seen[candidate] {
+			continue
+		}
+		seen[candidate] = true
+		info, err := os.Stat(candidate)
+		if err == nil && info.Mode().IsRegular() {
+			return candidate, nil
+		}
+	}
+	return "", fmt.Errorf(
+		"configuration template %s was not found beside the executable or in the project root",
+		name,
+	)
+}
+
 func galleryConfigDir(runtime cliRuntime) string {
 	if dir := runtime.env["GALLERY_CONFIG_DIR"]; dir != "" {
 		return dir
@@ -64,7 +93,7 @@ func setInitialSources(data string, sources []string) (string, error) {
 	lines := strings.Split(data, "\n")
 	start := -1
 	for index, line := range lines {
-		if line == "sources:" {
+		if line == "sources:" || line == "#sources:" {
 			start = index
 			break
 		}

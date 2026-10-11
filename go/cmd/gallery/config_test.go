@@ -50,19 +50,18 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 		{
 			"apiServer typo",
 			"extractor: {apiServer: {ulr: x}}\n",
-			[]string{"extractor.apiServer", "ulr"},
+			[]string{"/extractor/apiServer", "ulr"},
 		},
 		{
 			"plugin typo",
 			"pluginManager: {plugins: [{uri: x}]}\n",
-			[]string{"pluginManager.plugins", "uri"},
+			[]string{"/pluginManager/plugins", "uri"},
 		},
 		{"plugin number", "pluginManager: {plugins: [7]}\n", []string{"plugin"}},
-		{"prefix", "server: {prefix: /gallery}\n", []string{"server.prefix"}},
 		{
 			"rule type",
 			"server: {auth: {rules: [{allow: 127/8}, {type: maybe, value: x}]}}\n",
-			[]string{"server.auth.rules[1].type"},
+			[]string{"/server/auth/rules/1/type"},
 		},
 		{
 			"user without a password",
@@ -76,7 +75,17 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 		},
 		{"fractional port", "server: {port: 3000.5}\n", []string{"server.port"}},
 		{"huge port", "server: {port: 70000}\n", []string{"server.port"}},
-		{"null port", "server: {port: ~}\n", []string{"server.port"}},
+		{"null port", "server: {port: ~}\n", []string{"/server/port"}},
+		{
+			"unread section typo",
+			"extractor: {image: {bogus: 1}}\n",
+			[]string{"/extractor/image", "bogus"},
+		},
+		{
+			"logger typo",
+			"logger: [{type: console, level: info, extra: 1}]\n",
+			[]string{"/logger/0", "extra"},
+		},
 		{
 			"negative timeout",
 			"extractor: {apiServer: {timeout: -1}}\n",
@@ -103,10 +112,9 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 		name   string
 		config string
 	}{
-		{"unread section", "extractor: {image: {bogus: 1}}\n"},
-		{"unread top level key", "logger: [{type: console, level: info, extra: 1}]\n"},
 		{"empty prefix", "server: {prefix: ''}\n"},
 		{"root prefix", "server: {prefix: /}\n"},
+		{"nested prefix", "server: {prefix: /gallery}\n"},
 		{"port zero", "server: {port: 0}\n"},
 		{"every server key", `server:
   port: 8080

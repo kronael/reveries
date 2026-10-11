@@ -109,6 +109,8 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 			200,
 		},
 		{"files are gated", call{path: "/files/" + previewPath, peer: remote}, 401},
+		{"plugins are gated", call{path: "/api/plugins.json", peer: remote}, 401},
+		{"collections are gated", call{path: "/api/collections.json", peer: remote}, 401},
 		{"the events stream is gated", call{path: "/api/events.json", peer: remote}, 401},
 		{"the index page is gated", call{path: "/", peer: remote}, 401},
 		{"a view page is gated", call{path: "/view/abc", peer: remote}, 401},

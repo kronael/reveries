@@ -27,12 +27,8 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
-// shutdownTimeout bounds how long in-flight requests have once a signal
-// arrives.
 const shutdownTimeout = 10 * time.Second
 
-// initialEntryCount is how many entries the index page carries so the first
-// screen renders before the database has been fetched.
 const initialEntryCount = 50
 
 func main() {
@@ -54,7 +50,6 @@ func run(args []string) error {
 	return runCLI(context.Background(), args, runtime)
 }
 
-// Gallery is everything one served gallery needs.
 type Gallery struct {
 	DatabaseFile string
 	EventsFile   string
@@ -68,17 +63,13 @@ type Gallery struct {
 	logger *log.Logger
 	auth   *server.Auth
 
-	// queries runs every query the gallery answers.
 	queries *plugins.QueryExecutor
+	plugins *plugins.ExtensionRegistry
 
-	// webapp is the state every index page shares; basePath is the configured
-	// base of the browser application and injectRemoteConsole says whether
-	// the page loads the remote console.
 	webapp              *common.JSObject
 	basePath            string
 	injectRemoteConsole bool
 
-	// streams are the browsers watching for events.
 	streams *eventStreams
 
 	refreshMutex  sync.Mutex
@@ -88,23 +79,20 @@ type Gallery struct {
 	eventsError   error
 }
 
-// loadGallery reads the configuration and the database it names.
-//
-// A relative path in the configuration resolves against the configuration
-// file's own directory, which is what the TypeScript loader does. See
-// BUGS.md RV37 — the behaviour is kept, not the silence around it: this
-// reports the directory it resolved against when a path is missing.
 func loadGallery(configFile string) (*Gallery, error) {
 	absoluteConfig, err := filepath.Abs(configFile)
 	if err != nil {
 		return nil, fmt.Errorf("resolve config path: %w", err)
 	}
-	configDir := filepath.Dir(absoluteConfig)
-
 	config, err := readGalleryConfig(absoluteConfig, environment())
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
+	return loadConfiguredGallery(absoluteConfig, config)
+}
+
+func loadConfiguredGallery(absoluteConfig string, config *galleryConfig) (*Gallery, error) {
+	configDir := filepath.Dir(absoluteConfig)
 
 	resolve := func(value string) string {
 		if value == "" || filepath.IsAbs(value) {
@@ -182,8 +170,6 @@ func loadGallery(configFile string) (*Gallery, error) {
 	return gallery, nil
 }
 
-// readDatabase reads a gzipped gallery database, keeping the property order of
-// its header so the served body matches the file.
 func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	handle, err := os.Open(file)
 	if err != nil {
@@ -197,10 +183,6 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	}
 	defer reader.Close()
 
-	// The document is read key by key so the header keeps the order the file
-	// wrote, and each entry keeps the bytes it was stored as next to its
-	// decoded fields. Re-encoding the fields would sort their keys, which is
-	// what the entry hash wants and what an HTTP response must not do.
 	decoder := json.NewDecoder(reader)
 	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
 		return nil, nil, fmt.Errorf("parse database %s: not an object", file)
@@ -256,7 +238,6 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	return header, entries, nil
 }
 
-// serve runs the HTTP server until a signal stops it.
 func serve(gallery *Gallery) error {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
@@ -317,7 +298,6 @@ func serveWithSignals(gallery *Gallery, signals <-chan os.Signal) error {
 	return shutdownErr
 }
 
-// logStartup says which configured features the Go server does not provide.
 func (gallery *Gallery) logStartup() {
 	for _, plugin := range gallery.config.Plugins {
 		if plugin.File != "" {
@@ -351,8 +331,6 @@ func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request)
 	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
 }
 
-// handleDatabase answers a database request with the entries its q parameter
-// selects for the requesting user, paging when asked to.
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
 	header, loaded := gallery.snapshot()
 
@@ -375,9 +353,6 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	}
 	entries := rawEntries(selected)
 
-	// The parameters stay the strings they arrived as. The gallery decides
-	// whether a page was asked for by truthiness, and "0" is a truthy string
-	// where the number zero is not.
 	params := request.URL.Query()
 	offset := queryParam(params, "offset")
 	limit := queryParam(params, "limit")
@@ -390,8 +365,6 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	}
 
 	body := server.DatabaseResponseBody(header, entries, page, paginated)
-	// Marshalled, not serialized: the gallery serializer sorts property names
-	// for the entry hash, and a response must keep the order it was written in.
 	rendered, err := json.Marshal(body)
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render the database")
@@ -403,7 +376,6 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	_, _ = writer.Write(rendered)
 }
 
-// handleFiles serves a preview or original from the storage directory.
 func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Request) {
 	name := strings.TrimPrefix(request.URL.Path, "/files/")
 	if name == "" {
@@ -417,8 +389,6 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	file := filepath.Join(root, filepath.FromSlash(name))
-	// A file must stay inside the storage directory, so a traversing path is
-	// refused rather than served. See BUGS.md RV14.
 	if file != root && !strings.HasPrefix(file, root+string(filepath.Separator)) {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
@@ -442,6 +412,8 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.HandleFunc("GET /api/events.json", gallery.handleEvents)
 	protected.HandleFunc("POST /api/events", gallery.handlePushEvent)
 	protected.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
+	protected.HandleFunc("GET /api/plugins.json", gallery.handlePlugins)
+	gallery.registerCollections(protected)
 	protected.HandleFunc("/files/", gallery.handleFiles)
 	protected.HandleFunc("/", gallery.handleWebapp)
 
@@ -449,7 +421,7 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.HandleFunc("/health", gallery.handleHealth)
 	outer.HandleFunc("/ready", gallery.handleReady)
 	outer.Handle("/", gallery.staticAssets(gallery.auth.Middleware(protected)))
-	return server.WithUser(outer)
+	return finalizeGalleryRoutes(gallery, outer)
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
@@ -483,9 +455,6 @@ func (gallery *Gallery) assetFile(requestPath string) string {
 	return file
 }
 
-// handleWebapp serves the index page of the browser application with the
-// state its first render needs. Any unknown path returns the application,
-// because the routes belong to the browser.
 func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
 	html, err := os.ReadFile(filepath.Join(gallery.WebappDir, "index.html"))
 	if err != nil {
@@ -542,8 +511,6 @@ func (gallery *Gallery) logf(format string, args ...any) {
 	gallery.logger.Printf(format, args...)
 }
 
-// queryParam reads a query parameter as the gallery sees it: the string it
-// arrived as, or nothing at all when it was not sent.
 func queryParam(query url.Values, name string) any {
 	if !query.Has(name) {
 		return nil
@@ -561,8 +528,6 @@ func writeError(writer http.ResponseWriter, status int, message string) {
 	server.WriteError(writer, status, message)
 }
 
-// environment reads the process environment as the configuration reader wants
-// it.
 func environment() map[string]string {
 	values := map[string]string{}
 	for _, entry := range os.Environ() {

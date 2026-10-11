@@ -42,13 +42,17 @@ type RemoteDescriptor struct {
 }
 
 type ServiceStatus struct {
+	Kind         string             `json:"kind"`
 	Name         string             `json:"name,omitempty"`
 	Version      string             `json:"version,omitempty"`
 	URL          string             `json:"url"`
 	APIVersion   string             `json:"apiVersion,omitempty"`
 	Ready        bool               `json:"ready"`
+	Cached       bool               `json:"cached,omitempty"`
 	Error        string             `json:"error,omitempty"`
+	Warning      string             `json:"warning,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities,omitempty"`
+	Extensions   []ExtensionStatus  `json:"extensions,omitempty"`
 }
 
 type ServiceOptions struct {
@@ -61,9 +65,7 @@ type ServiceOptions struct {
 }
 
 type Services struct {
-	mu       sync.Mutex
-	services []*RemoteService
-	failed   []ServiceStatus
+	registry *ExtensionRegistry
 	options  ServiceOptions
 }
 
@@ -73,6 +75,7 @@ type RemoteService struct {
 	Schemas    map[string]map[string]any
 	Ready      bool
 	Error      string
+	Cached     bool
 
 	client     *http.Client
 	timeout    time.Duration
@@ -93,9 +96,39 @@ type cachedService struct {
 	Schemas    map[string]map[string]any `json:"schemas"`
 }
 
+type registryContextKey struct{}
+
+func WithRegistry(ctx context.Context, registry *ExtensionRegistry) context.Context {
+	if registry == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, registryContextKey{}, registry)
+}
+
+func registryFromContext(ctx context.Context) *ExtensionRegistry {
+	registry, _ := ctx.Value(registryContextKey{}).(*ExtensionRegistry)
+	return registry
+}
+
 func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
+	registry := registryFromContext(ctx)
+	if registry == nil {
+		registry = NewExtensionRegistry(nil, nil, nil)
+	}
+	return LoadServicesInto(ctx, registry, urls, options)
+}
+
+func LoadServicesInto(
+	ctx context.Context,
+	registry *ExtensionRegistry,
+	urls []string,
+	options ServiceOptions,
+) (*Services, error) {
 	options = serviceDefaults(options)
-	registry := &Services{options: options}
+	if registry == nil {
+		return nil, errors.New("plugin registry is nil")
+	}
+	services := &Services{registry: registry, options: options}
 	cached, err := readServiceCache(options.CacheFile)
 	if err != nil {
 		return nil, err
@@ -104,7 +137,6 @@ func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*
 	for _, service := range cached.Services {
 		cacheByURL[service.URL] = service
 	}
-	seenNames := map[string]bool{}
 	for _, address := range urls {
 		address = strings.TrimRight(address, "/")
 		service, loadErr := loadRemoteService(ctx, address, options)
@@ -114,60 +146,89 @@ func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*
 				service.Error = loadErr.Error()
 				service.Ready = false
 			} else {
-				registry.failed = append(registry.failed, ServiceStatus{
-					URL: address, Error: loadErr.Error(),
-				})
+				registry.mu.Lock()
+				registry.recordFailureLocked("service", nil, address, loadErr)
+				registry.mu.Unlock()
 				continue
 			}
 		}
-		if seenNames[service.Descriptor.Name] {
-			registry.failed = append(registry.failed, ServiceStatus{
-				Name: service.Descriptor.Name, URL: address,
-				Error: "duplicate plugin name " + service.Descriptor.Name,
-			})
+		plugin := &Plugin{
+			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
+			Requires:     append([]string{}, service.Descriptor.Requires...),
+			Environments: []string{"server"},
+		}
+		registry.mu.Lock()
+		registerErr := registry.registerPluginLocked(plugin, "service", service)
+		if registerErr != nil {
+			registry.recordFailureLocked("service", plugin, address, registerErr)
+		}
+		registry.mu.Unlock()
+		if registerErr != nil {
 			continue
 		}
-		seenNames[service.Descriptor.Name] = true
-		registry.services = append(registry.services, service)
 	}
 	if err := registry.resolveDependencies(); err != nil {
 		return nil, err
 	}
 	if options.CacheFile != "" {
-		if err := registry.writeCache(); err != nil {
+		if err := services.writeCache(); err != nil {
 			return nil, err
 		}
 	}
-	return registry, nil
+	return services, nil
 }
 
 func (registry *Services) Status() []ServiceStatus {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
+	registry.registry.mu.Lock()
+	defer registry.registry.mu.Unlock()
+	return registry.registry.serviceStatusLocked()
+}
+
+func (registry *ExtensionRegistry) serviceStatusLocked() []ServiceStatus {
 	result := make([]ServiceStatus, 0, len(registry.services)+len(registry.failed))
 	for _, service := range registry.services {
-		service.mu.Lock()
-		result = append(result, ServiceStatus{
-			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-			URL: service.URL, APIVersion: service.Descriptor.APIVersion,
-			Ready: service.Ready, Error: service.Error,
-			Capabilities: append([]RemoteCapability{}, service.Descriptor.Capabilities...),
-		})
-		service.mu.Unlock()
+		result = append(result, statusForService(service))
 	}
-	result = append(result, registry.failed...)
+	for _, status := range registry.failed {
+		if status.Kind == "service" {
+			result = append(result, status)
+		}
+	}
 	return result
 }
 
+func statusForService(service *RemoteService) ServiceStatus {
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	errorText := service.Error
+	warning := ""
+	if service.Cached {
+		warning = errorText
+		errorText = ""
+	}
+	return ServiceStatus{
+		Kind: "service",
+		Name: service.Descriptor.Name, Version: service.Descriptor.Version,
+		URL: service.URL, APIVersion: service.Descriptor.APIVersion,
+		Ready: service.Ready, Cached: service.Cached,
+		Error: errorText, Warning: warning,
+		Capabilities: append([]RemoteCapability{}, service.Descriptor.Capabilities...),
+	}
+}
+
 func (registry *Services) Service(name string) (*RemoteService, bool) {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	for _, service := range registry.services {
+	registry.registry.mu.Lock()
+	defer registry.registry.mu.Unlock()
+	for _, service := range registry.registry.services {
 		if service.Descriptor.Name == name {
 			return service, true
 		}
 	}
 	return nil, false
+}
+
+func (registry *Services) Catalog() []ServiceStatus {
+	return registry.registry.Catalog()
 }
 
 func (service *RemoteService) Probe(ctx context.Context) error {
@@ -325,6 +386,16 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 			descriptor.Name, address, descriptor.APIVersion, RemoteAPIVersion,
 		)
 	}
+	requires := map[string]bool{}
+	for _, dependency := range descriptor.Requires {
+		if dependency == "" {
+			return fmt.Errorf("plugin %s has an empty dependency", descriptor.Name)
+		}
+		if requires[dependency] {
+			return fmt.Errorf("plugin %s requires %s twice", descriptor.Name, dependency)
+		}
+		requires[dependency] = true
+	}
 	names := map[string]bool{}
 	for _, capability := range descriptor.Capabilities {
 		if capability.Name == "" || len(capability.Hooks) == 0 ||
@@ -340,10 +411,25 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 			capability.EntrySuffix == ".json" {
 			return fmt.Errorf("plugin %s capability %s has unsafe entrySuffix %q", descriptor.Name, capability.Name, capability.EntrySuffix)
 		}
+		hooks := map[string]bool{}
 		for _, hook := range capability.Hooks {
 			if hook != "extractor" && hook != "database" {
 				return fmt.Errorf("plugin %s capability %s has unsupported hook %s", descriptor.Name, capability.Name, hook)
 			}
+			if hooks[hook] {
+				return fmt.Errorf("plugin %s capability %s declares hook %s twice", descriptor.Name, capability.Name, hook)
+			}
+			hooks[hook] = true
+		}
+		mediaTypes := map[string]bool{}
+		for _, mediaType := range capability.MediaTypes {
+			if mediaType == "" {
+				return fmt.Errorf("plugin %s capability %s has an empty media type", descriptor.Name, capability.Name)
+			}
+			if mediaTypes[mediaType] {
+				return fmt.Errorf("plugin %s capability %s declares media type %s twice", descriptor.Name, capability.Name, mediaType)
+			}
+			mediaTypes[mediaType] = true
 		}
 		for _, field := range capability.Fields {
 			if !safeRemotePath(field.From) || !safeRemotePath(field.To) ||
@@ -382,6 +468,56 @@ func AssertSupportedJSONSchema(schema map[string]any, path string) error {
 			return fmt.Errorf("schema at %s uses unsupported type %s", path, value)
 		}
 	}
+	for _, keyword := range []string{"$schema", "title", "description"} {
+		if value, present := schema[keyword]; present {
+			if _, ok := value.(string); !ok {
+				return fmt.Errorf("schema at %s.%s is not a string", path, keyword)
+			}
+		}
+	}
+	if required, present := schema["required"]; present {
+		items, ok := required.([]any)
+		if !ok {
+			return fmt.Errorf("schema at %s.required is not an array", path)
+		}
+		seen := map[string]bool{}
+		for index, item := range items {
+			name, ok := item.(string)
+			if !ok || name == "" {
+				return fmt.Errorf("schema at %s.required[%d] is not a non-empty string", path, index)
+			}
+			if seen[name] {
+				return fmt.Errorf("schema at %s.required contains %s twice", path, name)
+			}
+			seen[name] = true
+		}
+	}
+	if values, present := schema["enum"]; present {
+		items, ok := values.([]any)
+		if !ok || len(items) == 0 {
+			return fmt.Errorf("schema at %s.enum is not a non-empty array", path)
+		}
+		for index, item := range items {
+			for previous := 0; previous < index; previous++ {
+				left, leftNumber := numberFloat(item)
+				right, rightNumber := numberFloat(items[previous])
+				if leftNumber && rightNumber && left == right || reflect.DeepEqual(item, items[previous]) {
+					return fmt.Errorf("schema at %s.enum contains a duplicate value", path)
+				}
+			}
+		}
+	}
+	minimum, hasMinimum, err := schemaItemLimit(schema, "minItems", path)
+	if err != nil {
+		return err
+	}
+	maximum, hasMaximum, err := schemaItemLimit(schema, "maxItems", path)
+	if err != nil {
+		return err
+	}
+	if hasMinimum && hasMaximum && minimum > maximum {
+		return fmt.Errorf("schema at %s has minItems %d greater than maxItems %d", path, minimum, maximum)
+	}
 	if properties, present := schema["properties"]; present {
 		object, ok := properties.(map[string]any)
 		if !ok {
@@ -405,6 +541,18 @@ func AssertSupportedJSONSchema(schema map[string]any, path string) error {
 		return AssertSupportedJSONSchema(nested, path+"[]")
 	}
 	return nil
+}
+
+func schemaItemLimit(schema map[string]any, keyword, path string) (int, bool, error) {
+	value, present := schema[keyword]
+	if !present {
+		return 0, false, nil
+	}
+	number, ok := numberFloat(value)
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 || math.Trunc(number) != number {
+		return 0, false, fmt.Errorf("schema at %s.%s is not a non-negative integer", path, keyword)
+	}
+	return int(number), true, nil
 }
 
 func ValidateJSONSchema(value any, schema map[string]any, path string) error {
@@ -576,31 +724,86 @@ func writeRemotePath(target map[string]any, path string, value any) error {
 	return nil
 }
 
-func (registry *Services) resolveDependencies() error {
-	contexts := make([]*PluginContext, len(registry.services))
-	byName := map[string]*RemoteService{}
-	for index, service := range registry.services {
-		contexts[index] = &PluginContext{Plugin: &Plugin{
+func (registry *ExtensionRegistry) resolveDependencies() error {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	for {
+		ordered, err := Resolve(registry.plugins)
+		if err == nil {
+			registry.plugins = ordered
+			byName := map[string]*RemoteService{}
+			for _, service := range registry.services {
+				byName[service.Descriptor.Name] = service
+			}
+			services := make([]*RemoteService, 0, len(registry.services))
+			for _, item := range ordered {
+				if service := byName[item.Plugin.Name]; service != nil {
+					services = append(services, service)
+				}
+			}
+			registry.services = services
+			return nil
+		}
+		resolveErr, ok := err.(*ResolveError)
+		if !ok {
+			return err
+		}
+		serviceIndex := -1
+		for index, service := range registry.services {
+			if service.Descriptor.Name == resolveErr.Name {
+				serviceIndex = index
+				break
+			}
+		}
+		if serviceIndex < 0 {
+			pluginIndex := -1
+			var plugin *Plugin
+			for index, context := range registry.plugins {
+				if context.Plugin.Name == resolveErr.Name {
+					pluginIndex = index
+					plugin = context.Plugin
+					break
+				}
+			}
+			if pluginIndex < 0 {
+				return err
+			}
+			registry.recordFailureLocked("compiled", plugin, "", err)
+			registry.plugins = append(
+				registry.plugins[:pluginIndex], registry.plugins[pluginIndex+1:]...,
+			)
+			entries := registry.entries[:0]
+			for _, entry := range registry.entries {
+				if entry.Plugin.Name != resolveErr.Name {
+					entries = append(entries, entry)
+				}
+			}
+			registry.entries = entries
+			continue
+		}
+		service := registry.services[serviceIndex]
+		plugin := &Plugin{
 			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-			Requires: service.Descriptor.Requires, Environments: []string{"server"},
-		}}
-		byName[service.Descriptor.Name] = service
+			Requires: service.Descriptor.Requires,
+		}
+		registry.recordFailureLocked("service", plugin, service.URL, err)
+		registry.services = append(
+			registry.services[:serviceIndex], registry.services[serviceIndex+1:]...,
+		)
+		for index, context := range registry.plugins {
+			if context.Plugin.Name == resolveErr.Name {
+				registry.plugins = append(registry.plugins[:index], registry.plugins[index+1:]...)
+				break
+			}
+		}
 	}
-	ordered, err := Resolve(contexts)
-	if err != nil {
-		return err
-	}
-	services := make([]*RemoteService, len(ordered))
-	for index, item := range ordered {
-		services[index] = byName[item.Plugin.Name]
-	}
-	registry.services = services
-	return nil
 }
 
 func (registry *Services) writeCache() error {
 	cache := serviceCache{}
-	for _, service := range registry.services {
+	registry.registry.mu.Lock()
+	defer registry.registry.mu.Unlock()
+	for _, service := range registry.registry.services {
 		cache.Services = append(cache.Services, cachedService{
 			URL: service.URL, Descriptor: service.Descriptor, Schemas: service.Schemas,
 		})
@@ -665,6 +868,7 @@ func writeServiceCache(filename string, data []byte) (resultErr error) {
 func cachedRemoteService(value cachedService, options ServiceOptions) *RemoteService {
 	return &RemoteService{
 		URL: value.URL, Descriptor: value.Descriptor, Schemas: value.Schemas,
+		Cached: true,
 		client: options.Client, maxBody: options.MaxBody,
 		timeout: options.Timeout, readyTTL: options.ReadyTTL, now: options.Now,
 	}

@@ -6,20 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-// galleryConfig is the part of the configuration the server reads, decoded
-// after cli.ReadConfig has expanded the defaults and resolved the paths.
-//
-// Every section the server reads rejects keys it does not know, so a typo
-// fails startup. Sections it does not read are left alone: the whole file is
-// validated against gallery.config.schema.json by the TypeScript CLI.
 type galleryConfig struct {
 	Server    serverConfig
 	Database  databaseConfig
@@ -29,6 +27,7 @@ type galleryConfig struct {
 	Webapp    *webappConfig
 	APIServer apiServerConfig
 	Plugins   []pluginEntry
+	Logger    []loggerConfig
 }
 
 type serverConfig struct {
@@ -158,8 +157,6 @@ type formatConfig struct {
 	HourMinute *string `json:"hourMinute,omitempty"`
 }
 
-// apiServerConfig is the inference service the server calls, read from
-// extractor.apiServer.
 type apiServerConfig struct {
 	URL        *string  `json:"url"`
 	Timeout    *float64 `json:"timeout"`
@@ -167,11 +164,16 @@ type apiServerConfig struct {
 	Disable    []string `json:"disable"`
 }
 
-// pluginEntry is one pluginManager.plugins item: a file the Go server does
-// not load, or a plugin service named by its URL.
 type pluginEntry struct {
 	File string
 	URL  string
+}
+
+type loggerConfig struct {
+	Type   string `json:"type"`
+	Level  string `json:"level"`
+	Format string `json:"format"`
+	File   string `json:"file"`
 }
 
 func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
@@ -192,14 +194,18 @@ func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// readGalleryConfig reads and expands a configuration file and decodes the
-// sections the server reads.
 func readGalleryConfig(file string, env map[string]string) (*galleryConfig, error) {
 	raw, err := cli.ReadConfig(file, env)
 	if err != nil {
 		return nil, err
 	}
+	return decodeGalleryConfig(raw)
+}
 
+func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
+	if err := validateGallerySchema(raw); err != nil {
+		return nil, err
+	}
 	config := &galleryConfig{}
 	sections := []struct {
 		path   string
@@ -213,6 +219,7 @@ func readGalleryConfig(file string, env map[string]string) (*galleryConfig, erro
 		{"webapp", &config.Webapp},
 		{"extractor.apiServer", &config.APIServer},
 		{"pluginManager.plugins", &config.Plugins},
+		{"logger", &config.Logger},
 	}
 	for _, section := range sections {
 		if err := decodeSection(raw, section.path, section.target); err != nil {
@@ -225,8 +232,58 @@ func readGalleryConfig(file string, env map[string]string) (*galleryConfig, erro
 	return config, nil
 }
 
-// decodeSection decodes the value at a dotted path into target, rejecting
-// keys target does not declare. A missing or null value leaves target zero.
+var (
+	gallerySchemaOnce sync.Once
+	gallerySchema     *jsonschema.Schema
+	gallerySchemaErr  error
+)
+
+func validateGallerySchema(config map[string]any) error {
+	gallerySchemaOnce.Do(func() {
+		file, err := findGalleryAsset("gallery.config.schema.json")
+		if err != nil {
+			gallerySchemaErr = err
+			return
+		}
+		gallerySchema, gallerySchemaErr = jsonschema.NewCompiler().Compile(file)
+	})
+	if gallerySchemaErr != nil {
+		return fmt.Errorf("load gallery configuration schema: %w", gallerySchemaErr)
+	}
+	if err := gallerySchema.Validate(config); err != nil {
+		return fmt.Errorf("configuration does not match gallery.config.schema.json: %w", err)
+	}
+	return nil
+}
+
+func findGalleryAsset(name string) (string, error) {
+	roots := []string{}
+	if executable, err := os.Executable(); err == nil {
+		roots = append(roots, filepath.Dir(executable))
+	}
+	if workingDir, err := os.Getwd(); err == nil {
+		roots = append(roots, workingDir)
+	}
+	seen := map[string]bool{}
+	for _, root := range roots {
+		for range 8 {
+			candidate := filepath.Join(root, name)
+			if !seen[candidate] {
+				seen[candidate] = true
+				if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+					return candidate, nil
+				}
+			}
+			parent := filepath.Dir(root)
+			if parent == root {
+				break
+			}
+			root = parent
+		}
+	}
+	return "", fmt.Errorf("%s was not found from the executable or working directory", name)
+}
+
 func decodeSection(config map[string]any, path string, target any) error {
 	var value any = config
 	walked := ""
@@ -258,8 +315,6 @@ func decodeStrict(data []byte, target any) error {
 	return decoder.Decode(target)
 }
 
-// validate checks the values the server cannot run with. Each error names
-// the key it is about.
 func (config *galleryConfig) validate() error {
 	port := config.Server.Port
 	if port == nil {
@@ -267,14 +322,6 @@ func (config *galleryConfig) validate() error {
 	}
 	if *port != math.Trunc(*port) || *port < 0 || *port > 65535 {
 		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
-	}
-
-	if server.RouterPrefix(config.Server.Prefix) != "/" {
-		return fmt.Errorf(
-			"server.prefix %q is not supported by the Go server; "+
-				"use server.basePath behind a reverse proxy",
-			config.Server.Prefix,
-		)
 	}
 
 	if err := config.validateAuth(); err != nil {
@@ -321,9 +368,6 @@ func (config *galleryConfig) validateAuth() error {
 	return nil
 }
 
-// apiServer reports the inference service the server calls and how long it
-// has to answer. A null url is no service, and a null timeout is no time at
-// all, as the TypeScript server reads them.
 func (config *galleryConfig) apiServer() (string, time.Duration) {
 	api := config.APIServer
 	var url string
