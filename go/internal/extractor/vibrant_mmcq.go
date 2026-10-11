@@ -268,7 +268,7 @@ func (box *vibrantVBox) split() (*vibrantVBox, *vibrantVBox) {
 		cut++
 	}
 	remaining := reverse[cut]
-	for remaining == 0 && accumulated[cut-1] != 0 {
+	for remaining == 0 && cut > 0 && accumulated[cut-1] != 0 {
 		cut--
 		remaining = reverse[cut]
 	}
