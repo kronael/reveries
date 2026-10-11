@@ -35,3 +35,20 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 This project is a fork of HomeGallery (https://github.com/xemle/home-gallery).
 We are grateful to Sebastian Felis for creating and maintaining the original project.
+
+Bundled model assets retain their upstream licenses:
+
+Google SigLIP base patch16-256, Apache-2.0:
+https://huggingface.co/google/siglip-base-patch16-256/tree/b078df89e446d623010d890864d4207fe6399f61
+
+Facebook DETR ResNet-50, Apache-2.0:
+https://huggingface.co/facebook/detr-resnet-50/tree/1d5f47bd3bdd2c4bbfa585418ffe6da5028b4c0b
+
+YuNet, MIT, Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>:
+https://huggingface.co/opencv/face_detection_yunet/tree/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310
+See licenses/yunet-MIT.txt.
+
+SFace, contributed by Yaoyao Zhong, ONNX conversion by Chengrui Wang,
+Apache-2.0:
+https://huggingface.co/opencv/face_recognition_sface/tree/3d7082438a6e4551e840c9b2bb60b71e8da4b524
+See licenses/models-Apache-2.0.txt for all Apache-2.0 model assets.
