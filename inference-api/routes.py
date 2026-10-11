@@ -103,7 +103,6 @@ async def read_image(request: Request) -> tuple[bytes, Image.Image]:
         max_pixels: int = request.app.state.settings.max_pixels
         if image.width * image.height > max_pixels:
             raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS")
-        image.load()
         image = image.convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
         raise ApiError(400, "invalid_image", "Body is not a valid JPEG") from exc
