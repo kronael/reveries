@@ -28,20 +28,31 @@ type commandInventory struct {
 }
 
 type commandContract struct {
-	ID       string            `json:"id"`
-	Argv     []string          `json:"argv"`
-	Env      map[string]string `json:"env"`
-	State    string            `json:"state"`
-	Owner    string            `json:"owner"`
-	Source   string            `json:"source"`
-	Contract string            `json:"contract"`
-	Expected *commandExpected  `json:"expected"`
+	ID       string              `json:"id"`
+	Argv     []string            `json:"argv"`
+	Env      map[string]string   `json:"env"`
+	Input    string              `json:"input"`
+	Terminal bool                `json:"terminal"`
+	Owner    string              `json:"owner"`
+	Source   string              `json:"source"`
+	Contract string              `json:"contract"`
+	Expected *commandExpected    `json:"expected"`
+	Effects  []commandSideEffect `json:"effects"`
 }
 
 type commandExpected struct {
-	Exit   int    `json:"exit"`
-	Stdout string `json:"stdout"`
-	Stderr string `json:"stderr"`
+	Exit           int      `json:"exit"`
+	Stdout         string   `json:"stdout"`
+	Stderr         string   `json:"stderr"`
+	StdoutContains []string `json:"stdoutContains"`
+	StderrContains []string `json:"stderrContains"`
+}
+
+type commandSideEffect struct {
+	Path     string `json:"path"`
+	State    string `json:"state"`
+	Contains string `json:"contains"`
+	MinBytes int64  `json:"minBytes"`
 }
 
 type fixtureInventory struct {
@@ -117,7 +128,7 @@ var requiredCommandIDs = []string{
 	"storage-purge",
 }
 
-func TestContractCommandsExecuteActiveRowsAndReportPendingRows(t *testing.T) {
+func TestContractCommandsExecuteEveryRow(t *testing.T) {
 	repoRoot, fixturesRoot := contractRoots(t)
 	inventory := readJSON[commandInventory](
 		t, filepath.Join(fixturesRoot, "contracts", "commands.json"),
@@ -125,47 +136,36 @@ func TestContractCommandsExecuteActiveRowsAndReportPendingRows(t *testing.T) {
 	validateCommandInventory(t, repoRoot, inventory)
 
 	selected := os.Getenv("CONTRACT_CASE")
-	active := []commandContract{}
-	pending := []string{}
+	contracts := []commandContract{}
 	for _, contract := range inventory.Commands {
-		if contract.State == "pending" {
-			pending = append(pending, contract.ID)
-		}
 		if selected != "" && contract.ID != selected {
 			continue
 		}
-		if contract.State == "pending" {
-			if selected != "" {
-				t.Fatalf(
-					"command contract %q is pending in %s",
-					contract.ID,
-					contract.Owner,
-				)
-			}
-			continue
-		}
-		active = append(active, contract)
+		contracts = append(contracts, contract)
 	}
-	if selected != "" && len(active) == 0 {
+	if selected != "" && len(contracts) == 0 {
 		t.Fatalf("command contract %q does not exist", selected)
 	}
-	sort.Strings(pending)
-	t.Logf("pending command contracts (%d): %s", len(pending),
-		strings.Join(pending, ", "))
 
 	binary := filepath.Join(t.TempDir(), "gallery")
-	build := exec.Command("go", "build", "-o", binary, ".")
+	build := exec.Command(
+		"go", "build", "-o", binary,
+		"-ldflags", strings.Join([]string{
+			"-X main.buildCommit=contract-fixture",
+			"-X main.buildCreated=2026-10-11T00:00:00Z",
+			"-X main.buildCreatedBy=go-contract",
+		}, " "),
+		".",
+	)
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build gallery: %v\n%s", err, output)
 	}
-	emptyWebapp := filepath.Join(t.TempDir(), "empty-webapp")
-	values := map[string]string{
-		"{{EMPTY_WEBAPP}}": emptyWebapp,
-		"{{FIXTURES}}":     fixturesRoot,
-	}
-	for _, contract := range active {
+	for _, contract := range contracts {
 		t.Run(contract.ID, func(t *testing.T) {
-			runCommandContract(t, binary, contract, values)
+			prepared := prepareCommandContract(
+				t, binary, repoRoot, fixturesRoot, contract,
+			)
+			runCommandContract(t, binary, contract, prepared)
 		})
 	}
 }
@@ -245,18 +245,33 @@ func validateCommandInventory(
 		if _, err := os.Stat(filepath.Join(repoRoot, contract.Source)); err != nil {
 			t.Errorf("command contract %q source: %v", contract.ID, err)
 		}
-		switch contract.State {
-		case "active":
-			if contract.Expected == nil {
-				t.Errorf("active command contract %q has no result", contract.ID)
+		if contract.Expected == nil {
+			t.Errorf("command contract %q has no expected result", contract.ID)
+			continue
+		}
+		if contract.Expected.Stdout != "" &&
+			len(contract.Expected.StdoutContains) != 0 {
+			t.Errorf(
+				"command contract %q mixes exact and partial stdout",
+				contract.ID,
+			)
+		}
+		if contract.Expected.Stderr != "" &&
+			len(contract.Expected.StderrContains) != 0 {
+			t.Errorf(
+				"command contract %q mixes exact and partial stderr",
+				contract.ID,
+			)
+		}
+		for _, effect := range contract.Effects {
+			switch effect.State {
+			case "file", "directory", "absent":
+			default:
+				t.Errorf(
+					"command contract %q has side effect state %q",
+					contract.ID, effect.State,
+				)
 			}
-		case "pending":
-			if contract.Expected != nil {
-				t.Errorf("pending command contract %q claims a result", contract.ID)
-			}
-		default:
-			t.Errorf("command contract %q has state %q", contract.ID,
-				contract.State)
 		}
 	}
 	sort.Strings(ids)
@@ -270,20 +285,24 @@ func runCommandContract(
 	t *testing.T,
 	binary string,
 	contract commandContract,
-	values map[string]string,
+	prepared preparedCommandContract,
 ) {
 	t.Helper()
 	args := make([]string, len(contract.Argv))
 	for index, arg := range contract.Argv {
-		args[index] = expandContractValue(arg, values)
+		args[index] = expandContractValue(arg, prepared.values)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, binary, args...)
-	command.Env = os.Environ()
+	command := contractCommand(ctx, binary, args, contract.Terminal)
+	command.Dir = prepared.directory
+	command.Env = contractEnvironment(prepared.environment)
+	command.Stdin = strings.NewReader(expandContractValue(
+		contract.Input, prepared.values,
+	))
 	for name, value := range contract.Env {
 		command.Env = append(command.Env,
-			name+"="+expandContractValue(value, values))
+			name+"="+expandContractValue(value, prepared.values))
 	}
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
@@ -291,7 +310,7 @@ func runCommandContract(
 	command.Stderr = &stderr
 	err := command.Run()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		t.Fatalf("command exceeded 10 seconds: %q", args)
+		t.Errorf("command exceeded 20 seconds: %q", args)
 	}
 	exit := 0
 	if err != nil {
@@ -301,21 +320,49 @@ func runCommandContract(
 		}
 		exit = exitError.ExitCode()
 	}
-	want := contract.Expected
-	wantStdout := expandContractValue(want.Stdout, values)
-	wantStderr := expandContractValue(want.Stderr, values)
-	if exit != want.Exit || stdout.String() != wantStdout ||
-		stderr.String() != wantStderr {
+	want := *contract.Expected
+	gotStdout := normalizeContractOutput(stdout.String(), contract.Terminal)
+	gotStderr := normalizeContractOutput(stderr.String(), contract.Terminal)
+	wantStdout := expandContractValue(want.Stdout, prepared.values)
+	wantStderr := expandContractValue(want.Stderr, prepared.values)
+	if exit != want.Exit ||
+		!matchesContractOutput(
+			gotStdout, wantStdout, want.StdoutContains, prepared.values,
+		) ||
+		!matchesContractOutput(
+			gotStderr, wantStderr, want.StderrContains, prepared.values,
+		) {
 		t.Errorf(
 			"result = exit %d, stdout %q, stderr %q; want exit %d, stdout %q, stderr %q",
 			exit,
-			stdout.String(),
-			stderr.String(),
+			gotStdout,
+			gotStderr,
 			want.Exit,
 			wantStdout,
 			wantStderr,
 		)
 	}
+	assertCommandSideEffects(t, contract.Effects, prepared.values)
+	if prepared.verify != nil {
+		prepared.verify(t)
+	}
+}
+
+func matchesContractOutput(
+	got string,
+	want string,
+	contains []string,
+	values map[string]string,
+) bool {
+	if len(contains) == 0 {
+		return got == want
+	}
+	for _, part := range contains {
+		if !strings.Contains(got, expandContractValue(part, values)) {
+			return false
+		}
+	}
+	return true
 }
 
 func expandContractValue(value string, values map[string]string) string {

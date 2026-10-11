@@ -235,24 +235,23 @@ func parseCLIEnv(args []string, env map[string]string) (cliInvocation, error) {
 	index++
 
 	commands := []gallerycli.Command{command}
-	for len(command.Subcommands) > 0 && index < len(args) && !strings.HasPrefix(args[index], "-") {
-		next, found := findCommand(command.Subcommands, args[index])
+	for len(command.Subcommands) > 0 {
+		var next gallerycli.Command
+		var found bool
+		if index < len(args) && !strings.HasPrefix(args[index], "-") {
+			next, found = findCommand(command.Subcommands, args[index])
+		}
+		if found {
+			index++
+		} else {
+			next, found = defaultCommand(command.Subcommands)
+		}
 		if !found {
 			break
 		}
 		invocation.path = append(invocation.path, commandName(next))
 		commands = append(commands, next)
 		command = next
-		index++
-	}
-	for len(command.Subcommands) > 0 {
-		fallback, found := defaultCommand(command.Subcommands)
-		if !found {
-			break
-		}
-		invocation.path = append(invocation.path, commandName(fallback))
-		commands = append(commands, fallback)
-		command = fallback
 	}
 
 	options := append([]gallerycli.Option{}, gallerycli.GlobalOptions()...)
