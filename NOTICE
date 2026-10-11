@@ -1,0 +1,20 @@
+Reveries
+Fork modifications Copyright 2025–2026 Reveries Contributors.
+Reveries is distributed under GPL-3.0-only. See LICENSE for the license and warranty disclaimer.
+
+Built on:
+  HomeGallery © 2025 Sebastian Felis (xemle) <sebastian@silef.de> (MIT)
+    https://github.com/xemle/home-gallery
+    https://github.com/xemle
+    The complete retained notice is in licenses/homegallery-MIT.txt.
+
+Architecture diagram conventions:
+  Cocoon AI <hello@cocoon-ai.com> (MIT)
+    https://github.com/Cocoon-AI/architecture-diagram-generator
+    Adapted from the architecture diagram guide, ported via Hermes Agent.
+    The bundled guide does not state a copyright year.
+
+Screen capture media:
+  The photographs retain their individual source credits and licenses.
+  See docs/images/credits.json for author, source, and license links.
+  The photographs retain their source licenses independently of the software license.

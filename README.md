@@ -84,8 +84,10 @@ Check implementation links before treating any spec claim as current behavior.
 
 ## License and attribution
 
-Reveries is a fork of [HomeGallery](https://github.com/xemle/home-gallery).
-The project retains the MIT license and attribution to Sebastian Felis. See [LICENSE](LICENSE).
+Reveries is distributed under **GPL-3.0-only**. See [LICENSE](LICENSE) for the GNU General Public License, version 3.
+Reveries builds on [HomeGallery](https://github.com/xemle/home-gallery), created and maintained by Sebastian Felis ([xemle](https://github.com/xemle)).
+The upstream copyright and MIT permission notice remain in [licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt).
+Existing upstream package declarations and file notices retain their source licenses.
 Diagram sources and screenshot media credits appear in [NOTICE](NOTICE).
 The `@home-gallery/*` package names, file-format identities, and browser branding remain part of this checkout.
 

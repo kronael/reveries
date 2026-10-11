@@ -35,6 +35,8 @@ includes:
   - ./package.json
   - ./README.md
   - ./LICENSE
+  - ./NOTICE
+  - ./licenses/homegallery-MIT.txt
   - ./gallery.js
   - ./gallery.config-example.yml
   - ./.build.json

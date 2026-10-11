@@ -3,7 +3,8 @@ FROM node:22.23.2-alpine AS builder
 ARG TARGETPLATFORM
 ARG NO_SHARP
 
-COPY .npmrc *.json *.yaml *.js *.md *.yml LICENSE /build/
+COPY .npmrc *.json *.yaml *.js *.md *.yml LICENSE NOTICE /build/
+COPY licenses /build/licenses/
 COPY e2e /build/e2e/
 COPY packages /build/packages/
 COPY scripts /build/scripts/
@@ -20,6 +21,7 @@ RUN node scripts/bundle.js --bundle-file=bundle-docker.yml && \
 # Final image
 FROM node:22.23.2-alpine
 LABEL org.opencontainers.image.title="Reveries Gallery"
+LABEL org.opencontainers.image.licenses="GPL-3.0-only"
 
 RUN apk add --no-cache \
   ffmpeg \

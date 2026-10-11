@@ -6,7 +6,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY --from=ghcr.io/astral-sh/uv:0.8.8 /uv /uvx /bin/
 WORKDIR /srv/app/reveries-inference-api
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock LICENSE NOTICE ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 FROM base AS models
@@ -17,6 +17,7 @@ ENV MODEL_DIR=/models \
 RUN uv run python download_models.py
 
 FROM python:3.13.5-slim-bookworm
+LABEL org.opencontainers.image.licenses="GPL-3.0-only"
 
 RUN groupadd --system reveries \
   && useradd --system --gid reveries --home /nonexistent reveries
@@ -25,6 +26,7 @@ WORKDIR /srv/app/reveries-inference-api
 COPY --from=base /srv/app/reveries-inference-api/.venv .venv
 COPY --from=models /models /models
 COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py ./
+COPY LICENSE NOTICE ./
 
 ENV HF_HUB_OFFLINE=1 \
     TRANSFORMERS_OFFLINE=1 \

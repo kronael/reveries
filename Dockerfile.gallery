@@ -18,9 +18,12 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gallery ./cmd/gall
 FROM reveries-gallery:local AS webapp
 
 FROM gcr.io/distroless/static-debian12:nonroot
+LABEL org.opencontainers.image.licenses="GPL-3.0-only"
 
 COPY --from=server /out/gallery /app/gallery
 COPY --from=webapp /app/node_modules/@home-gallery/server/dist/public /app/public
+COPY --from=webapp /app/LICENSE /app/NOTICE /app/
+COPY --from=webapp /app/licenses /app/licenses
 
 ENV GALLERY_WEBAPP_DIR=/app/public \
     GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml
