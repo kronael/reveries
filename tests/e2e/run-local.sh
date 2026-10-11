@@ -57,7 +57,10 @@ wait_for() {
 start_gallery() {
   local name=$1 config=$2 port pid
   port=$(free_port)
-  sed -i "s/^  port: .*/  port: $port/" "$config"
+  sed -i -e "s/^  port: .*/  port: $port/" \
+    -e 's/^  dir: storage$/  dir: .\/storage/' \
+    -e 's/^  file: database.db$/  file: .\/database.db/' \
+    -e 's/^  file: events.db$/  file: .\/events.db/' "$config"
   go/dist/gallery serve -c "$config" >"$work/$name.log" 2>&1 &
   pid=$!
   pids+=("$pid")

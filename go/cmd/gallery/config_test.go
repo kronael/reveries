@@ -251,7 +251,12 @@ func TestLoadGalleryNamesATypoedKey(t *testing.T) {
 
 func TestLoadGalleryServesFixture(t *testing.T) {
 	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
-	gallery, err := loadGallery("../../../tests/fixtures/gallery/gallery.config.yml")
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(fixture)
+	gallery, err := loadGallery("gallery.config.yml")
 	if err != nil {
 		t.Fatalf("loadGallery failed: %v", err)
 	}
@@ -260,5 +265,57 @@ func TestLoadGalleryServesFixture(t *testing.T) {
 	}
 	if gallery.Address != "127.0.0.1:3000" {
 		t.Errorf("address = %q", gallery.Address)
+	}
+}
+
+// Relative configuration paths reach the server with the shared loader's values.
+func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
+	working := t.TempDir()
+	configDir := t.TempDir()
+	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	fixture, err := os.ReadFile("../../../tests/fixtures/gallery/database.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{working, configDir} {
+		if err := os.Mkdir(filepath.Join(root, "data"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "data/database.db"), fixture, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := validateGallerySchema(map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(working)
+	for _, prefix := range []string{"", "./"} {
+		file := filepath.Join(configDir, "gallery.config.yml")
+		content := "database: {file: '" + prefix + "data/database.db'}\n" +
+			"storage: {dir: '" + prefix + "data/storage'}\n" +
+			"events: {file: '" + prefix + "data/events.db'}\n" +
+			"server: {key: '" + prefix + "data/key.pem', cert: '" + prefix + "data/cert.pem'}\n"
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		config, err := readGalleryConfig(file, environment())
+		if err != nil {
+			t.Fatal(err)
+		}
+		gallery, err := loadGallery(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if gallery.DatabaseFile != config.Database.File || gallery.StorageDir != config.Storage.Dir ||
+			gallery.EventsFile != config.Events.File || gallery.KeyFile != config.Server.Key ||
+			gallery.CertFile != config.Server.Cert {
+			t.Fatalf("prefix %q: server paths differ from shared config", prefix)
+		}
+		if prefix == "" && gallery.DatabaseFile != "data/database.db" {
+			t.Fatalf("working-directory path = %q", gallery.DatabaseFile)
+		}
+		if prefix == "./" && gallery.DatabaseFile != filepath.Join(configDir, "data/database.db") {
+			t.Fatalf("config-directory path = %q", gallery.DatabaseFile)
+		}
 	}
 }

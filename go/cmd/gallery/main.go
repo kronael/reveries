@@ -103,29 +103,14 @@ func loadConfiguredGallery(
 	config *galleryConfig,
 	registry *plugins.ExtensionRegistry,
 ) (*Gallery, error) {
-	configDir := filepath.Dir(absoluteConfig)
-
-	resolve := func(value string) string {
-		if value == "" || filepath.IsAbs(value) {
-			return value
-		}
-		return filepath.Join(configDir, value)
-	}
-
-	databaseFile := resolve(config.Database.File)
-	eventsFile := resolve(config.Events.File)
-	storageDir := resolve(config.Storage.Dir)
+	databaseFile := config.Database.File
+	eventsFile := config.Events.File
+	storageDir := config.Storage.Dir
 	if databaseFile == "" {
-		return nil, fmt.Errorf(
-			"database.file is not set in %s (paths resolve against %s)",
-			absoluteConfig, configDir,
-		)
+		return nil, fmt.Errorf("database.file is not set in %s", absoluteConfig)
 	}
 	if storageDir == "" {
-		return nil, fmt.Errorf(
-			"storage.dir is not set in %s (paths resolve against %s)",
-			absoluteConfig, configDir,
-		)
+		return nil, fmt.Errorf("storage.dir is not set in %s", absoluteConfig)
 	}
 
 	webappDir := os.Getenv("GALLERY_WEBAPP_DIR")
@@ -188,8 +173,8 @@ func loadConfiguredGallery(
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),
-		KeyFile:    resolve(config.Server.Key),
-		CertFile:   resolve(config.Server.Cert),
+		KeyFile:    config.Server.Key,
+		CertFile:   config.Server.Cert,
 		config:     config,
 		logger:     logger,
 		auth:       auth,
