@@ -79,8 +79,6 @@ type Gallery struct {
 
 	// streams are the browsers watching for events.
 	streams *eventStreams
-	// eventMutex serializes appends so two writers cannot interleave.
-	eventMutex sync.Mutex
 
 	// mutex guards the loaded database, which a reload replaces.
 	mutex    sync.RWMutex

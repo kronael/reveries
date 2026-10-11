@@ -7,23 +7,21 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
-// eventsMissingMessage is what a gallery answers with before anything has been
-// tagged. The file is created by the first tag, not by the server.
 const eventsMissingMessage = "Events file does not exist yet. " +
 	"It will be created on the first manual tag"
 
-// streamKeepAlive bounds how long a stream stays silent, so an idle connection
-// is not dropped by anything between the browser and the server.
-const streamKeepAlive = 25 * time.Second
+const (
+	maxEventRequestBytes = 1 << 20
+	streamKeepAlive      = 25 * time.Second
+)
 
-// eventStreams holds the connected browsers, so a tag made in one is seen by
-// the others.
 type eventStreams struct {
 	mutex     sync.Mutex
 	listeners map[chan []byte]struct{}
@@ -33,7 +31,6 @@ func newEventStreams() *eventStreams {
 	return &eventStreams{listeners: map[chan []byte]struct{}{}}
 }
 
-// add registers a listener and returns the function that removes it.
 func (streams *eventStreams) add(listener chan []byte) func() {
 	streams.mutex.Lock()
 	streams.listeners[listener] = struct{}{}
@@ -46,8 +43,6 @@ func (streams *eventStreams) add(listener chan []byte) func() {
 	}
 }
 
-// publish sends one event to every connected browser. A listener that cannot
-// keep up is skipped rather than blocking the others.
 func (streams *eventStreams) publish(message []byte) {
 	streams.mutex.Lock()
 	defer streams.mutex.Unlock()
@@ -59,7 +54,6 @@ func (streams *eventStreams) publish(message []byte) {
 	}
 }
 
-// handleEvents answers with every event the gallery has recorded.
 func (gallery *Gallery) handleEvents(writer http.ResponseWriter, _ *http.Request) {
 	database, err := events.Read(gallery.EventsFile)
 	if errors.Is(err, os.ErrNotExist) {
@@ -77,10 +71,16 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, _ *http.Request
 	_ = json.NewEncoder(writer).Encode(database)
 }
 
-// handlePushEvent records one event and tells every connected browser.
 func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *http.Request) {
-	body, err := io.ReadAll(io.LimitReader(request.Body, 1<<20))
+	body, err := io.ReadAll(http.MaxBytesReader(
+		writer, request.Body, maxEventRequestBytes,
+	))
 	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(writer, http.StatusRequestEntityTooLarge, "Event is too large")
+			return
+		}
 		writeError(writer, http.StatusBadRequest, "Could not read the event")
 		return
 	}
@@ -90,29 +90,39 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		writeError(writer, http.StatusBadRequest, "Could not parse the event")
 		return
 	}
-	if event.ID == "" || len(event.TargetIDs) == 0 {
-		writeError(writer, http.StatusBadRequest, "Event needs an id and targets")
+	if err := events.Validate(event); err != nil {
+		message := strings.TrimPrefix(err.Error(), events.ErrInvalidEvent.Error()+": ")
+		writeError(writer, http.StatusBadRequest, "Invalid event: "+message)
 		return
 	}
-
-	// The append is serialized, so two browsers tagging at once cannot
-	// interleave their writes into the same line.
-	gallery.eventMutex.Lock()
-	err = events.AppendOne(gallery.EventsFile, event)
-	gallery.eventMutex.Unlock()
+	message, err := json.Marshal(event)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, "Could not encode the event")
+		return
+	}
+	accepted, err := events.AcceptOne(gallery.EventsFile, event)
+	if errors.Is(err, events.ErrEventIDConflict) {
+		writeError(writer, http.StatusConflict, "Event id conflicts with stored event")
+		return
+	}
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError,
 			"Could not write the event. See server logs")
 		return
 	}
 
-	gallery.streams.publish(body)
+	if accepted {
+		gallery.streams.publish(message)
+	}
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-	writer.WriteHeader(http.StatusCreated)
-	_, _ = writer.Write(body)
+	if accepted {
+		writer.WriteHeader(http.StatusCreated)
+	} else {
+		writer.WriteHeader(http.StatusOK)
+	}
+	_, _ = writer.Write(message)
 }
 
-// handleEventStream keeps a browser informed of events as they are recorded.
 func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *http.Request) {
 	flusher, canFlush := writer.(http.Flusher)
 	if !canFlush {
@@ -130,8 +140,6 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 	remove := gallery.streams.add(listener)
 	defer remove()
 
-	// The stream announces itself so the browser knows it is connected rather
-	// than waiting on a socket that may never speak.
 	fmt.Fprint(writer, "event: hello\ndata: {}\n\n")
 	flusher.Flush()
 

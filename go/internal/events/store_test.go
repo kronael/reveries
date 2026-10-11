@@ -150,6 +150,8 @@ func TestEventStoreProcess(t *testing.T) {
 		err = Append(filename, source)
 	case "merge":
 		accepted, err = MergeAt(filename, source, time.Unix(0, 0))
+	case "accept":
+		accepted, err = Accept(filename, source)
 	default:
 		err = fmt.Errorf("unknown event store operation")
 	}
