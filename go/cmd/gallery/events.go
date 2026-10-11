@@ -122,6 +122,7 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 
 	writer.Header().Set("Content-Type", "text/event-stream")
 	writer.Header().Set("Cache-Control", "no-store, no-cache")
+	writer.Header().Set("X-Accel-Buffering", "no")
 	writer.Header().Set("Connection", "keep-alive")
 	writer.WriteHeader(http.StatusOK)
 
