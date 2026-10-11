@@ -1,42 +1,57 @@
 FROM python:3.13.5-slim-bookworm AS base
 
-ENV UV_COMPILE_BYTECODE=1 \
+ENV PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy
 
 COPY --from=ghcr.io/astral-sh/uv:0.8.8 /uv /uvx /bin/
+
 WORKDIR /srv/app/reveries-inference-api
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-cache --no-dev --no-install-project
 
 FROM base AS models
 
 COPY config.py download_models.py ./
-ENV MODEL_DIR=/models \
-    HF_HOME=/models/hf
+
+ENV HF_HOME=/models/hf \
+    MODEL_DIR=/models
+
 RUN uv run python download_models.py
 
 FROM python:3.13.5-slim-bookworm
 
-RUN groupadd --system reveries \
-  && useradd --system --gid reveries --home /nonexistent reveries
+ARG SOURCE_COMMIT=unknown
+
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT
+
+RUN apt-get update -yy \
+  && apt-get install -yy --no-install-recommends ca-certificates libgomp1 \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --gid 10002 reveries \
+  && useradd --uid 10002 --gid reveries --home-dir /nonexistent \
+       --no-create-home --shell /usr/sbin/nologin reveries
 
 WORKDIR /srv/app/reveries-inference-api
+
 COPY --from=base /srv/app/reveries-inference-api/.venv .venv
-COPY --from=models /models /models
+COPY --from=models --chown=reveries:reveries /models /models
 COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py ./
 
-ENV HF_HUB_OFFLINE=1 \
-    TRANSFORMERS_OFFLINE=1 \
+ENV HF_HOME=/models/hf \
+    HF_HUB_OFFLINE=1 \
     MODEL_DIR=/models \
-    HF_HOME=/models/hf \
-    PATH="/srv/app/reveries-inference-api/.venv/bin:$PATH" \
-    PORT=49180
+    PATH=/srv/app/reveries-inference-api/.venv/bin:$PATH \
+    PORT=49180 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    TRANSFORMERS_OFFLINE=1
 
-USER reveries
+USER 10002:10002
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
-  CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['PORT'], timeout=3)"]
+  CMD ["python", "-c", \
+    "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['PORT'], timeout=3)"]
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["main:app", "--host", "127.0.0.1", "--port", "49180"]
+CMD ["main:embeddings_app", "--host", "127.0.0.1", "--port", "49180"]

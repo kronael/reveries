@@ -1,4 +1,4 @@
-.PHONY: prepare build test test-contract test-all test-components right right-webapp image clean e2e e2e-local smoke
+.PHONY: prepare build test test-contract test-all test-models test-components right right-webapp image clean e2e e2e-local smoke
 
 GALLERY_URL ?= http://127.0.0.1:49179
 
@@ -23,6 +23,9 @@ test-contract:
 
 test-components:
 	pnpm --filter @home-gallery/webapp test:components
+
+test-models:
+	$(MAKE) -C inference-api test-models
 
 right-webapp:
 	pnpm --filter @home-gallery/webapp typecheck
@@ -49,10 +52,7 @@ smoke:
 	@test -n "$$GALLERY_USER" || { echo "Failed: smoke needs GALLERY_USER and GALLERY_PASSWORD"; exit 1; }
 	EXPECT_ML=1 $(MAKE) e2e
 
-image:
-	sudo docker build -t reveries-gallery:local .
-	sudo docker build -f Dockerfile.gallery -t reveries-go:local .
-	sudo docker build -t reveries-inference-api:local inference-api
+include scripts/image.mk
 
 clean:
 	pnpm clean
