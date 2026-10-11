@@ -535,6 +535,14 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 				),
 				[]byte("ignored below max depth"),
 			)
+			originalFiles := make(map[string][]byte, len(fixture.files))
+			for _, filename := range fixture.files {
+				data, err := os.ReadFile(filename)
+				if err != nil {
+					t.Fatal(err)
+				}
+				originalFiles[filename] = data
+			}
 
 			stats, err := PurgeOrphanFiles(PurgeOptions{
 				StorageDir: fixture.storageDir, DatabaseFile: databaseFile,
@@ -552,6 +560,15 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			}
 			if !dryRun && !errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("orphan stat error = %v", statErr)
+			}
+			for filename, expected := range originalFiles {
+				if !dryRun && filename == orphanFile {
+					continue
+				}
+				actual, err := os.ReadFile(filename)
+				if err != nil || !bytes.Equal(actual, expected) {
+					t.Errorf("purge changed retained file %s: %v", filename, err)
+				}
 			}
 		})
 	}
