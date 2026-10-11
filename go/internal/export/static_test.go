@@ -15,30 +15,22 @@ import (
 )
 
 const (
-	staticFirstID   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	staticSecondID  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-	staticMissingID = "cccccccccccccccccccccccccccccccccccccccc"
+	staticFirstID       = "25d7b73c43674fec76979c2fef7d09884c1864af"
+	staticSecondID      = "96419bb03fb2a041ff265e27cfccc4be8b04346d"
+	staticMissingID     = "cccccccccccccccccccccccccccccccccccccccc"
+	staticFirstPreview  = "25/d7/b73c43674fec76979c2fef7d09884c1864af-image-preview-1920.jpg"
+	staticSecondPreview = "96/41/9bb03fb2a041ff265e27cfccc4be8b04346d-image-preview-320.jpg"
+	staticCSSAsset      = "assets/index.a1B2c3.css"
+	staticJSAsset       = "assets/index.d4E5f6.js"
 )
 
 func TestExportStaticCopiesDatabaseAssetsAndBuildsArchive(t *testing.T) {
 	root := t.TempDir()
-	webapp := filepath.Join(root, "webapp")
-	if err := os.Mkdir(webapp, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(webapp, "index.html"), []byte(`<base href="/"><script>window.__homeGallery={}</script>`), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	webapp := writeStaticWebapp(t, root)
 	storageDir := filepath.Join(root, "storage")
-	preview := "ab/cd/ef-preview-800.jpg"
-	if err := os.MkdirAll(filepath.Dir(filepath.Join(storageDir, preview)), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(storageDir, preview), []byte("jpeg"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	writeStaticPreviews(t, storageDir)
 	databaseFile := filepath.Join(root, "database.db")
-	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"one","hash":"h","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"one.jpg"}],"previews":["`+preview+`"],"plugin":{}}]}`)
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"`+staticFirstID+`","hash":"h1","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"one.jpg"}],"previews":["`+staticFirstPreview+`"],"plugin":{}},{"id":"`+staticSecondID+`","hash":"h2","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"two.jpg"}],"previews":["`+staticSecondPreview+`"],"plugin":{}}]}`)
 	eventsFile := filepath.Join(root, "events.db")
 	date := "2026-02-01T00:00:00.000Z"
 	collection := events.Collection{
@@ -62,20 +54,29 @@ func TestExportStaticCopiesDatabaseAssetsAndBuildsArchive(t *testing.T) {
 		OutputDir: output, ArchiveFile: archive,
 		BasePath: "/gallery/", KeepDir: true,
 	})
-	if err != nil || result.Entries != 1 || result.Archive != archive {
+	if err != nil || result.Entries != 2 || result.Archive != archive {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
-	for _, filename := range []string{
-		filepath.Join(output, "gallery", "api", "database.json"),
-		filepath.Join(output, "gallery", "api", "collections.json"),
-		filepath.Join(output, "gallery", "files", filepath.FromSlash(preview)),
-	} {
-		if _, err := os.Stat(filename); err != nil {
-			t.Errorf("missing %s: %v", filename, err)
+	wantFiles := map[string]string{
+		"api/database.json":            "",
+		"api/collections.json":         "",
+		staticCSSAsset:                 "body{color:#123456}",
+		staticJSAsset:                  "window.reveries=true;",
+		"files/" + staticFirstPreview:  "first-preview",
+		"files/" + staticSecondPreview: "second-preview",
+	}
+	for name, want := range wantFiles {
+		filename := filepath.Join(output, "gallery", filepath.FromSlash(name))
+		data, err := os.ReadFile(filename)
+		if err != nil {
+			t.Errorf("read %s: %v", filename, err)
+		} else if want != "" && string(data) != want {
+			t.Errorf("%s = %q", filename, data)
 		}
 	}
 	index, err := os.ReadFile(filepath.Join(output, "gallery", "index.html"))
-	if err != nil || !strings.Contains(string(index), `<base href="/gallery/">`) || !strings.Contains(string(index), `"entries":[{"id":"one"`) {
+	if err != nil || !strings.Contains(string(index), `<base href="/gallery/">`) ||
+		!strings.Contains(string(index), `"entries":[{"id":"`+staticFirstID+`"`) {
 		t.Fatalf("index=%q err=%v", index, err)
 	}
 	reader, err := zip.OpenReader(archive)
@@ -117,11 +118,9 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	root := t.TempDir()
 	webapp := writeStaticWebapp(t, root)
 	storageDir := filepath.Join(root, "storage")
-	if err := os.Mkdir(storageDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeStaticPreviews(t, storageDir)
 	databaseFile := filepath.Join(root, "database.db")
-	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"`+staticFirstID+`","hash":"h1","type":"image","date":"2026-01-01T00:00:00.000Z","updated":"2025-01-01T00:00:00.000Z","tags":[],"appliedEventIds":[],"textCache":"stale","files":[{"index":"photos","filename":"one.jpg"}],"previews":[],"plugin":{}},{"id":"`+staticSecondID+`","hash":"h2","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"two.jpg"}],"previews":[],"plugin":{}}]}`)
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"`+staticFirstID+`","hash":"h1","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"one.jpg"}],"previews":["`+staticFirstPreview+`"],"plugin":{}},{"id":"`+staticSecondID+`","hash":"h2","type":"image","date":"2026-01-01T00:00:00.000Z","updated":"2025-01-01T00:00:00.000Z","tags":[],"appliedEventIds":[],"textCache":"stale","files":[{"index":"photos","filename":"two.jpg"}],"previews":["`+staticSecondPreview+`"],"plugin":{}}]}`)
 	eventsFile := filepath.Join(root, "events.db")
 	date := "2026-02-01T00:00:00.000Z"
 	collection := events.Collection{
@@ -131,8 +130,8 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	if err := events.Write(eventsFile, []events.Event{
 		{
 			Type: "userAction", ID: "tag-event", Date: &date,
-			TargetIDs: []string{staticFirstID},
-			Actions:   []events.Action{{Action: "addTag", Value: "chosen"}},
+			TargetIDs: []string{staticSecondID},
+			Actions:   []events.Action{{Action: "addTag", Value: "hello"}},
 		},
 		{
 			Type: "userAction", ID: "collection-event", Date: &date,
@@ -148,7 +147,7 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	result, err := ExportStatic(context.Background(), StaticOptions{
 		DatabaseFile: databaseFile, EventsFile: eventsFile,
 		StorageDir: storageDir, WebappDir: webapp,
-		OutputDir: output, Query: "tag:chosen",
+		OutputDir: output, Query: "hello",
 	})
 	if err != nil || result.Entries != 1 {
 		t.Fatalf("result=%+v err=%v", result, err)
@@ -168,7 +167,7 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	if err := json.Unmarshal(document.Data[0], &entry); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(entry["tags"], []any{"chosen"}) ||
+	if entry["id"] != staticSecondID || !reflect.DeepEqual(entry["tags"], []any{"hello"}) ||
 		entry["updated"] != date || entry["appliedEventIds"] != nil ||
 		entry["textCache"] != nil {
 		t.Fatalf("entry=%v", entry)
@@ -192,6 +191,46 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	}
 	if !reflect.DeepEqual(collections, []events.Collection{collection}) {
 		t.Fatalf("collections=%+v", collections)
+	}
+	if data, err := os.ReadFile(filepath.Join(output, "files", filepath.FromSlash(staticSecondPreview))); err != nil || string(data) != "second-preview" {
+		t.Fatalf("selected preview=%q err=%v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(output, "files", filepath.FromSlash(staticFirstPreview))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("excluded preview stat=%v", err)
+	}
+}
+
+func TestExportStaticQueryCopiesOnlySelectedEntryPreviews(t *testing.T) {
+	root := t.TempDir()
+	webapp := writeStaticWebapp(t, root)
+	storageDir := filepath.Join(root, "storage")
+	writeStaticPreviews(t, storageDir)
+	databaseFile := filepath.Join(root, "database.db")
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"`+staticFirstID+`","type":"image","files":[{"index":"photos","filename":"one.jpg"}],"previews":["`+staticFirstPreview+`"]},{"id":"`+staticSecondID+`","type":"image","files":[{"index":"photos","filename":"two.jpg"}],"previews":["`+staticSecondPreview+`"]}]}`)
+	output := filepath.Join(root, "site")
+	result, err := ExportStatic(context.Background(), StaticOptions{
+		DatabaseFile: databaseFile, StorageDir: storageDir,
+		WebappDir: webapp, OutputDir: output, Query: "96419b",
+	})
+	if err != nil || result.Entries != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	data, err := os.ReadFile(filepath.Join(output, "api", "database.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document staticDocument
+	if err := json.Unmarshal(data, &document); err != nil {
+		t.Fatal(err)
+	}
+	if len(document.Data) != 1 || !strings.Contains(string(document.Data[0]), staticSecondID) {
+		t.Fatalf("database=%s", data)
+	}
+	if data, err := os.ReadFile(filepath.Join(output, "files", filepath.FromSlash(staticSecondPreview))); err != nil || string(data) != "second-preview" {
+		t.Fatalf("selected preview=%q err=%v", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(output, "files", filepath.FromSlash(staticFirstPreview))); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("excluded preview stat=%v", err)
 	}
 }
 
@@ -286,5 +325,32 @@ func writeStaticWebapp(t *testing.T, root string) string {
 	if err := os.WriteFile(filepath.Join(webapp, "index.html"), []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Mkdir(filepath.Join(webapp, "assets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		staticCSSAsset: "body{color:#123456}",
+		staticJSAsset:  "window.reveries=true;",
+	} {
+		if err := os.WriteFile(filepath.Join(webapp, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return webapp
+}
+
+func writeStaticPreviews(t *testing.T, storageDir string) {
+	t.Helper()
+	for name, data := range map[string]string{
+		staticFirstPreview:  "first-preview",
+		staticSecondPreview: "second-preview",
+	} {
+		filename := filepath.Join(storageDir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filename, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

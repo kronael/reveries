@@ -53,6 +53,72 @@ func TestPushEventRejectsBadRequestsBeforePersistence(t *testing.T) {
 	}
 }
 
+func TestHTTPEventsExposeExternalAndPostedDurableRecords(t *testing.T) {
+	t.Run("missing file returns 404", func(t *testing.T) {
+		gallery := newEventTestGallery(filepath.Join(t.TempDir(), "events.ndjson"))
+		response := getEvents(gallery)
+		if response.Code != http.StatusNotFound {
+			t.Fatalf("GET events = %d %s", response.Code, response.Body)
+		}
+	})
+
+	t.Run("external file returns its record", func(t *testing.T) {
+		filename := filepath.Join(t.TempDir(), "events.ndjson")
+		fixture := `{"type":"home-gallery/events@1.0","created":"2026-01-02T03:04:05.000Z"}` + "\n" +
+			`{"type":"userAction","id":"external-1","targetIds":["entry"],` +
+			`"actions":[{"action":"addTag","value":"external"}]}` + "\n"
+		if err := os.WriteFile(filename, []byte(fixture), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		response := getEvents(newEventTestGallery(filename))
+		var database struct {
+			Data []events.Event `json:"data"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &database); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || len(database.Data) != 1 ||
+			database.Data[0].ID != "external-1" ||
+			len(database.Data[0].Actions) != 1 ||
+			database.Data[0].Actions[0].Value != "external" {
+			t.Fatalf("GET events = %d %#v", response.Code, database.Data)
+		}
+	})
+
+	t.Run("POST is visible on GET and stored", func(t *testing.T) {
+		filename := filepath.Join(t.TempDir(), "events.ndjson")
+		gallery := newEventTestGallery(filename)
+		body := `{"type":"userAction","id":"posted-1","targetIds":["entry"],` +
+			`"actions":[{"action":"addTag","value":"posted"}]}`
+		posted := pushEvent(gallery, body)
+		if posted.Code != http.StatusCreated {
+			t.Fatalf("POST event = %d %s", posted.Code, posted.Body)
+		}
+
+		stored, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSuffix(string(stored), "\n"), "\n")
+		if len(lines) != 2 || lines[1] != body {
+			t.Fatalf("durable event file = %q", stored)
+		}
+
+		response := getEvents(gallery)
+		var database struct {
+			Data []events.Event `json:"data"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &database); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || len(database.Data) != 1 ||
+			database.Data[0].ID != "posted-1" {
+			t.Fatalf("GET after POST = %d %#v", response.Code, database.Data)
+		}
+	})
+}
+
 func TestPushEventPublishesOnlyTheFirstDurableAcceptance(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "events.ndjson")
 	gallery := newEventTestGallery(filename)
@@ -240,6 +306,13 @@ func pushEvent(gallery *Gallery, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, "/api/events", bytes.NewBufferString(body))
 	response := httptest.NewRecorder()
 	gallery.handlePushEvent(response, request)
+	return response
+}
+
+func getEvents(gallery *Gallery) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodGet, "/api/events.json", nil)
+	response := httptest.NewRecorder()
+	gallery.handleEvents(response, request)
 	return response
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -14,6 +15,11 @@ import (
 	"testing"
 	"time"
 )
+
+var sourceJPEG = []byte{
+	0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F',
+	0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
+}
 
 type httpTestGallery struct {
 	routes  http.Handler
@@ -36,7 +42,14 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 	if err := os.WriteFile(filepath.Join(storage, "file.txt"), []byte("0123456789"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(source, "photo.jpg"), []byte("source-image"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(source, "photo.jpg"), sourceJPEG, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spaced := filepath.Join(source, "2025-02-22 Camera Roll")
+	if err := os.Mkdir(spaced, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(spaced, "DJI_0035.JPG"), sourceJPEG, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(outside, "secret.js"), []byte("outside"), 0o600); err != nil {
@@ -126,17 +139,29 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 		t, client, http.MethodGet,
 		server.URL+"/api/sources/photos/photo.jpg", "", nil,
 	)
-	if status != http.StatusOK || string(body) != "source-image" ||
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+		header.Get("Content-Type") != "image/jpeg" ||
 		header.Get("Cache-Control") != "public, max-age=7200" {
-		t.Fatalf("source file = %d %q %q", status, body, header.Get("Cache-Control"))
+		t.Fatalf("source file = %d %q %v", status, body, header)
 	}
 
 	status, header, body = httpCall(
 		t, client, http.MethodHead,
 		server.URL+"/api/sources/photos/photo.jpg", "", nil,
 	)
-	if status != http.StatusOK || len(body) != 0 || header.Get("Content-Length") != "12" {
+	if status != http.StatusOK || len(body) != 0 || header.Get("Content-Length") != "16" ||
+		header.Get("Content-Type") != "image/jpeg" {
 		t.Fatalf("source HEAD = %d %q length %q", status, body, header.Get("Content-Length"))
+	}
+
+	status, header, body = httpCall(
+		t, client, http.MethodGet,
+		server.URL+"/api/sources/photos/2025-02-22%20Camera%20Roll/DJI_0035.JPG",
+		"", nil,
+	)
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+		header.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("source file with spaces = %d %q %v", status, body, header)
 	}
 
 	status, header, body = httpCall(
@@ -152,7 +177,7 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 		server.URL+"/api/sources/photos/photo.jpg", "",
 		map[string]string{"Range": "bytes=abc"},
 	)
-	if status != http.StatusOK || string(body) != "source-image" {
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) {
 		t.Fatalf("malformed source range = %d %q", status, body)
 	}
 
@@ -324,6 +349,22 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 	server := startHTTPTestGallery(t, gallery)
 	for _, prefix := range []string{"", "/gallery"} {
 		status, _, body := httpCall(
+			t, server.Client(), http.MethodGet,
+			server.URL+prefix+"/api/sources", "", nil,
+		)
+		if status != http.StatusOK ||
+			string(body) != "{\"data\":[{\"indexName\":\"photos\",\"downloadable\":true}]}\n" {
+			t.Errorf("source listing at %q = %d %s", prefix, status, body)
+		}
+		status, header, body := httpCall(
+			t, server.Client(), http.MethodGet,
+			server.URL+prefix+"/api/sources/photos/photo.jpg", "", nil,
+		)
+		if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+			header.Get("Content-Type") != "image/jpeg" {
+			t.Errorf("source at %q = %d %q %v", prefix, status, body, header)
+		}
+		status, _, body = httpCall(
 			t, server.Client(), http.MethodGet,
 			server.URL+prefix+"/api/database.json", "", nil,
 		)
