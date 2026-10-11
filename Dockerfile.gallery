@@ -50,6 +50,8 @@ RUN apt-get update -yy \
 COPY --from=server --chown=reveries:reveries /out/gallery /app/gallery
 COPY --from=webapp --chown=reveries:reveries /build/packages/webapp/dist/ /app/public/
 COPY --chown=reveries:reveries gallery.config.schema.json gallery.config-example.yml /app/
+COPY --chown=reveries:reveries LICENSE /app/LICENSE
+COPY --chown=reveries:reveries go/internal/extractor/vibrant_LICENSE.md /app/licenses/vibrant_LICENSE.md
 
 ENV GALLERY_CONFIG=/srv/data/reveries_dev/config/gallery.config.yml \
     GALLERY_WEBAPP_DIR=/app/public \
