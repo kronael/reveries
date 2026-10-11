@@ -90,6 +90,9 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	}
 
 	switch strings.Join(invocation.path, " ") {
+	case "index create", "index update", "index stats", "index journal",
+		"index journal apply", "index journal remove":
+		return runIndexCLI(ctx, invocation, runtime)
 	case "run init":
 		return runInit(invocation, runtime)
 	case "server", "run server":
@@ -152,7 +155,7 @@ func parseCLI(args []string) (cliInvocation, error) {
 		if !found {
 			break
 		}
-		invocation.path = append(invocation.path, next.Names[0])
+		invocation.path = append(invocation.path, commandName(next))
 		commands = append(commands, next)
 		command = next
 		index++
@@ -162,7 +165,7 @@ func parseCLI(args []string) (cliInvocation, error) {
 		if !found {
 			break
 		}
-		invocation.path = append(invocation.path, fallback.Names[0])
+		invocation.path = append(invocation.path, commandName(fallback))
 		commands = append(commands, fallback)
 		command = fallback
 	}
@@ -170,6 +173,12 @@ func parseCLI(args []string) (cliInvocation, error) {
 	options := append([]gallerycli.Option{}, gallerycli.GlobalOptions()...)
 	for _, item := range commands {
 		options = append(options, item.Options...)
+	}
+	for _, option := range options {
+		key := optionKey(option.Name)
+		if _, present := invocation.values[key]; !present && option.Default != nil {
+			invocation.values[key] = option.Default
+		}
 	}
 	if err := parseCommandOptions(args[index:], options, &invocation); err != nil {
 		return cliInvocation{}, err
@@ -249,12 +258,13 @@ func parseCommandOptions(
 		if !ok {
 			return fmt.Errorf("unknown option %q", token)
 		}
-		if negated && !option.Boolean {
+		boolean := isBooleanOption(option)
+		if negated && !boolean {
 			return fmt.Errorf("option --%s cannot be negated", name)
 		}
 
 		var value any
-		if option.Boolean {
+		if boolean {
 			value = !negated
 			if assigned {
 				parsed, err := strconv.ParseBool(text)
@@ -282,6 +292,21 @@ func parseCommandOptions(
 		}
 	}
 	return nil
+}
+
+func isBooleanOption(option gallerycli.Option) bool {
+	if option.Boolean {
+		return true
+	}
+	if _, ok := option.Default.(bool); ok {
+		return true
+	}
+	switch option.Name {
+	case "dry-run", "keep", "edit":
+		return true
+	default:
+		return false
+	}
 }
 
 func parseOptionValue(option gallerycli.Option, value string) any {
@@ -323,6 +348,15 @@ func findCommand(commands []gallerycli.Command, name string) (gallerycli.Command
 		}
 	}
 	return gallerycli.Command{}, false
+}
+
+func commandName(command gallerycli.Command) string {
+	for _, name := range command.Names {
+		if name != "$0" {
+			return name
+		}
+	}
+	return "$0"
 }
 
 func findOption(options []gallerycli.Option, name string) (gallerycli.Option, bool) {
