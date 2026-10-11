@@ -1,3 +1,7 @@
+// JavaScript Image Resizer (c) 2012 - Grant Galitz.
+// Released to public domain 29 July 2013:
+// https://github.com/grantgalitz/JS-Image-Resizer/issues/4
+// Included through Jimp; see vibrant_LICENSE.md and the root NOTICE.
 package extractor
 
 import "math"

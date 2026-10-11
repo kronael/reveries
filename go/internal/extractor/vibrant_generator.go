@@ -1,3 +1,5 @@
+// Copyright (c) 2015 Jari Zwarts and AKFish.
+// MIT license; see vibrant_LICENSE.md and the root NOTICE.
 package extractor
 
 import "math"
