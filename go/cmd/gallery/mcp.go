@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 type mcpSearchInput struct {
@@ -75,13 +76,11 @@ func mcpREST(ctx context.Context, original *http.Request, routes http.Handler,
 	response := &mcpResponse{header: make(http.Header)}
 	routes.ServeHTTP(response, request)
 	if response.status < 200 || response.status >= 300 {
-		var failure struct {
-			Message string `json:"message"`
+		var failure server.APIError
+		if json.Unmarshal(response.body.Bytes(), &failure) != nil || failure.Error.Message == "" {
+			failure.Error.Message = http.StatusText(response.status)
 		}
-		if json.Unmarshal(response.body.Bytes(), &failure) != nil || failure.Message == "" {
-			failure.Message = http.StatusText(response.status)
-		}
-		return nil, fmt.Errorf("gallery request failed (%d): %s", response.status, failure.Message)
+		return nil, fmt.Errorf("gallery request failed (%d): %s", response.status, failure.Error.Message)
 	}
 	if !json.Valid(response.body.Bytes()) {
 		return nil, errors.New("gallery returned invalid JSON")
@@ -193,8 +192,7 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 	}, &mcp.StreamableHTTPOptions{
 		Stateless: true, JSONResponse: true, MaxRequestBodyBytes: maxEventRequestBytes,
 		PropagateRequestCancellation: true,
-		// Public proxy hosts use the gallery auth boundary and cross-origin protection.
-		DisableLocalhostProtection: true,
+		DisableLocalhostProtection:   true,
 	})
 	return http.NewCrossOriginProtection().Handler(handler)
 }

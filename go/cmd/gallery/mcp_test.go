@@ -208,6 +208,12 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatalf("rejected tool changed event log: %v", err)
 	}
+	failed := mcpTool(t, server, "", "", "search",
+		map[string]any{"query": "bogus:dog"})
+	if !failed.IsError || len(failed.Content) != 1 ||
+		!strings.Contains(failed.Content[0].Text, "Unknown cmp mapping. key=bogus, op=:") {
+		t.Fatalf("query failure lost REST detail: %+v", failed)
+	}
 	restarted, err := loadGallery(config)
 	if err != nil {
 		t.Fatal(err)
