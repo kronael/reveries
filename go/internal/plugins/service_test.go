@@ -1,0 +1,235 @@
+package plugins
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestServiceRegistryLoadsProbesExtractsAndCaches(t *testing.T) {
+	var readyCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writePluginJSON(t, writer, descriptor("vision"))
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{
+				"type": "object", "required": []string{"score"},
+				"properties": map[string]any{"score": map[string]any{"type": "number"}},
+			})
+		case "/ready":
+			readyCalls.Add(1)
+			writePluginJSON(t, writer, map[string]any{"ready": true})
+		case "/extract":
+			if request.URL.Query().Get("capability") != "objects" {
+				t.Errorf("capability = %q", request.URL.Query().Get("capability"))
+			}
+			writePluginJSON(t, writer, map[string]any{"score": 0.75})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	cacheFile := filepath.Join(t.TempDir(), "plugins.json")
+	registry, err := LoadServices(context.Background(), []string{server.URL}, ServiceOptions{
+		CacheFile: cacheFile, ReadyTTL: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, found := registry.Service("vision")
+	if !found {
+		t.Fatal("vision service is absent")
+	}
+	artifact, err := service.Extract(context.Background(), "objects", []byte("jpeg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if readyCalls.Load() != 1 {
+		t.Fatalf("ready calls = %d", readyCalls.Load())
+	}
+	media := map[string]any{}
+	if err := FoldFields(artifact, service.Descriptor.Capabilities[0].Fields, media); err != nil {
+		t.Fatal(err)
+	}
+	plugin := media["plugin"].(map[string]any)
+	if value := plugin["score"].(json.Number); value.String() != "0.75" {
+		t.Fatalf("score = %v", value)
+	}
+	if _, err := os.Stat(cacheFile); err != nil {
+		t.Fatal(err)
+	}
+
+	server.Close()
+	offline, err := LoadServices(context.Background(), []string{server.URL}, ServiceOptions{
+		CacheFile: cacheFile, Timeout: 50 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := offline.Status()
+	if len(status) != 1 || status[0].Ready || status[0].Error == "" {
+		t.Fatalf("offline status = %+v", status)
+	}
+	service, _ = offline.Service("vision")
+	if _, err := service.Extract(context.Background(), "objects", []byte("jpeg")); err == nil {
+		t.Fatal("offline cached service extracted")
+	}
+}
+
+func TestServiceRegistryReportsNeverSeenAndRejectsHostileDescriptors(t *testing.T) {
+	registry, err := LoadServices(context.Background(), []string{"http://127.0.0.1:1"}, ServiceOptions{
+		Timeout: 20 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := registry.Status()
+	if len(status) != 1 || status[0].Error == "" {
+		t.Fatalf("status = %+v", status)
+	}
+
+	tests := []struct {
+		label  string
+		change func(*RemoteDescriptor)
+		want   string
+	}{
+		{
+			label: "unsafe suffix",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities[0].EntrySuffix = "../outside.json"
+			},
+			want: "unsafe entrySuffix",
+		},
+		{
+			label: "unknown hook",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities[0].Hooks = []string{"query"}
+			},
+			want: "unsupported hook",
+		},
+		{
+			label: "outside field",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities[0].Fields[0].To = "media.id"
+			},
+			want: "unsafe field mapping",
+		},
+		{
+			label: "prototype field",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities[0].Fields[0].To = "plugin.__proto__.value"
+			},
+			want: "unsafe field mapping",
+		},
+	}
+	for _, test := range tests {
+		value := descriptor("hostile")
+		test.change(&value)
+		if err := validateDescriptor(value, "fixture"); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: error = %v", test.label, err)
+		}
+	}
+}
+
+func TestServiceRegistryRejectsUnsupportedSchemaAndDuplicateNames(t *testing.T) {
+	badSchema := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writePluginJSON(t, writer, descriptor("bad-schema"))
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{"type": "object", "pattern": "x"})
+		case "/ready":
+			writePluginJSON(t, writer, map[string]any{})
+		}
+	}))
+	defer badSchema.Close()
+	registry, err := LoadServices(context.Background(), []string{badSchema.URL}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := registry.Status()
+	if len(status) != 1 || !strings.Contains(status[0].Error, "unsupported keyword") {
+		t.Fatalf("status = %+v", status)
+	}
+
+	valid := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writePluginJSON(t, writer, descriptor("duplicate"))
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{"type": "object"})
+		case "/ready":
+			writePluginJSON(t, writer, map[string]any{})
+		}
+	}))
+	defer valid.Close()
+	registry, err = LoadServices(context.Background(), []string{valid.URL, valid.URL}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status = registry.Status()
+	if len(status) != 2 || status[0].Name != "duplicate" ||
+		!strings.Contains(status[1].Error, "duplicate plugin name") {
+		t.Fatalf("duplicate status = %+v", status)
+	}
+}
+
+func descriptor(name string) RemoteDescriptor {
+	return RemoteDescriptor{
+		Name: name, Version: "1.2.3", APIVersion: "1.0",
+		Capabilities: []RemoteCapability{{
+			Name: "objects", Hooks: []string{"extractor", "database"},
+			EntrySuffix: "objects.json", MediaTypes: []string{"image"},
+			Fields: []RemoteField{{From: "score", To: "plugin.score"}},
+		}},
+	}
+}
+
+func TestRemoteSchemaEnumKeepsJSONTypes(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		allowed any
+		value   any
+		valid   bool
+	}{
+		{"number is not string", json.Number("1"), "1", false},
+		{"boolean is not string", true, "true", false},
+		{"number representations", json.Number("1.0"), json.Number("1"), true},
+		{"number", json.Number("1"), json.Number("1"), true},
+		{"string", "1", "1", true},
+		{"boolean", true, true, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := ValidateJSONSchema(test.value, map[string]any{
+				"enum": []any{test.allowed},
+			}, "$")
+			if (err == nil) != test.valid {
+				t.Fatalf("enum validation = %v, valid=%v", err, test.valid)
+			}
+		})
+	}
+}
+
+func TestRemoteSchemaRejectsUnenforcedTypeDeclaration(t *testing.T) {
+	err := AssertSupportedJSONSchema(map[string]any{
+		"type": []any{"string", "number"},
+	}, "$")
+	if err == nil {
+		t.Fatal("unsupported union type registered without validation")
+	}
+}
+
+func writePluginJSON(t *testing.T, writer http.ResponseWriter, value any) {
+	t.Helper()
+	writer.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(writer).Encode(value); err != nil {
+		t.Error(err)
+	}
+}

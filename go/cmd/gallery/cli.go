@@ -93,6 +93,8 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	case "index create", "index update", "index stats", "index journal",
 		"index journal apply", "index journal remove":
 		return runIndexCLI(ctx, invocation, runtime)
+	case "plugin list plugins":
+		return runPluginListCLI(ctx, invocation, runtime)
 	case "run init":
 		return runInit(invocation, runtime)
 	case "server", "run server":
