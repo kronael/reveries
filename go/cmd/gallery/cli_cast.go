@@ -40,8 +40,9 @@ func runCastCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntim
 		if err != nil {
 			return &cliExitError{Code: 1, Err: err}
 		}
+		defer func() { _ = proxy.Close() }()
 		if _, err := fmt.Fprintf(runtime.out, "serving cast media at %s\n", proxy.BaseURL); err != nil {
-			return errors.Join(err, proxy.Close())
+			return err
 		}
 	}
 	address := runtime.env["GALLERY_CAST_ADDRESS"]

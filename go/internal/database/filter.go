@@ -82,6 +82,9 @@ func Select(
 		entries[index] = entry
 	}
 	executor := plugins.NewQueryExecutor()
+	if err := executor.AddRegistry(plugins.RegistryFromContext(ctx)); err != nil {
+		return nil, fmt.Errorf("resolve compiled query plugins: %w", err)
+	}
 	queryContext := &query.Context{
 		Text: func(entry *query.Entry) (string, error) { return query.StringifyEntry(entry.Fields) },
 		HandleError: func(node *query.Node, _ *query.Context, _ string) (bool, error) {

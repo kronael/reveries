@@ -3,13 +3,18 @@ package fetch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
 func TestOnceMergesTwoGalleriesThroughPrefix(t *testing.T) {
@@ -225,6 +230,68 @@ func TestWatchReturnsRefetchFailure(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "HTTP 502") || reports != 2 {
 		t.Fatalf("reports=%d error=%v", reports, err)
+	}
+}
+
+func TestWatchDoesNotApplySnapshotTimeoutToEventStream(t *testing.T) {
+	streamStarted := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/api/database.json":
+			writeFetchJSON(t, writer, map[string]any{"type": "home-gallery/database@1.3.0", "data": []any{}})
+		case "/api/events/stream":
+			writer.Header().Set("Content-Type", "text/event-stream")
+			writer.WriteHeader(http.StatusOK)
+			writer.(http.Flusher).Flush()
+			close(streamStarted)
+			<-request.Context().Done()
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	root := t.TempDir()
+	go func() {
+		done <- Watch(ctx, Options{ServerURL: server.URL, DatabaseFile: filepath.Join(root, "database.db"), StorageDir: filepath.Join(root, "storage"), Client: &http.Client{Timeout: 25 * time.Millisecond}}, nil)
+	}()
+	<-streamStarted
+	select {
+	case err := <-done:
+		t.Fatalf("quiet stream ended at snapshot timeout: %v", err)
+	case <-time.After(75 * time.Millisecond):
+	}
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("watch error=%v", err)
+	}
+}
+
+func TestMergeEventsUsesRealJournalLock(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "events.db")
+	lock, err := os.OpenFile(filename+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- mergeEventsAtomic(filename, []events.Event{{Type: "tag", ID: "remote", TargetIDs: []string{"one"}}})
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("merge bypassed journal lock: %v", err)
+	case <-time.After(25 * time.Millisecond):
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }
 

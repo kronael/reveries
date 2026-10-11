@@ -40,14 +40,17 @@ type LegacyFactory struct {
 // ExtensionRegistry validates and collects plugin extensions in registration
 // order.
 type ExtensionRegistry struct {
-	mu       sync.Mutex
-	entries  []ExtensionEntry
-	plugins  []*PluginContext
-	services []*RemoteService
-	failed   []ServiceStatus
-	bindings []SchemaBinding
-	disabled []string
-	log      LogSink
+	mu         sync.Mutex
+	entries    []ExtensionEntry
+	plugins    []*PluginContext
+	services   []*RemoteService
+	failed     []ServiceStatus
+	bindings   []SchemaBinding
+	disabled   []string
+	log        LogSink
+	extractors []compiledExtractor
+	mappers    []compiledDatabaseMapper
+	queries    []compiledQueryPlugin
 }
 
 func NewExtensionRegistry(
@@ -55,6 +58,13 @@ func NewExtensionRegistry(
 	disabled []string,
 	log LogSink,
 ) *ExtensionRegistry {
+	if bindings == nil {
+		bindings = []SchemaBinding{
+			{Type: "extractor", Schema: ExtractorSchema},
+			{Type: "database", Schema: DatabaseSchema},
+			{Type: "query", Schema: QuerySchema},
+		}
+	}
 	return &ExtensionRegistry{
 		entries:  []ExtensionEntry{},
 		bindings: bindings,
@@ -241,6 +251,22 @@ func (registry *ExtensionRegistry) registerPluginLocked(
 		}
 		if registered.Plugin == plugin && kind == "compiled" {
 			return nil
+		}
+		if kind == "service" && service != nil {
+			for index, current := range registry.services {
+				if current.Descriptor.Name == plugin.Name && current.URL == service.URL {
+					registry.services[index] = service
+					registered.Plugin = plugin
+					kept := registry.failed[:0]
+					for _, failure := range registry.failed {
+						if failure.Kind != "service" || failure.URL != service.URL {
+							kept = append(kept, failure)
+						}
+					}
+					registry.failed = kept
+					return nil
+				}
+			}
 		}
 		return fmt.Errorf("duplicate plugin name %s", plugin.Name)
 	}

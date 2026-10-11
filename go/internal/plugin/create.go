@@ -84,7 +84,7 @@ func Create(options CreateOptions) (string, error) {
 		packageName := goIdentifier(name)
 		files["go.mod"] = compiledModuleSource(packageName, replacement)
 		files["register.go"] = compiledSource(packageName, name, modules)
-		files["register_test.go"] = compiledTestSource(packageName, len(modules))
+		files["register_test.go"] = compiledTestSource(packageName, modules)
 		files["README.md"] = compiledReadme(name, options.SourceType)
 	} else {
 		files["go.mod"] = "module example.com/gallery-plugin/" + strings.ToLower(name) + "\n\ngo 1.27.2\n"
@@ -173,45 +173,102 @@ func compiledSource(packageName, name string, modules []string) string {
 	var source strings.Builder
 	source.WriteString("package ")
 	source.WriteString(packageName)
-	source.WriteString("\n\nimport \"")
+	source.WriteString("\n\nimport (\n")
+	if contains(modules, "extractor") || contains(modules, "database") {
+		source.WriteString("\t\"context\"\n\n")
+	}
+	source.WriteString("\t\"")
 	source.WriteString(galleryModule)
-	source.WriteString("/internal/plugins\"\n\nvar Definition = &plugins.Plugin{Name: ")
+	source.WriteString("/internal/plugins\"")
+	if contains(modules, "query") {
+		source.WriteString("\n\t\"")
+		source.WriteString(galleryModule)
+		source.WriteString("/internal/query\"")
+	}
+	source.WriteString("\n)\n\nvar Definition = &plugins.Plugin{Name: ")
 	source.WriteString(quote(name))
-	source.WriteString(", Version: \"1.0.0\"}\n\n")
+	source.WriteString(", Version: \"1.0.0\", Environments: []string{\"server\"}}\n\n")
+	identifier := goIdentifier(name)
+	if contains(modules, "extractor") {
+		source.WriteString("type extractor struct{}\n\nfunc (extractor) Name() string { return \"")
+		source.WriteString(identifier)
+		source.WriteString("Extractor\" }\nfunc (extractor) Phase() string { return \"file\" }\nfunc (extractor) Extract(_ context.Context, input plugins.ExtractionInput) ([]plugins.ExtractionArtifact, error) {\n\treturn []plugins.ExtractionArtifact{{EntrySuffix: \"")
+		source.WriteString(identifier)
+		source.WriteString(".json\", Value: map[string]any{\"filename\": input.Filename}}}, nil\n}\n\n")
+	}
+	if contains(modules, "database") {
+		source.WriteString("type databaseMapper struct{}\n\nfunc (databaseMapper) Name() string { return \"")
+		source.WriteString(identifier)
+		source.WriteString("Database\" }\nfunc (databaseMapper) Order() float64 { return 1 }\nfunc (databaseMapper) MapEntry(_ context.Context, input plugins.DatabaseInput) (any, error) {\n\treturn map[string]any{\"filename\": input.Filename}, nil\n}\n\n")
+	}
+	if contains(modules, "query") {
+		source.WriteString("type queryPlugin struct{}\n\nfunc (queryPlugin) Name() string { return \"")
+		source.WriteString(identifier)
+		source.WriteString("Query\" }\nfunc (queryPlugin) Order() float64 { return 1 }\nfunc (queryPlugin) QueryText(*query.Entry) string { return \"")
+		source.WriteString(identifier)
+		source.WriteString("\" }\n\n")
+	}
 	source.WriteString("// Register attaches this compiled package to the gallery's deterministic registry.\n")
 	source.WriteString("func Register(registry *plugins.ExtensionRegistry) error {\n")
-	identifier := goIdentifier(name)
 	for _, module := range modules {
-		source.WriteString("\tif err := registry.Register(Definition, ")
-		source.WriteString(quote(module))
-		source.WriteString(", map[string]any{")
 		switch module {
 		case "extractor":
-			source.WriteString("\"name\": \"")
-			source.WriteString(identifier)
-			source.WriteString("Extractor\", \"phase\": \"file\", \"create\": plugins.Func{}")
+			source.WriteString("\tif err := registry.RegisterExtractor(Definition, extractor{}); err != nil")
 		case "database":
-			source.WriteString("\"name\": \"")
-			source.WriteString(identifier)
-			source.WriteString("Database\", \"mapEntry\": plugins.Func{}")
+			source.WriteString("\tif err := registry.RegisterDatabaseMapper(Definition, databaseMapper{}); err != nil")
 		case "query":
-			source.WriteString("\"name\": \"")
-			source.WriteString(identifier)
-			source.WriteString("Query\", \"queryHandler\": plugins.Func{}")
+			source.WriteString("\tif err := registry.RegisterQueryPlugin(Definition, queryPlugin{}); err != nil")
 		}
-		source.WriteString("}); err != nil {\n\t\treturn err\n\t}\n")
+		source.WriteString(" {\n\t\treturn err\n\t}\n")
 	}
 	source.WriteString("\treturn nil\n}\n")
 	return source.String()
 }
 
-func compiledTestSource(packageName string, moduleCount int) string {
+func compiledTestSource(packageName string, modules []string) string {
+	var checks strings.Builder
+	if contains(modules, "extractor") {
+		checks.WriteString(`
+    extractors, err := registry.Extractors()
+    if err != nil || len(extractors) != 1 { t.Fatalf("extractors=%d err=%v", len(extractors), err) }
+    artifacts, err := extractors[0].Extract(context.Background(), plugins.ExtractionInput{Filename: "photo.jpg"})
+    if err != nil || len(artifacts) != 1 { t.Fatalf("artifacts=%v err=%v", artifacts, err) }
+`)
+	}
+	if contains(modules, "database") {
+		checks.WriteString(`
+    mappers, err := registry.DatabaseMappers()
+    if err != nil || len(mappers) != 1 { t.Fatalf("mappers=%d err=%v", len(mappers), err) }
+    mapped, err := mappers[0].MapEntry(context.Background(), plugins.DatabaseInput{Filename: "photo.jpg"})
+    if err != nil || mapped == nil { t.Fatalf("mapped=%v err=%v", mapped, err) }
+`)
+	}
+	if contains(modules, "query") {
+		checks.WriteString(`
+    executor := plugins.NewQueryExecutor()
+    if err := executor.AddRegistry(registry); err != nil { t.Fatal(err) }
+    if got := executor.ComposeText("base", &query.Entry{}); !strings.Contains(got, "`)
+		checks.WriteString(goIdentifier(packageName))
+		checks.WriteString(`") {
+        t.Fatalf("query text = %q", got)
+    }
+`)
+	}
+	imports := "\"testing\""
+	if contains(modules, "extractor") || contains(modules, "database") {
+		imports = "\"context\"\n    " + imports
+	}
+	if contains(modules, "query") {
+		imports += "\n    \"strings\""
+	}
+	imports += "\n\n    \"" + galleryModule + "/internal/plugins\""
+	if contains(modules, "query") {
+		imports += "\n    \"" + galleryModule + "/internal/query\""
+	}
 	return `package ` + packageName + `
 
 import (
-    "testing"
-
-    "` + galleryModule + `/internal/plugins"
+    ` + imports + `
 )
 
 func TestRegister(t *testing.T) {
@@ -221,9 +278,7 @@ func TestRegister(t *testing.T) {
         {Type: "query", Schema: plugins.QuerySchema},
     }, nil, nil)
     if err := Register(registry); err != nil { t.Fatal(err) }
-    if got := len(registry.GetExtensions()); got != ` + fmt.Sprint(moduleCount) + ` {
-        t.Fatalf("registered extensions = %d", got)
-    }
+` + checks.String() + `
 }
 `
 }

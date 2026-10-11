@@ -3,14 +3,27 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	gallerycast "github.com/reveries-gallery/reveries/go/internal/cast"
 )
+
+type failAfterWriter struct{ writes int }
+
+func (writer *failAfterWriter) Write(value []byte) (int, error) {
+	writer.writes++
+	if writer.writes > 1 {
+		return 0, errors.New("fixture output failure")
+	}
+	return len(value), nil
+}
 
 func TestPlayWithCastProxyServesMediaAndCloses(t *testing.T) {
 	upstream := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -54,4 +67,33 @@ func TestPlayWithCastProxyServesMediaAndCloses(t *testing.T) {
 	if _, err := http.DefaultClient.Do(request); err == nil {
 		t.Fatal("proxy still accepts connections after player stopped")
 	}
+}
+
+func TestRunCastCLIClosesProxyAfterLaterSetupFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path != "/api/database.json" {
+			http.NotFound(writer, request)
+			return
+		}
+		_, _ = io.WriteString(writer, `{"type":"home-gallery/database@1.3.0","data":[{"id":"one","files":[],"previews":["preview.jpg"]}]}`)
+	}))
+	defer server.Close()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+	output := &failAfterWriter{}
+	err = runCastCLI(context.Background(), cliInvocation{values: map[string]any{
+		"serverUrl": server.URL, "proxy": true, "proxyIp": "127.0.0.1", "port": float64(port),
+	}}, cliRuntime{out: output, env: map[string]string{"GALLERY_CAST_ADDRESS": "127.0.0.1:1"}})
+	if err == nil || !strings.Contains(err.Error(), "fixture output failure") {
+		t.Fatalf("error=%v", err)
+	}
+	rebound, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatalf("proxy listener leaked: %v", err)
+	}
+	_ = rebound.Close()
 }

@@ -144,6 +144,7 @@ func loadConfiguredGallery(
 	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
 	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{
+		Registry:         registry,
 		Users:            config.authUsers(),
 		PublicFilter:     config.publicFilter(),
 		APIServerURL:     apiServerURL,

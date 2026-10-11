@@ -83,11 +83,13 @@ type PipelineOptions struct {
 	ToolTimeout          time.Duration
 	Runner               CommandRunner
 	Services             *plugins.Services
+	Registry             *plugins.ExtensionRegistry
 	RemoteConcurrent     int
 	DisabledCapabilities []string
 	Now                  func() time.Time
 	remoteSlots          chan struct{}
 	geo                  *geoCoordinator
+	extractors           []plugins.Extractor
 }
 
 // Failure records one unresolved local or remote extraction stage.
@@ -129,6 +131,16 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
 	setPipelineDefaults(&options)
+	if options.Registry == nil {
+		options.Registry = plugins.RegistryFromContext(ctx)
+	}
+	if options.Registry != nil {
+		var err error
+		options.extractors, err = options.Registry.Extractors()
+		if err != nil {
+			return PipelineResult{}, fmt.Errorf("resolve compiled extractors: %w", err)
+		}
+	}
 	options.remoteSlots = make(chan struct{}, options.RemoteConcurrent)
 	options.geo = &geoCoordinator{}
 	patterns, err := extractionPatterns(options.Excludes, options.ExcludeFromFile)
@@ -416,6 +428,9 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 			return fail("exif-write", err)
 		}
 	}
+	if failures := extractCompiledPhase(ctx, options, source, mediaType, "meta", &entry); len(failures) != 0 {
+		return entry, failures
+	}
 	if mediaType == "meta" {
 		return entry, nil
 	}
@@ -428,14 +443,62 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 			return fail("image", err)
 		}
 	}
+	if failures := extractCompiledPhase(ctx, options, source, mediaType, "raw", &entry); len(failures) != 0 {
+		return entry, failures
+	}
 	if err := extractVibrant(ctx, options, &entry); err != nil {
 		return fail("vibrant", err)
 	}
 	if err := extractGeo(ctx, options, &entry); err != nil {
 		return fail("geo-reverse", err)
 	}
+	if failures := extractCompiledPhase(ctx, options, source, mediaType, "file", &entry); len(failures) != 0 {
+		return entry, failures
+	}
 	failures := extractRemote(ctx, options, mediaType, &entry)
 	return entry, failures
+}
+
+func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, mediaType, phase string, entry *storage.Entry) []Failure {
+	if len(options.extractors) == 0 {
+		return nil
+	}
+	var preview []byte
+	if name := firstPreview(entry, options.StorageDir); name != "" {
+		var err error
+		preview, err = os.ReadFile(name)
+		if err != nil {
+			return []Failure{{Entry: entry.IndexName + ":" + entry.Filename,
+				Stage: "compiled-preview", Error: err.Error()}}
+		}
+	}
+	for _, extractor := range options.extractors {
+		if extractor.Phase() != phase {
+			continue
+		}
+		artifacts, err := extractor.Extract(ctx, plugins.ExtractionInput{
+			EntryID: entry.SHA1Sum, Filename: entry.Filename, MediaType: mediaType,
+			Source: source, Preview: preview,
+		})
+		if err == nil {
+			for _, artifact := range artifacts {
+				if artifact.EntrySuffix == "" {
+					err = errors.New("compiled extractor returned an empty entry suffix")
+					break
+				}
+				if hasSuffix(entry.Files, entry.SHA1Sum, artifact.EntrySuffix) {
+					continue
+				}
+				if err = writeArtifact(entry, options.StorageDir, artifact.EntrySuffix, artifact.Value); err != nil {
+					break
+				}
+			}
+		}
+		if err != nil {
+			return []Failure{{Entry: entry.IndexName + ":" + entry.Filename, Capability: extractor.Name(), Stage: "compiled", Error: err.Error()}}
+		}
+	}
+	return nil
 }
 
 func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, mediaType string, entry *storage.Entry) error {

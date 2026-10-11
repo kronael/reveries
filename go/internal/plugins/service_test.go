@@ -187,7 +187,7 @@ func TestServiceRegistryBoundsTimeoutAndResponseBody(t *testing.T) {
 	}
 }
 
-func TestServiceRegistryRejectsUnsupportedSchemaAndDuplicateNames(t *testing.T) {
+func TestServiceRegistryRejectsUnsupportedSchemaAndMakesSameServiceIdempotent(t *testing.T) {
 	badSchema := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
@@ -224,9 +224,18 @@ func TestServiceRegistryRejectsUnsupportedSchemaAndDuplicateNames(t *testing.T) 
 		t.Fatal(err)
 	}
 	status = registry.Status()
-	if len(status) != 2 || status[0].Name != "duplicate" ||
-		!strings.Contains(status[1].Error, "duplicate plugin name") {
+	if len(status) != 1 || status[0].Name != "duplicate" || status[0].Error != "" {
 		t.Fatalf("duplicate status = %+v", status)
+	}
+	other := pluginServiceServer(t, descriptor("duplicate"))
+	defer other.Close()
+	_, err = LoadServicesInto(context.Background(), registry.registry, []string{other.URL}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status = registry.Status()
+	if len(status) != 2 || !strings.Contains(status[1].Error, "duplicate plugin name") {
+		t.Fatalf("different URL duplicate status = %+v", status)
 	}
 }
 

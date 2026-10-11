@@ -164,7 +164,9 @@ func Watch(ctx context.Context, options Options, report func(Result, error) erro
 	if err != nil {
 		return err
 	}
-	response, err := httpClient(options).Do(requestValue)
+	streamClient := *httpClient(options)
+	streamClient.Timeout = 0
+	response, err := streamClient.Do(requestValue)
 	if err != nil {
 		return err
 	}
@@ -412,59 +414,34 @@ func downloadEntries(
 }
 
 func mergeEventsAtomic(filename string, remote []events.Event) error {
-	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
-		return err
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".fetch-events-*")
-	if err != nil {
-		return err
-	}
-	name := temporary.Name()
-	if err := temporary.Close(); err != nil {
-		return err
-	}
-	published := false
-	defer func() {
-		if !published {
-			// The merge error is more useful than a temporary cleanup error.
-			_ = os.Remove(name)
+	if len(remote) == 0 {
+		if _, err := os.Stat(filename); err == nil {
+			return nil
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
 		}
-	}()
-	if source, err := os.Open(filename); err == nil {
-		target, openErr := os.OpenFile(name, os.O_WRONLY|os.O_TRUNC, 0o600)
-		if openErr != nil {
-			// The destination open error is the actionable failure.
-			_ = source.Close()
-			return openErr
+		if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+			return err
 		}
-		_, copyErr := io.Copy(target, source)
-		err = errors.Join(copyErr, target.Close(), source.Close())
+		temporary, err := os.CreateTemp(filepath.Dir(filename), ".fetch-events-empty-*")
 		if err != nil {
 			return err
 		}
-	} else if errors.Is(err, os.ErrNotExist) {
+		name := temporary.Name()
+		defer os.Remove(name)
+		if err := temporary.Close(); err != nil {
+			return err
+		}
 		if err := events.Write(name, nil); err != nil {
 			return err
 		}
-	} else {
-		return err
+		if err := os.Link(name, filename); err != nil && !errors.Is(err, os.ErrExist) {
+			return err
+		}
+		return nil
 	}
-	if _, err := events.Merge(name, remote); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(name, os.O_RDONLY, 0)
-	if err != nil {
-		return err
-	}
-	err = errors.Join(file.Sync(), file.Close())
-	if err != nil {
-		return err
-	}
-	if err := os.Rename(name, filename); err != nil {
-		return err
-	}
-	published = true
-	return nil
+	_, err := events.Merge(filename, remote)
+	return err
 }
 
 func atomicWrite(filename string, data []byte) error {

@@ -111,6 +111,9 @@ func registryFromContext(ctx context.Context) *ExtensionRegistry {
 	return registry
 }
 
+// RegistryFromContext returns the process registry installed by WithRegistry.
+func RegistryFromContext(ctx context.Context) *ExtensionRegistry { return registryFromContext(ctx) }
+
 func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
 	registry := registryFromContext(ctx)
 	if registry == nil {

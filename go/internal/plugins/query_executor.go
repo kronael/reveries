@@ -58,6 +58,19 @@ func NewQueryExecutor() *QueryExecutor {
 	return &QueryExecutor{}
 }
 
+// AddRegistry resolves and adds every executable compiled query extension.
+func (executor *QueryExecutor) AddRegistry(registry *ExtensionRegistry) error {
+	if registry == nil {
+		return nil
+	}
+	values, err := registry.QueryPlugins()
+	if err != nil {
+		return err
+	}
+	executor.AddQueryPlugins(values)
+	return nil
+}
+
 // AddQueryPlugins registers plugins and re-sorts them by order. The
 // comparator claims "before" in both directions for equal orders, which
 // reverses plugins of the same order rather than keeping them in

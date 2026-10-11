@@ -12,8 +12,17 @@ import (
 	"time"
 
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
+
+type compiledFixtureMapper struct{}
+
+func (compiledFixtureMapper) Name() string   { return "compiledFixture" }
+func (compiledFixtureMapper) Order() float64 { return 1 }
+func (compiledFixtureMapper) MapEntry(_ context.Context, input plugins.DatabaseInput) (any, error) {
+	return map[string]any{"filename": input.Filename}, nil
+}
 
 func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 	root := t.TempDir()
@@ -68,6 +77,27 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 	})
 	if err != nil || result.Changed {
 		t.Fatalf("unchanged result=%+v err=%v", result, err)
+	}
+}
+
+func TestBuildExecutesCompiledDatabaseMapper(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "compiled.jpg", "image")
+	registry := plugins.NewExtensionRegistry([]plugins.SchemaBinding{{Type: "database", Schema: plugins.DatabaseSchema}}, nil, nil)
+	if err := registry.RegisterDatabaseMapper(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureMapper{}); err != nil {
+		t.Fatal(err)
+	}
+	databaseFile := filepath.Join(root, "database.db")
+	if _, err := Build(plugins.WithRegistry(context.Background(), registry), BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: databaseFile,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entry := readBuildMaps(t, databaseFile)[0]
+	pluginValues := entry["plugin"].(map[string]any)
+	mapped := pluginValues["compiledFixture"].(map[string]any)
+	if mapped["filename"] != "compiled.jpg" {
+		t.Fatalf("compiled mapping=%#v", mapped)
 	}
 }
 

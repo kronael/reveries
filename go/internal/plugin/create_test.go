@@ -37,9 +37,9 @@ func TestCreateBuildsCompiledRegistrationWithoutRuntimeJavaScript(t *testing.T) 
 	}
 	for _, text := range []string{
 		"func Register(registry *plugins.ExtensionRegistry) error",
-		`registry.Register(Definition, "extractor"`,
-		`registry.Register(Definition, "database"`,
-		`registry.Register(Definition, "query"`,
+		`registry.RegisterExtractor(Definition, extractor{})`,
+		`registry.RegisterDatabaseMapper(Definition, databaseMapper{})`,
+		`registry.RegisterQueryPlugin(Definition, queryPlugin{})`,
 	} {
 		if !strings.Contains(string(source), text) {
 			t.Errorf("generated compiled package omits %q", text)

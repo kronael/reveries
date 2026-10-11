@@ -18,6 +18,7 @@ import (
 	"time"
 
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
 
@@ -29,6 +30,34 @@ type pipelineRunner struct {
 type exifFixtureRunner struct{}
 
 type runnerFunc func(context.Context, string, ...string) ([]byte, error)
+
+type compiledFixtureExtractor struct{}
+
+func (compiledFixtureExtractor) Name() string  { return "compiledFixture" }
+func (compiledFixtureExtractor) Phase() string { return "file" }
+func (compiledFixtureExtractor) Extract(_ context.Context, input plugins.ExtractionInput) ([]plugins.ExtractionArtifact, error) {
+	return []plugins.ExtractionArtifact{{EntrySuffix: "compiled.json", Value: map[string]any{"filename": input.Filename}}}, nil
+}
+
+func createPipelineIndex(t *testing.T, root, filename string) (string, galleryindex.Entry) {
+	t.Helper()
+	sourceDir := filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, filename), []byte("fixture"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	indexFile := filepath.Join(root, "photos.idx")
+	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true}); err != nil {
+		t.Fatal(err)
+	}
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return indexFile, index.Data[0]
+}
 
 func (run runnerFunc) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
 	return run(ctx, name, arguments...)
@@ -114,6 +143,25 @@ func TestPipelinePublishesArtifactsCacheAndResumes(t *testing.T) {
 	}
 	if len(runner.calls) != firstCalls {
 		t.Fatalf("resume reran tools: %v", runner.calls[firstCalls:])
+	}
+}
+
+func TestPipelineExecutesCompiledExtractor(t *testing.T) {
+	root := t.TempDir()
+	indexFile, item := createPipelineIndex(t, root, "compiled.jpg")
+	registry := plugins.NewExtensionRegistry([]plugins.SchemaBinding{{Type: "extractor", Schema: plugins.ExtractorSchema}}, nil, nil)
+	if err := registry.RegisterExtractor(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureExtractor{}); err != nil {
+		t.Fatal(err)
+	}
+	storageDir := filepath.Join(root, "storage")
+	if _, err := RunPipeline(plugins.WithRegistry(context.Background(), registry), PipelineOptions{
+		IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, item.SHA1Sum, "compiled.json"))
+	if err != nil || !strings.Contains(string(data), "compiled.jpg") {
+		t.Fatalf("compiled artifact=%s err=%v", data, err)
 	}
 }
 

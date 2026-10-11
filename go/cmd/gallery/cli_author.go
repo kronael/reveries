@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	galleryplugin "github.com/reveries-gallery/reveries/go/internal/plugin"
+	"golang.org/x/term"
 )
 
 func stdinInteractive() bool {
-	info, err := os.Stdin.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
+	return term.IsTerminal(int(os.Stdin.Fd()))
 }
 
 func runPluginCreateCLI(invocation cliInvocation, runtime cliRuntime) error {

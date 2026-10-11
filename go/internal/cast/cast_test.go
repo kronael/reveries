@@ -284,10 +284,10 @@ func TestProxyTraversalGuardRunsBeforeAllowList(t *testing.T) {
 func TestParseMDNSMessageFindsChromecast(t *testing.T) {
 	message := make([]byte, 12)
 	binary.BigEndian.PutUint16(message[6:8], 3)
-	message = append(message, dnsRecord("cast.local", 1, []byte{127, 0, 0, 1})...)
 	srv := []byte{0, 0, 0, 0, 31, 73}
 	srv = append(srv, dnsEncodedName("cast.local")...)
 	message = append(message, dnsRecord("Living._googlecast._tcp.local", 33, srv)...)
+	message = append(message, dnsRecord("cast.local", 1, []byte{127, 0, 0, 1})...)
 	txt := append([]byte{13}, []byte("md=Chromecast")...)
 	txt = append(txt, 7)
 	txt = append(txt, []byte("id=abc1")...)
@@ -300,6 +300,12 @@ func TestParseMDNSMessageFindsChromecast(t *testing.T) {
 	}
 	if len(devices) != 1 || devices[0].Host != "127.0.0.1" || devices[0].Port != 8009 || devices[0].Name != "Living Room" {
 		t.Fatalf("devices=%+v", devices)
+	}
+}
+
+func TestDNSNameRejectsCompressionPointerCycle(t *testing.T) {
+	if _, _, err := dnsName([]byte{0xc0, 0x00}, 0); err == nil || !strings.Contains(err.Error(), "cyclic") {
+		t.Fatalf("cycle error=%v", err)
 	}
 }
 

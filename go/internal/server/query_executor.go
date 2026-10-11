@@ -14,6 +14,7 @@ import (
 type QuerySettings struct {
 	Users        []User
 	PublicFilter *string
+	Registry     *plugins.ExtensionRegistry
 
 	// APIServerURL is the inference service semantic terms are embedded by;
 	// empty when none is configured. APIServerTimeout is how long it has to
@@ -35,6 +36,9 @@ func NewQueryExecutor(
 	executor.AddQueryPlugins([]plugins.QueryPlugin{
 		NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout),
 	})
+	if err := executor.AddRegistry(settings.Registry); err != nil {
+		return nil, fmt.Errorf("resolve compiled query plugins: %w", err)
+	}
 
 	filter, err := NewUserFilter(settings.Users, settings.PublicFilter, logf)
 	if err != nil {

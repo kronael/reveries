@@ -177,3 +177,17 @@ func TestCLIPluginCreateMapsLegacyFlagToCompiledGo(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestStdinInteractiveRejectsDevNull(t *testing.T) {
+	input, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	original := os.Stdin
+	os.Stdin = input
+	t.Cleanup(func() { os.Stdin = original })
+	if stdinInteractive() {
+		t.Fatal("/dev/null reported as an interactive terminal")
+	}
+}

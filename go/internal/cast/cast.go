@@ -369,6 +369,7 @@ func ParseMDNSMessage(data []byte) ([]Device, error) {
 		offset = next + 4
 	}
 	txt, hosts, ports := map[string]map[string]string{}, map[string]string{}, map[string]int{}
+	targets := map[string]string{}
 	for range records {
 		name, next, err := dnsName(data, offset)
 		if err != nil {
@@ -410,9 +411,7 @@ func ParseMDNSMessage(data []byte) ([]Device, error) {
 				target, _, err := dnsName(data, offset-size+6)
 				if err == nil {
 					ports[name] = port
-					if host := hosts[target]; host != "" {
-						hosts[name] = host
-					}
+					targets[name] = target
 				}
 			}
 		}
@@ -422,7 +421,11 @@ func ParseMDNSMessage(data []byte) ([]Device, error) {
 		if properties["md"] != "Chromecast" {
 			continue
 		}
-		devices = append(devices, Device{ID: properties["id"], Name: properties["fn"], Host: hosts[name], Port: ports[name]})
+		host := hosts[name]
+		if target := targets[name]; target != "" {
+			host = hosts[target]
+		}
+		devices = append(devices, Device{ID: properties["id"], Name: properties["fn"], Host: host, Port: ports[name]})
 	}
 	sort.Slice(devices, func(one, two int) bool { return devices[one].ID < devices[two].ID })
 	return devices, nil
@@ -432,6 +435,7 @@ func dnsName(data []byte, offset int) (string, int, error) {
 	labels := []string{}
 	next := offset
 	jumped := false
+	visited := map[int]bool{}
 	for {
 		if offset >= len(data) {
 			return "", 0, errors.New("short DNS name")
@@ -442,6 +446,10 @@ func dnsName(data []byte, offset int) (string, int, error) {
 				return "", 0, errors.New("short DNS pointer")
 			}
 			pointer := int(data[offset]&0x3f)<<8 | int(data[offset+1])
+			if visited[pointer] {
+				return "", 0, errors.New("cyclic DNS pointer")
+			}
+			visited[pointer] = true
 			if !jumped {
 				next = offset + 2
 				jumped = true
