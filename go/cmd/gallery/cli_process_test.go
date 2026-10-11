@@ -79,7 +79,12 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		"index", "create", "--directory", source,
 		"--index", filepath.Join(t.TempDir(), "limited.idx"),
 		"--add-limits", "1,1,1,1")
-	testRealIndexPermissionBoundary(t, binary)
+	t.Run("index is unlimited without add-limits", func(t *testing.T) {
+		testRealIndexUnlimitedByDefault(t, binary)
+	})
+	t.Run("unreadable subtree preserves published index", func(t *testing.T) {
+		testRealIndexPermissionBoundary(t, binary)
+	})
 
 	testRealServerPortAndLogging(t, binary, projectRoot)
 }
@@ -102,6 +107,24 @@ func expectGalleryExit(
 	}
 }
 
+func testRealIndexUnlimitedByDefault(t *testing.T, binary string) {
+	source := t.TempDir()
+	for index := range 201 {
+		filename := filepath.Join(source, fmt.Sprintf("photo-%03d.jpg", index))
+		if err := os.WriteFile(filename, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexFile := filepath.Join(t.TempDir(), "unlimited.idx")
+	runGalleryProcess(t, binary, t.TempDir(), nil,
+		"index", "create", "--directory", source, "--index", indexFile)
+	stats := runGalleryProcess(t, binary, t.TempDir(), nil,
+		"index", "stats", "--index", indexFile)
+	if !strings.Contains(stats, "files: 201") {
+		t.Fatalf("unlimited index stats = %q", stats)
+	}
+}
+
 func testRealIndexPermissionBoundary(t *testing.T, binary string) {
 	root := t.TempDir()
 	if err := os.Chmod(root, 0o755); err != nil {
@@ -118,16 +141,23 @@ func testRealIndexPermissionBoundary(t *testing.T, binary string) {
 	if err := os.WriteFile(filepath.Join(blocked, "hidden.jpg"), []byte("hidden"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Chmod(outputDir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	indexFile := filepath.Join(outputDir, "permission.idx")
+	runGalleryProcess(t, binary, root, nil,
+		"index", "create", "--directory", source, "--index", indexFile)
+	before := mustReadFile(t, indexFile)
+	if err := os.Chmod(indexFile, 0o666); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(blocked, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
-	if err := os.Chmod(outputDir, 0o777); err != nil {
-		t.Fatal(err)
-	}
 	command := exec.Command(
-		binary, "index", "create", "--directory", source,
-		"--index", filepath.Join(outputDir, "permission.idx"),
+		binary, "index", "update", "--directory", source,
+		"--index", indexFile,
 	)
 	command.Dir = root
 	command.Env = withoutEnvironment(os.Environ(), "GOROOT")
@@ -136,8 +166,17 @@ func testRealIndexPermissionBoundary(t *testing.T, binary string) {
 			Uid: 65534, Gid: 65534,
 		}}
 	}
-	if output, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("permission-bounded index: %v\n%s", err, output)
+	output, err := command.CombinedOutput()
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
+		t.Fatalf("permission-bounded index exit = %v, want 2\n%s", err, output)
+	}
+	if !strings.Contains(strings.ToLower(string(output)), "permission denied") {
+		t.Fatalf("permission-bounded index output = %q", output)
+	}
+	after := mustReadFile(t, indexFile)
+	if !bytes.Equal(after, before) {
+		t.Fatal("failed permission-bounded update changed the published index")
 	}
 }
 

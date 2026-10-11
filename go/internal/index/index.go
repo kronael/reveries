@@ -9,14 +9,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 const Type = "home-gallery/fileindex@1.0"
@@ -49,6 +51,14 @@ type Entry struct {
 	IsOther        bool    `json:"isOther"`
 	FileType       string  `json:"fileType"`
 	Mtime          string  `json:"-"`
+}
+
+func (entry Entry) SidecarFilename() string {
+	return entry.Filename
+}
+
+func (entry Entry) SidecarSize() float64 {
+	return float64(entry.Size)
 }
 
 type File struct {
@@ -130,6 +140,10 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		changes = checksumChanges(current.Data, entries, changes)
 	}
 	if options.Journal != "" {
+		changes, err = addAffectedSidecars(entries, changes)
+		if err != nil {
+			return Result{}, err
+		}
 		if !exists {
 			current = File{Type: Type, Created: iso(now(options)), Base: base, Data: []Entry{}}
 			if !options.DryRun {
@@ -321,12 +335,6 @@ func walk(
 	entries := []Entry{}
 	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			if errors.Is(walkErr, fs.ErrPermission) {
-				if filename == base {
-					return nil
-				}
-				return filepath.SkipDir
-			}
 			return walkErr
 		}
 		if err := ctx.Err(); err != nil {
@@ -536,6 +544,72 @@ func checksumChanges(oldEntries, entries []Entry, changes Changes) Changes {
 	return changes
 }
 
+func addAffectedSidecars(entries []Entry, changes Changes) (Changes, error) {
+	entriesByDirectory := map[string][]Entry{}
+	allEntries := make([]Entry, 0, len(entries)+len(changes.Removes))
+	allEntries = append(allEntries, entries...)
+	allEntries = append(allEntries, changes.Removes...)
+	for _, entry := range allEntries {
+		if entry.FileType != "f" {
+			continue
+		}
+		directory := path.Dir(entry.Filename)
+		entriesByDirectory[directory] = append(entriesByDirectory[directory], entry)
+	}
+	changesByDirectory := map[string][]Entry{}
+	journalEntries := make([]Entry, 0,
+		len(changes.Adds)+len(changes.Changes)+len(changes.Removes))
+	journalEntries = append(journalEntries, changes.Adds...)
+	journalEntries = append(journalEntries, changes.Changes...)
+	journalEntries = append(journalEntries, changes.Removes...)
+	for _, entry := range journalEntries {
+		if entry.FileType != "f" {
+			continue
+		}
+		directory := path.Dir(entry.Filename)
+		changesByDirectory[directory] = append(changesByDirectory[directory], entry)
+	}
+	removed := map[string]bool{}
+	for _, entry := range changes.Removes {
+		removed[entry.Filename] = true
+	}
+	directories := make([]string, 0, len(changesByDirectory))
+	for directory := range changesByDirectory {
+		directories = append(directories, directory)
+	}
+	sort.Strings(directories)
+	affected := []Entry{}
+	for _, directory := range directories {
+		groups, err := common.MapNameToSidecars(entriesByDirectory[directory])
+		if err != nil {
+			return Changes{}, fmt.Errorf("group sidecars in %s: %w", directory, err)
+		}
+		journalFilenames := map[string]bool{}
+		for _, entry := range changesByDirectory[directory] {
+			journalFilenames[entry.Filename] = true
+		}
+		for _, changed := range changesByDirectory[directory] {
+			group, found, err := common.GetSidecarsByFilename(groups, changed.Filename)
+			if err != nil {
+				return Changes{}, fmt.Errorf("resolve sidecars for %s: %w", changed.Filename, err)
+			}
+			if !found {
+				continue
+			}
+			for _, entry := range *group {
+				if !journalFilenames[entry.Filename] && !removed[entry.Filename] {
+					affected = append(affected, entry)
+				}
+			}
+		}
+	}
+	changes.Changes = append(changes.Changes, affected...)
+	sort.Slice(changes.Changes, func(one, other int) bool {
+		return changes.Changes[one].Filename < changes.Changes[other].Filename
+	})
+	return changes, nil
+}
+
 func matches(one, other Entry, matcher string) bool {
 	if matcher == "" {
 		matcher = "size-ctime-inode"
@@ -658,6 +732,9 @@ type entryLimit struct {
 }
 
 func newLimit(entryCount int, value string) *entryLimit {
+	if value == "" {
+		return &entryLimit{maximum: -1}
+	}
 	parts := strings.Split(value, ",")
 	numbers := []float64{200, 500, 1, 8000}
 	for index := range min(len(parts), len(numbers)) {

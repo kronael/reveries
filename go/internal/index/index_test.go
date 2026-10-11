@@ -206,6 +206,46 @@ func TestJournalApplyRejectsAnotherIndexAndPreservesInputs(t *testing.T) {
 	}
 }
 
+func TestJournalPublishesAndReplaysAffectedSidecars(t *testing.T) {
+	directory := t.TempDir()
+	indexFilename := filepath.Join(t.TempDir(), "photos.idx")
+	writeFixture(t, filepath.Join(directory, "photo.jpg"), "primary image")
+	writeFixture(t, filepath.Join(directory, "photo.jpg.xmp"), "xmp")
+	if _, err := Update(context.Background(), directory, indexFilename, Options{
+		Checksum: true, Matcher: "size",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(directory, "photo.jpg.xmp"), "changed xmp")
+	if _, err := Update(context.Background(), directory, indexFilename, Options{
+		Checksum: true, Matcher: "size", Journal: "sidecar",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	journal, err := ReadJournal(indexFilename, "sidecar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := make([]string, len(journal.Data.Changes))
+	for index, entry := range journal.Data.Changes {
+		changed[index] = entry.Filename
+	}
+	if want := []string{"photo.jpg", "photo.jpg.xmp"}; !reflect.DeepEqual(changed, want) {
+		t.Fatalf("journal changes = %v, want %v", changed, want)
+	}
+	applied, err := ApplyJournal(indexFilename, "sidecar", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(applied.Data))
+	for index, entry := range applied.Data {
+		names[index] = entry.Filename
+	}
+	if want := []string{"photo.jpg", "photo.jpg.xmp"}; !reflect.DeepEqual(names, want) {
+		t.Fatalf("replayed entries = %v, want %v", names, want)
+	}
+}
+
 func TestUpdateHonorsExcludesMarkerLimitsAndCancellation(t *testing.T) {
 	dir := t.TempDir()
 	writeFixture(t, filepath.Join(dir, "keep.jpg"), "keep")

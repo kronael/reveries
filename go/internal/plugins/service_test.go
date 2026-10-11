@@ -230,6 +230,37 @@ func TestServiceRegistryRejectsUnsupportedSchemaAndDuplicateNames(t *testing.T) 
 	}
 }
 
+func TestServiceRegistryRejectsDuplicateArtifactSuffixOwnership(t *testing.T) {
+	withinDescriptor := descriptor("duplicate-capability-suffix")
+	second := withinDescriptor.Capabilities[0]
+	second.Name = "faces"
+	withinDescriptor.Capabilities = append(withinDescriptor.Capabilities, second)
+	if err := validateDescriptor(withinDescriptor, "fixture"); err == nil ||
+		!strings.Contains(err.Error(), "entrySuffix objects.json") {
+		t.Fatalf("descriptor duplicate suffix error = %v", err)
+	}
+
+	firstDescriptor := descriptor("first-owner")
+	secondDescriptor := descriptor("second-owner")
+	secondDescriptor.Capabilities[0].Name = "faces"
+	first := pluginServiceServer(t, firstDescriptor)
+	defer first.Close()
+	secondService := pluginServiceServer(t, secondDescriptor)
+	defer secondService.Close()
+	services, err := LoadServices(
+		context.Background(), []string{first.URL, secondService.URL}, ServiceOptions{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := services.Status()
+	if len(status) != 2 || status[0].Name != "first-owner" ||
+		status[1].Name != "second-owner" ||
+		!strings.Contains(status[1].Error, "entrySuffix objects.json") {
+		t.Fatalf("duplicate suffix status = %+v", status)
+	}
+}
+
 func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	registry := testRegistry(nil, nil)
 	core := &Plugin{Name: "core", Version: "1.2.0"}

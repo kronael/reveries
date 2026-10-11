@@ -159,7 +159,10 @@ func LoadServicesInto(
 			Environments: []string{"server"},
 		}
 		registry.mu.Lock()
-		registerErr := registry.registerPluginLocked(plugin, "service", service)
+		registerErr := registry.validateArtifactSuffixesLocked(service)
+		if registerErr == nil {
+			registerErr = registry.registerPluginLocked(plugin, "service", service)
+		}
 		if registerErr != nil {
 			registry.recordFailureLocked("service", plugin, address, registerErr)
 		}
@@ -399,6 +402,7 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 		requires[dependency] = true
 	}
 	names := map[string]bool{}
+	suffixes := map[string]string{}
 	for _, capability := range descriptor.Capabilities {
 		if capability.Name == "" || len(capability.Hooks) == 0 ||
 			len(capability.MediaTypes) == 0 || capability.EntrySuffix == "" {
@@ -413,6 +417,13 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 			capability.EntrySuffix == ".json" {
 			return fmt.Errorf("plugin %s capability %s has unsafe entrySuffix %q", descriptor.Name, capability.Name, capability.EntrySuffix)
 		}
+		if owner, exists := suffixes[capability.EntrySuffix]; exists {
+			return fmt.Errorf(
+				"plugin %s capabilities %s and %s declare entrySuffix %s",
+				descriptor.Name, owner, capability.Name, capability.EntrySuffix,
+			)
+		}
+		suffixes[capability.EntrySuffix] = capability.Name
 		hooks := map[string]bool{}
 		for _, hook := range capability.Hooks {
 			if hook != "extractor" && hook != "database" {
@@ -438,6 +449,29 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 				(field.To != "plugin" && !strings.HasPrefix(field.To, "plugin.")) {
 				return fmt.Errorf("plugin %s capability %s has unsafe field mapping %s to %s", descriptor.Name, capability.Name, field.From, field.To)
 			}
+		}
+	}
+	return nil
+}
+
+func (registry *ExtensionRegistry) validateArtifactSuffixesLocked(service *RemoteService) error {
+	for _, registered := range registry.plugins {
+		if registered.Plugin.Name == service.Descriptor.Name {
+			return nil
+		}
+	}
+	owners := map[string]string{}
+	for _, registered := range registry.services {
+		for _, capability := range registered.Descriptor.Capabilities {
+			owners[capability.EntrySuffix] = registered.Descriptor.Name + "." + capability.Name
+		}
+	}
+	for _, capability := range service.Descriptor.Capabilities {
+		if owner, exists := owners[capability.EntrySuffix]; exists {
+			return fmt.Errorf(
+				"plugin %s capability %s entrySuffix %s is already owned by %s",
+				service.Descriptor.Name, capability.Name, capability.EntrySuffix, owner,
+			)
 		}
 	}
 	return nil
