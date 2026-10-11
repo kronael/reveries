@@ -47,6 +47,29 @@ func TestCLIExtractRunsIndexToStoredArtifacts(t *testing.T) {
 	if err != nil || len(manifest) != 0 {
 		t.Fatalf("manifest = %q, error = %v", manifest, err)
 	}
+	databaseFile := filepath.Join(runtime.workingDir, "database.db")
+	if err := runCLI(context.Background(), []string{
+		"database", "create", "--index", indexFile, "--storage", storageDir,
+		"--database", databaseFile,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	_, entries, err := readDatabase(databaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Fields["id"] != galleryIndexID(t, indexFile) {
+		t.Fatalf("database entries = %+v", entries)
+	}
+}
+
+func galleryIndexID(t *testing.T, filename string) string {
+	t.Helper()
+	index, _, err := galleryindex.Read(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return index.Data[0].SHA1Sum
 }
 
 func writeExecutable(t *testing.T, filename, source string) {
