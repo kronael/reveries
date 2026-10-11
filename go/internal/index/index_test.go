@@ -146,6 +146,131 @@ func TestUpdateCreatesStableChecksumsAndIncrementalChanges(t *testing.T) {
 	}
 }
 
+func TestUpdateAddsChecksumsToANoChecksumIndexThroughJournal(t *testing.T) {
+	directory := t.TempDir()
+	indexFilename := filepath.Join(t.TempDir(), "photos.idx")
+	writeFixture(t, filepath.Join(directory, "alpha.jpg"), "alpha")
+	writeFixture(t, filepath.Join(directory, "beta.jpg"), "beta")
+	stamp := time.Date(2026, 10, 11, 12, 13, 14, 0, time.UTC)
+	initial, err := Update(context.Background(), directory, indexFilename, Options{
+		Matcher: "size", Now: func() time.Time { return stamp },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(initial.Index.Data) != 2 {
+		t.Fatalf("no-checksum entries = %d", len(initial.Index.Data))
+	}
+	for _, entry := range initial.Index.Data {
+		if entry.SHA1Sum != "" || entry.SHA1SumDate != nil {
+			t.Fatalf("no-checksum entry = %+v", entry)
+		}
+	}
+
+	result, err := Update(context.Background(), directory, indexFilename, Options{
+		Checksum: true, Matcher: "size", Journal: "checksums",
+		Now: func() time.Time { return stamp },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Journal == nil || len(result.Journal.Data.Adds) != 0 ||
+		len(result.Journal.Data.Changes) != 2 || len(result.Journal.Data.Removes) != 0 {
+		t.Fatalf("checksum journal = %+v", result.Journal)
+	}
+	want := map[string]string{
+		"alpha.jpg": "be76331b95dfc399cd776d2fc68021e0db03cc4f",
+		"beta.jpg":  "a295e0bdde1938d1fbfd343e5a3e569e868e1465",
+	}
+	for _, entry := range result.Journal.Data.Changes {
+		if entry.SHA1Sum != want[entry.Filename] || entry.SHA1SumDate == nil ||
+			*entry.SHA1SumDate != "2026-10-11T12:13:14.000Z" {
+			t.Errorf("journal entry = %+v", entry)
+		}
+	}
+	stored, _, err := Read(indexFilename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range stored.Data {
+		if entry.SHA1Sum != "" {
+			t.Fatalf("journal creation changed stored entry = %+v", entry)
+		}
+	}
+	applied, err := ApplyJournal(indexFilename, "checksums", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range applied.Data {
+		if entry.SHA1Sum != want[entry.Filename] {
+			t.Errorf("applied %s checksum = %s", entry.Filename, entry.SHA1Sum)
+		}
+	}
+}
+
+func TestJournalDiffOrderAndReplayMatchLegacyContract(t *testing.T) {
+	directory := t.TempDir()
+	indexFilename := filepath.Join(t.TempDir(), "files.idx")
+	for filename, contents := range map[string]string{
+		"README.md": "# Readme",
+		"index.md":  "# App",
+		"d1/f1":     "File 1",
+		"d2/f2":     "File 2",
+	} {
+		writeFixture(t, filepath.Join(directory, filename), contents)
+	}
+	if _, err := Update(context.Background(), directory, indexFilename, Options{
+		Checksum: true, Matcher: "size",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(directory, "d1", ".galleryignore"), "")
+	writeFixture(t, filepath.Join(directory, "index.md"), "# TODO\n* Write tests")
+	if err := os.Remove(filepath.Join(directory, "README.md")); err != nil {
+		t.Fatal(err)
+	}
+	result, err := Update(context.Background(), directory, indexFilename, Options{
+		Checksum: true, Matcher: "size", Journal: "abc",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Journal == nil {
+		t.Fatal("journal is nil")
+	}
+	journal := result.Journal.Data
+	if len(journal.Adds) != 1 || journal.Adds[0].Filename != "d1/.galleryignore" ||
+		journal.Adds[0].SHA1Sum != "da39a3ee5e6b4b0d3255bfef95601890afd80709" {
+		t.Fatalf("adds = %+v", journal.Adds)
+	}
+	if len(journal.Changes) != 1 || journal.Changes[0].Filename != "index.md" ||
+		journal.Changes[0].SHA1Sum != "da5014965535f9703408cb61407112c05c3b79cb" ||
+		journal.Changes[0].PrevSHA1Sum != "9fc4ebc6fc993ebf08efb6d7a02a1fceda59e561" {
+		t.Fatalf("changes = %+v", journal.Changes)
+	}
+	if len(journal.Removes) != 1 || journal.Removes[0].Filename != "README.md" ||
+		journal.Removes[0].SHA1Sum != "cd0c0890b92695037143c16c5bee6d098bafcc76" {
+		t.Fatalf("removes = %+v", journal.Removes)
+	}
+	applied, err := ApplyJournal(indexFilename, "abc", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, len(applied.Data))
+	for index, entry := range applied.Data {
+		got[index] = entry.Filename
+	}
+	want := []string{
+		"d2", "d2/f2", "d1", "d1/.galleryignore", "d1/f1", "index.md",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("replayed order = %v, want %v", got, want)
+	}
+	if _, err := os.Stat(JournalFilename(indexFilename, "abc")); err != nil {
+		t.Fatalf("kept journal: %v", err)
+	}
+}
+
 func TestJournalApplyRejectsAnotherIndexAndPreservesInputs(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(t.TempDir(), "first.idx")
@@ -266,6 +391,114 @@ func TestUpdateHonorsExcludesMarkerLimitsAndCancellation(t *testing.T) {
 	cancel()
 	if _, err := Update(ctx, dir, filepath.Join(t.TempDir(), "cancel.idx"), Options{}); err == nil {
 		t.Fatal("cancelled update succeeded")
+	}
+}
+
+func TestUpdateHandlesNonmatchingAndNewExcludeMarkers(t *testing.T) {
+	tests := []struct {
+		name          string
+		marker        string
+		addMarker     bool
+		wantFilenames []string
+	}{
+		{
+			name: "nonmatching marker keeps descendants", marker: ".otherignore",
+			wantFilenames: []string{"d2", "d2/.galleryignore", "d2/f2", "d1", "d1/f1"},
+		},
+		{
+			name: "new marker removes known descendants", marker: ".galleryignore",
+			addMarker:     true,
+			wantFilenames: []string{"d2", "d2/.galleryignore", "d1", "d1/.galleryignore"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory := t.TempDir()
+			indexFilename := filepath.Join(t.TempDir(), "files.idx")
+			writeFixture(t, filepath.Join(directory, "d1", "f1"), "# File 1")
+			writeFixture(t, filepath.Join(directory, "d2", "f2"), "# File 2")
+			writeFixture(t, filepath.Join(directory, "d2", ".galleryignore"), "")
+			if test.addMarker {
+				if _, err := Update(context.Background(), directory, indexFilename, Options{
+					ExcludeIfPresent: test.marker, Matcher: "size",
+				}); err != nil {
+					t.Fatal(err)
+				}
+				writeFixture(t, filepath.Join(directory, "d1", ".galleryignore"), "")
+			}
+			result, err := Update(context.Background(), directory, indexFilename, Options{
+				ExcludeIfPresent: test.marker, Matcher: "size",
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			filenames := make([]string, len(result.Index.Data))
+			for index, entry := range result.Index.Data {
+				filenames[index] = entry.Filename
+			}
+			if !reflect.DeepEqual(filenames, test.wantFilenames) {
+				t.Errorf("filenames = %v, want %v", filenames, test.wantFilenames)
+			}
+		})
+	}
+}
+
+func TestUpdateMaximumFileSizeKeepsOnlyConfiguredKnownFiles(t *testing.T) {
+	tests := []struct {
+		name      string
+		preindex  bool
+		keepKnown bool
+		want      map[string]string
+	}{
+		{
+			name: "fresh index drops oversized file",
+			want: map[string]string{
+				"alpha.jpg": "be76331b95dfc399cd776d2fc68021e0db03cc4f",
+			},
+		},
+		{
+			name: "keep known retains unchanged oversized file", preindex: true, keepKnown: true,
+			want: map[string]string{
+				"alpha.jpg": "be76331b95dfc399cd776d2fc68021e0db03cc4f",
+				"large.jpg": "5f885be071c49240ae6cf5007052f4848d97fcd8",
+			},
+		},
+		{
+			name: "drop known removes unchanged oversized file", preindex: true,
+			want: map[string]string{
+				"alpha.jpg": "be76331b95dfc399cd776d2fc68021e0db03cc4f",
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			directory := t.TempDir()
+			indexFilename := filepath.Join(t.TempDir(), "files.idx")
+			writeFixture(t, filepath.Join(directory, "alpha.jpg"), "alpha")
+			writeFixture(t, filepath.Join(directory, "large.jpg"), "large-data")
+			if test.preindex {
+				if _, err := Update(context.Background(), directory, indexFilename, Options{
+					Checksum: true, Matcher: "size",
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := Update(context.Background(), directory, indexFilename, Options{
+				Checksum: true, Matcher: "size", MaxFileSize: "5",
+				KeepKnown: test.keepKnown,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Index.Data) != len(test.want) {
+				t.Fatalf("entries = %+v", result.Index.Data)
+			}
+			for _, entry := range result.Index.Data {
+				if entry.SHA1Sum != test.want[entry.Filename] {
+					t.Errorf("%s checksum = %q", entry.Filename, entry.SHA1Sum)
+				}
+			}
+		})
 	}
 }
 
