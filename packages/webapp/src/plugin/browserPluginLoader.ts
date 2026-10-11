@@ -1,4 +1,4 @@
-import type { TPlugin } from "@home-gallery/types"
+import type { TPlugin } from "@home-gallery/types/browser"
 import Logger from "@home-gallery/logger"
 import { PluginSchema } from '@home-gallery/plugin'
 
@@ -39,7 +39,9 @@ export class BrowserPluginLoader {
           return this.addPlugin(pluginModule.default, entry)
         })
         .then(plugin => {
-          this.log.debug(`Added remote plugin ${plugin.name} from ${entry}`)
+          if (plugin) {
+            this.log.debug(`Added remote plugin ${plugin.name} from ${entry}`)
+          }
         })
         .catch(err => {
           this.log.warn(err, `Failed to load plugin from entry ${entry}: ${err}. Skip it`)

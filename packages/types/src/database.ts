@@ -3,15 +3,9 @@ import { Transform } from 'stream'
 import { TGalleryConfig } from './config.js'
 import { TStorageEntry } from './storage.js'
 import { TPlugin } from './plugin.js'
+import type { TDatabaseEntry } from './entry.js'
 
-export type TDatabaseEntry = {
-  id: string,
-  hash: string,
-  type: string,
-  updated: string,
-  plugin: Record<string, any>,
-  [key: string]: any
-}
+export type { TDatabaseEntry } from './entry.js'
 
 /**
  * Map a storage entry from the extractor step to a

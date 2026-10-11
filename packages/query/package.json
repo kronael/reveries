@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "description": "Search query",
   "type": "module",
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": {
+      "browser": "./dist/web/index.js",
+      "default": "./dist/index.js"
+    }
+  },
   "files": [
     "dist"
   ],
@@ -11,6 +16,7 @@
     "clean": "rimraf dist *.tsbuildinfo",
     "compile": "nearleyc -o src/parser/grammar.js src/parser/grammar.ne",
     "build": "dev-cli build",
+    "build:browser": "tsc -p tsconfig.browser.json",
     "watch": "npm-run-all -p watch:js watch:nearley",
     "watch:js": "dev-cli build --watch",
     "watch:nearley": "onchange \"src/parser/*.ne\" --delay 500 -- npm run compile",

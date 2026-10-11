@@ -3,7 +3,7 @@ import { SemanticQueryPlugin } from "@home-gallery/plugin"
 import { BrowserPluginManager } from "./plugin/browserPluginManager"
 import AppLoading from "./init/AppLoading"
 import { useAppConfig } from "./config/useAppConfig"
-import { TGalleryConfig, TGalleryContext } from "@home-gallery/types"
+import type { TGalleryConfig, TGalleryContext } from "@home-gallery/types/browser"
 import Logger from '@home-gallery/logger'
 import DefaultQueryPlugin from "./plugin/defaultQueryPlugin"
 import SimilarQueryPlugin from "./plugin/similarQueryPlugin"

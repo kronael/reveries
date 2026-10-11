@@ -1,4 +1,4 @@
-import type { TAst, TPlugin, TPluginManager, TQueryPlugin } from "@home-gallery/types";
+import type { TAst, TPlugin, TPluginManager, TQueryPlugin } from "@home-gallery/types/browser";
 
 const yearQuery: TQueryPlugin = {
   name: 'year',
@@ -15,7 +15,7 @@ const yearQuery: TQueryPlugin = {
       const comboundKey: TAst = {type: 'comboundValue', value: context.plugin.year.value, col: ast.col}
       const keyValue: TAst = {type: 'keyValue', key: 'year', value: comboundKey, col: ast.col}
 
-      if (ast.value?.type == 'noop') {
+      if ((ast.value as TAst | undefined)?.type == 'noop') {
         // empty query
         return {...ast, value: keyValue, orderBy}
       }
@@ -31,7 +31,7 @@ const defaultOrder: TQueryPlugin = {
   order: 90,
   transformRules: [{
     types: ['query'],
-    transform(ast, context) {
+    transform(ast) {
       if (ast.orderBy) {
         return ast
       }

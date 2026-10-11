@@ -7,8 +7,8 @@
   "exports": {
     ".": {
       "browser": {
-        "import": "./dist/index.js",
-        "types": "./dist/index.d.ts"
+        "import": "./dist/browser/index.js",
+        "types": "./dist/browser/index.d.ts"
       },
       "node": {
         "import": "./dist/node.js",
@@ -23,6 +23,7 @@
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo",
     "build": "npm-run-all -p build:js build:types copy:templates",
+    "build:browser": "tsc -p tsconfig.browser.json",
     "build:js": "dev-cli build",
     "build:types": "tsc",
     "copy:templates": "cpy templates dist",

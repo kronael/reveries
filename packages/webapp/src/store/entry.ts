@@ -1,4 +1,4 @@
-import type { TDatabaseEntry } from '@home-gallery/types'
+import type { TDatabaseEntry } from '@home-gallery/types/browser'
 
 export type Entry = TDatabaseEntry & {
   id: string
@@ -12,6 +12,9 @@ export type Entry = TDatabaseEntry & {
   latitude: number
   longitude: number
   tags: string[]
+  duration: number
+  previews: string[]
+  files: NonNullable<TDatabaseEntry['files']>
   appliedEventIds?: string[],
   textCache?: string | false
   similarityHash?: string
@@ -23,5 +26,5 @@ export type Entry = TDatabaseEntry & {
     encoding: 'float32'
     data: number[]
   }
-  faces?: any[],
+  faces?: NonNullable<TDatabaseEntry['faces']>,
 }

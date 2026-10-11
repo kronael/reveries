@@ -1,4 +1,4 @@
-import type { TAst, TPlugin, TPluginManager, TQueryAst, TQueryContext, TQueryPlugin } from "@home-gallery/types";
+import type { TAst, TPlugin, TPluginManager, TQueryAst, TQueryContext, TQueryPlugin } from "@home-gallery/types/browser";
 
 const FaceQueryPlugin: TPlugin = {
   name: 'default',
@@ -25,7 +25,7 @@ const faceQuery: TQueryPlugin = {
       const text: TAst = {type: 'text', value: face?.id, col: ast.col}
       const cmp: TAst = {type: 'cmp', key: 'face', op: '=', value: text, col: ast.col}
 
-      if (ast.value?.type == 'noop') {
+      if ((ast.value as TAst | undefined)?.type == 'noop') {
         // empty query
         return {...ast, value: cmp, orderBy}
       }
@@ -37,9 +37,9 @@ const faceQuery: TQueryPlugin = {
     // Convert face:id => face = id
     types: ['keyValue'],
     keys: ['face'],
-    transform(ast, context) {
+    transform(ast) {
       const valueAst = ast.value as TAst
-      const value = {type: 'text', value: ast.value?.value || '', col: valueAst.col} as TAst
+      const value = {type: 'text', value: valueAst?.value || '', col: valueAst.col} as TAst
       return {...ast, type: 'cmp', op: '=', value}
     }
   },{
@@ -54,7 +54,7 @@ const faceQuery: TQueryPlugin = {
       if (!entries.findAll().length) {
         return ast
       }
-      const [id, faceIndex] = (ast.value?.value || '').split('.')
+      const [id, faceIndex] = `${(ast.value as TAst | undefined)?.value || ''}`.split('.')
       const face = (entries?.findAllByIdPrefix?.(id) || [])
         .filter(e => e.faces?.length && +faceIndex < e.faces?.length)
         .map(e => e.faces[+faceIndex])
@@ -66,7 +66,7 @@ const faceQuery: TQueryPlugin = {
       return {...ast, face}
     }
   }],
-  queryHandler(ast: TQueryAst, context: TQueryContext, reason: string) {
+  queryHandler(ast: TQueryAst, context: TQueryContext, _reason: string) {
     return handleFaceCmp(ast, context) || handleFaceOrder(ast, context)
   }
 }
@@ -81,7 +81,7 @@ function handleFaceCmp(ast: TQueryAst, context: TQueryContext): boolean {
       scores: new WeakMap<any, number>()
     }
   }
-  const face = ast.face
+  const face = (ast as TQueryAst & {face?: {descriptor: number[], descriptorModel?: string}}).face
   const scores = context.plugin.face.scores as WeakMap<any, number>
   ast.filter = entry => {
     if (!entry.faces?.length || !face) {
