@@ -112,14 +112,13 @@ const unavailable = {
 test.describe('semantic search', () => {
   const embed = (request, text) => request.post('text-embed', { data: { text } })
 
-  /** The text-embed answer, or a skip when the inference service is not up. */
-  const embedOrSkip = async request => {
+  const embedOrUnavailable = async request => {
     const response = await embed(request, 'a dog')
     const unreachable = response.status() == 502
-    test.skip(
-      unreachable && !expectML,
-      'inference-embeddings unreachable (text-embed 502)',
-    )
+    if (unreachable && !expectML) {
+      expect(await response.json()).toEqual(unavailable)
+      return undefined
+    }
     expect(response.status(), 'text-embed with the service expected').toBe(200)
     return response
   }
@@ -144,9 +143,13 @@ test.describe('semantic search', () => {
     expect(body.data.every(value => typeof value == 'number')).toBe(true)
   })
 
-  test('a semantic term without the service fails the query', async ({ request }) => {
+  test('a semantic term either runs or reports an unavailable service', async ({ request }) => {
     const response = await embed(request, 'a dog')
-    test.skip(response.status() != 502, 'the inference service is reachable')
+    if (response.status() != 502) {
+      expect(response.status()).toBe(200)
+      expect((await query(request, 'semantic:dog')).status()).toBe(200)
+      return
+    }
 
     const failed = await query(request, 'semantic:dog')
     expect(failed.status()).toBe(400)
@@ -157,7 +160,8 @@ test.describe('semantic search', () => {
   })
 
   test('the entry a text names comes first', async ({ request }) => {
-    await embedOrSkip(request)
+    const response = await embedOrUnavailable(request)
+    if (!response) return
 
     const dog = await firstFilename(request, 'semantic:dog')
     expect(dog.first).toBe('golden-retriever.jpg')

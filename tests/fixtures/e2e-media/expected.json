@@ -1,0 +1,13 @@
+{
+  "model": "siglip",
+  "version": "e2e-fixture-v1",
+  "revision": "e2e-fixture-rev1",
+  "dimensions": 4,
+  "initial": [
+    { "filename": "city-night.jpg", "id": "62dc463499aa9287c546260646fe645c31bf588f", "shortId": "62dc463499aa", "type": "image" },
+    { "filename": "fixture-video.webm", "id": "b4527768d519f7ae01195f6a9b4fa8fc3472168a", "shortId": "b4527768d519", "type": "video" },
+    { "filename": "golden-retriever.jpg", "id": "1170e91d4691b57bf677c0bd35096539a3c94c75", "shortId": "1170e91d4691", "type": "image" }
+  ],
+  "added": { "filename": "beach-sunset.jpg", "id": "e9a87e39f267f28f9d41af500138068863489924", "type": "image" },
+  "changed": { "filename": "city-night.jpg", "id": "13d3f32501097496899d0198483f87ae8dc298b2", "type": "image" }
+}

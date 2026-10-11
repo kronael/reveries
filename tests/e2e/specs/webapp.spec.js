@@ -76,8 +76,7 @@ test('opening a photo shows a larger view of it', async ({ page }) => {
 
 test('the search box accepts a query and navigates', async ({ page }) => {
   await page.goto('./')
-  const search = page.locator('input[type="text"], input[type="search"]').first()
-  if (!(await search.count())) test.skip(true, 'no search input in this build')
+  const search = page.getByRole('textbox', { name: 'Search media' })
 
   await search.fill('beach')
   await search.press('Enter')

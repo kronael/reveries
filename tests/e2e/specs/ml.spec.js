@@ -19,21 +19,37 @@ test('reports how much of the library carries semantic embeddings', async ({ req
 
   console.log(`semantic embeddings: ${withEmbedding}/${total}`)
 
-  if (!expectML) {
-    test.skip(withEmbedding === 0, 'no embeddings; set EXPECT_ML=1 to require them')
-  }
+  if (!expectML && withEmbedding === 0) return
   expect(withEmbedding, 'entries carrying a semantic embedding').toBeGreaterThan(0)
 })
 
 test('an embedding names the model and dimensions it came from', async ({ request }) => {
   const database = await (await request.get('api/database.json')).json()
   const embedded = database.data.filter(entry => entry.semanticEmbedding)
-  test.skip(!embedded.length, 'no embeddings in this gallery')
+  if (!embedded.length) {
+    expect(expectML, 'EXPECT_ML=1 requires semantic embeddings').toBe(false)
+    return
+  }
 
   for (const entry of embedded) {
     const embedding = entry.semanticEmbedding
     expect(embedding.model, `model of ${entry.id}`).toBeTruthy()
     expect(embedding.dimensions, `dimensions of ${entry.id}`).toBeGreaterThan(0)
+    if (Object.hasOwn(embedding, 'revision')) {
+      expect(embedding.revision, `revision of ${entry.id}`).toBeTruthy()
+    } else {
+      expect({
+        schema: embedding.schema,
+        model: embedding.model,
+        version: embedding.version,
+        dimensions: embedding.dimensions,
+      }, `legacy identity of ${entry.id}`).toEqual({
+        schema: 1,
+        model: 'siglip',
+        version: 'siglip-base-patch16-256',
+        dimensions: 768,
+      })
+    }
     expect(Array.isArray(embedding.data), `data of ${entry.id}`).toBe(true)
     expect(embedding.data.length, `vector length of ${entry.id}`)
       .toBe(embedding.dimensions)
@@ -57,8 +73,10 @@ test('reports object and face coverage', async ({ request }) => {
     // Detection legitimately finds nothing in some photos, so the assertion is
     // that the fields exist, not that they are populated.
     for (const entry of database.data) {
-      expect(Array.isArray(entry.objects ?? []), `objects of ${entry.id}`).toBe(true)
-      expect(Array.isArray(entry.faces ?? []), `faces of ${entry.id}`).toBe(true)
+      expect(Object.hasOwn(entry, 'objects'), `objects field of ${entry.id}`).toBe(true)
+      expect(Object.hasOwn(entry, 'faces'), `faces field of ${entry.id}`).toBe(true)
+      expect(Array.isArray(entry.objects), `objects of ${entry.id}`).toBe(true)
+      expect(Array.isArray(entry.faces), `faces of ${entry.id}`).toBe(true)
     }
   }
 })

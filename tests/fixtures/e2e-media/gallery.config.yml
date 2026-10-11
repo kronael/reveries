@@ -1,0 +1,26 @@
+sources:
+  - dir: ./source
+    index: ./source.idx
+    downloadable: true
+storage:
+  dir: ./storage
+database:
+  file: ./database.db
+events:
+  file: ./events.db
+extractor:
+  apiServer:
+    url: http://127.0.0.1:__INFERENCE_PORT__
+    timeout: 5
+    concurrent: 1
+pluginManager:
+  plugins:
+    - url: http://127.0.0.1:__INFERENCE_PORT__
+webapp:
+  title: Reveries S22
+server:
+  host: 127.0.0.1
+  port: __GALLERY_PORT__
+  openBrowser: false
+  importSources: false
+  watchSources: false

@@ -1,0 +1,41 @@
+{
+  "images": [
+    {
+      "fixture": "golden-retriever.jpg",
+      "sourceFixture": "tests/fixtures/gallery/storage/4f/e2/4e1a255936f2c307194bd57e5f6a38cacda3-image-preview-800.jpg",
+      "work": "Dülmen, Hausdülmen, Golden Retriever -- 2022 -- 5530.jpg",
+      "artist": "Dietmar Rabich",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Dülmen,_Hausdülmen,_Golden_Retriever_--_2022_--_5530.jpg"
+    },
+    {
+      "fixture": "city-night.jpg",
+      "sourceFixture": "tests/fixtures/gallery/storage/1e/ff/d5b35d539e47090dfe3a81dd17e70556a00d-image-preview-800.jpg",
+      "work": "Édifice Price at night, Quebec city, Canada.jpg",
+      "artist": "Wilfredor",
+      "license": "CC0",
+      "source": "https://commons.wikimedia.org/wiki/File:Édifice_Price_at_night,_Quebec_city,_Canada.jpg"
+    },
+    {
+      "fixture": "beach-sunset.jpg",
+      "sourceFixture": "tests/fixtures/gallery/storage/67/84/274f53a6c8e20461ea2077cddda4dae3e916-image-preview-800.jpg",
+      "work": "Sailing boat at sunset, Ionian Sea, Albania.jpg",
+      "artist": "Liridon",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Sailing_boat_at_sunset,_Ionian_Sea,_Albania.jpg"
+    },
+    {
+      "fixture": "mountain-lake.jpg",
+      "sourceFixture": "tests/fixtures/gallery/storage/40/3e/b372e8727ba9a6b3509f54721a20a900dea6-image-preview-800.jpg",
+      "work": "Mount Shasta, Lake Siskiyou, SW view.jpg",
+      "artist": "Radomianin",
+      "license": "CC BY-SA 4.0",
+      "source": "https://commons.wikimedia.org/wiki/File:Mount_Shasta,_Lake_Siskiyou,_SW_view.jpg"
+    }
+  ],
+  "video": {
+    "fixture": "fixture-video.webm",
+    "source": "Generated with FFmpeg testsrc2",
+    "license": "CC0-1.0"
+  }
+}
