@@ -355,8 +355,12 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 		if !strings.HasSuffix(item.Filename, ".cr2") {
 			continue
 		}
-		if _, err := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-8.jpg")); err != nil {
-			t.Errorf("%s preview: %v", item.Filename, err)
+		_, previewErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-8.jpg"))
+		if item.Filename == "embedded.cr2" && previewErr != nil {
+			t.Errorf("embedded RAW preview size: %v", previewErr)
+		}
+		if item.Filename == "companion.cr2" && !os.IsNotExist(previewErr) {
+			t.Errorf("JPEG companion wrote RAW image preview: %v", previewErr)
 		}
 		_, rawErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, RawPreviewSuffix))
 		if item.Filename == "embedded.cr2" && rawErr != nil {

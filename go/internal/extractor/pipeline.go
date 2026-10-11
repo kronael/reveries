@@ -503,15 +503,16 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 
 func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, mediaType string, entry *storage.Entry) error {
 	previewSource := source
+	previewSizes := options.PreviewSizes
 	if mediaType == "rawImage" {
 		if jpeg != "" && jpeg != source {
-			previewSource = jpeg
+			return nil
 		} else {
 			if !hasSuffix(entry.Files, entry.SHA1Sum, RawPreviewSuffix) {
 				var data []byte
 				var err error
 				if ext := strings.ToLower(filepath.Ext(source)); ext == ".heic" || ext == ".heif" {
-					data, err = renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+					data, err = renderHEICJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
 				} else {
 					data, err = runTool(ctx, options, options.ExifTool, "-b", "-PreviewImage", source)
 					if err == nil && len(data) == 0 {
@@ -539,9 +540,14 @@ func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, me
 					return err
 				}
 			}
+			var err error
+			previewSizes, err = boundedPreviewSizes(entry, previewSizes)
+			if err != nil {
+				return err
+			}
 		}
 	}
-	for _, size := range options.PreviewSizes {
+	for _, size := range previewSizes {
 		suffix := fmt.Sprintf("image-preview-%d.jpg", size)
 		if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
 			previewSource = storage.EntryFilename(options.StorageDir, entry.SHA1Sum, suffix)
@@ -776,6 +782,39 @@ func renderJPEG(ctx context.Context, options PipelineOptions, source string, siz
 	quality := max(2, 31-options.PreviewQuality*29/100)
 	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
 	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
+}
+
+func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
+	geometry := fmt.Sprintf("%dx%d", size, size)
+	return renderFile(
+		ctx, options, ".jpg", "convert", source+"[0]", "-auto-orient",
+		"-resize", geometry, "-strip", "-quality", "90",
+	)
+}
+
+func boundedPreviewSizes(entry *storage.Entry, sizes []int) ([]int, error) {
+	raw, ok := entry.Meta.Get("rawPreviewExif")
+	if !ok {
+		return sizes, nil
+	}
+	var metadata struct {
+		Width  float64 `json:"ImageWidth"`
+		Height float64 `json:"ImageHeight"`
+	}
+	if err := json.Unmarshal(raw, &metadata); err != nil {
+		return nil, fmt.Errorf("decode raw preview exif for %s: %w", entry.Filename, err)
+	}
+	maximum := int(max(metadata.Width, metadata.Height))
+	if maximum <= 0 {
+		return sizes, nil
+	}
+	bounded := make([]int, 0, len(sizes))
+	for _, size := range sizes {
+		if size <= maximum {
+			bounded = append(bounded, size)
+		}
+	}
+	return bounded, nil
 }
 
 func renderFile(ctx context.Context, options PipelineOptions, extension, command string, arguments ...string) ([]byte, error) {
