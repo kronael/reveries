@@ -1,11 +1,4 @@
-// Command gallery serves a Reveries gallery.
-//
-// This is the Go gallery server. It reads the same configuration, database,
-// and storage layout the TypeScript gallery writes, and serves the same
-// webapp, so a gallery built by either can be served by either.
-//
-// It serves; it does not yet build. Indexing, extraction, and database
-// building remain with the TypeScript CLI until those are ported.
+// Command gallery manages and serves a Reveries gallery.
 package main
 
 import (
@@ -49,49 +42,11 @@ func main() {
 }
 
 func run(args []string) error {
-	command, configFile, err := parseArgs(args)
+	runtime, err := defaultCLIRuntime()
 	if err != nil {
 		return err
 	}
-	if command != "serve" {
-		return fmt.Errorf("unknown command %q, expected serve", command)
-	}
-
-	gallery, err := loadGallery(configFile)
-	if err != nil {
-		return err
-	}
-	return serve(gallery)
-}
-
-// parseArgs reads the command and the configuration file it runs against.
-func parseArgs(args []string) (command, configFile string, err error) {
-	command = "serve"
-	for index := 0; index < len(args); index++ {
-		switch args[index] {
-		case "-c", "--config":
-			if index+1 >= len(args) {
-				return "", "", errors.New("-c needs a configuration file")
-			}
-			index++
-			configFile = args[index]
-		case "-h", "--help":
-			fmt.Println("Usage: gallery serve -c <config>")
-			os.Exit(0)
-		default:
-			if strings.HasPrefix(args[index], "-") {
-				return "", "", fmt.Errorf("unknown option %q", args[index])
-			}
-			command = args[index]
-		}
-	}
-	if configFile == "" {
-		configFile = os.Getenv("GALLERY_CONFIG")
-	}
-	if configFile == "" {
-		return "", "", errors.New("no configuration file given; use -c or GALLERY_CONFIG")
-	}
-	return command, configFile, nil
+	return runCLI(context.Background(), args, runtime)
 }
 
 // Gallery is everything one served gallery needs.

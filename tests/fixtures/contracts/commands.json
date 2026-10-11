@@ -5,22 +5,23 @@
       "id": "global-help",
       "argv": ["--help"],
       "state": "active",
-      "owner": "S1",
+      "owner": "S6",
       "source": "packages/cli/src/index.js",
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: gallery serve -c <config>\n",
+        "stdout": "Usage: gallery [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata or a static gallery\n  fetch       Fetch and merge a remote gallery\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
         "stderr": ""
       }
     },
     {
       "id": "global-version",
       "argv": ["--version"],
-      "state": "pending",
+      "state": "active",
       "owner": "S6",
       "source": "packages/cli/src/index.js",
-      "contract": "product"
+      "contract": "product",
+      "expected": {"exit": 0, "stdout": "1.20.0\n", "stderr": ""}
     },
     {
       "id": "global-full-version",
