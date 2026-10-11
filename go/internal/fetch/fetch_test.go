@@ -295,6 +295,36 @@ func TestMergeEventsUsesRealJournalLock(t *testing.T) {
 	}
 }
 
+func TestWatchBoundsEventStreamHeaderWait(t *testing.T) {
+	client := httpClient(Options{})
+	transport := client.Transport.(*http.Transport)
+	if transport.ResponseHeaderTimeout <= 0 {
+		t.Fatal("default event stream has no header deadline")
+	}
+	transport.ResponseHeaderTimeout = 25 * time.Millisecond
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.URL.Path == "/api/database.json" {
+			writeFetchJSON(t, writer, map[string]any{
+				"type": "home-gallery/database@1.3.0", "data": []any{},
+			})
+			return
+		}
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	root := t.TempDir()
+	err := Watch(ctx, Options{
+		ServerURL: server.URL, DatabaseFile: filepath.Join(root, "database.db"),
+		StorageDir: filepath.Join(root, "storage"), Client: client,
+	}, nil)
+	var timeout interface{ Timeout() bool }
+	if !errors.As(err, &timeout) || !timeout.Timeout() || ctx.Err() != nil {
+		t.Fatalf("header wait did not expire before context: %v", err)
+	}
+}
+
 func writeFetchJSON(t *testing.T, writer http.ResponseWriter, value any) {
 	t.Helper()
 	writer.Header().Set("Content-Type", "application/json")

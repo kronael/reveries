@@ -287,6 +287,7 @@ func httpClient(options Options) *http.Client {
 		return options.Client
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.ResponseHeaderTimeout = 60 * time.Second
 	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: options.Insecure} //nolint:gosec // Explicit CLI --insecure compatibility option.
 	return &http.Client{Timeout: 60 * time.Second, Transport: transport}
 }
