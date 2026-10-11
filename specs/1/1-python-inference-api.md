@@ -74,7 +74,7 @@ gallery port, and mounts project data below `/srv/data/reveries`.
   mapping.
 - `packages/plugin/src/query/queryExecutor.ts` — async preparation seam before
   synchronous execution.
-- `packages/webapp/src/plugin/semanticQueryPlugin.ts` — semantic syntax,
+- `packages/plugin/src/query/semanticQueryPlugin.ts` — semantic syntax,
   scoring, bounded cache, and relevance order.
 - `packages/database/src/media/similarity.js` — browser embedding persistence.
 - `packages/server/src/api/text-embed.js` — authenticated same-origin proxy.

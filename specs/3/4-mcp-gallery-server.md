@@ -1,101 +1,71 @@
 ---
-status: proposed
+status: planned
 ---
 
 # MCP gallery server
 
 ## Problem
 
-No agent control surface exists. The data model supports per-entry tags via
-an append-only event log (`packages/events/src/models.ts`:
-`{type: 'userAction', targetIds, actions: [{action, value}]}`, replayed onto
-database entries by `apply-events.ts`) but nothing resembling a named,
-ordered collection — `entry.groups`
-(`packages/database/src/stream/map-slim-entry.js:8`) is RAW+JPEG sidecar
-grouping, not a user-curated album or slideshow. The only query surface today
-is `GET /api/database.json?q=` (`packages/server/src/api/database/index.js:127`)
-executing the query language in `packages/query`.
+The gallery needs an agent control surface for search, entry inspection, tags,
+collections, and plugin status. A separate MCP process would duplicate HTTP
+client behavior, authentication setup, error mapping, and mutation wiring.
 
-Captioning is deferred (spec 3/3) — an agent reasons over existing metadata
-(tags, EXIF/date/camera/geo, object-detection classes, face count and
-expressions) and semantic image-similarity ranking, not caption text.
-This tool's hard dependency is RV35 (spec 3/3): `semanticQueryPlugin` is
-registered only in the browser, and the server's query engine has no
-`semantic` key at all — an unsupported comparison key matches *every* entry
-rather than erroring (verified against the pinned oracle fixture in
-`go/parity/query_table.test.mjs`). Until spec 3/3's registration fix ships,
-`search`'s `semantic:` term returns the whole library, unranked, indistinguishable
-from a real result.
+The event log already owns tag and collection mutations. The query engine and
+route handlers already own reads. MCP must adapt those owners instead of
+creating another state path.
 
-## Approach
+## In-process endpoint
 
-`mcp-gallery` is a new, separate process — an MCP server that is a **client**
-of gallery's existing HTTP API, exactly like a browser, not a plugin under
-spec 3/2's contract (that contract is for services that contribute
-capabilities into the pipeline; this one only consumes the finished API, and
-works unchanged whether the API is served by Node or by `cmd/gallery` per
-spec 3/1 — the HTTP contract, not the language behind it, is what MCP
-depends on). It authenticates with its own dedicated basic-auth user
-(`packages/server/src/auth/index.js`), configured and revocable independently
-of browser users, so agent actions are never indistinguishable from a
-person's.
+The `gallery` executable serves MCP at `/mcp`. The endpoint uses the same route
+tree and basic-auth middleware as REST. It works at the origin root and behind
+the stripping `/reveries/` proxy.
 
-## Collections — the one new mechanism
+MCP calls the same Go handler functions as REST inside the process. It does not
+make loopback HTTP requests. REST and MCP errors use one validated domain error
+before each transport maps the result.
 
-Reuse the existing event log rather than inventing a second store. Add two
-`EventAction` kinds: `putCollection` (value: JSON
-`{id, name, kind: "album"|"slideshow", entryIds: string[]}`, whole-object
-replace, `targetIds: [collectionId]`) and `deleteCollection` (tombstone by
-id). Extend `apply-events.ts` with a second projector alongside the existing
-per-entry `Taggable` reducer, and add `GET /api/collections.json` — mirrors
-`GET /api/events.json`, backed by replaying the same `events.db` at server
-startup and after each new event. One durable log, two projections, no new
-on-disk file format.
+MCP exposes tools only. It does not expose MCP resources in this scope.
 
-## MCP surface
+## Tool surface
 
-**Tools:**
+- `search(query)` returns selected entries in deterministic order.
+- `get_entry(id)` returns one entry or a not-found error.
+- `tag(entry_ids, tag, action)` accepts only `add` or `remove`.
+- `put_collection(id, name, kind, entry_ids)` replaces one album or slideshow.
+- `delete_collection(id)` writes a collection tombstone.
+- `list_collections()` returns ordered collection summaries.
+- `get_collection(id)` returns one collection and its ordered entry IDs.
+- `plugins()` returns compiled and service plugin status.
 
-- `search(query)` → `GET /api/database.json?q=<query>`, passing gallery's own
-  query language through unchanged: `tag:`, `type:`, date/camera/geo fields,
-  `object:`, bare text over tags/objects/face-expressions/filenames/description
-  (`stringifyEntry`, `packages/query/src/stringify-entry.js:4-24` — no caption
-  field, per the deferred decision), and `semantic:` image-embedding order —
-  requires spec 3/3's RV35 fix to mean anything server-side; before that fix
-  ships this tool must either reject `semantic:` terms explicitly or warn the
-  agent the result is unranked, rather than silently returning the whole
-  library as if it were a real match.
-- `get_entry(id)` → `q=id=<hash>&limit=1` — the `id=` field predicate already
-  exists (`go/internal/query/cmp_table.go:56`).
-- `tag(entryIds[], tag, action: add|remove)` → `POST /api/events` with an
-  `addTag`/`removeTag` userAction — the existing mechanism, unchanged.
-- `create_or_update_collection(id?, name, kind, entryIds[])` /
-  `delete_collection(id)` → the new event actions above.
-- `list_collections()` / `get_collection(id)` → `GET /api/collections.json`.
+Tool results include useful metadata and relative preview URLs. Vector payloads
+are omitted. Semantic search uses the same prepared query path as REST.
 
-**Resources:** `gallery://database` (paginated entries), `gallery://entry/{id}`
-(entry including tags, EXIF/date/camera/geo, detected objects, and face
-count/expressions — the last carries placeholder age/gender fields per
-RV33, `inference-api/faces.py:99`, and must not be presented to an agent as a
-measurement — plus preview URLs), `gallery://collections`,
-`gallery://collection/{id}`.
+## Collections and mutation
 
-## Auth and mutation scope
+Collections use the existing event log. `putCollection` stores a complete
+`{id, name, kind, entryIds}` value. `deleteCollection` stores a tombstone.
+The event projector supplies the REST route, React view, and MCP tools from one
+ordered state.
 
-The MCP user may add/remove tags and create, update, or delete collections.
-It may **not** change source configuration, delete original files, or act
-outside the tag/collection event vocabulary — the event log's fixed action
-set is the enforcement boundary: an unrecognized `action` is rejected by the
-existing event validator (`events/index.js`'s `isValidEvent`, extended to
-recognize only the actions above). No filesystem access is exposed to the
-agent; every mutation is one more line in the same durable, fail-closed event
-log defined in spec 3/1 — nothing MCP-specific to get wrong.
+Tag and collection tools validate their complete request before append. A
+successful tool result follows durable append and projection update. Unknown
+actions fail before persistence.
 
-## Rendering
+## Access model
 
-A slideshow or album an agent creates is immediately queryable through
-`GET /api/collections.json` and `GET /api/database.json?q=id=...` for each
-member; it becomes *usable* once the existing React webapp adds one
-list-and-play view over those two endpoints. Called out here because it is a
-webapp gap, not an MCP gap — the MCP server itself needs nothing further to
-make a collection real.
+Basic-auth users are the active identity boundary. An operator can give an MCP
+client a dedicated user. The same user rules apply to REST and MCP.
+
+OAuth and tag or source-path access control are deferred. Query filters are a
+view feature and are not an authorization boundary. MCP does not expose source
+configuration, original-file deletion, arbitrary event actions, or filesystem
+paths. RV83 remains open until file routes enforce the accepted access model.
+
+## Code pointers
+
+- `go/cmd/gallery/main.go` owns the server and route tree.
+- `go/cmd/gallery/events.go` owns event request handling.
+- `go/internal/events` owns event validation and projection.
+- `go/internal/server/auth.go` owns basic authentication.
+- `go/internal/server/query_executor.go` owns prepared search.
+- `specs/3/1-product-architecture.md` owns runtime and access boundaries.
