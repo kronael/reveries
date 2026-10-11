@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { gunzipSync } from 'node:zlib'
 
@@ -50,8 +51,17 @@ for (const item of expected.initial) {
   }
   requireFile(artifact(item.id, 'exif.json'))
   requireFile(artifact(item.id, 'semantic-embeddings.json'))
-  requireFile(artifact(item.id, 'image-preview-800.jpg'))
+  const preview = artifact(item.id, item.type === 'video'
+    ? 'image-preview-128.jpg' : 'image-preview-800.jpg')
+  requireFile(preview)
   if (item.type === 'video') {
+    const dimensions = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-select_streams', 'v:0',
+      '-show_entries', 'stream=width,height', '-of', 'json', preview,
+    ], { encoding: 'utf8', timeout: 10_000 })).streams[0]
+    if (dimensions.width !== 128 || dimensions.height !== 72) {
+      throw new Error(`video poster dimensions are ${dimensions.width}x${dimensions.height}`)
+    }
     requireFile(artifact(item.id, 'ffprobe.json'))
     requireFile(artifact(item.id, 'video-preview-720.mp4'))
     if (!entry.previews.some(name => name.endsWith('-video-preview-720.mp4'))) {
