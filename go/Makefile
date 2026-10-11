@@ -6,6 +6,9 @@ PNPM ?= pnpm
 STATICCHECK ?= $(CURDIR)/dist/staticcheck
 GOVULNCHECK ?= $(CURDIR)/dist/govulncheck
 TEST_PACKAGES ?= ./...
+ORACLE_MODULES ?= $(CURDIR)/../node_modules/.pnpm
+ORACLE_FFPROBE_PACKAGE ?= @ffprobe-installer+linux-x64@5.1.0/node_modules/@ffprobe-installer/linux-x64
+ORACLE_FFPROBE_SOURCE ?= $(ORACLE_MODULES)/$(ORACLE_FFPROBE_PACKAGE)/ffprobe
 
 prepare:
 	$(GO) mod download
@@ -16,7 +19,7 @@ build:
 	$(GO) build -o dist/parity ./cmd/parity
 	$(GO) build -o dist/gallery ./cmd/gallery
 
-oracle:
+oracle: dist/oracle-ffprobe
 	@test "$$($(NODE) --version)" = "v22.23.2"
 	cd .. && $(PNPM) --filter @home-gallery/common \
 		--filter @home-gallery/events --filter @home-gallery/logger \
@@ -24,6 +27,7 @@ oracle:
 		--filter @home-gallery/stream build:js
 	cd .. && $(PNPM) --filter @home-gallery/cli \
 		--filter @home-gallery/database --filter @home-gallery/extractor \
+		--filter @home-gallery/index \
 		--filter @home-gallery/query --filter @home-gallery/server \
 		--filter @home-gallery/storage build
 
@@ -36,6 +40,7 @@ test-contract:
 
 parity: build oracle
 	TZ=UTC LANG=C.UTF-8 NODE_OPTIONS= PARITY_BIN="$(CURDIR)/dist/parity" \
+		PARITY_FFPROBE="$(CURDIR)/dist/oracle-ffprobe" \
 		$(NODE) --test parity/common.test.mjs \
 		parity/filesystem_common.test.mjs \
 		parity/first_entries.test.mjs \
@@ -111,6 +116,11 @@ dist/staticcheck dist/govulncheck: go.mod tools/go.mod tools/go.sum
 	mkdir -p dist
 	cd tools && GOBIN=$(CURDIR)/dist $(GO) install $(PKG)
 
+dist/oracle-ffprobe: $(ORACLE_FFPROBE_SOURCE)
+	mkdir -p dist
+	install -m 755 $< $@
+
 clean:
-	rm -f dist/parity dist/gallery dist/staticcheck dist/govulncheck
+	rm -f dist/parity dist/gallery dist/staticcheck dist/govulncheck \
+		dist/oracle-ffprobe
 	rmdir dist 2>/dev/null || true

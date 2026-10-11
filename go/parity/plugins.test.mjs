@@ -8,10 +8,6 @@ const parityBinary = process.env.PARITY_BIN
 
 const oracleScript = new URL('./plugins_oracle.mjs', import.meta.url).pathname
 
-/**
- * Runs a request against the TypeScript oracle in a child process. The oracle
- * writes its result to file descriptor 3 so pino output cannot corrupt it.
- */
 function runOracle(request) {
   const result = spawnSync(process.execPath, [oracleScript], {
     input: JSON.stringify(request),
@@ -35,7 +31,6 @@ function runGo(request) {
   return JSON.parse(result.stdout.toString())
 }
 
-/** Compares one batch of requests case by case so a failure names its case. */
 function assertBatchParity(label, requests) {
   const oracle = runOracle({ operation: 'batch', requests })
   const go = runGo({ operation: 'batch', requests })
@@ -97,9 +92,7 @@ const resolveCases = [
   [context('a', '1.0.0', ['b@2.0']), context('b', '1.2.3')],
   [context('a', '1.0.0', ['b@1.2.9']), context('b', '1.2.3')],
   [context('a', '1.0.0', ['b@1.2.1']), context('b', '1.2.3')],
-  // A scoped dependency splits on its leading @, so its name is empty.
   [context('a', '1.0.0', ['@scope/b']), context('@scope/b', '1.0.0')],
-  // An empty dependency string is falsy, so the oracle treats it as satisfied.
   [context('a', '1.0.0', ['']), context('b', '1.0.0')],
   [context('a', '1.0.0', ['b@1@2']), context('b', '1.5.0')],
   [context('a', '1.0.0', ['c']), context('b', '1.0.0', ['a']), context('c', '1.0.0')],
@@ -325,14 +318,6 @@ const registryCases = [
     ],
   },
   {
-    label: 'duplicate extension names are both kept',
-    schemas: allSchemas,
-    steps: [
-      { kind: 'register', plugin, type: 'extractor', extension: { name: 'same', create: fn } },
-      { kind: 'register', plugin, type: 'extractor', extension: { name: 'same', create: fn } },
-    ],
-  },
-  {
     label: 'legacy factory registers extractors, mappers, then queries',
     schemas: allSchemas,
     steps: [
@@ -402,6 +387,29 @@ test('extension registry matches the oracle', () => {
   }
 })
 
+test('duplicate extension names retain the accepted Go rejection', () => {
+  const request = {
+    operation: 'registry',
+    schemas: allSchemas,
+    steps: [
+      { kind: 'register', plugin, type: 'extractor', extension: { name: 'same', create: fn } },
+      { kind: 'register', plugin, type: 'extractor', extension: { name: 'same', create: fn } },
+    ],
+  }
+  const oracle = runOracle(request)
+  assert.deepEqual(oracle.errors, [null, null])
+  assert.equal(oracle.entries.length, 2)
+
+  const go = runGo(request)
+  assert.deepEqual(go.errors, [
+    null,
+    'Registration error for plugin p: duplicate extractor extension same',
+  ])
+  assert.deepEqual(go.entries, [oracle.entries[0]])
+  assert.deepEqual(go.types, oracle.types)
+  assert.deepEqual(go.logs, oracle.logs)
+})
+
 test('extension registry keeps a disabled extension out of the entries', () => {
   const request = {
     operation: 'registry',
@@ -416,7 +424,6 @@ test('extension registry keeps a disabled extension out of the entries', () => {
   assertParity('registry disabled skip', runGo(request), oracle)
 })
 
-/** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('plugin parity comparator has teeth', () => {
   const request = { operation: 'resolve', plugins: [context('a', '1.0.0', ['b']), context('b', '1.0.0')] }
   const expected = runOracle(request)

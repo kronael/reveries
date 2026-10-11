@@ -25,6 +25,13 @@ type durableFile interface {
 	Truncate(size int64) error
 }
 
+type databaseReadMode uint8
+
+const (
+	compatibleDatabaseRead databaseReadMode = iota
+	strictDatabaseRead
+)
+
 func Write(filename string, source []Event) error {
 	return WriteAt(filename, source, time.Now())
 }
@@ -72,7 +79,7 @@ func readUnlocked(filename string) (Database, error) {
 	if err != nil {
 		return Database{}, err
 	}
-	database, err := readDatabase(filename, file)
+	database, err := readDatabase(filename, file, compatibleDatabaseRead)
 	closeErr := file.Close()
 	if err != nil {
 		return Database{}, errors.Join(err, closeErr)
@@ -101,7 +108,7 @@ func appendUnlocked(filename string, eventsData []byte, now time.Time) error {
 		}
 		data = append(headerData, eventsData...)
 	} else {
-		if _, err := readDatabase(filename, file); err != nil {
+		if _, err := readDatabase(filename, file, strictDatabaseRead); err != nil {
 			return errors.Join(err, file.Close())
 		}
 	}
@@ -195,30 +202,35 @@ func repairNewFile(filename string, cause error) error {
 	return cause
 }
 
-func readDatabase(filename string, reader io.Reader) (Database, error) {
+func readDatabase(
+	filename string,
+	reader io.Reader,
+	mode databaseReadMode,
+) (Database, error) {
 	buffered := bufio.NewReader(reader)
 	database := Database{Data: make([]Event, 0)}
 	lineNumber := 1
 	headerFound := false
 	for {
 		line, readErr := buffered.ReadBytes('\n')
-		if len(line) == 0 && errors.Is(readErr, io.EOF) {
+		atEOF := errors.Is(readErr, io.EOF)
+		if len(line) == 0 && atEOF {
 			break
 		}
-		if errors.Is(readErr, io.EOF) {
+		if atEOF && mode == strictDatabaseRead {
 			return Database{}, fmt.Errorf(
 				"%s:%d:%d: truncated event file tail",
 				filename, lineNumber, len(line)+1,
 			)
 		}
-		if readErr != nil {
+		if readErr != nil && !atEOF {
 			return Database{}, fmt.Errorf(
 				"%s:%d: read event line: %w", filename, lineNumber, readErr,
 			)
 		}
 		line = bytes.TrimSuffix(line, []byte{'\n'})
 		line = bytes.TrimSuffix(line, []byte{'\r'})
-		if !utf8.Valid(line) {
+		if !utf8.Valid(line) && mode == strictDatabaseRead {
 			return Database{}, fmt.Errorf(
 				"%s:%d:%d: invalid UTF-8",
 				filename, lineNumber, firstInvalidUTF8(line)+1,
@@ -227,15 +239,24 @@ func readDatabase(filename string, reader io.Reader) (Database, error) {
 		if !headerFound {
 			header, value, err := decodeHeader(line)
 			if err != nil {
-				return Database{}, recordError(
-					filename, lineNumber, line, "malformed event header", err,
-				)
+				if mode == strictDatabaseRead {
+					return Database{}, recordError(
+						filename, lineNumber, line, "malformed event header", err,
+					)
+				}
+				if atEOF {
+					break
+				}
+				continue
 			}
 			if !IsEventTypeCompatible(header.Type) {
-				return Database{}, recordError(
-					filename, lineNumber, line, "invalid event header",
-					unknownHeaderError(line),
-				)
+				err := unknownHeaderError(line)
+				if mode == strictDatabaseRead {
+					return Database{}, recordError(
+						filename, lineNumber, line, "invalid event header", err,
+					)
+				}
+				return Database{}, err
 			}
 			database.Type = header.Type
 			database.Created = header.Created
@@ -245,16 +266,28 @@ func readDatabase(filename string, reader io.Reader) (Database, error) {
 		} else {
 			var event Event
 			if err := json.Unmarshal(line, &event); err != nil {
-				return Database{}, recordError(
-					filename, lineNumber, line, "malformed event line", err,
-				)
+				if mode == strictDatabaseRead {
+					return Database{}, recordError(
+						filename, lineNumber, line, "malformed event line", err,
+					)
+				}
+				if atEOF {
+					break
+				}
+				continue
 			}
 			database.Data = append(database.Data, event)
+		}
+		if atEOF {
+			break
 		}
 		lineNumber++
 	}
 	if !headerFound {
-		return Database{}, fmt.Errorf("%s:1:1: %w", filename, errNoEventHeader)
+		if mode == strictDatabaseRead {
+			return Database{}, fmt.Errorf("%s:1:1: %w", filename, errNoEventHeader)
+		}
+		return Database{}, errNoEventHeader
 	}
 	return database, nil
 }
@@ -263,6 +296,9 @@ func decodeHeader(line []byte) (Header, *jsonValue, error) {
 	value, err := decodeJSJSON(line)
 	if err != nil {
 		return Header{}, nil, err
+	}
+	if value.kind != jsonObject {
+		return Header{}, value, nil
 	}
 	var header Header
 	if err := json.Unmarshal(line, &header); err != nil {

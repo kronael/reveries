@@ -7,7 +7,7 @@ import { assertParity } from './compare.mjs'
 const parityBinary = process.env.PARITY_BIN
 const oracleScript = new URL('./ffprobe_read_oracle.mjs', import.meta.url).pathname
 const fixture = new URL('./fixtures/clip.mp4', import.meta.url).pathname
-const ffprobe = new URL(
+const ffprobe = process.env.PARITY_FFPROBE ?? new URL(
   '../../node_modules/.pnpm/@ffprobe-installer+linux-x64@5.1.0/node_modules/@ffprobe-installer/linux-x64/ffprobe',
   import.meta.url,
 ).pathname
@@ -60,7 +60,6 @@ test('the stream description matches the oracle', () => {
   assertParity('streams', runGo(fixture).data.streams, data.streams)
 })
 
-/** Verifies a one-field perturbation is rejected by the shared comparator. */
 test('ffprobe read parity comparator has teeth', () => {
   const expected = runOracle(fixture)
   const perturbed = structuredClone(expected)

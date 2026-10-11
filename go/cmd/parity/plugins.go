@@ -79,8 +79,6 @@ type pluginsEntrySnapshot struct {
 	Order  any    `json:"order"`
 }
 
-// captureLog collects the messages the ported modules send to
-// @home-gallery/logger, tagged with the module the oracle logs under.
 type captureLog struct {
 	module   string
 	messages []map[string]string
@@ -94,9 +92,6 @@ func (log *captureLog) Warn(message string) {
 	log.append("warn", message)
 }
 
-// append records a message. The module name is deliberately not compared with
-// the oracle: @home-gallery/logger binds a module only for loggers created
-// after the first one, so the oracle's module field depends on import order.
 func (log *captureLog) append(level, message string) {
 	log.messages = append(log.messages, map[string]string{
 		"level": level,
@@ -320,10 +315,15 @@ func handlePluginsRegistry(request pluginsRequest) (any, error) {
 
 	log := &captureLog{module: plugins.RegistryLogModule}
 	registry := plugins.NewExtensionRegistry(bindings, request.Disabled, log)
+	pluginsByName := make(map[string]*plugins.Plugin)
 
 	errors := []any{}
 	for _, step := range request.Steps {
-		plugin := toPlugin(step.Plugin)
+		plugin := pluginsByName[step.Plugin.Name]
+		if plugin == nil {
+			plugin = toPlugin(step.Plugin)
+			pluginsByName[step.Plugin.Name] = plugin
+		}
 		var err error
 		switch step.Kind {
 		case "legacy":
@@ -413,8 +413,6 @@ func jsExtensions(raw []map[string]any) []map[string]any {
 	return extensions
 }
 
-// jsValue rebuilds the decoded JavaScript value model: {"__fn": true} marks a
-// function, which JSON cannot carry.
 func jsValue(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
