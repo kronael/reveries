@@ -26,12 +26,14 @@ image-check:
 		build gallery inference-embeddings
 
 image-gallery:
-	$(DOCKER_IMAGE_COMMAND) build --file Dockerfile.gallery \
+	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
+		--memory 2g --file Dockerfile.gallery \
 		--build-arg SOURCE_COMMIT="$(SOURCE_COMMIT)" \
 		--tag "$(GALLERY_IMAGE)" .
 
 image-inference:
-	$(DOCKER_IMAGE_COMMAND) build --file inference-api/Dockerfile \
+	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
+		--memory 2g --file inference-api/Dockerfile \
 		--build-arg SOURCE_COMMIT="$(SOURCE_COMMIT)" \
 		--tag "$(INFERENCE_IMAGE)" inference-api
 
