@@ -1,14 +1,19 @@
 import { Link } from 'react-router-dom'
 
+import { useAppConfig } from '../config/useAppConfig'
 import { useCollections } from './api'
 
 export function Collections() {
   const { data, error, isLoading, mutate } = useCollections()
+  const readOnly = useAppConfig().disabled?.includes('edit') ?? false
   return (
     <main className="p-4 space-y-4">
       <Link to="/">All media</Link>
       <h1>Collections</h1>
-      <Link to="/collections/new">Create collection</Link>
+      {readOnly
+        ? <button type="button" disabled>Create collection</button>
+        : <Link to="/collections/new">Create collection</Link>}
+      {readOnly && <p>This gallery is read-only. Collection changes are disabled.</p>}
       {isLoading && <p role="status">Loading collections</p>}
       {error && <div role="alert">
         {error.message}

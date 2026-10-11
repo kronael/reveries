@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { useAppConfig } from '../config/useAppConfig'
 import { useEntryStore } from '../store/entry-store'
 import { type Collection, deleteCollection, useCollections } from './api'
 import { CollectionEditor } from './CollectionEditor'
@@ -14,6 +15,7 @@ export function CollectionView() {
   const [newId] = useState(() => crypto.randomUUID())
   const byId = useEntryStore(state => state.id2Entries)
   const navigate = useNavigate()
+  const readOnly = useAppConfig().disabled?.includes('edit') ?? false
   const collection = id === 'new'
     ? {id: newId, name: '', kind: 'album', entryIds: []} satisfies Collection
     : data?.find(value => value.id === id)
@@ -44,12 +46,17 @@ export function CollectionView() {
       {!isLoading && !error && !collection && <p role="alert">Collection not found</p>}
       {collection && <>
         <h1>{id === 'new' ? 'Create collection' : collection.name}</h1>
-        {editing || id === 'new'
+        {readOnly && <p>This gallery is read-only. Collection changes are disabled.</p>}
+        {id === 'new' && readOnly
+          ? <button type="button" disabled>Create collection</button>
+          : editing || id === 'new'
           ? <CollectionEditor key={collection.id} collection={collection} onSave={saved}
             onCancel={() => id === 'new' ? navigate('/collections') : setEditing(false)} />
           : <>
-            <button type="button" onClick={() => setEditing(true)}>Edit collection</button>
-            <button type="button" onClick={() => void remove()}>Delete collection</button>
+            <button type="button" disabled={readOnly}
+              onClick={() => setEditing(true)}>Edit collection</button>
+            <button type="button" disabled={readOnly}
+              onClick={() => void remove()}>Delete collection</button>
             <ol aria-label="Collection members">
               {collection.entryIds.map(member => <li key={member}>
                 {byId[member]
