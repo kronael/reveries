@@ -1,249 +1,103 @@
 # Reveries
 
-Reveries is a self-hosted photo and video gallery derived from
-[HomeGallery](https://github.com/xemle/home-gallery). It keeps the existing
-file-based indexing, extraction, database, server, and React browser workflow,
-and adds local SigLIP text-to-image search.
+Reveries is a self-hosted photo and video gallery forked from HomeGallery, with a React browser app and local inference services.
 
-## Why not Immich
+A **file index** records source files. **Storage** holds extracted metadata and previews.
+The **database** is a compressed JSON catalogue. An **event log** records manual tags.
+An **embedding** is a numeric vector used to compare images or match a text query to images.
 
-[Immich](https://github.com/immich-app/immich) does more, for more people, with
-more hands on it: semantic search, face clustering, OCR and mobile auto-upload,
-in production today. Reveries forked HomeGallery anyway, for three reasons the
-prior-art sweep weighed — see
-[the prior-art spec](specs/0/1-gallery-prior-art.md).
+## What works in this checkout
 
-- It is small enough to hold in one head: roughly 48k lines against Immich's
-  245k across four languages.
-- It needs nothing to run. Flat files and a newline-delimited JSON database —
-  no Postgres, no Redis, no vector-index server to operate.
-- MIT, with a first-class plugin system. Extractor, database mapper and query
-  extension points were already there, and the SigLIP search is built on them.
+The main checkout is the documentation baseline, reviewed on 2026-10-11 at `3f964db2cbc353d2b92387340afb271804cbcad1`.
+Unmerged worktrees and proposed specifications do not define the running product.
 
-The name states the intent: a *reverie* is a state of dreamy musing. Memories
-should surface by meaning rather than by the folder someone filed them in, so
-search is the interface rather than a tree. That is intent, not a description
-of the current browser, which is still HomeGallery's.
+- The [React app](packages/webapp/src/AppRoutes.tsx) provides a media stream, search, years, tags, maps, and an image/video viewer.
+- The [Node CLI](packages/cli/src/index.js) indexes files, extracts previews and metadata, builds the database, and exports derived data.
+- The [Node server](packages/server/src/app.js) defines the behavior reference for query, event, source-download, plugin-status, and browser APIs.
+- The [Go executable](go/cmd/gallery/main.go) serves an existing database, storage files, events, and the React bundle. Its only command is `serve`.
+- The [Python services](inference-api/services.py) compute SigLIP embeddings, object detections, and face descriptors over HTTP.
 
-[USELESS.md](USELESS.md) is the case against all of this, kept in the
-repository on purpose. It argues the three reasons above do not justify the
-engineering that has gone in, and it is worth reading before believing this
-section.
+The root [Compose file](docker-compose.yml) selects the Go server. That selection does **not** establish full Go parity.
+The Go executable ignores database `q=` filters and `server.auth`. It lacks `/text-embed`, plugin status, database trees, and original-source routes.
+It also loads the database only at startup and does not apply tag events to its database response.
+Go is the product server. Node remains the batch runtime and TypeScript parity reference.
+Missing product APIs require Go implementation and verification. See [runtime boundaries](ARCHITECTURE.md#http-boundaries) and [known defects](BUGS.md).
 
-## What runs today
+## Browsing and search
 
-- `go/cmd/gallery` is the server. It serves the React build, the database,
-  storage files, events, health and readiness from a 14.7MB distroless image.
-  Against the TypeScript server on the same data, `GET /api/database.json` is
-  byte-identical across six paging variants, and previews are byte-identical.
-- `packages/*` is the pinned TypeScript oracle, and still the only CLI —
-  index, extract and database build have no Go equivalent yet.
-- `inference-api/` is the standalone Python 3.13 FastAPI inference codebase,
-  owning SigLIP embeddings, object detection and face descriptors. It runs as
-  two services, embeddings and vision, and the gallery reaches both over HTTP.
-- `packages/webapp` is React 19 and Vite, built when the image is built. No
-  Node process ships in the gallery image.
+Open a thumbnail to inspect an image or play a video. Use Years, Tags, Videos, or Map to narrow the view.
+Edit mode applies tags to selected media. The viewer provides details, annotations, similarity search, and a shareable URL.
+The [screen reference](SCREENS.md) covers each control, overlay, keyboard shortcut, and failure state.
 
-Semantic search works on the TypeScript server, in the browser and through the
-query API. Against real weights on a sixteen-photo library, top-1 accuracy is
-8 of 8, and the cutoff of 0.05 comes from those measured scores rather than an
-assumed scale (BUGS.md RV39, RV35). The Go server does not search yet: it has
-no `text-embed` route and ignores `q=` (RV64).
+Browser free text requests a text embedding through the gallery, then ranks compatible image vectors locally.
+The Node reference implements that proxy. The current Go product server does not.
+The Node database API requires an explicit `semantic:` term for semantic search. Bare API text searches metadata.
+Structured browser filters can run over loaded entries even with the limited Go server.
+[Query syntax](QUERIES.md) lists every supported field, operator, function, and runtime difference.
+[Query paths](ARCHITECTURE.md#query-paths) explain where each form runs.
 
-This is a checkpoint, not a finished product: index, extract and database build
-still need the TypeScript CLI.
+Face search compares descriptors from a selected face. It does not name people or manage person albums.
+Manual tags do not alter original files. [Product flows](FLOWS.md) explain persistence and the separate metadata export command.
 
-## Development
+## Start from source
 
-The TypeScript oracle is pinned to Node 22.23.2 and pnpm 10.14.0. Python
-dependencies are locked by uv.
+Use GNU Make, Node `22.23.2`, pnpm `10.14.0`, Python `3.13`, uv, and Go `1.25.12`.
+The versions and commands come from [package.json](package.json), [go.mod](go/go.mod),
+[Makefile](Makefile), and the [inference Makefile](inference-api/Makefile).
 
 ```sh
 make prepare
 make build
-make test
+make -C go prepare
+make -C go build
+node gallery.js --help
 ```
 
-Start the inference services during development:
+Root `make build` runs every pnpm workspace build, including the React webapp, and compiles the Python sources.
+It does not build Go. The Go target builds `go/dist/gallery` and `go/dist/parity` separately.
+Create the configuration and run the index, extract, and database stages in [INSTALL.md](INSTALL.md).
+That guide includes a standalone Go launch with absolute host paths and `GALLERY_WEBAPP_DIR`.
+It also configures Node batch jobs, inference services, and checks for the actual output.
+`make image` builds **three image tags**: `reveries-gallery:local`, `reveries-go:local`, and `reveries-inference-api:local`.
+The Go image takes its webapp bundle from the Node image. Image builds need network access and model-download capacity.
 
-```sh
-cd inference-api
-uv run uvicorn main:embeddings_app --host 127.0.0.1 --port 3001
-uv run uvicorn main:vision_app --host 127.0.0.1 --port 3002
-```
+For frontend development, use [packages/webapp/README.md](packages/webapp/README.md).
+For inference development and model setup, use [inference-api/README.md](inference-api/README.md).
 
-The gallery extractor defaults to `http://127.0.0.1:3001`. The gallery server
-proxies text-embedding requests through its own route, so an inference service
-does not need a public port.
+## Constraints and tradeoffs
 
-Each service retains the extractor-facing routes it has models for:
+Flat files avoid a separate database service. Both servers and the browser load catalogue data into memory.
+Embedding vectors increase catalogue transfer and memory use. Search scans compatible entries without a separate vector-index service.
+There is no supported library-size or search-quality guarantee in this documentation.
 
-- `GET /health`
-- `GET /ready`
-- `POST /embeddings`
-- `POST /text-embed`
-- `POST /objects`
-- `POST /faces`
+Inference uses local model files, but the whole application is not automatically offline.
+The map fetches OpenStreetMap tiles. Extraction can call a configured reverse-geocoding service.
+Review [network and trust boundaries](ARCHITECTURE.md#network-and-trust) before choosing a deployment.
 
-## Plugins are services
+Extraction can log failures and still exit zero. Existing artifacts can mask incomplete inference.
+The Node image uses `npm install` despite the pnpm lockfile, so image dependencies are not fully locked.
+The Go cutover and real-model quality checks remain incomplete. See [verification gates](ARCHITECTURE.md#verification-gates).
 
-A plugin is an HTTP service in whatever language its author likes. The gallery
-is configured with a base URL and nothing else — name, version, wire version
-and every hook detail come from the service's own `GET /plugin.json`:
-
-```yaml
-pluginManager:
-  plugins:
-    - url: http://127.0.0.1:3101
-```
-
-The contract is five routes: `GET /plugin.json`, `GET /health`, `GET /ready`,
-`GET /extract.schema.json` and `POST /extract`. Four of them return a constant.
-`examples/plugins/dominant-colour.pl` is a whole plugin in core Perl — it
-declares one capability, names the entry field it writes, and answers with the
-average colour of the preview JPEG:
-
-```perl
-my $PLUGIN = '{"name":"dominantColour","version":"1.0.0","apiVersion":"1.0",'
-  . '"capabilities":[{"name":"dominantColour","hooks":["extractor","database"],'
-  . '"entrySuffix":"dominant-colour.json","mediaTypes":["image","rawImage"],'
-  . '"fields":[{"from":"rgb","to":"plugin.dominantColour.rgb"}]}]}';
-
-sub dominant {
-  my $pid = open2(my $out, my $in, qw(ffmpeg -v quiet -i pipe:0 -vf scale=1:1
-    -f rawvideo -pix_fmt rgb24 pipe:1));
-  print {$in} $_[0];
-  close $in;
-  read $out, my $rgb, 3;
-  waitpid $pid, 0;
-  return sprintf '{"rgb":[%d,%d,%d]}', unpack 'C3', $rgb;
-}
-```
-
-The rest of the file is an accept loop over `IO::Socket::INET` that maps those
-five paths onto four constants and `dominant`. The gallery validates every
-`POST /extract` answer against the plugin's own `GET /extract.schema.json`
-before it reaches storage, and folds the declared `fields` onto the database
-entry — a plugin declares paths, it never ships a mapper module.
-
-Registered plugins, their live readiness and what each one writes are served
-read-only at `GET /api/plugins.json`, alongside `gallery plugin list`.
-
-The full contract, and why it is plain REST rather than GraphQL or gRPC, is in
-[the plugin service contract](specs/3/2-plugins-as-microservices.md).
-
-## Running it
-
-Two images. The gallery is a Go binary that serves the React build and the
-HTTP API; the inference services are Python processes that own the models. The
-gallery runs without them — semantic search, object detection and faces are
-simply absent.
-
-```sh
-make image                        # builds both images
-```
-
-An instance is a directory holding its own configuration and data:
-
-```sh
-DIR=/srv/data/reveries_dev
-mkdir -p $DIR/photos $DIR/config
-```
-
-Write `$DIR/config/gallery.config.yml` with container paths, because the
-directory is mounted at `/srv/data/reveries` inside the container. Relative
-paths in a configuration resolve against the configuration file's own
-directory, not the working directory:
-
-```yaml
-sources:
-  - dir: /srv/data/reveries/photos
-    index: /srv/data/reveries/photos.idx
-storage:
-  dir: /srv/data/reveries/storage
-database:
-  file: /srv/data/reveries/database.db
-events:
-  file: /srv/data/reveries/events.db
-server:
-  host: 0.0.0.0
-  port: 3000
-```
-
-Put photos in `$DIR/photos` and build the gallery. Indexing, extraction and
-database building are still the TypeScript CLI — the Go binary serves, it does
-not yet build:
-
-```sh
-RUN="docker run --rm -u $(id -u):$(id -g) -v $DIR:/srv/data/reveries \
-  -e GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml"
-
-$RUN reveries-gallery:local index -d /srv/data/reveries/photos \
-  -i /srv/data/reveries/photos.idx
-$RUN reveries-gallery:local extract
-$RUN reveries-gallery:local database
-```
-
-Check the result rather than the exit status. Extraction reports success even
-when every inference call fails, so a gallery can look complete and carry no AI
-data at all:
-
-```sh
-find $DIR/storage -name '*-image-preview-*.jpg' | wc -l
-```
-
-Then serve it:
-
-```sh
-docker run -d --name reveries -p 49179:3000 \
-  -u $(id -u):$(id -g) -v $DIR:/srv/data/reveries \
-  reveries-go:local
-```
-
-The gallery is on http://localhost:49179.
-
-### With the inference services
-
-Semantic search needs `inference-embeddings` reachable while extraction runs.
-`docker-compose.yml` in the instance directory runs both services; point
-extraction at the embeddings one with
-`GALLERY_API_SERVER=http://inference-embeddings:3001` and re-run `extract`.
-Extraction skips an entry whose embedding file already exists, so entries
-extracted without inference do not gain embeddings until those artifacts are
-removed.
-
-Together the two services load SigLIP, a detector and a face recogniser, and
-want roughly 4GB. Without that much memory they are OOM-killed and the gallery
-serves without AI features.
-
-### Checking a running gallery
-
-```sh
-cd tests/e2e && npm install
-GALLERY_URL=http://localhost:49179 npx playwright test
-```
-
-The suite runs against whatever is already serving, so it holds for the Go
-server, the TypeScript server, or a deployed instance. Give it `PARITY_URL` to
-compare two servers byte for byte.
-
-## Where things are written down
-
-- [specs/index.md](specs/index.md) — every design document with its status:
-  the prior-art sweep as 0/1, the Python ML boundary as 1/1, the Go port as
-  2/1, and the product direction as 3/1 through 3/4.
-- [USELESS.md](USELESS.md) — the dated, cited case against the project.
-- [BUGS.md](BUGS.md) — the open defect queue, RV1 onward.
-- [INSTALL.md](INSTALL.md) — deploying an instance under systemd.
-- [docs/MIGRATION.md](docs/MIGRATION.md) — moving an existing library from
-  MobileNet similarity to SigLIP embeddings.
+Collections, an MCP gallery server, caption generation, and a plugin dashboard are **proposed or deferred**, not current React features.
+[Specifications](specs/index.md) describe intent. Some problem statements describe a different source snapshot.
+Check implementation links before treating any spec claim as current behavior.
 
 ## License and attribution
 
-MIT. Reveries retains attribution to HomeGallery and its author Sebastian
-Felis; see [LICENSE](LICENSE).
+Reveries is a fork of [HomeGallery](https://github.com/xemle/home-gallery).
+The project retains the MIT license and attribution to Sebastian Felis. See [LICENSE](LICENSE).
+Diagram sources and screenshot media credits appear in [NOTICE](NOTICE).
+The `@home-gallery/*` package names, file-format identities, and browser branding remain part of this checkout.
 
-The fork point is upstream commit `bb6c774` (2026-01-26): HomeGallery 1.20.0
-plus its then-unreleased Vite webapp work. This is a shallow clone, so
-upstream's history and changelog are not carried here — they are at
-[xemle/home-gallery](https://github.com/xemle/home-gallery).
+## How to read this
+
+- [INSTALL.md](INSTALL.md) explains how to configure, populate, serve, and check an instance.
+- [ARCHITECTURE.md](ARCHITECTURE.md) explains runtime boundaries, formats, query execution, plugins, and verification gates.
+- [Architecture diagram](docs/architecture.html) shows the current processes and data paths in a standalone HTML file.
+- [Screens](SCREENS.md) documents every React route, overlay, control, and important state.
+- [Flows](FLOWS.md) follows visitor and operator tasks through persistence and failure outcomes.
+- [Queries](QUERIES.md) defines executable search fields, operators, functions, ordering, plugins, and errors.
+- [Inference API](inference-api/README.md) defines model services, requests, responses, and local development.
+- [Embedding migration](docs/MIGRATION.md) explains how to add SigLIP data without deleting legacy similarity data.
+- [Webapp development](packages/webapp/README.md) covers Vite, proxy configuration, and browser state.
+- [Specs](specs/index.md), [BUGS.md](BUGS.md), and [USELESS.md](USELESS.md) contain design proposals, recorded defects, and the case against further investment.
