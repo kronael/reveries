@@ -31,6 +31,8 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
     return (<></>)
   }
 
+  const duration = humanizeDuration(entry.duration)
+
   const dispatchSearch = (query: string) => {
     dispatch({type: 'search', query})
   }
@@ -162,8 +164,8 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
             <div>
               <p>{mainFilename}</p>
               <p>{simpleSearchLink(entry.type, 'type', entry.type)} {entry.id.substring(0, 7)}</p>
-              <p>{entry.duration > 0 && (
-                <>{humanizeDuration(entry.duration)}, </>
+              <p>{duration !== '00:00' && (
+                <>{duration}, </>
               )}{entry.width}x{entry.height}</p>
             </div>
           </div>

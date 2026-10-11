@@ -12,7 +12,7 @@ export type Entry = TDatabaseEntry & {
   latitude: number
   longitude: number
   tags: string[]
-  duration: number
+  duration: number | string
   previews: string[]
   files: NonNullable<TDatabaseEntry['files']>
   appliedEventIds?: string[],

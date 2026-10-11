@@ -4,7 +4,7 @@ export type TDatabaseEntry = {
   type: string
   updated: string
   date?: string
-  duration?: number
+  duration?: number | string
   width?: number
   height?: number
   latitude?: number
