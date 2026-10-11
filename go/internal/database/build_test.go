@@ -1,6 +1,7 @@
 package database
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -417,6 +418,22 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 		wantTags      []any
 	}{
 		{
+			name: "remove duplicate file",
+			before: map[string]string{
+				"photo.jpg": "main-primary", "other/photo.jpg": "main-primary",
+			},
+			after:         map[string]string{"other/photo.jpg": "main-primary"},
+			wantID:        "593774a74235b661fff40693ca7bda160aadfb74",
+			wantFilenames: []string{"other/photo.jpg"}, wantTags: []any{"main"},
+		},
+		{
+			name:          "rename file",
+			before:        map[string]string{"photo.jpg": "main-primary"},
+			after:         map[string]string{"renamed.jpg": "main-primary"},
+			wantID:        "593774a74235b661fff40693ca7bda160aadfb74",
+			wantFilenames: []string{"renamed.jpg"}, wantTags: []any{"main"},
+		},
+		{
 			name:   "add sidecar",
 			before: map[string]string{"photo.jpg": "main-primary"},
 			after: map[string]string{
@@ -488,6 +505,10 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
+			originalIndex, err := os.ReadFile(indexFile)
+			if err != nil {
+				t.Fatal(err)
+			}
 			sourceDir := filepath.Join(root, "photos")
 			for filename := range test.before {
 				if _, exists := test.after[filename]; !exists {
@@ -497,6 +518,9 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 				}
 			}
 			for filename, contents := range test.after {
+				if err := os.MkdirAll(filepath.Dir(filepath.Join(sourceDir, filename)), 0o755); err != nil {
+					t.Fatal(err)
+				}
 				if err := os.WriteFile(
 					filepath.Join(sourceDir, filename), []byte(contents), 0o644,
 				); err != nil {
@@ -546,6 +570,13 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 			if !reflect.DeepEqual(filenames, test.wantFilenames) {
 				t.Errorf("filenames=%v, want %v", filenames, test.wantFilenames)
 			}
+			currentIndex, err := os.ReadFile(indexFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(currentIndex, originalIndex) {
+				t.Fatal("database journal build changed the source index")
+			}
 		})
 	}
 }
@@ -559,6 +590,9 @@ func createIndexedFiles(
 		t.Fatal(err)
 	}
 	for filename, contents := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(sourceDir, filename)), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(filepath.Join(sourceDir, filename), []byte(contents), 0o644); err != nil {
 			t.Fatal(err)
 		}

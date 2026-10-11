@@ -347,9 +347,14 @@ func TestHTTPEventStreamKeepsDefaultMessagesUncompressed(t *testing.T) {
 func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "server: {prefix: /gallery}\n")
 	server := startHTTPTestGallery(t, gallery)
+	client := *server.Client()
+	client.Timeout = 2 * time.Second
+	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
 	for _, prefix := range []string{"", "/gallery"} {
 		status, _, body := httpCall(
-			t, server.Client(), http.MethodGet,
+			t, &client, http.MethodGet,
 			server.URL+prefix+"/api/sources", "", nil,
 		)
 		if status != http.StatusOK ||
@@ -357,7 +362,7 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 			t.Errorf("source listing at %q = %d %s", prefix, status, body)
 		}
 		status, header, body := httpCall(
-			t, server.Client(), http.MethodGet,
+			t, &client, http.MethodGet,
 			server.URL+prefix+"/api/sources/photos/photo.jpg", "", nil,
 		)
 		if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
@@ -365,20 +370,21 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 			t.Errorf("source at %q = %d %q %v", prefix, status, body, header)
 		}
 		status, _, body = httpCall(
-			t, server.Client(), http.MethodGet,
+			t, &client, http.MethodGet,
 			server.URL+prefix+"/api/database.json", "", nil,
 		)
 		if status != http.StatusOK || !json.Valid(body) {
 			t.Errorf("database at %q = %d %s", prefix, status, body)
 		}
-		status, _, body = httpCall(
-			t, server.Client(), http.MethodGet, server.URL+prefix+"/", "", nil,
+		status, header, body = httpCall(
+			t, &client, http.MethodGet, server.URL+prefix+"/", "", nil,
 		)
-		if status != http.StatusOK || !strings.Contains(string(body), `<base href="/gallery/">`) {
+		if status != http.StatusOK || header.Get("Location") != "" ||
+			!strings.Contains(string(body), `<base href="/gallery/">`) {
 			t.Errorf("page at %q = %d %s", prefix, status, body)
 		}
 		status, _, body = httpCall(
-			t, server.Client(), http.MethodGet,
+			t, &client, http.MethodGet,
 			server.URL+prefix+"/assets/app.js", "", nil,
 		)
 		if status != http.StatusOK || !strings.Contains(string(body), "reveries") {
