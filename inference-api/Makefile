@@ -11,10 +11,10 @@ build:
 	uv run python -m compileall -q .
 
 test:
-	uv run python -m pytest tests/ --ignore=tests/integration
+	uv run python -X dev -W error -m pytest tests/ --ignore=tests/integration
 
 test-all:
-	uv run python -m pytest tests/
+	uv run python -X dev -W error -m pytest tests/
 
 check:
 	uv run ruff check .
