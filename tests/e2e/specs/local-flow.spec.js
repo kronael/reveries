@@ -178,6 +178,39 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await mobile.close()
 })
 
+/** Source add, change, and removal update the mounted browser through the real server watcher. */
+test('server source watching imports every change and reloads the open browser', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: env('LOCAL_WATCH_URL') })
+  const page = await context.newPage()
+  const watch = watchPage(page)
+  const source = env('LOCAL_WATCH_SOURCE_DIR')
+  const stream = page.waitForResponse(response => response.url().endsWith('/api/events/stream'))
+  await page.goto('./')
+  expect((await stream).status()).toBe(200)
+  await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+
+  copyFileSync(env('LOCAL_CITY_FIXTURE'), path.join(source, 'city-night.jpg'))
+  const city = page.getByRole('img', { name: 'city-night.jpg' })
+  await expect(city).toHaveAttribute(
+    'src', new RegExp(initial.get('city-night.jpg').id.slice(4)),
+    { timeout: 25_000 },
+  )
+  await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(2)
+
+  copyFileSync(env('LOCAL_MOUNTAIN_FIXTURE'), path.join(source, 'city-night.jpg'))
+  await expect(city).toHaveAttribute(
+    'src', new RegExp(expected.changed.id.slice(4)), { timeout: 25_000 },
+  )
+
+  unlinkSync(path.join(source, 'golden-retriever.jpg'))
+  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' }))
+    .toHaveCount(0, { timeout: 25_000 })
+  expect((await entries(context.request)).map(entry => entry.id)).toEqual([expected.changed.id])
+  assertClean(watch)
+  await context.close()
+})
+
 test('fresh import survives writes and restart, then reloads every incremental source change', async ({ browser, request, baseURL }) => {
   const imported = await entries(request)
   expect(imported.map(entry => ({

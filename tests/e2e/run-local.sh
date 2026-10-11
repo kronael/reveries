@@ -218,6 +218,7 @@ check_children() {
 
 gallery_port=$(free_port)
 auth_port=$(free_port)
+watch_port=$(free_port)
 control_port=$(free_port)
 inference_port=$(free_port)
 prefix_port=$(free_port)
@@ -225,13 +226,18 @@ static_root_port=$(free_port)
 static_nested_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
+bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
 bounded "$short_timeout" cp "$fixture/gallery.config.yml" "$work/gallery.config.yml"
+bounded "$short_timeout" cp "$fixture/gallery.config.yml" "$work/watch/gallery.config.yml"
 bounded "$short_timeout" cp "$fixture/gallery.auth.config.yml" "$work/auth/gallery.config.yml"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/events.db"
+bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/watch/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/auth/events.db"
 bounded "$short_timeout" cp \
   tests/fixtures/gallery/storage/4f/e2/4e1a255936f2c307194bd57e5f6a38cacda3-image-preview-800.jpg \
   "$work/source/golden-retriever.jpg"
+bounded "$short_timeout" cp "$work/source/golden-retriever.jpg" \
+  "$work/watch/source/golden-retriever.jpg"
 bounded "$short_timeout" cp \
   tests/fixtures/gallery/storage/1e/ff/d5b35d539e47090dfe3a81dd17e70556a00d-image-preview-800.jpg \
   "$work/source/city-night.jpg"
@@ -242,6 +248,11 @@ bounded "$short_timeout" sed -i \
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$auth_port/" \
   -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/auth/gallery.config.yml"
+bounded "$short_timeout" sed -i \
+  -e "s/__GALLERY_PORT__/$watch_port/" \
+  -e "s/__INFERENCE_PORT__/$inference_port/g" \
+  -e 's/importSources: false/importSources: true/' \
+  -e 's/watchSources: false/watchSources: true/' "$work/watch/gallery.config.yml"
 
 start inference node tests/e2e/local-inference.mjs "$inference_port"
 wait_for inference "http://127.0.0.1:$inference_port/ready"
@@ -296,6 +307,12 @@ start static-nested node tests/e2e/static-server.mjs "$static_nested_port" "$wor
 wait_for static-root "http://127.0.0.1:$static_root_port/"
 wait_for static-nested "http://127.0.0.1:$static_nested_port/gallery/"
 
+start watch "$GALLERY_BIN" serve --config "$work/watch/gallery.config.yml"
+wait_for watch "http://127.0.0.1:$watch_port/ready"
+
+export LOCAL_WATCH_URL="http://127.0.0.1:$watch_port/"
+export LOCAL_WATCH_SOURCE_DIR="$work/watch/source"
+export LOCAL_CITY_FIXTURE="$work/source/city-night.jpg"
 export AUTH_GALLERY_URL="http://127.0.0.1:$auth_port/"
 export AUTH_GALLERY_USER=owner
 export AUTH_GALLERY_PASSWORD=owner-e2e
