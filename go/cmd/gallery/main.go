@@ -438,6 +438,7 @@ func (gallery *Gallery) routes() http.Handler {
 		apiServerURL, apiServerTimeout, gallery.logf,
 	))
 	protected.HandleFunc("/api/database.json", gallery.handleDatabase)
+	protected.HandleFunc("GET /api/database/tree/{hash}", gallery.handleTree)
 	protected.HandleFunc("GET /api/events.json", gallery.handleEvents)
 	protected.HandleFunc("POST /api/events", gallery.handlePushEvent)
 	protected.HandleFunc("GET /api/events/stream", gallery.handleEventStream)
