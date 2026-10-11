@@ -8,9 +8,6 @@ import { findAllEntriesByIdPrefix } from '../utils/findAllEntriesByIdPrefix'
 import { type Entry } from '../store/entry'
 import {getActionableErrorMessage} from './errorMessage'
 
-/**
- * Bind entry store and search store with plugin manager and its executeQuery()
- */
 export const useSearchFilter = () => {
   const allEntries = useEntryStore(state => state.allEntries)
   const setEntries = useEntryStore(state => state.setEntries)
@@ -26,7 +23,7 @@ export const useSearchFilter = () => {
     run(databaseApi, query, manager, log)
       .then(entries => {
         if (active) {
-          setError(undefined)
+          setError(undefined, 'search')
           setEntries(entries)
         }
       })
@@ -34,7 +31,7 @@ export const useSearchFilter = () => {
         if (active) {
           const message = getActionableErrorMessage(error)
           log.error(error, message)
-          setError(message)
+          setError(message, 'search')
           setEntries([])
         }
       })
