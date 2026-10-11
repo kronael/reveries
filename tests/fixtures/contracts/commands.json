@@ -1,0 +1,310 @@
+{
+  "schema": 1,
+  "commands": [
+    {
+      "id": "global-help",
+      "argv": ["--help"],
+      "state": "active",
+      "owner": "S1",
+      "source": "packages/cli/src/index.js",
+      "contract": "product",
+      "expected": {
+        "exit": 0,
+        "stdout": "Usage: gallery serve -c <config>\n",
+        "stderr": ""
+      }
+    },
+    {
+      "id": "global-version",
+      "argv": ["--version"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/index.js",
+      "contract": "product"
+    },
+    {
+      "id": "global-full-version",
+      "argv": ["--full-version"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/build.js",
+      "contract": "product"
+    },
+    {
+      "id": "global-config-env",
+      "argv": ["serve"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/config/env.js",
+      "contract": "product"
+    },
+    {
+      "id": "global-config-discovery",
+      "argv": ["serve"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/config/find-config.js",
+      "contract": "product"
+    },
+    {
+      "id": "global-logging",
+      "argv": ["--log-level", "debug", "serve"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/logger.js",
+      "contract": "product"
+    },
+    {
+      "id": "serve",
+      "argv": ["serve", "-c", "{{FIXTURES}}/gallery/gallery.config.yml"],
+      "env": {"GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
+      "state": "active",
+      "owner": "S1",
+      "source": "go/cmd/gallery/main.go",
+      "contract": "product",
+      "expected": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "Failed: webapp index not found in {{EMPTY_WEBAPP}}: stat {{EMPTY_WEBAPP}}/index.html: no such file or directory\n"
+      }
+    },
+    {
+      "id": "server-alias",
+      "argv": ["server"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/server.js",
+      "contract": "product"
+    },
+    {
+      "id": "run-server",
+      "argv": ["run", "server"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/run.js",
+      "contract": "product"
+    },
+    {
+      "id": "run-init",
+      "argv": ["run", "init"],
+      "state": "pending",
+      "owner": "S6",
+      "source": "packages/cli/src/run.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-default",
+      "argv": ["index"],
+      "state": "pending",
+      "owner": "S7a",
+      "source": "packages/cli/src/file-index/create-update.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-create",
+      "argv": ["index", "create"],
+      "state": "pending",
+      "owner": "S7a",
+      "source": "packages/cli/src/file-index/create-update.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-update",
+      "argv": ["index", "update"],
+      "state": "pending",
+      "owner": "S7a",
+      "source": "packages/cli/src/file-index/create-update.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-stats",
+      "argv": ["index", "stats"],
+      "state": "pending",
+      "owner": "S7b",
+      "source": "packages/cli/src/file-index/stats.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-journal-apply",
+      "argv": ["index", "journal", "apply"],
+      "state": "pending",
+      "owner": "S7b",
+      "source": "packages/cli/src/file-index/journal-apply.js",
+      "contract": "product"
+    },
+    {
+      "id": "index-journal-remove",
+      "argv": ["index", "journal", "remove"],
+      "state": "pending",
+      "owner": "S7b",
+      "source": "packages/cli/src/file-index/journal-remove.js",
+      "contract": "product"
+    },
+    {
+      "id": "extract",
+      "argv": ["extract"],
+      "state": "pending",
+      "owner": "S9-S10",
+      "source": "packages/cli/src/extractor.js",
+      "contract": "product"
+    },
+    {
+      "id": "database-default",
+      "argv": ["database"],
+      "state": "pending",
+      "owner": "S11b",
+      "source": "packages/cli/src/database.js",
+      "contract": "product"
+    },
+    {
+      "id": "database-create",
+      "argv": ["database", "create"],
+      "state": "pending",
+      "owner": "S11b",
+      "source": "packages/cli/src/database.js",
+      "contract": "product"
+    },
+    {
+      "id": "database-remove",
+      "argv": ["database", "remove"],
+      "state": "pending",
+      "owner": "S13",
+      "source": "packages/cli/src/database.js",
+      "contract": "product"
+    },
+    {
+      "id": "storage-purge",
+      "argv": ["storage", "purge"],
+      "state": "pending",
+      "owner": "S13",
+      "source": "packages/cli/src/storage.js",
+      "contract": "product"
+    },
+    {
+      "id": "run-import",
+      "argv": ["run", "import"],
+      "state": "pending",
+      "owner": "S12",
+      "source": "packages/cli/src/run.js",
+      "contract": "product"
+    },
+    {
+      "id": "export-meta",
+      "argv": ["export", "meta"],
+      "state": "pending",
+      "owner": "S13",
+      "source": "packages/cli/src/export.js",
+      "contract": "product"
+    },
+    {
+      "id": "export-default",
+      "argv": ["export"],
+      "state": "pending",
+      "owner": "S14",
+      "source": "packages/cli/src/export.js",
+      "contract": "product"
+    },
+    {
+      "id": "export-static",
+      "argv": ["export", "static"],
+      "state": "pending",
+      "owner": "S14",
+      "source": "packages/cli/src/export.js",
+      "contract": "product"
+    },
+    {
+      "id": "fetch",
+      "argv": ["fetch"],
+      "state": "pending",
+      "owner": "S15",
+      "source": "packages/cli/src/fetch.js",
+      "contract": "product"
+    },
+    {
+      "id": "cast",
+      "argv": ["cast"],
+      "state": "pending",
+      "owner": "S16",
+      "source": "packages/cli/src/cast.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-default",
+      "argv": ["plugin"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-list",
+      "argv": ["plugin", "list"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-ls",
+      "argv": ["plugin", "ls"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-plugins",
+      "argv": ["plugin", "plugins"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-list-plugins",
+      "argv": ["plugin", "list", "plugins"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-ls-plugins",
+      "argv": ["plugin", "ls", "plugins"],
+      "state": "pending",
+      "owner": "S8",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "plugin-create",
+      "argv": ["plugin", "create"],
+      "state": "pending",
+      "owner": "S17",
+      "source": "packages/cli/src/plugin.js",
+      "contract": "product"
+    },
+    {
+      "id": "interactive",
+      "argv": ["interactive"],
+      "state": "pending",
+      "owner": "S17",
+      "source": "packages/cli/src/interactive/index.js",
+      "contract": "product"
+    },
+    {
+      "id": "default-interactive",
+      "argv": [],
+      "state": "pending",
+      "owner": "S17",
+      "source": "packages/cli/src/interactive/index.js",
+      "contract": "product"
+    }
+  ],
+  "disposableOracleQuirks": [
+    "yargs help wrapping, colours, and epilog layout",
+    "JavaScript exception text and malformed-input coercion",
+    "V8 sort internals outside persisted ordering",
+    "handlers that log a failure and return exit status zero"
+  ]
+}

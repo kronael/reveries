@@ -1,26 +1,34 @@
-.PHONY: prepare build test test-all right image clean e2e e2e-local smoke
+.PHONY: prepare build test test-contract test-all right image clean e2e e2e-local smoke
 
 GALLERY_URL ?= http://127.0.0.1:49179
 
 prepare:
+	$(MAKE) -C go prepare
 	pnpm install
 	$(MAKE) -C inference-api prepare
 
 build:
+	$(MAKE) -C go build
 	pnpm build
 	$(MAKE) -C inference-api build
 
 test:
+	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
 	./scripts/migrate-to-siglip.test.sh
 
+test-contract:
+	$(MAKE) -C go test-contract
+
 test-all:
+	$(MAKE) -C go test-all
 	pnpm test
 	$(MAKE) -C inference-api test-all
 	./scripts/migrate-to-siglip.test.sh
 
 right:
+	$(MAKE) -C go right
 	pnpm --filter @home-gallery/plugin build:types
 	$(MAKE) -C inference-api right
 

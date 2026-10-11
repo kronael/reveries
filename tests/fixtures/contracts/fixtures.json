@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "provenance": {
+    "commit": "e9ddc21",
+    "description": "Sixteen-photo gallery added for the local end-to-end suite",
+    "sources": "Eight Wikimedia Commons works recorded in gallery/CREDITS.json and eight generated scenes",
+    "license": "Each Commons preview keeps the source license in gallery/CREDITS.json"
+  },
+  "files": [
+    {
+      "path": "gallery/CREDITS.json",
+      "bytes": 2305,
+      "sha256": "cfa65dda06e81308af8f13d94eb6e5636ca8ab3206be40c96a59fe0d65ec72ee",
+      "contract": "provenance"
+    },
+    {
+      "path": "gallery/database.db",
+      "bytes": 118873,
+      "sha256": "a0fdc29d750a79656c2ad480b85feed3b332fd4239dcbee1d3dc94e40c50b1db",
+      "contract": "persisted-format"
+    },
+    {
+      "path": "gallery/gallery.auth.config.yml",
+      "bytes": 418,
+      "sha256": "346febbb7a313b1858b5aafb4e5856f0a95cdbdde031afe18e5827cc7fe86fc2",
+      "contract": "configuration-input"
+    },
+    {
+      "path": "gallery/gallery.config.yml",
+      "bytes": 119,
+      "sha256": "b89da9f25f935c349ee88d6328a47d7c311e480fd18142cd633a93197390267c",
+      "contract": "configuration-input"
+    }
+  ],
+  "tree": {
+    "path": "gallery/storage",
+    "files": 69,
+    "bytes": 5107719,
+    "sha256": "a64475d9dac034237279ac8cb84d3b10b1381aab40455059f0d2460e9917f2b6",
+    "contract": "derived-media-bytes"
+  },
+  "database": {
+    "entries": [
+      ["e268dbb03b404267f39cec9de368d0d5700e8075", "sunflower-field.jpg"],
+      ["403eb372e8727ba9a6b3509f54721a20a900dea6", "mountain-lake.jpg"],
+      ["4fe24e1a255936f2c307194bd57e5f6a38cacda3", "golden-retriever.jpg"],
+      ["ccc9180113ee2806b402f174ed7bdd43ab6c9f54", "desert-dunes.jpg"],
+      ["1effd5b35d539e47090dfe3a81dd17e70556a00d", "city-night.jpg"],
+      ["a9b866ad8d32b8b70e7eeb9786f9e3d3664505b6", "cat-window.jpg"],
+      ["3520be683f79f729faa1d19877d064b35d2bbce7", "butterfly-flower.jpg"],
+      ["6784274f53a6c8e20461ea2077cddda4dae3e916", "beach-sunset.jpg"],
+      ["3964ab8c263d588aa4860517443900eb21908686", "starry-sky.jpg"],
+      ["e55e5daf1533c6fd4665b00d3a440ae1753d9e92", "rainy-street.jpg"],
+      ["a10ca430972669924a8b49ae320ade6f69b2ac62", "harbour-boats.jpg"],
+      ["df73799ef9ceed8d439c63ab3c21e68c6a6c77ef", "flower-meadow.jpg"],
+      ["c02a0f664edc54a795e0a077525c5b978d703e5e", "canyon-river.jpg"],
+      ["e0d3f29e3a46b99eb0bf9370fb23137067470512", "snow-field.jpg"],
+      ["ed97908852c9ee7a49f7ead37c328e2279d55a6a", "forest-path.jpg"],
+      ["802078a8f2b262f73493a4be0336583b0e18c9ee", "autumn-park.jpg"]
+    ]
+  }
+}
