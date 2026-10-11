@@ -1,0 +1,19 @@
+[Unit]
+Description=Reveries development instance
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory={{ reveries_data_dir }}
+ExecStartPre=-/usr/bin/docker compose -f {{ reveries_data_dir }}/docker-compose.yml down --remove-orphans
+ExecStart=/usr/bin/docker compose -f {{ reveries_data_dir }}/docker-compose.yml up --remove-orphans
+ExecStop=/usr/bin/docker compose -f {{ reveries_data_dir }}/docker-compose.yml down
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=infinity
+SyslogIdentifier={{ reveries_service_name }}
+SyslogFacility=local3
+
+[Install]
+WantedBy=default.target

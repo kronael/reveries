@@ -1,0 +1,103 @@
+---
+services:
+  inference-embeddings:
+    image: "{{ reveries_inference_image_id }}"
+    pull_policy: never
+    labels:
+      cx.krons.reveries.expected-image-id: "{{ reveries_inference_image_id }}"
+      cx.krons.reveries.expected-source: >-
+        {{ reveries_inference_source_commit }}
+    init: true
+    network_mode: host
+    command:
+      - main:embeddings_app
+      - --host
+      - 127.0.0.1
+      - --port
+      - "{{ reveries_embeddings_port }}"
+    environment:
+      PORT: "{{ reveries_embeddings_port }}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen(
+          'http://127.0.0.1:{{ reveries_embeddings_port }}/ready', timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 180s
+      retries: 3
+    mem_limit: "{{ reveries_inference_memory }}"
+    restart: unless-stopped
+
+  inference-vision:
+    image: "{{ reveries_inference_image_id }}"
+    pull_policy: never
+    labels:
+      cx.krons.reveries.expected-image-id: "{{ reveries_inference_image_id }}"
+      cx.krons.reveries.expected-source: >-
+        {{ reveries_inference_source_commit }}
+    init: true
+    network_mode: host
+    command:
+      - main:vision_app
+      - --host
+      - 127.0.0.1
+      - --port
+      - "{{ reveries_vision_port }}"
+    environment:
+      PORT: "{{ reveries_vision_port }}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen(
+          'http://127.0.0.1:{{ reveries_vision_port }}/ready', timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 180s
+      retries: 3
+    mem_limit: "{{ reveries_inference_memory }}"
+    restart: unless-stopped
+
+  reveries:
+    image: "{{ reveries_image_id }}"
+    pull_policy: never
+    labels:
+      cx.krons.reveries.expected-image-id: "{{ reveries_image_id }}"
+      cx.krons.reveries.expected-source: "{{ reveries_source_commit }}"
+    init: true
+    depends_on:
+      inference-embeddings:
+        condition: service_healthy
+      inference-vision:
+        condition: service_healthy
+    network_mode: host
+    command:
+      - serve
+    environment:
+      REVERIES_CONFIG: >-
+        {{ reveries_data_dir }}/config/reveries.config.yml
+    volumes:
+      - "{{ reveries_data_dir }}:{{ reveries_data_dir }}"
+    user: "{{ reveries_uid }}:{{ reveries_gid }}"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - --show-error
+        - "http://127.0.0.1:{{ reveries_port }}/ready"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    mem_limit: "{{ reveries_memory }}"
+    restart: unless-stopped
