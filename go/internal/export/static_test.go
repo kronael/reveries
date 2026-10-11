@@ -14,6 +14,12 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
+const (
+	staticFirstID   = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	staticSecondID  = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	staticMissingID = "cccccccccccccccccccccccccccccccccccccccc"
+)
+
 func TestExportStaticCopiesDatabaseAssetsAndBuildsArchive(t *testing.T) {
 	root := t.TempDir()
 	webapp := filepath.Join(root, "webapp")
@@ -33,17 +39,35 @@ func TestExportStaticCopiesDatabaseAssetsAndBuildsArchive(t *testing.T) {
 	}
 	databaseFile := filepath.Join(root, "database.db")
 	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"one","hash":"h","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"one.jpg"}],"previews":["`+preview+`"],"plugin":{}}]}`)
+	eventsFile := filepath.Join(root, "events.db")
+	date := "2026-02-01T00:00:00.000Z"
+	collection := events.Collection{
+		ID: "trip", Name: "Trip", Kind: "slideshow",
+		EntryIDs: []string{staticFirstID, staticMissingID},
+	}
+	if err := events.Write(eventsFile, []events.Event{{
+		Type: "userAction", ID: "collection-event", Date: &date,
+		TargetIDs: []string{"trip"},
+		Actions: []events.Action{{
+			Action: "putCollection", Collection: &collection,
+		}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	output := filepath.Join(root, "site")
 	archive := filepath.Join(root, "site.zip")
 	result, err := ExportStatic(context.Background(), StaticOptions{
-		DatabaseFile: databaseFile, StorageDir: storageDir, WebappDir: webapp,
-		OutputDir: output, ArchiveFile: archive, BasePath: "/gallery/", KeepDir: true,
+		DatabaseFile: databaseFile, EventsFile: eventsFile,
+		StorageDir: storageDir, WebappDir: webapp,
+		OutputDir: output, ArchiveFile: archive,
+		BasePath: "/gallery/", KeepDir: true,
 	})
 	if err != nil || result.Entries != 1 || result.Archive != archive {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	for _, filename := range []string{
 		filepath.Join(output, "gallery", "api", "database.json"),
+		filepath.Join(output, "gallery", "api", "collections.json"),
 		filepath.Join(output, "gallery", "files", filepath.FromSlash(preview)),
 	} {
 		if _, err := os.Stat(filename); err != nil {
@@ -59,8 +83,15 @@ func TestExportStaticCopiesDatabaseAssetsAndBuildsArchive(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reader.Close()
-	if len(reader.File) < 3 {
+	if len(reader.File) < 4 {
 		t.Fatalf("archive files=%d", len(reader.File))
+	}
+	foundCollections := false
+	for _, file := range reader.File {
+		foundCollections = foundCollections || file.Name == "gallery/api/collections.json"
+	}
+	if !foundCollections {
+		t.Fatal("archive has no nested collections API")
 	}
 }
 
@@ -90,14 +121,27 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 		t.Fatal(err)
 	}
 	databaseFile := filepath.Join(root, "database.db")
-	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"one","hash":"h1","type":"image","date":"2026-01-01T00:00:00.000Z","updated":"2025-01-01T00:00:00.000Z","tags":[],"appliedEventIds":[],"textCache":"stale","files":[{"index":"photos","filename":"one.jpg"}],"previews":[],"plugin":{}},{"id":"two","hash":"h2","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"two.jpg"}],"previews":[],"plugin":{}}]}`)
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"`+staticFirstID+`","hash":"h1","type":"image","date":"2026-01-01T00:00:00.000Z","updated":"2025-01-01T00:00:00.000Z","tags":[],"appliedEventIds":[],"textCache":"stale","files":[{"index":"photos","filename":"one.jpg"}],"previews":[],"plugin":{}},{"id":"`+staticSecondID+`","hash":"h2","type":"image","date":"2026-01-01T00:00:00.000Z","files":[{"index":"photos","filename":"two.jpg"}],"previews":[],"plugin":{}}]}`)
 	eventsFile := filepath.Join(root, "events.db")
 	date := "2026-02-01T00:00:00.000Z"
-	if err := events.Write(eventsFile, []events.Event{{
-		Type: "userAction", ID: "event", Date: &date,
-		TargetIDs: []string{"one"},
-		Actions:   []events.Action{{Action: "addTag", Value: "chosen"}},
-	}}); err != nil {
+	collection := events.Collection{
+		ID: "trip", Name: "Trip", Kind: "album",
+		EntryIDs: []string{staticSecondID, staticFirstID, staticMissingID},
+	}
+	if err := events.Write(eventsFile, []events.Event{
+		{
+			Type: "userAction", ID: "tag-event", Date: &date,
+			TargetIDs: []string{staticFirstID},
+			Actions:   []events.Action{{Action: "addTag", Value: "chosen"}},
+		},
+		{
+			Type: "userAction", ID: "collection-event", Date: &date,
+			TargetIDs: []string{"trip"},
+			Actions: []events.Action{{
+				Action: "putCollection", Collection: &collection,
+			}},
+		},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	output := filepath.Join(root, "site")
@@ -137,6 +181,17 @@ func TestExportStaticAppliesEventsBeforeQueryAndCleansEventState(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(output, "api", "events.json")); err != nil {
 		t.Fatalf("events API: %v", err)
+	}
+	collectionsData, err := os.ReadFile(filepath.Join(output, "api", "collections.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var collections []events.Collection
+	if err := json.Unmarshal(collectionsData, &collections); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(collections, []events.Collection{collection}) {
+		t.Fatalf("collections=%+v", collections)
 	}
 }
 

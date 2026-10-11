@@ -84,7 +84,7 @@ func ExportStatic(ctx context.Context, options StaticOptions) (StaticResult, err
 	if err != nil {
 		return StaticResult{}, err
 	}
-	document, err := projectStaticDatabase(databaseJSON, options.EventsFile)
+	document, collections, err := projectStaticDatabase(databaseJSON, options.EventsFile)
 	if err != nil {
 		return StaticResult{}, err
 	}
@@ -120,6 +120,13 @@ func ExportStatic(ctx context.Context, options StaticOptions) (StaticResult, err
 		return StaticResult{}, err
 	}
 	if err := os.WriteFile(filepath.Join(apiDir, "database.json"), databaseJSON, 0o644); err != nil {
+		return StaticResult{}, err
+	}
+	collectionsJSON, err := json.Marshal(collections)
+	if err != nil {
+		return StaticResult{}, err
+	}
+	if err := os.WriteFile(filepath.Join(apiDir, "collections.json"), collectionsJSON, 0o644); err != nil {
 		return StaticResult{}, err
 	}
 	emptyEvents, err := json.Marshal(struct {
@@ -210,30 +217,42 @@ type staticDocument struct {
 	Data    []json.RawMessage `json:"data"`
 }
 
-func projectStaticDatabase(data []byte, eventsFile string) (staticDocument, error) {
+func projectStaticDatabase(
+	data []byte,
+	eventsFile string,
+) (staticDocument, []events.Collection, error) {
 	var document staticDocument
 	if err := json.Unmarshal(data, &document); err != nil {
-		return staticDocument{}, err
+		return staticDocument{}, nil, err
 	}
 	if !strings.HasPrefix(document.Type, "home-gallery/database@1.") {
-		return staticDocument{}, fmt.Errorf("incompatible database type %q", document.Type)
+		return staticDocument{}, nil, fmt.Errorf(
+			"incompatible database type %q", document.Type,
+		)
 	}
+	collections := []events.Collection{}
 	if eventsFile == "" {
-		return document, nil
+		return document, collections, nil
 	}
 	eventDatabase, err := events.Read(eventsFile)
 	if errors.Is(err, os.ErrNotExist) {
-		return document, nil
+		return document, collections, nil
 	}
 	if err != nil {
-		return staticDocument{}, err
+		return staticDocument{}, nil, err
+	}
+	collections, err = events.ProjectCollections(eventDatabase.Data)
+	if err != nil {
+		return staticDocument{}, nil, err
 	}
 	taggables := make([]*events.Taggable, len(document.Data))
 	positions := make(map[*events.Taggable]int, len(document.Data))
 	for index, raw := range document.Data {
 		entry := &events.Taggable{}
 		if err := json.Unmarshal(raw, entry); err != nil {
-			return staticDocument{}, fmt.Errorf("decode entry %d events: %w", index, err)
+			return staticDocument{}, nil, fmt.Errorf(
+				"decode entry %d events: %w", index, err,
+			)
 		}
 		taggables[index] = entry
 		positions[entry] = index
@@ -244,26 +263,26 @@ func projectStaticDatabase(data []byte, eventsFile string) (staticDocument, erro
 		if entry.Tags != nil {
 			value, err := json.Marshal(*entry.Tags)
 			if err != nil {
-				return staticDocument{}, err
+				return staticDocument{}, nil, err
 			}
 			raw, err = rewriteJSONProperty(raw, "tags", value)
 			if err != nil {
-				return staticDocument{}, err
+				return staticDocument{}, nil, err
 			}
 		}
 		if entry.Updated != nil {
 			value, err := json.Marshal(*entry.Updated)
 			if err != nil {
-				return staticDocument{}, err
+				return staticDocument{}, nil, err
 			}
 			raw, err = rewriteJSONProperty(raw, "updated", value)
 			if err != nil {
-				return staticDocument{}, err
+				return staticDocument{}, nil, err
 			}
 		}
 		document.Data[index] = raw
 	}
-	return document, nil
+	return document, collections, nil
 }
 
 type jsonMember struct {
