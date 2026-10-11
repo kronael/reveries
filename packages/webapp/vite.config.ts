@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pwaConditionalPlugin from './vite/pwa-conditional-plugin'
 import injectAppState from './vite/inject-app-state'
+import browserDependencyGuard from './vite/browser-dependency-guard'
 
 const proxyTarget = process.env.GALLERY_SERVER_URL || 'http://localhost:3000';
 const serverUrls = [
@@ -28,6 +29,7 @@ export default defineConfig(() => {
     plugins: [
       react(), 
       tailwindcss(),
+      browserDependencyGuard(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'logo.svg'],

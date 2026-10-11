@@ -1,4 +1,4 @@
-.PHONY: prepare build test test-contract test-all right image clean e2e e2e-local smoke
+.PHONY: prepare build test test-contract test-all test-components right right-webapp image clean e2e e2e-local smoke
 
 GALLERY_URL ?= http://127.0.0.1:49179
 
@@ -20,6 +20,13 @@ test:
 
 test-contract:
 	$(MAKE) -C go test-contract
+
+test-components:
+	pnpm --filter @home-gallery/webapp test:components
+
+right-webapp:
+	pnpm --filter @home-gallery/webapp typecheck
+	pnpm --filter @home-gallery/webapp build
 
 test-all:
 	$(MAKE) -C go test-all
