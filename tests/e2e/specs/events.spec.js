@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 for (const variant of ['root', 'prefix']) {
   test.describe(`durable tag flow at ${variant}`, () => {
     test.skip(process.env.LOCAL_MUTATIONS !== '1', 'requires a disposable local gallery')
-    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_GALLERY_URL })
+    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_REVERIES_URL })
 
     test('a saved UI edit reaches a second browser through SSE and survives reload', async ({ browser, page, request, baseURL }) => {
       const response = await request.get('api/database.json')

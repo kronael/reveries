@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 for (const variant of ['root', 'prefix']) {
   test.describe(`collection flow at ${variant}`, () => {
     test.skip(process.env.LOCAL_MUTATIONS !== '1', 'requires a disposable local gallery')
-    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_GALLERY_URL })
+    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_REVERIES_URL })
 
     /** Creating and reordering a collection persists its order and updates another browser. */
     test('edit, play, reload and delete a saved collection across two browsers', async ({ browser, page, request, baseURL }) => {

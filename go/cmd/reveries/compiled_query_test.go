@@ -31,7 +31,7 @@ func TestHTTPQueryExecutesTheSharedCompiledRegistry(t *testing.T) {
 		[]byte(indexPage), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", webapp)
+	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
 	filename := writeConfig(t,
 		"database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 			"storage: {dir: "+t.TempDir()+"}\n"+

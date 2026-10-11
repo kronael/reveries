@@ -1,0 +1,8 @@
+sources:
+
+extractor:
+  apiServer:
+    url: ''
+
+webapp:
+  title: Reveries

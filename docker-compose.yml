@@ -48,20 +48,20 @@ services:
     mem_limit: 3g
     restart: "no"
 
-  gallery:
+  reveries:
     build:
       context: .
-      dockerfile: Dockerfile.gallery
+      dockerfile: Dockerfile.reveries
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
-    image: "${GALLERY_IMAGE:-reveries-gallery:local}"
+    image: "${REVERIES_IMAGE:-reveries:local}"
     init: true
     depends_on:
       inference-embeddings:
         condition: service_healthy
     network_mode: host
     environment:
-      GALLERY_CONFIG: "${REVERIES_CONFIG:-/srv/data/reveries_dev/config/gallery.config.yml}"
+      REVERIES_CONFIG: "${REVERIES_CONFIG:-/srv/data/reveries_dev/config/reveries.config.yml}"
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries_dev}:/srv/data/reveries_dev"
     user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"
@@ -82,7 +82,7 @@ services:
 
   extract:
     profiles: ["extraction"]
-    image: "${GALLERY_IMAGE:-reveries-gallery:local}"
+    image: "${REVERIES_IMAGE:-reveries:local}"
     init: true
     depends_on:
       inference-embeddings:
@@ -92,7 +92,7 @@ services:
     network_mode: host
     command: ["run", "import"]
     environment:
-      GALLERY_CONFIG: "${REVERIES_CONFIG:-/srv/data/reveries_dev/config/gallery.config.yml}"
+      REVERIES_CONFIG: "${REVERIES_CONFIG:-/srv/data/reveries_dev/config/reveries.config.yml}"
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries_dev}:/srv/data/reveries_dev"
     user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"

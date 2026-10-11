@@ -15,7 +15,7 @@ type PreparedCommand struct {
 // NoConfigMessage is what a command that needs a configuration reports when
 // none can be found.
 const NoConfigMessage = "No configuration could be found. " +
-	"Please initialize a configuration via ./gallery.js run init"
+	"Please initialize a configuration via reveries run init"
 
 // LoadConfig finds and reads the configuration a command runs against.
 //
@@ -60,7 +60,7 @@ func LoadConfig(
 
 	configEnv := map[string]string{}
 	if !autoConfigFile {
-		configEnv["GALLERY_CONFIG"] = configFile
+		configEnv["REVERIES_CONFIG"] = configFile
 	}
 	return PreparedCommand{
 		ConfigFile:     configFile,

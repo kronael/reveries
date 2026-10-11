@@ -13,10 +13,10 @@ import (
 )
 
 func TestExportedProductionBrowserAtRootAndNestedPath(t *testing.T) {
-	webapp := os.Getenv("GALLERY_WEBAPP_DIST")
+	webapp := os.Getenv("REVERIES_WEBAPP_DIST")
 	chrome := os.Getenv("CHROME_BIN")
 	if webapp == "" || chrome == "" {
-		t.Skip("set GALLERY_WEBAPP_DIST and CHROME_BIN for the production browser gate")
+		t.Skip("set REVERIES_WEBAPP_DIST and CHROME_BIN for the production browser gate")
 	}
 	if _, err := os.Stat(filepath.Join(webapp, "index.html")); err != nil {
 		t.Fatal(err)

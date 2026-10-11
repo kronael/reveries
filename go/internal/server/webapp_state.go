@@ -6,7 +6,7 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
-const defaultWebappTitle = "Home Gallery"
+const defaultWebappTitle = "Reveries"
 
 // StaticWebappState is the state every index page shares: the configured
 // webapp section with title, disabled, pluginManager and sources set. A key

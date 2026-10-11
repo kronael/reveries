@@ -9,7 +9,7 @@ import (
 
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "gallery.config.yml")
+	file := filepath.Join(t.TempDir(), "reveries.config.yml")
 	if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestReadGalleryConfigDefaultsTheAPIServer(t *testing.T) {
 
 // A configuration file that is not a mapping names the file in the error.
 func TestLoadGalleryRejectsAFileThatIsNotAnObject(t *testing.T) {
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	for _, content := range []string{"- a\n", "", "42\n"} {
 		file := writeConfig(t, content)
 		_, err := loadGallery(file)
@@ -241,7 +241,7 @@ func TestLoadGalleryRejectsAFileThatIsNotAnObject(t *testing.T) {
 }
 
 func TestLoadGalleryNamesATypoedKey(t *testing.T) {
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	file := writeConfig(t, "database: {file: d.db, filee: x}\n")
 	_, err := loadGallery(file)
 	if err == nil || !strings.Contains(err.Error(), "filee") {
@@ -250,7 +250,7 @@ func TestLoadGalleryNamesATypoedKey(t *testing.T) {
 }
 
 func TestLoadGalleryServesFixture(t *testing.T) {
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ func TestLoadGalleryServesFixture(t *testing.T) {
 func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 	working := t.TempDir()
 	configDir := t.TempDir()
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	fixture, err := os.ReadFile("../../../tests/fixtures/gallery/database.db")
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 	}
 	t.Chdir(working)
 	for _, prefix := range []string{"", "./"} {
-		file := filepath.Join(configDir, "gallery.config.yml")
+		file := filepath.Join(configDir, "reveries.config.yml")
 		content := "database: {file: '" + prefix + "data/database.db'}\n" +
 			"storage: {dir: '" + prefix + "data/storage'}\n" +
 			"events: {file: '" + prefix + "data/events.db'}\n" +

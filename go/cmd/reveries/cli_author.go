@@ -43,7 +43,7 @@ func runPluginCreateCLI(invocation cliInvocation, runtime cliRuntime) error {
 
 func runInteractiveCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
 	if !runtime.interactive {
-		return fmt.Errorf("interactive menu needs a TTY; run `gallery --help` and choose a command")
+		return fmt.Errorf("interactive menu needs a TTY; run `reveries --help` and choose a command")
 	}
 	reader := bufio.NewReader(runtime.in)
 	for {

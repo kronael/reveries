@@ -286,7 +286,7 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+		t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 		config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 			"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
 			"server:\n  auth:\n    users:\n      - {username: agent, password: x, filter: '"+test.filter+"'}\n")

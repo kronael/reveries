@@ -37,7 +37,7 @@ func newRoutes(t *testing.T, serverYAML string) http.Handler {
 			t.Fatal(err)
 		}
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", web)
+	t.Setenv("REVERIES_WEBAPP_DIR", web)
 
 	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+

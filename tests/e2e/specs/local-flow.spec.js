@@ -10,8 +10,8 @@ const env = name => {
 }
 
 const controlURL = env('LOCAL_CONTROL_URL')
-const prefixURL = env('PREFIX_GALLERY_URL')
-const authURL = env('AUTH_GALLERY_URL')
+const prefixURL = env('PREFIX_REVERIES_URL')
+const authURL = env('AUTH_REVERIES_URL')
 const staticRootURL = env('STATIC_ROOT_URL')
 const staticNestedURL = env('STATIC_NESTED_URL')
 const sourceDir = env('LOCAL_SOURCE_DIR')
@@ -135,8 +135,8 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const auth = await browser.newContext({
     baseURL: authURL,
     httpCredentials: {
-      username: env('AUTH_GALLERY_USER'),
-      password: env('AUTH_GALLERY_PASSWORD'),
+      username: env('AUTH_REVERIES_USER'),
+      password: env('AUTH_REVERIES_PASSWORD'),
       send: 'always',
     },
   })

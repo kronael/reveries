@@ -37,7 +37,7 @@ func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	defer service.Close()
 	runtime := testCLIRuntime(t)
 	storageDir := filepath.Join(runtime.workingDir, "storage")
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "storage:\n  dir: '" + storageDir + "'\n" +
 		"pluginManager:\n  plugins:\n    - url: '" + service.URL + "'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
@@ -61,7 +61,7 @@ func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 
 func TestCLIPluginListRejectsLegacyBackendJavaScript(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "pluginManager:\n  plugins:\n    - './legacy-plugin.js'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 	}); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "pluginManager:\n  plugins:\n    - url: '" + failed.URL + "'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	if err := os.WriteFile(configFile, []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 	defer second.Close()
 	for _, jsonOutput := range []bool{false, true} {
 		runtime := testCLIRuntime(t)
-		configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+		configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 		config := "storage: {dir: '" + t.TempDir() + "'}\npluginManager:\n  plugins:\n" +
 			"    - url: '" + first.URL + "'\n    - url: '" + second.URL + "'\n"
 		if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {

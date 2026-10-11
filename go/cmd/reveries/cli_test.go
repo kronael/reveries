@@ -82,9 +82,9 @@ func TestCLIEnvironmentUsesTypedValuesAndArgumentsWin(t *testing.T) {
 	invocation, err := parseCLIEnv([]string{
 		"index", "create", "--exclude", "arg.tmp",
 	}, map[string]string{
-		"GALLERY_LOG_JSON_FORMAT": "true",
-		"GALLERY_EXCLUDE":         "one.tmp,two.tmp",
-		"GALLERY_CHECKSUM":        "false",
+		"REVERIES_LOG_JSON_FORMAT": "true",
+		"REVERIES_EXCLUDE":         "one.tmp,two.tmp",
+		"REVERIES_CHECKSUM":        "false",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +119,7 @@ func TestCLIRunInitWritesSourcesAndRefusesOverwrite(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	template := "baseDir: '~'\nsources:\n  - dir: '~/Pictures'\nstorage:\n  dir: cache\n"
 	if err := os.WriteFile(
-		filepath.Join(runtime.galleryDir, "gallery.config-example.yml"),
+		filepath.Join(runtime.galleryDir, "reveries.config-example.yml"),
 		[]byte(template),
 		0o644,
 	); err != nil {
@@ -151,7 +151,7 @@ func TestCLIRunInitForceAtomicallyReplacesConfig(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	template := "sources:\n  - dir: old\ndatabase:\n  file: database.db\n"
 	if err := os.WriteFile(
-		filepath.Join(runtime.galleryDir, "gallery.config-example.yml"),
+		filepath.Join(runtime.galleryDir, "reveries.config-example.yml"),
 		[]byte(template),
 		0o644,
 	); err != nil {
@@ -177,7 +177,7 @@ func TestCLIRunInitForceAtomicallyReplacesConfig(t *testing.T) {
 
 func TestCLIServerAliasesUseNamedAndDiscoveredConfig(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	if err := os.WriteFile(configFile, []byte("{}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestCLIServerAliasesUseNamedAndDiscoveredConfig(t *testing.T) {
 
 func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	if err := os.WriteFile(configFile, []byte("server: {host: 0.0.0.0, port: 3000}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 
 func TestCLIServerDefaultsOverrideConfiguredSourceLifecycleFlags(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "server: {importSources: false, watchSources: false}\n" +
 		"extractor: {apiServer: {url: ''}}\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
@@ -282,7 +282,7 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 
 func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 	var console bytes.Buffer
-	logFile := filepath.Join(t.TempDir(), "gallery.ndjson")
+	logFile := filepath.Join(t.TempDir(), "logs", "reveries.ndjson")
 	gallery := &Gallery{}
 	closer, err := configureServerLogger(gallery, []loggerConfig{
 		{Type: "console", Level: "info", Format: "json"},

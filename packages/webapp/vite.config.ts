@@ -6,7 +6,7 @@ import pwaConditionalPlugin from './vite/pwa-conditional-plugin'
 import injectAppState from './vite/inject-app-state'
 import browserDependencyGuard from './vite/browser-dependency-guard'
 
-const proxyTarget = process.env.GALLERY_SERVER_URL || 'http://localhost:3000';
+const proxyTarget = process.env.REVERIES_SERVER_URL || 'http://localhost:3000';
 const serverUrls = [
   '/api',
   '/files',
@@ -35,9 +35,9 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'logo.svg'],
         manifest: {
           id: './',
-          name: 'HomeGallery App',
-          short_name: 'HomeGallery',
-          description: 'All personal photos in your pocket',
+          name: 'Reveries',
+          short_name: 'Reveries',
+          description: 'Personal photos and videos',
           start_url: '.',
           scope: './',
           display: 'fullscreen',

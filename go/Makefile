@@ -17,7 +17,7 @@ prepare:
 build:
 	mkdir -p dist
 	$(GO) build -o dist/parity ./cmd/parity
-	$(GO) build -o dist/gallery ./cmd/gallery
+	$(GO) build -o dist/reveries ./cmd/reveries
 
 oracle: dist/oracle-ffprobe
 	@test "$$($(NODE) --version)" = "v22.23.2"
@@ -35,7 +35,7 @@ test:
 	$(GO) test -race -count=1 $(TEST_PACKAGES)
 
 test-contract:
-	$(GO) test -race -count=1 -timeout=5m -v ./cmd/gallery \
+	$(GO) test -race -count=1 -timeout=5m -v ./cmd/reveries \
 		-run '^TestContract'
 
 parity: build oracle
@@ -121,6 +121,6 @@ dist/oracle-ffprobe: $(ORACLE_FFPROBE_SOURCE)
 	install -m 755 $< $@
 
 clean:
-	rm -f dist/parity dist/gallery dist/staticcheck dist/govulncheck \
+	rm -f dist/parity dist/reveries dist/staticcheck dist/govulncheck \
 		dist/oracle-ffprobe
 	rmdir dist 2>/dev/null || true

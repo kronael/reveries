@@ -27,7 +27,7 @@ COPY go/ ./
 
 RUN CGO_ENABLED=0 go build -trimpath \
   -ldflags="-s -w -X main.buildCommit=${SOURCE_COMMIT} -X main.buildCreatedBy=container" \
-  -o /out/gallery ./cmd/gallery
+  -o /out/reveries ./cmd/reveries
 
 FROM debian:bookworm-slim
 
@@ -47,14 +47,15 @@ RUN apt-get update -yy \
        --no-create-home --shell /usr/sbin/nologin reveries \
   && install -d -o reveries -g reveries /app /srv/data/reveries_dev
 
-COPY --from=server --chown=reveries:reveries /out/gallery /app/gallery
+COPY --from=server --chown=reveries:reveries /out/reveries /app/reveries
 COPY --from=webapp --chown=reveries:reveries /build/packages/webapp/dist/ /app/public/
-COPY --chown=reveries:reveries gallery.config.schema.json gallery.config-example.yml /app/
+COPY --chown=reveries:reveries gallery.config.schema.json /app/
+COPY --chown=reveries:reveries reveries.config-example.yml /app/
 COPY --chown=reveries:reveries LICENSE /app/LICENSE
 COPY --chown=reveries:reveries go/internal/extractor/vibrant_LICENSE.md /app/licenses/vibrant_LICENSE.md
 
-ENV GALLERY_CONFIG=/srv/data/reveries_dev/config/gallery.config.yml \
-    GALLERY_WEBAPP_DIR=/app/public \
+ENV REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+    REVERIES_WEBAPP_DIR=/app/public \
     HOME=/srv/data/reveries_dev
 
 WORKDIR /srv/data/reveries_dev
@@ -64,5 +65,5 @@ USER 10001:10001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:49179/ready"]
 
-ENTRYPOINT ["/app/gallery"]
+ENTRYPOINT ["/app/reveries"]
 CMD ["serve"]

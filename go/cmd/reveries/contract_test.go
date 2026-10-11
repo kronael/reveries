@@ -147,7 +147,7 @@ func TestContractCommandsExecuteEveryRow(t *testing.T) {
 		t.Fatalf("command contract %q does not exist", selected)
 	}
 
-	binary := filepath.Join(t.TempDir(), "gallery")
+	binary := filepath.Join(t.TempDir(), "reveries")
 	build := exec.Command(
 		"go", "build", "-o", binary,
 		"-ldflags", strings.Join([]string{
@@ -158,7 +158,7 @@ func TestContractCommandsExecuteEveryRow(t *testing.T) {
 		".",
 	)
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build gallery: %v\n%s", err, output)
+		t.Fatalf("build reveries: %v\n%s", err, output)
 	}
 	for _, contract := range contracts {
 		t.Run(contract.ID, func(t *testing.T) {

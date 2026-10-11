@@ -45,7 +45,7 @@ func runCastCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntim
 			return err
 		}
 	}
-	address := runtime.env["GALLERY_CAST_ADDRESS"]
+	address := runtime.env["REVERIES_CAST_ADDRESS"]
 	name := address
 	if address == "" {
 		device, err := gallerycast.Discover(ctx, 10*time.Second)

@@ -63,7 +63,7 @@ func prepareCommandContract(
 	values := map[string]string{
 		"{{BLOCKED_PORT}}": "",
 		"{{CAST_ADDRESS}}": "",
-		"{{CONFIG}}":       filepath.Join(root, "gallery.config.yml"),
+		"{{CONFIG}}":       filepath.Join(root, "reveries.config.yml"),
 		"{{DATABASE}}":     filepath.Join(root, "database.db"),
 		"{{EMPTY_WEBAPP}}": emptyWebapp,
 		"{{EVENTS}}":       filepath.Join(root, "events.db"),
@@ -107,7 +107,7 @@ func prepareCommandContract(
 	case "run-init":
 		writeContractFile(
 			t,
-			filepath.Join(root, "gallery.config-example.yml"),
+			filepath.Join(root, "reveries.config-example.yml"),
 			"sources:\n  - dir: old\nstorage:\n  dir: cache\n",
 		)
 	case "index-default", "index-create":
@@ -145,7 +145,7 @@ func prepareCommandContract(
 	case "export-default", "export-static":
 		prepared.environment = append(
 			prepared.environment,
-			"GALLERY_WEBAPP_DIR="+values["{{WEBAPP}}"],
+			"REVERIES_WEBAPP_DIR="+values["{{WEBAPP}}"],
 		)
 	case "fetch":
 		prepared.verify = prepareContractFetchPeer(t, values)
@@ -188,7 +188,7 @@ func contractEnvironment(extra []string) []string {
 	for _, value := range os.Environ() {
 		name, _, _ := strings.Cut(value, "=")
 		if name == "GOROOT" || name == "HOME" ||
-			strings.HasPrefix(name, "GALLERY_") {
+			strings.HasPrefix(name, "REVERIES_") {
 			continue
 		}
 		environment = append(environment, value)
@@ -473,7 +473,7 @@ func prepareContractCastPeers(
 	address, loads, done := startContractCastPeer(t, gallery.URL)
 	values["{{CAST_ADDRESS}}"] = address
 	prepared.environment = append(
-		prepared.environment, "GALLERY_CAST_ADDRESS="+address,
+		prepared.environment, "REVERIES_CAST_ADDRESS="+address,
 	)
 	return func(t *testing.T) {
 		t.Helper()

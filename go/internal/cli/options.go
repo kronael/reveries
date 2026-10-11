@@ -78,10 +78,10 @@ func GlobalOptions() []Option {
 const CLIUsage = "Usage: $0 [global options] <command> [options]"
 
 // CLIEpilog closes every help page.
-const CLIEpilog = "(c) 2024 HomeGallery - https://home-gallery.org"
+const CLIEpilog = "Reveries"
 
 // CLIEnvPrefix is the prefix yargs reads options from.
-const CLIEnvPrefix = "GALLERY"
+const CLIEnvPrefix = "REVERIES"
 
 // CLICommands are the commands the cli registers, in order. A command with a
 // second name declares it, and the interactive command also answers as the

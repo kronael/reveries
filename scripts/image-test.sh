@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 DOCKER_PRIVILEGE="${DOCKER_PRIVILEGE:-}"
-GALLERY_IMAGE="${GALLERY_IMAGE:-reveries-gallery:local}"
+REVERIES_IMAGE="${REVERIES_IMAGE:-reveries:local}"
 INFERENCE_IMAGE="${INFERENCE_IMAGE:-reveries-inference:local}"
 INFERENCE_CORPUS_DIR="${INFERENCE_CORPUS_DIR:-/srv/data/reveries_dev/photos}"
 EXPECTED_SOURCE_COMMIT="${EXPECTED_SOURCE_COMMIT:-$(git rev-parse --verify HEAD)}"
@@ -98,7 +98,7 @@ run_container() {
     --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --env HOME=/work/data/home \
     --volume "$tmp:/work" \
-    "$GALLERY_IMAGE" "$@"
+    "$REVERIES_IMAGE" "$@"
 }
 
 start_server() {
@@ -106,7 +106,7 @@ start_server() {
   local prefix=$2
   local endpoint
   local attempt
-  local args=(server --config /work/data/config/gallery.config.yml \
+  local args=(server --config /work/data/config/reveries.config.yml \
     --host 0.0.0.0 --port 49179)
   if [[ -n "$prefix" ]]
   then
@@ -118,7 +118,7 @@ start_server() {
     --env HOME=/work/data/home \
     --publish 127.0.0.1::49179 \
     --volume "$tmp:/work" \
-    "$GALLERY_IMAGE" "${args[@]}" >/dev/null
+    "$REVERIES_IMAGE" "${args[@]}" >/dev/null
   endpoint=$(docker_cmd port "$name" 49179/tcp)
   server_url="http://${endpoint}${prefix}"
   for ((attempt = 1; attempt <= 60; attempt++))
@@ -204,10 +204,10 @@ print((peak if peak.exists() else current).read_text().strip())
   printf 'inference %s profile stopped cleanly\n' "$profile"
 }
 
-docker_cmd image inspect "$GALLERY_IMAGE" >/dev/null
+docker_cmd image inspect "$REVERIES_IMAGE" >/dev/null
 docker_cmd image inspect "$INFERENCE_IMAGE" >/dev/null
 
-image_user=$(docker_cmd image inspect --format '{{.Config.User}}' "$GALLERY_IMAGE")
+image_user=$(docker_cmd image inspect --format '{{.Config.User}}' "$REVERIES_IMAGE")
 case "$image_user" in
   '' | 0 | 0:0 | root | root:root)
     printf 'Failed: gallery image user is %q\n' "$image_user" >&2
@@ -217,7 +217,7 @@ esac
 
 image_commit=$(docker_cmd image inspect \
   --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' \
-  "$GALLERY_IMAGE")
+  "$REVERIES_IMAGE")
 if [[ "$image_commit" != "$EXPECTED_SOURCE_COMMIT" ]]
 then
   printf 'Failed: image source is %s, expected %s\n' \
@@ -264,10 +264,10 @@ done
 runtime_name="${name_prefix}-runtime"
 containers+=("$runtime_name")
 docker_timed run --rm --name "$runtime_name" --entrypoint /bin/sh \
-  "$GALLERY_IMAGE" -eu -c '
-    test -x /app/gallery
+  "$REVERIES_IMAGE" -eu -c '
+    test -x /app/reveries
     test -r /app/gallery.config.schema.json
-    test -r /app/gallery.config-example.yml
+    test -r /app/reveries.config-example.yml
     test -r /app/public/index.html
     command -v curl >/dev/null
     command -v exiftool >/dev/null
@@ -302,10 +302,10 @@ then
 fi
 
 run_container "${name_prefix}-init" run init \
-  --config /work/data/config/gallery.config.yml \
+  --config /work/data/config/reveries.config.yml \
   --source /work/source
 
-cat >>"$tmp/data/config/gallery.config.yml" <<'EOF'
+cat >>"$tmp/data/config/reveries.config.yml" <<'EOF'
 baseDir: '/work/data'
 configDir: '/work/data/config'
 cacheDir: '/work/data/cache'
@@ -326,12 +326,12 @@ server:
 EOF
 
 grep --fixed-strings "  - dir: '/work/source'" \
-  "$tmp/data/config/gallery.config.yml" >/dev/null
+  "$tmp/data/config/reveries.config.yml" >/dev/null
 
 run_container "${name_prefix}-index" index create \
   --directory /work/source --index /work/data/index-contract.idx
 run_container "${name_prefix}-import" run import \
-  --config /work/data/config/gallery.config.yml
+  --config /work/data/config/reveries.config.yml
 
 index_file="$tmp/data/config/source.idx"
 exif_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-exif.json"
@@ -361,7 +361,7 @@ probe_name="${name_prefix}-probe"
 containers+=("$probe_name")
 docker_timed run --rm --name "$probe_name" --entrypoint ffprobe \
   --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" --volume "$tmp:/work:ro" \
-  "$GALLERY_IMAGE" -v error /work/data/storage/88/f4/\
+  "$REVERIES_IMAGE" -v error /work/data/storage/88/f4/\
 a507d88c84411c6f59d4bb619b3f7db756ac-image-preview-800.jpg
 
 root_name="${name_prefix}-root"
@@ -398,7 +398,7 @@ stop_server "$prefix_name"
 grep --fixed-strings '"id":"image-test-event"' \
   "$tmp/data/events.ndjson" >/dev/null
 
-printf 'gallery image contract passed for %s\n' "$GALLERY_IMAGE"
+printf 'reveries image contract passed for %s\n' "$REVERIES_IMAGE"
 
 run_inference_profile embeddings embeddings_app
 run_inference_profile vision vision_app

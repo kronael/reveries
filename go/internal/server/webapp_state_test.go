@@ -19,7 +19,7 @@ func render(t *testing.T, state *common.JSObject) string {
 
 func TestStaticWebappStateFillsWhatTheFileLeavesOut(t *testing.T) {
 	got := render(t, StaticWebappState(nil, nil, []string{}))
-	want := `{"title":"Home Gallery","disabled":[],` +
+	want := `{"title":"Reveries","disabled":[],` +
 		`"pluginManager":{"plugins":[]},"sources":[]}`
 	if got != want {
 		t.Errorf("state = %s, want %s", got, want)

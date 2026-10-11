@@ -51,7 +51,7 @@ func TestRealGalleryFetchesAuthenticatedGoGallery(t *testing.T) {
 	if err := events.Write(eventsFile, nil); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(serverDir, "gallery.config.yml")
+	configFile := filepath.Join(serverDir, "reveries.config.yml")
 	config := fmt.Sprintf(`storage:
   dir: %q
 database:
@@ -81,7 +81,7 @@ server:
 	server.Dir = fixture
 	server.Env = append(
 		withoutEnvironment(os.Environ(), "GOROOT"),
-		"GALLERY_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
+		"REVERIES_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
 	)
 	server.Stdout = &serverOutput
 	server.Stderr = &serverOutput

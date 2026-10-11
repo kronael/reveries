@@ -134,7 +134,7 @@ import http from 'node:http'
 import { writeFileSync } from 'node:fs'
 
 if (process.argv[2] === 'run') {
-  if (process.env.FAKE_GALLERY_MODE === 'import-fail') {
+  if (process.env.FAKE_REVERIES_MODE === 'import-fail') {
     process.exit(23)
   } else {
     process.on('SIGTERM', () => {})
@@ -147,13 +147,13 @@ if (process.argv[2] === 'run') {
     response.end()
   })
 
-  server.listen(Number(process.env.FAKE_GALLERY_PORT), '127.0.0.1', () => {
-    if (process.env.FAKE_GALLERY_MODE === 'crash') setTimeout(() => process.exit(23), 250)
+  server.listen(Number(process.env.FAKE_REVERIES_PORT), '127.0.0.1', () => {
+    if (process.env.FAKE_REVERIES_MODE === 'crash') setTimeout(() => process.exit(23), 250)
   })
 
-  if (process.env.FAKE_GALLERY_MODE === 'stubborn') {
+  if (process.env.FAKE_REVERIES_MODE === 'stubborn') {
     process.on('SIGTERM', () => {})
-  } else if (process.env.FAKE_GALLERY_MODE !== 'abrupt') {
+  } else if (process.env.FAKE_REVERIES_MODE !== 'abrupt') {
     process.on('SIGTERM', () => server.close(() => process.exit(0)))
   }
 }
@@ -162,7 +162,7 @@ if (process.argv[2] === 'run') {
 async function startControl(mode) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'reveries-harness-'))
   const galleryBin = path.join(directory, 'gallery.mjs')
-  const configFile = path.join(directory, 'gallery.config.yml')
+  const configFile = path.join(directory, 'reveries.config.yml')
   const logFile = path.join(directory, 'gallery.log')
   const importReady = path.join(directory, 'import.ready')
   await writeFile(galleryBin, fakeGallery)
@@ -180,8 +180,8 @@ async function startControl(mode) {
   ], {
     cwd: process.cwd(),
     env: {
-      ...process.env, FAKE_GALLERY_MODE: mode,
-      FAKE_GALLERY_PORT: String(galleryPort), FAKE_IMPORT_READY: importReady,
+      ...process.env, FAKE_REVERIES_MODE: mode,
+      FAKE_REVERIES_PORT: String(galleryPort), FAKE_IMPORT_READY: importReady,
     },
     stdio: ['ignore', 'ignore', 'pipe'],
   })

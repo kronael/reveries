@@ -8,9 +8,9 @@ var defaultVars = []struct {
 	Value string
 }{
 	{"baseDir", "~"},
-	{"configDir", "{baseDir}/.config/home-gallery"},
+	{"configDir", "{baseDir}/.config/reveries"},
 	{"configPrefix", ""},
-	{"cacheDir", "{baseDir}/.cache/home-gallery"},
+	{"cacheDir", "{baseDir}/.cache/reveries"},
 }
 
 // ExpandConfigDefaults fills in every default the loader applies before the
@@ -75,7 +75,7 @@ func ExpandConfigDefaults(
 			map[string]any{
 				"type":  "file",
 				"level": "debug",
-				"file":  "{configDir}/{configPrefix}gallery.log",
+				"file":  "{configDir}/{configPrefix}reveries.log",
 			},
 		}
 	}

@@ -25,7 +25,7 @@ from tests.pipeline_harness import (
 CORPUS_MANIFEST_SHA256 = (
     "5350e477b75488a7711353c2825ad0fb619c9a529d01416b2f07b04773190ba9"
 )
-DEFAULT_GALLERY_BIN = Path(__file__).resolve().parents[3] / "go/dist/gallery"
+DEFAULT_REVERIES_BIN = Path(__file__).resolve().parents[3] / "go/dist/reveries"
 DEFAULT_INFERENCE_PYTHON = Path(sys.executable)
 EMBEDDING_DIMENSIONS = 768
 FACE_DIMENSIONS = 128
@@ -471,7 +471,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
     )
 
     inference_root = Path(__file__).parents[2]
-    gallery = _require_executable("GALLERY_BIN", DEFAULT_GALLERY_BIN)
+    gallery = _require_executable("REVERIES_BIN", DEFAULT_REVERIES_BIN)
     python = _require_executable(
         "INFERENCE_PYTHON",
         DEFAULT_INFERENCE_PYTHON,

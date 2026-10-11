@@ -20,7 +20,7 @@ webapp:
   title: Reveries S22
 server:
   host: 127.0.0.1
-  port: __GALLERY_PORT__
+  port: __REVERIES_PORT__
   openBrowser: false
   importSources: false
   watchSources: false

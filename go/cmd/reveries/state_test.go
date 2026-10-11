@@ -259,7 +259,7 @@ func stateTestConfig(t *testing.T, databaseFile string, eventsFile string) strin
 	if err := os.WriteFile(filepath.Join(webapp, "index.html"), []byte(indexPage), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", webapp)
+	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
 	return writeConfig(t,
 		"database: {file: "+databaseFile+"}\n"+
 			"events: {file: "+eventsFile+"}\n"+

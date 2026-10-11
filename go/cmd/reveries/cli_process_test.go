@@ -121,7 +121,7 @@ func startRealGallery(
 	process.command.Dir = directory
 	process.command.Env = append(
 		withoutEnvironment(os.Environ(), "GOROOT"),
-		"GALLERY_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
+		"REVERIES_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
 	)
 	process.command.Stdout = &process.output
 	process.command.Stderr = &process.output
@@ -224,7 +224,7 @@ func testRealRunServerLifecycle(t *testing.T, binary, projectRoot string) {
 		t.Fatal(err)
 	}
 	port := availablePort(t)
-	configFile := filepath.Join(directory, "gallery.config.yml")
+	configFile := filepath.Join(directory, "reveries.config.yml")
 	config := fmt.Sprintf(`sources:
   - dir: %q
     index: %q
@@ -266,7 +266,7 @@ func testRealServerServiceDependencies(t *testing.T, binary, projectRoot string)
 		t.Fatal(err)
 	}
 	port := availablePort(t)
-	configFile := filepath.Join(directory, "gallery.config.yml")
+	configFile := filepath.Join(directory, "reveries.config.yml")
 	config := fmt.Sprintf(`sources:
   - dir: %q
     index: %q
@@ -299,7 +299,7 @@ func testRealServerDiscoveryCancellation(t *testing.T, binary, projectRoot strin
 	if err := os.Mkdir(filepath.Join(directory, "photos"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(directory, "gallery.config.yml")
+	configFile := filepath.Join(directory, "reveries.config.yml")
 	config := fmt.Sprintf(`sources:
   - dir: %q
     index: %q
@@ -470,7 +470,7 @@ func testRealServerPortAndLogging(t *testing.T, binary, projectRoot string) {
 	for configuredPort == port {
 		configuredPort = availablePort(t)
 	}
-	configFile := filepath.Join(t.TempDir(), "gallery.config.yml")
+	configFile := filepath.Join(t.TempDir(), "reveries.config.yml")
 	config := fmt.Sprintf(`database:
   file: %q
 events:
@@ -502,7 +502,7 @@ logger:
 	command.Dir = t.TempDir()
 	command.Env = append(
 		withoutEnvironment(os.Environ(), "GOROOT"),
-		"GALLERY_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
+		"REVERIES_WEBAPP_DIR="+filepath.Join(projectRoot, "packages", "webapp"),
 	)
 	command.Stdout = &output
 	command.Stderr = &output

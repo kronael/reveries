@@ -5,7 +5,7 @@ import type { Entry } from '../store/entry'
 export type RuntimeAppConfig = AppConfig & {entries?: Entry[]}
 
 const defaultConfig: RuntimeAppConfig = {
-  title: 'Home Gallery',
+  title: 'Reveries',
   disabled: [],
   pluginManager: {
     plugins: []

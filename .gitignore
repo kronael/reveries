@@ -14,10 +14,11 @@ node_modules
 package-lock.json
 package-lock.json.cache
 gallery.config.yml
+reveries.config.yml
 !/tests/fixtures/gallery/gallery.config.yml
 latest-e2e
 *.tsbuildinfo
 brun.sh
-go/gallery
+go/reveries
 /inference-api/models/*
 !/inference-api/models/.gitkeep

@@ -52,7 +52,7 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 	if err := os.WriteFile(filepath.Join(webapp, "assets", "app.js"), []byte(asset), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", webapp)
+	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
 	config := writeConfig(t,
 		"database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 			"storage: {dir: "+storage+"}\n"+

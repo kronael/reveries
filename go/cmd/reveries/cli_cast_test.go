@@ -87,7 +87,7 @@ func TestRunCastCLIClosesProxyAfterLaterSetupFailure(t *testing.T) {
 	output := &failAfterWriter{}
 	err = runCastCLI(context.Background(), cliInvocation{values: map[string]any{
 		"serverUrl": server.URL, "proxy": true, "proxyIp": "127.0.0.1", "port": float64(port),
-	}}, cliRuntime{out: output, env: map[string]string{"GALLERY_CAST_ADDRESS": "127.0.0.1:1"}})
+	}}, cliRuntime{out: output, env: map[string]string{"REVERIES_CAST_ADDRESS": "127.0.0.1:1"}})
 	if err == nil || !strings.Contains(err.Error(), "fixture output failure") {
 		t.Fatalf("error=%v", err)
 	}

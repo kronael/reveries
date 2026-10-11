@@ -1,4 +1,4 @@
-// Command gallery manages and serves a Reveries gallery.
+// Command reveries manages and serves a Reveries gallery.
 package main
 
 import (
@@ -121,7 +121,7 @@ func loadConfiguredGallery(
 		return nil, fmt.Errorf("storage.dir is not set in %s", absoluteConfig)
 	}
 
-	webappDir := os.Getenv("GALLERY_WEBAPP_DIR")
+	webappDir := os.Getenv("REVERIES_WEBAPP_DIR")
 	if webappDir == "" {
 		webappDir = "/app/public"
 	}
@@ -136,7 +136,7 @@ func loadConfiguredGallery(
 		return nil, fmt.Errorf("close webapp index in %s: %w", webappDir, err)
 	}
 
-	logger := log.New(os.Stdout, "[gallery] ", 0)
+	logger := log.New(os.Stdout, "[reveries] ", 0)
 	for _, plugin := range config.Plugins {
 		if plugin.File != "" {
 			return nil, fmt.Errorf(

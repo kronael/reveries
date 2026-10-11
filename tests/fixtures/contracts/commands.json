@@ -5,11 +5,11 @@
       "id": "global-help",
       "argv": ["--help"],
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: gallery [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata or a static gallery\n  fetch       Fetch and merge a remote gallery\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata or a static gallery\n  fetch       Fetch and merge a remote gallery\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
         "stderr": ""
       }
     },
@@ -17,7 +17,7 @@
       "id": "global-version",
       "argv": ["--version"],
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "1.20.0\n", "stderr": ""}
     },
@@ -25,7 +25,7 @@
       "id": "global-full-version",
       "argv": ["--full-version"],
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 0,
@@ -37,11 +37,11 @@
       "id": "global-config-env",
       "argv": ["serve", "--no-import-sources", "--no-watch-sources"],
       "env": {
-        "GALLERY_CONFIG": "{{CONFIG}}",
-        "GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"
+        "REVERIES_CONFIG": "{{CONFIG}}",
+        "REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"
       },
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -52,9 +52,9 @@
     {
       "id": "global-config-discovery",
       "argv": ["serve", "--no-import-sources", "--no-watch-sources"],
-      "env": {"GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
+      "env": {"REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -71,9 +71,9 @@
         "--port", "{{BLOCKED_PORT}}",
         "--no-import-sources", "--no-watch-sources"
       ],
-      "env": {"GALLERY_WEBAPP_DIR": "{{WEBAPP}}"},
+      "env": {"REVERIES_WEBAPP_DIR": "{{WEBAPP}}"},
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -85,9 +85,9 @@
     {
       "id": "serve",
       "argv": ["serve", "-c", "{{CONFIG}}", "--no-import-sources", "--no-watch-sources"],
-      "env": {"GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
+      "env": {"REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
       "owner": "S1",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -98,9 +98,9 @@
     {
       "id": "server-alias",
       "argv": ["server", "-c", "{{CONFIG}}", "--no-import-sources", "--no-watch-sources"],
-      "env": {"GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
+      "env": {"REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -111,9 +111,9 @@
     {
       "id": "run-server",
       "argv": ["run", "server", "-c", "{{CONFIG}}"],
-      "env": {"GALLERY_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
+      "env": {"REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},
       "owner": "S6",
-      "source": "go/cmd/gallery/cli.go",
+      "source": "go/cmd/reveries/cli.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -125,7 +125,7 @@
       "id": "run-init",
       "argv": ["run", "init", "--config", "{{CONFIG}}", "--source", "{{SOURCE}}"],
       "owner": "S6",
-      "source": "go/cmd/gallery/cli_init.go",
+      "source": "go/cmd/reveries/cli_init.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "initialized configuration {{CONFIG}}\n", "stderr": ""},
       "effects": [{"path": "{{CONFIG}}", "state": "file", "contains": "dir: '{{SOURCE}}'"}]
@@ -134,7 +134,7 @@
       "id": "index-default",
       "argv": ["index", "--directory", "{{SOURCE}}", "--index", "{{INDEX}}"],
       "owner": "S7a",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "updated file index {{INDEX}} with 1 entries\n", "stderr": ""},
       "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
@@ -143,7 +143,7 @@
       "id": "index-create",
       "argv": ["index", "create", "--directory", "{{SOURCE}}", "--index", "{{INDEX}}"],
       "owner": "S7a",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "updated file index {{INDEX}} with 1 entries\n", "stderr": ""},
       "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
@@ -152,7 +152,7 @@
       "id": "index-update",
       "argv": ["index", "update", "--directory", "{{SOURCE}}", "--index", "{{INDEX}}"],
       "owner": "S7a",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "updated file index {{INDEX}} with 1 entries\n", "stderr": ""},
       "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
@@ -161,7 +161,7 @@
       "id": "index-stats",
       "argv": ["index", "stats", "--index", "{{INDEX}}"],
       "owner": "S7b",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "directories: 0\nfiles: 1\nsymbolic links: 0\nothers: 0\nsize: 5\n", "stderr": ""},
       "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
@@ -170,7 +170,7 @@
       "id": "index-journal-apply",
       "argv": ["index", "journal", "apply", "--index", "{{INDEX}}", "--journal", "contract"],
       "owner": "S7b",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "", "stderr": ""},
       "effects": [
@@ -182,7 +182,7 @@
       "id": "index-journal-remove",
       "argv": ["index", "journal", "remove", "--index", "{{INDEX}}", "--journal", "contract"],
       "owner": "S7b",
-      "source": "go/cmd/gallery/cli_index.go",
+      "source": "go/cmd/reveries/cli_index.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "", "stderr": ""},
       "effects": [{"path": "{{JOURNAL}}", "state": "absent"}]
@@ -191,7 +191,7 @@
       "id": "extract",
       "argv": ["extract", "--index", "{{INDEX}}", "--storage", "{{STORAGE}}"],
       "owner": "S9-S10",
-      "source": "go/cmd/gallery/cli_extract.go",
+      "source": "go/cmd/reveries/cli_extract.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "extracted 0 entries\n", "stderr": ""},
       "effects": [{"path": "{{STORAGE}}/extraction-failures.ndjson", "state": "file"}]
@@ -200,7 +200,7 @@
       "id": "database-default",
       "argv": ["database", "--index", "{{INDEX}}", "--storage", "{{STORAGE}}", "--database", "{{DATABASE}}"],
       "owner": "S11b",
-      "source": "go/cmd/gallery/cli_database.go",
+      "source": "go/cmd/reveries/cli_database.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "created database {{DATABASE}} with 0 entries\n", "stderr": ""},
       "effects": [{"path": "{{DATABASE}}", "state": "file", "minBytes": 1}]
@@ -209,7 +209,7 @@
       "id": "database-create",
       "argv": ["database", "create", "--index", "{{INDEX}}", "--storage", "{{STORAGE}}", "--database", "{{DATABASE}}"],
       "owner": "S11b",
-      "source": "go/cmd/gallery/cli_database.go",
+      "source": "go/cmd/reveries/cli_database.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "created database {{DATABASE}} with 0 entries\n", "stderr": ""},
       "effects": [{"path": "{{DATABASE}}", "state": "file", "minBytes": 1}]
@@ -218,7 +218,7 @@
       "id": "database-remove",
       "argv": ["database", "remove", "--database", "{{DATABASE}}", "--query", "type:image"],
       "owner": "S13",
-      "source": "go/cmd/gallery/cli_database.go",
+      "source": "go/cmd/reveries/cli_database.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "database entries 2 -> 1\n", "stderr": ""},
       "effects": [{"path": "{{DATABASE}}", "state": "file", "minBytes": 1}]
@@ -227,7 +227,7 @@
       "id": "storage-purge",
       "argv": ["storage", "purge", "--storage", "{{STORAGE}}", "--database", "{{DATABASE}}"],
       "owner": "S13",
-      "source": "go/cmd/gallery/cli_maintenance.go",
+      "source": "go/cmd/reveries/cli_maintenance.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "purged 1 of 1 storage files\n", "stderr": ""},
       "effects": [{"path": "{{ORPHAN}}", "state": "absent"}]
@@ -236,7 +236,7 @@
       "id": "run-import",
       "argv": ["run", "import", "--config", "{{CONFIG}}"],
       "owner": "S12",
-      "source": "go/cmd/gallery/cli_import.go",
+      "source": "go/cmd/reveries/cli_import.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "imported 0 files, extracted 0, database 0 entries\n", "stderr": ""},
       "effects": [
@@ -249,7 +249,7 @@
       "id": "export-meta",
       "argv": ["export", "meta", "--database", "{{DATABASE}}", "--events", "{{EVENTS}}", "--index", "{{INDEX}}"],
       "owner": "S13",
-      "source": "go/cmd/gallery/cli_maintenance.go",
+      "source": "go/cmd/reveries/cli_maintenance.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "exported 1 of 1 metadata sidecars\n", "stderr": ""},
       "effects": [{"path": "{{SOURCE}}/one.jpg.xmp", "state": "file", "contains": "contract-tag"}]
@@ -258,7 +258,7 @@
       "id": "export-default",
       "argv": ["export", "--database", "{{FIXTURES}}/gallery/database.db", "--events", "{{EVENTS}}", "--storage", "{{FIXTURES}}/gallery/storage", "--output", "{{EXPORT_DIR}}"],
       "owner": "S14",
-      "source": "go/cmd/gallery/cli_maintenance.go",
+      "source": "go/cmd/reveries/cli_maintenance.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "exported 16 entries to {{EXPORT_DIR}}\n", "stderr": ""},
       "effects": [
@@ -270,7 +270,7 @@
       "id": "export-static",
       "argv": ["export", "static", "--database", "{{FIXTURES}}/gallery/database.db", "--events", "{{EVENTS}}", "--storage", "{{FIXTURES}}/gallery/storage", "--output", "{{EXPORT_DIR}}"],
       "owner": "S14",
-      "source": "go/cmd/gallery/cli_maintenance.go",
+      "source": "go/cmd/reveries/cli_maintenance.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "exported 16 entries to {{EXPORT_DIR}}\n", "stderr": ""},
       "effects": [
@@ -282,7 +282,7 @@
       "id": "fetch",
       "argv": ["fetch", "--server-url", "{{PEER_URL}}", "--database", "{{DATABASE}}", "--events", "{{EVENTS}}", "--storage", "{{STORAGE}}"],
       "owner": "S15",
-      "source": "go/cmd/gallery/cli_fetch.go",
+      "source": "go/cmd/reveries/cli_fetch.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "fetched 1 remote entries, merged 1, downloaded 0 files\n", "stderr": ""},
       "effects": [
@@ -293,9 +293,9 @@
     {
       "id": "cast",
       "argv": ["cast", "--server-url", "{{PEER_URL}}", "--no-proxy", "--delay", "0"],
-      "env": {"GALLERY_CAST_ADDRESS": "{{CAST_ADDRESS}}"},
+      "env": {"REVERIES_CAST_ADDRESS": "{{CAST_ADDRESS}}"},
       "owner": "S16",
-      "source": "go/cmd/gallery/cli_cast.go",
+      "source": "go/cmd/reveries/cli_cast.go",
       "contract": "product",
       "expected": {
         "exit": 1,
@@ -307,7 +307,7 @@
       "id": "plugin-default",
       "argv": ["plugin", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -315,7 +315,7 @@
       "id": "plugin-list",
       "argv": ["plugin", "list", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -323,7 +323,7 @@
       "id": "plugin-ls",
       "argv": ["plugin", "ls", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -331,7 +331,7 @@
       "id": "plugin-plugins",
       "argv": ["plugin", "plugins", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -339,7 +339,7 @@
       "id": "plugin-list-plugins",
       "argv": ["plugin", "list", "plugins", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -347,7 +347,7 @@
       "id": "plugin-ls-plugins",
       "argv": ["plugin", "ls", "plugins", "--config", "{{CONFIG}}"],
       "owner": "S8",
-      "source": "go/cmd/gallery/cli_plugin.go",
+      "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
     },
@@ -355,7 +355,7 @@
       "id": "plugin-create",
       "argv": ["plugin", "create", "--name", "ledger", "--dir", "{{PLUGIN_DIR}}", "--sourceType", "go-compiled", "--modules", "extractor", "--environment", "browser"],
       "owner": "S17",
-      "source": "go/cmd/gallery/cli_author.go",
+      "source": "go/cmd/reveries/cli_author.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "created compiled Go plugin scaffold {{PLUGIN_DIR}}/ledger; backend JavaScript is not loaded at runtime\n", "stderr": ""},
       "effects": [
@@ -370,7 +370,7 @@
       "input": "q\n",
       "terminal": true,
       "owner": "S17",
-      "source": "go/cmd/gallery/cli_author.go",
+      "source": "go/cmd/reveries/cli_author.go",
       "contract": "product",
       "expected": {"exit": 0, "stdoutContains": ["1 init\n", "8 plugins\n", "q quit\n", "> "], "stderr": ""}
     },
@@ -380,7 +380,7 @@
       "input": "q\n",
       "terminal": true,
       "owner": "S17",
-      "source": "go/cmd/gallery/cli_author.go",
+      "source": "go/cmd/reveries/cli_author.go",
       "contract": "product",
       "expected": {"exit": 0, "stdoutContains": ["1 init\n", "8 plugins\n", "q quit\n", "> "], "stderr": ""}
     }

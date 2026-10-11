@@ -112,7 +112,7 @@ func sourceServerFixture(
 	}
 	writeNativeImage(t, filepath.Join(sourceDir, "one.jpg"))
 	databaseFile := filepath.Join(directory, "database.db")
-	configFile := filepath.Join(directory, "gallery.config.yml")
+	configFile := filepath.Join(directory, "reveries.config.yml")
 	config := fmt.Sprintf(`sources:
   - dir: %q
     index: %q
@@ -127,7 +127,7 @@ server: {importSources: true, watchSources: true, openBrowser: false}
 	if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	gallery, err := loadGallery(configFile)
 	if err != nil {
 		t.Fatal(err)

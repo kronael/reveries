@@ -59,7 +59,7 @@ func TestCLIDatabaseRemoveQueriesEventsWithoutPersistingTheirProjection(t *testi
 			}
 			args := []string{"database", "remove", "--query", "hello"}
 			if test.config {
-				configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+				configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 				writeContractFile(t, configFile, fmt.Sprintf(
 					"database: {file: %q}\nevents: {file: %q}\n",
 					databaseFile, eventsFile,
@@ -142,7 +142,7 @@ func TestCLIDatabaseJournalPreservesOfflineIndices(t *testing.T) {
 	}
 	storageDir := filepath.Join(runtime.workingDir, "storage")
 	databaseFile := filepath.Join(runtime.workingDir, "database.db")
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := fmt.Sprintf("sources:\n  - dir: %q\n    index: %q\n  - dir: %q\n    index: %q\n    offline: true\nstorage:\n  dir: %q\ndatabase:\n  file: %q\n", onlineDir, onlineIndex, offlineDir, offlineIndex, storageDir, databaseFile)
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestCLIDatabaseUsesCachedDescriptorWhileServiceIsDown(t *testing.T) {
 	}
 	service.Close()
 	databaseFile := filepath.Join(runtime.workingDir, "database.db")
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := fmt.Sprintf(
 		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\npluginManager:\n  plugins:\n    - url: %q\n",
 		sourceDir, indexFile, storageDir, databaseFile, service.URL,
@@ -250,7 +250,7 @@ func TestCLIDatabaseRejectsUnavailableUncachedService(t *testing.T) {
 	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true}); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := fmt.Sprintf(
 		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\npluginManager:\n  plugins:\n    - url: 'http://127.0.0.1:1'\n",
 		sourceDir, indexFile, filepath.Join(runtime.workingDir, "storage"),

@@ -3,17 +3,17 @@ import { test, expect, request as playwrightRequest } from '@playwright/test'
 /**
  * Access control of a gallery configured with users and `deny all`.
  *
- * The server under test is AUTH_GALLERY_URL, not GALLERY_URL: the other specs
+ * The server under test is AUTH_REVERIES_URL, not REVERIES_URL: the other specs
  * run against an open gallery. `make e2e-local` starts both. Without the
  * variable the specs skip, so an instance that is open on purpose is not
  * failed for it.
  */
 
-const url = process.env.AUTH_GALLERY_URL
+const url = process.env.AUTH_REVERIES_URL
 const baseURL = url && (url.endsWith('/') ? url : `${url}/`)
 const owner = {
-  username: process.env.AUTH_GALLERY_USER,
-  password: process.env.AUTH_GALLERY_PASSWORD,
+  username: process.env.AUTH_REVERIES_USER,
+  password: process.env.AUTH_REVERIES_PASSWORD,
 }
 const agent = {
   username: process.env.AUTH_AGENT_USER,
@@ -21,7 +21,7 @@ const agent = {
 }
 
 test.describe('a gallery with users', () => {
-  test.skip(!url, 'AUTH_GALLERY_URL is not set')
+  test.skip(!url, 'AUTH_REVERIES_URL is not set')
   test.use({ baseURL })
 
   const anonymous = async (extraHTTPHeaders = {}) =>

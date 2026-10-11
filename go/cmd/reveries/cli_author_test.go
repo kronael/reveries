@@ -71,7 +71,7 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	projectRoot := filepath.Clean(filepath.Join(packageDir, "..", "..", ".."))
-	template, err := os.ReadFile(filepath.Join(projectRoot, "gallery.config-example.yml"))
+	template, err := os.ReadFile(filepath.Join(projectRoot, "reveries.config-example.yml"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,15 +80,15 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	nativeTemplate = strings.Replace(nativeTemplate,
 		"    #url: 'http://127.0.0.1:3001'", "    url: ''", 1)
 	if err := os.WriteFile(filepath.Join(runtime.workingDir,
-		"gallery.config-example.yml"), []byte(nativeTemplate), 0o644); err != nil {
+		"reveries.config-example.yml"), []byte(nativeTemplate), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	runtime.galleryDir = runtime.workingDir
 	runtime.interactive = true
 	runtime.env["HOME"] = runtime.homeDir
-	runtime.env["GALLERY_BASE_DIR"] = runtime.homeDir
-	runtime.env["GALLERY_CONFIG_DIR"] = runtime.workingDir
-	runtime.env["GALLERY_CACHE_DIR"] = filepath.Join(runtime.workingDir, "cache")
+	runtime.env["REVERIES_BASE_DIR"] = runtime.homeDir
+	runtime.env["REVERIES_CONFIG_DIR"] = runtime.workingDir
+	runtime.env["REVERIES_CACHE_DIR"] = filepath.Join(runtime.workingDir, "cache")
 	sourceDir := filepath.Join(runtime.workingDir, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -100,13 +100,13 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(webappDir, "index.html"), []byte(`<base href="./"><script>window.__homeGallery={}</script>`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	runtime.env["GALLERY_WEBAPP_DIR"] = webappDir
+	runtime.env["REVERIES_WEBAPP_DIR"] = webappDir
 	serverCalled := false
 	runtime.serve = func(serverLaunch) error {
 		serverCalled = true
 		return nil
 	}
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	runtime.in = strings.NewReader(strings.Join([]string{
 		"1", sourceDir,
 		"2",
@@ -136,7 +136,7 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	if count := strings.Count(output.String(), "1 init"); count != 8 {
 		t.Fatalf("menu rendered %d times, want once per action plus quit", count)
 	}
-	if _, err := os.Stat(filepath.Join(runtime.workingDir, "home-gallery-export", "index.html")); err != nil {
+	if _, err := os.Stat(filepath.Join(runtime.workingDir, "reveries-export", "index.html")); err != nil {
 		t.Fatalf("static export was not published: %v", err)
 	}
 }
@@ -147,7 +147,7 @@ func TestInteractiveBlankInitCancelsWithoutWriting(t *testing.T) {
 	runtime.in = strings.NewReader("1\n\nq\n")
 	var output bytes.Buffer
 	runtime.out = &output
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	if err := runCLI(context.Background(), []string{"interactive", "--config", configFile}, runtime); err != nil {
 		t.Fatal(err)
 	}

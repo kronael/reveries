@@ -6,16 +6,16 @@ import { test, expect } from '@playwright/test'
  * prefix and answer from the wrong place, so every request the page makes is
  * recorded and checked.
  *
- * PREFIX_GALLERY_URL is the prefixed address, for example
+ * PREFIX_REVERIES_URL is the prefixed address, for example
  * http://127.0.0.1:8080/reveries/. `make e2e-local` starts the proxy; against
  * a deployed instance set it to the public address. Without it the specs skip.
  */
 
-const url = process.env.PREFIX_GALLERY_URL
+const url = process.env.PREFIX_REVERIES_URL
 const baseURL = url && (url.endsWith('/') ? url : `${url}/`)
 
 test.describe('a gallery served below a path prefix', () => {
-  test.skip(!url, 'PREFIX_GALLERY_URL is not set')
+  test.skip(!url, 'PREFIX_REVERIES_URL is not set')
   test.use({ baseURL })
 
   // A gallery without events answers api/events.json with 404 by design, so

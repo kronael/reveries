@@ -717,6 +717,10 @@ func configureServerLogger(
 			}
 			writers = append(writers, writer)
 		case "file":
+			if err := os.MkdirAll(filepath.Dir(target.File), 0o755); err != nil {
+				closeWriters(closers)
+				return nil, fmt.Errorf("create log directory for %s: %w", target.File, err)
+			}
 			handle, err := os.OpenFile(target.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 			if err != nil {
 				closeWriters(closers)
@@ -730,7 +734,7 @@ func configureServerLogger(
 	if len(writers) > 0 {
 		writer = io.MultiWriter(writers...)
 	}
-	gallery.logger = log.New(writer, "[gallery] ", 0)
+	gallery.logger = log.New(writer, "[reveries] ", 0)
 	if len(closers) == 0 {
 		return nil, nil
 	}
@@ -807,8 +811,8 @@ func commandConfig(
 		required,
 		autoConfig,
 		gallerycli.ConfigLookup{
-			ConfigFile: runtime.env["GALLERY_CONFIG"],
-			ConfigDir:  runtime.env["GALLERY_CONFIG_DIR"],
+			ConfigFile: runtime.env["REVERIES_CONFIG"],
+			ConfigDir:  runtime.env["REVERIES_CONFIG_DIR"],
 			WorkingDir: runtime.workingDir,
 			GalleryDir: runtime.galleryDir,
 			HomeDir:    runtime.homeDir,
@@ -828,7 +832,7 @@ func commandConfig(
 
 func writeCLIHelp(writer io.Writer, path []string) error {
 	if len(path) == 0 {
-		_, err := fmt.Fprintln(writer, `Usage: gallery [global options] <command> [options]
+		_, err := fmt.Fprintln(writer, `Usage: reveries [global options] <command> [options]
 
 Commands:
   index       Create, update, inspect, or journal a file index
@@ -844,6 +848,6 @@ Commands:
   plugin      List or create plugins`)
 		return err
 	}
-	_, err := fmt.Fprintf(writer, "Usage: gallery %s [options]\n", strings.Join(path, " "))
+	_, err := fmt.Fprintf(writer, "Usage: reveries %s [options]\n", strings.Join(path, " "))
 	return err
 }

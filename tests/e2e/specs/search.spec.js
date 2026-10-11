@@ -172,11 +172,11 @@ test.describe('semantic search', () => {
   })
 })
 
-const authURL = process.env.AUTH_GALLERY_URL
+const authURL = process.env.AUTH_REVERIES_URL
 const authBase = authURL && (authURL.endsWith('/') ? authURL : `${authURL}/`)
 
 test.describe('a user with a filter', () => {
-  test.skip(!authURL, 'AUTH_GALLERY_URL is not set')
+  test.skip(!authURL, 'AUTH_REVERIES_URL is not set')
 
   const as = ({ username, password }) =>
     playwrightRequest.newContext({
@@ -184,8 +184,8 @@ test.describe('a user with a filter', () => {
       httpCredentials: { username, password, send: 'always' },
     })
   const owner = {
-    username: process.env.AUTH_GALLERY_USER,
-    password: process.env.AUTH_GALLERY_PASSWORD,
+    username: process.env.AUTH_REVERIES_USER,
+    password: process.env.AUTH_REVERIES_PASSWORD,
   }
   const agent = {
     username: process.env.AUTH_AGENT_USER,

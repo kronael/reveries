@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-GALLERY_WEBAPP_DIR="${GALLERY_WEBAPP_DIR:-packages/webapp/dist}"
+REVERIES_WEBAPP_DIR="${REVERIES_WEBAPP_DIR:-packages/webapp/dist}"
 PLAYWRIGHT_BIN="${PLAYWRIGHT_BIN:-./node_modules/.bin/playwright}"
 fixture=tests/fixtures/e2e-media
 short_timeout=10s
@@ -20,13 +20,13 @@ then
   exit 1
 fi
 
-if [[ ! -f "$GALLERY_WEBAPP_DIR/index.html" ]]
+if [[ ! -f "$REVERIES_WEBAPP_DIR/index.html" ]]
 then
-  echo "Failed: no webapp build in $GALLERY_WEBAPP_DIR"
+  echo "Failed: no webapp build in $REVERIES_WEBAPP_DIR"
   exit 1
 fi
-GALLERY_WEBAPP_DIR=$(bounded "$short_timeout" realpath "$GALLERY_WEBAPP_DIR")
-export GALLERY_WEBAPP_DIR
+REVERIES_WEBAPP_DIR=$(bounded "$short_timeout" realpath "$REVERIES_WEBAPP_DIR")
+export REVERIES_WEBAPP_DIR
 
 if [[ "$PLAYWRIGHT_BIN" != /* ]]
 then
@@ -47,16 +47,16 @@ do
   fi
 done
 
-if [[ -n "${GALLERY_BIN:-}" ]]
+if [[ -n "${REVERIES_BIN:-}" ]]
 then
-  GALLERY_BIN=$(bounded "$short_timeout" realpath "$GALLERY_BIN")
+  REVERIES_BIN=$(bounded "$short_timeout" realpath "$REVERIES_BIN")
 else
   bounded 5m make -C go build
-  GALLERY_BIN=$(bounded "$short_timeout" realpath go/dist/gallery)
+  REVERIES_BIN=$(bounded "$short_timeout" realpath go/dist/reveries)
 fi
-if [[ ! -x "$GALLERY_BIN" ]]
+if [[ ! -x "$REVERIES_BIN" ]]
 then
-  echo "Failed: gallery is absent at $GALLERY_BIN"
+  echo "Failed: reveries is absent at $REVERIES_BIN"
   exit 1
 fi
 
@@ -227,9 +227,9 @@ static_nested_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
 bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
-bounded "$short_timeout" cp "$fixture/gallery.config.yml" "$work/gallery.config.yml"
-bounded "$short_timeout" cp "$fixture/gallery.config.yml" "$work/watch/gallery.config.yml"
-bounded "$short_timeout" cp "$fixture/gallery.auth.config.yml" "$work/auth/gallery.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/reveries.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/watch/reveries.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/auth/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/watch/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/auth/events.db"
@@ -243,21 +243,21 @@ bounded "$short_timeout" cp \
   "$work/source/city-night.jpg"
 bounded "$short_timeout" cp "$fixture/fixture-video.webm" "$work/source/fixture-video.webm"
 bounded "$short_timeout" sed -i \
-  -e "s/__GALLERY_PORT__/$gallery_port/" \
-  -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/gallery.config.yml"
+  -e "s/__REVERIES_PORT__/$gallery_port/" \
+  -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/reveries.config.yml"
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$auth_port/" \
-  -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/auth/gallery.config.yml"
+  -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/auth/reveries.config.yml"
 bounded "$short_timeout" sed -i \
-  -e "s/__GALLERY_PORT__/$watch_port/" \
+  -e "s/__REVERIES_PORT__/$watch_port/" \
   -e "s/__INFERENCE_PORT__/$inference_port/g" \
   -e 's/importSources: false/importSources: true/' \
-  -e 's/watchSources: false/watchSources: true/' "$work/watch/gallery.config.yml"
+  -e 's/watchSources: false/watchSources: true/' "$work/watch/reveries.config.yml"
 
 start inference node tests/e2e/local-inference.mjs "$inference_port"
 wait_for inference "http://127.0.0.1:$inference_port/ready"
 
-if ! bounded 2m "$GALLERY_BIN" run import --config "$work/gallery.config.yml" \
+if ! bounded 2m "$REVERIES_BIN" run import --config "$work/reveries.config.yml" \
   >"$work/import.log" 2>&1
 then
   echo "Failed: fresh import failed"
@@ -278,10 +278,10 @@ bounded 30s node tests/e2e/verify-fresh-import.mjs \
 
 gallery_url="http://127.0.0.1:$gallery_port/"
 start control node tests/e2e/local-control.mjs \
-  "$control_port" "$gallery_url" "$GALLERY_BIN" "$work/gallery.config.yml" "$work/gallery.log"
+  "$control_port" "$gallery_url" "$REVERIES_BIN" "$work/reveries.config.yml" "$work/gallery.log"
 wait_for control "http://127.0.0.1:$control_port/health"
 
-start auth "$GALLERY_BIN" serve --config "$work/auth/gallery.config.yml" \
+start auth "$REVERIES_BIN" serve --config "$work/auth/reveries.config.yml" \
   --no-import-sources --no-watch-sources
 wait_for auth "http://127.0.0.1:$auth_port/health"
 
@@ -290,13 +290,13 @@ start prefix node tests/e2e/prefix-proxy.mjs \
   "$prefix_port" "$prefix" "http://127.0.0.1:$gallery_port"
 wait_for prefix "http://127.0.0.1:$prefix_port/$prefix/health"
 
-if ! bounded 2m "$GALLERY_BIN" export static --config "$work/gallery.config.yml" \
+if ! bounded 2m "$REVERIES_BIN" export static --config "$work/reveries.config.yml" \
   --output "$work/static-root" --base-path / >"$work/export-root.log" 2>&1
 then
   echo "Failed: root static export failed"
   exit 1
 fi
-if ! bounded 2m "$GALLERY_BIN" export static --config "$work/gallery.config.yml" \
+if ! bounded 2m "$REVERIES_BIN" export static --config "$work/reveries.config.yml" \
   --output "$work/static-nested" --base-path /gallery/ >"$work/export-nested.log" 2>&1
 then
   echo "Failed: nested static export failed"
@@ -307,18 +307,18 @@ start static-nested node tests/e2e/static-server.mjs "$static_nested_port" "$wor
 wait_for static-root "http://127.0.0.1:$static_root_port/"
 wait_for static-nested "http://127.0.0.1:$static_nested_port/gallery/"
 
-start watch "$GALLERY_BIN" serve --config "$work/watch/gallery.config.yml"
+start watch "$REVERIES_BIN" serve --config "$work/watch/reveries.config.yml"
 wait_for watch "http://127.0.0.1:$watch_port/ready"
 
 export LOCAL_WATCH_URL="http://127.0.0.1:$watch_port/"
 export LOCAL_WATCH_SOURCE_DIR="$work/watch/source"
 export LOCAL_CITY_FIXTURE="$work/source/city-night.jpg"
-export AUTH_GALLERY_URL="http://127.0.0.1:$auth_port/"
-export AUTH_GALLERY_USER=owner
-export AUTH_GALLERY_PASSWORD=owner-e2e
+export AUTH_REVERIES_URL="http://127.0.0.1:$auth_port/"
+export AUTH_REVERIES_USER=owner
+export AUTH_REVERIES_PASSWORD=owner-e2e
 export AUTH_AGENT_USER=agent
 export AUTH_AGENT_PASSWORD=agent-e2e
-export PREFIX_GALLERY_URL="http://127.0.0.1:$prefix_port/$prefix/"
+export PREFIX_REVERIES_URL="http://127.0.0.1:$prefix_port/$prefix/"
 export LOCAL_CONTROL_URL="http://127.0.0.1:$control_port/"
 export LOCAL_SOURCE_DIR="$work/source"
 export LOCAL_DATABASE_FILE="$work/database.db"
@@ -332,6 +332,6 @@ export STATIC_NESTED_URL="http://127.0.0.1:$static_nested_port/gallery/"
 export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
-bounded 15m make e2e GALLERY_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
+bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
   E2E_SPECS=specs/local-flow.spec.js
 check_children

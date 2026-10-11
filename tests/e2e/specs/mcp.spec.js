@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test'
 for (const variant of ['root', 'prefix']) {
   test.describe(`MCP process flow at ${variant}`, () => {
     test.skip(process.env.LOCAL_MUTATIONS !== '1', 'requires a disposable local gallery')
-    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_GALLERY_URL })
+    if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_REVERIES_URL })
 
     /** The built server exposes MCP tools that share REST state and reject malformed writes. */
     test('search and collection tools use the same durable REST projection', async ({ request }) => {

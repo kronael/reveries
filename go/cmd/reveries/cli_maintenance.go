@@ -28,9 +28,9 @@ func runExportStaticCLI(ctx context.Context, invocation cliInvocation, runtime c
 	}
 	outputDir := stringValue(invocation.values["output"], "")
 	if outputDir == "" {
-		outputDir = filepath.Join(runtime.workingDir, "home-gallery-export")
+		outputDir = filepath.Join(runtime.workingDir, "reveries-export")
 	}
-	webappDir := runtime.env["GALLERY_WEBAPP_DIR"]
+	webappDir := runtime.env["REVERIES_WEBAPP_DIR"]
 	if webappDir == "" {
 		webappDir = "/app/public"
 	}

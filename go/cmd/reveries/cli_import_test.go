@@ -21,7 +21,7 @@ func TestCLIImportRunsCompletePipelineAndCommitsIndex(t *testing.T) {
 	indexFile := filepath.Join(runtime.workingDir, "photos.idx")
 	storageDir := filepath.Join(runtime.workingDir, "storage")
 	databaseFile := filepath.Join(runtime.workingDir, "database.db")
-	configFile := filepath.Join(runtime.workingDir, "gallery.config.yml")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "sources:\n  - dir: '" + sourceDir + "'\n    index: '" + indexFile + "'\n" +
 		"storage:\n  dir: '" + storageDir + "'\n" +
 		"database:\n  file: '" + databaseFile + "'\n" +

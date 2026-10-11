@@ -16,7 +16,7 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 	configFile, _ := invocation.values["config"].(string)
 	if configFile == "" {
 		configFile = filepath.Join(
-			galleryConfigDir(runtime), "gallery.config.yml",
+			galleryConfigDir(runtime), "reveries.config.yml",
 		)
 	}
 	if filepath.Ext(configFile) != ".yml" && filepath.Ext(configFile) != ".yaml" {
@@ -57,7 +57,7 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 }
 
 func findConfigTemplate(runtime cliRuntime) (string, error) {
-	const name = "gallery.config-example.yml"
+	const name = "reveries.config-example.yml"
 	candidates := []string{
 		filepath.Join(runtime.galleryDir, name),
 		filepath.Join(filepath.Dir(runtime.galleryDir), name),
@@ -83,10 +83,10 @@ func findConfigTemplate(runtime cliRuntime) (string, error) {
 }
 
 func galleryConfigDir(runtime cliRuntime) string {
-	if dir := runtime.env["GALLERY_CONFIG_DIR"]; dir != "" {
+	if dir := runtime.env["REVERIES_CONFIG_DIR"]; dir != "" {
 		return dir
 	}
-	return filepath.Join(runtime.homeDir, ".config", "home-gallery")
+	return filepath.Join(runtime.homeDir, ".config", "reveries")
 }
 
 func setInitialSources(data string, sources []string) (string, error) {
@@ -145,7 +145,7 @@ func writeAtomicFile(file string, data []byte, mode os.FileMode) (resultErr erro
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	handle, err := os.CreateTemp(dir, ".gallery-*")
+	handle, err := os.CreateTemp(dir, ".reveries-*")
 	if err != nil {
 		return err
 	}

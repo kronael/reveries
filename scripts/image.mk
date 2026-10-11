@@ -1,16 +1,16 @@
 DOCKER_BIN ?= docker
 DOCKER_PRIVILEGE ?=
-GALLERY_IMAGE ?= reveries-gallery:local
+REVERIES_IMAGE ?= reveries:local
 INFERENCE_IMAGE ?= reveries-inference:local
 INFERENCE_CORPUS_DIR ?= /srv/data/reveries_dev/photos
 SOURCE_COMMIT ?= $(shell git rev-parse --verify HEAD)
 
 DOCKER_IMAGE_COMMAND := $(strip $(DOCKER_PRIVILEGE) $(DOCKER_BIN))
 
-.PHONY: image image-check image-gallery image-inference image-test
+.PHONY: image image-check image-reveries image-inference image-test
 .NOTPARALLEL: image
 
-image: image-gallery image-inference
+image: image-reveries image-inference
 
 image-check:
 	bash -n scripts/image-test.sh
@@ -24,13 +24,13 @@ image-check:
 	$(DOCKER_IMAGE_COMMAND) compose --file docker-compose.yml \
 		--profile extraction config >/dev/null
 	$(DOCKER_IMAGE_COMMAND) compose --dry-run --file docker-compose.yml \
-		build gallery inference-embeddings
+		build reveries inference-embeddings
 
-image-gallery:
+image-reveries:
 	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
-		--memory 2g --file Dockerfile.gallery \
+		--memory 2g --file Dockerfile.reveries \
 		--build-arg SOURCE_COMMIT="$(SOURCE_COMMIT)" \
-		--tag "$(GALLERY_IMAGE)" .
+		--tag "$(REVERIES_IMAGE)" .
 
 image-inference:
 	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
@@ -40,7 +40,7 @@ image-inference:
 
 image-test: image
 	DOCKER_BIN="$(DOCKER_BIN)" DOCKER_PRIVILEGE="$(DOCKER_PRIVILEGE)" \
-		GALLERY_IMAGE="$(GALLERY_IMAGE)" \
+		REVERIES_IMAGE="$(REVERIES_IMAGE)" \
 		INFERENCE_IMAGE="$(INFERENCE_IMAGE)" \
 		INFERENCE_CORPUS_DIR="$(INFERENCE_CORPUS_DIR)" \
 		EXPECTED_SOURCE_COMMIT="$(SOURCE_COMMIT)" \

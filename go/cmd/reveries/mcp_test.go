@@ -150,7 +150,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GALLERY_WEBAPP_DIR", webappDir(t))
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 	eventFile := filepath.Join(t.TempDir(), "events.db")
 	config := writeConfig(t, "database: {file: '"+filepath.Join(fixture, "database.db")+"'}\n"+
 		"storage: {dir: '"+filepath.Join(fixture, "storage")+"'}\n"+
