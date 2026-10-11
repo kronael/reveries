@@ -1,5 +1,6 @@
 .cache
 .ship
+/.claude/plans/
 .vscode
 .nyc_output
 .tap
