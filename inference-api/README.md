@@ -1,24 +1,30 @@
 # Reveries inference API
 
-Python 3.13 FastAPI service for SigLIP image/text embeddings, object detection,
-and face annotations. The Node gallery calls it over HTTP; model files are
-included in the production image and runtime downloads are disabled.
+Python 3.13 FastAPI services provide SigLIP image/text embeddings, object
+detection, and face descriptors to the Go backend over HTTP. One image serves
+two profiles: embeddings, and objects plus faces. The Linux image uses glibc
+to reclaim unused CPU inference buffers between object requests.
+
+Pinned model files are included in the production image. Runtime downloads
+are disabled. Model source notices and licenses are listed in [NOTICE](NOTICE).
 
 ```sh
 make prepare
 make test
-uv run uvicorn main:app --host 127.0.0.1 --port 3001
+uv run uvicorn main:embeddings_app --host 127.0.0.1 --port 49180
+uv run uvicorn main:vision_app --host 127.0.0.1 --port 49181
 ```
 
-The service preserves the gallery's existing endpoints:
+Each profile exposes the plugin service contract:
 
 - `GET /health` — process liveness
 - `GET /ready` — model readiness
-- `POST /embeddings` — raw `image/jpeg`
-- `POST /text-embed` — JSON `{"text":"sunset at beach"}`
-- `POST /objects` — raw `image/jpeg`
-- `POST /faces` — raw `image/jpeg`
+- `GET /plugin.json` — capabilities, model identity, and field paths
+- `POST /extract?capability=semanticEmbeddings` — raw `image/jpeg`, embeddings profile
+- `POST /extract?capability=objects` — raw `image/jpeg`, vision profile
+- `POST /extract?capability=faces` — raw `image/jpeg`, vision profile
+- `POST /text-embed` — JSON `{"text":"sunset at beach"}`, embeddings profile
 
-The object and face adapters retain the legacy response identities expected by
-the gallery (`cocossd`/`mobilenet_v2` and `face-api`). Their implementations
-use pinned DETR, YuNet, and SFace assets downloaded while the image is built.
+The adapters use pinned SigLIP, DETR, YuNet, and SFace assets. Extraction preserves
+the HomeGallery artifact formats. SFace produces identity descriptors without
+age, expression, or gender measurements.

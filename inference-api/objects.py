@@ -1,3 +1,4 @@
+import ctypes
 from collections.abc import Mapping
 from pathlib import Path
 from threading import Lock
@@ -91,6 +92,9 @@ class Objects:
         self.runtime_model = runtime_model
         self.runtime_version = runtime_version
         self._lock = Lock()
+        self._trim = ctypes.CDLL(None).malloc_trim
+        self._trim.argtypes = [ctypes.c_size_t]
+        self._trim.restype = ctypes.c_int
 
     @classmethod
     def load(
@@ -135,9 +139,12 @@ class Objects:
             boxes = [
                 [float(coordinate) for coordinate in box] for box in result["boxes"]
             ]
-            return map_object_detections(
+            detections = map_object_detections(
                 scores,
                 labels,
                 boxes,
                 self.model.config.id2label,
             )
+            del inputs, outputs, size, result
+            self._trim(0)
+            return detections
