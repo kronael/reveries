@@ -129,7 +129,9 @@ def test_object_load_uses_local_auto_model_factories() -> None:
 
     path = Path(settings.model_dir, "objects")
     assert processor_factory.call_args_list == [call(path, local_files_only=True)]
-    assert model_factory.call_args_list == [call(path, local_files_only=True)]
+    assert model_factory.call_args_list == [
+        call(path, local_files_only=True, use_pretrained_backbone=False)
+    ]
     model.eval.assert_called_once_with()
     assert adapter.runtime_model == settings.object_model
     assert adapter.runtime_version == settings.object_revision

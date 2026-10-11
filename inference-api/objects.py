@@ -51,12 +51,26 @@ class ObjectProcessor(Protocol):
     ) -> list[ObjectDetectionResult]: ...
 
 
+class ObjectModelFactory(Protocol):
+    def __call__(
+        self,
+        pretrained_model_name_or_path: str | Path,
+        *,
+        local_files_only: bool,
+        use_pretrained_backbone: bool,
+    ) -> ObjectModel: ...
+
+
+class ObjectModelClass(Protocol):
+    from_pretrained: ObjectModelFactory
+
+
 OBJECT_PROCESSOR_FACTORY = cast(
     LocalModelClass[ObjectProcessor],
     AutoImageProcessor,
 ).from_pretrained
 OBJECT_MODEL_FACTORY = cast(
-    LocalModelClass[ObjectModel],
+    ObjectModelClass,
     AutoModelForObjectDetection,
 ).from_pretrained
 
@@ -85,7 +99,7 @@ class Objects:
         processor_factory: LocalModelFactory[
             ObjectProcessor
         ] = OBJECT_PROCESSOR_FACTORY,
-        model_factory: LocalModelFactory[ObjectModel] = OBJECT_MODEL_FACTORY,
+        model_factory: ObjectModelFactory = OBJECT_MODEL_FACTORY,
     ) -> "Objects":
         path = Path(settings.model_dir, "objects")
         processor = processor_factory(
@@ -95,6 +109,7 @@ class Objects:
         model = model_factory(
             path,
             local_files_only=True,
+            use_pretrained_backbone=False,
         )
         model.eval()
         return cls(
