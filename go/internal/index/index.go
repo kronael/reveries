@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -37,10 +38,6 @@ type Entry struct {
 	MtimeMs        float64 `json:"mtimeMs"`
 	CtimeMs        float64 `json:"ctimeMs"`
 	BirthtimeMs    float64 `json:"birthtimeMs"`
-	Atime          string  `json:"atime"`
-	Mtime          string  `json:"mtime"`
-	Ctime          string  `json:"ctime"`
-	Birthtime      string  `json:"birthtime"`
 	Created        string  `json:"created"`
 	Filename       string  `json:"filename"`
 	SHA1Sum        string  `json:"sha1sum"`
@@ -51,6 +48,7 @@ type Entry struct {
 	IsSymbolicLink bool    `json:"isSymbolicLink"`
 	IsOther        bool    `json:"isOther"`
 	FileType       string  `json:"fileType"`
+	Mtime          string  `json:"-"`
 }
 
 type File struct {
@@ -107,6 +105,10 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 	if err != nil {
 		return Result{}, err
 	}
+	ignore, err := newIgnoreMatcher(patterns)
+	if err != nil {
+		return Result{}, err
+	}
 	maximum, err := parseFileSize(options.MaxFileSize)
 	if err != nil {
 		return Result{}, err
@@ -116,7 +118,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		known[entry.Filename] = entry
 	}
 	limit := newLimit(len(current.Data), options.AddLimits)
-	entries, exceeded, err := walk(ctx, base, known, patterns, maximum, options, limit)
+	entries, exceeded, err := walk(ctx, base, known, ignore, maximum, options, limit)
 	if err != nil {
 		return Result{}, err
 	}
@@ -168,14 +170,12 @@ func Read(filename string) (File, bool, error) {
 		return File{}, false, fmt.Errorf("open index %s: %w", filename, err)
 	}
 	defer handle.Close()
-	reader, err := gzip.NewReader(handle)
+	data, err := readJSONGzip(handle)
 	if err != nil {
 		return File{}, false, fmt.Errorf("read index %s: %w", filename, err)
 	}
-	defer reader.Close()
 	var index File
-	decoder := json.NewDecoder(reader)
-	if err := decoder.Decode(&index); err != nil {
+	if err := json.Unmarshal(data, &index); err != nil {
 		return File{}, false, fmt.Errorf("decode index %s: %w", filename, err)
 	}
 	if index.Type != Type {
@@ -184,6 +184,7 @@ func Read(filename string) (File, bool, error) {
 	if index.Data == nil {
 		return File{}, false, fmt.Errorf("index %s has no data array", filename)
 	}
+	hydrateEntries(index.Data)
 	return index, true, nil
 }
 
@@ -203,19 +204,44 @@ func ReadJournal(indexFilename, journal string) (Journal, error) {
 		return Journal{}, fmt.Errorf("open journal %s: %w", filename, err)
 	}
 	defer handle.Close()
-	reader, err := gzip.NewReader(handle)
+	data, err := readJSONGzip(handle)
 	if err != nil {
 		return Journal{}, fmt.Errorf("read journal %s: %w", filename, err)
 	}
-	defer reader.Close()
 	var result Journal
-	if err := json.NewDecoder(reader).Decode(&result); err != nil {
+	if err := json.Unmarshal(data, &result); err != nil {
 		return Journal{}, fmt.Errorf("decode journal %s: %w", filename, err)
 	}
 	if result.Type != JournalType {
 		return Journal{}, fmt.Errorf("invalid journal type %q", result.Type)
 	}
+	if result.Base == "" || result.IndexCreated == "" || result.Data.Adds == nil ||
+		result.Data.Changes == nil || result.Data.Removes == nil {
+		return Journal{}, fmt.Errorf("journal %s is incomplete", filename)
+	}
+	hydrateEntries(result.Data.Adds)
+	hydrateEntries(result.Data.Changes)
+	hydrateEntries(result.Data.Removes)
 	return result, nil
+}
+
+func hydrateEntries(entries []Entry) {
+	for entryIndex := range entries {
+		entries[entryIndex].Mtime = iso(millisTime(entries[entryIndex].MtimeMs))
+	}
+}
+
+func readJSONGzip(handle *os.File) ([]byte, error) {
+	reader, err := gzip.NewReader(handle)
+	if err != nil {
+		return nil, err
+	}
+	data, readErr := io.ReadAll(reader)
+	closeErr := reader.Close()
+	if err := errors.Join(readErr, closeErr); err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 func ApplyJournal(indexFilename, journal string, keep, dryRun bool) (File, error) {
@@ -236,8 +262,21 @@ func ApplyJournal(indexFilename, journal string, keep, dryRun bool) (File, error
 			change.IndexCreated, index.Created,
 		)
 	}
+	if exists && change.Base != index.Base {
+		return File{}, fmt.Errorf(
+			"journal base %s does not match index base %s", change.Base, index.Base,
+		)
+	}
 	if !exists {
 		index = File{Type: Type, Created: iso(time.Now()), Base: change.Base, Data: []Entry{}}
+	}
+	if exists && emptyChanges(change.Data) {
+		if !dryRun && !keep {
+			if err := os.Remove(JournalFilename(indexFilename, journal)); err != nil {
+				return File{}, fmt.Errorf("remove journal: %w", err)
+			}
+		}
+		return index, nil
 	}
 	entries := applyChanges(index, change)
 	result := File{Type: Type, Created: iso(time.Now()), Base: change.Base, Data: entries}
@@ -274,7 +313,7 @@ func walk(
 	ctx context.Context,
 	base string,
 	known map[string]Entry,
-	patterns []string,
+	ignore *ignoreMatcher,
 	maximum int64,
 	options Options,
 	limit *entryLimit,
@@ -282,6 +321,12 @@ func walk(
 	entries := []Entry{}
 	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
+			if errors.Is(walkErr, fs.ErrPermission) {
+				if filename == base {
+					return nil
+				}
+				return filepath.SkipDir
+			}
 			return walkErr
 		}
 		if err := ctx.Err(); err != nil {
@@ -295,37 +340,52 @@ func walk(
 			return err
 		}
 		relative = filepath.ToSlash(relative)
-		if excluded(relative, item.IsDir(), patterns) {
+		if ignore.excluded(relative, item.IsDir()) {
 			if item.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if item.IsDir() && options.ExcludeIfPresent != "" {
-			_, err := os.Stat(filepath.Join(filename, options.ExcludeIfPresent))
-			if err == nil {
-				return filepath.SkipDir
-			}
-			if !os.IsNotExist(err) {
-				return err
-			}
-		}
 		info, err := item.Info()
 		if err != nil {
 			return fmt.Errorf("stat %s: %w", filename, err)
 		}
-		if maximum > 0 && info.Mode().IsRegular() && info.Size() > maximum {
+		if maximum > 0 && info.Size() > maximum {
 			previous, exists := known[relative]
 			if !options.KeepKnown || !exists || previous.Size != info.Size() {
+				if item.IsDir() {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 		}
 		if _, exists := known[relative]; !exists && !limit.allow() {
+			if item.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
-		entries = append(entries, statEntry(relative, info, now(options)))
-		if item.Type()&os.ModeSymlink != 0 && item.IsDir() {
-			return filepath.SkipDir
+		entries = append(entries, statEntry(relative, filename, info, now(options)))
+		if item.IsDir() && options.ExcludeIfPresent != "" {
+			marker := filepath.Join(filename, options.ExcludeIfPresent)
+			markerInfo, markerErr := os.Stat(marker)
+			if markerErr == nil {
+				markerRelative := filepath.ToSlash(filepath.Join(relative, options.ExcludeIfPresent))
+				if !ignore.excluded(markerRelative, markerInfo.IsDir()) {
+					knownMarker, knownExists := known[markerRelative]
+					withinMaximum := maximum <= 0 || markerInfo.Size() <= maximum ||
+						options.KeepKnown && knownExists && knownMarker.Size == markerInfo.Size()
+					if withinMaximum && (knownExists || limit.allow()) {
+						entries = append(entries, statEntry(
+							markerRelative, marker, markerInfo, now(options),
+						))
+					}
+				}
+				return filepath.SkipDir
+			}
+			if !os.IsNotExist(markerErr) {
+				return markerErr
+			}
 		}
 		return nil
 	})
@@ -335,10 +395,10 @@ func walk(
 	return entries, limit.exceeded, nil
 }
 
-func statEntry(filename string, info os.FileInfo, created time.Time) Entry {
+func statEntry(relative, filename string, info os.FileInfo, created time.Time) Entry {
 	entry := Entry{
 		Mode: uint32(info.Mode()), Size: info.Size(), Created: iso(created),
-		Filename: filename, IsDirectory: info.IsDir(), IsFile: info.Mode().IsRegular(),
+		Filename: relative, IsDirectory: info.IsDir(), IsFile: info.Mode().IsRegular(),
 		IsSymbolicLink: info.Mode()&os.ModeSymlink != 0,
 	}
 	entry.IsOther = !entry.IsDirectory && !entry.IsFile && !entry.IsSymbolicLink
@@ -353,7 +413,7 @@ func statEntry(filename string, info os.FileInfo, created time.Time) Entry {
 		entry.FileType = "o"
 	}
 	entry.Mtime = iso(info.ModTime())
-	entry.MtimeMs = float64(info.ModTime().UnixNano()) / float64(time.Millisecond)
+	entry.MtimeMs = unixMillis(info.ModTime())
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
 		entry.Dev = uint64(stat.Dev)
 		entry.Mode = stat.Mode
@@ -366,13 +426,21 @@ func statEntry(filename string, info os.FileInfo, created time.Time) Entry {
 		entry.Blocks = stat.Blocks
 		atime := time.Unix(stat.Atim.Sec, stat.Atim.Nsec)
 		ctime := time.Unix(stat.Ctim.Sec, stat.Ctim.Nsec)
-		entry.Atime = iso(atime)
-		entry.Ctime = iso(ctime)
-		entry.AtimeMs = float64(atime.UnixNano()) / float64(time.Millisecond)
-		entry.CtimeMs = float64(ctime.UnixNano()) / float64(time.Millisecond)
+		entry.AtimeMs = unixMillis(atime)
+		entry.CtimeMs = unixMillis(ctime)
 	}
-	entry.Birthtime = "1970-01-01T00:00:00.000Z"
+	entry.BirthtimeMs = birthtimeMillis(filename, entry.CtimeMs)
 	return entry
+}
+
+func unixMillis(value time.Time) float64 {
+	return float64(value.Unix())*1000 + float64(value.Nanosecond())/1e6
+}
+
+func millisTime(value float64) time.Time {
+	seconds := int64(value / 1000)
+	nanoseconds := int64((value - float64(seconds)*1000) * 1e6)
+	return time.Unix(seconds, nanoseconds)
 }
 
 func checksumEntries(ctx context.Context, base string, entries []Entry, stamp time.Time) error {
@@ -558,33 +626,8 @@ func readPatterns(configured []string, filename string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read excludes %s: %w", filename, err)
 	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			patterns = append(patterns, line)
-		}
-	}
+	patterns = append(patterns, strings.Split(string(data), "\n")...)
 	return patterns, nil
-}
-
-func excluded(filename string, directory bool, patterns []string) bool {
-	excluded := false
-	for _, pattern := range patterns {
-		negated := strings.HasPrefix(pattern, "!")
-		pattern = strings.TrimPrefix(pattern, "!")
-		pattern = strings.TrimPrefix(filepath.ToSlash(pattern), "/")
-		pattern = strings.TrimSuffix(pattern, "/")
-		matched, _ := filepath.Match(filepath.FromSlash(pattern), filepath.FromSlash(filename))
-		if !strings.Contains(pattern, "/") {
-			baseMatched, _ := filepath.Match(pattern, filepath.Base(filename))
-			matched = matched || baseMatched
-		}
-		matched = matched || filename == pattern || strings.HasPrefix(filename, pattern+"/")
-		if matched && (directory || !strings.HasSuffix(pattern, "/")) {
-			excluded = !negated
-		}
-	}
-	return excluded
 }
 
 func parseFileSize(value string) (int64, error) {
@@ -615,9 +658,6 @@ type entryLimit struct {
 }
 
 func newLimit(entryCount int, value string) *entryLimit {
-	if value == "" {
-		return &entryLimit{maximum: -1}
-	}
 	parts := strings.Split(value, ",")
 	numbers := []float64{200, 500, 1, 8000}
 	for index := range min(len(parts), len(numbers)) {

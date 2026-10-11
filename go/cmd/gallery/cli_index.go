@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -53,9 +52,6 @@ func runIndexCLI(ctx context.Context, invocation cliInvocation, runtime cliRunti
 		stats, err := galleryindex.ReadStats(indexFile)
 		if err != nil {
 			return err
-		}
-		if boolValue(invocation.values["json"], false) {
-			return json.NewEncoder(runtime.out).Encode(stats)
 		}
 		_, err = fmt.Fprint(runtime.out, galleryindex.FormatStats(stats))
 		return err
