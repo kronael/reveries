@@ -108,7 +108,7 @@ const importSources = async control => {
   return result.output.trim()
 }
 
-test('fresh static exports load at root and nested paths with deep-link reload', async ({ browser }) => {
+test('fresh static exports preserve collection playback and deep links', async ({ browser }) => {
   for (const baseURL of [staticRootURL, staticNestedURL]) {
     const context = await browser.newContext({ baseURL })
     const page = await context.newPage()
@@ -117,8 +117,38 @@ test('fresh static exports load at root and nested paths with deep-link reload',
     page.on('request', request => requests.push(request.url()))
     await page.goto('./')
     await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+    await page.getByRole('button', { name: 'Collections' }).click()
+    await expect(page).toHaveURL(new URL('collections', baseURL).href)
+    await expect(page.getByRole('heading', { name: 'Collections' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Create collection' })).toBeDisabled()
+    await page.getByRole('link', { name: 'Exported highlights' }).click()
+    await expect(page).toHaveURL(new URL('collections/exported-highlights', baseURL).href)
+    await expect(page.getByRole('heading', { name: 'Exported highlights' })).toBeVisible()
+    await expect(page.getByText('This gallery is read-only. Collection changes are disabled.'))
+      .toBeVisible()
+    await expect(page.getByRole('button', { name: 'Edit collection' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Delete collection' })).toBeDisabled()
+    const members = page.getByRole('list', { name: 'Collection members' })
+      .getByRole('listitem')
+    await expect(members).toHaveText([
+      'fixture-video.webm',
+      'Missing media',
+      'golden-retriever.jpg',
+    ])
+    const player = page.getByRole('region', { name: 'Collection player' })
+    await expect(player.getByRole('status')).toHaveText('1 of 2: fixture-video.webm')
+    await player.getByRole('button', { name: 'Next' }).click()
+    await expect(player.getByRole('status')).toHaveText('2 of 2: golden-retriever.jpg')
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Exported highlights' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Collection player' }).getByRole('status'))
+      .toHaveText('1 of 2: fixture-video.webm')
+    await page.getByRole('link', { name: 'Open media' }).click()
+    await expect(page).toHaveURL(new URL('view/b4527768d519', baseURL).href)
+    await expect(page.locator('video[aria-label="fixture-video.webm"]')).toBeVisible()
+    await page.goto('./')
     await page.getByRole('button', { name: 'Open golden-retriever.jpg' }).click()
-    await expect(page).toHaveURL(/\/view\/1170e91/)
+    await expect(page).toHaveURL(new URL('view/1170e91d4691', baseURL).href)
     await page.reload()
     await expect(page.getByRole('img', { name: 'golden-retriever.jpg' })).toBeVisible()
     expect(requests.filter(url => /^https?:/.test(url) && !url.startsWith(baseURL))).toEqual([])

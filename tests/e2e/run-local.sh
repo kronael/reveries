@@ -281,6 +281,21 @@ start control node tests/e2e/local-control.mjs \
   "$control_port" "$gallery_url" "$REVERIES_BIN" "$work/reveries.config.yml" "$work/gallery.log"
 wait_for control "http://127.0.0.1:$control_port/health"
 
+if ! collection_status=$(bounded "$short_timeout" curl --silent --show-error \
+  --output "$work/collection-event-response.json" --write-out '%{http_code}' \
+  --header 'Content-Type: application/json' \
+  --data-binary "@$fixture/static-collection-event.json" "${gallery_url}api/events")
+then
+  echo "Failed: static collection event request failed"
+  exit 1
+fi
+if [[ "$collection_status" != 201 ]]
+then
+  echo "Failed: static collection event returned $collection_status"
+  bounded "$short_timeout" sed -n '1,120p' "$work/collection-event-response.json"
+  exit 1
+fi
+
 start auth "$REVERIES_BIN" serve --config "$work/auth/reveries.config.yml" \
   --no-import-sources --no-watch-sources
 wait_for auth "http://127.0.0.1:$auth_port/health"
