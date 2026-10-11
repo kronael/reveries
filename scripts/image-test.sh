@@ -230,16 +230,16 @@ grep --fixed-strings "  - dir: '/work/source'" \
   "$tmp/data/config/gallery.config.yml" >/dev/null
 
 run_container "${name_prefix}-index" index create \
-  --config /work/data/config/gallery.config.yml
+  --directory /work/source --index /work/data/index-contract.idx
 run_container "${name_prefix}-import" run import \
   --config /work/data/config/gallery.config.yml
 
 index_file="$tmp/data/config/source.idx"
 exif_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-exif.json"
-preview_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-preview-800.jpg"
+preview_file="$tmp/data/storage/88/f4/a507d88c84411c6f59d4bb619b3f7db756ac-image-preview-800.jpg"
 failures_file="$tmp/data/storage/extraction-failures.ndjson"
 
-for file in "$index_file" "$exif_file" "$preview_file" \
+for file in "$tmp/data/index-contract.idx" "$index_file" "$exif_file" "$preview_file" \
   "$tmp/data/database.db" "$failures_file"
 do
   if [[ ! -e "$file" ]]
@@ -263,7 +263,7 @@ containers+=("$probe_name")
 docker_timed run --rm --name "$probe_name" --entrypoint ffprobe \
   --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" --volume "$tmp:/work:ro" \
   "$GALLERY_IMAGE" -v error /work/data/storage/88/f4/\
-a507d88c84411c6f59d4bb619b3f7db756ac-preview-800.jpg
+a507d88c84411c6f59d4bb619b3f7db756ac-image-preview-800.jpg
 
 root_name="${name_prefix}-root"
 start_server "$root_name" ""
@@ -291,7 +291,7 @@ start_server "$prefix_name" "/reveries"
 curl --fail --silent --show-error "$server_url/" \
   | grep --fixed-strings '<div id="app">' >/dev/null
 prefix_database=$(curl --fail --silent --show-error \
-  "$server_url/api/database.json?q=tags:image-test")
+  "$server_url/api/database.json?q=tag:image-test")
 grep --fixed-strings "\"id\":\"${expected_hash}\"" <<<"$prefix_database" >/dev/null
 grep --fixed-strings '"image-test"' <<<"$prefix_database" >/dev/null
 stop_server "$prefix_name"
