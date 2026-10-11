@@ -5,6 +5,7 @@ import { usePreviewSize } from "./usePreviewSize";
 import { useClientRect } from '../utils/useClientRect'
 import { MediaAnnotations } from "./MediaAnnotations";
 import { useAppConfig } from "../config/useAppConfig";
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 type MediaPreview = {
   size: number
@@ -49,7 +50,7 @@ function getMediaPreviews(media, downloadableIndices: string[] = []) {
     const size = +match[1]
     const hasSize = !!result.find(preview => preview.size == size)
     if (!hasSize) {
-      result.push({size: +match[1], url: `files/${url}`})
+      result.push({size: +match[1], url: toAbsoluteUrl(`files/${url}`)})
     }
     return result
   }, [] as MediaPreview[])
@@ -58,7 +59,9 @@ function getMediaPreviews(media, downloadableIndices: string[] = []) {
     const file = media.files.find(file => file.type == 'image' && downloadableIndices.includes(file.index))
     if (file) {
       const size = Math.max(media.height, media.width)
-      mediaPreviews.push({size, url: `api/sources/${file.index}/${file.filename}`})
+      const filename = file.filename.split('/').map(encodeURIComponent).join('/')
+      const url = `api/sources/${encodeURIComponent(file.index)}/${filename}`
+      mediaPreviews.push({size, url: toAbsoluteUrl(url)})
     }
   }
 
@@ -82,7 +85,7 @@ function getRequiredSize(rect: {width: number, height: number}, media: {width: n
   const rectRatio = rect.width / rect.height
   const mediaRatio = media.width / media.height
 
-  let rectScale: number // scale factor for image to fit into rect
+  let rectScale: number
   if (rectRatio > mediaRatio) {
     rectScale = rect.height / media.height
   } else {
@@ -91,9 +94,9 @@ function getRequiredSize(rect: {width: number, height: number}, media: {width: n
 
   const scale = rectScale * zoomFactor * (window.devicePixelRatio || 1)
   let requiredSize: number
-  if (mediaRatio > 1) { // landscape
+  if (mediaRatio > 1) {
     requiredSize = media.width * scale
-  } else { // portrait
+  } else {
     requiredSize = media.height * scale
   }
 
