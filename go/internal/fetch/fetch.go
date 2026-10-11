@@ -51,6 +51,15 @@ type entryIdentity struct {
 	Previews []string
 }
 
+type responseStatusError struct {
+	url    string
+	status int
+}
+
+func (responseError responseStatusError) Error() string {
+	return fmt.Sprintf("GET %s: HTTP %d", responseError.url, responseError.status)
+}
+
 // Once downloads and atomically merges one remote gallery snapshot.
 func Once(ctx context.Context, options Options) (Result, error) {
 	client := httpClient(options)
@@ -89,7 +98,10 @@ func Once(ctx context.Context, options Options) (Result, error) {
 	result := Result{RemoteEntries: len(remote.Data), Entries: len(merged)}
 	remoteEvents, err := fetchEvents(ctx, client, options)
 	if err != nil {
-		return result, err
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		remoteEvents = nil
 	}
 	downloads, err := downloadEntries(local.Data, remote.Data, options.DownloadAll)
 	if err != nil {
@@ -261,14 +273,18 @@ func fetchEvents(
 	}
 	data, err := request(ctx, client, endpoint)
 	if err != nil {
+		var statusError responseStatusError
+		if errors.As(err, &statusError) && statusError.status == http.StatusNotFound {
+			return nil, nil
+		}
 		return nil, err
 	}
 	var remote events.Database
 	if err := json.Unmarshal(data, &remote); err != nil {
-		return nil, fmt.Errorf("decode remote events: %w", err)
+		return nil, nil
 	}
 	if !events.IsEventTypeCompatible(remote.Type) {
-		return nil, fmt.Errorf("incompatible remote events type %q", remote.Type)
+		return nil, nil
 	}
 	return remote.Data, nil
 }
@@ -288,7 +304,8 @@ func httpClient(options Options) *http.Client {
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.ResponseHeaderTimeout = 60 * time.Second
-	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: options.Insecure} //nolint:gosec // Explicit CLI --insecure compatibility option.
+	// The explicit CLI --insecure option disables certificate verification.
+	transport.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, InsecureSkipVerify: options.Insecure} //nolint:gosec
 	return &http.Client{Timeout: 60 * time.Second, Transport: transport}
 }
 
@@ -308,7 +325,9 @@ func request(ctx context.Context, client *http.Client, endpoint *url.URL) ([]byt
 		return nil, err
 	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("GET %s: HTTP %d", publicURL(endpoint), response.StatusCode)
+		return nil, responseStatusError{
+			url: publicURL(endpoint), status: response.StatusCode,
+		}
 	}
 	if len(data) > maximum {
 		return nil, fmt.Errorf("GET %s: response exceeds 256 MiB", publicURL(endpoint))

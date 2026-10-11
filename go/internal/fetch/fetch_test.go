@@ -165,7 +165,7 @@ func TestOnceAuthenticatesReusesFilesAndDownloadsAllRemoteIndexPreviews(t *testi
 	}
 }
 
-func TestFailedEventsFetchDoesNotReplaceDatabase(t *testing.T) {
+func TestOnceSkipsRemoteEventsHTTPFailure(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/api/database.json":
@@ -185,12 +185,92 @@ func TestFailedEventsFetchDoesNotReplaceDatabase(t *testing.T) {
 	if err := writeGzipAtomic(databaseFile, []byte(original)); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Once(context.Background(), Options{
+	result, err := Once(context.Background(), Options{
 		ServerURL: server.URL, DatabaseFile: databaseFile,
 		EventsFile: filepath.Join(root, "events.db"), StorageDir: filepath.Join(root, "storage"),
 	})
-	if err == nil || !strings.Contains(err.Error(), "HTTP 503") {
-		t.Fatalf("error=%v", err)
+	if err != nil || result.RemoteEntries != 0 || result.Entries != 1 {
+		t.Fatalf("result=%+v error=%v", result, err)
+	}
+	after, readErr := readGzip(databaseFile)
+	if readErr != nil || string(after) == original {
+		t.Fatalf("database=%s err=%v", after, readErr)
+	}
+}
+
+func TestOnceSkipsRemoteEventsNetworkFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/api/database.json":
+			writeFetchJSON(t, writer, map[string]any{
+				"type": "home-gallery/database@1.3.0",
+				"data": []any{map[string]any{
+					"id": "remote", "date": "2026-01-01",
+					"files": []any{}, "previews": []any{},
+				}},
+			})
+		case "/api/events.json":
+			connection, _, err := writer.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if err := connection.Close(); err != nil {
+				t.Error(err)
+			}
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	databaseFile := filepath.Join(root, "database.db")
+	result, err := Once(context.Background(), Options{
+		ServerURL: server.URL, DatabaseFile: databaseFile,
+		EventsFile: filepath.Join(root, "events.db"), StorageDir: filepath.Join(root, "storage"),
+	})
+	if err != nil || result.RemoteEntries != 1 || result.Entries != 1 {
+		t.Fatalf("result=%+v error=%v", result, err)
+	}
+	entries := readFetchEntries(t, databaseFile)
+	if len(entries) != 1 || entries[0].ID != "remote" {
+		t.Fatalf("entries=%+v", entries)
+	}
+}
+
+func TestOnceReturnsLocalEventsWriteFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/api/database.json":
+			writeFetchJSON(t, writer, map[string]any{
+				"type": "home-gallery/database@1.3.0", "data": []any{},
+			})
+		case "/api/events.json":
+			writeFetchJSON(t, writer, map[string]any{
+				"type": events.HeaderType,
+				"data": []events.Event{{Type: "tag", ID: "remote"}},
+			})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	root := t.TempDir()
+	blocker := filepath.Join(root, "blocker")
+	if err := os.WriteFile(blocker, []byte("block"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	databaseFile := filepath.Join(root, "database.db")
+	original := `{"type":"home-gallery/database@1.3.0","created":"old","data":[]}`
+	if err := writeGzipAtomic(databaseFile, []byte(original)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Once(context.Background(), Options{
+		ServerURL: server.URL, DatabaseFile: databaseFile,
+		EventsFile: filepath.Join(blocker, "events.db"), StorageDir: filepath.Join(root, "storage"),
+	})
+	if err == nil {
+		t.Fatal("local events write failure succeeded")
 	}
 	after, readErr := readGzip(databaseFile)
 	if readErr != nil || string(after) != original {
@@ -250,21 +330,35 @@ func TestWatchDoesNotApplySnapshotTimeoutToEventStream(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	done := make(chan error, 1)
 	root := t.TempDir()
 	go func() {
-		done <- Watch(ctx, Options{ServerURL: server.URL, DatabaseFile: filepath.Join(root, "database.db"), StorageDir: filepath.Join(root, "storage"), Client: &http.Client{Timeout: 25 * time.Millisecond}}, nil)
+		done <- Watch(ctx, Options{
+			ServerURL: server.URL, DatabaseFile: filepath.Join(root, "database.db"),
+			StorageDir: filepath.Join(root, "storage"),
+			Client:     &http.Client{Timeout: 25 * time.Millisecond},
+		}, nil)
 	}()
-	<-streamStarted
+	select {
+	case <-streamStarted:
+	case <-ctx.Done():
+		t.Fatalf("event stream did not start: %v", ctx.Err())
+	}
 	select {
 	case err := <-done:
 		t.Fatalf("quiet stream ended at snapshot timeout: %v", err)
 	case <-time.After(75 * time.Millisecond):
 	}
 	cancel()
-	if err := <-done; !errors.Is(err, context.Canceled) {
-		t.Fatalf("watch error=%v", err)
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("watch error=%v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("watch did not stop after cancellation")
 	}
 }
 

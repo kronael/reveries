@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -36,6 +37,8 @@ type MetaOptions struct {
 // MetaResult reports XMP sidecars selected and written.
 type MetaResult struct{ Selected, Written int }
 
+var errExternalSidecar = errors.New("external sidecar")
+
 // ExportMeta applies durable events and publishes tag changes to XMP sidecars.
 func ExportMeta(options MetaOptions) (MetaResult, error) {
 	roots, err := indexRoots(options.IndexFiles)
@@ -51,28 +54,35 @@ func ExportMeta(options MetaOptions) (MetaResult, error) {
 		if len(record.entry.Files) == 0 {
 			continue
 		}
-		primary := record.entry.Files[0]
-		root := roots[primary.Index]
-		if root == "" {
-			continue
+		for _, primary := range record.entry.Files {
+			if strings.EqualFold(filepath.Ext(primary.Filename), ".xmp") {
+				continue
+			}
+			root := roots[primary.Index]
+			if root == "" {
+				continue
+			}
+			result.Selected++
+			sidecar, exists, err := metadataSidecar(root, record.entry, primary)
+			if errors.Is(err, errExternalSidecar) {
+				continue
+			}
+			if err != nil {
+				return result, err
+			}
+			if options.DryRun {
+				continue
+			}
+			if !exists && len(record.taggable.TagsValue()) == 0 {
+				continue
+			}
+			if err := writeMetadataSidecar(
+				sidecar, record.taggable.TagsValue(), exists, options.Exiftool,
+			); err != nil {
+				return result, err
+			}
+			result.Written++
 		}
-		result.Selected++
-		sidecar, exists, err := metadataSidecar(root, record.entry)
-		if err != nil {
-			return result, err
-		}
-		if options.DryRun {
-			continue
-		}
-		if !exists && len(record.taggable.TagsValue()) == 0 {
-			continue
-		}
-		if err := writeMetadataSidecar(
-			sidecar, record.taggable.TagsValue(), exists, options.Exiftool,
-		); err != nil {
-			return result, err
-		}
-		result.Written++
 	}
 	return result, nil
 }
@@ -148,6 +158,7 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 	}
 	records := make([]metadataRecord, len(document.Data))
 	taggables := make([]*events.Taggable, len(document.Data))
+	originalTags := make([][]string, len(document.Data))
 	byTaggable := make(map[*events.Taggable]int, len(document.Data))
 	for index, raw := range document.Data {
 		if err := json.Unmarshal(raw, &records[index].entry); err != nil {
@@ -159,6 +170,7 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 		}
 		records[index].taggable = taggable
 		taggables[index] = &taggable.Taggable
+		originalTags[index] = append([]string(nil), taggable.TagsValue()...)
 		byTaggable[&taggable.Taggable] = index
 	}
 	changed := events.Apply(taggables, eventDatabase.Data)
@@ -168,7 +180,11 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 	}
 	selected := make([]metadataRecord, 0, len(changed))
 	for _, taggable := range changed {
-		record := records[byTaggable[taggable]]
+		index := byTaggable[taggable]
+		record := records[index]
+		if slices.Equal(originalTags[index], record.taggable.TagsValue()) {
+			continue
+		}
 		if cutoff != "" && (taggable.Updated == nil || *taggable.Updated < cutoff) {
 			continue
 		}
@@ -190,8 +206,12 @@ func parseChangesAfter(value string) (string, error) {
 	return parsed.UTC().Format("2006-01-02T15:04:05.000Z"), nil
 }
 
-func metadataSidecar(root string, entry metadataEntry) (string, bool, error) {
-	primary, err := containedExisting(root, entry.Files[0].Filename)
+func metadataSidecar(
+	root string,
+	entry metadataEntry,
+	primaryFile metadataFile,
+) (string, bool, error) {
+	primary, err := containedExisting(root, primaryFile.Filename)
 	if err != nil {
 		return "", false, err
 	}
@@ -244,10 +264,11 @@ func metadataSidecar(root string, entry metadataEntry) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	indexed, checksum := indexedSidecar(entry.Files, relative)
+	indexed, checksum := indexedSidecar(entry.Files, primaryFile.Index, relative)
 	if !indexed {
 		return "", false, fmt.Errorf(
-			"sidecar %s is not indexed; import it before metadata export", path,
+			"%w: sidecar %s is not indexed; import it before metadata export",
+			errExternalSidecar, path,
 		)
 	}
 	if checksum != "" {
@@ -257,18 +278,23 @@ func metadataSidecar(root string, entry metadataEntry) (string, bool, error) {
 		}
 		if actual != checksum {
 			return "", false, fmt.Errorf(
-				"sidecar %s changed: expected checksum %s but got %s",
-				path, checksum, actual,
+				"%w: sidecar %s changed: expected checksum %s but got %s",
+				errExternalSidecar, path, checksum, actual,
 			)
 		}
 	}
 	return path, true, nil
 }
 
-func indexedSidecar(files []metadataFile, relative string) (bool, string) {
+func indexedSidecar(
+	files []metadataFile,
+	index string,
+	relative string,
+) (bool, string) {
 	clean := filepath.Clean(relative)
 	for _, file := range files[1:] {
-		if filepath.Clean(filepath.FromSlash(file.Filename)) == clean {
+		if file.Index == index &&
+			filepath.Clean(filepath.FromSlash(file.Filename)) == clean {
 			return true, file.ID
 		}
 	}
@@ -317,9 +343,12 @@ func writeMetadataSidecar(
 			"XMP-dc:Subject", "XMP-digiKam:TagsList",
 			"XMP-lr:HierarchicalSubject",
 		} {
-			args = append(args, "-"+field+"=")
+			if len(tags) == 0 {
+				args = append(args, "-"+field+"=")
+				continue
+			}
 			for _, tag := range tags {
-				args = append(args, "-"+field+"+="+tag)
+				args = append(args, "-"+field+"="+tag)
 			}
 		}
 		args = append(args, name)
