@@ -10,7 +10,7 @@ Run every target from the repository root.
 
 | Target | Runs | Against |
 |---|---|---|
-| `make e2e` | the selected `E2E_SPECS`, or the legacy 16-photo feature suite when empty | the server at `REVERIES_URL` |
+| `make e2e` | the selected `E2E_SPECS`, or the checked-in 16-photo feature suite when empty | the server at `REVERIES_URL` |
 | `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
@@ -63,9 +63,8 @@ Eight photos are Wikimedia Commons works under CC BY-SA 3.0, CC BY-SA 4.0 or CC0
 licence, artist and source of each in `CREDITS.json`; the previews derived from
 them are shared under the same terms. The other eight are generated scenes.
 
-The legacy suite retains the checked-in 16-photo database for broad feature
-coverage. Its former optional differential cases are pinned conformance tests;
-semantic-unavailable paths return after asserting their error contract rather
+The checked-in 16-photo database provides stable HTTP and browser coverage.
+Semantic-unavailable paths return after asserting their error contract rather
 than becoming unexplained skips.
 
 The independent S22 fixture is `tests/fixtures/e2e-media/`. `make e2e-local`

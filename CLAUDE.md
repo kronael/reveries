@@ -1,18 +1,18 @@
 # CLAUDE.md
 
-Reveries is a HomeGallery fork under an active backend migration. Preserve the
-HomeGallery file formats, CLI behavior, React frontend, and existing
-`@home-gallery/*` TypeScript packages until differential Go parity is proven.
+Reveries is a HomeGallery fork with a native Go backend and CLI. Preserve the
+HomeGallery persisted formats, CLI behavior, React frontend, and browser-facing
+`@home-gallery/*` package IDs.
 
 ## Current topology
 
-- `packages/*`: Node 22.23.2 / pnpm 10.14.0 behavior oracle.
-- `packages/webapp`: React 19, Tailwind 4, Vite; remains the frontend.
+- `packages/webapp`: React 19, Tailwind 4, Vite; the retained frontend.
+- `packages/{events,logger,plugin,query,types}`: browser support packages. Node
+  22.23.2 and pnpm 10.14.0 are build and test tools, not a product runtime.
 - `inference-api`: Python 3.13 FastAPI inference services managed with
   uv/`pyproject.toml`. One codebase, two deployables: embeddings, and objects
   plus faces.
-- `go`: Go gallery backend and CLI port; added incrementally behind parity
-  fixtures.
+- `go`: native gallery backend and CLI.
 - `specs`: accepted component contracts and migration gates.
 
 The pipeline remains index → extract → database → server. Inference is an HTTP
@@ -24,14 +24,12 @@ own SigLIP, object detection, and face descriptors.
 - Do not remove legacy `similarityHash` or face-api descriptor support.
 - Compare embeddings only when model, revision, and dimensions match.
 - Preserve JSON field omission, ordering, timestamps, exit codes, and file
-  naming until a differential test authorizes a change.
+  naming unless an accepted contract authorizes a change.
 - Go extensions are normal compiled packages registered in deterministic
   order; do not use runtime `.so` loading.
 - A plugin service is configured by its base URL alone and declares the rest in
   its own `GET /plugin.json`; plugins declare field paths, they never ship a
   mapper module (`specs/3/2`).
-- Keep the TypeScript oracle frozen except for deterministic instrumentation or
-  a proven bug fix recorded in `BUGS.md`.
 
 ## Commands
 
@@ -47,6 +45,7 @@ The fast inference suite excludes real model adapters. `make test-all` and
 image tests are required before release but currently exceed this host's safe
 capacity.
 
-Generated root config files come from package schemas. Edit the package schema
-first, then regenerate. Reference checkouts outside this repository are read
-only.
+`reveries.config.schema.json` is generated from `schema/base.schema.json`, the
+other `schema/*.schema.json` fragments, and `packages/webapp/webapp.schema.json`.
+Edit those sources, then run `pnpm build:config`. Reference checkouts outside
+this repository are read only.
