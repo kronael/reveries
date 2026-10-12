@@ -9,10 +9,9 @@ reveries_gid: 1001
 reveries_image: reveries:local
 reveries_image_id: ""
 reveries_source_commit: ""
-reveries_inference_image: reveries-inference:verify-7f28e4a
-reveries_inference_image_id: >-
-  sha256:663e954f4dc17e251a48b1b76ee52e5b4e5a814bdbef25f8a01dc559decaa87c
-reveries_inference_source_commit: 7f28e4a4c6bc7daf4dae22a3d4a7790cf7bd07af
+reveries_inference_image: reveries-inference:local
+reveries_inference_image_id: ""
+reveries_inference_source_commit: ""
 
 reveries_port: 49179
 reveries_embeddings_port: 49180

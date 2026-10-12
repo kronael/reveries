@@ -1,12 +1,15 @@
 ---
-- name: Validate the final gallery image identity
+- name: Validate the final runtime image identities
   ansible.builtin.assert:
     that:
       - reveries_image == "reveries:local"
       - reveries_image_id is match('^sha256:[0-9a-f]{64}$')
       - reveries_source_commit is match('^[0-9a-f]{40}$')
+      - reveries_inference_image == "reveries-inference:local"
+      - reveries_inference_image_id is match('^sha256:[0-9a-f]{64}$')
+      - reveries_inference_source_commit == reveries_source_commit
     fail_msg: >-
-      Set the full final reveries:local image ID and source commit.
+      Set both full local image IDs and their shared source commit.
     quiet: true
 
 - name: Inspect the gallery image

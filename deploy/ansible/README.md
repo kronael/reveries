@@ -12,11 +12,8 @@ The role starts three host-network services. Reveries binds to
 `127.0.0.1:49181`. The server imports sources on start and watches for changes,
 so vision must remain online with embeddings.
 
-The inference image is pinned to
-`reveries-inference:verify-7f28e4a`, image ID
-`sha256:663e954f4dc17e251a48b1b76ee52e5b4e5a814bdbef25f8a01dc559decaa87c`,
-and source `7f28e4a4c6bc7daf4dae22a3d4a7790cf7bd07af`. The role verifies all three
-values before it changes a file.
+Both images require their full immutable IDs and the same source commit.
+The role verifies the IDs, source labels, and entrypoints before it changes a file.
 
 Run the syntax check without changing the host:
 
@@ -32,6 +29,10 @@ export REVERIES_IMAGE_ID="$(sudo docker image inspect reveries:local \
   --format '{{.Id}}')"
 export REVERIES_SOURCE_COMMIT="$(sudo docker image inspect reveries:local \
   --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
+export REVERIES_INFERENCE_IMAGE_ID="$(sudo docker image inspect reveries-inference:local \
+  --format '{{.Id}}')"
+export REVERIES_INFERENCE_SOURCE_COMMIT="$(sudo docker image inspect reveries-inference:local \
+  --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
 ```
 
 Apply the same reviewed values twice. The second recap must report
@@ -40,10 +41,14 @@ Apply the same reviewed values twice. The second recap must report
 ```sh
 sudo ansible-playbook -i localhost, -c local deploy/ansible/reveries.yml \
   -e "reveries_image_id=$REVERIES_IMAGE_ID" \
-  -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" --diff
+  -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" \
+  -e "reveries_inference_image_id=$REVERIES_INFERENCE_IMAGE_ID" \
+  -e "reveries_inference_source_commit=$REVERIES_INFERENCE_SOURCE_COMMIT" --diff
 sudo ansible-playbook -i localhost, -c local deploy/ansible/reveries.yml \
   -e "reveries_image_id=$REVERIES_IMAGE_ID" \
-  -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" --diff
+  -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" \
+  -e "reveries_inference_image_id=$REVERIES_INFERENCE_IMAGE_ID" \
+  -e "reveries_inference_source_commit=$REVERIES_INFERENCE_SOURCE_COMMIT" --diff
 ```
 
 Review the installed owner and rendered Compose model before acceptance:

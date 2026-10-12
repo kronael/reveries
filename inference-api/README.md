@@ -4,6 +4,7 @@ Python 3.13 FastAPI services provide SigLIP image/text embeddings, object
 detection, and face descriptors to the Go backend over HTTP. One image serves
 two profiles: embeddings, and objects plus faces. The Linux image uses glibc
 to reclaim unused CPU inference buffers between object requests.
+The image limits OpenMP and MKL to two CPU threads. OpenBLAS and NumExpr use one.
 
 Pinned model files are included in the production image. Runtime downloads
 are disabled. Model source notices and licenses are listed in [NOTICE](NOTICE).
