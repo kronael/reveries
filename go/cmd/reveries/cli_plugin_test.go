@@ -10,7 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
@@ -56,6 +58,103 @@ func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	}
 	if len(status) != 1 || status[0]["name"] != "vision" || status[0]["ready"] != true {
 		t.Fatalf("status = %+v", status)
+	}
+}
+
+func TestCLIConfiguredServiceTimeoutAppliesToImportAndServer(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    func(string) []string
+		prepare func(*cliRuntime)
+	}{
+		{
+			name: "import",
+			args: func(configFile string) []string {
+				return []string{"run", "import", "--config", configFile}
+			},
+		},
+		{
+			name: "server",
+			args: func(configFile string) []string {
+				return []string{"server", "--config", configFile}
+			},
+			prepare: func(runtime *cliRuntime) {
+				runtime.serve = func(launch serverLaunch) error {
+					_, err := gallerypipeline.Import(
+						launch.Context, launch.Sources.Options,
+					)
+					return err
+				}
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			requestStarted := make(chan struct{}, 1)
+			releaseRequest := make(chan struct{})
+			service := httptest.NewServer(http.HandlerFunc(
+				func(writer http.ResponseWriter, request *http.Request) {
+					switch request.URL.Path {
+					case "/plugin.json":
+						writeJSONResponse(t, writer, map[string]any{
+							"name": "vision", "version": "1.0.0",
+							"apiVersion": "1.0",
+							"capabilities": []any{map[string]any{
+								"name": "objects", "hooks": []string{"extractor"},
+								"entrySuffix": "objects.json",
+								"mediaTypes":  []string{"image"},
+							}},
+						})
+					case "/extract.schema.json":
+						writeJSONResponse(t, writer, map[string]any{"type": "object"})
+					case "/ready":
+						writeJSONResponse(t, writer, map[string]any{"ready": true})
+					case "/extract":
+						requestStarted <- struct{}{}
+						<-releaseRequest
+					default:
+						http.NotFound(writer, request)
+					}
+				},
+			))
+			defer service.Close()
+			defer close(releaseRequest)
+			runtime := testCLIRuntime(t)
+			sourceDir := filepath.Join(runtime.workingDir, "photos")
+			if err := os.Mkdir(sourceDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeNativeImage(t, filepath.Join(sourceDir, "photo.jpg"))
+			configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+			config := "sources:\n  - dir: '" + sourceDir +
+				"'\n    index: '" + filepath.Join(runtime.workingDir, "photos.idx") + "'\n" +
+				"storage: {dir: '" + filepath.Join(runtime.workingDir, "storage") + "'}\n" +
+				"database: {file: '" + filepath.Join(runtime.workingDir, "database.db") + "'}\n" +
+				"extractor:\n  image: {previewSizes: [16]}\n" +
+				"  apiServer:\n    url: '" + service.URL + "'\n    timeout: 0.02\n"
+			if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if test.prepare != nil {
+				test.prepare(&runtime)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+			defer cancel()
+			started := time.Now()
+			err := runCLI(ctx, test.args(configFile), runtime)
+			elapsed := time.Since(started)
+			if elapsed >= 400*time.Millisecond {
+				t.Fatalf("configured timeout took %v: %v", elapsed, err)
+			}
+			select {
+			case <-requestStarted:
+			default:
+				t.Fatal("service extraction boundary was not reached")
+			}
+			if err == nil || !strings.Contains(err.Error(), "extraction failed") {
+				t.Fatalf("command error = %v", err)
+			}
+		})
 	}
 }
 

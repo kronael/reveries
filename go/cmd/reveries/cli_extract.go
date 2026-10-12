@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
@@ -61,7 +60,7 @@ func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRun
 	extractorOptions.StorageDir = config.Storage.Dir
 
 	serviceURLs := []string{}
-	address, timeout := config.apiServer()
+	address, _ := config.apiServer()
 	if address != "" {
 		serviceURLs = append(serviceURLs, address)
 	}
@@ -73,9 +72,9 @@ func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRun
 			serviceURLs = append(serviceURLs, plugin.URL)
 		}
 	}
-	services, err := plugins.LoadServices(ctx, uniqueStrings(serviceURLs), plugins.ServiceOptions{
-		Timeout: timeout, CacheFile: filepath.Join(config.Storage.Dir, "plugin-services.json"),
-	})
+	services, err := plugins.LoadServices(
+		ctx, uniqueStrings(serviceURLs), configuredServiceOptions(config),
+	)
 	if err != nil {
 		return err
 	}
@@ -142,14 +141,6 @@ type configuredExtractor struct {
 		Concurrent float64  `json:"concurrent"`
 		Disable    []string `json:"disable"`
 	} `json:"apiServer"`
-}
-
-func readExtractorOptions(filename string, env map[string]string) (extractor.PipelineOptions, error) {
-	raw, err := gallerycli.ReadConfig(filename, env)
-	if err != nil {
-		return extractor.PipelineOptions{}, err
-	}
-	return extractorOptionsFromConfig(raw)
 }
 
 func extractorOptionsFromConfig(

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	galleryexport "github.com/reveries-gallery/reveries/go/internal/export"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
@@ -52,27 +53,31 @@ func runExportStaticCLI(ctx context.Context, invocation cliInvocation, runtime c
 func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {
 	storageDir := stringValue(invocation.values["storage"], "")
 	databaseFile := stringValue(invocation.values["database"], "")
-	indices := stringValues(invocation.values["index"])
-	if storageDir == "" || databaseFile == "" {
-		configFile, err := commandConfigFile(invocation, runtime, true)
-		if err != nil {
+	prepared, err := commandConfig(
+		invocation, runtime, storageDir == "" || databaseFile == "",
+	)
+	if err != nil {
+		return err
+	}
+	if prepared.ConfigFile != "" {
+		if _, err := decodeGalleryConfig(prepared.Config); err != nil {
 			return err
-		}
-		config, err := readGalleryConfig(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		storageDir = firstNonempty(storageDir, config.Storage.Dir)
-		databaseFile = firstNonempty(databaseFile, config.Database.File)
-		if len(indices) == 0 {
-			for _, source := range config.Sources {
-				indices = append(indices, source.Index)
-			}
 		}
 	}
+	if err := gallerycli.PrepareCommand(
+		"storage", prepared, invocation.values,
+		gallerycli.CommandPreparation{},
+	); err != nil {
+		return err
+	}
+	storageConfig, _ := prepared.Config["storage"].(map[string]any)
+	databaseConfig, _ := prepared.Config["database"].(map[string]any)
+	fileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
 	stats, err := storage.PurgeOrphanFiles(storage.PurgeOptions{
-		StorageDir: storageDir, DatabaseFile: databaseFile,
-		FileIndexFiles: indices, DryRun: boolValue(invocation.values["dryRun"], false),
+		StorageDir:     stringValue(storageConfig["dir"], ""),
+		DatabaseFile:   stringValue(databaseConfig["file"], ""),
+		FileIndexFiles: stringValues(fileIndex["files"]),
+		DryRun:         boolValue(storageConfig["dryRun"], false),
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

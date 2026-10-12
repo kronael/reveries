@@ -264,3 +264,162 @@ func TestCLIDatabaseRejectsUnavailableUncachedService(t *testing.T) {
 		t.Fatalf("error=%v", err)
 	}
 }
+
+func TestCLIDatabaseExplicitPathsKeepConfiguredPolicy(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{
+		"keep.jpg": "keep", "configured.jpg": "configured",
+		"configured-file.jpg": "configured file", "clip.mp4": "video",
+	} {
+		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexFile := filepath.Join(runtime.workingDir, "photos.idx")
+	if _, err := galleryindex.Update(
+		context.Background(), sourceDir, indexFile,
+		galleryindex.Options{Checksum: true},
+	); err != nil {
+		t.Fatal(err)
+	}
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var keep galleryindex.Entry
+	for _, entry := range index.Data {
+		if entry.Filename == "keep.jpg" {
+			keep = entry
+		}
+	}
+	storageDir := filepath.Join(runtime.workingDir, "explicit-storage")
+	stored := storage.Entry{
+		IndexName: "photos", Filename: keep.Filename, SHA1Sum: keep.SHA1Sum,
+		Meta: storage.NewMetadata(),
+	}
+	if err := storage.WriteStorageFile(
+		&stored, storageDir,
+		storage.EntryStorageName(stored.SHA1Sum, "score.json"),
+		[]byte(`{"score":0.75}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	service := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, request *http.Request) {
+			switch request.URL.Path {
+			case "/plugin.json":
+				writeJSONResponse(t, writer, map[string]any{
+					"name": "scorer", "version": "1.0.0", "apiVersion": "1.0",
+					"capabilities": []any{map[string]any{
+						"name": "score", "hooks": []string{"database"},
+						"entrySuffix": "score.json", "mediaTypes": []string{"image"},
+						"fields": []any{map[string]any{
+							"from": "score", "to": "plugin.score",
+						}},
+					}},
+				})
+			case "/ready":
+				writeJSONResponse(t, writer, map[string]any{"ready": true})
+			default:
+				http.NotFound(writer, request)
+			}
+		},
+	))
+	defer service.Close()
+
+	excludeFile := filepath.Join(runtime.workingDir, "configured.exclude")
+	writeContractFile(t, excludeFile, "configured-file.jpg\n")
+	databaseFile := filepath.Join(runtime.workingDir, "explicit.db")
+	configuredStorage := filepath.Join(runtime.workingDir, "configured-storage")
+	configuredDatabase := filepath.Join(runtime.workingDir, "configured.db")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	writeContractFile(t, configFile, fmt.Sprintf(
+		"sources:\n  - dir: %q\n    index: %q\n"+
+			"storage: {dir: %q}\n"+
+			"database:\n  file: %q\n  excludes: [configured.jpg]\n"+
+			"  excludeFromFile: %q\n  supportedTypes: image\n"+
+			"extractor: {apiServer: {url: ''}}\n"+
+			"pluginManager:\n  plugins:\n    - url: %q\n",
+		sourceDir, indexFile, configuredStorage, configuredDatabase,
+		excludeFile, service.URL,
+	))
+	if err := runCLI(context.Background(), []string{
+		"database", "create", "--config", configFile,
+		"--index", indexFile, "--storage", storageDir,
+		"--database", databaseFile,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	_, entries, err := readDatabase(databaseFile)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries = %d, error = %v", len(entries), err)
+	}
+	if entries[0].Fields["id"] != keep.SHA1Sum {
+		t.Fatalf("entry = %#v", entries[0].Fields)
+	}
+	plugin, _ := entries[0].Fields["plugin"].(map[string]any)
+	if plugin["score"] != 0.75 {
+		t.Fatalf("plugin = %#v", plugin)
+	}
+	if _, err := os.Stat(filepath.Join(storageDir, "plugin-services.json")); err != nil {
+		t.Fatalf("explicit storage service cache: %v", err)
+	}
+	if _, err := os.Stat(configuredDatabase); !os.IsNotExist(err) {
+		t.Fatalf("configured database stat error = %v", err)
+	}
+	if _, err := os.Stat(configuredStorage); !os.IsNotExist(err) {
+		t.Fatalf("configured storage stat error = %v", err)
+	}
+}
+
+func TestCLIDatabaseExplicitExclusionMappingsNeedNoConfig(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"keep.jpg", "flag.jpg", "file.jpg"} {
+		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexFile := filepath.Join(runtime.workingDir, "photos.idx")
+	if _, err := galleryindex.Update(
+		context.Background(), sourceDir, indexFile,
+		galleryindex.Options{Checksum: true},
+	); err != nil {
+		t.Fatal(err)
+	}
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keepID := ""
+	for _, entry := range index.Data {
+		if entry.Filename == "keep.jpg" {
+			keepID = entry.SHA1Sum
+		}
+	}
+	excludeFile := filepath.Join(runtime.workingDir, "database.exclude")
+	writeContractFile(t, excludeFile, "file.jpg\n")
+	databaseFile := filepath.Join(runtime.workingDir, "database.db")
+	if err := runCLI(context.Background(), []string{
+		"database", "create", "--no-auto-config",
+		"--index", indexFile, "--storage", filepath.Join(runtime.workingDir, "storage"),
+		"--database", databaseFile, "--exclude", "flag.jpg",
+		"--exclude-from-file", excludeFile,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	_, entries, err := readDatabase(databaseFile)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries = %d, error = %v", len(entries), err)
+	}
+	if entries[0].Fields["id"] != keepID {
+		t.Fatalf("entry = %#v", entries[0].Fields)
+	}
+}

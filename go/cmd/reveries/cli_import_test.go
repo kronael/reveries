@@ -3,8 +3,10 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"testing"
 
@@ -44,5 +46,52 @@ func TestCLIImportRunsCompletePipelineAndCommitsIndex(t *testing.T) {
 	_, entries, err := readDatabase(databaseFile)
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("entries=%d err=%v", len(entries), err)
+	}
+}
+
+func TestCLIImportUsesOneConfigSnapshot(t *testing.T) {
+	if goruntime.GOOS != "linux" {
+		t.Skip("requires /proc/self/fd")
+	}
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reader.Close() })
+	config := fmt.Sprintf(
+		"sources:\n  - dir: %q\n    index: %q\n"+
+			"storage: {dir: %q}\n"+
+			"database: {file: %q}\n"+
+			"extractor: {stream: {concurrent: 1}, apiServer: {url: ''}}\n",
+		sourceDir, filepath.Join(runtime.workingDir, "photos.idx"),
+		filepath.Join(runtime.workingDir, "storage"),
+		filepath.Join(runtime.workingDir, "database.db"),
+	)
+	if _, err := writer.Write([]byte(config)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	configFile := filepath.Join(runtime.workingDir, "pipe-config.yml")
+	if err := os.Symlink(
+		fmt.Sprintf("/proc/self/fd/%d", reader.Fd()), configFile,
+	); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	runtime.out = &output
+	if err := runCLI(context.Background(), []string{
+		"run", "import", "--config", configFile,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if output.String() != "imported 0 files, extracted 0, database 0 entries\n" {
+		t.Fatalf("output = %q", output.String())
 	}
 }

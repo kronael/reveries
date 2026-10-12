@@ -5,17 +5,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
-	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
 func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	configFile, err := commandConfigFile(invocation, runtime, true)
+	prepared, err := commandConfig(invocation, runtime, true)
 	if err != nil {
 		return err
 	}
-	config, err := readGalleryConfig(configFile, runtime.env)
+	config, err := decodeGalleryConfig(prepared.Config)
 	if err != nil {
 		return err
 	}
@@ -65,10 +64,9 @@ func loadConfiguredPluginServices(
 	if len(urls) > 0 {
 		cacheFile = filepath.Join(config.Storage.Dir, "plugin-services.json")
 	}
-	services, err := plugins.LoadServicesInto(ctx, registry, urls, plugins.ServiceOptions{
-		Timeout:   30 * time.Second,
-		CacheFile: cacheFile,
-	})
+	options := configuredServiceOptions(config)
+	options.CacheFile = cacheFile
+	services, err := plugins.LoadServicesInto(ctx, registry, urls, options)
 	if err != nil {
 		return nil, err
 	}
@@ -76,6 +74,16 @@ func loadConfiguredPluginServices(
 		return nil, err
 	}
 	return services, nil
+}
+
+func configuredServiceOptions(config *galleryConfig) plugins.ServiceOptions {
+	_, timeout := config.apiServer()
+	return plugins.ServiceOptions{
+		Timeout: timeout,
+		CacheFile: filepath.Join(
+			config.Storage.Dir, "plugin-services.json",
+		),
+	}
 }
 
 func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long bool) error {

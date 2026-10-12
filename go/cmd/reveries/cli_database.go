@@ -3,73 +3,95 @@ package main
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
-	"time"
 
+	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	gallerydatabase "github.com/reveries-gallery/reveries/go/internal/database"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
 func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	indices := stringValues(invocation.values["index"])
 	storageDir := stringValue(invocation.values["storage"], "")
 	databaseFile := stringValue(invocation.values["database"], "")
-	excludes := []string{}
-	excludeFromFile := ""
+	explicitIndices := stringValues(invocation.values["index"])
+	prepared, err := commandConfig(
+		invocation, runtime,
+		len(explicitIndices) == 0 || storageDir == "" || databaseFile == "",
+	)
+	if err != nil {
+		return err
+	}
+	config := &galleryConfig{}
+	if prepared.ConfigFile != "" {
+		config, err = decodeGalleryConfig(prepared.Config)
+		if err != nil {
+			return err
+		}
+	}
+	configuredIndices := make([]string, 0, len(config.Sources))
+	configuredJournalIndices := make([]string, 0, len(config.Sources))
+	for _, source := range config.Sources {
+		if source.Index == "" {
+			continue
+		}
+		configuredIndices = append(configuredIndices, source.Index)
+		if !source.Offline {
+			configuredJournalIndices = append(
+				configuredJournalIndices, source.Index,
+			)
+		}
+	}
+	configuredFileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
+	_, hasConfiguredIndices := configuredFileIndex["files"]
+	if err := gallerycli.PrepareCommand(
+		"database", prepared, invocation.values,
+		gallerycli.CommandPreparation{},
+	); err != nil {
+		return err
+	}
+	fileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
+	databaseValues, _ := prepared.Config["database"].(map[string]any)
+	storageValues, _ := prepared.Config["storage"].(map[string]any)
+	indices := stringValues(fileIndex["files"])
+	journal := stringValue(fileIndex["journal"], "")
+	var journalIndexFiles []string
+	if len(explicitIndices) == 0 && !hasConfiguredIndices && journal != "" {
+		indices = configuredIndices
+		journalIndexFiles = configuredJournalIndices
+	}
+	storageDir = stringValue(storageValues["dir"], "")
+	databaseFile = stringValue(databaseValues["file"], "")
+	config.Storage.Dir = storageDir
+	config.Database.File = databaseFile
+	excludes := stringValues(databaseValues["excludes"])
+	excludeFromFile := stringValue(databaseValues["excludeFromFile"], "")
 	supportedTypes := []string{}
 	serviceURLs := []string{}
 	requiredServiceURLs := map[string]bool{}
-	var journalIndexFiles []string
-	if len(indices) == 0 || storageDir == "" || databaseFile == "" {
-		configFile, err := commandConfigFile(invocation, runtime, true)
-		if err != nil {
-			return err
-		}
-		config, err := readGalleryConfig(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		storageDir = firstNonempty(storageDir, config.Storage.Dir)
-		databaseFile = firstNonempty(databaseFile, config.Database.File)
-		excludes = append(excludes, config.Database.Excludes...)
-		excludeFromFile = config.Database.ExcludeFromFile
-		if config.Database.SupportedTypes != nil {
-			for _, mediaType := range strings.Split(*config.Database.SupportedTypes, ",") {
-				if mediaType = strings.TrimSpace(mediaType); mediaType != "" {
-					supportedTypes = append(supportedTypes, mediaType)
-				}
+	if config.Database.SupportedTypes != nil {
+		for mediaType := range strings.SplitSeq(*config.Database.SupportedTypes, ",") {
+			if mediaType = strings.TrimSpace(mediaType); mediaType != "" {
+				supportedTypes = append(supportedTypes, mediaType)
 			}
 		}
-		if config.APIServer.URL != nil && *config.APIServer.URL != "" {
-			serviceURLs = append(serviceURLs, *config.APIServer.URL)
+	}
+	if config.APIServer.URL != nil && *config.APIServer.URL != "" {
+		serviceURLs = append(serviceURLs, *config.APIServer.URL)
+	}
+	for _, plugin := range config.Plugins {
+		if plugin.File != "" {
+			return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
 		}
-		for _, plugin := range config.Plugins {
-			if plugin.File != "" {
-				return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
-			}
-			if plugin.URL != "" {
-				serviceURLs = append(serviceURLs, plugin.URL)
-				requiredServiceURLs[strings.TrimRight(plugin.URL, "/")] = true
-			}
-		}
-		if len(indices) == 0 {
-			journalIndexFiles = []string{}
-			for _, source := range config.Sources {
-				if source.Index != "" {
-					indices = append(indices, source.Index)
-					if !source.Offline {
-						journalIndexFiles = append(journalIndexFiles, source.Index)
-					}
-				}
-			}
+		if plugin.URL != "" {
+			serviceURLs = append(serviceURLs, plugin.URL)
+			requiredServiceURLs[strings.TrimRight(plugin.URL, "/")] = true
 		}
 	}
 	var services *plugins.Services
 	if len(serviceURLs) != 0 {
-		loaded, err := plugins.LoadServices(ctx, uniqueStrings(serviceURLs), plugins.ServiceOptions{
-			Timeout: 30 * time.Second, CacheFile: filepath.Join(storageDir, "plugin-services.json"),
-		})
+		loaded, err := plugins.LoadServices(
+			ctx, uniqueStrings(serviceURLs), configuredServiceOptions(config),
+		)
 		if err != nil {
 			return err
 		}
@@ -81,7 +103,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 		services = loaded
 	}
 	result, err := gallerydatabase.Build(ctx, gallerydatabase.BuildOptions{
-		IndexFiles: indices, Journal: stringValue(invocation.values["journal"], ""),
+		IndexFiles: indices, Journal: journal,
 		JournalIndexFiles: journalIndexFiles,
 		StorageDir:        storageDir, DatabaseFile: databaseFile, Excludes: excludes,
 		ExcludeFromFile: excludeFromFile, SupportedTypes: supportedTypes, Services: services,

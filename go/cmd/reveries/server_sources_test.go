@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
 )
 
@@ -138,7 +139,11 @@ server: {importSources: true, watchSources: true, openBrowser: false}
 	if err != nil {
 		t.Fatal(err)
 	}
-	extractorOptions, err := readExtractorOptions(configFile, environment())
+	raw, err := gallerycli.ReadConfig(configFile, environment())
+	if err != nil {
+		t.Fatal(err)
+	}
+	extractorOptions, err := extractorOptionsFromConfig(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

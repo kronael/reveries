@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -13,15 +12,15 @@ import (
 )
 
 func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	configFile, err := commandConfigFile(invocation, runtime, true)
+	prepared, err := commandConfig(invocation, runtime, true)
 	if err != nil {
 		return err
 	}
-	config, err := readGalleryConfig(configFile, runtime.env)
+	config, err := decodeGalleryConfig(prepared.Config)
 	if err != nil {
 		return err
 	}
-	extractorOptions, err := readExtractorOptions(configFile, runtime.env)
+	extractorOptions, err := extractorOptionsFromConfig(prepared.Config)
 	if err != nil {
 		return err
 	}
@@ -40,9 +39,9 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 			urls = append(urls, plugin.URL)
 		}
 	}
-	services, err := plugins.LoadServices(ctx, uniqueStrings(urls), plugins.ServiceOptions{
-		Timeout: 30 * time.Second, CacheFile: filepath.Join(config.Storage.Dir, "plugin-services.json"),
-	})
+	services, err := plugins.LoadServices(
+		ctx, uniqueStrings(urls), configuredServiceOptions(config),
+	)
 	if err != nil {
 		return err
 	}
@@ -144,7 +143,7 @@ func configuredImportOptions(
 	if config.Database.SupportedTypes == nil {
 		return options
 	}
-	for _, mediaType := range strings.Split(*config.Database.SupportedTypes, ",") {
+	for mediaType := range strings.SplitSeq(*config.Database.SupportedTypes, ",") {
 		mediaType = strings.TrimSpace(mediaType)
 		if mediaType != "" {
 			options.DatabaseSupportedTypes = append(
