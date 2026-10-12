@@ -1,5 +1,5 @@
 ---
-status: shipped
+status: partial
 ---
 
 # Reveries product architecture
@@ -78,6 +78,35 @@ Basic authentication protects browser, REST, file, event, collection, and MCP
 routes through one middleware. OAuth and tag or path access control are
 deferred. Query filters limit views but do not form an access boundary. RV83
 tracks file access that is wider than a filtered database view.
+
+### Share links
+
+Status: planned. A share link gives one person temporary access to one entry,
+without a gallery account. A recipient can keep any file they download, so a
+link controls only future access.
+
+- A link is `share/<token>` under the gallery base path. The token is 32
+  random bytes in unpadded base64url (RFC 4648 §5), an opaque bearer value.
+  It carries no claims, so there is no signing key and no parsing surface.
+- The server stores the SHA-256 hash of each token, never the token itself.
+  The record holds the hash, the entry ID, the issuing user, the creation
+  time, and the expiry time. A stolen record cannot recreate a link.
+- Records live in `shares.jsonl` beside the events file. Each line is one JSON
+  object. A revocation appends a line with the same hash. The server reads the
+  file at startup and keeps the active set in memory. Gallery event, database,
+  and storage formats do not change.
+- An authenticated user creates a link with `POST api/shares` (entry ID and a
+  lifetime of at most 30 days, default 7 days). `GET api/shares` lists the
+  user's active links, and `DELETE api/shares/<hash>` revokes one.
+- A valid token opens the existing share viewer for that entry. It also
+  authorizes that entry's previews and original under the same token prefix,
+  and nothing else. Basic authentication does not apply under the token
+  prefix. All other routes keep the same authentication.
+- An unknown, expired, or revoked token returns 404, with no detail. Expired
+  records stay in the file until a storage purge removes them.
+
+A signed token such as a JWT was rejected. It needs key storage and rotation,
+and it cannot revoke one link without a server-side list anyway.
 
 ## Plugins and MCP
 

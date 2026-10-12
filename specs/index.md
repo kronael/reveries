@@ -3,7 +3,7 @@
 | [0/1-gallery-prior-art.md](0/1-gallery-prior-art.md) | reference | Fork comparison and base choice |
 | [1/1-python-inference-api.md](1/1-python-inference-api.md) | shipped | Embedding and vision services |
 | [2/1-go-gallery-port.md](2/1-go-gallery-port.md) | shipped | Native CLI, backend, and extensions |
-| [3/1-product-architecture.md](3/1-product-architecture.md) | shipped | Runtime and persistence contracts |
+| [3/1-product-architecture.md](3/1-product-architecture.md) | partial | Runtime, persistence, and share links |
 | [3/2-plugins-as-microservices.md](3/2-plugins-as-microservices.md) | shipped | HTTP plugin discovery and schemas |
 | [3/3-semantic-search-quality.md](3/3-semantic-search-quality.md) | shipped | Embedding identity and retrieval quality |
 | [3/4-mcp-gallery-server.md](3/4-mcp-gallery-server.md) | shipped | Search, tags, collections, and plugins |
