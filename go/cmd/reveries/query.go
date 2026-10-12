@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
@@ -14,6 +15,16 @@ import (
 func (gallery *Gallery) query(
 	request *http.Request, entries []*query.Entry, text string,
 ) ([]*query.Entry, error) {
+	result, err := gallery.executeQuery(request, entries, text, false)
+	if err != nil {
+		return nil, err
+	}
+	return result.Entries, nil
+}
+
+func (gallery *Gallery) executeQuery(
+	request *http.Request, entries []*query.Entry, text string, search bool,
+) (*plugins.QueryResult, error) {
 	username, ignoreAuth := server.RequestUser(request.Context())
 	peer, _, err := net.SplitHostPort(request.RemoteAddr)
 	if err != nil {
@@ -28,13 +39,14 @@ func (gallery *Gallery) query(
 	})
 
 	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
+	queryContext.Plugin["search"] = search
 	result, err := gallery.queries.Execute(
 		request.Context(), entries, text, queryContext,
 	)
 	if err != nil {
 		return nil, err
 	}
-	return result.Entries, nil
+	return result, nil
 }
 
 // firstEntries reports the entries the index page carries, as the requesting

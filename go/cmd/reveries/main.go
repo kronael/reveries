@@ -520,6 +520,15 @@ func (gallery *Gallery) routes() http.Handler {
 		apiServerURL, apiServerTimeout, gallery.logf,
 	), http.MethodPost))
 	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/search.json", methods(
+		http.HandlerFunc(gallery.handleSearch), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/suggest.json", methods(
+		http.HandlerFunc(gallery.handleSuggest), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/entry/{id}", methods(
+		http.HandlerFunc(gallery.handleEntry), http.MethodGet, http.MethodHead,
+	))
 	protected.Handle("/api/database.json", methods(
 		http.HandlerFunc(gallery.handleDatabase), http.MethodGet, http.MethodHead,
 	))

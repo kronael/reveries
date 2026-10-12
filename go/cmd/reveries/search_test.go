@@ -1,0 +1,253 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+)
+
+const searchFirstID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const searchSecondID = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+const searchThirdID = "cccccccccccccccccccccccccccccccccccccccc"
+
+func searchTestGallery(t *testing.T) *Gallery {
+	t.Helper()
+	return stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z","width":600,"height":400,"tags":["hidden"],"files":[{"filename":"secret/photo.jpg"}],"city":"Hidden city","semanticEmbedding":{"model":"siglip","data":[1,0]},"similarityHash":"AAAA","faces":[{"descriptorModel":"face-api","descriptor":[1,0],"x":2}]}`),
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"video","date":"2026-03-01T00:00:00Z","width":1920,"height":1080,"duration":"1:30","tags":["visible","beach"],"files":[{"filename":"trip/photo.jpg"},{"filename":"trip/photo.raw"}],"previews":["a-image-preview-1920.jpg","a-image-preview-128.jpg","a-video-preview.mp4"],"vibrantColors":["#111111","#222222"],"latitude":40,"longitude":18,"city":"Coastal town"}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-02-01T00:00:00Z","width":800,"height":600,"tags":["visible","beach"],"files":[{"filename":"trip/day/photo.jpg"}],"previews":["b-image-preview-128.jpg"],"city":"Coastal town"}`),
+	})
+}
+
+func searchResponse(t *testing.T, gallery *Gallery, path string, target any) *httptest.ResponseRecorder {
+	t.Helper()
+	response := httptest.NewRecorder()
+	gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	if target != nil {
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s = %d %s", path, response.Code, response.Body)
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return response
+}
+
+func filterSearchGallery(t *testing.T, gallery *Gallery, filter string) {
+	t.Helper()
+	executor, err := server.NewQueryExecutor(server.QuerySettings{PublicFilter: &filter}, gallery.logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.queries = executor
+}
+
+func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {
+	gallery := searchTestGallery(t)
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &page)
+	if page.Total != 3 || page.Offset != 1 || page.Limit != 1 || len(page.Items) != 1 || page.Items[0].ID != searchSecondID {
+		t.Fatalf("page = %+v", page)
+	}
+	if page.Months == nil || len(*page.Months) != 3 || (*page.Months)[1] != (searchMonth{"2025-02", 1}) {
+		t.Fatalf("months = %+v", page.Months)
+	}
+	searchResponse(t, gallery, "/api/search.json?limit=2&around="+searchThirdID[:12], &page)
+	if page.Offset != 2 || len(page.Items) != 1 || page.Items[0].ID != searchThirdID {
+		t.Fatalf("around page = %+v", page)
+	}
+	page = searchPage{}
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape("order by width asc"), &page)
+	if page.Months != nil || page.Items[0].ID != searchThirdID {
+		t.Fatalf("width page = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/search.json?offset=999", &page)
+	if page.Total != 3 || len(page.Items) != 0 {
+		t.Fatalf("past-end page = %+v", page)
+	}
+}
+
+func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
+	gallery := searchTestGallery(t)
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	searchResponse(t, gallery, "/api/search.json", &body)
+	video := body.Items[0]
+	if video["seconds"] != float64(90) || video["color"] != "#222222" || video["lat"] != float64(40) || video["lng"] != float64(18) {
+		t.Fatalf("video = %#v", video)
+	}
+	previews := video["previews"].([]any)
+	if previews[0] != "a-image-preview-128.jpg" || len(previews) != 3 {
+		t.Fatalf("previews = %v", previews)
+	}
+	for _, item := range body.Items {
+		for _, field := range []string{"files", "faces", "semanticEmbedding", "similarityHash", "duration"} {
+			if _, found := item[field]; found {
+				t.Fatalf("thin item contains %s", field)
+			}
+		}
+	}
+	for _, field := range []string{"seconds", "color", "lat", "lng"} {
+		if _, found := body.Items[1][field]; found {
+			t.Fatalf("image contains %s", field)
+		}
+	}
+	gallery.generation.entries[0].Fields["type"] = "video"
+	gallery.generation.entries[0].Fields["duration"] = float64(12.5)
+	item := thinItem(gallery.generation.entries[0])
+	if item.Seconds == nil || *item.Seconds != 12.5 {
+		t.Fatalf("numeric seconds = %v", item.Seconds)
+	}
+}
+
+func TestSearchAndEntryEnforceVisibility(t *testing.T) {
+	gallery := searchTestGallery(t)
+	filterSearchGallery(t, gallery, "tag:visible")
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?q=tag:beach", &page)
+	if page.Total != 2 {
+		t.Fatalf("visible total = %d", page.Total)
+	}
+	for _, path := range []string{
+		"/api/search.json?around=" + searchThirdID,
+		"/api/entry/" + searchThirdID,
+	} {
+		if response := searchResponse(t, gallery, path, nil); response.Code != http.StatusNotFound {
+			t.Fatalf("%s = %d %s", path, response.Code, response.Body)
+		}
+	}
+	var entry map[string]any
+	searchResponse(t, gallery, "/api/entry/"+searchFirstID[:12], &entry)
+	if entry["id"] != searchFirstID || entry["files"] == nil {
+		t.Fatalf("entry = %#v", entry)
+	}
+	filterSearchGallery(t, gallery, "")
+	searchResponse(t, gallery, "/api/entry/"+searchThirdID, &entry)
+	if _, found := entry["similarityHash"]; found {
+		t.Fatal("entry contains a similarity hash")
+	}
+	if _, found := entry["semanticEmbedding"].(map[string]any)["data"]; found {
+		t.Fatal("entry contains an embedding vector")
+	}
+	if _, found := entry["faces"].([]any)[0].(map[string]any)["descriptor"]; found {
+		t.Fatal("entry contains a face descriptor")
+	}
+}
+
+func TestSearchRejectsInvalidRequests(t *testing.T) {
+	gallery := searchTestGallery(t)
+	for _, suffix := range []string{
+		"limit=0", "limit=1001", "limit=one", "limit=1&limit=2",
+		"offset=-1", "offset=one", "q=tag:beach&q=tag:hidden",
+		"q=unknown:foo", "q=%28", "around=bad!", "around=one&around=two",
+	} {
+		response := searchResponse(t, gallery, "/api/search.json?"+suffix, nil)
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d %s", suffix, response.Code, response.Body)
+		}
+	}
+	for _, path := range []string{"/api/search.json", "/api/suggest.json", "/api/entry/" + searchFirstID} {
+		response := httptest.NewRecorder()
+		gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodHead, path, nil))
+		if response.Code != http.StatusOK || response.Body.Len() != 0 {
+			t.Fatalf("HEAD %s = %d %s", path, response.Code, response.Body)
+		}
+	}
+	gallery.generation = nil
+	for _, path := range []string{"/api/search.json", "/api/suggest.json", "/api/entry/" + searchFirstID} {
+		if response := searchResponse(t, gallery, path, nil); response.Code != http.StatusServiceUnavailable {
+			t.Fatalf("unloaded %s = %d", path, response.Code)
+		}
+	}
+}
+
+func TestNewSearchRoutesRequireAuthentication(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+	for _, path := range []string{"/api/search.json", "/api/suggest.json", "/api/entry/" + searchFirstID} {
+		if response := (call{path: path, peer: remote}).serve(routes); response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s = %d", path, response.Code)
+		}
+	}
+}
+
+func TestSuggestionsCountVisibleEntriesAndExactDirectories(t *testing.T) {
+	gallery := searchTestGallery(t)
+	filterSearchGallery(t, gallery, "tag:visible")
+	var body suggestions
+	searchResponse(t, gallery, "/api/suggest.json", &body)
+	if len(body.Tags) != 2 || body.Tags[0].Name != "beach" || body.Tags[0].Count != 2 || body.Tags[0].Cover != "a-image-preview-128.jpg" {
+		t.Fatalf("tags = %+v", body.Tags)
+	}
+	if len(body.Directories) != 2 || body.Directories[0].Path != "trip" || body.Directories[0].Count != 1 {
+		t.Fatalf("directories = %+v", body.Directories)
+	}
+	for _, directory := range body.Directories {
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(directory.Query), &page)
+		if page.Total != directory.Count {
+			t.Fatalf("directory query %q gives %d, want %d", directory.Query, page.Total, directory.Count)
+		}
+	}
+	if len(body.Years) != 2 || body.Years[0].Year != 2026 || body.Videos.Count != 1 || len(body.Places) != 1 {
+		t.Fatalf("suggestions = %+v", body)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?text=DAY&limit=1", &body)
+	if len(body.Tags) != 0 || len(body.Directories) != 1 || body.Directories[0].Path != "trip/day" || len(body.Places) != 0 {
+		t.Fatalf("prefix suggestions = %+v", body)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?q=year:2025", &body)
+	if len(body.Tags) != 2 || body.Tags[0].Count != 1 || body.Videos.Count != 0 || body.Years[0].Year != 2025 {
+		t.Fatalf("query suggestions = %+v", body)
+	}
+}
+
+func TestRecentTagsUseVisibleExactTargets(t *testing.T) {
+	gallery := searchTestGallery(t)
+	for _, event := range []events.Event{
+		{Type: "userAction", ID: "shown", TargetIDs: []string{searchFirstID}, Actions: []events.Action{{Action: "addTag", Value: "recent"}}},
+		{Type: "userAction", ID: "hidden", TargetIDs: []string{searchThirdID}, Actions: []events.Action{{Action: "addTag", Value: "private"}}},
+		{Type: "userAction", ID: "prefix", TargetIDs: []string{searchFirstID[:12]}, Actions: []events.Action{{Action: "addTag", Value: "not-applied"}}},
+	} {
+		if _, err := gallery.acceptEvent(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filterSearchGallery(t, gallery, "tag:visible")
+	var body suggestions
+	response := searchResponse(t, gallery, "/api/suggest.json", &body)
+	if len(body.Recent) != 1 || body.Recent[0] != "recent" || strings.Contains(response.Body.String(), "private") {
+		t.Fatalf("recent = %v, body = %s", body.Recent, response.Body)
+	}
+}
+
+func TestSuggestionQueriesPreservePunctuation(t *testing.T) {
+	for index, name := range []string{"beach", "summer trip", "Anna's trip", `say "hello"`, `folder\name`, "a:b", "a(b),c"} {
+		t.Run(strconv.Itoa(index), func(t *testing.T) {
+			fields := map[string]any{"id": searchFirstID, "type": "image", "date": "2026-01-01", "tags": []string{name}}
+			raw, err := json.Marshal(fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gallery := stateTestGallery(t, []json.RawMessage{raw})
+			var body suggestions
+			searchResponse(t, gallery, "/api/suggest.json", &body)
+			var page searchPage
+			searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(body.Tags[0].Query), &page)
+			if page.Total != 1 {
+				t.Fatalf("query %q does not match %q", body.Tags[0].Query, name)
+			}
+		})
+	}
+	if _, err := suggestionQuery("tag:", `Anna's "summer trip"`); err == nil {
+		t.Fatal("unrepresentable name must fail visibly")
+	}
+}

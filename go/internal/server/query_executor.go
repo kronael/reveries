@@ -34,6 +34,7 @@ func NewQueryExecutor(
 ) (*plugins.QueryExecutor, error) {
 	executor := plugins.NewQueryExecutor()
 	executor.AddQueryPlugins([]plugins.QueryPlugin{
+		searchQuery{},
 		NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout),
 	})
 	if err := executor.AddRegistry(settings.Registry); err != nil {
