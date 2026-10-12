@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 # A whole Reveries plugin, in core Perl. Run it, then add its URL to
-# gallery.config.yml under pluginManager.plugins as `- url: http://...`.
+# reveries.config.yml under pluginManager.plugins as `- url: http://...`.
 use strict;
 use warnings;
 use IO::Socket::INET;

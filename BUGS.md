@@ -5,13 +5,13 @@ such as `@scope/plugin` parses as an empty name with required version
 `scope/plugin`. The empty name never matches a loaded plugin, so the dependent
 plugin is always reported as missing its dependency and `resolveValid` drops
 it. An empty dependency string is falsy and is silently treated as satisfied.
-Both behaviors are reproduced by the Go port and pinned by parity fixtures;
-fixing them changes the loader contract and needs sign-off.
+Both behaviors are reproduced by the Go port; fixing them changes the loader
+contract and needs sign-off.
 
 - **Severity:** medium
 - **Scope:** plugin dependency resolution
 - **Affected:** any plugin that requires a scoped package
-- **Source:** packages/plugin/src/manager/load/resolve.ts:26
+- **Source:** `go/internal/plugins/resolve.go` `Resolve`
 - **Status:** open
 - **Fix:**
 
@@ -28,7 +28,7 @@ share link resolves to.
 - **Severity:** low
 - **Scope:** server social meta tags
 - **Affected:** preview image of shared links
-- **Source:** packages/server/src/social-meta-tags-middleware.js:52
+- **Source:** `go/internal/server/social_meta_tags.go` `lastImagePreview`
 - **Status:** open
 - **Fix:**
 
@@ -36,13 +36,13 @@ share link resolves to.
 
 `og:image:width` is filled with `entry.height` and `og:image:height` with
 `entry.width`, so every shared link advertises transposed dimensions. The Go
-port reproduces the swap and pins it with a differential fixture; correcting it
-is a visible change to shared link previews.
+port reproduces the swap and pins it in `go/internal/server/server_test.go`;
+correcting it is a visible change to shared link previews.
 
 - **Severity:** low
 - **Scope:** server social meta tags
 - **Affected:** link previews on social platforms
-- **Source:** packages/server/src/social-meta-tags-middleware.js:65
+- **Source:** `go/internal/server/social_meta_tags.go` `SocialMetaTags`
 - **Status:** open
 - **Fix:**
 
@@ -60,7 +60,7 @@ including the entry, the position, and the url, is compared exactly.
 - **Severity:** low
 - **Scope:** go/internal/extractor geo reverse logging
 - **Affected:** one log message on an unparsable geo response
-- **Source:** packages/extractor/src/extract/meta/geo-reverse.js:98
+- **Source:** `go/internal/extractor/geo.go`
 - **Status:** open
 - **Fix:**
 
@@ -77,7 +77,7 @@ consistent changes the order query plugins run in.
 - **Severity:** low
 - **Scope:** plugin query executor
 - **Affected:** order of query text functions, transform rules, and preparers
-- **Source:** packages/plugin/src/query/queryExecutor.ts:8
+- **Source:** `go/internal/plugins/query_executor.go` `AddQueryPlugins`
 - **Status:** open
 - **Fix:**
 
@@ -111,7 +111,7 @@ removing it changes what every paginated client receives.
 - **Severity:** low
 - **Scope:** server database route
 - **Affected:** paginated database requests
-- **Source:** packages/server/src/api/database/index.js:48
+- **Source:** `go/internal/server/sanitize.go` (`math.Min(10, length)`)
 - **Status:** open
 - **Fix:**
 
@@ -128,7 +128,7 @@ needs sign off.
 - **Severity:** medium
 - **Scope:** server database context
 - **Affected:** every share page render
-- **Source:** packages/server/src/api/database/index.js:102
+- **Source:** `go/internal/server/database_route.go` (the `firstEntries:` key)
 - **Status:** open
 - **Fix:**
 
@@ -145,7 +145,7 @@ divergence on input that cannot legitimately occur.
 - **Severity:** low
 - **Scope:** query list filter
 - **Affected:** any query for a tag against a malformed entry
-- **Source:** packages/query/src/query/in-list-filter.js:5
+- **Source:** `go/internal/query/filters.go` `InListFilter`
 - **Status:** open
 - **Fix:**
 
@@ -161,7 +161,7 @@ divergence on input the query grammar allows but the filter cannot serve.
 - **Severity:** medium
 - **Scope:** query comparison filter
 - **Affected:** any loose comparison against a numeric field
-- **Source:** packages/query/src/query/cmp-filter.js:133
+- **Source:** `go/internal/query/compare.go` (the `~` case)
 - **Status:** open
 - **Fix:**
 
@@ -178,7 +178,7 @@ divergence on input the oracle cannot serve.
 - **Severity:** medium
 - **Scope:** extractor configuration migration
 - **Affected:** an upgrade carrying geoAddressLanguage without geoReverse
-- **Source:** packages/cli/src/extractor.js:48
+- **Source:** `go/internal/cli/command_defaults.go` `MigrateExtractorConfig`
 - **Status:** open
 - **Fix:**
 
@@ -192,7 +192,7 @@ the defaults it exists to fill in. The Go port reports it.
 - **Severity:** low
 - **Scope:** plugin creation defaults
 - **Affected:** plugin create without a createPlugin section
-- **Source:** packages/cli/src/plugin.js:19
+- **Source:** `go/internal/cli/command_defaults.go` `SetCreatePluginDefaults`
 - **Status:** open
 - **Fix:**
 
@@ -205,20 +205,19 @@ cannot be read fails the stage rather than being skipped with a warning.
 Confirmed by driving the real stage with a failing reader: the oracle returns a
 ReferenceError, writes nothing and still releases the local copy.
 
-The Go port reports the read failure instead. `parity/raw_preview_exif.test.mjs`
-pins the oracle's behaviour so the divergence is revisited if it is fixed.
+The Go port reports the read failure instead.
 
 - **Severity:** medium
 - **Scope:** raw preview metadata extraction
 - **Affected:** any raw image whose extracted preview cannot be read by exiftool
-- **Source:** packages/extractor/src/extract/meta/raw-preview-exif.js:26
+- **Source:** `go/internal/extractor/raw_preview_exif.go`
 - **Status:** open
 - **Fix:**
 
 ## RV37 — Config paths resolve against the config file, undocumented (2026-08-05, open)
 
 A relative path in the configuration resolves against the directory holding the
-configuration file, not the working directory. A config at `data/gallery.config.yml`
+configuration file, not the working directory. A config at `data/reveries.config.yml`
 naming `./data/photos` resolves to `data/data/photos` and the run fails with
 "Source directory does not exist". The behavior is defensible but is documented
 nowhere, and the error names the doubled path without explaining why, so the
@@ -230,7 +229,7 @@ success having indexed nothing.
 - **Severity:** low
 - **Scope:** configuration
 - **Affected:** any relative path in a configuration file
-- **Source:** packages/cli/src/config/resolve-config.js
+- **Source:** `go/internal/cli/resolve.go` `ResolveConfig`
 - **Status:** open
 - **Fix:** document it, and name the config directory in the error message.
 
@@ -250,25 +249,21 @@ load into a result that looks correct — the same failure shape RV35 had, for
 every key other than `semantic`. The fail-closed instinct of spec 3/1's
 persistence contract argues for a hard query error.
 
-The blast radius is every mistyped key, and the behaviour is a pinned parity
-fixture: `go/parity/query_table.test.mjs`'s "an unusable comparison matches
-everything" asserts `[true, true, true]` against the real oracle filter. The
-decision (D5) leaves the oracle and the browser as they are and fails closed on
-the Go server only.
+The blast radius is every mistyped key. The decision (D5) leaves the browser
+as it is and fails closed on the Go server only.
 
 - **Severity:** high
 - **Scope:** query API
 - **Affected:** every query naming a key no plugin handles
-- **Source:** packages/query/src/query/cmp-filter.js:115, packages/server/src/api/database/queryContext.js:16
+- **Source:** `go/internal/query/context.go` `UnknownKeyError`, `go/internal/server/query_executor.go`
 - **Status:** decided
 - **Fix:** on the Go server a `cmp` no table row or plugin serves, and a
   `keyValue` no rule rewrites, ends the query with `Unknown cmp mapping.
   key=<key>, op=<op>` (`op` is `:` for a `keyValue`), which `GET
   /api/database.json?q=` answers as a 400 with `Failed to filter database with
-  query '<q>': Error: <message>`. `go/parity/query_run.test.mjs` pins the
-  divergence (the oracle answers every entry) and `search.spec.js` checks the
-  body over HTTP. Every other query error keeps the oracle's behaviour: logged,
-  not fatal.
+  query '<q>': Error: <message>`. `go/cmd/reveries/query_test.go` pins the
+  message and `search.spec.js` checks the body over HTTP. Every other query
+  error is logged, not fatal.
 
 ## RV41 — Free text means different things in the browser and the API (2026-09-28, decided)
 
@@ -276,7 +271,7 @@ the Go server only.
 `semantic:<text>` and orders the result by similarity. Registering it
 server-side unchanged would have turned `GET /api/database.json?q=dog` from the
 `stringifyEntry` bag of words match it is today into a semantic search, and tied
-every text query to ml-api being reachable. That is a contract change to a
+every text query to the inference service being reachable. That is a contract change to a
 working route with a blast radius past `semantic:`, so RV35's fix applies the
 rewrite only in a `browserContext`; the server answers an explicit `semantic:`
 term and leaves free text alone.
@@ -284,18 +279,18 @@ term and leaves free text alone.
 The product question stays open. The webapp's search box is semantic-first, and
 an MCP agent (spec 3/4) searching "dog" would plausibly want the same ranking.
 Agreeing the two means moving the rewrite into both registrations and deciding
-at the same time what a text query does when ml-api is down.
+at the same time what a text query does when the inference service is down.
 
 - **Severity:** medium
 - **Scope:** query API, semantic search
 - **Affected:** free text queries made outside the browser
-- **Source:** packages/plugin/src/query/semanticQueryPlugin.ts
+- **Source:** `packages/plugin/src/query/semanticQueryPlugin.ts`, `go/internal/server/semantic.go`
 - **Status:** decided
 - **Fix:** free text on the API stays the bag of words match, and `semantic:`
   is the explicit term (D6). The Go server's semantic plugin
   (`go/internal/server/semantic.go`) rewrites no free text, so a text query
-  needs no inference service. An MCP `search` tool takes a separate `semantic`
-  argument and folds it into `semantic:"<text>"`.
+  needs no inference service. The MCP `search` tool takes the query text as it
+  is; a semantic search writes `semantic:"<text>"` in it (`go/cmd/reveries/mcp.go`).
 
 ## RV46 — Three browser query plugins are all named "default" (2026-09-28, open)
 
@@ -331,14 +326,12 @@ The rename is one decision across three surfaces that a user or a test depends
 on, which is why it is recorded instead of applied:
 
 - `extractor.apiServer` is a user-facing config key. Renaming it breaks every
-  existing `gallery.config.yml` unless the old key is accepted as an alias, and
-  an alias is a second path through `expand-defaults.js`.
-- `--api-server`'s describe strings are compared by the parity harness against
-  `go/internal/cli/commands.go`, so both sides change together or `make -C go
-  parity` fails.
+  existing `reveries.config.yml` unless the old key is accepted as an alias, and
+  an alias is a second path through `go/internal/cli/defaults.go`.
+- `--api-server`'s describe strings live in `go/internal/cli/commands.go`.
 - The server's error bodies are asserted verbatim by
   `packages/webapp/src/init/useSearchFilter.test.js` and
-  `packages/server/src/api/text-embed.test.js`.
+  `go/cmd/reveries/text_embed_test.go`.
 
 The directory, the spec file and every document were renamed to inference
 vocabulary on 2026-09-28. These four are what was deliberately left behind.
@@ -346,20 +339,20 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Severity:** low
 - **Scope:** configuration, CLI help, server error bodies
 - **Affected:** anyone reading the config or an error message after the docs
-- **Source:** packages/cli/src/config/expand-defaults.js:75, packages/cli/src/server.js:147, packages/server/src/api/text-embed.js:11, packages/plugin/src/query/semanticQueryPlugin.ts:248
+- **Source:** `go/internal/cli/defaults.go`, `go/internal/cli/commands.go`, `go/internal/server/text_embed.go`, `go/internal/server/semantic.go`, `packages/plugin/src/query/semanticQueryPlugin.ts`
 - **Status:** proposed
 - **Fix:** rename to `extractor.inference` with the old key accepted for one
   release, and move the CLI and error prose in the same change.
 
 ## RV50 — Regenerating the config schema strips its trailing newline (2026-09-28, open)
 
-`pnpm build:config` writes `gallery.config.schema.json` and
-`gallery.config-example.yml` without a final newline, so a regeneration that
+`pnpm build:config` writes `reveries.config.schema.json` and
+`reveries.config-example.yml` without a final newline, so a regeneration that
 changes nothing else still produces a two-line diff and a "\ No newline at end
 of file" marker. Both committed files have the newline, so every regeneration
 either adds noise or is hand-corrected afterwards.
 
-`packages/extractor/extractor.schema.json` loses its newline the same way, and
+`schema/extractor.schema.json` loses its newline the same way, and
 the webapp's generated `packages/webapp/src/config/AppConfig.ts` comes back
 re-wrapped onto one line, so three generated files in the tree do not reproduce
 themselves.
@@ -377,7 +370,7 @@ is now committed.
 - **Scope:** config schema and type generation
 - **Affected:** every regeneration of the root config files, the extractor
   schema and the webapp config types
-- **Source:** package.json:80 (`schema:merge:root`, `schema:to-yaml`)
+- **Source:** `package.json` (`build:config`), `packages/dev-tools/src/schema/`
 - **Status:** open
 - **Fix:** write a trailing newline in the `dev-cli schema` writers.
 
@@ -397,7 +390,7 @@ contract work.
 - **Severity:** low
 - **Scope:** webapp
 - **Affected:** anyone judging whether the plugin design works without a terminal
-- **Source:** packages/server/src/api/plugins.js:57
+- **Source:** `go/cmd/reveries/plugins_http.go`
 - **Status:** proposed
 - **Fix:** one page over `/api/plugins.json`, no new process.
 
@@ -410,10 +403,7 @@ extraction or database stage it owned simply does not run. This is the silent
 skip that spec 3/2 forbids for plugin services, still in force for the
 dependency check that precedes registration.
 
-It is not fixed here because the function is a pinned parity fixture —
-`go/parity/plugins.test.mjs` runs `resolveValid` against
-`go/internal/plugins/resolve.go` — so the oracle, the Go port and the fixture
-would have to change together, and the blast radius is every plugin with a
+It is not fixed here because the blast radius is every plugin with a
 `requires` entry, not just services.
 
 `GET /api/plugins.json` covers the service case: a descriptor that never
@@ -423,9 +413,9 @@ still vanishes.
 - **Severity:** medium
 - **Scope:** plugin dependency resolution
 - **Affected:** any plugin with an unsatisfied `requires`
-- **Source:** packages/plugin/src/manager/load/resolve.ts:74
+- **Source:** `go/internal/plugins/resolve.go` `ResolveValid`
 - **Status:** proposed
-- **Fix:** fail the manager startup, in the oracle and the Go port together.
+- **Fix:** fail the registry startup.
 
 ## RV58 — Four config settings are read under a misspelled key (2026-09-30, open)
 
@@ -446,25 +436,23 @@ the key differently from the schema that documents it:
   (`packages/cli/src/server.js:44`) while
   `packages/server/src/api/debug/index.js:9` and
   `packages/server/src/webapp-middleware.js:32` read
-  `server.remoteConsoleToken`. `go/internal/cli/arg_mappings.go:125` carries
-  the misspelling deliberately, with a comment, for parity.
+  `server.remoteConsoleToken`. `go/internal/cli/arg_mappings.go` maps
+  `remoteConsoleToken` to `server.removeConsoleToken`.
 
 RV56's fail-closed check makes the first one visible from the outside: a
 configuration that spells `maxFilesize` the way the code reads it is now
 rejected, and the spelling the schema documents is still ignored.
 
 Fixing any of them changes behaviour for configurations that already set the
-working spelling, and the fourth is a pinned parity mapping, so all four need
-the oracle and the Go port changed together.
+working spelling.
 
 - **Severity:** medium
 - **Scope:** configuration keys
 - **Affected:** `maxFileSize`, `previewQuality`, `ignoreRecentYears` and
   `--remote-console-token`
-- **Source:** packages/cli/src/tasks/import-sources.js:22, packages/extractor/src/extract/image/image-resizer.js:152, packages/server/src/api/database/tree/index.js:17, packages/cli/src/server.js:44
+- **Source:** `go/cmd/reveries/cli_index.go`, `go/cmd/reveries/cli_extract.go`, `go/cmd/reveries/tree.go`, `go/internal/cli/arg_mappings.go`
 - **Status:** open
-- **Fix:** correct each reader and its Go counterpart in one change, with a
-  parity fixture per key.
+- **Fix:** correct each reader in one change, with a test per key.
 
 ## RV59 — Seven schema defaults disagree with the defaults the code assigns (2026-09-30, open)
 
@@ -493,13 +481,13 @@ something: a user who writes the array the code itself assigns fails the enum.
 
 Not fixed here: changing a code default changes runtime behaviour in two
 implementations at once and needs a parity fixture per value, and changing a
-schema default rewrites the generated `gallery.config-example.yml` that
+schema default rewrites the generated `reveries.config-example.yml` that
 documents it.
 
 - **Severity:** medium
 - **Scope:** config defaults and their documentation
 - **Affected:** seven settings, and the example config generated from them
-- **Source:** gallery.config.schema.json, packages/cli/src/config/expand-defaults.js, go/internal/cli/defaults.go
+- **Source:** `reveries.config.schema.json`, `go/internal/cli/defaults.go`
 - **Status:** open
 - **Fix:** decide each value once, then change the schema, the oracle and the
   Go defaults together.
@@ -550,7 +538,7 @@ example, and it should land before `required` is added to the schema.
 `if (index)`. `findIndex` returns `-1` when the marker is absent, which is
 truthy, so `lines.splice(-1, 2, ...)` inserts the source list one line from
 the end of the file instead of throwing the "Source marker could not be found"
-error the next branch exists to raise. `gallery.config-example.yml` comments
+error the next branch exists to raise. `reveries.config-example.yml` comments
 every line, so the marker never matches and every `gallery run init` has taken
 this path: the config it writes carries its `sources` at line 504 rather than
 at line 54.
@@ -561,7 +549,7 @@ sits, which is why it went unnoticed. The dead error branch is the tell.
 - **Severity:** low
 - **Scope:** configuration initialization
 - **Affected:** every `gallery run init`
-- **Source:** packages/cli/src/config/init.js:11
+- **Source:** `go/cmd/reveries/cli_init.go` `setInitialSources` (reports an absent marker)
 - **Status:** open
 - **Fix:** `if (index >= 0)`, and decide whether the example should carry an
   uncommented marker for the replace to find.
@@ -579,13 +567,13 @@ under any prefix.
 - **Severity:** medium
 - **Scope:** index page, webapp manifest, e2e paths
 - **Affected:** the TypeScript server only; it is frozen
-- **Source:** `packages/server/src/webapp.js:38,41`
+- **Source:** `go/internal/server/webapp.go` `RelativeBase`
 - **Status:** ruled
 - **Fix:** none in the oracle. The Go server sends `<base href="./">` at the
   root and one `../` per further path segment, injects `remote-console.js`
   relative, and rewrites the first base tag whatever it holds. The webapp
   source carries `<base href="./">` and a manifest whose `id`, `scope` and icons
-  are relative. `go/parity/webapp.test.mjs` pins both divergences, and
+  are relative. `go/cmd/reveries/auth_test.go` pins the relative base, and
   `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
 
 ## RV78 — Go lowercases text differently from JavaScript for two letters (2026-10-04, open)
@@ -596,8 +584,7 @@ becomes `i` plus U+0307 where Go gives `i`, and a capital sigma at the end of a
 word becomes `ς` where Go gives `σ`. A bare word is lowercased on both sides of
 a match (`StringifyEntry`'s text and the needle), so a query still matches its
 own text in Go; a query for `σ` matches `ΟΔΟΣ` in Go and not in the oracle.
-Found while writing `go/parity/query_run.test.mjs`, whose entries therefore
-carry no such letters.
+The query fixtures carry no such letters.
 
 - **Severity:** low
 - **Scope:** query matching, non-Latin and Turkish text
@@ -605,23 +592,23 @@ carry no such letters.
 - **Source:** `go/internal/query/filter_utils.go` `ToLower`
 - **Status:** open
 - **Fix:** a `common.JSToLower` with the two rules (U+0130 expansion and the
-  Final_Sigma context), used by `ToLower`; pin it against Node with a parity
-  case that carries both letters.
+  Final_Sigma context), used by `ToLower`; pin it with a case that carries
+  both letters.
 
 ## RV83 — A filtered user can fetch the files of an entry the filter hides (2026-10-04, open)
 
 `user filter` rewrites queries, so it holds for `database.json`, the index page
 and the share pages. `/files/<path>` serves any file under the storage
-directory to anyone the auth gate lets through (`handleFiles`; Node's
-`api/files` is the same), so a user whose filter hides an entry still gets its
+directory to anyone the auth gate lets through (`handleFiles`), so a user
+whose filter hides an entry still gets its
 previews and originals by URL. A path is a content hash, so it has to be known
 first; the events routes do not run a query either and carry entry ids.
 
 - **Severity:** medium
-- **Scope:** Go and TypeScript servers, per-user access control
+- **Scope:** Go server, per-user access control
 - **Affected:** `/files/*`, `/api/events.json`, `/api/events/stream`, and every
   other route that does not run a query
-- **Source:** `go/cmd/gallery/main.go` `handleFiles`, `packages/server/src/api/storage`
+- **Source:** `go/cmd/reveries/main.go` `handleFiles`
 - **Status:** open
 - **Fix:** the tag ACL step's server-side enforcement on every surface: resolve
   a storage path to its owning entry and run it through the user's query
@@ -640,11 +627,11 @@ entry. Neither reveals an entry a user may not see.
 - **Severity:** low
 - **Scope:** Go server, request parsing
 - **Affected:** `GET /api/database.json?q[...]=`, `/view/<bad escape>`
-- **Source:** `go/cmd/gallery/main.go` `handleDatabase`, `go/internal/server/social_meta_tags.go` `SharePath`
+- **Source:** `go/cmd/reveries/main.go` `handleDatabase`, `go/internal/server/social_meta_tags.go` `SharePath`
 - **Status:** open
 - **Fix:** read the bracket forms in `QueryText`'s caller and answer the same
   400; answer 400 for an id that does not decode. Pin both in
-  `go/cmd/gallery/query_test.go`.
+  `go/cmd/reveries/query_test.go`.
 
 ## RV85 — A user filter with a semantic term calls the inference service at startup (2026-10-04, open)
 
@@ -678,4 +665,4 @@ neither.
 - **Status:** open
 - **Fix:** answer 415 for a charset that is not `utf-*` and for a
   `Content-Encoding` other than identity, or inflate the three encodings; pin
-  the choice in `go/parity/semantic.test.mjs`.
+  the choice in `go/cmd/reveries/text_embed_test.go`.
