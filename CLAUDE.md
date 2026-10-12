@@ -19,6 +19,11 @@ The pipeline remains index → extract → database → server. Inference is an 
 boundary used by extraction and semantic query preparation. The Python services
 own SigLIP, object detection, and face descriptors.
 
+## Code rule
+
+All code is minimal, trivial to read, plainly structured, and tested. A design
+that needs clever code is the wrong design: cut scope before adding mechanism.
+
 ## Compatibility rules
 
 - Do not remove legacy `similarityHash` or face-api descriptor support.
