@@ -319,3 +319,21 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 		}
 	}
 }
+
+// handleTree answers 500 for these values on every request, so the read must
+// refuse them while the server can still fail to start.
+func TestReadGalleryConfigRejectsTreeValuesTheTreeRouteRefuses(t *testing.T) {
+	t.Skip("RV155: the tree settings are checked by the route, not the config read")
+	for name, config := range map[string]string{
+		"month group zero":     "server: {api: {tree: {monthGroupSize: 0}}}\n",
+		"month group over 12":  "server: {api: {tree: {monthGroupSize: 13}}}\n",
+		"month group fraction": "server: {api: {tree: {monthGroupSize: 2.5}}}\n",
+		"negative recent":      "server: {api: {tree: {ignoreRecentYears: -1}}}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := readGalleryConfig(writeConfig(t, config), nil); err == nil {
+				t.Fatal("read succeeded, want an error")
+			}
+		})
+	}
+}

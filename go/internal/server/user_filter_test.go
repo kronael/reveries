@@ -121,3 +121,19 @@ func TestErrorChainNamesTheCauseOnce(t *testing.T) {
 		t.Errorf("chain = %q", got)
 	}
 }
+
+// A list or function expression nothing serves, such as "tag in (public)", is
+// answered by NewQueryContext with (false, nil) and a log line while the query
+// package has already set the node's filter to match every entry, so the
+// startup check passes and that user is shown the whole library.
+func TestNewQueryExecutorRefusesAFilterWithAnExpressionNothingServes(t *testing.T) {
+	t.Skip("RV92: NewQueryContext answers an unserved list or function node with (false, nil), so the filter passes the startup check and shows the user every entry")
+	for _, filter := range []string{"tag in (public)", "exists(tag)", "count(face) > 0"} {
+		_, err := NewQueryExecutor(QuerySettings{
+			Users: []User{{Username: "guest", Filter: text(filter)}},
+		}, silent)
+		if err == nil || !strings.Contains(err.Error(), `"guest"`) {
+			t.Errorf("%s: err = %v, want an error naming guest", filter, err)
+		}
+	}
+}

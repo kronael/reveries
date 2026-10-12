@@ -363,3 +363,117 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 		},
 	}
 }
+
+// splitPairs returns common.JSObject values, which the schema validator
+// rejects, so `server --user` and `--ip-whitelist-rule` never start a server.
+func TestCLIServerUserAndRuleFlagsReachThePreparedLaunch(t *testing.T) {
+	t.Skip("RV94: splitPairs returns common.JSObject, which the schema validator rejects")
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := os.WriteFile(configFile, []byte("extractor: {apiServer: {url: ''}}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var launch serverLaunch
+	runtime.serve = func(value serverLaunch) error {
+		launch = value
+		return nil
+	}
+	err := runCLI(context.Background(), []string{
+		"server", "--config", configFile,
+		"--user", "owner:secret", "--ip-whitelist-rule", "allow:localhost",
+	}, runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth := launch.Config.Server.Auth
+	if auth == nil || len(auth.Users) != 1 || auth.Users[0].Username != "owner" ||
+		auth.Users[0].Password != "secret" || len(auth.Rules) != 1 ||
+		auth.Rules[0].Type != "allow" || auth.Rules[0].Value != "localhost" {
+		t.Fatalf("prepared auth = %+v", auth)
+	}
+}
+
+// A console logger above level info drops the whole writer and logf has no
+// severity, so a failure such as a lost database is never printed.
+func TestWarnConsoleStillShowsFailures(t *testing.T) {
+	t.Skip("RV118: a console level above info drops the whole writer")
+	gallery := stateTestGallery(t, nil)
+	var console bytes.Buffer
+	if _, err := configureServerLogger(
+		gallery, []loggerConfig{{Type: "console", Level: "warn"}}, &console,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(gallery.DatabaseFile); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := gallery.watch(ctx)
+	cancel()
+	<-done
+	if !strings.Contains(console.String(), "Database reload failed") {
+		t.Fatalf("warn-level console log = %q", console.String())
+	}
+}
+
+// parseCLIEnv applies the environment to the global options after the
+// arguments before the command were parsed, so the environment wins there;
+// yargs gives the command line precedence.
+func TestGlobalOptionBeforeTheCommandBeatsItsEnvironment(t *testing.T) {
+	t.Skip("RV119: the environment is applied over global options parsed before the command")
+	invocation, err := parseCLIEnv(
+		[]string{"--log-file", "cli.log", "--log-level", "debug", "server"},
+		map[string]string{"REVERIES_LOG_FILE": "env.log", "REVERIES_LOG_LEVEL": "info"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := invocation.values["logFile"]; got != "cli.log" {
+		t.Errorf("logFile = %v, want cli.log", got)
+	}
+	if got := invocation.values["logLevel"]; got != "debug" {
+		t.Errorf("logLevel = %v, want debug", got)
+	}
+}
+
+// The import-sources and watch-sources options carry Default: true, which
+// MapArgs writes over a configured false, so the config file cannot turn
+// them off.
+func TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags(t *testing.T) {
+	t.Skip("RV120: the CLI default true overwrites a configured false")
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := "server: {importSources: false, watchSources: false}\n" +
+		"extractor: {apiServer: {url: ''}}\n"
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var launch serverLaunch
+	runtime.serve = func(value serverLaunch) error {
+		launch = value
+		return nil
+	}
+	if err := runCLI(
+		context.Background(), []string{"server", "--config", configFile}, runtime,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if launch.Sources.Import || launch.Sources.Watch {
+		t.Fatalf("configured importSources and watchSources false, launch = %+v", launch.Sources)
+	}
+}
+
+// writeCLIHelp prints only the usage line for a command although every
+// option carries a description.
+func TestSubcommandHelpListsItsOptions(t *testing.T) {
+	t.Skip("RV157: writeCLIHelp prints only the usage line for a command")
+	var out bytes.Buffer
+	if err := writeCLIHelp(&out, []string{"server"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, option := range []string{"--port", "--watch-sources", "--config"} {
+		if !strings.Contains(out.String(), option) {
+			t.Errorf("server help does not list %s:\n%s", option, out.String())
+		}
+	}
+}

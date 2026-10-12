@@ -77,7 +77,6 @@ t.test('SemanticQueryPlugin', async t => {
     const executor = new QueryExecutor()
     executor.addQueryPlugins([await getSemanticQuery('browserContext')])
 
-
     const result = await executor.execute(
       [
         createEntry('low', [-1, 0]),
@@ -89,7 +88,6 @@ t.test('SemanticQueryPlugin', async t => {
       createQueryContext(),
     )
 
-
     t.same(ids(result), ['best', 'near'])
     t.same(urls, ['http://gallery.test/photos/text-embed'])
   })
@@ -100,11 +98,9 @@ t.test('SemanticQueryPlugin', async t => {
     const executor = new QueryExecutor()
     executor.addQueryPlugins([await getSemanticQuery('browserContext')])
 
-
     const error = await executor
       .execute([createEntry('1', [1, 0])], 'broken model', createQueryContext())
       .catch(error => error)
-
 
     t.same(error.message, 'Failed to prepare query')
     t.same(error.cause.message, 'Semantic search failed: Model inference failed')
@@ -118,9 +114,7 @@ t.test('SemanticQueryPlugin', async t => {
     const trip = {...createEntry('trip', [1, 0]), tags: ['trip']}
     const other = {...createEntry('other', [1, 0]), tags: ['other']}
 
-
     const result = await executor.execute([trip, other], 'blue lake tag:trip', createQueryContext())
-
 
     t.same(ids(result), ['trip'])
   })
@@ -130,7 +124,6 @@ t.test('SemanticQueryPlugin', async t => {
     const config = {extractor: {apiServer: {url: 'http://ml.test/'}}}
     const executor = new QueryExecutor()
     executor.addQueryPlugins([await getSemanticQuery('serverContext', config)])
-
 
     const result = await executor.execute(
       [
@@ -142,7 +135,6 @@ t.test('SemanticQueryPlugin', async t => {
       createQueryContext(),
     )
 
-
     t.same(ids(result), ['best', 'near'])
     t.same(urls, ['http://ml.test/text-embed'])
   })
@@ -153,13 +145,11 @@ t.test('SemanticQueryPlugin', async t => {
     const executor = new QueryExecutor()
     executor.addQueryPlugins([await getSemanticQuery('serverContext', config)])
 
-
     const result = await executor.execute(
       [createEntry('fox', [1, 0]), createEntry('badger', [1, 0])],
       'fox',
       createQueryContext(),
     )
-
 
     t.same(ids(result), ['fox'])
     t.same(urls, [])
@@ -169,12 +159,25 @@ t.test('SemanticQueryPlugin', async t => {
     const executor = new QueryExecutor()
     executor.addQueryPlugins([await getSemanticQuery('serverContext')])
 
-
     const error = await executor
       .execute([createEntry('1', [1, 0])], 'semantic:fox', createQueryContext())
       .catch(error => error)
 
-
     t.same(error.cause.message, 'Semantic search failed: ML API is not configured')
+  })
+
+  t.test('RV123: fails a query when an entry stores another embedding space', async t => {
+    const todo = 'RV123: scoreEntry skips an entry from another embedding space while the Go server fails the query'
+    mockBaseUri(t, 'http://gallery.test/')
+    mockTextEmbed(t, textEmbedBody)
+    const executor = new QueryExecutor()
+    executor.addQueryPlugins([await getSemanticQuery('browserContext')])
+
+    const error = await executor
+      .execute([createEntry('a', [1, 0], 'other-space')], 'red fox', createQueryContext())
+      .catch(error => error)
+
+    t.ok(error instanceof Error, 'the query rejects like the server does', {todo})
+    t.match(String(error?.cause?.message ?? error?.message), /stores embedding/, 'the reason names the embedding space', {todo})
   })
 })
