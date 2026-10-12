@@ -162,7 +162,7 @@ func LoadServicesInto(
 			Environments: []string{"server"},
 		}
 		registry.mu.Lock()
-		registerErr := registry.validateArtifactSuffixesLocked(service)
+		registerErr := registry.validateCapabilitiesLocked(service)
 		if registerErr == nil {
 			registerErr = registry.registerPluginLocked(plugin, "service", service)
 		}
@@ -458,20 +458,29 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 	return nil
 }
 
-func (registry *ExtensionRegistry) validateArtifactSuffixesLocked(service *RemoteService) error {
+func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteService) error {
 	for _, registered := range registry.plugins {
 		if registered.Plugin.Name == service.Descriptor.Name {
 			return nil
 		}
 	}
-	owners := map[string]string{}
+	names := map[string]string{}
+	suffixes := map[string]string{}
 	for _, registered := range registry.services {
 		for _, capability := range registered.Descriptor.Capabilities {
-			owners[capability.EntrySuffix] = registered.Descriptor.Name + "." + capability.Name
+			owner := registered.Descriptor.Name + "." + capability.Name
+			names[capability.Name] = owner
+			suffixes[capability.EntrySuffix] = owner
 		}
 	}
 	for _, capability := range service.Descriptor.Capabilities {
-		if owner, exists := owners[capability.EntrySuffix]; exists {
+		if owner, exists := names[capability.Name]; exists {
+			return fmt.Errorf(
+				"plugin %s capability %s is already declared by %s",
+				service.Descriptor.Name, capability.Name, owner,
+			)
+		}
+		if owner, exists := suffixes[capability.EntrySuffix]; exists {
 			return fmt.Errorf(
 				"plugin %s capability %s entrySuffix %s is already owned by %s",
 				service.Descriptor.Name, capability.Name, capability.EntrySuffix, owner,

@@ -277,6 +277,27 @@ func TestServiceRegistryRejectsDuplicateArtifactSuffixOwnership(t *testing.T) {
 	}
 }
 
+func TestServiceRegistryRejectsDuplicateCapabilityNamesAcrossServices(t *testing.T) {
+	secondDescriptor := descriptor("second-owner")
+	secondDescriptor.Capabilities[0].EntrySuffix = "other-objects.json"
+	first := pluginServiceServer(t, descriptor("first-owner"))
+	defer first.Close()
+	second := pluginServiceServer(t, secondDescriptor)
+	defer second.Close()
+	services, err := LoadServices(
+		context.Background(), []string{first.URL, second.URL}, ServiceOptions{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := services.Status()
+	if len(status) != 2 || status[0].Name != "first-owner" || status[0].Error != "" ||
+		status[1].Name != "second-owner" ||
+		!strings.Contains(status[1].Error, "capability objects is already declared by first-owner.objects") {
+		t.Fatalf("duplicate capability status = %+v", status)
+	}
+}
+
 func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	registry := NewExtensionRegistry()
 	core := &Plugin{Name: "core", Version: "1.2.0"}
