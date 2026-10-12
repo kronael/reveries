@@ -22,7 +22,7 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 	if registry == nil {
 		return fmt.Errorf("plugin registry is not initialized")
 	}
-	services, err := loadConfiguredPluginServices(ctx, config, registry, false)
+	services, err := loadConfiguredPluginServices(ctx, config, registry)
 	if err != nil {
 		return err
 	}
@@ -33,39 +33,37 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 	return writePluginCatalog(runtime, status, boolValue(invocation.values["long"], false))
 }
 
+// loadConfiguredPluginServices registers the extractor.apiServer service and
+// every pluginManager.plugins URL into registry. It is the one loader for the
+// batch commands, the server and plugin list, so they describe one registry.
 func loadConfiguredPluginServices(
 	ctx context.Context,
 	config *galleryConfig,
 	registry *plugins.ExtensionRegistry,
-	includeAPIServer bool,
 ) (*plugins.Services, error) {
 	if registry == nil {
 		return nil, fmt.Errorf("plugin registry is not initialized")
 	}
 	urls := []string{}
+	if address, _ := config.apiServer(); address != "" {
+		urls = append(urls, address)
+	}
 	for _, entry := range config.Plugins {
 		if entry.File != "" {
-			err := fmt.Errorf(
+			return nil, fmt.Errorf(
 				"backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service",
 				entry.File,
 			)
-			registry.RecordFailure("compiled", filepath.Base(entry.File), "", entry.File, err)
-			continue
 		}
 		if entry.URL != "" {
 			urls = append(urls, entry.URL)
 		}
 	}
-	if includeAPIServer && config.APIServer.URL != nil {
-		urls = append(urls, *config.APIServer.URL)
-	}
 	urls = uniqueStrings(urls)
-	cacheFile := ""
-	if len(urls) > 0 {
-		cacheFile = filepath.Join(config.Storage.Dir, "plugin-services.json")
-	}
 	options := configuredServiceOptions(config)
-	options.CacheFile = cacheFile
+	if len(urls) == 0 {
+		options.CacheFile = ""
+	}
 	services, err := plugins.LoadServicesInto(ctx, registry, urls, options)
 	if err != nil {
 		return nil, err

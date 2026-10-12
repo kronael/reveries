@@ -134,7 +134,7 @@ server: {importSources: true, watchSources: true, openBrowser: false}
 		t.Fatal(err)
 	}
 	services, err := loadConfiguredPluginServices(
-		t.Context(), gallery.config, gallery.plugins, false,
+		t.Context(), gallery.config, gallery.plugins,
 	)
 	if err != nil {
 		t.Fatal(err)

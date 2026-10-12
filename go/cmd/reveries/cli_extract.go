@@ -7,7 +7,6 @@ import (
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/extractor"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
 func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
@@ -59,22 +58,7 @@ func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRun
 	extractorOptions.Journal = stringValue(fileIndex["journal"], "")
 	extractorOptions.StorageDir = config.Storage.Dir
 
-	serviceURLs := []string{}
-	address, _ := config.apiServer()
-	if address != "" {
-		serviceURLs = append(serviceURLs, address)
-	}
-	for _, plugin := range config.Plugins {
-		if plugin.File != "" {
-			return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
-		}
-		if plugin.URL != "" {
-			serviceURLs = append(serviceURLs, plugin.URL)
-		}
-	}
-	services, err := plugins.LoadServices(
-		ctx, uniqueStrings(serviceURLs), configuredServiceOptions(config),
-	)
+	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
 	}

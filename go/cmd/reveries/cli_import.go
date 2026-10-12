@@ -27,21 +27,7 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	sources := configuredPipelineSources(
 		config, boolValue(invocation.values["smallFiles"], false),
 	)
-	urls := []string{}
-	if config.APIServer.URL != nil && *config.APIServer.URL != "" {
-		urls = append(urls, *config.APIServer.URL)
-	}
-	for _, plugin := range config.Plugins {
-		if plugin.File != "" {
-			return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
-		}
-		if plugin.URL != "" {
-			urls = append(urls, plugin.URL)
-		}
-	}
-	services, err := plugins.LoadServices(
-		ctx, uniqueStrings(urls), configuredServiceOptions(config),
-	)
+	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
 	}

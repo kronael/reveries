@@ -380,6 +380,7 @@ func prepareContractPluginPeer(
 	t.Cleanup(server.Close)
 	values["{{PEER_URL}}"] = server.URL
 	config := fmt.Sprintf(`storage: {dir: %q}
+extractor: {apiServer: {url: ''}}
 pluginManager:
   plugins:
     - url: %q

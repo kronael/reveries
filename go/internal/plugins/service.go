@@ -847,6 +847,9 @@ func (registry *Services) writeCache() error {
 		})
 	}
 	registry.registry.mu.RUnlock()
+	if len(cache.Services) == 0 {
+		return nil
+	}
 	data, err := json.Marshal(cache)
 	if err != nil {
 		return err

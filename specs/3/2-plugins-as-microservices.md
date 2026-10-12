@@ -16,8 +16,10 @@ provide extraction and database fields through a fixed contract.
 
 ## Discovery and validation
 
-The operator configures each service by base URL. The gallery pulls
-`GET /plugin.json`; no public push-registration endpoint exists.
+The operator configures each service by base URL: `extractor.apiServer.url`
+names the embedding service, which also answers semantic text embedding, and
+`pluginManager.plugins` lists the others. The gallery pulls `GET /plugin.json`;
+no public push-registration endpoint exists.
 The descriptor supplies name, version, API version, capabilities, media types,
 artifact suffixes, hooks, and field paths.
 
@@ -55,7 +57,9 @@ embedding service returns an error under
 `GET /api/plugins.json` reports compiled and service plugins through the same
 access middleware as other APIs. Service status includes URL, version,
 readiness, fields, and registration errors. A configured service that fails to
-register remains visible. `reveries plugin list` reads the same registry.
+register remains visible. The batch commands, the server, and `reveries plugin
+list` fill the registry through one loader, so all of them describe the same
+services.
 
 ## Code pointers
 

@@ -35,9 +35,10 @@ Face responses retain `face-api` metadata. Both expose the actual runtime model
 identity. Versioned SFace descriptors stay distinct from legacy face-api vectors.
 
 Service discovery and extraction follow
-[the plugin contract](../3/2-plugins-as-microservices.md).
-The native gallery proxies text embedding through its own access middleware.
-The browser does not need an inference URL or a separate cross-origin policy.
+[the plugin contract](../3/2-plugins-as-microservices.md). A semantic query
+embeds its text through the service at `extractor.apiServer.url`. The native
+gallery proxies that text embedding through its own access middleware. The
+browser does not need an inference URL or a separate cross-origin policy.
 
 ## Code pointers
 

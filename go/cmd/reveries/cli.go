@@ -608,10 +608,7 @@ func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	}
 	importSources := config.Server.ImportSources != nil &&
 		*config.Server.ImportSources
-	includeAPIServer := importSources && len(config.Sources) > 0
-	services, err := loadConfiguredPluginServices(
-		ctx, config, runtime.plugins, includeAPIServer,
-	)
+	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 			return nil

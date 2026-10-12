@@ -31,7 +31,9 @@ runtime dependencies belong in HTTP plugin services under
 [the service contract](../3/2-plugins-as-microservices.md).
 
 Browser plugins remain TypeScript modules built into the React application.
-Backend JavaScript plugin paths fail with an explicit migration error.
+A backend JavaScript plugin path in `pluginManager.plugins` fails every command
+with an explicit migration error. `pluginManager.dirs` is the base directory of
+`plugin create`; the gallery does not scan it for plugins.
 
 ## Verification
 

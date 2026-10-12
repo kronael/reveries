@@ -99,7 +99,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 	}
 	registry := newExtensionRegistry()
 	if _, err := loadConfiguredPluginServices(
-		context.Background(), config, registry, false,
+		context.Background(), config, registry,
 	); err != nil {
 		return nil, err
 	}
@@ -137,14 +137,6 @@ func loadConfiguredGallery(
 	}
 
 	logger := log.New(os.Stdout, "[reveries] ", 0)
-	for _, plugin := range config.Plugins {
-		if plugin.File != "" {
-			return nil, fmt.Errorf(
-				"backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service",
-				plugin.File,
-			)
-		}
-	}
 	debugToken, err := remoteDebugToken(config.Server.RemoteConsoleToken)
 	if err != nil {
 		return nil, err

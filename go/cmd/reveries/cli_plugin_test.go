@@ -52,6 +52,7 @@ func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	storageDir := filepath.Join(runtime.workingDir, "storage")
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := "storage:\n  dir: '" + storageDir + "'\n" +
+		"extractor: {apiServer: {url: ''}}\n" +
 		"pluginManager:\n  plugins:\n    - url: '" + service.URL + "'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
@@ -181,12 +182,39 @@ func TestCLIPluginListRejectsLegacyBackendJavaScript(t *testing.T) {
 	err := runCLI(context.Background(), []string{
 		"plugin", "list", "--config", configFile,
 	}, runtime)
-	if err != nil {
+	if err == nil || !strings.Contains(err.Error(), `backend JavaScript plugin "./legacy-plugin.js"`) ||
+		!strings.Contains(err.Error(), "compiled Go plugin or HTTP plugin service") {
+		t.Fatalf("error = %v", err)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("output = %q", output.String())
+	}
+}
+
+func TestCLIPluginListIncludesTheConfiguredAPIServer(t *testing.T) {
+	embeddings := cliPluginService(t, "embeddings")
+	defer embeddings.Close()
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := "storage: {dir: '" + t.TempDir() + "'}\n" +
+		"extractor:\n  apiServer:\n    url: '" + embeddings.URL + "'\n"
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(output.String(), "DOWN compiled legacy-plugin.js") ||
-		!strings.Contains(output.String(), "compiled Go plugin or HTTP plugin service") {
-		t.Fatalf("output = %q", output.String())
+	var output bytes.Buffer
+	runtime.out = &output
+	if err := runCLI(context.Background(), []string{
+		"plugin", "list", "--json", "--config", configFile,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	var status []map[string]any
+	if err := json.Unmarshal(output.Bytes(), &status); err != nil {
+		t.Fatal(err)
+	}
+	if len(status) != 1 || status[0]["name"] != "embeddings" ||
+		status[0]["url"] != embeddings.URL || status[0]["ready"] != true {
+		t.Fatalf("status = %+v", status)
 	}
 }
 

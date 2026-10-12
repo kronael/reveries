@@ -26,6 +26,10 @@ func newUpstream(t *testing.T, status int, body string) *upstream {
 	service := &upstream{}
 	service.Server = httptest.NewServer(http.HandlerFunc(
 		func(writer http.ResponseWriter, request *http.Request) {
+			if request.URL.Path != "/text-embed" {
+				http.NotFound(writer, request)
+				return
+			}
 			sent, _ := io.ReadAll(request.Body)
 			service.mutex.Lock()
 			service.bodies = append(service.bodies, string(sent))
@@ -33,7 +37,7 @@ func newUpstream(t *testing.T, status int, body string) *upstream {
 				service.contentType, request.Header.Get("Content-Type"),
 			)
 			service.mutex.Unlock()
-			if request.Method != http.MethodPost || request.URL.Path != "/text-embed" {
+			if request.Method != http.MethodPost {
 				http.NotFound(writer, request)
 				return
 			}

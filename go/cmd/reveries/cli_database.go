@@ -7,7 +7,6 @@ import (
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	gallerydatabase "github.com/reveries-gallery/reveries/go/internal/database"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
 func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
@@ -66,8 +65,6 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 	excludes := stringValues(databaseValues["excludes"])
 	excludeFromFile := stringValue(databaseValues["excludeFromFile"], "")
 	supportedTypes := []string{}
-	serviceURLs := []string{}
-	requiredServiceURLs := map[string]bool{}
 	if config.Database.SupportedTypes != nil {
 		for mediaType := range strings.SplitSeq(*config.Database.SupportedTypes, ",") {
 			if mediaType = strings.TrimSpace(mediaType); mediaType != "" {
@@ -75,32 +72,18 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 			}
 		}
 	}
-	if config.APIServer.URL != nil && *config.APIServer.URL != "" {
-		serviceURLs = append(serviceURLs, *config.APIServer.URL)
+	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
+	if err != nil {
+		return err
 	}
+	requiredServiceURLs := map[string]bool{}
 	for _, plugin := range config.Plugins {
-		if plugin.File != "" {
-			return fmt.Errorf("backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service", plugin.File)
-		}
-		if plugin.URL != "" {
-			serviceURLs = append(serviceURLs, plugin.URL)
-			requiredServiceURLs[strings.TrimRight(plugin.URL, "/")] = true
-		}
+		requiredServiceURLs[strings.TrimRight(plugin.URL, "/")] = true
 	}
-	var services *plugins.Services
-	if len(serviceURLs) != 0 {
-		loaded, err := plugins.LoadServices(
-			ctx, uniqueStrings(serviceURLs), configuredServiceOptions(config),
-		)
-		if err != nil {
-			return err
+	for _, status := range services.Status() {
+		if status.Error != "" && status.Name == "" && requiredServiceURLs[status.URL] {
+			return fmt.Errorf("plugin service %s is unavailable: %s", status.URL, status.Error)
 		}
-		for _, status := range loaded.Status() {
-			if status.Error != "" && status.Name == "" && requiredServiceURLs[status.URL] {
-				return fmt.Errorf("plugin service %s is unavailable: %s", status.URL, status.Error)
-			}
-		}
-		services = loaded
 	}
 	result, err := gallerydatabase.Build(ctx, gallerydatabase.BuildOptions{
 		IndexFiles: indices, Journal: journal,
