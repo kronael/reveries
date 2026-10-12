@@ -181,15 +181,3 @@ func (registry *ExtensionRegistry) recordFailureLocked(
 	}
 	registry.failed = append(registry.failed, status)
 }
-
-func (registry *ExtensionRegistry) RecordFailure(
-	kind string,
-	name string,
-	version string,
-	address string,
-	err error,
-) {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	registry.recordFailureLocked(kind, &Plugin{Name: name, Version: version}, address, err)
-}
