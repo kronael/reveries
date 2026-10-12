@@ -13,7 +13,7 @@ const Location = () => <output aria-label="Current location">{useLocation().path
 describe('gallery elements', () => {
   it('renders useful loading, error, and empty states', () => {
     const loading = render(<AppLoading state={{isLoading: true, hasError: false}} />)
-    expect(screen.getByRole('status').textContent).toContain('Your Home Gallery is loading')
+    expect(screen.getByRole('status').textContent).toContain('Reveries is loading')
     loading.unmount()
 
     const error = render(<AppLoading state={{isLoading: false, hasError: true}} />)

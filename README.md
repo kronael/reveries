@@ -5,10 +5,14 @@ Reveries is a self-hosted photo and video gallery derived from
 file-based data formats and React browser while providing a native Go backend
 and CLI plus local SigLIP text-to-image search.
 
+See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
+[screens and states](SCREENS.md), and the [query language](QUERIES.md).
+
 ## Architecture
 
 - `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
-  fetch, cast, and plugin-service integration.
+  fetch, cast, compiled extensions, plugin-service integration, and the
+  in-process MCP endpoint.
 - `packages/webapp` is the React 19 and Vite frontend. The other retained
   `@home-gallery/*` packages are browser support libraries.
 - `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
@@ -22,7 +26,15 @@ tools, schemas, examples, and license notices.
 
 The pipeline is index → extract → database → server. `reveries run import`
 runs the first three stages for configured sources. The server can import on
-startup and watch sources for later changes.
+startup and watch sources for later changes. It reloads the database and event
+file without losing the last good generation when a replacement is invalid.
+
+The native server supplies Basic and trusted-IP authentication, URL-prefix
+mounting, public and per-user query filters, browser event streaming, original
+source access, durable tags, and ordered album or slideshow collections. Its
+Streamable HTTP MCP endpoint exposes eight tools: `search`, `get_entry`, `tag`,
+`plugins`, `list_collections`, `get_collection`, `put_collection`, and
+`delete_collection`.
 
 ## Development
 
@@ -36,10 +48,12 @@ make test
 make right
 ```
 
-`make test` runs independent harness, Go, browser-package, inference, and
-migration tests. `make test-all` adds component tests, the disposable local
-whole-flow test, and real-model inference tests. Those checks need more time,
-memory, media tools, and browser dependencies than the fast suite.
+`make test` runs independent harness, race-enabled Go, browser-package,
+model-free inference, and migration tests. The root targets also cover strict
+Go, Python, and React checks, component tests, and four disposable whole flows.
+`make test-all` adds the larger build, component, whole-flow, real-model, and
+pipeline checks. Those checks need more time, memory, media tools, and browser
+dependencies than the fast suite.
 
 The root `reveries.config.schema.json` is generated. Its sources are
 `schema/base.schema.json`, the other `schema/*.schema.json` fragments, and
@@ -53,7 +67,7 @@ pnpm build:config
 
 The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
 to select another file. `reveries.config-example.yml` is a minimal starting
-point; `reveries.config.schema.json` is the complete contract.
+point. `reveries.config.schema.json` is the complete contract.
 
 An instance normally keeps its photos, configuration, indexes, database,
 events, and extracted storage under one directory:
@@ -79,13 +93,20 @@ webapp:
   title: Reveries
 ```
 
+This development example is an open instance because it has no `server.auth`
+users. Configured Basic authentication covers the application routes. Health
+and readiness remain outside auth. OAuth, tag-path ACLs, and caption generation
+are deferred.
+
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their
-model, revision, and dimensions match.
+model, version carrying revision identity, and dimensions match. Native query
+ordering, persisted SHA-1 file and entry hashes, and JSON field omission keep
+the established contracts.
 
 ## Containers
 
-The root `Dockerfile` is the canonical native runtime image.
+The root `Dockerfile` defines the native runtime image.
 `inference-api/Dockerfile` builds both inference deployables:
 
 ```sh
@@ -106,13 +127,17 @@ docker compose --profile extraction run --rm extract
 
 The inference services are optional. Without them, gallery browsing and the
 native pipeline still work, while ML-backed features are unavailable.
+The final image build and live development apply remain pending. This document
+does not claim a deployment or final acceptance.
 
-## Plugins
+## Extensions and plugins
 
-A plugin is an HTTP service configured by base URL. It declares its name,
-version, capabilities, hooks, and field mappings through `GET /plugin.json`;
-it does not ship a mapper module. See
-[the plugin service contract](specs/3/2-plugins-as-microservices.md).
+In-process extensions are compiled Go packages registered in deterministic
+dependency order. An HTTP plugin is configured only by base URL. It declares
+its name, version, capabilities, schemas, hooks, and field paths through
+`GET /plugin.json`. It does not ship a mapper module. See the
+[compiled registry](go/internal/plugins/compiled.go) and
+[service adapter](go/internal/plugins/service.go).
 
 ## Tests
 
@@ -127,9 +152,14 @@ make e2e-local
 See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
 contracts.
 
+Source-defined scope and recorded results are separate. The current recorded
+evidence is 16 race-tested Go packages, 32 fast Python tests, 30 component
+tests, and all 4 disposable whole flows passing. It does not replace the
+pending final image and live-apply checks.
+
 ## Project records
 
-- [specs/index.md](specs/index.md) lists accepted design documents.
+- [specs/index.md](specs/index.md) lists the design records.
 - [BUGS.md](BUGS.md) is the open defect queue.
 - [USELESS.md](USELESS.md) records the case against the project.
 - [INSTALL.md](INSTALL.md) covers installation.
@@ -139,5 +169,7 @@ contracts.
 ## License and attribution
 
 Reveries is GPL-3.0-only. It retains HomeGallery's MIT-licensed work and
-attribution to Sebastian Felis; see [LICENSE](LICENSE), [NOTICE](NOTICE), and
-[licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt).
+attribution to Sebastian Felis. See [LICENSE](LICENSE), [NOTICE](NOTICE), and
+[licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt). Reference screen
+captures keep per-image credits and licenses in
+[docs/images/credits.json](docs/images/credits.json).

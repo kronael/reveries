@@ -60,7 +60,7 @@ export const AppLoading : FC<{state: TAppLoadingProps}> = ({state}) => {
       <div className="container">
         <AppIcon state={state} />
         {state.isLoading && (
-          <p role="status">Your Home Gallery is loading<Dots /></p>
+          <p role="status">{appConfig.title} is loading<Dots /></p>
         )}
         {state.hasError && (
           <h1 className="text-red-600" role="alert">The app could not be loaded</h1>
