@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -374,7 +375,10 @@ func (semantic *SemanticQuery) HandleQuery(
 			score = state.comparisons[node]
 		}
 		node.Filter = func(entry *query.Entry) (bool, error) {
-			return score != nil && score.matches(entry), nil
+			if score == nil {
+				return false, nil
+			}
+			return score.matches(entry)
 		}
 		return true, nil
 	case node.Type == "orderKey" && node.Value == "semantic":
@@ -406,14 +410,22 @@ type storedEmbedding struct {
 	data       []float64
 }
 
-func (score *semanticScore) matches(entry *query.Entry) bool {
+func (score *semanticScore) matches(entry *query.Entry) (bool, error) {
 	stored, ok := storedEmbeddingOf(entry)
-	if !ok || !stored.sameSpace(score.embedding) {
-		return false
+	if !ok {
+		return false, nil
+	}
+	if !stored.sameSpace(score.embedding) {
+		return false, semanticFailure(fmt.Sprintf(
+			"entry %v stores embedding %v %s with %v dimensions, "+
+				"the query embedding is %s %s with %d dimensions",
+			entry.Fields["id"], stored.model, stored.version, stored.dimensions,
+			score.embedding.Model, score.embedding.Version, len(score.embedding.Data),
+		))
 	}
 	similarity := cosineSimilarity(stored.data, score.embedding.Data)
 	score.scores[entry] = similarity
-	return similarity >= semanticMinSimilarity
+	return similarity >= semanticMinSimilarity, nil
 }
 
 func storedEmbeddingOf(entry *query.Entry) (storedEmbedding, bool) {

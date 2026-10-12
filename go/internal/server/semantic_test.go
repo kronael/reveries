@@ -188,8 +188,6 @@ func TestSemanticMatchesEntriesInTheSameSpaceBySimilarity(t *testing.T) {
 		embeddedEntry(t, "far", stored("v1", 4, "[0.1,1,0,0]")),
 		embeddedEntry(t, "near", stored("v1", 4, "[1,0.1,0,0]")),
 		embeddedEntry(t, "exact", stored("v1", 4, "[2,0,0,0]")),
-		embeddedEntry(t, "version", stored("v0", 4, "[1,0,0,0]")),
-		embeddedEntry(t, "dimensions", stored("v1", 3, "[1,0,0]")),
 		embeddedEntry(t, "wrong-dimensions-field", stored("v1", 5, "[1,0,0,0]")),
 		embeddedEntry(t, "clip", strings.Replace(
 			stored("v1", 4, "[1,0,0,0]"), `"siglip"`, `"clip"`, 1,
@@ -267,16 +265,28 @@ func TestSemanticEmptyTermMatchesNothingAndAsksNothing(t *testing.T) {
 	}
 }
 
-func TestSemanticMatchesNothingInAnotherEmbeddingSpace(t *testing.T) {
+func TestSemanticFailsInAnotherEmbeddingSpace(t *testing.T) {
 	stub := newEmbeddingStub(t, map[string]stubAnswer{
 		"dog": vectorAnswer("v2", 1, 0),
 	})
 	executor := newSemanticExecutor(t, stub.URL, time.Second)
-	entries := []*query.Entry{embeddedEntry(t, "a", stored("v1", 2, "[1,0]"))}
+	cases := map[string]string{
+		stored("v1", 2, "[1,0]"):   "siglip v1 with 2 dimensions",
+		stored("v2", 3, "[1,0,0]"): "siglip v2 with 3 dimensions",
+	}
+	for embedding, identity := range cases {
+		_, err := run(executor, []*query.Entry{embeddedEntry(t, "a", embedding)}, "semantic:dog")
+		var failed *plugins.QueryError
+		want := "Semantic search failed: entry a stores embedding " + identity +
+			", the query embedding is siglip v2 with 2 dimensions"
+		if !asQueryError(err, &failed) || failed.Cause.Error() != want {
+			t.Errorf("%s: err = %v", identity, err)
+		}
+	}
 
-	ids, err := run(executor, entries, "semantic:dog")
+	ids, err := run(executor, []*query.Entry{embeddedEntry(t, "b", "")}, "semantic:dog")
 	if err != nil || len(ids) != 0 {
-		t.Errorf("semantic:dog selects %v, %v", ids, err)
+		t.Errorf("an entry without an embedding selects %v, %v", ids, err)
 	}
 }
 

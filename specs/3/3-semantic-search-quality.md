@@ -19,7 +19,9 @@ added.
 
 An embedding carries a model, revision or version, dimensions, and vector.
 Two embeddings share a comparison space only when all identity fields and the
-dimensions match exactly. A missing or incompatible identity fails the query.
+dimensions match exactly. A stored embedding whose version or dimensions
+differ from the query embedding fails the query with an error that names the
+entry and both identities. An entry without a stored embedding does not match.
 
 The legacy `similarityHash` remains readable for existing galleries. It is not
 converted into a SigLIP vector and is not compared with a SigLIP text vector.
