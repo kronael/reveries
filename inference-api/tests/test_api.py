@@ -1,8 +1,10 @@
 import io
 import re
+import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -196,6 +198,27 @@ def test_rejects_encoded_images_above_decoded_pixel_limit() -> None:
             content=get_jpeg(),
             headers={"content-type": "image/jpeg"},
         )
+
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "image_too_large"
+
+
+@pytest.mark.parametrize("dimension", [10000, 20000])
+def test_rejects_jpeg_decompression_bombs(dimension: int) -> None:
+    body = bytearray(get_jpeg())
+    marker = body.index(b"\xff\xc0")
+    body[marker + 5 : marker + 9] = dimension.to_bytes(2, "big") * 2
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        with TestClient(
+            create_app(get_settings(), get_models),
+            raise_server_exceptions=False,
+        ) as client:
+            response = client.post(
+                "/embeddings",
+                content=bytes(body),
+                headers={"content-type": "image/jpeg"},
+            )
 
     assert response.status_code == 413
     assert response.json()["error"]["code"] == "image_too_large"
