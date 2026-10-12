@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -352,10 +353,12 @@ func goIdentifier(value string) string {
 			result.WriteRune(character)
 		}
 	}
-	if result.Len() == 0 || result.String()[0] >= '0' && result.String()[0] <= '9' {
-		return "plugin" + result.String()
+	identifier := result.String()
+	if identifier == "" || identifier[0] >= '0' && identifier[0] <= '9' ||
+		identifier == "main" || token.Lookup(identifier).IsKeyword() {
+		return "plugin" + identifier
 	}
-	return result.String()
+	return identifier
 }
 
 func quote(value string) string { return fmt.Sprintf("%q", value) }

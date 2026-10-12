@@ -57,7 +57,7 @@ func TestCreateBuildsCompiledRegistrationWithoutRuntimeJavaScript(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command("go", "test", "./...")
+	command := exec.Command("go", "test", "-race", "./...")
 	command.Dir = directory
 	output, err := command.CombinedOutput()
 	if err != nil {
@@ -65,6 +65,47 @@ func TestCreateBuildsCompiledRegistrationWithoutRuntimeJavaScript(t *testing.T) 
 	}
 	if _, err := Create(CreateOptions{Name: "My Vision", BaseDir: base}); err == nil || !strings.Contains(err.Error(), "--force") {
 		t.Fatalf("existing directory error=%v", err)
+	}
+}
+
+func TestCreateBuildsImportableCompiledPackagesForReservedNames(t *testing.T) {
+	for _, name := range []string{"main", "type"} {
+		t.Run(name, func(t *testing.T) {
+			directory, err := Create(CreateOptions{
+				Name: name, BaseDir: t.TempDir(), SourceType: "go-compiled",
+				Modules: []string{"extractor"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			moduleData, err := os.ReadFile(filepath.Join(directory, "go.mod"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			moduleLine, _, found := strings.Cut(string(moduleData), "\n")
+			modulePath, ok := strings.CutPrefix(moduleLine, "module ")
+			if !found || !ok {
+				t.Fatalf("go.mod=%q", moduleData)
+			}
+			consumerDir := filepath.Join(directory, "consumer")
+			if err := os.Mkdir(consumerDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			consumer := fmt.Sprintf(
+				"package consumer\n\nimport plugin %q\n\nvar _ = plugin.Definition\n",
+				modulePath,
+			)
+			if err := os.WriteFile(
+				filepath.Join(consumerDir, "consumer.go"), []byte(consumer), 0o644,
+			); err != nil {
+				t.Fatal(err)
+			}
+			command := exec.Command("go", "test", "-race", "./...")
+			command.Dir = directory
+			if output, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("generated package %q is not importable: %v\n%s", name, err, output)
+			}
+		})
 	}
 }
 
