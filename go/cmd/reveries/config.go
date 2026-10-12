@@ -285,6 +285,17 @@ func findGalleryAsset(name string) (string, error) {
 	return "", fmt.Errorf("%s was not found from the executable or working directory", name)
 }
 
+func resolveWebappDir(configured string) (string, error) {
+	if configured != "" {
+		return configured, nil
+	}
+	indexFile, err := findGalleryAsset(filepath.Join("public", "index.html"))
+	if err != nil {
+		return "", fmt.Errorf("find bundled webapp: %w", err)
+	}
+	return filepath.Dir(indexFile), nil
+}
+
 func decodeSection(config map[string]any, path string, target any) error {
 	var value any = config
 	walked := ""

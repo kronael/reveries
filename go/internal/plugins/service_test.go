@@ -273,9 +273,9 @@ func TestServiceRegistryRejectsDuplicateArtifactSuffixOwnership(t *testing.T) {
 func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	registry := testRegistry(nil, nil)
 	core := &Plugin{Name: "core", Version: "1.2.0"}
-	if err := registry.Register(core, "extractor", map[string]any{
-		"name": "metadata", "create": Func{},
-	}); err != nil {
+	if err := registry.RegisterExtractor(
+		core, compiledTestExtractor{name: "metadata"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	appDescriptor := descriptor("app")
@@ -303,18 +303,20 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) {
 	registry := testRegistry(nil, nil)
 	core := &Plugin{Name: "core", Version: "1.0.0"}
-	if err := registry.Register(core, "extractor", map[string]any{"name": "broken"}); err == nil {
+	if err := registry.RegisterExtractor(core, compiledTestExtractor{
+		name: "broken", phase: "invalid",
+	}); err == nil {
 		t.Fatal("invalid compiled extension registered")
 	}
-	if err := registry.Register(core, "extractor", map[string]any{
-		"name": "valid", "create": Func{},
-	}); err != nil {
+	if err := registry.RegisterExtractor(
+		core, compiledTestExtractor{name: "valid"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	broken := &Plugin{Name: "broken", Version: "1.0.0", Requires: []string{"absent"}}
-	if err := registry.Register(broken, "extractor", map[string]any{
-		"name": "valid", "create": Func{},
-	}); err != nil {
+	if err := registry.RegisterExtractor(
+		broken, compiledTestExtractor{name: "valid"},
+	); err != nil {
 		t.Fatal(err)
 	}
 	duplicate := pluginServiceServer(t, descriptor("core"))

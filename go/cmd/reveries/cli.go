@@ -91,7 +91,7 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		homeDir:     homeDir,
 		galleryDir:  filepath.Dir(executable),
 		build:       currentBuildMetadata(),
-		plugins:     plugins.NewExtensionRegistry(nil, nil, nil),
+		plugins:     plugins.NewExtensionRegistry(nil, nil),
 		serve: func(launch serverLaunch) error {
 			gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config, launch.Plugins)
 			if err != nil {

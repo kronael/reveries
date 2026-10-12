@@ -16,6 +16,17 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
+type cliTestExtractor struct{}
+
+func (cliTestExtractor) Name() string  { return "metadata" }
+func (cliTestExtractor) Phase() string { return "file" }
+func (cliTestExtractor) Extract(
+	context.Context,
+	plugins.ExtractionInput,
+) ([]plugins.ExtractionArtifact, error) {
+	return nil, nil
+}
+
 func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
@@ -185,13 +196,9 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 	}))
 	defer failed.Close()
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry([]plugins.SchemaBinding{
-		{Type: "extractor", Schema: plugins.ExtractorSchema},
-	}, nil, nil)
+	runtime.plugins = plugins.NewExtensionRegistry(nil, nil)
 	compiled := &plugins.Plugin{Name: "builtin", Version: "1.0.0"}
-	if err := runtime.plugins.Register(compiled, "extractor", map[string]any{
-		"name": "metadata", "create": plugins.Func{},
-	}); err != nil {
+	if err := runtime.plugins.RegisterExtractor(compiled, cliTestExtractor{}); err != nil {
 		t.Fatal(err)
 	}
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
@@ -231,12 +238,10 @@ func TestCLIExtractFailsClosedForNeverSeenService(t *testing.T) {
 
 func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry([]plugins.SchemaBinding{
-		{Type: "extractor", Schema: plugins.ExtractorSchema},
-	}, nil, nil)
-	if err := runtime.plugins.Register(
+	runtime.plugins = plugins.NewExtensionRegistry(nil, nil)
+	if err := runtime.plugins.RegisterExtractor(
 		&plugins.Plugin{Name: "builtin", Version: "1.0.0"},
-		"extractor", map[string]any{"name": "metadata", "create": plugins.Func{}},
+		cliTestExtractor{},
 	); err != nil {
 		t.Fatal(err)
 	}

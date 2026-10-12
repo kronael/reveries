@@ -272,11 +272,7 @@ import (
 )
 
 func TestRegister(t *testing.T) {
-    registry := plugins.NewExtensionRegistry([]plugins.SchemaBinding{
-        {Type: "extractor", Schema: plugins.ExtractorSchema},
-        {Type: "database", Schema: plugins.DatabaseSchema},
-        {Type: "query", Schema: plugins.QuerySchema},
-    }, nil, nil)
+    registry := plugins.NewExtensionRegistry(nil, nil)
     if err := Register(registry); err != nil { t.Fatal(err) }
 ` + checks.String() + `
 }

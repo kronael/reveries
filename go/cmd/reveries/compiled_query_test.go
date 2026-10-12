@@ -40,7 +40,7 @@ func TestHTTPQueryExecutesTheSharedCompiledRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	registry := plugins.NewExtensionRegistry(nil, nil, nil)
+	registry := plugins.NewExtensionRegistry(nil, nil)
 	if err := registry.RegisterQueryPlugin(
 		&plugins.Plugin{Name: "fixture", Version: "1.0.0"},
 		compiledCaption{},

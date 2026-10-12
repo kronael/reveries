@@ -356,7 +356,7 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 		homeDir:    t.TempDir(),
 		galleryDir: galleryDir,
 		build:      buildMetadata{Version: "test", Commit: "test", Created: "test", CreatedBy: "test"},
-		plugins:    plugins.NewExtensionRegistry(nil, nil, nil),
+		plugins:    plugins.NewExtensionRegistry(nil, nil),
 		serve: func(serverLaunch) error {
 			t.Fatal("unexpected server start")
 			return nil

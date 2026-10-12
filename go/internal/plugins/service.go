@@ -117,7 +117,7 @@ func RegistryFromContext(ctx context.Context) *ExtensionRegistry { return regist
 func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
 	registry := registryFromContext(ctx)
 	if registry == nil {
-		registry = NewExtensionRegistry(nil, nil, nil)
+		registry = NewExtensionRegistry(nil, nil)
 	}
 	return LoadServicesInto(ctx, registry, urls, options)
 }
@@ -811,13 +811,13 @@ func (registry *ExtensionRegistry) resolveDependencies() error {
 			registry.plugins = append(
 				registry.plugins[:pluginIndex], registry.plugins[pluginIndex+1:]...,
 			)
-			entries := registry.entries[:0]
-			for _, entry := range registry.entries {
-				if entry.Plugin.Name != resolveErr.Name {
-					entries = append(entries, entry)
+			extensions := registry.extensions[:0]
+			for _, extension := range registry.extensions {
+				if extension.plugin.Name != resolveErr.Name {
+					extensions = append(extensions, extension)
 				}
 			}
-			registry.entries = entries
+			registry.extensions = extensions
 			continue
 		}
 		service := registry.services[serviceIndex]

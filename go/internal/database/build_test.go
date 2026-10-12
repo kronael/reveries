@@ -104,7 +104,7 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 func TestBuildExecutesCompiledDatabaseMapper(t *testing.T) {
 	root := t.TempDir()
 	indexFile, _ := createIndexedMedia(t, root, "compiled.jpg", "image")
-	registry := plugins.NewExtensionRegistry([]plugins.SchemaBinding{{Type: "database", Schema: plugins.DatabaseSchema}}, nil, nil)
+	registry := plugins.NewExtensionRegistry(nil, nil)
 	if err := registry.RegisterDatabaseMapper(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureMapper{}); err != nil {
 		t.Fatal(err)
 	}

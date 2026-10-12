@@ -97,7 +97,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
-	registry := plugins.NewExtensionRegistry(nil, nil, nil)
+	registry := plugins.NewExtensionRegistry(nil, nil)
 	if _, err := loadConfiguredPluginServices(
 		context.Background(), config, registry, false,
 	); err != nil {
@@ -121,9 +121,9 @@ func loadConfiguredGallery(
 		return nil, fmt.Errorf("storage.dir is not set in %s", absoluteConfig)
 	}
 
-	webappDir := os.Getenv("REVERIES_WEBAPP_DIR")
-	if webappDir == "" {
-		webappDir = "/app/public"
+	webappDir, err := resolveWebappDir(os.Getenv("REVERIES_WEBAPP_DIR"))
+	if err != nil {
+		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(webappDir, "index.html")); err != nil {
 		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)

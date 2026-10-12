@@ -2,7 +2,9 @@ package plugins
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"math"
 	"sort"
 )
 
@@ -38,78 +40,66 @@ type DatabaseMapper interface {
 	MapEntry(context.Context, DatabaseInput) (any, error)
 }
 
-type compiledExtractor struct {
-	plugin *Plugin
-	value  Extractor
-}
-type compiledDatabaseMapper struct {
-	plugin *Plugin
-	value  DatabaseMapper
-}
-type compiledQueryPlugin struct {
-	plugin *Plugin
-	value  QueryPlugin
-}
-
 func (registry *ExtensionRegistry) RegisterExtractor(plugin *Plugin, value Extractor) error {
 	if value == nil {
-		return fmt.Errorf("compiled extractor is nil")
+		return errors.New("compiled extractor is nil")
 	}
-	if err := registry.Register(plugin, "extractor", map[string]any{
-		"name": value.Name(), "phase": value.Phase(), "create": Func{},
-	}); err != nil {
-		return err
-	}
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	if registry.hasEntryLocked(plugin, "extractor", value.Name()) {
-		registry.extractors = append(registry.extractors, compiledExtractor{plugin, value})
-	}
-	return nil
+	return registry.registerCompiled(
+		plugin, "extractor", value.Name(),
+		compiledExtension{extractor: value}, func() error {
+			phase := value.Phase()
+			if phase != "meta" && phase != "raw" && phase != "file" {
+				return fmt.Errorf("extractor phase %q is invalid", phase)
+			}
+			return nil
+		})
 }
 
 func (registry *ExtensionRegistry) RegisterDatabaseMapper(plugin *Plugin, value DatabaseMapper) error {
 	if value == nil {
-		return fmt.Errorf("compiled database mapper is nil")
+		return errors.New("compiled database mapper is nil")
 	}
-	if err := registry.Register(plugin, "database", map[string]any{
-		"name": value.Name(), "order": value.Order(), "mapEntry": Func{},
-	}); err != nil {
-		return err
-	}
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	if registry.hasEntryLocked(plugin, "database", value.Name()) {
-		registry.mappers = append(registry.mappers, compiledDatabaseMapper{plugin, value})
-	}
-	return nil
+	return registry.registerCompiled(
+		plugin, "database", value.Name(),
+		compiledExtension{mapper: value}, func() error {
+			if math.IsNaN(value.Order()) {
+				return errors.New("database mapper order is NaN")
+			}
+			return nil
+		})
 }
 
 func (registry *ExtensionRegistry) RegisterQueryPlugin(plugin *Plugin, value QueryPlugin) error {
 	if value == nil {
-		return fmt.Errorf("compiled query plugin is nil")
+		return errors.New("compiled query plugin is nil")
 	}
-	if err := registry.Register(plugin, "query", map[string]any{
-		"name": value.Name(), "order": value.Order(), "textFn": Func{},
-	}); err != nil {
-		return err
-	}
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	if registry.hasEntryLocked(plugin, "query", value.Name()) {
-		registry.queries = append(registry.queries, compiledQueryPlugin{plugin, value})
-	}
-	return nil
+	return registry.registerCompiled(
+		plugin, "query", value.Name(),
+		compiledExtension{query: value}, func() error {
+			if math.IsNaN(value.Order()) {
+				return errors.New("query plugin order is NaN")
+			}
+			_, prepares := value.(QueryPreparer)
+			_, texts := value.(QueryTexter)
+			_, transforms := value.(QueryTransformer)
+			_, handles := value.(QueryHandler)
+			if !prepares && !texts && !transforms && !handles {
+				return errors.New("query plugin has no executable hook")
+			}
+			return nil
+		})
 }
 
-func (registry *ExtensionRegistry) hasEntryLocked(plugin *Plugin, kind, name string) bool {
-	for _, entry := range registry.entries {
-		entryName, _ := extensionName(entry.Extension)
-		if entry.Plugin == plugin && entry.Type == kind && entryName == name {
-			return true
+func (registry *ExtensionRegistry) compiled(kind string) []compiledExtension {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	values := make([]compiledExtension, 0, len(registry.extensions))
+	for _, extension := range registry.extensions {
+		if extension.kind == kind {
+			values = append(values, extension)
 		}
 	}
-	return false
+	return values
 }
 
 func serverEnvironment(plugin *Plugin) bool {
@@ -141,14 +131,14 @@ func (registry *ExtensionRegistry) Extractors() ([]Extractor, error) {
 	if err != nil {
 		return nil, err
 	}
-	registry.mu.Lock()
-	values := append([]compiledExtractor(nil), registry.extractors...)
-	registry.mu.Unlock()
-	sort.SliceStable(values, func(i, j int) bool { return order[values[i].plugin.Name] < order[values[j].plugin.Name] })
+	values := registry.compiled("extractor")
+	sort.SliceStable(values, func(i, j int) bool {
+		return order[values[i].plugin.Name] < order[values[j].plugin.Name]
+	})
 	result := []Extractor{}
 	for _, item := range values {
-		if _, ok := order[item.plugin.Name]; ok {
-			result = append(result, item.value)
+		if _, active := order[item.plugin.Name]; active {
+			result = append(result, item.extractor)
 		}
 	}
 	return result, nil
@@ -159,19 +149,17 @@ func (registry *ExtensionRegistry) DatabaseMappers() ([]DatabaseMapper, error) {
 	if err != nil {
 		return nil, err
 	}
-	registry.mu.Lock()
-	values := append([]compiledDatabaseMapper(nil), registry.mappers...)
-	registry.mu.Unlock()
+	values := registry.compiled("database")
 	sort.SliceStable(values, func(i, j int) bool {
 		if order[values[i].plugin.Name] != order[values[j].plugin.Name] {
 			return order[values[i].plugin.Name] < order[values[j].plugin.Name]
 		}
-		return values[i].value.Order() < values[j].value.Order()
+		return values[i].mapper.Order() < values[j].mapper.Order()
 	})
 	result := []DatabaseMapper{}
 	for _, item := range values {
-		if _, ok := order[item.plugin.Name]; ok {
-			result = append(result, item.value)
+		if _, active := order[item.plugin.Name]; active {
+			result = append(result, item.mapper)
 		}
 	}
 	return result, nil
@@ -182,19 +170,17 @@ func (registry *ExtensionRegistry) QueryPlugins() ([]QueryPlugin, error) {
 	if err != nil {
 		return nil, err
 	}
-	registry.mu.Lock()
-	values := append([]compiledQueryPlugin(nil), registry.queries...)
-	registry.mu.Unlock()
+	values := registry.compiled("query")
 	sort.SliceStable(values, func(i, j int) bool {
 		if order[values[i].plugin.Name] != order[values[j].plugin.Name] {
 			return order[values[i].plugin.Name] < order[values[j].plugin.Name]
 		}
-		return pluginOrder(values[i].value) < pluginOrder(values[j].value)
+		return pluginOrder(values[i].query) < pluginOrder(values[j].query)
 	})
 	result := []QueryPlugin{}
 	for _, item := range values {
-		if _, ok := order[item.plugin.Name]; ok {
-			result = append(result, item.value)
+		if _, active := order[item.plugin.Name]; active {
+			result = append(result, item.query)
 		}
 	}
 	return result, nil

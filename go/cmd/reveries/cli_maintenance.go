@@ -31,9 +31,9 @@ func runExportStaticCLI(ctx context.Context, invocation cliInvocation, runtime c
 	if outputDir == "" {
 		outputDir = filepath.Join(runtime.workingDir, "reveries-export")
 	}
-	webappDir := runtime.env["REVERIES_WEBAPP_DIR"]
-	if webappDir == "" {
-		webappDir = "/app/public"
+	webappDir, err := resolveWebappDir(runtime.env["REVERIES_WEBAPP_DIR"])
+	if err != nil {
+		return err
 	}
 	result, err := galleryexport.ExportStatic(ctx, galleryexport.StaticOptions{
 		DatabaseFile: databaseFile, EventsFile: eventsFile,
