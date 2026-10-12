@@ -33,7 +33,12 @@ hooks fail registration.
 A service declares its own extraction schema at `GET /extract.schema.json`.
 The gallery validates the schema at registration and validates every response
 before artifact publication. Field mapping uses declared paths, never a remote
-mapper module. Built-in entry fields remain outside a service's write boundary.
+mapper module. A service reaches built-in entry fields through three artifacts
+only, each read by the gallery's own mapper: `semantic-embeddings.json` fills
+`semanticEmbedding` and `similarityHash`, `objects.json` fills `objects`, and
+`faces.json` fills `faces`. One service owns each of them. The suffixes in
+`go/internal/plugins/artifacts.go` are reserved for the gallery and fail
+registration.
 
 ## Health and extraction
 

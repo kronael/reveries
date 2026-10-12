@@ -418,6 +418,9 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 			capability.EntrySuffix == ".json" {
 			return fmt.Errorf("plugin %s capability %s has unsafe entrySuffix %q", descriptor.Name, capability.Name, capability.EntrySuffix)
 		}
+		if GalleryArtifactSuffixes[capability.EntrySuffix] {
+			return fmt.Errorf("plugin %s capability %s entrySuffix %s is reserved for the gallery", descriptor.Name, capability.Name, capability.EntrySuffix)
+		}
 		if owner, exists := suffixes[capability.EntrySuffix]; exists {
 			return fmt.Errorf(
 				"plugin %s capabilities %s and %s declare entrySuffix %s",

@@ -905,9 +905,10 @@ func renderOutputFile(
 	return data, nil
 }
 
+const VibrantSuffix = "vibrant.json"
+
 func extractVibrant(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {
-	const suffix = "vibrant.json"
-	if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
+	if hasSuffix(entry.Files, entry.SHA1Sum, VibrantSuffix) {
 		return nil
 	}
 	preview := firstPreview(entry, options.StorageDir)
@@ -924,7 +925,7 @@ func extractVibrant(ctx context.Context, options PipelineOptions, entry *storage
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return writeArtifact(entry, options.StorageDir, suffix, value)
+	return writeArtifact(entry, options.StorageDir, VibrantSuffix, value)
 }
 
 func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {

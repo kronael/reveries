@@ -109,6 +109,13 @@ func TestServiceRegistryReportsNeverSeenAndRejectsHostileDescriptors(t *testing.
 			want: "unsafe entrySuffix",
 		},
 		{
+			label: "gallery suffix",
+			change: func(value *RemoteDescriptor) {
+				value.Capabilities[0].EntrySuffix = "exif.json"
+			},
+			want: "entrySuffix exif.json is reserved for the gallery",
+		},
+		{
 			label: "unknown hook",
 			change: func(value *RemoteDescriptor) {
 				value.Capabilities[0].Hooks = []string{"query"}
