@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 
+/** A deployed gallery keeps searchable media and shared pages inside its public prefix. */
 test('the deployed gallery serves searchable media through its configured path', async ({ page, request, baseURL }) => {
   if (process.env.EXPECT_ML !== '1') throw new Error('smoke requires EXPECT_ML=1')
   const problems = []
@@ -56,6 +57,12 @@ test('the deployed gallery serves searchable media through its configured path',
   await page.goto(href)
   await page.reload()
   await expect(page.locator('img[src*="files/"]').first()).toBeVisible()
-  expect(requests.filter(url => !url.startsWith(baseURL))).toEqual([])
+  const origin = new URL(baseURL).origin
+  const escaped = requests.filter(url => {
+    const requested = new URL(url)
+    if (requested.protocol === 'blob:') return requested.origin !== origin
+    return !url.startsWith(baseURL)
+  })
+  expect(escaped).toEqual([])
   expect(problems).toEqual([])
 })
