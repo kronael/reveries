@@ -57,14 +57,24 @@ def test_timeout_stops_the_owned_process_group(tmp_path: Path) -> None:
         "child=subprocess.Popen([sys.executable,'-c','import time; time.sleep(30)']); "
         "print(child.pid, flush=True); time.sleep(30)"
     )
-    with pytest.raises(TimeoutError, match="exceeded"):
-        run_process(
-            [sys.executable, "-c", script],
-            dict(os.environ),
-            tmp_path,
-            "timeout",
-            0.2,
-        )
+    process = OwnedProcess(
+        [sys.executable, "-c", script],
+        dict(os.environ),
+        tmp_path / "timeout.stdout.log",
+        tmp_path / "timeout.stderr.log",
+    ).start()
+    try:
+        deadline = time.monotonic() + 5.0
+        while not process.stdout.read_text().strip():
+            process.require_running()
+            if time.monotonic() >= deadline:
+                pytest.fail("child process did not report its PID")
+            time.sleep(0.02)
+        with pytest.raises(TimeoutError, match="exceeded"):
+            process.wait(0.2)
+    finally:
+        if process.poll() is None:
+            process.stop_deliberately(2.0)
 
     child_pid = int((tmp_path / "timeout.stdout.log").read_text().strip())
     deadline = time.monotonic() + 2.0
