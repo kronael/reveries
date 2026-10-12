@@ -201,6 +201,18 @@ def test_rejects_encoded_images_above_decoded_pixel_limit() -> None:
     assert response.json()["error"]["code"] == "image_too_large"
 
 
+def test_rejects_a_jpeg_that_fails_during_decode() -> None:
+    with TestClient(create_app(get_settings(), get_models)) as client:
+        response = client.post(
+            "/embeddings",
+            content=get_jpeg()[:-2],
+            headers={"content-type": "image/jpeg"},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_image"
+
+
 def test_inference_failures_do_not_leak_details() -> None:
     with TestClient(
         create_app(get_settings(), get_models),

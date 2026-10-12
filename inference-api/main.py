@@ -57,7 +57,6 @@ def create_app(
             build_contract_router(service.name, service.version, service.capabilities)
         )
 
-    @app.exception_handler(ApiError)
     async def handle_api_error(
         _: Request,
         exc: ApiError,
@@ -67,7 +66,6 @@ def create_app(
             content={"error": {"code": exc.code, "message": exc.message}},
         )
 
-    @app.exception_handler(RequestValidationError)
     async def handle_validation_error(
         _: Request,
         __: RequestValidationError,
@@ -82,7 +80,6 @@ def create_app(
             },
         )
 
-    @app.exception_handler(Exception)
     async def handle_internal_error(
         _: Request,
         exc: Exception,
@@ -98,6 +95,9 @@ def create_app(
             },
         )
 
+    app.exception_handler(ApiError)(handle_api_error)
+    app.exception_handler(RequestValidationError)(handle_validation_error)
+    app.exception_handler(Exception)(handle_internal_error)
     return app
 
 

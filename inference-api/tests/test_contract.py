@@ -2,11 +2,11 @@ import io
 
 from fastapi.testclient import TestClient
 from PIL import Image
+from test_api import FakeDetector, FakeSiglip, get_settings
 
 from main import create_app
 from routes import Models
 from services import EMBEDDINGS_SERVICE, VISION_SERVICE
-from test_api import FakeDetector, FakeSiglip, get_settings
 
 
 def get_embeddings_models(_: object) -> Models:

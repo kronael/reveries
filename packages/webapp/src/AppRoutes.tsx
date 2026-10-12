@@ -1,4 +1,3 @@
-import * as React from "react";
 import {
   Navigate,
   Routes,
@@ -15,6 +14,8 @@ import { Tags } from './tags/Tags';
 import { Map } from './map';
 import { MediaView } from './single/MediaView';
 import { useAppConfig } from "./config/useAppConfig";
+import { Collections } from './collections/Collections';
+import { CollectionView } from './collections/CollectionView';
 
 export const AppRoutes = () => {
   const appConfig = useAppConfig();
@@ -25,14 +26,14 @@ export const AppRoutes = () => {
       <Route path="/view/:id" element={<MediaView />} />
       <Route path="/share/:id" element={<MediaView />} />
       <Route path="/search/:term" element={<SearchView />} />
+      <Route path="/collections" element={<Collections />} />
+      <Route path="/collections/:id" element={<CollectionView />} />
 
-      {/* Optional pages routes */}
       {!appConfig.pages?.disabled?.includes('date') && <Route path="/years" element={<Years />} />}
       {!appConfig.pages?.disabled?.includes('date') && <Route path="/years/:year" element={<YearView />} />}
       {!appConfig.pages?.disabled?.includes('tag') && <Route path="/tags" element={<Tags />} />}
       {!appConfig.pages?.disabled?.includes('map') && <Route path="/map" element={<Map />} />}
 
-      {/* Conditional routes */}
       {<Route path="/similar/:id" element={<SimilarView />} />}
       {<Route path="/faces/:id/:faceIndex" element={<FacesView />} />}
 

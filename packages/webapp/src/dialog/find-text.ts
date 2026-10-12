@@ -15,7 +15,7 @@ export const findMatches = (text: string, needle: string): TextMatches[] => {
   let i = 0
   let pos = lowerText.indexOf(needle[i % needle.length])
   let lastPos = pos - 1
-  const matches = []
+  const matches: TextMatches[] = []
   while (pos >= 0) {
     matches.push({
       pos,

@@ -1,31 +1,16 @@
 package query
 
 import (
-	"sort"
+	"math/rand/v2"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
-// OrderDirection is which way an ordering runs.
-type OrderDirection string
-
 const (
-	OrderAscending  OrderDirection = "asc"
-	OrderDescending OrderDirection = "desc"
+	orderAscending  = "asc"
+	orderDescending = "desc"
 )
 
-// orderKeyDirections are the keys an entry can be ordered by, all of which
-// read newest or largest first.
-var orderKeyDirections = map[string]OrderDirection{
-	"date":     OrderDescending,
-	"updated":  OrderDescending,
-	"duration": OrderDescending,
-	"width":    OrderDescending,
-	"height":   OrderDescending,
-	"filesize": OrderDescending,
-}
-
-// orderCountKeys are the lists whose length an entry can be ordered by.
 var orderCountKeys = []string{"files", "tags", "faces", "objects"}
 
 // UnknownOrderKeyMessage is what an ordering reports for a key it cannot read.
@@ -44,103 +29,136 @@ func UnknownOrderCountMessage(fn, value string) string {
 	return "Unknown orderByFn mapping for fn=" + fn + ". value='" + value + "' is unknown"
 }
 
-// OrderScore reports the value an entry is ordered by, and which way the
-// ordering runs.
-//
-// A key that cannot be read scores every entry the same and orders ascending,
-// so the result keeps its original order rather than being rejected.
-func OrderScore(entry map[string]any, key string) (float64, OrderDirection, bool) {
-	direction, known := orderKeyDirections[key]
-	if !known {
-		return 1, OrderAscending, false
+func assembleOrderBy(node *Node) {
+	value := valueNodeOf(node)
+	if value.Sort != nil {
+		node.Sort = value.Sort
+		return
 	}
 
-	if key == "filesize" {
-		files, ok := entry["files"].([]any)
-		if !ok || len(files) == 0 {
-			return 0, direction, true
-		}
-		first, ok := files[0].(map[string]any)
-		if !ok {
-			return 0, direction, true
-		}
-		size, ok := first["size"].(float64)
-		if !ok {
-			return 0, direction, true
-		}
-		return size, direction, true
+	score := value.Score
+	if score == nil {
+		score = func(entry *Entry) any { return entry.field("date") }
 	}
-
-	value, ok := entry[key].(float64)
-	if !ok {
-		return 0, direction, true
+	direction := node.Direction
+	if !common.JSTruthy(direction) {
+		direction = value.Direction
 	}
-	return value, direction, true
+	if !common.JSTruthy(direction) {
+		direction = orderAscending
+	}
+	compare := sortBy(score, direction)
+	node.Sort = func(entries []*Entry) ([]*Entry, error) {
+		common.SortJS(entries, compare)
+		return entries, nil
+	}
 }
 
-// OrderCountScore reports the length an entry is ordered by.
-func OrderCountScore(entry map[string]any, key string) (float64, OrderDirection, bool) {
-	for _, candidate := range orderCountKeys {
-		if candidate != key {
+func assembleOrderKey(node *Node, context *Context) error {
+	key, _ := node.Value.(string)
+	switch key {
+	case "date", "updated", "duration", "width", "height":
+		node.Score = func(entry *Entry) any { return entry.field(key) }
+		node.Direction = orderDescending
+	case "filesize":
+		node.Score = firstFileSize
+		node.Direction = orderDescending
+	case "random":
+		node.Sort = shuffle
+	default:
+		node.Score = func(*Entry) any { return float64(1) }
+		node.Direction = orderAscending
+		_, err := context.HandleError(node, context, UnknownOrderKeyMessage("undefined"))
+		return err
+	}
+	return nil
+}
+
+func assembleOrderFn(node *Node, context *Context) error {
+	value, _ := node.Value.(string)
+	if node.Function != "count" {
+		node.Score = func(*Entry) any { return float64(1) }
+		node.Direction = orderAscending
+		_, err := context.HandleError(node, context, UnknownOrderFnMessage(node.Function))
+		return err
+	}
+
+	for _, key := range orderCountKeys {
+		if key != value {
 			continue
 		}
-		length, ok := common.JSLength(entry[key])
-		if !ok {
-			return 0, OrderDescending, true
-		}
-		return float64(length), OrderDescending, true
+		node.Score = func(entry *Entry) any { return float64(listLength(entry, key)) }
+		node.Direction = orderDescending
+		return nil
 	}
-	return 1, OrderAscending, false
+	node.Score = func(*Entry) any { return float64(1) }
+	node.Direction = orderAscending
+	_, err := context.HandleError(
+		node, context, UnknownOrderCountMessage(node.Function, "undefined"),
+	)
+	return err
 }
 
-// SortEntries orders entries by their score.
-//
-// Entries with equal scores fall back to their date, and an entry without a
-// score sorts after one that has it regardless of direction.
-func SortEntries(
-	entries []any,
-	score func(entry any) float64,
-	date func(entry any) string,
-	direction OrderDirection,
-) []any {
-	// The direction constant is inverted: ascending compares as negative.
-	value := 1
-	if direction == OrderAscending {
+func listLength(entry *Entry, key string) int {
+	length, _ := common.JSLength(entry.Fields[key])
+	return length
+}
+
+func firstFileSize(entry *Entry) any {
+	files, ok := entry.Fields["files"].([]any)
+	if !ok || len(files) == 0 {
+		return float64(0)
+	}
+	first, ok := files[0].(map[string]any)
+	if !ok {
+		return float64(0)
+	}
+	if size := first["size"]; common.JSTruthy(size) {
+		return size
+	}
+	return float64(0)
+}
+
+func shuffle(entries []*Entry) ([]*Entry, error) {
+	for index := len(entries) - 1; index > 0; index-- {
+		other := rand.IntN(index + 1)
+		entries[other], entries[index] = entries[index], entries[other]
+	}
+	return entries, nil
+}
+
+func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry) float64 {
+	value := float64(1)
+	if common.JSLooseEqual(direction, orderAscending) {
 		value = -1
 	}
-
-	ordered := make([]any, len(entries))
-	copy(ordered, entries)
-	sort.SliceStable(ordered, func(left, right int) bool {
-		return compareEntries(
-			score(ordered[left]), score(ordered[right]),
-			date(ordered[left]), date(ordered[right]),
-			value,
-		) < 0
-	})
-	return ordered
-}
-
-// compareEntries mirrors the comparator, which never reports two entries as
-// equal: a tie falls back to the date and still returns a direction.
-func compareEntries(leftScore, rightScore float64, leftDate, rightDate string, value int) int {
-	if leftScore == rightScore {
-		if leftDate <= rightDate {
+	scoreOf := func(entry *Entry) (any, bool) {
+		result := score(entry)
+		if common.JSTruthy(result) {
+			return result, true
+		}
+		return float64(0), false
+	}
+	return func(left, right *Entry) float64 {
+		leftScore, leftTruthy := scoreOf(left)
+		rightScore, rightTruthy := scoreOf(right)
+		switch {
+		case common.JSLooseEqual(leftScore, rightScore):
+			if common.JSLessOrEqual(left.field("date"), right.field("date")) {
+				return value
+			}
+			return -value
+		case leftTruthy && rightTruthy:
+			if common.JSLess(leftScore, rightScore) {
+				return value
+			}
+			return -value
+		case leftTruthy:
+			return -value
+		case rightTruthy:
+			return value
+		default:
 			return value
 		}
-		return -value
 	}
-	if leftScore != 0 && rightScore != 0 {
-		if leftScore < rightScore {
-			return value
-		}
-		return -value
-	}
-	if leftScore != 0 {
-		return -value
-	}
-	if rightScore != 0 {
-		return value
-	}
-	return value
 }

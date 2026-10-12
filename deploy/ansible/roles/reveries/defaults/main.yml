@@ -1,0 +1,20 @@
+---
+reveries_service_name: reveries_dev
+reveries_data_dir: /srv/data/reveries_dev
+reveries_owner: onvos
+reveries_group: onvos
+reveries_uid: 1001
+reveries_gid: 1001
+
+reveries_image: reveries:local
+reveries_image_id: ""
+reveries_source_commit: ""
+reveries_inference_image: reveries-inference:local
+reveries_inference_image_id: ""
+reveries_inference_source_commit: ""
+
+reveries_port: 49179
+reveries_embeddings_port: 49180
+reveries_vision_port: 49181
+reveries_memory: 512m
+reveries_inference_memory: 2g

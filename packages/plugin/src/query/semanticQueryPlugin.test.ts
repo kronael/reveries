@@ -1,6 +1,6 @@
 import t from 'tap'
 
-import { TGalleryConfig, TGalleryContext, TLogger, TPluginManager, TQueryPlugin } from '@home-gallery/types'
+import { TGalleryConfig, TGalleryContext, TLogger, TPluginManager, TQueryPlugin } from '@home-gallery/types/browser'
 
 import { QueryExecutor } from './queryExecutor.js'
 import { SemanticQueryPlugin } from './semanticQueryPlugin.js'

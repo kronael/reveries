@@ -1,8 +1,11 @@
 import { useMemo } from "react";
 import { type AppConfig } from "./AppConfig";
+import type { Entry } from '../store/entry'
 
-const defaultConfig: AppConfig = {
-  title: 'Home Gallery',
+export type RuntimeAppConfig = AppConfig & {entries?: Entry[]}
+
+const defaultConfig: RuntimeAppConfig = {
+  title: 'Reveries',
   disabled: [],
   pluginManager: {
     plugins: []
@@ -26,8 +29,9 @@ export const useAppConfig = () => {
     }
 
     const searchParams = new URLSearchParams(location.search?.substring(1) || '')
+    result.disabled ||= []
     result.disabled.push(...searchParams.getAll('disabled').filter(v => !!v))
 
-    return result as AppConfig
+    return result as RuntimeAppConfig
   }, [])
 }

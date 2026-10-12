@@ -1,12 +1,14 @@
+import type { Entry } from '../store/entry'
+
 export class Cluster {
-  entries = []
+  entries: Entry[] = []
   west: number
   east: number
   south: number
   north: number
   distance: number
 
-  constructor(entry, distance) {
+  constructor(entry: Entry, distance: number) {
     this.distance = distance
     this.entries.push(entry)
     this.west = entry.longitude - distance
@@ -15,17 +17,17 @@ export class Cluster {
     this.north = entry.latitude + distance
   }
 
-  addEntry(entry) {
+  addEntry(entry: Entry) {
     this.entries.push(entry)
   }
 
-  get center() {
+  get center(): [number, number] {
     const sum = this.entries
       .reduce(([lat, lng], e) => ([lat + e.latitude, lng + e.longitude]), [0, 0])
     return [sum[0] / this.entries.length, sum[1] / this.entries.length]
   }
 
-  contains(entry) {
+  contains(entry: Entry) {
     return this.west <= entry.longitude && entry.longitude < this.east &&
       this.south <= entry.latitude && entry.latitude < this.north
   }
@@ -35,9 +37,8 @@ export class Cluster {
   }
 }
 
-export const clusterEntries = (entries, distance) => {
-  let clusters = []
-  const t0 = Date.now()
+export const clusterEntries = (entries: Entry[], distance: number) => {
+  const clusters: Cluster[] = []
   for (let entry of entries) {
     const cluster = clusters.find(cluster => cluster.contains(entry))
     if (cluster) {

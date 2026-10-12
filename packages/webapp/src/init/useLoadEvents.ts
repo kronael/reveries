@@ -9,21 +9,32 @@ export const useLoadEvents = () => {
   const appConfig = useAppConfig()
 
   useEffect(() => {
+    let active = true
     const fetchEvents = () => getEvents()
-      .then(events => addEvents(events?.data || []))
+      .then(events => active && addEvents(events?.data || []))
       .catch(e => {
         console.log(`Could not fetch intitial events: ${e}`);
       })
-    eventBus.addEventListener('userAction', event => addEvents([event]))
+    const removeListener = eventBus.addEventListener(
+      'userAction',
+      event => addEvents([event]),
+    )
 
+    let closeStream = () => {}
     if (!appConfig.disabled?.includes('serverEvents')) {
-      eventStream()
+      closeStream = eventStream()
     } else {
       console.log('Feature event stream is disabled')
     }
 
     if (!appConfig.disabled?.includes('events')) {
       fetchEvents()
+    }
+
+    return () => {
+      active = false
+      removeListener()
+      closeStream()
     }
   }, [])
 }

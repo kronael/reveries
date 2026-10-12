@@ -1,0 +1,189 @@
+from pathlib import Path
+from unittest.mock import Mock, call
+
+import numpy as np
+import pytest
+import torch
+from PIL import Image
+from test_api import get_settings
+
+from faces import Faces
+from objects import Objects
+from siglip import Siglip
+
+
+def test_siglip_adapter_uses_shared_projection_space() -> None:
+    processor = Mock()
+    processor.side_effect = [
+        {"pixel_values": torch.tensor([[1]])},
+        {
+            "input_ids": torch.tensor([[1]]),
+            "attention_mask": torch.tensor([[1]]),
+        },
+    ]
+    model = Mock()
+    model.get_image_features.return_value = torch.tensor([[3.0, 4.0]])
+    model.get_text_features.return_value = torch.tensor([[3.0, 4.0]])
+    adapter = Siglip(model, processor, "test/model@revision")
+
+    image_vector = adapter.embed_image(Image.new("RGB", (2, 2)))
+    text_vector = adapter.embed_text("cat")
+
+    assert image_vector == [0.6, 0.8]
+    assert text_vector == [0.6, 0.8]
+    assert torch.equal(
+        model.get_image_features.call_args.kwargs["pixel_values"],
+        torch.tensor([[1]]),
+    )
+    assert torch.equal(
+        model.get_text_features.call_args.kwargs["input_ids"],
+        torch.tensor([[1]]),
+    )
+    assert torch.equal(
+        model.get_text_features.call_args.kwargs["attention_mask"],
+        torch.tensor([[1]]),
+    )
+
+
+def test_siglip_load_keeps_the_pinned_revision_in_its_identity() -> None:
+    settings = get_settings()
+    tokenizer = Mock()
+    image_processor = Mock()
+    processor = Mock()
+    model = Mock()
+    tokenizer_factory = Mock(return_value=tokenizer)
+    image_processor_factory = Mock(return_value=image_processor)
+    processor_factory = Mock(return_value=processor)
+    model_factory = Mock(return_value=model)
+
+    adapter = Siglip.load(
+        settings,
+        tokenizer_factory,
+        image_processor_factory,
+        processor_factory,
+        model_factory,
+    )
+
+    path = Path(settings.model_dir, "siglip")
+    tokenizer_factory.assert_called_once_with(path, local_files_only=True)
+    image_processor_factory.assert_called_once_with(path, local_files_only=True)
+    processor_factory.assert_called_once_with(
+        image_processor=image_processor,
+        tokenizer=tokenizer,
+    )
+    model_factory.assert_called_once_with(path, local_files_only=True)
+    model.eval.assert_called_once_with()
+    assert adapter.version == "test/siglip@revision"
+
+
+def test_object_adapter_runs_the_auto_model_contract() -> None:
+    processor = Mock()
+    processor.return_value = {"pixel_values": torch.tensor([[1]])}
+    processor.post_process_object_detection.return_value = [
+        {
+            "scores": torch.tensor([0.9]),
+            "labels": torch.tensor([1]),
+            "boxes": torch.tensor([[2.0, 3.0, 12.0, 23.0]]),
+        }
+    ]
+    outputs = Mock()
+    model = Mock(return_value=outputs)
+    model.config.id2label = {1: "cat"}
+    adapter = Objects(model, processor, "facebook/detr", "revision")
+    image = Image.new("RGB", (20, 10))
+
+    detections = adapter.detect(image)
+
+    processor.assert_called_once_with(
+        images=image,
+        return_tensors="pt",
+    )
+    assert torch.equal(
+        model.call_args.kwargs["pixel_values"],
+        torch.tensor([[1]]),
+    )
+    post_process_call = processor.post_process_object_detection.call_args
+    assert post_process_call.args == (outputs,)
+    assert post_process_call.kwargs["threshold"] == 0.1
+    assert torch.equal(
+        post_process_call.kwargs["target_sizes"],
+        torch.tensor([[10, 20]]),
+    )
+    assert detections == [
+        {
+            "bbox": [2.0, 3.0, 10.0, 20.0],
+            "score": pytest.approx(0.9),
+            "class": "cat",
+        }
+    ]
+
+
+def test_object_load_uses_local_auto_model_factories() -> None:
+    settings = get_settings()
+    processor = Mock()
+    model = Mock()
+    processor_factory = Mock(return_value=processor)
+    model_factory = Mock(return_value=model)
+
+    adapter = Objects.load(settings, processor_factory, model_factory)
+
+    path = Path(settings.model_dir, "objects")
+    assert processor_factory.call_args_list == [call(path, local_files_only=True)]
+    assert model_factory.call_args_list == [
+        call(path, local_files_only=True, use_pretrained_backbone=False)
+    ]
+    model.eval.assert_called_once_with()
+    assert adapter.runtime_model == settings.object_model
+    assert adapter.runtime_version == settings.object_revision
+
+
+def test_face_adapter_returns_an_empty_result_when_none_are_detected() -> None:
+    detector = Mock()
+    detector.detect.return_value = (1, None)
+    recognizer = Mock()
+    adapter = Faces(
+        detector,
+        recognizer,
+        "yunet-sface",
+        "detector+recognizer",
+        "detector-revision+recognizer-revision",
+        "recognizer@revision",
+    )
+
+    result = adapter.detect(Image.new("RGB", (20, 10)))
+
+    detector.setInputSize.assert_called_once_with((20, 10))
+    detector.detect.assert_called_once()
+    recognizer.alignCrop.assert_not_called()
+    assert result == []
+
+
+def test_face_adapter_normalizes_the_sface_descriptor() -> None:
+    face = np.array(
+        [[2, 3, 10, 20, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0.9]],
+        dtype=np.float32,
+    )
+    detector = Mock()
+    detector.detect.return_value = (1, face)
+    recognizer = Mock()
+    recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
+    recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
+    adapter = Faces(
+        detector,
+        recognizer,
+        "yunet-sface",
+        "detector+recognizer",
+        "detector-revision+recognizer-revision",
+        "recognizer@revision",
+    )
+
+    result = adapter.detect(Image.new("RGB", (20, 10)))
+
+    assert result[0]["alignedRect"] == {
+        "box": {"x": 2.0, "y": 3.0, "width": 10.0, "height": 20.0},
+        "score": pytest.approx(0.9),
+    }
+    assert result[0]["descriptor"] == pytest.approx([0.6, 0.8])
+    assert not {"age", "gender", "genderProbability", "expressions"}.intersection(
+        result[0]
+    )

@@ -1,4 +1,4 @@
-import { TGalleryPluginManager, TPlugin } from "@home-gallery/types";
+import type { TGalleryPluginManager, TPlugin } from "@home-gallery/types/browser";
 
 import { ExtensionRegistry } from "./extensionRegistry.js";
 

@@ -1,0 +1,20 @@
+{
+  "type": "userAction",
+  "id": "static-export-collection",
+  "targetIds": ["exported-highlights"],
+  "actions": [
+    {
+      "action": "putCollection",
+      "value": {
+        "id": "exported-highlights",
+        "name": "Exported highlights",
+        "kind": "slideshow",
+        "entryIds": [
+          "b4527768d519f7ae01195f6a9b4fa8fc3472168a",
+          "ffffffffffffffffffffffffffffffffffffffff",
+          "1170e91d4691b57bf677c0bd35096539a3c94c75"
+        ]
+      }
+    }
+  ]
+}

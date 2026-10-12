@@ -3,9 +3,10 @@ import { YamlNode } from './YamlNode.js'
 
 export async function schemaToYaml() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8').catch(cause => Promise.reject(new Error('Failed to read package.json in current directory', {cause}))))
-  const schemaFile = pkg.gallery?.config?.schema
+  const config = pkg.reveries?.config
+  const schemaFile = config?.schema
   if (!schemaFile) {
-    throw new Error('No schema file configured in package.json#gallery.config.schema')
+    throw new Error('No schema file configured in package.json config metadata')
   }
 
   /* @type {import('json-schema-to-typescript').JSONSchema} */
@@ -14,7 +15,7 @@ export async function schemaToYaml() {
   const output = []
   renderYaml(schema, output)
 
-  const yamlFile = pkg.gallery?.config?.yaml || schemaFile.replace('.schema.json', '.yaml')
+  const yamlFile = config?.yaml || schemaFile.replace('.schema.json', '.yaml')
   await writeFile(yamlFile, output.join('\n')).catch(cause => Promise.reject(new Error(`Failed to write yaml file: ${yamlFile}`, {cause})))
   console.log(`Wrote config yaml to ${yamlFile}`)
 }
@@ -46,7 +47,6 @@ export function renderYaml(schema, output) {
 
   let isPrevObjectArray = false
   root.children.forEach((child, i) => {
-    // surround empty lines of top-level objects/arrays for better readability
     const isObjectArray = child.schema.type == 'object' || child.schema.type == 'array'
     if (i > 0 && (isObjectArray || isPrevObjectArray)) {
       output.push('')
@@ -75,7 +75,7 @@ function expandNode(parent, schema, name = '', depth = 0, isArrayItem = false, i
 
   if (schema.type == 'array' && typeof schema.items == 'object') {
     const array = new YamlNode(parent, schema, name, depth)
-    expandNode(array, schema.items, '', depth + 2, true) // doubled depth for array items for '- ' prefix
+    expandNode(array, schema.items, '', depth + 2, true)
     return
   }
 

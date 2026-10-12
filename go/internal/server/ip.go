@@ -83,6 +83,12 @@ func network(value string) (float64, float64) {
 	return common.BitwiseAnd(number, networkMask), networkMask
 }
 
+// IsRuleValue reports whether a rule value is one the whitelist understands:
+// all, localhost or an IPv4 network.
+func IsRuleValue(value string) bool {
+	return value == "all" || value == "localhost" || networkPattern.MatchString(value)
+}
+
 // CompileRules turns configured rules into matchable ones. A value that is
 // neither a network nor localhost matches nothing but the zero address.
 func CompileRules(rules []Rule) []WhitelistRule {

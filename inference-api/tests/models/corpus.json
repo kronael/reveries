@@ -1,0 +1,2759 @@
+{
+  "schema": 1,
+  "reviewed": "2026-10-11",
+  "cutoff": 0.05,
+  "photos": [
+    {
+      "file": "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522.jpg",
+      "sha256": "868f37ba96a420e454db502bf51be5bf5b20ce61d61cf3a0f6a56be11b2e1b7a",
+      "credit": {
+        "file": "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522.jpg",
+        "category": "dogs",
+        "title": "Dog, Helgafell, Snæfellsnes peninsula, Iceland, 20230505 1507 5224.jpg",
+        "author": "Jakub Hałun",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dog,_Helgafell,_Sn%C3%A6fellsnes_peninsula,_Iceland,_20230505_1507_5224.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/german-shepherd-dog-rainbow-shake.jpg",
+      "sha256": "133aba2cc3778eb060ae16d19b13bf5aa8b11168ecc9738df378d42a82f55f6f",
+      "credit": {
+        "file": "dogs/german-shepherd-dog-rainbow-shake.jpg",
+        "category": "dogs",
+        "title": "German-Shepherd-dog-rainbow-shake.jpg",
+        "author": "Kreuzschnabel",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:German-Shepherd-dog-rainbow-shake.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/shepherd-dog-in-aksakatasay-tashkent-region.jpg",
+      "sha256": "a74a3f93c352b10aba10840a6b78262b7ed07a6bf355b71630800343475ea5fc",
+      "credit": {
+        "file": "dogs/shepherd-dog-in-aksakatasay-tashkent-region.jpg",
+        "category": "dogs",
+        "title": "Shepherd dog in Aksakatasay, Tashkent Region.jpg",
+        "author": "26D",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Shepherd_dog_in_Aksakatasay,_Tashkent_Region.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/mucuchies-dog-in-avila-mont-cut-version.jpg",
+      "sha256": "86eeea94eca23d918072677b9f46bf9ea3af808f1a79b2e16d93bea31455def8",
+      "credit": {
+        "file": "dogs/mucuchies-dog-in-avila-mont-cut-version.jpg",
+        "category": "dogs",
+        "title": "Mucuchies dog in Ávila Mont cut version.jpg",
+        "author": "Wilfredor",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Mucuchies_dog_in_%C3%81vila_Mont_cut_version.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/dog-galiza.jpg",
+      "sha256": "ffe6c351cd19561174e26e22a56d7af077c1e9d31369d91623d114d5ab36b0b9",
+      "credit": {
+        "file": "dogs/dog-galiza.jpg",
+        "category": "dogs",
+        "title": "Dog. Galiza.jpg",
+        "author": "Luis Miguel Bugallo Sánchez",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dog._Galiza.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/shar-pei-american-staffordshire-terrier-dog-in-parc-naturel.jpg",
+      "sha256": "d5ccf020d5346c7781624a40b6a3ea95edc4f195e9831873a0c0439f571ea2a4",
+      "credit": {
+        "file": "dogs/shar-pei-american-staffordshire-terrier-dog-in-parc-naturel.jpg",
+        "category": "dogs",
+        "title": "Shar Pei × American Staffordshire Terrier dog in Parc naturel régional des Ardennes (DSC05738).jpg",
+        "author": "Trougnouf (Benoit Brummer)",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Shar_Pei_%C3%97_American_Staffordshire_Terrier_dog_in_Parc_naturel_r%C3%A9gional_des_Ardennes_(DSC05738).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/dulmen-hausdulmen-golden-retriever-2022-6055.jpg",
+      "sha256": "a71975dc699919ebc13649b2e1bca2b809fe56d778723ba80ec86249db8311be",
+      "credit": {
+        "file": "dogs/dulmen-hausdulmen-golden-retriever-2022-6055.jpg",
+        "category": "dogs",
+        "title": "Dülmen, Hausdülmen, Golden Retriever -- 2022 -- 6055.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Hausd%C3%BClmen,_Golden_Retriever_--_2022_--_6055.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/kzl-s-dog-beyazimg-5539-01.jpg",
+      "sha256": "d8857c94a9a55e4382bb40bf0ccd647b939536c77e087e04a59afd8763564c21",
+      "credit": {
+        "file": "dogs/kzl-s-dog-beyazimg-5539-01.jpg",
+        "category": "dogs",
+        "title": "Kızıl's dog Beyaz–IMG 5539 01.jpg",
+        "author": "Kızıl",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:K%C4%B1z%C4%B1l%27s_dog_Beyaz%E2%80%93IMG_5539_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/dog-at-nrre-vorupr-strand.jpg",
+      "sha256": "eaa8a8e3f3221336b768d51a095e1fde480f74600879c6b736e5f2201a0f7314",
+      "credit": {
+        "file": "dogs/dog-at-nrre-vorupr-strand.jpg",
+        "category": "dogs",
+        "title": "Dog at Nørre Vorupør Strand.jpg",
+        "author": "W.carter",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Dog_at_N%C3%B8rre_Vorup%C3%B8r_Strand.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "dogs/dog-costume-parade-in-sunset-park-16432.jpg",
+      "sha256": "c571927159211f9eaabc5443493714493119afcd19eaa51d619ec92b41b937d8",
+      "credit": {
+        "file": "dogs/dog-costume-parade-in-sunset-park-16432.jpg",
+        "category": "dogs",
+        "title": "Dog costume parade in Sunset Park (16432).jpg",
+        "author": "Rhododendrites",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dog_costume_parade_in_Sunset_Park_(16432).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d.jpg",
+      "sha256": "85291fa972ca47d052286f31c0defa66e127c749df74aff361d480264db159c7",
+      "credit": {
+        "file": "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d.jpg",
+        "category": "cats",
+        "title": "Black cat with yellow collar looking at the camera, Passeio do Tejo, Lisbon, Portugal julesvernex2.jpg",
+        "author": "Jules Verne Times Two",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Black_cat_with_yellow_collar_looking_at_the_camera,_Passeio_do_Tejo,_Lisbon,_Portugal_julesvernex2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/cat-in-izmir-04092026-01.jpg",
+      "sha256": "c8a2b27b943a7a2e08b2793a5c181147a697b0cb94cb303f8274065aca9932e6",
+      "credit": {
+        "file": "cats/cat-in-izmir-04092026-01.jpg",
+        "category": "cats",
+        "title": "Cat in İzmir (04092026) 01.jpg",
+        "author": "Kadı",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cat_in_%C4%B0zmir_(04092026)_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/brown-tabby-cat-2018-g1.jpg",
+      "sha256": "0a16bf44606a452f242a4f6590cbb9227fcabd3b8d94839c0b9727a2a12389ca",
+      "credit": {
+        "file": "cats/brown-tabby-cat-2018-g1.jpg",
+        "category": "cats",
+        "title": "Brown tabby cat 2018 G1.jpg",
+        "author": "George Chernilevsky",
+        "license": "Public domain",
+        "license_url": "",
+        "source": "https://commons.wikimedia.org/wiki/File:Brown_tabby_cat_2018_G1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/cautious-tabby-red-cat.jpg",
+      "sha256": "334da9c1e98af24a0662d215778de1496ab87b2645d5906a428289cc63837997",
+      "credit": {
+        "file": "cats/cautious-tabby-red-cat.jpg",
+        "category": "cats",
+        "title": "Cautious Tabby Red Cat.jpg",
+        "author": "Etaped",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cautious_Tabby_Red_Cat.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/young-tabby-cat-keeping-watch.jpg",
+      "sha256": "d95d2ec5f13be0134659260ea8ed70f5875f9f384a6f8e11258df6a08668e363",
+      "credit": {
+        "file": "cats/young-tabby-cat-keeping-watch.jpg",
+        "category": "cats",
+        "title": "Young tabby cat keeping watch.jpg",
+        "author": "W.carter",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Young_tabby_cat_keeping_watch.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/cat-august-2010-2.jpg",
+      "sha256": "2da53d17f528d1a162a9ff35287560f06e8d355d993f97f7cc89f4d3a910e182",
+      "credit": {
+        "file": "cats/cat-august-2010-2.jpg",
+        "category": "cats",
+        "title": "Cat August 2010-2.jpg",
+        "author": "Alvesgaspar",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cat_August_2010-2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/cat-in-notre-dame-college-dhaka.jpg",
+      "sha256": "f0e1595566e011fe2383a85c9ab4e55a7fe1159cb355e99226286ece00eaec96",
+      "credit": {
+        "file": "cats/cat-in-notre-dame-college-dhaka.jpg",
+        "category": "cats",
+        "title": "Cat in Notre Dame college Dhaka.jpg",
+        "author": "Wasiul Bahar",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cat_in_Notre_Dame_college_Dhaka.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/one-eye-female-cat-2.jpg",
+      "sha256": "1cfeff275086d360f2a8937fca5acc0bf772afac66cc082f8d18651b3178765b",
+      "credit": {
+        "file": "cats/one-eye-female-cat-2.jpg",
+        "category": "cats",
+        "title": "One eye female cat 2.jpg",
+        "author": "Kakoula10",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:One_eye_female_cat_2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/colossus-the-cat-2.jpg",
+      "sha256": "38408f8074a49c3378045cfe4188dacb9f375aeb87d037219f66e8c14b55223f",
+      "credit": {
+        "file": "cats/colossus-the-cat-2.jpg",
+        "category": "cats",
+        "title": "Colossus the Cat 2.JPG",
+        "author": "Collard",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Colossus_the_Cat_2.JPG",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cats/felis-catus-cat-on-snow.jpg",
+      "sha256": "3b8baa1d9137d83e49e596b5825b9ffa77dd052584575df131c1c2a800a785e5",
+      "credit": {
+        "file": "cats/felis-catus-cat-on-snow.jpg",
+        "category": "cats",
+        "title": "Felis catus-cat on snow.jpg",
+        "author": "Von.grzanka",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Felis_catus-cat_on_snow.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile.jpg",
+      "sha256": "8b0b1c640fe55939c06c13cbf08cf199f2bb7563f18fb3f01d97cd5d76d83344",
+      "credit": {
+        "file": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile.jpg",
+        "category": "birds",
+        "title": "001 Greater flamingo in flight in the Camargue Photo by Giles Laurent.jpg",
+        "author": "Giles Laurent",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:001_Greater_flamingo_in_flight_in_the_Camargue_Photo_by_Giles_Laurent.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/20260411-bald-eagle-wethersfield-cove-pd04175.jpg",
+      "sha256": "6384886a451e03821e1920319bdb38ac8dae2dc32d1387e7d81c974f22e51527",
+      "credit": {
+        "file": "birds/20260411-bald-eagle-wethersfield-cove-pd04175.jpg",
+        "category": "birds",
+        "title": "20260411 bald eagle wethersfield cove PD04175.jpg",
+        "author": "Paul Danese",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260411_bald_eagle_wethersfield_cove_PD04175.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/asian-barn-owl-in-joka-june-2024-by-tisha-mukherjee-02.jpg",
+      "sha256": "fe5c47091b8a7778f6b9fd83cb7d4bfb78bb9d0f6b2520acffa52982fca39253",
+      "credit": {
+        "file": "birds/asian-barn-owl-in-joka-june-2024-by-tisha-mukherjee-02.jpg",
+        "category": "birds",
+        "title": "Asian Barn Owl in Joka June 2024 by Tisha Mukherjee 02.jpg",
+        "author": "Tisha Mukherjee",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Asian_Barn_Owl_in_Joka_June_2024_by_Tisha_Mukherjee_02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/immature-western-gull-in-flight-at-bodega-head.jpg",
+      "sha256": "942a4d834eb3fb4a26863da9af4354fcbad79f2ca7385a2215f3898711c86755",
+      "credit": {
+        "file": "birds/immature-western-gull-in-flight-at-bodega-head.jpg",
+        "category": "birds",
+        "title": "Immature Western Gull in flight at Bodega Head.jpg",
+        "author": "Frank Schulenburg",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Immature_Western_Gull_in_flight_at_Bodega_Head.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/athene-noctua-little-owl-01.jpg",
+      "sha256": "d66b2e7e6694e95a7fefbae5840ce6533e230c5366cf04b5163731424434cefe",
+      "credit": {
+        "file": "birds/athene-noctua-little-owl-01.jpg",
+        "category": "birds",
+        "title": "Athene noctua - Little owl 01.jpg",
+        "author": "Zeynel Cebeci",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Athene_noctua_-_Little_owl_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/eagle-in-roma.jpg",
+      "sha256": "a0524b2acbf249fdb5171005ae7d74beba87c64e8163e99241807fa2f2a54584",
+      "credit": {
+        "file": "birds/eagle-in-roma.jpg",
+        "category": "birds",
+        "title": "Eagle in Roma.jpg",
+        "author": "Livioandronico2013",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Eagle_in_Roma.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/little-owl-athene-noctua.jpg",
+      "sha256": "06ce7e42aaf42c9216651a5661e55b4d8c373dd613e31ec45c4cc862195a98b8",
+      "credit": {
+        "file": "birds/little-owl-athene-noctua.jpg",
+        "category": "birds",
+        "title": "Little owl (Athene noctua),.jpg",
+        "author": "Hobbyfotowiki",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Little_owl_(Athene_noctua),.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/a-hawkward-look.jpg",
+      "sha256": "f7abcea1cb937ad77b7d98275421a62e25ddb7c1c4b24bb83dca12af842ee933",
+      "credit": {
+        "file": "birds/a-hawkward-look.jpg",
+        "category": "birds",
+        "title": "A Hawkward Look.jpg",
+        "author": "Vihangi Perera",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:A_Hawkward_Look.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/an-adult-and-a-juvenile-white-tailed-eagle-haliaeetus-albici.jpg",
+      "sha256": "f8d593efefbdc2bfb2148d8db4cf4ba68698d9db8db50219e9a62e11b7108e56",
+      "credit": {
+        "file": "birds/an-adult-and-a-juvenile-white-tailed-eagle-haliaeetus-albici.jpg",
+        "category": "birds",
+        "title": "An adult and a juvenile white-tailed eagle (Haliaeetus albicilla) fighting.jpg",
+        "author": "Andreas Weith",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:An_adult_and_a_juvenile_white-tailed_eagle_(Haliaeetus_albicilla)_fighting.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "birds/american-barn-owl-tyto-furcata-guatemalae-orange-walk.jpg",
+      "sha256": "637b7b04298358243835300fba6b18a67dc2853fb8771bdfe9559a479415fede",
+      "credit": {
+        "file": "birds/american-barn-owl-tyto-furcata-guatemalae-orange-walk.jpg",
+        "category": "birds",
+        "title": "American Barn Owl (Tyto furcata guatemalae), Orange Walk.jpg",
+        "author": "Charles J. Sharp",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:American_Barn_Owl_(Tyto_furcata_guatemalae),_Orange_Walk.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/horse-altai-06.jpg",
+      "sha256": "ae38e4e2b6952ab0726929153d4b461f0687c7f235b87a1d3e5740340a55f053",
+      "credit": {
+        "file": "horses/horse-altai-06.jpg",
+        "category": "horses",
+        "title": "Horse Altai 06.jpg",
+        "author": "Alexandr frolov",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Horse_Altai_06.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/portrait-of-a-white-horse-quinta-pedagogica-dos-olivais-lisb.jpg",
+      "sha256": "1f90b7a3c38d4377966d678d6a140c1a1efe1f834bf8a329353c6f26678e590d",
+      "credit": {
+        "file": "horses/portrait-of-a-white-horse-quinta-pedagogica-dos-olivais-lisb.jpg",
+        "category": "horses",
+        "title": "Portrait of a white horse, Quinta Pedagógica dos Olivais, Lisbon, Portugal julesvernex2.jpg",
+        "author": "Jules Verne Times Two",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Portrait_of_a_white_horse,_Quinta_Pedag%C3%B3gica_dos_Olivais,_Lisbon,_Portugal_julesvernex2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/white-horse-portrait.jpg",
+      "sha256": "0c7d74ca573fa776541fb6862f1fde05a00fb94eab0bb6ef173fc35ffe749796",
+      "credit": {
+        "file": "horses/white-horse-portrait.jpg",
+        "category": "horses",
+        "title": "White horse portrait.jpg",
+        "author": "Saffron Blaze",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:White_horse_portrait.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/assateague-pony-and-foal-md1.jpg",
+      "sha256": "6d10fa0b0a31545fbe60d208525e215a6630476034b1eaf9e606df234542bd8b",
+      "credit": {
+        "file": "horses/assateague-pony-and-foal-md1.jpg",
+        "category": "horses",
+        "title": "Assateague pony and foal MD1.jpg",
+        "author": "Acroterion",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Assateague_pony_and_foal_MD1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/20181129-white-horse.jpg",
+      "sha256": "18cd3b41b5b9a993fdcaa83005c81f35b8d6bb0bad427b248298c58d6aa55cd8",
+      "credit": {
+        "file": "horses/20181129-white-horse.jpg",
+        "category": "horses",
+        "title": "20181129 White Horse.jpg",
+        "author": "Flocci Nivis",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20181129_White_Horse.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/horse-december-2014-1.jpg",
+      "sha256": "8ef311e9bc68720f027564cf84e747ae1e61475f372537b55c241586a3370f5a",
+      "credit": {
+        "file": "horses/horse-december-2014-1.jpg",
+        "category": "horses",
+        "title": "Horse December 2014-1.jpg",
+        "author": "Alvesgaspar",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Horse_December_2014-1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/portrait-of-przewalski-s-horse.jpg",
+      "sha256": "dd16955798bd4d4504ce57e5ff36fd0bf946de4cd647e2c283728b7c162a092e",
+      "credit": {
+        "file": "horses/portrait-of-przewalski-s-horse.jpg",
+        "category": "horses",
+        "title": "Portrait of Przewalski's Horse.jpg",
+        "author": "Joe Ravi",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Portrait_of_Przewalski%27s_Horse.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/foal-in-mongolia.jpg",
+      "sha256": "0ef9e96b94998ff03769180b797796a504c78c6ac1b2679eb2bd509e3cf144f0",
+      "credit": {
+        "file": "horses/foal-in-mongolia.jpg",
+        "category": "horses",
+        "title": "Foal in Mongolia.jpg",
+        "author": "Bernard Gagnon",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Foal_in_Mongolia.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/new-forest-pony-mare-and-nursing-foal.jpg",
+      "sha256": "07742e2b20d9d4453e540cb531b1a3859612e4da4002c75036ec794e8bf0402c",
+      "credit": {
+        "file": "horses/new-forest-pony-mare-and-nursing-foal.jpg",
+        "category": "horses",
+        "title": "New Forest pony – mare and nursing foal.jpg",
+        "author": "OleNeitzel",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:New_Forest_pony_%E2%80%93_mare_and_nursing_foal.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "horses/technique-of-dehydration-applied-in-a-foal.jpg",
+      "sha256": "4f3664f68d964980784510ac04062026be32c3a8c9eb7a2d8c88200603655a0f",
+      "credit": {
+        "file": "horses/technique-of-dehydration-applied-in-a-foal.jpg",
+        "category": "horses",
+        "title": "Technique of dehydration applied in a foal.jpg",
+        "author": "Museum of Veterinary Anatomy FMVZ USP / Wagner Souza e Silva",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Technique_of_dehydration_applied_in_a_foal.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/melbourne-au-st-kilda-beach-2019-1590.jpg",
+      "sha256": "c7891734e32fe946df454be6fa6a5fdba335c58835e47cd4c496efe1279249d5",
+      "credit": {
+        "file": "beaches/melbourne-au-st-kilda-beach-2019-1590.jpg",
+        "category": "beaches",
+        "title": "Melbourne (AU), St Kilda Beach -- 2019 -- 1590.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Melbourne_(AU),_St_Kilda_Beach_--_2019_--_1590.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/wenduine-beach-r02.jpg",
+      "sha256": "8a0977b599d37c640b8f425c5bdb0471426a19b688fd5ca16c5cc5bb32cf7cf5",
+      "credit": {
+        "file": "beaches/wenduine-beach-r02.jpg",
+        "category": "beaches",
+        "title": "Wenduine beach R02.jpg",
+        "author": "Marc Ryckaert (MJJR)",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wenduine_beach_R02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/sunset-beach-oahu-hawaii-usa1.jpg",
+      "sha256": "3fd7621e467fb1a3beecbc56eb4fd4a31752150c6fa3914ba6320af6a6c2c407",
+      "credit": {
+        "file": "beaches/sunset-beach-oahu-hawaii-usa1.jpg",
+        "category": "beaches",
+        "title": "Sunset Beach, Oahu, Hawaii, USA1.jpg",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sunset_Beach,_Oahu,_Hawaii,_USA1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/south-coast-of-flores-island-indonesia-20250824-1240-3141.jpg",
+      "sha256": "af77fdc37bc090be48ddc14f365fc7cb7b843edc3118c48205c53983c3df1a87",
+      "credit": {
+        "file": "beaches/south-coast-of-flores-island-indonesia-20250824-1240-3141.jpg",
+        "category": "beaches",
+        "title": "South coast of Flores Island, Indonesia, 20250824 1240 3141.jpg",
+        "author": "Jakub Hałun",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:South_coast_of_Flores_Island,_Indonesia,_20250824_1240_3141.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/sunset-at-bang-tao-beach-02.jpg",
+      "sha256": "59b706078f6f7bf28c0aaae311a95bc968c25f042de09f8c2aef50fdea39b8c1",
+      "credit": {
+        "file": "beaches/sunset-at-bang-tao-beach-02.jpg",
+        "category": "beaches",
+        "title": "Sunset at Bang Tao beach - 02.jpg",
+        "author": "This photo was taken by Anton Zelenov. Please credit this with : Photo : Anton Zelenov in the immediate vicinity of the image. If you use one of my photos, please email me (account needed) or leave me",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sunset_at_Bang_Tao_beach_-_02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/sunset-at-livadhi-beach-himare-2020-july-2.jpg",
+      "sha256": "e9a091919c421b1d539edc89add84d8ce3380633ed70920519e5a982c8c8b065",
+      "credit": {
+        "file": "beaches/sunset-at-livadhi-beach-himare-2020-july-2.jpg",
+        "category": "beaches",
+        "title": "Sunset at Livadhi Beach, Himare - 2020 July (2).jpg",
+        "author": "Liridon",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sunset_at_Livadhi_Beach,_Himare_-_2020_July_(2).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/ras-jebel-beach-during-a-warm-sunset.jpg",
+      "sha256": "aabd0546e70f952290d343eaeb9c6893ddb1ae795fcd7b58fbdc33025ced07ff",
+      "credit": {
+        "file": "beaches/ras-jebel-beach-during-a-warm-sunset.jpg",
+        "category": "beaches",
+        "title": "Ras jebel beach during a warm sunset.jpg",
+        "author": "Marwenwafi",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ras_jebel_beach_during_a_warm_sunset.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/toroni-beach-02.jpg",
+      "sha256": "7ecc3d61265931b9eec846e50ce83c40efe81486e4bd732755c4508713599a70",
+      "credit": {
+        "file": "beaches/toroni-beach-02.jpg",
+        "category": "beaches",
+        "title": "Toroni Beach 02.jpg",
+        "author": "Kritzolina",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Toroni_Beach_02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/parasols-evening-beach-rincon-de-la-victoria-andalusia-spain.jpg",
+      "sha256": "bd1c5bcb1d5fe7a4e62179acf80f31d5dcc1cf7f8004598e5cc4d83c2561417e",
+      "credit": {
+        "file": "beaches/parasols-evening-beach-rincon-de-la-victoria-andalusia-spain.jpg",
+        "category": "beaches",
+        "title": "Parasols, Evening, Beach, Rincon de la Victoria, Andalusia, Spain.jpg",
+        "author": "Jebulon",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Parasols,_Evening,_Beach,_Rincon_de_la_Victoria,_Andalusia,_Spain.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beaches/koksijde-beach-r01.jpg",
+      "sha256": "5c1f3d8d58b269a241f8a7ccd1c53fbadbc6a3a1ba83f5cd7df733f5e1d80182",
+      "credit": {
+        "file": "beaches/koksijde-beach-r01.jpg",
+        "category": "beaches",
+        "title": "Koksijde Beach R01.jpg",
+        "author": "Marc Ryckaert",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Koksijde_Beach_R01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at.jpg",
+      "sha256": "62ed99b7f153efadf7608acb146894fb9bca7cb6021f1d6ca63c08f34a2e8d3d",
+      "credit": {
+        "file": "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at.jpg",
+        "category": "mountains",
+        "title": "Mountains clouds Mekong and dwellings from Mount Phou Si at sunrise in Luang Prabang Laos.jpg",
+        "author": "Basile Morin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Mountains_clouds_Mekong_and_dwellings_from_Mount_Phou_Si_at_sunrise_in_Luang_Prabang_Laos.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/lady-peak-panorama2.jpg",
+      "sha256": "c629bb248a2e42933112f4e4a9c34307dc5479d536afd6b2401579c417c313ba",
+      "credit": {
+        "file": "mountains/lady-peak-panorama2.jpg",
+        "category": "mountains",
+        "title": "Lady Peak panorama2.jpg",
+        "author": "The Cosmonaut",
+        "license": "CC BY-SA 2.5 ca",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.5/ca/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Lady_Peak_panorama2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/kinner-kailash-mountain-range-edited-1.jpg",
+      "sha256": "6b78d260aa578b2567a24a42d34837d03fd113d14217044fd607fb0df837e102",
+      "credit": {
+        "file": "mountains/kinner-kailash-mountain-range-edited-1.jpg",
+        "category": "mountains",
+        "title": "Kinner Kailash Mountain Range (edited) (1).jpg",
+        "author": "Original: Anubhav Agarwal Derivative work: UnpetitproleX",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kinner_Kailash_Mountain_Range_(edited)_(1).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/nuptse-and-other-peaks-in-snow-from-kala-patthar-nepal.jpg",
+      "sha256": "7681cbd4c1706d1514485de67ae7fd214cf6bd856804bc27abaa6d3ff9c262bf",
+      "credit": {
+        "file": "mountains/nuptse-and-other-peaks-in-snow-from-kala-patthar-nepal.jpg",
+        "category": "mountains",
+        "title": "Nuptse and other peaks in snow from Kala Patthar, Nepal.jpg",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Nuptse_and_other_peaks_in_snow_from_Kala_Patthar,_Nepal.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/clouds-at-the-edge-of-netravati-peak-from-the-summit-of-the.jpg",
+      "sha256": "a6e53d01fe86d82cf5d066d19472eb01f40f9aba3fca7dbf53613cf70f2af99e",
+      "credit": {
+        "file": "mountains/clouds-at-the-edge-of-netravati-peak-from-the-summit-of-the.jpg",
+        "category": "mountains",
+        "title": "Clouds at the edge of Netravati peak from the summit of the mountain (1).jpg",
+        "author": "iMahesh",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Clouds_at_the_edge_of_Netravati_peak_from_the_summit_of_the_mountain_(1).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/norse-peak-massif-from-crystal-mountain-28-january-2025.jpg",
+      "sha256": "c7be7dbcba1e59b49011bc0614d4ba6d13a751e01b9df1c82afc5a900c8a61ca",
+      "credit": {
+        "file": "mountains/norse-peak-massif-from-crystal-mountain-28-january-2025.jpg",
+        "category": "mountains",
+        "title": "Norse Peak massif from Crystal Mountain (28 January 2025).jpg",
+        "author": "Buidhe",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Norse_Peak_massif_from_Crystal_Mountain_(28_January_2025).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/tukuche-peak-is-a-mountain-with-an-elevation-of-6-920-m-22-7.jpg",
+      "sha256": "90a2dad84b8f03c561da43894895dd1eb3a5e4f60396c75dd9e24737b7e1db8e",
+      "credit": {
+        "file": "mountains/tukuche-peak-is-a-mountain-with-an-elevation-of-6-920-m-22-7.jpg",
+        "category": "mountains",
+        "title": "Tukuche Peak is a mountain with an elevation of 6,920 m (22,703 ft).jpg",
+        "author": "Saddam Hussain Ansari",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tukuche_Peak_is_a_mountain_with_an_elevation_of_6,920_m_(22,703_ft).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/view-from-north-towards-snhetta-mountain-peak-in-dovrefjell.jpg",
+      "sha256": "d8c7271cfadd1e0d82c7de481670b4150cb8ab62a9a7b2ff3d0599747a04c6b6",
+      "credit": {
+        "file": "mountains/view-from-north-towards-snhetta-mountain-peak-in-dovrefjell.jpg",
+        "category": "mountains",
+        "title": "View from north towards Snøhetta mountain peak in Dovrefjell National Park, Norway.jpg",
+        "author": "Frankemann",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:View_from_north_towards_Sn%C3%B8hetta_mountain_peak_in_Dovrefjell_National_Park,_Norway.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/view-west-of-hartz-mountain.jpg",
+      "sha256": "a1f67f367b5db3b7992ed5943392467c408b6312a39fd53e6c1cdae730c23edc",
+      "credit": {
+        "file": "mountains/view-west-of-hartz-mountain.jpg",
+        "category": "mountains",
+        "title": "View West of Hartz Mountain.jpg",
+        "author": "JJ Harrison (https://www.jjharrison.com.au/)",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:View_West_of_Hartz_Mountain.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountains/tundra-landscape-with-mountain-ivvavik-national-park-yt.jpg",
+      "sha256": "a2939b3edef24ca4283e75608eeefe655401af16c2d1b8197e463244d9d39d67",
+      "credit": {
+        "file": "mountains/tundra-landscape-with-mountain-ivvavik-national-park-yt.jpg",
+        "category": "mountains",
+        "title": "Tundra landscape with mountain, Ivvavik National Park, YT.jpg",
+        "author": "Daniel Case",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tundra_landscape_with_mountain,_Ivvavik_National_Park,_YT.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/birch-forest-gullmarsskogen-12.jpg",
+      "sha256": "ce5817012dacb6891ad9faaa9784e67d2f1f8043c1619d442c0238b6ca12ddc3",
+      "credit": {
+        "file": "forests/birch-forest-gullmarsskogen-12.jpg",
+        "category": "forests",
+        "title": "Birch forest Gullmarsskogen 12.jpg",
+        "author": "W.carter",
+        "license": "Public domain",
+        "license_url": "",
+        "source": "https://commons.wikimedia.org/wiki/File:Birch_forest_Gullmarsskogen_12.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/beech-forest-au-great-otway-national-park-2019-1385.jpg",
+      "sha256": "92926ba832f301c3ef7437e1f86334ce4de38a684ad39eabbb46d45c439a9895",
+      "credit": {
+        "file": "forests/beech-forest-au-great-otway-national-park-2019-1385.jpg",
+        "category": "forests",
+        "title": "Beech Forest (AU), Great Otway National Park -- 2019 -- 1385.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Beech_Forest_(AU),_Great_Otway_National_Park_--_2019_--_1385.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/epping-forest-high-beach-waltham-abbey-essex-england-oak-tre.jpg",
+      "sha256": "6808bfd2a86754463acf12182c86d6c3f9d10bac9685f196c616577d185e5817",
+      "credit": {
+        "file": "forests/epping-forest-high-beach-waltham-abbey-essex-england-oak-tre.jpg",
+        "category": "forests",
+        "title": "Epping Forest High Beach Waltham Abbey Essex England - oak tree trunks 1.jpg",
+        "author": "Acabashi",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Epping_Forest_High_Beach_Waltham_Abbey_Essex_England_-_oak_tree_trunks_1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/aleppo-pines-forest-pinet-herault.jpg",
+      "sha256": "9503bc980c8672822740d9a0b661db84bb72d070fb18664dcd29af91c8d345b2",
+      "credit": {
+        "file": "forests/aleppo-pines-forest-pinet-herault.jpg",
+        "category": "forests",
+        "title": "Aleppo Pines forest, Pinet, Hérault.jpg",
+        "author": "Christian Ferrer",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Aleppo_Pines_forest,_Pinet,_H%C3%A9rault.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/linden-trees-and-the-sky-in-planina-postojna-slovenia.jpg",
+      "sha256": "ee4a575219e6484e3b41975e1dfded5316a731fb4c2ffdcebd5d98000e66f6d1",
+      "credit": {
+        "file": "forests/linden-trees-and-the-sky-in-planina-postojna-slovenia.jpg",
+        "category": "forests",
+        "title": "Linden trees and the sky in Planina, Postojna, Slovenia.jpg",
+        "author": "Michal Klajban",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Linden_trees_and_the_sky_in_Planina,_Postojna,_Slovenia.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/district-beluran-sabah-pristine-rainforest-01.jpg",
+      "sha256": "528a05eb83e8be1600b959544914992ea38e407d1c1590b6b2be676aeef5f72b",
+      "credit": {
+        "file": "forests/district-beluran-sabah-pristine-rainforest-01.jpg",
+        "category": "forests",
+        "title": "District-Beluran Sabah Pristine-Rainforest-01.jpg",
+        "author": "CEphoto, Uwe Aranas",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:District-Beluran_Sabah_Pristine-Rainforest-01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/fingig-forest-2013-01.jpg",
+      "sha256": "f38a724e06a9373a64f97c1fe18f8da2cba3a209824a76fc3c453ad2b607086c",
+      "credit": {
+        "file": "forests/fingig-forest-2013-01.jpg",
+        "category": "forests",
+        "title": "Fingig Forest 2013 01.JPG",
+        "author": "VT98Fan",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Fingig_Forest_2013_01.JPG",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/blacklick-woods-sunlight-through-american-beech-1.jpg",
+      "sha256": "f176532608f3363223a9fded3c06080652b9e2965aca16d7e7838016fa3a32fe",
+      "credit": {
+        "file": "forests/blacklick-woods-sunlight-through-american-beech-1.jpg",
+        "category": "forests",
+        "title": "Blacklick Woods - Sunlight through American beech 1.jpg",
+        "author": "Sixflashphoto",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Blacklick_Woods_-_Sunlight_through_American_beech_1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/forest-road-ul-06.jpg",
+      "sha256": "754b4b66cf2a6694f50f946a57ac019652057cd1d495fc54f5e391fa53185df5",
+      "credit": {
+        "file": "forests/forest-road-ul-06.jpg",
+        "category": "forests",
+        "title": "Forest road UL 06.jpg",
+        "author": "Cephas",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Forest_road_UL_06.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "forests/dry-forest-theppakadu-mudumalai-mar21-a7c-00505.jpg",
+      "sha256": "c3eedcc3b48414ad5cb119a9b35231d14eb532eb3bfb0d3905b9704ce1daba31",
+      "credit": {
+        "file": "forests/dry-forest-theppakadu-mudumalai-mar21-a7c-00505.jpg",
+        "category": "forests",
+        "title": "Dry Forest Theppakadu Mudumalai Mar21 A7C 00505.jpg",
+        "author": "Timothy A. Gonsalves",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dry_Forest_Theppakadu_Mudumalai_Mar21_A7C_00505.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/landscape-near-mesquite-flat-sand-dunes-morning-2013.jpg",
+      "sha256": "72626da7af25faa75a74df53d8e2b1d83f26debb483aa858ef14adf379f46d2d",
+      "credit": {
+        "file": "deserts/landscape-near-mesquite-flat-sand-dunes-morning-2013.jpg",
+        "category": "deserts",
+        "title": "Landscape near Mesquite Flat Sand Dunes Morning 2013.jpg",
+        "author": "Tuxyso",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Landscape_near_Mesquite_Flat_Sand_Dunes_Morning_2013.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/acacia-in-ein-khadra-desert-oasis-00-87.jpg",
+      "sha256": "6f0d63a75e30092237b61ccfe1f6c12b30064f539d5ae9835e016386ed2e81fb",
+      "credit": {
+        "file": "deserts/acacia-in-ein-khadra-desert-oasis-00-87.jpg",
+        "category": "deserts",
+        "title": "Acacia in Ein Khadra Desert Oasis 00 (87).jpg",
+        "author": "لا روسا",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Acacia_in_Ein_Khadra_Desert_Oasis_00_(87).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/duna-elim-sossusvlei-namibia-2018-08-06-dd-165-162-pan.jpg",
+      "sha256": "cb15366d7b4a95f1ddb9112c8aeffd047552a50bd6e114f109efa3f5169266fa",
+      "credit": {
+        "file": "deserts/duna-elim-sossusvlei-namibia-2018-08-06-dd-165-162-pan.jpg",
+        "category": "deserts",
+        "title": "Duna Elim, Sossusvlei, Namibia, 2018-08-06, DD 165-162 PAN.jpg",
+        "author": "Diego Delso",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Duna_Elim,_Sossusvlei,_Namibia,_2018-08-06,_DD_165-162_PAN.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/gobi-krajobraz-pustyni-24.jpg",
+      "sha256": "e732eefd1bee464c0fa6f8b47f15532228212b261379a8aa96128df3fc2caa84",
+      "credit": {
+        "file": "deserts/gobi-krajobraz-pustyni-24.jpg",
+        "category": "deserts",
+        "title": "Gobi, krajobraz pustyni (24).jpg",
+        "author": "Marcin Konsek",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Gobi,_krajobraz_pustyni_(24).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/sommet-de-la-dune-du-pilat.jpg",
+      "sha256": "a8465ec81fcb5ba7d1742850914adc51fc6a468b784a60924f42f0bd1fca49a5",
+      "credit": {
+        "file": "deserts/sommet-de-la-dune-du-pilat.jpg",
+        "category": "deserts",
+        "title": "Sommet de la Dune du Pilat.jpg",
+        "author": "Jörg Braukmann",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sommet_de_la_Dune_du_Pilat.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/mount-gareja-desert-of-azerbaijan-georgia.jpg",
+      "sha256": "dbffee841d715798ae54c9efc2dc580646b11a663b26748e392ff91f443940a7",
+      "credit": {
+        "file": "deserts/mount-gareja-desert-of-azerbaijan-georgia.jpg",
+        "category": "deserts",
+        "title": "Mount Gareja, Desert of Azerbaijan, Georgia.jpg",
+        "author": "Vyacheslav Argenberg",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Mount_Gareja,_Desert_of_Azerbaijan,_Georgia.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/dromedary-in-thar-desert.jpg",
+      "sha256": "90e48e9cd69b26239f7712775dc7c40dedc3d8b9ca2b3f59b3dbd799261e0b26",
+      "credit": {
+        "file": "deserts/dromedary-in-thar-desert.jpg",
+        "category": "deserts",
+        "title": "Dromedary in Thar desert.jpg",
+        "author": "Clément Bardot",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Dromedary_in_Thar_desert.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/sossusvlei-dune-ripples.jpg",
+      "sha256": "85d089916cd5b2ac384e433d9f7e8f9dc147419f711de120a480b669709a5d23",
+      "credit": {
+        "file": "deserts/sossusvlei-dune-ripples.jpg",
+        "category": "deserts",
+        "title": "Sossusvlei Dune Ripples.jpg",
+        "author": "Daniel Kraft",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sossusvlei_Dune_Ripples.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/desert-elephant-loxodonta-africana-spraying-sand.jpg",
+      "sha256": "e7ee3941adc550d2a00c1529585ff81f15dedffad701e453c1e017011b78a00f",
+      "credit": {
+        "file": "deserts/desert-elephant-loxodonta-africana-spraying-sand.jpg",
+        "category": "deserts",
+        "title": "Desert elephant (Loxodonta africana) spraying sand.jpg",
+        "author": "Charles J. Sharp",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Desert_elephant_(Loxodonta_africana)_spraying_sand.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "deserts/un-groupe-de-dromadaire-dans-le-desert-tunisien.jpg",
+      "sha256": "17c0b32ecdc53e1f709c410f430a8b105c32b47141d75341d7870a1e59fdd829",
+      "credit": {
+        "file": "deserts/un-groupe-de-dromadaire-dans-le-desert-tunisien.jpg",
+        "category": "deserts",
+        "title": "Un groupe de dromadaire dans le desert tunisien.jpg",
+        "author": "Skander zarrad",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Un_groupe_de_dromadaire_dans_le_desert_tunisien.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi.jpg",
+      "sha256": "d5a468af930268822d2cb80b65c0ce19cc2829b8ae137ef462f4d5f1805e2433",
+      "credit": {
+        "file": "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi.jpg",
+        "category": "city-night",
+        "title": "High rise view of Capitol Hill at night, looking east from Pine and 9th.jpg",
+        "author": "Dllu",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:High_rise_view_of_Capitol_Hill_at_night,_looking_east_from_Pine_and_9th.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/manhattan-at-night-north-of-rockefeller-center-11226.jpg",
+      "sha256": "e401fe2844c905fe817a8ceb3d431f83a5e46ab65e9261ea785b25511cb546bd",
+      "credit": {
+        "file": "city-night/manhattan-at-night-north-of-rockefeller-center-11226.jpg",
+        "category": "city-night",
+        "title": "Manhattan at night north of Rockefeller Center (11226).jpg",
+        "author": "Rhododendrites",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Manhattan_at_night_north_of_Rockefeller_Center_(11226).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/skylines-of-the-central-business-district-at-night-in-singap.jpg",
+      "sha256": "77876975239e1b57c4b6756247575e45417b9a2bd384dc23748210f296d40763",
+      "credit": {
+        "file": "city-night/skylines-of-the-central-business-district-at-night-in-singap.jpg",
+        "category": "city-night",
+        "title": "Skylines of the Central Business District at night in Singapore.jpg",
+        "author": "Basile Morin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Skylines_of_the_Central_Business_District_at_night_in_Singapore.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/cincinnati-night-skyline-from-covington-january-2019-2.jpg",
+      "sha256": "bc50772d754a680ebac71f98bb05e7aed2e5583f7ebae3f6b33685ef89ab0619",
+      "credit": {
+        "file": "city-night/cincinnati-night-skyline-from-covington-january-2019-2.jpg",
+        "category": "city-night",
+        "title": "Cincinnati night skyline from Covington, January 2019 (2).jpg",
+        "author": "Jason Zhang",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cincinnati_night_skyline_from_Covington,_January_2019_(2).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/at-new-york-city-2025-001-hudson-yards-skyline-new-york-at-n.jpg",
+      "sha256": "073e418c8f84e8b1488138262d5295b01e0fc86336a762b1ba55ba6c7c6427ba",
+      "credit": {
+        "file": "city-night/at-new-york-city-2025-001-hudson-yards-skyline-new-york-at-n.jpg",
+        "category": "city-night",
+        "title": "At New York City 2025 001 - Hudson Yards skyline, New York, at night.jpg",
+        "author": "Photograph by Mike Peel (www.mikepeel.net).",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:At_New_York_City_2025_001_-_Hudson_Yards_skyline,_New_York,_at_night.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/hong-kong-night-skyline-non-hdr.jpg",
+      "sha256": "35dca9f8163fc0b7f4072c337ba39d6767071e2349c85e77e8d9e90c12ff1a9e",
+      "credit": {
+        "file": "city-night/hong-kong-night-skyline-non-hdr.jpg",
+        "category": "city-night",
+        "title": "Hong Kong Night Skyline non-HDR.jpg",
+        "author": "Base64",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Night_Skyline_non-HDR.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/kansas-city-mo-skyline-at-night.jpg",
+      "sha256": "963130694f6aa47a09a99b9ee2512c30a95f3bd7008d8c5c6ce477c470643dd9",
+      "credit": {
+        "file": "city-night/kansas-city-mo-skyline-at-night.jpg",
+        "category": "city-night",
+        "title": "Kansas City, MO skyline at night.jpg",
+        "author": "Lasse Fuss",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Kansas_City,_MO_skyline_at_night.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/jacksonville-skyline-night-panorama-digon3.jpg",
+      "sha256": "4baf24707fd13bd5959fbc36284c8f2491d9071a447476343c915ad89046ce3d",
+      "credit": {
+        "file": "city-night/jacksonville-skyline-night-panorama-digon3.jpg",
+        "category": "city-night",
+        "title": "Jacksonville Skyline Night Panorama Digon3.jpg",
+        "author": "“Jonathan Zander (Digon3)”",
+        "license": "CC BY-SA 3.0",
+        "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+        "source": "https://commons.wikimedia.org/wiki/File:Jacksonville_Skyline_Night_Panorama_Digon3.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/baltimore-inner-harbor-skyline-night-panorama.jpg",
+      "sha256": "4862f05a1c835094b1c925d435412e95618e57aaf40092d6ec6d751632bd1ff8",
+      "credit": {
+        "file": "city-night/baltimore-inner-harbor-skyline-night-panorama.jpg",
+        "category": "city-night",
+        "title": "Baltimore Inner Harbor Skyline Night Panorama.jpg",
+        "author": "Joe Ravi",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Baltimore_Inner_Harbor_Skyline_Night_Panorama.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night/hong-kong-night-skyline.jpg",
+      "sha256": "641652d1a9f8767e27825c39884618063fa82920acb43725b8b726b1114f079a",
+      "credit": {
+        "file": "city-night/hong-kong-night-skyline.jpg",
+        "category": "city-night",
+        "title": "Hong Kong Night Skyline.jpg",
+        "author": "Base64, retouched by CarolSpears",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hong_Kong_Night_Skyline.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/sydney-au-harbour-bridge-2019-2113.jpg",
+      "sha256": "5e32a896f7350f7d0d1a395f0fb0a824c67e5d92f7d415d3dd81e765d4a10850",
+      "credit": {
+        "file": "bridges/sydney-au-harbour-bridge-2019-2113.jpg",
+        "category": "bridges",
+        "title": "Sydney (AU), Harbour Bridge -- 2019 -- 2113.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sydney_(AU),_Harbour_Bridge_--_2019_--_2113.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/south-portland-street-suspension-bridge-glasgow-scotland.jpg",
+      "sha256": "5e06662caf761610b5b905db99258ad1fc177a037418e2a8764bb1245e2a55c9",
+      "credit": {
+        "file": "bridges/south-portland-street-suspension-bridge-glasgow-scotland.jpg",
+        "category": "bridges",
+        "title": "South Portland Street Suspension Bridge, Glasgow, Scotland.jpg",
+        "author": "Michal Klajban",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:South_Portland_Street_Suspension_Bridge,_Glasgow,_Scotland.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/karisalmi-bridge-3.jpg",
+      "sha256": "ba40a8c117ed90d158199629e9c5e724df4e63acdf8c17d6038a0e22f81c7a0e",
+      "credit": {
+        "file": "bridges/karisalmi-bridge-3.jpg",
+        "category": "bridges",
+        "title": "Karisalmi Bridge 3.jpg",
+        "author": "kallerna",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Karisalmi_Bridge_3.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/bridge-at-jaujac-2.jpg",
+      "sha256": "ce4bad9092af47d10a038e8b7c29ebd74e9021364a04c38cfc0325cc270d6216",
+      "credit": {
+        "file": "bridges/bridge-at-jaujac-2.jpg",
+        "category": "bridges",
+        "title": "Bridge at Jaujac 2.jpg",
+        "author": "Herbythyme",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Bridge_at_Jaujac_2.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/ottawa-gatineau-portage-bridge-over-the-ottawa-river.jpg",
+      "sha256": "4c5460a54e57f39a9af4bcb7138bd44c268cf753eecadeeee01fd862adcf3ae2",
+      "credit": {
+        "file": "bridges/ottawa-gatineau-portage-bridge-over-the-ottawa-river.jpg",
+        "category": "bridges",
+        "title": "Ottawa-Gatineau.-Portage Bridge over the Ottawa River.jpg",
+        "author": "Pierre André Leclercq",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ottawa-Gatineau.-Portage_Bridge_over_the_Ottawa_River.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/68-104-0039-kamianets-podilskyi-bridge-rb-18.jpg",
+      "sha256": "40147a78d2d9d5b74ade0b038ba77ee16b41591fec6993b4718a1048f7f6a987",
+      "credit": {
+        "file": "bridges/68-104-0039-kamianets-podilskyi-bridge-rb-18.jpg",
+        "category": "bridges",
+        "title": "68-104-0039 Kamianets-Podilskyi Bridge RB 18.jpg",
+        "author": "Rbrechko",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:68-104-0039_Kamianets-Podilskyi_Bridge_RB_18.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/bristol-mmb-b6-clifton-suspension-bridge.jpg",
+      "sha256": "8f7bc79141b7fc66cb68047b1e4e06dfcdfce6964084fff00bd9c5b82ddd6182",
+      "credit": {
+        "file": "bridges/bristol-mmb-b6-clifton-suspension-bridge.jpg",
+        "category": "bridges",
+        "title": "Bristol MMB «B6 Clifton Suspension Bridge.jpg",
+        "author": "mattbuck (category)",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Bristol_MMB_%C2%ABB6_Clifton_Suspension_Bridge.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/menai-suspension-bridge-gwynedd-2019-night.jpg",
+      "sha256": "36154d2b35ff6b6e61613f42ea3dbab93b19be2f687017743c4ac23565fb1cb0",
+      "credit": {
+        "file": "bridges/menai-suspension-bridge-gwynedd-2019-night.jpg",
+        "category": "bridges",
+        "title": "Menai Suspension Bridge Gwynedd 2019 Night.jpg",
+        "author": "Julian Herzog (Website)",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Menai_Suspension_Bridge_Gwynedd_2019_Night.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/fog-rolls-in-just-above-the-tree-tops-in-a-winter-bridge.jpg",
+      "sha256": "029c7645b58bc5c5cf3c7196ff14f65dd802b3753286ae6432c3641433e8b0e5",
+      "credit": {
+        "file": "bridges/fog-rolls-in-just-above-the-tree-tops-in-a-winter-bridge.jpg",
+        "category": "bridges",
+        "title": "Fog rolls in just above the tree tops in a winter bridge.jpg",
+        "author": "Ryan Gallup",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Fog_rolls_in_just_above_the_tree_tops_in_a_winter_bridge.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "bridges/monteverteselvaturabridge.jpg",
+      "sha256": "485b92e7ab9e0edb8240657426095c4015a72fdc1483d435f52eb889b5c4e188",
+      "credit": {
+        "file": "bridges/monteverteselvaturabridge.jpg",
+        "category": "bridges",
+        "title": "MonteverteSelvaturaBridge.jpg",
+        "author": "Markus Leupold-Löwenthal",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:MonteverteSelvaturaBridge.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/pizza-food.jpg",
+      "sha256": "f74f88ab2949897ffc280649898bc4b1f019a03c9b189392eb195e34f7618e04",
+      "credit": {
+        "file": "food/pizza-food.jpg",
+        "category": "food",
+        "title": "Pizza food.jpg",
+        "author": "Arungupta408",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pizza_food.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/lh-meal-lrm-20240206-172252-rr.jpg",
+      "sha256": "96d2c9af3d29737d976faffb84eadeeee5b589f7233ab2b383bf715c682e98b9",
+      "credit": {
+        "file": "food/lh-meal-lrm-20240206-172252-rr.jpg",
+        "category": "food",
+        "title": "LH meal (LRM 20240206 172252-RR).jpg",
+        "author": "Matti Blume",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:LH_meal_(LRM_20240206_172252-RR).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/desserts-and-wine.jpg",
+      "sha256": "2a7400c0c0468dc01630f2759568c12f446ac9aff75e30cc8d64cbd808038ba0",
+      "credit": {
+        "file": "food/desserts-and-wine.jpg",
+        "category": "food",
+        "title": "Desserts and Wine.jpg",
+        "author": "FranHogan",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Desserts_and_Wine.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/ny-breakfast-02.jpg",
+      "sha256": "2448b3f40022f70e25db3b08dc810aed391a0252a3e8ee48493841d51760cef3",
+      "credit": {
+        "file": "food/ny-breakfast-02.jpg",
+        "category": "food",
+        "title": "NY breakfast 02.jpg",
+        "author": "Kritzolina",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:NY_breakfast_02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/spicy-anda-curry.jpg",
+      "sha256": "1ccfe178ce5557b2fcbc10a271a437cf4ce0bdac3064c90e66799bf73df57574",
+      "credit": {
+        "file": "food/spicy-anda-curry.jpg",
+        "category": "food",
+        "title": "Spicy Anda Curry.jpg",
+        "author": "https://onlybestrecipes.com/egg-curry-recipeegg-curry-recipe/",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Spicy_Anda_Curry.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/gala-pie-interior.jpg",
+      "sha256": "ff52842a3671188a6fe017a056e7b37c4c4d29b6a0c0028199239f8775018931",
+      "credit": {
+        "file": "food/gala-pie-interior.jpg",
+        "category": "food",
+        "title": "Gala pie interior.jpg",
+        "author": "Rodhullandemu",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Gala_pie_interior.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/bread-omellete-noida-up-sp007.jpg",
+      "sha256": "ef751932ca2ed58f2c4d70fa8c8d2e8228d83a9ce4926f522480f2176f10f67a",
+      "credit": {
+        "file": "food/bread-omellete-noida-up-sp007.jpg",
+        "category": "food",
+        "title": "Bread Omellete-Noida-UP-SP007.jpg",
+        "author": "Sutapa Pal",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Bread_Omellete-Noida-UP-SP007.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/full-english-breakfast-at-the-chalet-cafe-cowfold-west-susse.jpg",
+      "sha256": "bf2a7576db1f165cbffc29a5df1de899c1961c1287f8ac9bad392a37482f1940",
+      "credit": {
+        "file": "food/full-english-breakfast-at-the-chalet-cafe-cowfold-west-susse.jpg",
+        "category": "food",
+        "title": "Full English breakfast at the Chalet Cafe, Cowfold, West Sussex, England.jpg",
+        "author": "Acabashi",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Full_English_breakfast_at_the_Chalet_Cafe,_Cowfold,_West_Sussex,_England.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/birthday-cake-in-bhopal-011-2.jpg",
+      "sha256": "e4bf589873380d4885280eff5d16e2e76f36cf1cddda93cab2af57aae13ee795",
+      "credit": {
+        "file": "food/birthday-cake-in-bhopal-011-2.jpg",
+        "category": "food",
+        "title": "Birthday Cake in Bhopal 011 (2).jpg",
+        "author": "Suyash Dwivedi",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Birthday_Cake_in_Bhopal_011_(2).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "food/gateau-sur-un-plateau-au-benin-01.jpg",
+      "sha256": "351356f8b40de1d42102c499477827ca9fadabb0d33b9bbd2c20e60e7c02ed67",
+      "credit": {
+        "file": "food/gateau-sur-un-plateau-au-benin-01.jpg",
+        "category": "food",
+        "title": "Gâteau sur un plateau au Bénin 01.jpg",
+        "author": "Adoscam",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:G%C3%A2teau_sur_un_plateau_au_B%C3%A9nin_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/orchidee-anacamptis-papilionacea-haouaria.jpg",
+      "sha256": "125fb226d836773b52dd7f2dc2a58e069b2b8cf3d74d37971f68ab6975f48c4b",
+      "credit": {
+        "file": "flowers/orchidee-anacamptis-papilionacea-haouaria.jpg",
+        "category": "flowers",
+        "title": "Orchidée Anacamptis papilionacea Haouaria.jpg",
+        "author": "El Golli Mohamed",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Orchid%C3%A9e_Anacamptis_papilionacea_Haouaria.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/antirrhinum-majus-f1-rocket-orchid.jpg",
+      "sha256": "d6aaa42c7b5aa93ded4a3e158be529f24909bb56c9ab54b16b83e18edbe316bc",
+      "credit": {
+        "file": "flowers/antirrhinum-majus-f1-rocket-orchid.jpg",
+        "category": "flowers",
+        "title": "Antirrhinum majus F1 'Rocket Orchid'.jpg",
+        "author": "H. Zell",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Antirrhinum_majus_F1_%27Rocket_Orchid%27.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/tulip-double-cv-02.jpg",
+      "sha256": "503ccfe7825245e31b9f6ed306ffb44ef63b26f0a45509a6a1735fbefdff022d",
+      "credit": {
+        "file": "flowers/tulip-double-cv-02.jpg",
+        "category": "flowers",
+        "title": "Tulip double cv.02.JPG",
+        "author": "Kor!An (Андрей Корзун)",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tulip_double_cv.02.JPG",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/legendary-poppy-field-in-pavy-25.jpg",
+      "sha256": "5e5a80d4353ebb6180c60757de36d74ebf8b2a0a336b77b2863886c8afa398a1",
+      "credit": {
+        "file": "flowers/legendary-poppy-field-in-pavy-25.jpg",
+        "category": "flowers",
+        "title": "Legendary poppy field in Pavy 25.jpg",
+        "author": "Екатерина Борисова",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Legendary_poppy_field_in_Pavy_25.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/lawn-daisy.jpg",
+      "sha256": "8f3729f53229c787116af93f9c08cf4ceeb49a3196fccd4c34265bc137a425c0",
+      "credit": {
+        "file": "flowers/lawn-daisy.jpg",
+        "category": "flowers",
+        "title": "Lawn daisy.jpg",
+        "author": "Tony Wills",
+        "license": "CC BY 2.5",
+        "license_url": "https://creativecommons.org/licenses/by/2.5",
+        "source": "https://commons.wikimedia.org/wiki/File:Lawn_daisy.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/pink-roseimg-6796-02.jpg",
+      "sha256": "451fcba9e815ab7d1cdb1afa2b5a0a3a150f5983c72d9baff05b276df9b30bfe",
+      "credit": {
+        "file": "flowers/pink-roseimg-6796-02.jpg",
+        "category": "flowers",
+        "title": "Pink rose–IMG 6796 02.jpg",
+        "author": "Kızıl",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pink_rose%E2%80%93IMG_6796_02.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/scabiosa-atropurpurea-flower-sete-01.jpg",
+      "sha256": "fcfbfb05cd21057a8461675cac193475c956d9a8156a22f198d28a2b78fa1ecd",
+      "credit": {
+        "file": "flowers/scabiosa-atropurpurea-flower-sete-01.jpg",
+        "category": "flowers",
+        "title": "Scabiosa atropurpurea, flower, Sète 01.jpg",
+        "author": "Christian Ferrer",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Scabiosa_atropurpurea,_flower,_S%C3%A8te_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/poppy-field-turkey-04.jpg",
+      "sha256": "3ad3722f3366211737ccc216223400f5db87f15843fe84116cedcf7504bdda5c",
+      "credit": {
+        "file": "flowers/poppy-field-turkey-04.jpg",
+        "category": "flowers",
+        "title": "Poppy field, Turkey 04.jpg",
+        "author": "Bernard Gagnon",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Poppy_field,_Turkey_04.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/lantanaflowerleaves.jpg",
+      "sha256": "4b6f04a92c53bf6975c5870cc8376bf3aac2e5e2e24f3cfe041398d7dfe16d66",
+      "credit": {
+        "file": "flowers/lantanaflowerleaves.jpg",
+        "category": "flowers",
+        "title": "LantanaFlowerLeaves.jpg",
+        "author": "Alvesgaspar",
+        "license": "CC BY-SA 3.0",
+        "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+        "source": "https://commons.wikimedia.org/wiki/File:LantanaFlowerLeaves.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "flowers/the-flower-of-a-trichosanthes-cucumerina-in-hand.jpg",
+      "sha256": "f1f734c31b5728f050d4530daa7c241200f8fc6126f9f5637a376ed8413b5f90",
+      "credit": {
+        "file": "flowers/the-flower-of-a-trichosanthes-cucumerina-in-hand.jpg",
+        "category": "flowers",
+        "title": "The flower of a Trichosanthes cucumerina in hand.jpg",
+        "author": "Aathavan jaffna",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:The_flower_of_a_Trichosanthes_cucumerina_in_hand.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/durres-ship-in-bay.jpg",
+      "sha256": "2c395cec8b78d2c90932a0c8858ced14edc4f4d533f81d54bde52469abb16a66",
+      "credit": {
+        "file": "boats/durres-ship-in-bay.jpg",
+        "category": "boats",
+        "title": "Durres ship in bay.jpg",
+        "author": "Albinfo",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Durres_ship_in_bay.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/boat-in-alanya.jpg",
+      "sha256": "fe7a8ff9e0053457afd1768d46427a59f05848835f3dc0d2d764e9cfb768831e",
+      "credit": {
+        "file": "boats/boat-in-alanya.jpg",
+        "category": "boats",
+        "title": "Boat in Alanya.jpg",
+        "author": "kallerna",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Boat_in_Alanya.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/tour-boat-santorini-near-oia-greece.jpg",
+      "sha256": "bb3b547ebc4082797ec435e20b9294257fc733a1dabec411a0ac2de3dca4d605",
+      "credit": {
+        "file": "boats/tour-boat-santorini-near-oia-greece.jpg",
+        "category": "boats",
+        "title": "Tour boat - Santorini near Oia - Greece.jpg",
+        "author": "Norbert Nagel",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tour_boat_-_Santorini_near_Oia_-_Greece.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/white-seabaltic-canal-cruise-ship-a-s-popov-p7120615-2200.jpg",
+      "sha256": "cd1992452a6b6cb770f636bcf330d29595c1f20aae08835ef034c3104d8b7525",
+      "credit": {
+        "file": "boats/white-seabaltic-canal-cruise-ship-a-s-popov-p7120615-2200.jpg",
+        "category": "boats",
+        "title": "White Sea–Baltic Canal. Cruise ship A. S. Popov P7120615 2200.jpg",
+        "author": "Alexxx1979",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:White_Sea%E2%80%93Baltic_Canal._Cruise_ship_A._S._Popov_P7120615_2200.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/rudder-and-propeller-beached-fishing-vessel-nrre-vorupr-denm.jpg",
+      "sha256": "f76485e2a924ab66c8324e2cbc9dc004c2b500424232f05b9a49674e5fcbdcee",
+      "credit": {
+        "file": "boats/rudder-and-propeller-beached-fishing-vessel-nrre-vorupr-denm.jpg",
+        "category": "boats",
+        "title": "Rudder and propeller Beached fishing vessel Nørre Vorupør Denmark 2017-04-14.jpg",
+        "author": "Kim Hansen",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Rudder_and_propeller_Beached_fishing_vessel_N%C3%B8rre_Vorup%C3%B8r_Denmark_2017-04-14.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/chania-old-harbour-with-red-boat-2019.jpg",
+      "sha256": "752e2a844ab6659b0ef22f0eed3855e015b0a0e6640fce1f3694fb6a4e4413bc",
+      "credit": {
+        "file": "boats/chania-old-harbour-with-red-boat-2019.jpg",
+        "category": "boats",
+        "title": "Chania Old Harbour with red boat 2019.jpg",
+        "author": "Cayambe",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Chania_Old_Harbour_with_red_boat_2019.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/phayao-small-rowing-boat-moored-on-shores-of-phayao-lake-jan.jpg",
+      "sha256": "965dfbb2580fdf67823f99f020118b3ec949d853997f87bc742d3f7b093767d6",
+      "credit": {
+        "file": "boats/phayao-small-rowing-boat-moored-on-shores-of-phayao-lake-jan.jpg",
+        "category": "boats",
+        "title": "Phayao - Small rowing boat moored on shores of Phayao Lake Jan 2024.jpg",
+        "author": "Dominic Nelson",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Phayao_-_Small_rowing_boat_moored_on_shores_of_Phayao_Lake_Jan_2024.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/kommuna-rescue-ship-2009-g3.jpg",
+      "sha256": "f995bb498c34900271742cfd88b6ad06592cb0b70403e108848ca8495d10a765",
+      "credit": {
+        "file": "boats/kommuna-rescue-ship-2009-g3.jpg",
+        "category": "boats",
+        "title": "Kommuna rescue ship 2009 G3.jpg",
+        "author": "George Chernilevsky",
+        "license": "Public domain",
+        "license_url": "",
+        "source": "https://commons.wikimedia.org/wiki/File:Kommuna_rescue_ship_2009_G3.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/fishing-boats-in-finiki-karpathos-greece.jpg",
+      "sha256": "63da2e52b5df9ecdafe76120e098aac61758af47622e62fc1de4905b0c906023",
+      "credit": {
+        "file": "boats/fishing-boats-in-finiki-karpathos-greece.jpg",
+        "category": "boats",
+        "title": "Fishing boats in Finiki. Karpathos, Greece.jpg",
+        "author": "Ввласенко",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Fishing_boats_in_Finiki._Karpathos,_Greece.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "boats/2023-05-01-ropax-ferry-isle-of-innisfree-imo-8908466.jpg",
+      "sha256": "25bebc76c364c23b6937f2c72a529bef63330921422c30ea6a3c8644b0587f20",
+      "credit": {
+        "file": "boats/2023-05-01-ropax-ferry-isle-of-innisfree-imo-8908466.jpg",
+        "category": "boats",
+        "title": "2023-05-01 ROPAX ferry, ISLE OF INNISFREE - IMO 8908466.jpg",
+        "author": "Gordon Leggett",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:2023-05-01_ROPAX_ferry,_ISLE_OF_INNISFREE_-_IMO_8908466.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/0192-steam-locomotive-on-il-icha-depot-moscow-4546.jpg",
+      "sha256": "bac8c8bc0c106864c2cb659d29c0e9382ac4dfd40f048c84a689dbffacfe2a49",
+      "credit": {
+        "file": "trains/0192-steam-locomotive-on-il-icha-depot-moscow-4546.jpg",
+        "category": "trains",
+        "title": "ЛВ-0192 Steam Locomotive on Il'icha Depot Moscow 4546.jpg",
+        "author": "Mike1979 Russia",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%D0%9B%D0%92-0192_Steam_Locomotive_on_Il%27icha_Depot_Moscow_4546.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/side-locomotive-nbl-22782-mysore-apr22-a7c-01895.jpg",
+      "sha256": "c9b2a9b3fd0f6a58279704c9ee72a974dd788dfac9d5b16501b39756486df96c",
+      "credit": {
+        "file": "trains/side-locomotive-nbl-22782-mysore-apr22-a7c-01895.jpg",
+        "category": "trains",
+        "title": "Side Locomotive NBL 22782 Mysore Apr22 A7C 01895.jpg",
+        "author": "This Photo was taken by Timothy A. Gonsalves. Feel free to use my photos, but please mention me as the author. I would much appreciate if you send me an email tagooty@yahoo.com or write on my talk pag",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Side_Locomotive_NBL_22782_Mysore_Apr22_A7C_01895.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/jacobite-steam-train-passing-glenfinnan-viaduct-2025-1.jpg",
+      "sha256": "3c15102bce8b60a0eaefea20ac095b1df32a5f2183e980587f05d22db6b3dfa8",
+      "credit": {
+        "file": "trains/jacobite-steam-train-passing-glenfinnan-viaduct-2025-1.jpg",
+        "category": "trains",
+        "title": "Jacobite Steam Train passing Glenfinnan Viaduct (2025) (1).jpg",
+        "author": "S. Perquin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jacobite_Steam_Train_passing_Glenfinnan_Viaduct_(2025)_(1).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/tank-locomotive-2023.jpg",
+      "sha256": "be9f7be55501d23a5130a64898d3a0d52c9689677b1091c612c6df8a1cce23f9",
+      "credit": {
+        "file": "trains/tank-locomotive-2023.jpg",
+        "category": "trains",
+        "title": "Tank locomotive 2023.jpg",
+        "author": "Vitold Muratov",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Tank_locomotive_2023.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/indian-pacific-passenger-train-2025.jpg",
+      "sha256": "fced01c8241bf01df6adcfd75fbc925974bb13fcb514abd3cc48940ecd29e95a",
+      "credit": {
+        "file": "trains/indian-pacific-passenger-train-2025.jpg",
+        "category": "trains",
+        "title": "Indian Pacific passenger train 2025.jpg",
+        "author": "Tomoyn",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Indian_Pacific_passenger_train_2025.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/la-locomotive-in-aubel-belgium-dscf5959.jpg",
+      "sha256": "d957743e937a176bacd17bda81d64bba86e478158c4858c37ad51ec26ae2a70e",
+      "credit": {
+        "file": "trains/la-locomotive-in-aubel-belgium-dscf5959.jpg",
+        "category": "trains",
+        "title": "La locomotive in Aubel, Belgium (DSCF5959).jpg",
+        "author": "Trougnouf (Benoit Brummer)",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:La_locomotive_in_Aubel,_Belgium_(DSCF5959).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/hz-7122-series-train-01.jpg",
+      "sha256": "1efe291c4b0958b0e963e3c2f7df27e4b63eb63d46b977f58a8351fbfeb25b35",
+      "credit": {
+        "file": "trains/hz-7122-series-train-01.jpg",
+        "category": "trains",
+        "title": "HŽ 7122 series train (01).JPG",
+        "author": "Orlovic",
+        "license": "Public domain",
+        "license_url": "",
+        "source": "https://commons.wikimedia.org/wiki/File:H%C5%BD_7122_series_train_(01).JPG",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/auto-train-lorton-va1.jpg",
+      "sha256": "edbb48a678583889a0875e45acd9febe4643711f8aa26e3ebdf7b4c2272100ed",
+      "credit": {
+        "file": "trains/auto-train-lorton-va1.jpg",
+        "category": "trains",
+        "title": "Auto Train Lorton VA1.jpg",
+        "author": "Acroterion",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Auto_Train_Lorton_VA1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/20160814-fomer-jr-train-yangon-circular-railway-0228.jpg",
+      "sha256": "fa935982d9774773b09aa51c9668fa5e9c3b308ab432deb1c489d413cd34d627",
+      "credit": {
+        "file": "trains/20160814-fomer-jr-train-yangon-circular-railway-0228.jpg",
+        "category": "trains",
+        "title": "20160814 fomer JR train Yangon Circular Railway 0228.jpg",
+        "author": "Jakub Hałun This photo was taken with Pentax K-5 II",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20160814_fomer_JR_train_Yangon_Circular_Railway_0228.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "trains/hsh-train-on-bridge-at-bishqem-2-oscal19-trip.jpg",
+      "sha256": "29af93bf89f495fd8dbc94bfbe116a5e56a2961bfd1adff8bf9e00078e3111f5",
+      "credit": {
+        "file": "trains/hsh-train-on-bridge-at-bishqem-2-oscal19-trip.jpg",
+        "category": "trains",
+        "title": "HSH train on bridge at Bishqem 2 (OSCAL19 trip).jpg",
+        "author": "albinfo",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:HSH_train_on_bridge_at_Bishqem_2_(OSCAL19_trip).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/winter-auf-dem-kreuzberg-ii.jpg",
+      "sha256": "285cd5ba4a2db8e26e7a42d6a6b2a6a8f33e11d709d7535346a5bb32397de63c",
+      "credit": {
+        "file": "snow-winter/winter-auf-dem-kreuzberg-ii.jpg",
+        "category": "snow-winter",
+        "title": "Winter auf dem Kreuzberg II.jpg",
+        "author": "Jörg Braukmann",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Winter_auf_dem_Kreuzberg_II.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/winter-regnitzaue-bruderwald-pc310022.jpg",
+      "sha256": "81da0bc01ad5f230e47bf4c6057c4c88031099a3b31159d90ad5753204eec7bd",
+      "credit": {
+        "file": "snow-winter/winter-regnitzaue-bruderwald-pc310022.jpg",
+        "category": "snow-winter",
+        "title": "Winter-Regnitzaue-Bruderwald-PC310022.jpg",
+        "author": "Ermell",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Winter-Regnitzaue-Bruderwald-PC310022.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/snow-covered-trees-on-the-summit-of-obidowiec-in-the-gorce-m.jpg",
+      "sha256": "a7e43413ac170dcad6dd9a61f941d3d07475e9d59c0123c13ebea5bd877d6575",
+      "credit": {
+        "file": "snow-winter/snow-covered-trees-on-the-summit-of-obidowiec-in-the-gorce-m.jpg",
+        "category": "snow-winter",
+        "title": "Snow-covered trees on the summit of Obidowiec in the Gorce Mountains, 20260103 1203 6767.jpg",
+        "author": "Jakub Hałun",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Snow-covered_trees_on_the_summit_of_Obidowiec_in_the_Gorce_Mountains,_20260103_1203_6767.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/efremov-grove-2026-snow-covered-spruce-crown.jpg",
+      "sha256": "88f9c7bcd6f1379daa3c081c6fa5a9ba2c8649c5b3258700ec9252633008dcaa",
+      "credit": {
+        "file": "snow-winter/efremov-grove-2026-snow-covered-spruce-crown.jpg",
+        "category": "snow-winter",
+        "title": "Efremov Grove - 2026 - Snow-covered spruce crown.jpg",
+        "author": "Юрий Д.К.",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Efremov_Grove_-_2026_-_Snow-covered_spruce_crown.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/eerste-zonnestralen-strijken-over-een-winters-landschap-pad.jpg",
+      "sha256": "1a19d559ee5f044538862902fa76adc5ddf228e577b426827e17c5e58bf7fac7",
+      "credit": {
+        "file": "snow-winter/eerste-zonnestralen-strijken-over-een-winters-landschap-pad.jpg",
+        "category": "snow-winter",
+        "title": "Eerste zonnestralen strijken over een winters landschap. Pad tussen Put van Nederhorst en Langweerderwielen. Locatie, Langweerderwielen (Langwarder Wielen) en omgeving 01.jpg",
+        "author": "Dominicus Johannes Bergsma",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Eerste_zonnestralen_strijken_over_een_winters_landschap._Pad_tussen_Put_van_Nederhorst_en_Langweerderwielen._Locatie,_Langweerderwielen_(Langwarder_Wielen)_en_omgeving_01.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/oak-in-snow-2017-g1.jpg",
+      "sha256": "9417118ad7b90755623ff13dcb67a687e71edafff73d72ab61c9c6bccb99f883",
+      "credit": {
+        "file": "snow-winter/oak-in-snow-2017-g1.jpg",
+        "category": "snow-winter",
+        "title": "Oak in snow 2017 G1.jpg",
+        "author": "George Chernilevsky",
+        "license": "Public domain",
+        "license_url": "",
+        "source": "https://commons.wikimedia.org/wiki/File:Oak_in_snow_2017_G1.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/a-frozen-tree.jpg",
+      "sha256": "09f505053e8998c2f265aede0b37a6b4ff8bbdd5e215e76cbc190bfce934c772",
+      "credit": {
+        "file": "snow-winter/a-frozen-tree.jpg",
+        "category": "snow-winter",
+        "title": "A frozen tree.jpg",
+        "author": "Горбунова М.С.",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:A_frozen_tree.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/winter-landscape-near-frankfurt-am-main-looking-towards-nort.jpg",
+      "sha256": "01f2a2db04b409159c6378df3e3c54dee3b46d01f6ce204868898d6a2ff9925e",
+      "credit": {
+        "file": "snow-winter/winter-landscape-near-frankfurt-am-main-looking-towards-nort.jpg",
+        "category": "snow-winter",
+        "title": "Winter landscape near Frankfurt am Main, looking towards northwest 141228 4.jpg",
+        "author": "DXR",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Winter_landscape_near_Frankfurt_am_Main,_looking_towards_northwest_141228_4.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/snow-covered-saint-charles-cemetery-6.jpg",
+      "sha256": "f33198cc21edd03cd979538ab627db47e3858e2d639bcb3dc146d8bbbf6e4fea",
+      "credit": {
+        "file": "snow-winter/snow-covered-saint-charles-cemetery-6.jpg",
+        "category": "snow-winter",
+        "title": "Snow-covered Saint-Charles Cemetery 6.jpg",
+        "author": "Wilfredor",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Snow-covered_Saint-Charles_Cemetery_6.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "snow-winter/snow-covered-trees-near-stubwieswipfel-totes-gebirge-2.jpg",
+      "sha256": "795b755bdfd71e599777133f19b487a480c1eab5734ab9f43f2f9477e3db546f",
+      "credit": {
+        "file": "snow-winter/snow-covered-trees-near-stubwieswipfel-totes-gebirge-2.jpg",
+        "category": "snow-winter",
+        "title": "Snow-covered trees near Stubwieswipfel, Totes Gebirge (2).jpg",
+        "author": "Tadeáš Gregor",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Snow-covered_trees_near_Stubwieswipfel,_Totes_Gebirge_(2).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98.jpg",
+      "sha256": "2214a816fea2a0a70e5d52fc45f078ebf20aa522a4023e74068c171a91c29d0f",
+      "credit": {
+        "file": "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98.jpg",
+        "category": "cars",
+        "title": "Dülmen, Automeile auf dem Kartoffelmarkt, Ford Mustang -- 2019 -- 9897.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Automeile_auf_dem_Kartoffelmarkt,_Ford_Mustang_--_2019_--_9897.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/ford-galaxie-500xl-kulmbach-2022-20220626-rm-113737.jpg",
+      "sha256": "d88b82fe4f2008dfac2172e21720c79bbc386490b3ac4556d7c824cbd11f80e3",
+      "credit": {
+        "file": "cars/ford-galaxie-500xl-kulmbach-2022-20220626-rm-113737.jpg",
+        "category": "cars",
+        "title": "Ford Galaxie 500XL Kulmbach 2022-20220626-RM-113737.jpg",
+        "author": "Ermell",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ford_Galaxie_500XL_Kulmbach_2022-20220626-RM-113737.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/classic-cars-in-tenerife-2022-014.jpg",
+      "sha256": "aa97c903e6999d5968143ecff3577b2d3d01d8d67c226bfecda48ec71eb84c30",
+      "credit": {
+        "file": "cars/classic-cars-in-tenerife-2022-014.jpg",
+        "category": "cars",
+        "title": "Classic Cars in Tenerife 2022 014.jpg",
+        "author": "Photograph by Mike Peel (www.mikepeel.net).",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Classic_Cars_in_Tenerife_2022_014.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/volkswagen-golf-i-cabriolet-gl-img-9598.jpg",
+      "sha256": "df0a1e6f898af0321d1aa7b68efb68f5e6e118f3e20bb7ecb7aa64411386842c",
+      "credit": {
+        "file": "cars/volkswagen-golf-i-cabriolet-gl-img-9598.jpg",
+        "category": "cars",
+        "title": "Volkswagen Golf I Cabriolet GL IMG 9598.jpg",
+        "author": "Alexander-93",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Volkswagen_Golf_I_Cabriolet_GL_IMG_9598.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/porsche-917-20-70-years-porsche-sports-car-berlin-1x7a3907.jpg",
+      "sha256": "c31c70f383b7867ed946711e8c2f79a18373c1687853da79eaf304b54fdafe2e",
+      "credit": {
+        "file": "cars/porsche-917-20-70-years-porsche-sports-car-berlin-1x7a3907.jpg",
+        "category": "cars",
+        "title": "Porsche 917-20, 70 Years Porsche Sports Car, Berlin (1X7A3907).jpg",
+        "author": "Matti Blume",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Porsche_917-20,_70_Years_Porsche_Sports_Car,_Berlin_(1X7A3907).jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/ford-mustang-supercar-of-kai-allen-at-the-2025-adelaide-gran.jpg",
+      "sha256": "a7e6622dec68112b16cdcedbd0a0af3928c3a498790acfe97458d0f3dbfc8bd1",
+      "credit": {
+        "file": "cars/ford-mustang-supercar-of-kai-allen-at-the-2025-adelaide-gran.jpg",
+        "category": "cars",
+        "title": "Ford Mustang Supercar of Kai Allen at the 2025 Adelaide Grand Final.jpg",
+        "author": "Yu Chu Chin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Ford_Mustang_Supercar_of_Kai_Allen_at_the_2025_Adelaide_Grand_Final.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/bmw-formula-two-weisser-traum-1950-classic-days-2022-dsc-017.jpg",
+      "sha256": "236ce4f44a5c7c701149e0524f5c7666f4a672b452a4816738c271e0c3748e0b",
+      "credit": {
+        "file": "cars/bmw-formula-two-weisser-traum-1950-classic-days-2022-dsc-017.jpg",
+        "category": "cars",
+        "title": "BMW Formula Two Weisser Traum (1950) Classic-Days 2022 DSC 0171.jpg",
+        "author": "Alexander Migl",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:BMW_Formula_Two_Weisser_Traum_(1950)_Classic-Days_2022_DSC_0171.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/national-capitol-and-classic-cars-in-havana-cuba-225-031-061.jpg",
+      "sha256": "d5d38e66e199de2b894dc67801c989c0f2e5b5c759f2f5811aa08d0778cdfed1",
+      "credit": {
+        "file": "cars/national-capitol-and-classic-cars-in-havana-cuba-225-031-061.jpg",
+        "category": "cars",
+        "title": "National-Capitol-and-classic-cars-in-Havana-Cuba-225-031-061A.jpg",
+        "author": "Fraganda",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:National-Capitol-and-classic-cars-in-Havana-Cuba-225-031-061A.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/mg-a-roadster-bw-2016-09-03-14-43-50.jpg",
+      "sha256": "0a71f5fe54b16ecfb38a72d8dd3dfecb87c06c10fc498a8a113f042ecf289c8c",
+      "credit": {
+        "file": "cars/mg-a-roadster-bw-2016-09-03-14-43-50.jpg",
+        "category": "cars",
+        "title": "MG A Roadster BW 2016-09-03 14-43-50.jpg",
+        "author": "Berthold Werner",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:MG_A_Roadster_BW_2016-09-03_14-43-50.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cars/dtm-car-mercedes2006-alesi.jpg",
+      "sha256": "e576a5bc53f8034a7f5714a3a1154c3ba250ab66903313aa7f2ff66186df8195",
+      "credit": {
+        "file": "cars/dtm-car-mercedes2006-alesi.jpg",
+        "category": "cars",
+        "title": "DTM car mercedes2006 Alesi.jpg",
+        "author": "user:AngMoKio",
+        "license": "CC BY-SA 2.5",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+        "source": "https://commons.wikimedia.org/wiki/File:DTM_car_mercedes2006_Alesi.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "golden-retriever.jpg",
+      "sha256": "7eb947b7eda0e0d1dbb4836ac25ecbf95b8eed0b2ff686ed67ed4e4b94b75abe",
+      "credit": {
+        "file": "golden-retriever.jpg",
+        "category": "golden retriever dog",
+        "title": "Dülmen, Hausdülmen, Golden Retriever -- 2022 -- 5530.jpg",
+        "author": "Dietmar Rabich",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Hausd%C3%BClmen,_Golden_Retriever_--_2022_--_5530.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "beach-sunset.jpg",
+      "sha256": "634f77b6f89b78f979be275e46c912db301a8ef4ef9b40c1a884a53eec05f150",
+      "credit": {
+        "file": "beach-sunset.jpg",
+        "category": "beach sunset sea",
+        "title": "Sailing boat at sunset, Ionian Sea, Albania.jpg",
+        "author": "Liridon",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sailing_boat_at_sunset,_Ionian_Sea,_Albania.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "mountain-lake.jpg",
+      "sha256": "3b40ef0ad838545802a7acab5f132f4cc0542171f5e44f6e50a2963ff955a8c7",
+      "credit": {
+        "file": "mountain-lake.jpg",
+        "category": "mountain lake reflection",
+        "title": "Mount Shasta, Lake Siskiyou, SW view.jpg",
+        "author": "Radomianin",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Mount_Shasta,_Lake_Siskiyou,_SW_view.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "city-night.jpg",
+      "sha256": "dd718470f58de1da0240a3e85e232070baa0958f3b62f0e60434b704c25d3476",
+      "credit": {
+        "file": "city-night.jpg",
+        "category": "night city skyline",
+        "title": "Édifice Price at night, Quebec city, Canada.jpg",
+        "author": "Wilfredor",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source": "https://commons.wikimedia.org/wiki/File:Price_Building_illuminated_at_night_in_Quebec_City.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "sunflower-field.jpg",
+      "sha256": "27ad4a7a784c0fdc07ed54199b9a368830edd08c6df856a7d76d79ceec5a76d3",
+      "credit": {
+        "file": "sunflower-field.jpg",
+        "category": "sunflower field summer",
+        "title": "Sunflower field Summer 2023 July.jpg",
+        "author": "Emilrex",
+        "license": "CC BY-SA 4.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sunflower_field_Summer_2023_July.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "desert-dunes.jpg",
+      "sha256": "40c44daf6be59923917e4aebb5c265bd0f44d02fbfbe542dccdd77e0843e3b3c",
+      "credit": {
+        "file": "desert-dunes.jpg",
+        "category": "sand dunes",
+        "title": "Sossusvlei Dune Rippled cropped.jpg",
+        "author": "Daniel Kraft",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Sossusvlei_Dune_Rippled_cropped.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "cat-window.jpg",
+      "sha256": "59ec9bf12a5b63e0913e986b9566b96228c9f8921fda4fb87bf2a7f9acff3dd2",
+      "credit": {
+        "file": "cat-window.jpg",
+        "category": "domestic cat",
+        "title": "Cat November 2010-1a.jpg",
+        "author": "Alvesgaspar",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Cat_November_2010-1a.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "butterfly-flower.jpg",
+      "sha256": "e2e7394be3d03b705d7f9bf07290a010419af812a3d512cd9ac3cde07dcb944e",
+      "credit": {
+        "file": "butterfly-flower.jpg",
+        "category": "butterfly flower",
+        "title": "Asclepias syriaca selyemkóró.jpg",
+        "author": "Zsoldos Márton",
+        "license": "CC BY-SA 3.0",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Asclepias_syriaca_selyemk%C3%B3r%C3%B3.jpg",
+        "note": "1600px-wide thumbnail from Wikimedia Commons"
+      }
+    },
+    {
+      "file": "autumn-park.jpg",
+      "sha256": "8584f74638bc6fce7e740d57b6f23324930581d61430df6ab716fe6b35504140",
+      "credit": {
+        "file": "autumn-park.jpg",
+        "category": "autumn-park",
+        "title": "autumn-park",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "canyon-river.jpg",
+      "sha256": "e2755ad523a123a9892d1b5f1fe9cf912a1eb2fd23d63d20c1ff65f81d96e03f",
+      "credit": {
+        "file": "canyon-river.jpg",
+        "category": "canyon-river",
+        "title": "canyon-river",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "flower-meadow.jpg",
+      "sha256": "b7a1fc439fbf7aee7acca0a1dde1202df2280dd7363e0b46fc411de4fe19dbc7",
+      "credit": {
+        "file": "flower-meadow.jpg",
+        "category": "flower-meadow",
+        "title": "flower-meadow",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "forest-path.jpg",
+      "sha256": "3c9f7b660dbddca9d1f5b743063c490f490efb73689965a615c188cdd39d0871",
+      "credit": {
+        "file": "forest-path.jpg",
+        "category": "forest-path",
+        "title": "forest-path",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "harbour-boats.jpg",
+      "sha256": "a24eaf4d264041f9c46dcdcf2b310776700738598c7e15acd2ffcd2c241788c4",
+      "credit": {
+        "file": "harbour-boats.jpg",
+        "category": "harbour-boats",
+        "title": "harbour-boats",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "rainy-street.jpg",
+      "sha256": "ce6af13a37567d5eaf3a2e35d6d40f824e3ae85177263e1de3b1d2de802f4aec",
+      "credit": {
+        "file": "rainy-street.jpg",
+        "category": "rainy-street",
+        "title": "rainy-street",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "snow-field.jpg",
+      "sha256": "416b2f45f290ea3a724b7f12ffbcf6d93d75dc74727d7451b69db8d1744c0c66",
+      "credit": {
+        "file": "snow-field.jpg",
+        "category": "snow-field",
+        "title": "snow-field",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    },
+    {
+      "file": "starry-sky.jpg",
+      "sha256": "aa40ad9eccea202b6905c748b01ccd6d4abbb9b38a15c2c8473ca7395e52d1c9",
+      "credit": {
+        "file": "starry-sky.jpg",
+        "category": "starry-sky",
+        "title": "starry-sky",
+        "author": "generated locally",
+        "license": "synthetic (no third-party rights)",
+        "license_url": "",
+        "source": "",
+        "note": "Synthetic test image"
+      }
+    }
+  ],
+  "queries": [
+    {
+      "query": "a photograph of a pet dog",
+      "split": "tuning",
+      "relevant": [
+        "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522.jpg",
+        "dogs/german-shepherd-dog-rainbow-shake.jpg",
+        "dogs/shepherd-dog-in-aksakatasay-tashkent-region.jpg",
+        "dogs/mucuchies-dog-in-avila-mont-cut-version.jpg",
+        "dogs/dog-galiza.jpg",
+        "dogs/shar-pei-american-staffordshire-terrier-dog-in-parc-naturel.jpg",
+        "dogs/dulmen-hausdulmen-golden-retriever-2022-6055.jpg",
+        "dogs/kzl-s-dog-beyazimg-5539-01.jpg",
+        "dogs/dog-at-nrre-vorupr-strand.jpg",
+        "dogs/dog-costume-parade-in-sunset-park-16432.jpg",
+        "golden-retriever.jpg"
+      ]
+    },
+    {
+      "query": "a photograph of a cat",
+      "split": "heldout",
+      "relevant": [
+        "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d.jpg",
+        "cats/cat-in-izmir-04092026-01.jpg",
+        "cats/brown-tabby-cat-2018-g1.jpg",
+        "cats/cautious-tabby-red-cat.jpg",
+        "cats/young-tabby-cat-keeping-watch.jpg",
+        "cats/cat-august-2010-2.jpg",
+        "cats/cat-in-notre-dame-college-dhaka.jpg",
+        "cats/one-eye-female-cat-2.jpg",
+        "cats/colossus-the-cat-2.jpg",
+        "cats/felis-catus-cat-on-snow.jpg",
+        "cat-window.jpg"
+      ]
+    },
+    {
+      "query": "a bird with wings",
+      "split": "tuning",
+      "relevant": [
+        "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile.jpg",
+        "birds/20260411-bald-eagle-wethersfield-cove-pd04175.jpg",
+        "birds/asian-barn-owl-in-joka-june-2024-by-tisha-mukherjee-02.jpg",
+        "birds/immature-western-gull-in-flight-at-bodega-head.jpg",
+        "birds/athene-noctua-little-owl-01.jpg",
+        "birds/eagle-in-roma.jpg",
+        "birds/little-owl-athene-noctua.jpg",
+        "birds/a-hawkward-look.jpg",
+        "birds/an-adult-and-a-juvenile-white-tailed-eagle-haliaeetus-albici.jpg",
+        "birds/american-barn-owl-tyto-furcata-guatemalae-orange-walk.jpg"
+      ]
+    },
+    {
+      "query": "a horse",
+      "split": "heldout",
+      "relevant": [
+        "horses/horse-altai-06.jpg",
+        "horses/portrait-of-a-white-horse-quinta-pedagogica-dos-olivais-lisb.jpg",
+        "horses/white-horse-portrait.jpg",
+        "horses/assateague-pony-and-foal-md1.jpg",
+        "horses/20181129-white-horse.jpg",
+        "horses/horse-december-2014-1.jpg",
+        "horses/portrait-of-przewalski-s-horse.jpg",
+        "horses/foal-in-mongolia.jpg",
+        "horses/new-forest-pony-mare-and-nursing-foal.jpg",
+        "horses/technique-of-dehydration-applied-in-a-foal.jpg"
+      ]
+    },
+    {
+      "query": "a sandy beach beside the sea",
+      "split": "tuning",
+      "relevant": [
+        "beaches/melbourne-au-st-kilda-beach-2019-1590.jpg",
+        "beaches/wenduine-beach-r02.jpg",
+        "beaches/sunset-beach-oahu-hawaii-usa1.jpg",
+        "beaches/south-coast-of-flores-island-indonesia-20250824-1240-3141.jpg",
+        "beaches/sunset-at-bang-tao-beach-02.jpg",
+        "beaches/sunset-at-livadhi-beach-himare-2020-july-2.jpg",
+        "beaches/ras-jebel-beach-during-a-warm-sunset.jpg",
+        "beaches/toroni-beach-02.jpg",
+        "beaches/parasols-evening-beach-rincon-de-la-victoria-andalusia-spain.jpg",
+        "beaches/koksijde-beach-r01.jpg",
+        "beach-sunset.jpg"
+      ]
+    },
+    {
+      "query": "a mountain landscape",
+      "split": "heldout",
+      "relevant": [
+        "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at.jpg",
+        "mountains/lady-peak-panorama2.jpg",
+        "mountains/kinner-kailash-mountain-range-edited-1.jpg",
+        "mountains/nuptse-and-other-peaks-in-snow-from-kala-patthar-nepal.jpg",
+        "mountains/clouds-at-the-edge-of-netravati-peak-from-the-summit-of-the.jpg",
+        "mountains/norse-peak-massif-from-crystal-mountain-28-january-2025.jpg",
+        "mountains/tukuche-peak-is-a-mountain-with-an-elevation-of-6-920-m-22-7.jpg",
+        "mountains/view-from-north-towards-snhetta-mountain-peak-in-dovrefjell.jpg",
+        "mountains/view-west-of-hartz-mountain.jpg",
+        "mountains/tundra-landscape-with-mountain-ivvavik-national-park-yt.jpg",
+        "mountain-lake.jpg",
+        "snow-winter/winter-auf-dem-kreuzberg-ii.jpg"
+      ]
+    },
+    {
+      "query": "a forest full of trees",
+      "split": "tuning",
+      "relevant": [
+        "forests/birch-forest-gullmarsskogen-12.jpg",
+        "forests/beech-forest-au-great-otway-national-park-2019-1385.jpg",
+        "forests/epping-forest-high-beach-waltham-abbey-essex-england-oak-tre.jpg",
+        "forests/aleppo-pines-forest-pinet-herault.jpg",
+        "forests/linden-trees-and-the-sky-in-planina-postojna-slovenia.jpg",
+        "forests/district-beluran-sabah-pristine-rainforest-01.jpg",
+        "forests/fingig-forest-2013-01.jpg",
+        "forests/blacklick-woods-sunlight-through-american-beech-1.jpg",
+        "forests/forest-road-ul-06.jpg",
+        "forests/dry-forest-theppakadu-mudumalai-mar21-a7c-00505.jpg",
+        "forest-path.jpg",
+        "snow-winter/winter-regnitzaue-bruderwald-pc310022.jpg",
+        "snow-winter/snow-covered-trees-on-the-summit-of-obidowiec-in-the-gorce-m.jpg",
+        "snow-winter/efremov-grove-2026-snow-covered-spruce-crown.jpg",
+        "snow-winter/oak-in-snow-2017-g1.jpg",
+        "snow-winter/a-frozen-tree.jpg",
+        "snow-winter/snow-covered-trees-near-stubwieswipfel-totes-gebirge-2.jpg"
+      ]
+    },
+    {
+      "query": "a desert with sand dunes",
+      "split": "heldout",
+      "relevant": [
+        "deserts/landscape-near-mesquite-flat-sand-dunes-morning-2013.jpg",
+        "deserts/sommet-de-la-dune-du-pilat.jpg",
+        "deserts/mount-gareja-desert-of-azerbaijan-georgia.jpg",
+        "deserts/sossusvlei-dune-ripples.jpg",
+        "deserts/un-groupe-de-dromadaire-dans-le-desert-tunisien.jpg",
+        "desert-dunes.jpg"
+      ]
+    },
+    {
+      "query": "a city skyline at night",
+      "split": "tuning",
+      "relevant": [
+        "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi.jpg",
+        "city-night/manhattan-at-night-north-of-rockefeller-center-11226.jpg",
+        "city-night/skylines-of-the-central-business-district-at-night-in-singap.jpg",
+        "city-night/cincinnati-night-skyline-from-covington-january-2019-2.jpg",
+        "city-night/at-new-york-city-2025-001-hudson-yards-skyline-new-york-at-n.jpg",
+        "city-night/hong-kong-night-skyline-non-hdr.jpg",
+        "city-night/kansas-city-mo-skyline-at-night.jpg",
+        "city-night/jacksonville-skyline-night-panorama-digon3.jpg",
+        "city-night/baltimore-inner-harbor-skyline-night-panorama.jpg",
+        "city-night/hong-kong-night-skyline.jpg",
+        "city-night.jpg"
+      ]
+    },
+    {
+      "query": "a bridge crossing water",
+      "split": "heldout",
+      "relevant": [
+        "bridges/sydney-au-harbour-bridge-2019-2113.jpg",
+        "bridges/south-portland-street-suspension-bridge-glasgow-scotland.jpg",
+        "bridges/karisalmi-bridge-3.jpg",
+        "bridges/bridge-at-jaujac-2.jpg",
+        "bridges/ottawa-gatineau-portage-bridge-over-the-ottawa-river.jpg",
+        "bridges/68-104-0039-kamianets-podilskyi-bridge-rb-18.jpg",
+        "bridges/bristol-mmb-b6-clifton-suspension-bridge.jpg",
+        "bridges/menai-suspension-bridge-gwynedd-2019-night.jpg",
+        "bridges/fog-rolls-in-just-above-the-tree-tops-in-a-winter-bridge.jpg",
+        "bridges/monteverteselvaturabridge.jpg",
+        "trains/jacobite-steam-train-passing-glenfinnan-viaduct-2025-1.jpg",
+        "trains/hsh-train-on-bridge-at-bishqem-2-oscal19-trip.jpg"
+      ]
+    },
+    {
+      "query": "a plate of food",
+      "split": "tuning",
+      "relevant": [
+        "food/pizza-food.jpg",
+        "food/lh-meal-lrm-20240206-172252-rr.jpg",
+        "food/desserts-and-wine.jpg",
+        "food/ny-breakfast-02.jpg",
+        "food/spicy-anda-curry.jpg",
+        "food/gala-pie-interior.jpg",
+        "food/bread-omellete-noida-up-sp007.jpg",
+        "food/full-english-breakfast-at-the-chalet-cafe-cowfold-west-susse.jpg",
+        "food/birthday-cake-in-bhopal-011-2.jpg",
+        "food/gateau-sur-un-plateau-au-benin-01.jpg"
+      ]
+    },
+    {
+      "query": "a flower in bloom",
+      "split": "heldout",
+      "relevant": [
+        "flowers/orchidee-anacamptis-papilionacea-haouaria.jpg",
+        "flowers/antirrhinum-majus-f1-rocket-orchid.jpg",
+        "flowers/tulip-double-cv-02.jpg",
+        "flowers/legendary-poppy-field-in-pavy-25.jpg",
+        "flowers/lawn-daisy.jpg",
+        "flowers/pink-roseimg-6796-02.jpg",
+        "flowers/scabiosa-atropurpurea-flower-sete-01.jpg",
+        "flowers/poppy-field-turkey-04.jpg",
+        "flowers/lantanaflowerleaves.jpg",
+        "flowers/the-flower-of-a-trichosanthes-cucumerina-in-hand.jpg",
+        "sunflower-field.jpg",
+        "butterfly-flower.jpg",
+        "flower-meadow.jpg"
+      ]
+    },
+    {
+      "query": "a boat on the water",
+      "split": "tuning",
+      "relevant": [
+        "boats/durres-ship-in-bay.jpg",
+        "boats/boat-in-alanya.jpg",
+        "boats/tour-boat-santorini-near-oia-greece.jpg",
+        "boats/white-seabaltic-canal-cruise-ship-a-s-popov-p7120615-2200.jpg",
+        "boats/rudder-and-propeller-beached-fishing-vessel-nrre-vorupr-denm.jpg",
+        "boats/chania-old-harbour-with-red-boat-2019.jpg",
+        "boats/phayao-small-rowing-boat-moored-on-shores-of-phayao-lake-jan.jpg",
+        "boats/kommuna-rescue-ship-2009-g3.jpg",
+        "boats/fishing-boats-in-finiki-karpathos-greece.jpg",
+        "boats/2023-05-01-ropax-ferry-isle-of-innisfree-imo-8908466.jpg",
+        "harbour-boats.jpg",
+        "beach-sunset.jpg"
+      ]
+    },
+    {
+      "query": "a railway train",
+      "split": "heldout",
+      "relevant": [
+        "trains/0192-steam-locomotive-on-il-icha-depot-moscow-4546.jpg",
+        "trains/side-locomotive-nbl-22782-mysore-apr22-a7c-01895.jpg",
+        "trains/jacobite-steam-train-passing-glenfinnan-viaduct-2025-1.jpg",
+        "trains/tank-locomotive-2023.jpg",
+        "trains/indian-pacific-passenger-train-2025.jpg",
+        "trains/la-locomotive-in-aubel-belgium-dscf5959.jpg",
+        "trains/hz-7122-series-train-01.jpg",
+        "trains/auto-train-lorton-va1.jpg",
+        "trains/20160814-fomer-jr-train-yangon-circular-railway-0228.jpg",
+        "trains/hsh-train-on-bridge-at-bishqem-2-oscal19-trip.jpg"
+      ]
+    },
+    {
+      "query": "a winter landscape covered with snow",
+      "split": "tuning",
+      "relevant": [
+        "snow-winter/winter-auf-dem-kreuzberg-ii.jpg",
+        "snow-winter/winter-regnitzaue-bruderwald-pc310022.jpg",
+        "snow-winter/snow-covered-trees-on-the-summit-of-obidowiec-in-the-gorce-m.jpg",
+        "snow-winter/efremov-grove-2026-snow-covered-spruce-crown.jpg",
+        "snow-winter/eerste-zonnestralen-strijken-over-een-winters-landschap-pad.jpg",
+        "snow-winter/oak-in-snow-2017-g1.jpg",
+        "snow-winter/a-frozen-tree.jpg",
+        "snow-winter/winter-landscape-near-frankfurt-am-main-looking-towards-nort.jpg",
+        "snow-winter/snow-covered-saint-charles-cemetery-6.jpg",
+        "snow-winter/snow-covered-trees-near-stubwieswipfel-totes-gebirge-2.jpg",
+        "snow-field.jpg",
+        "mountains/kinner-kailash-mountain-range-edited-1.jpg",
+        "mountains/nuptse-and-other-peaks-in-snow-from-kala-patthar-nepal.jpg",
+        "mountains/norse-peak-massif-from-crystal-mountain-28-january-2025.jpg",
+        "mountains/tukuche-peak-is-a-mountain-with-an-elevation-of-6-920-m-22-7.jpg",
+        "mountains/view-from-north-towards-snhetta-mountain-peak-in-dovrefjell.jpg"
+      ]
+    },
+    {
+      "query": "a car",
+      "split": "heldout",
+      "relevant": [
+        "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98.jpg",
+        "cars/ford-galaxie-500xl-kulmbach-2022-20220626-rm-113737.jpg",
+        "cars/classic-cars-in-tenerife-2022-014.jpg",
+        "cars/volkswagen-golf-i-cabriolet-gl-img-9598.jpg",
+        "cars/porsche-917-20-70-years-porsche-sports-car-berlin-1x7a3907.jpg",
+        "cars/ford-mustang-supercar-of-kai-allen-at-the-2025-adelaide-gran.jpg",
+        "cars/bmw-formula-two-weisser-traum-1950-classic-days-2022-dsc-017.jpg",
+        "cars/national-capitol-and-classic-cars-in-havana-cuba-225-031-061.jpg",
+        "cars/mg-a-roadster-bw-2016-09-03-14-43-50.jpg",
+        "cars/dtm-car-mercedes2006-alesi.jpg"
+      ]
+    }
+  ],
+  "positive_object": "cat-window.jpg",
+  "positive_face": "cars/volkswagen-golf-i-cabriolet-gl-img-9598.jpg",
+  "face_crop": [
+    830,
+    30,
+    1020,
+    230
+  ]
+}

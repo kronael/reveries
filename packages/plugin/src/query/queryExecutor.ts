@@ -1,4 +1,4 @@
-import { TQueryExecutor, TQueryContext, TQueryPlugin, TAst, TAstTransformRule, TQueryAstErrorHandler, TQueryTextFn } from "@home-gallery/types";
+import type { TQueryExecutor, TQueryContext, TQueryPlugin, TAst, TAstTransformRule, TQueryAstErrorHandler, TQueryTextFn } from "@home-gallery/types/browser";
 import { parse, transformAst, transformRules, simplifyRules, createFilterMapSort, stringifyAst } from "@home-gallery/query";
 
 type TQueryExecutorFactory = {
@@ -14,7 +14,7 @@ const sortByOrder = (a: TQueryPlugin, b: TQueryPlugin) => {
 export class QueryExecutor implements TQueryExecutorFactory {
   plugins: TQueryPlugin[] = []
   textFns: TQueryTextFn[] = []
-  transformRules: TAstTransformRule[] = [...transformRules]
+  transformRules = this.#getTransformRules()
   queryHandlers: TQueryAstErrorHandler[] = []
   queryPreparers: NonNullable<TQueryPlugin['prepareQuery']>[] = []
 
@@ -78,7 +78,8 @@ export class QueryExecutor implements TQueryExecutorFactory {
         } catch (e) {
           throw new Error(`Failed to create query filter and sort function`, {cause: e})
         }
-      }).then(([queryFilter, queryMapper, querySort]: [(e: any) => boolean, (e: any) => any, ((e: any[], all: any[]) => any[])]) => {
+      }).then(result => {
+        const [queryFilter, queryMapper, querySort] = result
         let filtered
         try {
           filtered = entries.filter(queryFilter)

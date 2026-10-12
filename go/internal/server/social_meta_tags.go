@@ -1,8 +1,12 @@
 package server
 
 import (
+	"net/url"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 var (
@@ -110,8 +114,7 @@ func describeEntry(entry MetaEntry) string {
 	return strings.Join(parts, " | ")
 }
 
-// lastImagePreview reports the preview the oracle ends up with: the sort never
-// reorders, so this is simply the last image preview in the entry.
+// lastImagePreview reports the last image preview in the entry.
 func lastImagePreview(previews []string) string {
 	selected := ""
 	for _, preview := range previews {
@@ -129,4 +132,104 @@ func InjectSocialMetaTags(body, metaTags string) string {
 		return body
 	}
 	return strings.Replace(body, "</head>", metaTags+"</head>", 1)
+}
+
+// SharePath reports the kind, "view" or "share", and the id of a request path
+// that addresses one entry: /view/<id> or /share/<id>, with or without more
+// segments after it. The match ignores case, as the TypeScript router does,
+// and the id is the decoded segment. A path that does not address an entry
+// reports no kind.
+func SharePath(escapedPath string) (kind, id string) {
+	segments := strings.SplitN(strings.TrimPrefix(escapedPath, "/"), "/", 3)
+	if len(segments) < 2 || segments[1] == "" {
+		return "", ""
+	}
+	kind = strings.ToLower(segments[0])
+	if kind != "view" && kind != "share" {
+		return "", ""
+	}
+	id, err := url.PathUnescape(segments[1])
+	if err != nil {
+		return "", ""
+	}
+	return kind, id
+}
+
+// ShareWebappState disables what a shared page must not offer: the database,
+// the events and editing, plus the pages and the media view features that need
+// them. Each list gains the entries after the ones it already holds.
+func ShareWebappState(state *common.JSObject) *common.JSObject {
+	pages := objectProperty(state, "pages")
+	mediaView := objectProperty(pages, "mediaView")
+
+	mediaView = withProperty(mediaView, "disabled", appendDisabled(
+		mediaView, "nav", "edit", "map", "similar", "annotation",
+	))
+	pages = withProperty(pages, "disabled", appendDisabled(
+		pages, "date", "map", "edit", "video", "tag",
+	))
+	pages = withProperty(pages, "mediaView", mediaView)
+
+	state = withProperty(state, "disabled", appendDisabled(
+		state, "database", "serverEvents", "events", "edit", "pwa",
+	))
+	return withProperty(state, "pages", pages)
+}
+
+func appendDisabled(object *common.JSObject, names ...string) []string {
+	disabled, _ := propertyValue(object, "disabled").([]string)
+	return append(slices.Clone(disabled), names...)
+}
+
+func objectProperty(object *common.JSObject, name string) *common.JSObject {
+	value, _ := propertyValue(object, name).(*common.JSObject)
+	if value == nil {
+		return &common.JSObject{}
+	}
+	return value
+}
+
+// MetaEntryOf reads the fields a share page describes from a database entry.
+// The camera settings count only when truthy, and the dimensions are written
+// as a template literal writes them: a missing one is the text undefined.
+func MetaEntryOf(fields map[string]any) MetaEntry {
+	truthy := func(name string) string {
+		if !common.JSTruthy(fields[name]) {
+			return ""
+		}
+		return jsToString(fields[name])
+	}
+	printed := func(name string) string {
+		value, present := fields[name]
+		if !present {
+			return jsToString(common.Undefined{})
+		}
+		return jsToString(value)
+	}
+
+	entry := MetaEntry{
+		Model:        truthy("model"),
+		ISO:          truthy("iso"),
+		ShutterSpeed: truthy("shutterSpeed"),
+		Aperture:     truthy("aperture"),
+		FocalLength:  truthy("focalLength"),
+		Width:        printed("width"),
+		Height:       printed("height"),
+	}
+	entry.ID, _ = fields["id"].(string)
+
+	files, _ := fields["files"].([]any)
+	if len(files) > 0 {
+		first, _ := files[0].(map[string]any)
+		if filename, _ := first["filename"].(string); filename != "" {
+			entry.Files = []string{filename}
+		}
+	}
+	previews, _ := fields["previews"].([]any)
+	for _, preview := range previews {
+		if name, isName := preview.(string); isName {
+			entry.Previews = append(entry.Previews, name)
+		}
+	}
+	return entry
 }

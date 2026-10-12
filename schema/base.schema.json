@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/reveries-gallery/reveries/master/reveries.config.schema.json",
+  "title": "ReveriesConfig",
+  "description": "Reveries configuration file. The default file is reveries.config.yml; reveries.config.json is also supported. Directory values may be absolute, relative to the current directory or configuration file, or start with ~. Values may use baseDir, configDir, configPrefix, cacheDir, and source dir variables. REVERIES_BASE_DIR, REVERIES_CONFIG_DIR, REVERIES_CONFIG_PREFIX, and REVERIES_CACHE_DIR override the matching variables.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "baseDir": {
+      "description": "Base directory",
+      "type": "string",
+      "default": "~"
+    },
+    "configDir": {
+      "description": "Configuration directory",
+      "type": "string",
+      "default": "{baseDir}/.config/reveries"
+    },
+    "configPrefix": {
+      "description": "File prefix for indexes, the database, events, and logs",
+      "type": "string",
+      "default": ""
+    },
+    "cacheDir": {
+      "description": "Cache directory for extracted media and other cached files",
+      "type": "string",
+      "default": "{baseDir}/.cache/reveries"
+    }
+  }
+}

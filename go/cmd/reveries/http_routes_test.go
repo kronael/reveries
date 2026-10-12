@@ -1,0 +1,411 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var sourceJPEG = []byte{
+	0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 'J', 'F', 'I', 'F',
+	0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
+}
+
+type httpTestGallery struct {
+	routes  http.Handler
+	storage string
+	source  string
+	webapp  string
+	outside string
+}
+
+func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
+	t.Helper()
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	storage := t.TempDir()
+	source := t.TempDir()
+	webapp := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(storage, "file.txt"), []byte("0123456789"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "photo.jpg"), sourceJPEG, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spaced := filepath.Join(source, "2025-02-22 Camera Roll")
+	if err := os.Mkdir(spaced, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(spaced, "DJI_0035.JPG"), sourceJPEG, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(outside, "secret.js"), []byte("outside"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(webapp, "assets"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webapp, "index.html"), []byte(indexPage), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	asset := strings.Repeat("const reveries = true;\n", 100)
+	if err := os.WriteFile(filepath.Join(webapp, "assets", "app.js"), []byte(asset), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
+	config := writeConfig(t,
+		"database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+			"storage: {dir: "+storage+"}\n"+
+			"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
+			"sources:\n"+
+			"  - {index: "+filepath.Join(t.TempDir(), "photos.idx")+
+			", dir: "+source+", downloadable: true}\n"+
+			extraConfig,
+	)
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatalf("load gallery: %v", err)
+	}
+	return httpTestGallery{
+		routes: gallery.routes(), storage: storage, source: source,
+		webapp: webapp, outside: outside,
+	}
+}
+
+func startHTTPTestGallery(t *testing.T, gallery httpTestGallery) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(gallery.routes)
+	t.Cleanup(server.Close)
+	return server
+}
+
+func httpCall(
+	t *testing.T,
+	client *http.Client,
+	method string,
+	url string,
+	body string,
+	headers map[string]string,
+) (int, http.Header, []byte) {
+	t.Helper()
+	request, err := http.NewRequest(method, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return response.StatusCode, response.Header, data
+}
+
+func TestHTTPSourceAndStorageFiles(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	server := startHTTPTestGallery(t, gallery)
+	client := server.Client()
+
+	status, _, body := httpCall(
+		t, client, http.MethodGet, server.URL+"/api/sources", "", nil,
+	)
+	if status != http.StatusOK ||
+		string(body) != "{\"data\":[{\"indexName\":\"photos\",\"downloadable\":true}]}\n" {
+		t.Fatalf("source listing = %d %s", status, body)
+	}
+
+	status, header, body := httpCall(
+		t, client, http.MethodGet,
+		server.URL+"/api/sources/photos/photo.jpg", "", nil,
+	)
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+		header.Get("Content-Type") != "image/jpeg" ||
+		header.Get("Cache-Control") != "public, max-age=7200" {
+		t.Fatalf("source file = %d %q %v", status, body, header)
+	}
+
+	status, header, body = httpCall(
+		t, client, http.MethodHead,
+		server.URL+"/api/sources/photos/photo.jpg", "", nil,
+	)
+	if status != http.StatusOK || len(body) != 0 || header.Get("Content-Length") != "16" ||
+		header.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("source HEAD = %d %q length %q", status, body, header.Get("Content-Length"))
+	}
+
+	status, header, body = httpCall(
+		t, client, http.MethodGet,
+		server.URL+"/api/sources/photos/2025-02-22%20Camera%20Roll/DJI_0035.JPG",
+		"", nil,
+	)
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+		header.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("source file with spaces = %d %q %v", status, body, header)
+	}
+
+	status, header, body = httpCall(
+		t, client, http.MethodGet, server.URL+"/files/file.txt", "",
+		map[string]string{"Range": "bytes=2-5"},
+	)
+	if status != http.StatusPartialContent || string(body) != "2345" ||
+		header.Get("Content-Range") != "bytes 2-5/10" {
+		t.Fatalf("storage range = %d %q %q", status, body, header.Get("Content-Range"))
+	}
+	status, _, body = httpCall(
+		t, client, http.MethodGet,
+		server.URL+"/api/sources/photos/photo.jpg", "",
+		map[string]string{"Range": "bytes=abc"},
+	)
+	if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) {
+		t.Fatalf("malformed source range = %d %q", status, body)
+	}
+
+	status, header, body = httpCall(
+		t, client, http.MethodHead, server.URL+"/files/file.txt", "", nil,
+	)
+	if status != http.StatusOK || len(body) != 0 || header.Get("Content-Length") != "10" {
+		t.Fatalf("storage HEAD = %d %q length %q", status, body, header.Get("Content-Length"))
+	}
+
+	status, _, body = httpCall(
+		t, client, http.MethodGet, server.URL+"/view/files/file.txt", "", nil,
+	)
+	if status != http.StatusOK || string(body) != "0123456789" {
+		t.Fatalf("client-side view file = %d %q", status, body)
+	}
+}
+
+func TestHTTPRejectsTraversalSymlinksMethodsAndUnknownAPIs(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	if err := os.Symlink(
+		filepath.Join(gallery.outside, "secret.js"),
+		filepath.Join(gallery.source, "escape.jpg"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(gallery.outside, "secret.js"),
+		filepath.Join(gallery.storage, "escape.txt"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(
+		filepath.Join(gallery.outside, "secret.js"),
+		filepath.Join(gallery.webapp, "escape.js"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	server := startHTTPTestGallery(t, gallery)
+	client := server.Client()
+
+	cases := []struct {
+		method string
+		path   string
+		want   int
+	}{
+		{http.MethodGet, "/api/sources/photos/%2e%2e/secret.js", http.StatusNotFound},
+		{http.MethodGet, "/api/sources/photos/escape.jpg", http.StatusNotFound},
+		{http.MethodGet, "/files/escape.txt", http.StatusNotFound},
+		{http.MethodGet, "/escape.js", http.StatusNotFound},
+		{http.MethodPost, "/api/database.json", http.StatusMethodNotAllowed},
+		{http.MethodPost, "/api/sources/photos/photo.jpg", http.StatusMethodNotAllowed},
+		{http.MethodGet, "/api/not-real", http.StatusNotFound},
+		{http.MethodGet, "/plugins/missing.js", http.StatusNotFound},
+	}
+	for _, test := range cases {
+		status, header, body := httpCall(
+			t, client, test.method, server.URL+test.path, "", nil,
+		)
+		if status != test.want || !strings.Contains(header.Get("Content-Type"), "application/json") {
+			t.Errorf("%s %s = %d %q %s", test.method, test.path, status, header.Get("Content-Type"), body)
+		}
+		if strings.Contains(string(body), "<!DOCTYPE html>") {
+			t.Errorf("%s %s returned the SPA", test.method, test.path)
+		}
+		if test.want == http.StatusMethodNotAllowed && header.Get("Allow") == "" {
+			t.Errorf("%s %s lacks Allow", test.method, test.path)
+		}
+	}
+}
+
+func TestHTTPCORSAndCompression(t *testing.T) {
+	gallery := newHTTPTestGallery(t,
+		"server:\n  auth:\n    users: [{username: a, password: '{PLAIN}b'}]\n"+
+			"    rules: [{type: deny, value: all}]\n",
+	)
+	server := startHTTPTestGallery(t, gallery)
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+
+	status, header, _ := httpCall(
+		t, client, http.MethodOptions, server.URL+"/api/database.json", "",
+		map[string]string{
+			"Origin":                         "https://example.test",
+			"Access-Control-Request-Headers": "Authorization, Content-Type",
+		},
+	)
+	if status != http.StatusNoContent || header.Get("Access-Control-Allow-Origin") != "*" ||
+		header.Get("WWW-Authenticate") != "" {
+		t.Fatalf("preflight = %d, headers = %v", status, header)
+	}
+
+	auth := basicHeader("a:b")
+	auth["Accept-Encoding"] = "gzip"
+	auth["Origin"] = "https://example.test"
+	status, header, body := httpCall(
+		t, client, http.MethodGet, server.URL+"/api/database.json", "", auth,
+	)
+	if status != http.StatusOK || header.Get("Content-Encoding") != "gzip" ||
+		header.Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("gzip response = %d, headers = %v", status, header)
+	}
+	reader, err := gzip.NewReader(strings.NewReader(string(body)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded) < 1024 || !json.Valid(decoded) {
+		t.Fatalf("decoded database is invalid: %d bytes", len(decoded))
+	}
+
+	auth["X-No-Compression"] = "true"
+	status, header, body = httpCall(
+		t, client, http.MethodGet, server.URL+"/api/database.json", "", auth,
+	)
+	if status != http.StatusOK || header.Get("Content-Encoding") != "" || !json.Valid(body) {
+		t.Fatalf("uncompressed response = %d, headers = %v", status, header)
+	}
+}
+
+func TestHTTPEventStreamKeepsDefaultMessagesUncompressed(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	server := startHTTPTestGallery(t, gallery)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(
+		ctx, http.MethodGet, server.URL+"/api/events/stream", nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Accept-Encoding", "gzip")
+	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Test cleanup cannot affect the assertion.
+	defer response.Body.Close() //nolint:errcheck
+	if response.StatusCode != http.StatusOK ||
+		response.Header.Get("Content-Encoding") != "none" ||
+		response.Header.Get("X-Accel-Buffering") != "no" {
+		t.Fatalf("stream = %d, headers = %v", response.StatusCode, response.Header)
+	}
+	reader := bufio.NewReader(response.Body)
+	var received strings.Builder
+	for !strings.Contains(received.String(), `data: {"type":"server","action":"databaseReloaded"}`) {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		received.WriteString(line)
+	}
+	for _, expected := range []string{
+		"event: hello\ndata: {}\n\n",
+		`data: {"type":"pong"}`,
+		`data: {"type":"server","action":"databaseReloaded"}`,
+	} {
+		if !strings.Contains(received.String(), expected) {
+			t.Fatalf("stream lacks %q: %s", expected, received.String())
+		}
+	}
+}
+
+func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "server: {prefix: /gallery}\n")
+	server := startHTTPTestGallery(t, gallery)
+	client := *server.Client()
+	client.Timeout = 2 * time.Second
+	client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	for _, prefix := range []string{"", "/gallery"} {
+		status, _, body := httpCall(
+			t, &client, http.MethodGet,
+			server.URL+prefix+"/api/sources", "", nil,
+		)
+		if status != http.StatusOK ||
+			string(body) != "{\"data\":[{\"indexName\":\"photos\",\"downloadable\":true}]}\n" {
+			t.Errorf("source listing at %q = %d %s", prefix, status, body)
+		}
+		status, header, body := httpCall(
+			t, &client, http.MethodGet,
+			server.URL+prefix+"/api/sources/photos/photo.jpg", "", nil,
+		)
+		if status != http.StatusOK || !bytes.Equal(body, sourceJPEG) ||
+			header.Get("Content-Type") != "image/jpeg" {
+			t.Errorf("source at %q = %d %q %v", prefix, status, body, header)
+		}
+		status, _, body = httpCall(
+			t, &client, http.MethodGet,
+			server.URL+prefix+"/api/database.json", "", nil,
+		)
+		if status != http.StatusOK || !json.Valid(body) {
+			t.Errorf("database at %q = %d %s", prefix, status, body)
+		}
+		status, header, body = httpCall(
+			t, &client, http.MethodGet, server.URL+prefix+"/", "", nil,
+		)
+		if status != http.StatusOK || header.Get("Location") != "" ||
+			!strings.Contains(string(body), `<base href="/gallery/">`) {
+			t.Errorf("page at %q = %d %s", prefix, status, body)
+		}
+		status, _, body = httpCall(
+			t, &client, http.MethodGet,
+			server.URL+prefix+"/assets/app.js", "", nil,
+		)
+		if status != http.StatusOK || !strings.Contains(string(body), "reveries") {
+			t.Errorf("asset at %q = %d %s", prefix, status, body)
+		}
+	}
+}
+
+func TestHTTPBasePathDoesNotMountRoutes(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "server: {basePath: /external}\n")
+	server := startHTTPTestGallery(t, gallery)
+	status, _, body := httpCall(
+		t, server.Client(), http.MethodGet, server.URL+"/api/database.json", "", nil,
+	)
+	if status != http.StatusOK || !json.Valid(body) {
+		t.Fatalf("database = %d %s", status, body)
+	}
+	status, _, body = httpCall(
+		t, server.Client(), http.MethodGet, server.URL+"/", "", nil,
+	)
+	if status != http.StatusOK || !strings.Contains(string(body), `<base href="/external/">`) {
+		t.Fatalf("page = %d %s", status, body)
+	}
+}

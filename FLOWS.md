@@ -1,51 +1,60 @@
 # Reveries user and operator flows
 
-These flows describe the main checkout at `3f964db2cbc353d2b92387340afb271804cbcad1`, reviewed on 2026-10-11.
-They connect user intent to routes, requests, durable writes, and failure outcomes.
-Use [screens](SCREENS.md) for individual controls and [architecture](ARCHITECTURE.md) for formats and API differences.
-Use the [query language](QUERIES.md) for executable filters and their error behavior.
+These flows connect user intent to routes, requests, durable writes, and
+failure outcomes. Use [screens](SCREENS.md) for individual controls,
+[architecture](ARCHITECTURE.md) for formats and boundaries, and the
+[query language](QUERIES.md) for executable filters.
 
 ## Open and browse a library
 
-**Story:** A visitor wants to browse existing photos without knowing their filenames.
+**Story:** A visitor wants to browse photos without knowing their filenames.
 
 1. Open the gallery URL.
 2. Wait for browser plugin initialization.
 3. Scroll the media stream or use its date scrollbar.
-4. Tap a thumbnail to open the viewer.
+4. Select a thumbnail to open the viewer.
 5. Use arrows or swipes to move through the current results.
 6. Return with Escape, X, or the grid control.
 
-The server injects initial entries into HTML. React then loads catalogue data and events independently.
-The browser first tries IndexedDB trees. It falls back to paged database JSON when tree sync fails.
-The list returns to the last viewed entry when that entry remains available.
-Sources: [bootstrap](packages/webapp/src/AppContext.tsx), [database loading](packages/webapp/src/init/useLoadDatabase.ts),
-[list](packages/webapp/src/list/FluentList.tsx), [viewer](packages/webapp/src/single/MediaView.tsx).
+The server injects initial visible entries into the HTML. React then syncs the
+catalogue and events. The browser tries IndexedDB trees first and falls back to
+paged database JSON. The list returns to the last viewed entry when that entry
+remains available. Sources: [bootstrap](packages/webapp/src/AppContext.tsx),
+[database loading](packages/webapp/src/init/useLoadDatabase.ts),
+[list](packages/webapp/src/list/FluentList.tsx), and
+[viewer](packages/webapp/src/single/MediaView.tsx).
 
-**Success:** The selected preview decodes and navigation stays within the current result list.
-**Persistence:** The server files remain unchanged. Viewer preferences persist locally, while the last viewer position stays in memory.
-**Failure:** A loader error indicates plugin initialization failure. An empty list can also reflect failed data loading without a visible error.
-A missing image does not create a separate recovery screen. Check the relevant `/files/` response and server logs.
+**Success:** The preview decodes and navigation stays inside the current list.
+
+**Persistence:** Viewer preferences persist locally. The last position stays in
+memory. Browsing does not write gallery files.
+
+**Failure:** A loader error reports plugin initialization failure. A missing
+preview has no separate recovery screen. Check `/files/` and server logs.
 
 ## Find media by date, tag, or type
 
-**Story:** A visitor wants photos from one year, videos, or media with a known tag.
+**Story:** A visitor wants one year, videos, or media with a known tag.
 
 1. Choose Years, Tags, or Videos from navigation.
 2. Choose a year or tag when the overview requires it.
-3. Submit a structured term to narrow the result list.
+3. Submit a structured term to narrow the list.
 4. Open a result and inspect its details.
 
-Years and Tags aggregate all loaded entries. Map and result lists use the active result set.
-`/years/:year?q=...` combines the year constraint with the extra query.
-Examples include `type:video`, `tag:holiday`, and `year:2024`.
-Sources: [years](packages/webapp/src/year/Years.tsx), [tags](packages/webapp/src/tags/Tags.tsx),
+Years and Tags aggregate loaded entries. `/years/:year?q=...` combines the year
+constraint with the extra query. Examples include `type:video`, `tag:holiday`,
+and `year:2024`. Sources: [years](packages/webapp/src/year/Years.tsx),
+[tags](packages/webapp/src/tags/Tags.tsx), and
 [query binding](packages/webapp/src/init/useSearchFilter.ts).
 
-**Success:** Every result satisfies the intended known filter.
-**Persistence:** The URL carries route filters. Local storage also retains search context.
-**Failure:** A valid unsupported expression becomes a match-all clause. A blank list has no dedicated no-results message.
-The main Go API ignores `q=` even when the browser can filter its downloaded metadata.
+**Success:** Each result satisfies the known filter.
+
+**Persistence:** The URL carries route filters. Local storage keeps search
+context.
+
+**Failure:** A syntax or semantic error clears the list and appears beside the
+search field. A valid browser expression with an unsupported key logs the
+skipped clause. The native API rejects an unknown comparison.
 
 ## Search by meaning
 
@@ -54,31 +63,39 @@ The main Go API ignores `q=` even when the browser can filter its downloaded met
 1. Enter a phrase such as `sunset at beach`.
 2. Submit with Enter or the search button.
 3. Inspect the ranked previews.
-4. Refine with explicit metadata filters if needed.
+4. Add explicit metadata filters when useful.
 
-The browser converts bare text to a semantic comparison.
-It POSTs the text to the gallery's `/text-embed` route. The Node reference forwards that request to the configured inference URL.
-Python returns a SigLIP vector. The browser compares it with compatible image vectors already loaded from the catalogue.
-The browser does not send all images to inference during each search.
-Sources: [semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts), [proxy](packages/server/src/api/text-embed.js), [Python route](inference-api/routes.py).
+The browser converts bare text to one semantic comparison. It sends the text
+to the gallery `/text-embed` route. The Go server forwards the JSON request to
+the configured embeddings profile. Python returns a SigLIP vector. The browser
+compares the vector with compatible image vectors already in the catalogue.
+It does not send every image to inference for each search. Sources:
+[browser semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts),
+[Go proxy](go/internal/server/text_embed.go), and
+[Python route](inference-api/routes.py).
 
-**Success:** Results rank by computed similarity within the compatible subset of the library.
-A match is not proof that the image contains a named fact or identity.
-**Persistence:** A bounded in-memory cache reuses text embeddings. Search state persists locally. The query writes no gallery files.
-**Failure:** Missing inference, proxy failure, or invalid vectors produce a search alert and clear results.
-No compatible image vectors can produce an empty list even when text inference works.
-The main Go server has no `/text-embed` handler, so this path is unavailable through that server.
+**Success:** Results rank by similarity inside the compatible subset. A match
+does not prove that an image contains a fact or identity.
 
-For parity development against a separately running Node reference, an API client must use an explicit semantic term:
+**Persistence:** A 32-entry memory cache reuses text embeddings. Search state
+persists locally. Search writes no gallery files.
+
+**Failure:** Missing inference, proxy failure, or invalid vectors produce a
+visible search alert and an empty list. The browser removes failed requests
+from its cache, so a later retry can succeed. A library with no compatible
+vectors can return no results even when inference works.
+
+The native database API accepts an explicit semantic term:
 
 ```sh
-curl --fail --get --data-urlencode 'q=semantic:"sunset at beach"' \
-  http://127.0.0.1:3000/api/database.json
+curl --fail --get \
+  --data-urlencode 'q=semantic:"sunset at beach"' \
+  http://127.0.0.1:49179/api/database.json
 ```
 
-That example targets the Node reference, not the Go product server. Bare reference API text uses metadata matching.
-Do not compare browser and API free-text results as though they run the same query.
-The current SigLIP wire version does not encode the checkpoint revision. Keep image and text model revisions aligned operationally.
+Bare API text searches flattened metadata. Browser bare text is semantic.
+Image and text vectors compare only when model identity, version identity, and
+dimensions match. The native SigLIP version includes its checkpoint revision.
 
 ## Find similar images or faces
 
@@ -86,19 +103,25 @@ The current SigLIP wire version does not encode the checkpoint revision. Keep im
 
 1. Open the seed image.
 2. Choose Similar images when the control is available.
-3. To search faces, show annotations and click a face rectangle.
-4. Open a match or add a `?q=` filter through the search input.
+3. Show annotations and select a face rectangle for face search.
+4. Open a match or add a `?q=` filter.
 
-Image similarity uses compatible semantic vectors or paired legacy hashes.
-Face similarity uses the seed's zero-based face index and matching descriptor-model identity.
-Both comparisons run over loaded browser entries. These actions do not need a new image-inference request.
-Sources: [similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts), [face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts),
+Image similarity uses compatible semantic vectors. It can fall back to paired
+legacy `similarityHash` values. Face similarity uses the seed face index and
+matching descriptor model. Both comparisons run over loaded browser entries
+without a new image inference request. Sources:
+[similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
+[face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts), and
 [annotations](packages/webapp/src/single/MediaAnnotations.tsx).
 
-**Success:** A ranked result list appears within the configured comparison threshold.
-**Persistence:** Only route/search state changes. The gallery creates no named people or albums.
-**Failure:** Missing seed data yields no matches. A hidden control can mean absent data or a disabled viewer feature.
-Age-zero and unknown-gender labels from the current Python adapter are compatibility fields, not demographic estimates.
+**Success:** The list contains results inside the configured threshold.
+
+**Persistence:** Only route and search state change. The gallery creates no
+named person record.
+
+**Failure:** Missing seed data yields no matches. A hidden control can mean
+absent data or a disabled viewer feature. The SFace adapter omits unmeasured
+age and gender fields.
 
 ## Browse a place
 
@@ -109,47 +132,53 @@ Age-zero and unknown-gender labels from the current Python adapter are compatibi
 3. Open a marker or cluster.
 4. Select a preview, date range, or coordinate-range link.
 
-The map uses active results with truthy coordinates. It fetches OpenStreetMap tiles externally.
-A viewer map action sets the entry's coordinates and zoom 14.
-Panning and zooming replace `lat`, `lng`, and `zoom` in the URL.
-Sources: [map](packages/webapp/src/map/Map.tsx), [popups](packages/webapp/src/map/ClusterMarker.tsx), [URL state](packages/webapp/src/map/queryParams.ts).
+The map uses active results with nonzero coordinates. It fetches OpenStreetMap
+tiles. A viewer map action centers the entry at zoom 14. Panning and zooming
+replace `lat`, `lng`, and `zoom` in the URL. Sources:
+[map](packages/webapp/src/map/Map.tsx),
+[popups](packages/webapp/src/map/ClusterMarker.tsx), and
+[URL state](packages/webapp/src/map/queryParams.ts).
 
-**Success:** A popup leads to the entry or a bounded search.
-**Persistence:** The URL retains the view. No location edit occurs.
-**Failure:** Missing coordinates omit media. Zero-coordinate entries are also omitted by the current truthiness test.
-Empty bounds and tile failures have no dedicated gallery recovery screen.
+**Success:** A popup leads to an entry or bounded search.
+
+**Persistence:** The URL keeps the view. The flow does not edit locations.
+
+**Failure:** Missing or zero coordinates omit media. Empty bounds and tile
+failures have no gallery-specific recovery screen.
 
 ## Tag one image
 
-**Story:** A visitor wants a durable label on one entry without changing the original file.
+**Story:** A visitor wants a durable label without changing the source file.
 
 1. Open the viewer details panel.
 2. Choose Edit tags.
 3. Add chips with Enter or comma.
 4. Remove unwanted chips with X.
 5. Choose Save Tags.
-6. Reload and verify the result before treating an important edit as durable.
+6. If the save fails, read the alert and choose Retry.
 
-The dialog compares its final names with the entry's original names.
-It creates one event containing the required `addTag` and `removeTag` actions.
-The browser applies the event before posting it. The server appends the accepted event to `events.db`.
-Sources: [details submit](packages/webapp/src/single/Details.tsx), [tag service](packages/webapp/src/api/ApiService.ts),
-[Node events](packages/server/src/api/events/index.js), [Go events](go/cmd/gallery/events.go).
+The dialog compares the final names with the entry tags. It creates one
+`userAction` event with the required `addTag` and `removeTag` actions. The Go
+server validates and appends the event, reprojects the catalogue, and then
+publishes it to open browsers. Sources:
+[details submit](packages/webapp/src/single/Details.tsx),
+[tag service](packages/webapp/src/api/ApiService.ts),
+[event handler](go/cmd/reveries/events.go), and
+[state projection](go/cmd/reveries/state.go).
 
-**Success:** The event is durable and a fresh load replays the tag.
-**Persistence:** Manual tags live in the event log. Original images stay unchanged.
-**Failure:** HTTP errors are not checked by the browser POST helper. The dialog can close despite a rejected write.
-Network errors leave optimistic edits in memory without durable retry or rollback.
-There is no save-error banner. Inspect `/api/events.json` or verify after a fresh load.
+**Success:** The server accepts the event. The dialog closes and another open
+browser receives the tag through SSE.
 
-Node applies accepted events to its catalogue response and emits unnamed SSE messages.
-Go appends the event but does not update its catalogue response.
-Go also emits named SSE events that the current browser's `message` listener does not consume.
-A second open browser is therefore not a reliable live-update check for the Go server.
+**Persistence:** Manual tags live in `events.db`. Source media stay unchanged.
+
+**Failure:** An HTTP or network failure leaves the dialog and draft visible.
+The submit label becomes Retry and the alert contains the actionable error.
+The browser does not dispatch the failed event to its entry store. No durable
+offline queue exists.
 
 ## Tag a selection
 
-**Story:** A visitor wants to label or unlabel a group of photos.
+**Story:** A visitor wants to label or unlabel a group of media.
 
 1. Open the relevant result list.
 2. Enter Edit mode.
@@ -158,147 +187,227 @@ A second open browser is therefore not a reliable live-update check for the Go s
 5. Review View selected and the Edit N count.
 6. Open Edit N media.
 7. Add tags or finish a `-tag` removal chip with Enter or comma.
-8. Submit Add Tags and verify persistence.
+8. Submit Add Tags.
 
-All selects the current result list. Invert changes current results without discarding selections elsewhere.
-The dialog applies operations to every selected ID, including IDs outside the visible filter.
-Click a bulk chip's name to toggle add/remove. X deletes the operation from the draft.
-Sources: [selection store](packages/webapp/src/store/edit-mode-store.ts), [navbar](packages/webapp/src/navbar/EditNavBar.tsx), [dialog](packages/webapp/src/dialog/tag-dialog.tsx).
+All selects the current result list. Invert changes current results without
+discarding selections elsewhere. The dialog applies operations to every
+selected ID, including hidden selected IDs. Select a bulk chip name to toggle
+add and remove. X deletes the operation. Sources:
+[selection store](packages/webapp/src/store/edit-mode-store.ts),
+[navbar](packages/webapp/src/navbar/EditNavBar.tsx), and
+[dialog](packages/webapp/src/dialog/tag-dialog.tsx).
 
-**Success:** The event targets the intended IDs and persists the requested operations.
-**Persistence:** Selection and edit mode persist in local storage. Back does not clear them.
-**Failure:** The same optimistic-save limits apply as single-entry tagging.
-An empty selection can reach the dialog. Do not infer server acceptance from dialog closure.
+**Success:** One accepted event targets the intended IDs.
+
+**Persistence:** Selection and edit mode persist in local storage. Tag changes
+persist in the event log.
+
+**Failure:** The dialog keeps the draft and shows Retry. An empty selection can
+reach the dialog, so review the count before submitting.
+
+## Create and play a collection
+
+**Story:** A visitor wants an ordered album or slideshow that survives reload.
+
+1. Open Collections from navigation.
+2. Choose Create collection.
+3. Enter a name and choose Album or Slideshow.
+4. Select media and arrange the playback order.
+5. Choose Save collection.
+6. Use Previous, Play, Pause, or Next in the collection player.
+
+The editor stores full entry IDs in explicit order. Save sends `PUT
+/api/collections/:id`. The server writes a `putCollection` event and returns
+the projected collection. The list updates after collection SSE events.
+Sources: [collection editor](packages/webapp/src/collections/CollectionEditor.tsx),
+[browser API](packages/webapp/src/collections/api.ts), and
+[server API](go/cmd/reveries/collections.go).
+
+**Success:** The collection appears in the list and keeps its member order
+after reload or process restart.
+
+**Persistence:** Albums and slideshows live as collection events in
+`events.db`. Editing replaces one collection. Deleting appends a
+`deleteCollection` event.
+
+**Failure:** A failed load shows Retry. A failed save keeps the ordered draft
+and shows an alert. Playback skips missing media but the saved ID remains.
+Static exports show collections and disable create, edit, and delete controls.
 
 ## Share or download an entry
 
-**Story:** A visitor wants to give another person a link or obtain a source file.
+**Story:** A visitor wants to copy a link or download an original.
 
 1. Open the details panel.
 2. Choose Share media to copy the viewer URL.
-3. For originals, choose the download link on an enabled source file.
+3. Choose a source download when the source allows it.
 
-Sharing copies an address. It does not create a public grant or an expiring token.
-The recipient needs access to the same server and a catalogue state that can resolve the entry.
-The viewer searches its current loaded results and does not fetch an entry by ID.
-A saved restrictive search can interfere with a direct share URL.
+Sharing copies an address. It does not create a grant or expiring token. The
+recipient needs access to the server. `/share/:id` asks the server for the
+visible entry and injects social metadata. Source downloads require
+`sources[].downloadable: true` and an online source. Sources:
+[details](packages/webapp/src/single/Details.tsx),
+[share selection](go/cmd/reveries/query.go), and
+[source route](go/cmd/reveries/sources.go).
 
-Original downloads require `sources[].downloadable: true`, an online source, and the Node source API.
-They expose the original file rather than a rendered preview.
-The Go server injects no downloadable sources and has no source API.
-Sources: [details](packages/webapp/src/single/Details.tsx), [Node source route](packages/server/src/api/sources.js), [viewer lookup](packages/webapp/src/single/MediaView.tsx).
+**Success:** The URL opens the entry or the source route returns the original
+bytes.
 
-**Success:** The URL opens for the recipient or the source file request returns the intended bytes.
 **Persistence:** Sharing creates no server record.
-**Failure:** Clipboard failure has no in-app feedback. Missing or inaccessible originals return an HTTP failure.
-Node social-preview metadata has known selection/dimension defects, RV12 and RV13 in [BUGS.md](BUGS.md).
+
+**Failure:** Clipboard failure has no in-app message. Missing, disabled, or
+inaccessible originals return an HTTP error.
 
 ## Operator flows
 
 ### Import source media
 
-**Story:** An operator wants new source files to appear with previews and useful metadata.
+**Story:** An operator wants new files to appear with previews and metadata.
 
-Follow the exact instance commands in [INSTALL.md](INSTALL.md#populate-the-catalogue).
-Run `index` for each source, then `extract`, then `database create`.
-The index command takes explicit paths. The other stages read configuration.
-Model services must be ready and reachable from the extraction process before model artifacts can be produced.
+```sh
+reveries run import --config reveries.config.yml
+```
 
-**Output:** Source indices, derived storage artifacts, and a replaced compressed catalogue.
-**Check:** Inspect logs, preview counts, representative artifacts, and catalogue fields.
-Do not use extraction exit zero as the sole acceptance condition.
-Database creation exits nonzero on build errors. Its unchanged result does not mean new model data was generated.
-Sources: [index CLI](packages/cli/src/file-index/create-update.js), [extract CLI](packages/cli/src/extractor.js), [database CLI](packages/cli/src/database.js).
+The command reads configured sources and runs index, extract, and database in
+order. `--initial` processes progressively larger files. `--watch` keeps the
+source fingerprint under observation. The server can own the same lifecycle
+through `server.importSources` and `server.watchSources`. Sources:
+[import command](go/cmd/reveries/cli_import.go),
+[orchestrator](go/internal/pipeline/import.go), and
+[server lifecycle](go/cmd/reveries/main.go).
 
-Node can orchestrate imports with `run import --initial --update` or `--watch`.
-[Run commands](packages/cli/src/run.js) expose watch delay, maximum delay, and polling options.
-The Go executable cannot run this pipeline. Restart Go after the Node pipeline replaces its database.
+**Output:** The command updates indices and storage, then atomically publishes
+the compressed catalogue. It applies each source journal after the database
+publication succeeds.
+
+**Check:** Inspect the command result, representative previews, expected
+artifacts, and catalogue fields. A failed extraction stage returns a nonzero
+result and records the failure.
+
+### Watch source changes
+
+**Story:** An operator wants adds, changes, and removals to reach open browsers.
+
+1. Enable `server.importSources` and `server.watchSources`.
+2. Start `reveries serve`.
+3. Add, replace, or remove a source file.
+4. Wait for the configured quiet period.
+5. Confirm the browser receives the database reload event.
+
+The watcher fingerprints file path, size, and modification time in sorted
+order. It runs an import after the quiet delay or maximum delay. The server
+file watcher loads the new database as one generation. Sources:
+[source fingerprint](go/internal/pipeline/import.go) and
+[database watcher](go/cmd/reveries/reload.go).
+
+**Failure:** A source import failure stops the server lifecycle when the server
+owns the watcher. A corrupt database replacement keeps the last valid
+generation and makes readiness fail.
 
 ### Register and inspect a service plugin
 
-**Story:** An operator wants an optional extractor service without installing that service's runtime into the gallery.
+**Story:** An operator wants optional extraction without adding its runtime to
+the gallery executable.
 
-1. Start the service on a reachable private URL.
-2. Check `/plugin.json`, `/ready`, and the capability's extraction schema.
+1. Start the service on a private reachable URL.
+2. Check `/plugin.json`, `/ready`, and its extraction schemas.
 3. Add the base URL to `pluginManager.plugins`.
-4. Run a new Node batch process to load the configuration.
-5. Inspect registration with `sudo docker compose run --rm --no-deps cli plugin list --long` from the instance directory.
-6. Run extraction and inspect artifacts plus failure manifests.
-7. Rebuild the catalogue and verify mapped fields.
+4. Run `reveries plugin list --long`.
+5. Run extraction and rebuild the database.
+6. Inspect artifacts, failures, and mapped fields.
 
-Check each service's `/ready` directly. The CLI listing does not certify inference readiness or successful extraction.
-The loader validates descriptor version, hooks, suffixes, and schema support.
-A service's `fields` maps response paths under the entry's `plugin` namespace.
-The current remote implementation binds extractor and database hooks, not remote query or UI code.
-Source: [loader](packages/plugin/src/manager/load/loader.ts), [descriptor](packages/plugin/src/manager/remote/descriptor.ts), [adapter](packages/plugin/src/manager/remote/remotePlugin.ts).
+Reveries fetches the descriptor and schemas from the base URL. The service
+declares artifact suffixes and field paths. It never supplies executable mapper
+code. Compiled Go extensions register in process and follow deterministic
+dependency order. Sources: [service loader](go/internal/plugins/service.go),
+[compiled extensions](go/internal/plugins/compiled.go), and
+[catalog command](go/cmd/reveries/cli_plugin.go).
 
-**Success:** The service reports registered and ready, and produced fields appear in rebuilt entries.
-**Failure:** Registration failure and live unready state are distinct.
-A service unavailable at registration can leave no stage and no per-entry manifest.
-Registered extraction failures append `<plugin-name>-failures.ndjson`, but do not guarantee a failing CLI exit.
-There is no plugin dashboard in React. `/api/plugins.json` exists in the Node reference, not the main Go executable.
+**Success:** The registry reports the service ready. Extraction writes valid
+artifacts and database mapping writes the declared fields.
 
-### Add or replace semantic artifacts
+**Failure:** Registration and live readiness are distinct. Cached descriptors
+can keep metadata available while readiness is false. Extraction fails when a
+required service cannot run.
 
-**Story:** An operator wants semantic search over an existing HomeGallery library.
+### Add semantic artifacts
 
-Run the read-only [migration helper](scripts/migrate-to-siglip.sh), then follow [MIGRATION.md](docs/MIGRATION.md).
-Preserve `similarity-embeddings.json` and legacy face descriptors.
-Missing semantic artifacts can be generated by a rerun. Existing artifact suffixes suppress extraction.
-Validate model identity and dimensions before treating mixed libraries as searchable.
+**Story:** An operator wants semantic search over an existing library.
 
-**Success:** Rebuilt entries include compatible semantic vectors. A Node reference can verify text-query parity during development.
-The current Go product server still requires its missing text-query route.
-**Failure:** Artifact counts alone do not prove vector validity or ranking quality.
-A successful `/ready` says models loaded, not that the library contains their output.
-Revision changes require an explicit compatibility check because the current SigLIP wire version omits revision identity.
+Run the [migration helper](scripts/migrate-to-siglip.sh), then follow
+[MIGRATION.md](docs/MIGRATION.md). Preserve legacy
+`similarity-embeddings.json` and face descriptors. Run import or extraction,
+then rebuild the catalogue.
+
+**Success:** Entries contain valid `semanticEmbedding` objects. Browser bare
+text and native explicit `semantic:` queries use compatible vectors.
+
+**Failure:** Artifact counts do not prove ranking quality. `/ready` proves that
+the service loaded its models. It does not prove that the catalogue contains
+their output. A checkpoint change changes the native SigLIP version identity.
+
+### Use MCP
+
+**Story:** An agent wants to search and organize the gallery through the
+server's normal access boundary.
+
+1. Connect a Streamable HTTP MCP client to `/mcp`.
+2. Supply Basic credentials when the gallery requires them.
+3. List the eight tools.
+4. Search or inspect entries.
+5. Use `tag` or collection tools for durable changes.
+
+MCP calls the in-process REST routes. The same prefix, credentials, query
+filters, validation, event log, and SSE publication therefore apply. Entry
+results remove embedding arrays and face descriptor arrays. Source:
+[MCP handler](go/cmd/reveries/mcp.go).
+
+**Success:** The REST and browser views show accepted MCP mutations.
+
+**Failure:** Tool errors return an MCP error result. Invalid full IDs,
+collection IDs, actions, or gallery responses do not mutate state.
 
 ### Export or remove derived data
 
-**Story:** An operator wants a static subset, sidecar metadata, or reclaimed storage.
+**Story:** An operator wants a static subset, XMP sidecars, or less storage.
 
-The [Node export command](packages/cli/src/export.js) provides `export static` and `export meta`.
-Static export takes a query, output directory, or archive destination and creates a browsable export.
-It is a separate output, not a new React collection or an automatically synchronized share.
-Metadata export writes XMP sidecars and can use `--dry-run` to inspect work before writes.
+`reveries export static` creates a browsable directory or archive. It includes
+projected tags and collections. `reveries export meta` writes sidecars and
+supports `--dry-run`. `reveries database remove --query ... --dry-run` previews
+a catalogue rewrite. `reveries storage purge --dry-run` reports orphaned
+storage. Sources: [static export](go/internal/export/static.go),
+[metadata export](go/internal/export/meta.go),
+[database removal](go/internal/database/filter.go), and
+[storage purge](go/internal/storage/purge_orphan_files.go).
 
-`database remove --query <query> --dry-run` inspects a catalogue rewrite.
-Removing a database entry does not itself delete the source photograph.
-`storage purge --dry-run` identifies orphaned storage using the configured catalogue and optional indices.
-Review those results and preserve backups before invoking either command without `--dry-run`.
-Sources: [database removal](packages/cli/src/database.js), [storage purge](packages/cli/src/storage.js).
-Do not use purge as an inference-retry mechanism. Originals, indices, event files, and generated previews serve different purposes.
+Removing a database entry does not delete the source media. Review dry-run
+output and backups before a destructive run.
 
 ### Recover from a failed write or stale gallery
 
-**Story:** An operator wants to recover without silently losing manual tags or replacing valid data with partial output.
-
-| Symptom | Source-level cause to check | Recovery check |
+| Symptom | Cause to check | Recovery check |
 | --- | --- | --- |
-| New files do not appear on Go | Database loads once at startup | Rebuild with Node, restart Go, compare entry IDs |
-| Tags appear until reload | Optimistic browser state without an accepted event | Inspect event file/API and POST response status |
-| Other browser does not update on Go | Named SSE event mismatch | Reload events. Do not assume live replay |
-| Semantic search errors | Missing proxy, wrong URL, unavailable models, invalid response | Check the serving runtime's routes, service `/ready`, and catalogue vectors |
-| Semantic search returns nothing | Missing, incompatible, or below-threshold vectors | Inspect artifacts and rebuilt `semanticEmbedding` fields |
-| Extraction exits zero but inference is absent | Built-in logged failures, skipped artifacts, or unregistered services | Inspect logs, plugin state, and manifests before rerunning |
-| API returns HTML | Request reached catch-all webapp route | Verify runtime and route registration |
-| Empty or incomplete gallery | Read failure, stale cache, incomplete import, active filter/selection | Compare raw API entries, logs, browser filter, and site data |
+| New files do not appear | Import is disabled, watcher failed, or source is offline | Run import, inspect logs, and compare entry IDs |
+| `/ready` returns 503 | Database or event reload failed | Repair the named file and wait for reload |
+| A tag dialog shows Retry | The event request failed | Read the alert, check the event API, and retry |
+| Another browser misses an edit | SSE disconnected or mutation failed | Check the stream, event log, and fresh API entry |
+| A collection has Missing media | A saved member is outside the current catalogue | Restore the media or edit the collection |
+| Semantic search errors | Missing URL, unavailable models, or invalid response | Check `/text-embed`, service `/ready`, and entry vectors |
+| Semantic search returns nothing | Missing, incompatible, or below-threshold vectors | Inspect artifacts and `semanticEmbedding` identity |
+| An API returns HTML | A proxy or prefix sent the request to the browser route | Check the base URL, prefix, content type, and route |
+| The gallery looks incomplete | Active query, user filter, stale cache, or partial import | Compare the raw API, logs, filters, and site data |
 
-[API clients](packages/webapp/src/api/api.ts), [Go handlers](go/cmd/gallery/main.go),
-[Node database loading](packages/server/src/api/database/read-database.js), and [extraction](packages/extractor/src/extract/image/api-server.js) define these paths.
-Back up the event file before repair. The Node event reader can skip malformed lines while returning other events.
-A successful reader result is not proof that all edits survived.
+Back up the event file before repair. Event acceptance uses a file lock and
+atomic replacements where a rewrite is required. Do not edit a live event file
+without controlling its writer.
 
-### Verify a release or Go cutover
+### Verify a release candidate
 
-**Story:** A maintainer wants evidence that a runtime replacement preserves the gallery contract.
+Use the [source contract table](ARCHITECTURE.md#source-contracts-and-recorded-evidence).
+Root targets cover Go, Python, React, mounted components, and four disposable
+whole flows. Real model and image gates need more memory and time.
 
-Use the separate [verification gates](ARCHITECTURE.md#verification-gates).
-Root `make test-all` does not run Go parity or the deployed Playwright suite.
-Go parity exercises a listed set of differential fixtures. Helpers can pass while the public executable omits their routes.
-Live byte comparisons cover only their listed database pages and sampled previews.
-
-A cutover needs observable agreement on queries, authentication, events, source files, browser configuration, reloads, and import outcomes.
-Real-weight verification needs actual image/text inference and recorded ranking expectations.
-The Python integration directory currently uses mocks. A fixture's name does not prove real model loading.
-Do not promote `.port-go` or concurrent cutover work to current documentation until its code reaches the main checkout and its gates are checked.
+The current recorded evidence is 16 race-tested Go packages, 32 fast Python
+tests, 30 mounted component tests, and all 4 disposable whole flows passing.
+These results do not prove deployment or final acceptance. The final runtime
+image and live development apply remain pending operator steps.

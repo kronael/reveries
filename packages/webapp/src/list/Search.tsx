@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useMemo, useEffect } from 'react'
 
 import {
@@ -14,7 +13,7 @@ export const SearchView = () => {
 
   const term = useMemo(() => params.term, [params])
   useEffect(() => {
-    const value = decodeURIComponent(term);
+    const value = decodeURIComponent(term || '');
     search({type: 'query', value});
   }, [term])
 

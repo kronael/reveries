@@ -1,0 +1,35 @@
+sources:
+  - dir: ./../source
+    index: ./../source.idx
+    downloadable: true
+storage:
+  dir: ./../storage
+database:
+  file: ./../database.db
+events:
+  file: ./events.db
+extractor:
+  apiServer:
+    url: http://127.0.0.1:__INFERENCE_PORT__
+    timeout: 5
+    concurrent: 1
+pluginManager:
+  plugins:
+    - url: http://127.0.0.1:__INFERENCE_PORT__
+webapp:
+  title: Reveries S22 Auth
+server:
+  host: 127.0.0.1
+  port: __AUTH_PORT__
+  openBrowser: false
+  importSources: false
+  watchSources: false
+  auth:
+    users:
+      - username: owner
+        password: '{SHA256-salted}pqBACtHwZ3TT/vex.HC8gr2Ve/4X9201Ty8qdgPMoqWnhMKK/8PWk0tjscVo='
+      - username: agent
+        password: '{SHA}fN08uuSYI0uzdDlPjqRJIXNqBUM='
+    rules:
+      - type: deny
+        value: all

@@ -1,30 +1,33 @@
-import pino from 'pino'
+type Level = 'trace' | 'debug' | 'info' | 'warn' | 'error'
 
-const createLogger = () => {
-  const logger = pino({
-    browser: {
-      asObject: false
-    },
-    timestamp: pino.stdTimeFunctions.isoTime,
-    mixin(_context, level) {
-      return { 'levelName': logger.levels.labels[level] }
-    }
-  })
+type BrowserLogger = Record<Level, (...args: unknown[]) => void>
 
-  function factory(module) {
-    return logger.child({module})
-  }
-
-  /**
-   * @param {string} level Level like 'info' or 'debug'
-   */
-  factory.setLevel = level => {
-    logger.level = level
-  }
-
-  return factory
+type BrowserLoggerFactory = {
+  (module: string): BrowserLogger
+  setLevel: (level: Level) => void
 }
 
-const Logger = createLogger()
+const levels: Level[] = ['trace', 'debug', 'info', 'warn', 'error']
+let minimumLevel: Level = 'info'
+
+function write(level: Level, module: string, args: unknown[]) {
+  if (levels.indexOf(level) < levels.indexOf(minimumLevel))
+    return
+
+  const method = level == 'trace' ? 'debug' : level
+  console[method]({levelName: level, module}, ...args)
+}
+
+function createLogger(module: string): BrowserLogger {
+  return Object.fromEntries(levels.map(level => [
+    level,
+    (...args: unknown[]) => write(level, module, args),
+  ])) as BrowserLogger
+}
+
+const Logger = ((module: string) => createLogger(module)) as BrowserLoggerFactory
+Logger.setLevel = level => {
+  minimumLevel = level
+}
 
 export default Logger

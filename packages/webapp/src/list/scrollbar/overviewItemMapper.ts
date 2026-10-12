@@ -1,7 +1,7 @@
 import { type ScrollbarOverviewItem } from "./state"
 
 import { formatDate } from '../../utils/format'
-import { FormatUtils } from "../../utils/FormatUtils"
+import type { FormatUtils } from "../../config/AppConfig"
 
 const isInDateOrder = items => {
   const isDesc = items[0].date > items[items.length - 1].date
@@ -81,7 +81,7 @@ export const overviewItemMapper = (topDateItems: TopDateItem[], viewHeight: numb
   }
 
   const overviewItems: ScrollbarOverviewItem[] = []
-  let lastOverviewItem: ScrollbarOverviewItem
+  let lastOverviewItem: ScrollbarOverviewItem | undefined
   for (let i = 0; i < topDateItems.length; i++) {
     const item = topDateItems[i]
     if (isNextOverviewItem(lastOverviewItem, item)) {

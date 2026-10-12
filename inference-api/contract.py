@@ -188,19 +188,23 @@ def build_contract_router(
     by_name = {capability.name: capability for capability in capabilities}
     router = APIRouter()
 
-    @router.get("/plugin.json")
     async def plugin_json() -> dict[str, object]:
         return describe(name, version, capabilities)
 
-    @router.get("/extract.schema.json")
     async def extract_schema(capability: str | None = None) -> dict[str, Any]:
         return _select(by_name, capability).schema
 
-    @router.post("/extract")
     async def extract(
         request: Request,
         capability: str | None = None,
     ) -> dict[str, object]:
         return await _select(by_name, capability).extract(request)
 
+    router.add_api_route("/plugin.json", plugin_json, methods=["GET"])
+    router.add_api_route(
+        "/extract.schema.json",
+        extract_schema,
+        methods=["GET"],
+    )
+    router.add_api_route("/extract", extract, methods=["POST"])
     return router

@@ -1,85 +1,136 @@
-import { useEffect } from 'react';
+import { useEffect } from 'react'
 
-import { useEventStore } from '../store/event-store';
-
-import { eventBus, fetchAll } from '../api/ApiService';
-
-import { createOfflineDatabase } from '../offline';
-import { useEntryStore } from '../store/entry-store';
-import { toNativeFactory } from '../utils/to-worker';
-import { useAppConfig } from '../config/useAppConfig';
-import { useOnEntries } from './useOnEntries';
-import { toAbsoluteUrl } from '../utils/toAbsoluteUrl';
+import { eventBus, fetchAll } from '../api/ApiService'
+import { useAppConfig } from '../config/useAppConfig'
+import { createOfflineDatabase } from '../offline'
+import { type Entry } from '../store/entry'
+import { useEventStore } from '../store/event-store'
+import { useSearchStore } from '../store/search-store'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { getActionableErrorMessage } from './errorMessage'
+import { useOnEntries } from './useOnEntries'
 
 export const useLoadDatabase = () => {
-  const removeEntries = useEntryStore(state => state.removeEntries);
-  const reapplyEvents = useEventStore(state => state.reapplyEvents);
+  const reapplyEvents = useEventStore(state => state.reapplyEvents)
+  const setSearchError = useSearchStore(state => state.setError)
   const appConfig = useAppConfig()
   const onEntries = useOnEntries()
 
   useEffect(() => {
-    onEntries(appConfig.entries as [] || [])
+    let active = true
+    let closeOfflineDatabase = () => {}
+    let removeReloadListener = () => {}
+    const bootstrapEntries = appConfig.entries || []
 
-    if (appConfig.disabled?.includes('database')) {
-      return
+    onEntries(bootstrapEntries)
+    if (appConfig.disabled?.includes('database')) return
+
+    function clearError() {
+      if (active) setSearchError(undefined, 'database')
     }
 
-    const onDatabaseReloaded = cb => {
-      eventBus.addEventListener('server', event => {
-        if (event.action === 'databaseReloaded') {
-          console.log(`Reload database due server event`)
-          cb()
-        }
-      })
+    function showError(prefix: string, error: unknown) {
+      if (!active) return
+      const message = `${prefix}: ${getActionableErrorMessage(error)}`
+      setSearchError(message, 'database')
     }
 
-    const loadOfflineDatabase = async () => {
-      console.log(`Use offline database for entries`)
-      const handlers = {
-        onEntries,
-        onRemoveEntries: removeEntries
-      }
-      const baseUrl = toAbsoluteUrl()
-      const args = [baseUrl, 5000]
-      const offlineDb = toNativeFactory('offlineDatabase', createOfflineDatabase, args, handlers)
-      await offlineDb('open')
-      await offlineDb('sync')
-
+    function completeSync() {
+      if (!active) return
       reapplyEvents()
-      onDatabaseReloaded(async () => {
-        console.log(`Reload offline database from server`)
-        await offlineDb('sync')
-        reapplyEvents()
+      clearError()
+    }
+
+    function onDatabaseReloaded(run: () => Promise<void>) {
+      return eventBus.addEventListener('server', (event: {action?: string}) => {
+        if (event.action !== 'databaseReloaded') return
+        console.log('Reload database due server event')
+        void run().catch(error => showError('Failed to reload database', error))
       })
     }
 
-    const loadLegacyDatabase = async () => {
-      console.log(`Use paged database requests for entries`)
+    async function loadOfflineDatabase() {
+      console.log('Use offline database for entries')
+      const baseUrl = toAbsoluteUrl()
+      const offlineDatabase = createOfflineDatabase(baseUrl)
+      offlineDatabase.onEntries = entries => {
+        if (active) onEntries(entries)
+      }
+      closeOfflineDatabase = () => offlineDatabase.close()
+      let openDatabase: Promise<void> | undefined
+
+      async function open() {
+        if (!openDatabase) {
+          openDatabase = offlineDatabase.open().catch(error => {
+            openDatabase = undefined
+            throw error
+          })
+        }
+        await openDatabase
+      }
+
+      async function sync() {
+        console.log('Reload offline database from server')
+        await open()
+        if (!active) {
+          offlineDatabase.close()
+          return
+        }
+        await offlineDatabase.sync()
+        completeSync()
+      }
+
+      removeReloadListener = onDatabaseReloaded(sync)
+      await sync()
+    }
+
+    async function loadLegacyDatabase() {
+      console.log('Use paged database requests for entries')
       const chunkLimits = [1000, 2000, 4000, 8000, 16000, 32000]
 
-      async function run() {
-        console.log(`Loading database from server`)
-        return fetchAll(chunkLimits, onEntries)
-          .then(() => reapplyEvents())
-          .catch(err => {
-            console.log(`Failed to load database: ${err}`, err)
-          })
+      async function sync() {
+        console.log('Loading database from server')
+        let entries: Entry[] = []
+        await fetchAll(chunkLimits, (chunk: Entry[]) => {
+          entries = entries.concat(chunk)
+        })
+        if (active) onEntries(entries)
+        completeSync()
       }
 
-      onDatabaseReloaded(run)
-      return run()
+      removeReloadListener = onDatabaseReloaded(sync)
+      await sync()
     }
 
+    async function loadDatabase() {
+      const offlineDisabled = appConfig.disabled?.includes('offlineDatabase')
+      const indexedDatabaseUnavailable =
+        typeof globalThis.indexedDB === 'undefined'
+      if (offlineDisabled || indexedDatabaseUnavailable) {
+        if (offlineDisabled) {
+          console.log('Feature offline database is disabled')
+        }
+        try {
+          await loadLegacyDatabase()
+        } catch (error) {
+          showError('Failed to load database', error)
+        }
+        return
+      }
 
-    if (appConfig.disabled?.includes('offlineDatabase')) {
-      console.log('Feature offline database is disabled')
-      loadLegacyDatabase()
-    } else {
-      loadOfflineDatabase()
-        .catch(err => {
-          console.log(`Failed to load entries via offline database: ${err}. Use fallback`, err)
-          loadLegacyDatabase()
-        })
+      try {
+        await loadOfflineDatabase()
+      } catch (error) {
+        showError('Failed to load database', error)
+      }
     }
-  }, []);
+
+    void loadDatabase()
+
+    return () => {
+      active = false
+      removeReloadListener()
+      closeOfflineDatabase()
+    }
+  }, [])
 }

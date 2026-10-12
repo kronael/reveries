@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useMemo, useRef } from "react";
 
 import { useEntryStore } from "../store/entry-store";
 import { useEditModeStore } from '../store/edit-mode-store';
@@ -15,20 +14,6 @@ import { MultiTagDialogProvider } from "../dialog/tag-dialog-provider";
 
 const NAV_HEIGHT = 44
 const BOTTOM_MARGIN = 4
-
-const useViewHeight = (offset) => {
-  const getHeight = () => (document.documentElement.clientHeight)+ offset
-  const [height, setHeight] = useState(getHeight())
-
-  const onResize = () => setHeight(getHeight())
-
-  useEffect(() => {
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
-
-  return height
-}
 
 const mobileRowHeights = {minHeight: 75, maxHeight: 110, maxPotraitHeight: 185}
 const desktopRowHeights = {minHeight: 120, maxHeight: 200, maxPotraitHeight: 280}
@@ -74,7 +59,9 @@ export const List = () => {
               style={{marginTop: 0, marginBottom: BOTTOM_MARGIN}}
               pageHeight={viewHeight}
               topDateItems={topDateItems} />
-            <FluentList rows={rows} padding={padding} />
+            {visibleEntries.length
+              ? <FluentList rows={rows} padding={padding} />
+              : <p className="p-8 text-center text-gray-400" role="status">No media found</p>}
           </div>
         </>
       </MultiTagDialogProvider>

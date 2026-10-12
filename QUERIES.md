@@ -1,8 +1,8 @@
 # Reveries query language
 
-Reveries uses one parser with different plugins in the browser and the Node reference server.
-The main Go server at `3f964db2cbc353d2b92387340afb271804cbcad1` ignores the database API's `q=` parameter.
-It can still serve entries that the browser filters locally.
+Reveries keeps the HomeGallery query language in the native Go server and in
+the retained browser packages. The two runtimes add different plugins around
+the shared syntax.
 
 The small [query package README](packages/query/README.md) explains how to inspect parser trees.
 Use this file for queries that people can enter or send to the API.
@@ -12,12 +12,12 @@ Use this file for queries that people can enter or send to the API.
 | Entry point | Query behavior |
 | --- | --- |
 | Browser search | Filters loaded entries. Bare text becomes a semantic image query. Structured fields remain metadata filters |
-| Node `GET /api/database.json?q=...` | Filters the server response. Bare text searches flattened metadata. `semantic:` requests a text embedding |
-| Main Go `GET /api/database.json?q=...` | Ignores `q` and returns the unfiltered catalogue page |
-| Node CLI query options | Use the core query engine. Available plugins depend on the command's query context |
+| Native `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
+| Native CLI query options | Use the same Go query executor. Available compiled plugins depend on the command context |
 
-The [browser binding](packages/webapp/src/init/useSearchFilter.ts), [Node database API](packages/server/src/api/database/index.js),
-and [Go database handler](go/cmd/gallery/main.go) define these boundaries.
+The [browser binding](packages/webapp/src/init/useSearchFilter.ts), [native
+database handler](go/cmd/reveries/main.go), and [native query
+executor](go/internal/server/query_executor.go) define these boundaries.
 
 ## Examples
 
@@ -37,7 +37,10 @@ For example, `tag:a or tag:b type:image` means `(tag:a or tag:b) and type:image`
 
 Keywords accept all-lowercase or all-uppercase spelling. Mixed forms such as `Order BY` do not parse.
 Field names are case-sensitive. Use the spelling in the tables below.
-See the executable [grammar](packages/query/src/parser/grammar.ne) and [parser tests](packages/query/src/parser/index.test.js).
+See the executable [native grammar](go/internal/query/grammar.go) and [parser
+tests](go/internal/query/parser_test.go). The retained
+[`@home-gallery/query` grammar](packages/query/src/parser/grammar.ne) defines
+the browser parse.
 
 ## Comparison operators
 
@@ -51,7 +54,8 @@ See the executable [grammar](packages/query/src/parser/grammar.ne) and [parser t
 The parser accepts every comparison symbol for every identifier.
 The executor supports only the combinations in this reference.
 Unsupported combinations follow the [unknown-expression behavior](#errors-and-unknown-expressions).
-Plugins define their own operators. Semantic search requires `semantic:`; `semantic = "text"` does not request an embedding.
+Plugins define their own operators. Semantic search requires `semantic:`.
+`semantic = "text"` does not request an embedding.
 
 ## Fields
 
@@ -85,8 +89,10 @@ The `ratio` shortcuts are `panorama` for greater than 2, `landscape` for greater
 Use `date = 2024-06-15` for one day. Use `year:2024` or `month:6` for a date part.
 `location` joins its four comparisons with OR for every operator.
 Use `not location:value` to exclude a location because `location != value` can match when any component differs.
-The [field lists](packages/query/src/ast/ast-keys.js), [aliases](packages/query/src/ast/ast-aliases.js),
-and [comparison filters](packages/query/src/query/cmp-filter.js) define these rules.
+The native [keys and aliases](go/internal/query/keys.go), [comparison
+table](go/internal/query/cmp_table.go), and [filters](go/internal/query/filters.go)
+define these rules. The browser keeps the corresponding behavior in
+[`@home-gallery/query`](packages/query/src/query/cmp-filter.js).
 
 ## Lists and ranges
 
@@ -101,7 +107,8 @@ tags all in (vacation sunny)
 
 No other core field implements list membership.
 Use singular `tag` for one direct comparison.
-See the [any-tag filter](packages/query/src/query/in-list-filter.js) and [all-tags filter](packages/query/src/query/all-in-filter.js).
+See the native [list filters](go/internal/query/filters.go) and the retained
+[browser filters](packages/query/src/query/in-list-filter.js).
 
 `key in [low:high]` includes both limits.
 Ranges support `date`, date parts, file size, dimensions, ISO, ratio, duration, and coordinates.
@@ -114,7 +121,8 @@ longitude in [-10.5:12.25]
 duration in ["1:00":"2:30"]
 ```
 
-The [range transform](packages/query/src/ast/transform-rules.js) rewrites a range as `>= low and <= high`.
+The native [transform rules](go/internal/query/rules.go) rewrite a range as
+`>= low and <= high`.
 
 ## Functions
 
@@ -136,7 +144,7 @@ exists(model) and exists(files)
 exists(geo) and not exists(tags)
 ```
 
-See the [count filter](packages/query/src/query/cmp-fn-filter.js) and [existence filter](packages/query/src/query/exists-filter.js).
+See the native [function filters](go/internal/query/filters.go).
 
 ## Values and quoting
 
@@ -153,12 +161,11 @@ tag:"order"
 ```
 
 Bare file values can contain slashes, as in `file:vacation/sunset.JPG`.
-For parity development against the Node reference API, let the HTTP client encode the complete query:
-The Go product API ignores this parameter.
+Let the HTTP client encode the complete native API query:
 
 ```sh
 curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
-  http://127.0.0.1:3000/api/database.json
+  http://127.0.0.1:49179/api/database.json
 ```
 
 ## Ordering
@@ -179,7 +186,8 @@ Equal values use the entry date as a tie breaker in the same direction.
 `random` shuffles the results and ignores a direction.
 
 The browser adds `order by date desc` when a normal route has no order clause.
-A year route adds ascending date order. The Node API preserves catalogue order when no plugin adds an order.
+A year route adds ascending date order. The native API preserves catalogue
+order when no plugin adds an order.
 The semantic plugin also accepts `order by semantic` with a semantic comparison.
 It defaults to descending similarity. An explicit `asc` reverses that order.
 
@@ -187,45 +195,55 @@ It defaults to descending similarity. An explicit `asc` reverses that order.
 semantic:"red boat" order by semantic desc
 ```
 
-See [ordering](packages/query/src/query/order-by.js) and the [browser defaults](packages/webapp/src/plugin/defaultQueryPlugin.ts).
+See native [ordering](go/internal/query/order_by.go) and the [browser
+defaults](packages/webapp/src/plugin/defaultQueryPlugin.ts).
 
 ## Plugin-only keys
 
 | Key | Runtime | Behavior |
 | --- | --- | --- |
-| `semantic:"text"` | Browser and Node reference | Requests a SigLIP text vector, keeps compatible entries with similarity at least `0.05`, and orders by score |
+| `semantic:"text"` | Browser and native server | Requests a SigLIP text vector, keeps compatible entries with similarity at least `0.05`, and orders by score |
 | `similar:<entry-id-prefix>` | Browser | Uses compatible SigLIP vectors or paired legacy hashes. The similar route normally supplies this expression |
 | `face:<entry-id-prefix>.<face-index>` | Browser | Uses the selected zero-based face descriptor. The face route normally supplies this expression |
 
 Browser bare text becomes one semantic expression. A query such as `red boat tag:harbor` sends `red boat` for embedding and keeps the tag filter.
-Node API bare text searches flattened metadata instead. That metadata includes the short ID, type, date, camera and location text,
+Native API bare text searches flattened metadata instead. That metadata includes the short ID, type, date, camera and location text,
 the first filename, tags, object classes, face expressions, and face age decades.
 
-Semantic search needs matching model, checkpoint revision, and vector dimensions.
-The current wire fields compare model, version, and dimensions; the version omits checkpoint revision.
-Operators must align image and text checkpoints separately. See [compatibility limits](ARCHITECTURE.md#compatibility-limits).
+Semantic search needs matching model, checkpoint revision, and vector
+dimensions. The wire comparison uses model, version, and dimensions. The
+Python service puts `model@revision` in `version`, so revision identity remains
+part of that comparison. See [persisted compatibility](ARCHITECTURE.md#persisted-contracts).
 Similar-image search uses a minimum score of `0.5`. Face search uses a distance below `0.55` and matching descriptor models.
-See the [semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts), [similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
+See the native [semantic plugin](go/internal/server/semantic.go), browser [semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts), [similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
 [face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts), and [metadata text](packages/query/src/stringify-entry.js).
 
-Installed code plugins can add query keys or searchable text.
-Remote service plugins do not add query or UI handlers. Their declared field paths only map extracted data under the entry's `plugin` namespace.
-See the [query executor](packages/plugin/src/query/queryExecutor.ts) and [remote adapter](packages/plugin/src/manager/remote/remotePlugin.ts).
+Compiled Go plugins can add query keys or searchable text and are registered in
+deterministic dependency order. HTTP plugins are configured only by base URL.
+They declare extraction capabilities, schemas, and entry field paths through
+`GET /plugin.json`. They do not ship mapper code or add browser handlers. See
+the [compiled registry](go/internal/plugins/compiled.go), [service
+adapter](go/internal/plugins/service.go), and browser [query
+executor](packages/plugin/src/query/queryExecutor.ts).
 
 ## Errors and unknown expressions
 
-A syntax error stops execution. The browser shows an alert and clears the result list.
-The Node database API returns HTTP 400. The Go API does not parse `q`.
+A syntax error stops execution. The browser shows an alert and clears the
+result list. The native database API returns HTTP 400.
 
-An unsupported core field, operator, value, list, range, or function does not fail in the shipped browser or Node context.
-The core executor installs a match-all filter for that clause and calls the context's error handler.
-The browser logs that it skipped the expression. The Node server logs a query error and continues.
+The browser installs a match-all filter for an unsupported clause and logs that
+it skipped the expression. The native server rejects an unsupported comparison
+or `key:value` expression. Other unsupported constructs call its error handler,
+which logs the error and continues.
 Plugin preparation can reject a query, including when the text embedding request fails.
 
-For example, `unknown:value tag:holiday` behaves like `tag:holiday`.
-`not unknown:value` matches no entries because `not` reverses the match-all clause.
-An unknown order key uses a constant score and falls back to date ordering.
+In the browser, `unknown:value tag:holiday` behaves like `tag:holiday`, and
+`not unknown:value` matches no entries because `not` reverses the match-all
+clause. The native API returns 400 for both unknown comparisons. An unknown
+order key uses a constant score and falls back to date ordering.
 
 Use only documented expressions and check representative results.
-The behavior comes from the [filter factory](packages/query/src/query/factory.js),
-[browser error handler](packages/webapp/src/init/useSearchFilter.ts), and [Node error handler](packages/server/src/api/database/queryContext.js).
+The behavior comes from native [query assembly](go/internal/query/assemble.go)
+and [server context](go/internal/server/query_context.go), plus the browser
+[filter factory](packages/query/src/query/factory.js) and [error
+handler](packages/webapp/src/init/useSearchFilter.ts).

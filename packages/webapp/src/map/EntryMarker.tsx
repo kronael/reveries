@@ -1,4 +1,3 @@
-import * as React from "react"
 import { useMemo } from 'react'
 import { Marker, Popup } from 'react-leaflet'
 import * as L from 'leaflet'
@@ -18,7 +17,7 @@ const resize = (entry, size): [number, number] => {
 
 export const EntryMarker = ({entry, dispatch}) => {
   const icon = useMemo(() => L.icon({
-    iconUrl: getHigherPreviewUrl(entry.previews, ICON_SIZE),
+    iconUrl: getHigherPreviewUrl(entry.previews, ICON_SIZE) || '',
     iconSize: resize(entry, ICON_SIZE)
   }), [entry])
 
@@ -29,7 +28,7 @@ export const EntryMarker = ({entry, dispatch}) => {
   return (
     <Marker key={entry.id} position={position} icon={icon}>
       <Popup closeButton={false} minWidth={width} maxWidth={width}>
-        <img src={getHigherPreviewUrl(entry.previews, 320)} width={width} height={height} onClick={() => dispatch({type: 'entryClick', entry})}/>
+        <img src={getHigherPreviewUrl(entry.previews, 320) || undefined} alt={entry.files[0]?.filename || 'Media preview'} width={width} height={height} onClick={() => dispatch({type: 'entryClick', entry})}/>
         <p>File: {entry.files[0].index}:{entry.files[0].filename}</p>
         <p>Date: {formatDate('%d.%m.%Y %H:%M', entry.date)}</p>
       </Popup>

@@ -12,7 +12,7 @@ import (
 var (
 	upperCasePattern    = regexp.MustCompile(`[A-Z]`)
 	nonNamePattern      = regexp.MustCompile(`[^_A-Z]`)
-	environmentVariable = "GALLERY_"
+	environmentVariable = "REVERIES_"
 )
 
 // EnvName reports the environment variable that overrides a config key.

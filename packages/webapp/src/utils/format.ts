@@ -1,9 +1,20 @@
-export const humanizeDuration = duration => {
-  const hours = duration / 3600
-  const min = '' + Math.floor((duration % 3600) / 60)
-  const sec = (duration % 60).toFixed()
-  if (hours > 1) {
-    return `${Math.floor(hours)}:${min.padStart(2, '0')}:${sec.padStart(2, '0')}`
+export const humanizeDuration = (duration: number | string) => {
+  const parts = typeof duration === 'string' ? duration.split(':') : []
+  if (parts.length > 3 || parts.some(part => !/^\d+(?:\.\d+)?$/.test(part))) {
+    throw new Error(`Invalid media duration: ${duration}`)
+  }
+  const seconds = typeof duration === 'number'
+    ? duration
+    : parts.reduce((seconds, part) => seconds * 60 + Number(part), 0)
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    throw new Error(`Invalid media duration: ${duration}`)
+  }
+  const rounded = Math.round(seconds)
+  const hours = Math.floor(rounded / 3600)
+  const min = String(Math.floor((rounded % 3600) / 60))
+  const sec = String(rounded % 60)
+  if (hours > 0) {
+    return `${hours}:${min.padStart(2, '0')}:${sec.padStart(2, '0')}`
   }
   return `${min.padStart(2, '0')}:${sec.padStart(2, '0')}`
 }

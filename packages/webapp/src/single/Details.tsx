@@ -11,6 +11,13 @@ import { classNames } from "../utils/class-names";
 import { formatDate, humanizeBytes, humanizeDuration } from "../utils/format";
 import { MediaViewDisableFlags } from "./MediaViewPage";
 import { FeatureFlags } from '../config/AppConfig';
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl';
+import { faceLabel } from './face-label';
+
+const sourceUrl = (index: string, filename: string) => {
+  const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
+  return toAbsoluteUrl(`api/sources/${encodeURIComponent(index)}/${path}`)
+}
 
 export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
   const appConfig = useAppConfig()
@@ -23,6 +30,8 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
   if (!entry) {
     return (<></>)
   }
+
+  const duration = humanizeDuration(entry.duration)
 
   const dispatchSearch = (query: string) => {
     dispatch({type: 'search', query})
@@ -43,15 +52,13 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
   }
 
   const searchLink = (text, query) => {
-    return <a className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" key={query} onClick={() => dispatchSearch(query)} title={`Search for '${query}'`}>{text}</a>
+    return <button type="button" className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" key={query} onClick={() => dispatchSearch(query)} title={`Search for '${query}'`}>{text}</button>
   }
 
   const simpleSearchLink = (text, key?, value?) => {
     let query = queryTerm(key || text, value)
     return searchLink(text, query)
   }
-
-  const joinReducer = c => (prev, cur) => prev.length ? [prev, c, cur] : [cur]
 
   const sepSpan = sep => {
     return (
@@ -83,7 +90,7 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
       ...links,
       ` ${humanizeBytes(file.size)}`,
       isDownloadable && (
-        <a href={`api/sources/${file.index}/${file.filename.replaceAll(/\\/g, '/')}`} target="_blank" className="px-1 text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" title={`Click to download original file ${file.filename}`}>
+        <a href={sourceUrl(file.index, file.filename)} target="_blank" rel="noreferrer" className="px-1 text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" title={`Download original file ${file.filename}`}>
           download <FontAwesomeIcon icon={icons.faArrowUpRightFromSquare} className="pl-1 text-gray-400 hover:text-gray-200"/>
         </a>
       ),
@@ -104,28 +111,24 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
     }
 
     return (
-      <a key={`${entry.shortId}-geo`} className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" onClick={() => dispatch({type: 'map'})}>
+      <button type="button" key={`${entry.shortId}-geo`} className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" onClick={() => dispatch({type: 'map'})}>
         {latitude.toFixed(4)},{longitude.toFixed(4)} (open map)
-      </a>
+      </button>
     )
   }
 
   const origTags: Tag[] = (entry.tags || []).map(name => ({name, remove: false}))
+  const objects = entry.objects || []
 
-  const onSubmit = ({tags}: {tags: Tag[]}) => {
+  const onSubmit = async ({tags}: {tags: Tag[]}) => {
     const tagNames = tags.map(({name}) => name)
     const origTagNames = entry.tags || []
     const tagActions = origTagNames.filter(name => !tagNames.includes(name)).map(name => ({name, remove: true}))
     tagActions.push(...tagNames.filter(name => !origTagNames.includes(name)).map(name => ({name, remove: false})))
     if (tagActions.length) {
-      addTags([entry.id], tagActions).then(() => {
-        setDialogVisible(false);
-      })
-    } else {
-      setDialogVisible(false);
+      await addTags([entry.id], tagActions)
     }
-
-    return false;
+    setDialogVisible(false)
   }
 
   const editTags = () => {
@@ -138,8 +141,7 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
   }
 
   function getShareUrl() {
-    const url = new URL("../../share/" + entry.shortId, window.location.href);
-    return url.toString();
+    return toAbsoluteUrl("share/" + entry.shortId);
   }
 
   return (
@@ -147,11 +149,11 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
       <div className="p-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-xl text-gray-300">Media Details</h3>
-          <a className="flex items-center justify-center w-6 h-6 rounded hover:bg-gray-700 hover:cursor-pointer"
+          <button type="button" aria-label="Close media details" className="flex items-center justify-center w-6 h-6 rounded hover:bg-gray-700 hover:cursor-pointer"
             onClick={() => dispatch({type: 'toggleDetails'})}
             title="Close media details">
             <FontAwesomeIcon icon={icons.faXmark} className="text-gray-700 hover:text-gray-400 active:text-gray-200"/>
-          </a>
+          </button>
         </div>
         <div className="flex flex-col gap-6 text-gray-500">
           <div className="flex">
@@ -161,8 +163,8 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
             <div>
               <p>{mainFilename}</p>
               <p>{simpleSearchLink(entry.type, 'type', entry.type)} {entry.id.substring(0, 7)}</p>
-              <p>{entry.duration > 0 && (
-                <>{humanizeDuration(entry.duration)}, </>
+              <p>{duration !== '00:00' && (
+                <>{duration}, </>
               )}{entry.width}x{entry.height}</p>
             </div>
           </div>
@@ -231,13 +233,13 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
             <div>
               <p className="inline-flex flex-wrap gap-2">
                 {entry.tags.map(tag => (
-                  <a className="px-2 py-1 text-gray-300 bg-gray-800 rounded hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer" onClick={() => dispatchSearch(`${queryTerm("tag", tag)}`)} title={`Search for tag ${tag}`}>{tag}</a>
+                  <button type="button" className="px-2 py-1 text-gray-300 bg-gray-800 rounded hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer" onClick={() => dispatchSearch(`${queryTerm("tag", tag)}`)} title={`Search for tag ${tag}`}>{tag}</button>
                 ))}
                 {!disabledFlags.includes('edit') && !disabledFeatures?.includes('edit') && (
-                  <a className="flex items-center gap-2 px-2 py-1 text-gray-500 bg-transparent border border-gray-700 rounded group inset-1 hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer active:bg-gray-600" onClick={editTags} title={`Edit single tags`}>
+                  <button type="button" className="flex items-center gap-2 px-2 py-1 text-gray-500 bg-transparent border border-gray-700 rounded group inset-1 hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer active:bg-gray-600" onClick={editTags} title="Edit single tags">
                     <FontAwesomeIcon icon={icons.faPen} className="text-gray-500 group-hover:text-gray-300"/>
                     <span>Edit tags</span>
-                  </a>
+                  </button>
                 )}
               </p>
             </div>
@@ -263,13 +265,13 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
               <p>ISO {entry.iso}, Aperture {entry.aperture}, Shutter Speed {entry.ShutterSpeedRaw}, Focal Length {entry.focalLength}mm</p>
             </div>
           </div>
-          { !disabledFlags.includes('annotation') && entry.objects?.length > 0 && (
+          { !disabledFlags.includes('annotation') && objects.length > 0 && (
             <div className="flex">
               <div className="flex-shrink-0 w-8">
                 <FontAwesomeIcon icon={icons.faShapes} className="text-gray-300"/>
               </div>
               <div>
-                <p className="inline-flex flex-wrap gap-2">{entry.objects.map(object => (
+                <p className="inline-flex flex-wrap gap-2">{objects.map(object => (
                   <span>{simpleSearchLink(object.class)} ({object.score})</span>
                 ))}</p>
               </div>
@@ -282,7 +284,7 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
               </div>
               <div>
                 <p className="inline-flex flex-wrap gap-2">{entry.faces.map(face => (
-                  <span>{face.gender} (~{face.age.toFixed()}y)</span>
+                  <span>{faceLabel(face)}</span>
                 ))}</p>
               </div>
             </div>

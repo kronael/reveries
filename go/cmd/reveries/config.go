@@ -1,0 +1,476 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/cli"
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+type galleryConfig struct {
+	Server    serverConfig
+	Database  databaseConfig
+	Events    eventsConfig
+	Storage   storageConfig
+	Sources   []sourceConfig
+	Webapp    *webappConfig
+	APIServer apiServerConfig
+	Plugins   []pluginEntry
+	Logger    []loggerConfig
+}
+
+type serverConfig struct {
+	Port               *float64         `json:"port"`
+	Host               string           `json:"host"`
+	Key                string           `json:"key"`
+	Cert               string           `json:"cert"`
+	Prefix             string           `json:"prefix"`
+	BasePath           string           `json:"basePath"`
+	PublicURL          string           `json:"publicUrl"`
+	OpenBrowser        *bool            `json:"openBrowser"`
+	Auth               *authConfig      `json:"auth"`
+	ImportSources      *bool            `json:"importSources"`
+	WatchSources       *bool            `json:"watchSources"`
+	API                *serverAPIConfig `json:"api"`
+	RemoteConsoleToken string           `json:"remoteConsoleToken"`
+}
+
+type authConfig struct {
+	Public *publicAuthConfig `json:"public"`
+	Users  []userConfig      `json:"users"`
+	Rules  []ruleConfig      `json:"rules"`
+}
+
+type publicAuthConfig struct {
+	Filter *string `json:"filter"`
+}
+
+type userConfig struct {
+	Username string  `json:"username"`
+	Password string  `json:"password"`
+	Filter   *string `json:"filter"`
+}
+
+type ruleConfig struct {
+	Type  string `json:"type"`
+	Value string `json:"value"`
+}
+
+type serverAPIConfig struct {
+	Tree *treeConfig `json:"tree"`
+}
+
+type treeConfig struct {
+	MonthGroupSize    *float64 `json:"monthGroupSize"`
+	IgnoreRecentYears *float64 `json:"ignoreRecentYears"`
+}
+
+type databaseConfig struct {
+	File            string   `json:"file"`
+	ExcludeFromFile string   `json:"excludeFromFile"`
+	MaxMemory       *float64 `json:"maxMemory"`
+	Excludes        []string `json:"excludes"`
+	SupportedTypes  *string  `json:"supportedTypes"`
+}
+
+type eventsConfig struct {
+	File string `json:"file"`
+}
+
+type storageConfig struct {
+	Dir string `json:"dir"`
+}
+
+type sourceConfig struct {
+	Dir              string   `json:"dir"`
+	Index            string   `json:"index"`
+	ExcludeFromFile  string   `json:"excludeFromFile"`
+	ExcludeIfPresent string   `json:"excludeIfPresent"`
+	MaxFileSize      string   `json:"maxFileSize"`
+	Matcher          string   `json:"matcher"`
+	Excludes         []string `json:"excludes"`
+	Offline          bool     `json:"offline"`
+	Downloadable     bool     `json:"downloadable"`
+}
+
+type webappConfig struct {
+	Title         string               `json:"title"`
+	PluginManager *webappPluginManager `json:"pluginManager"`
+	Disabled      []string             `json:"disabled"`
+	Sources       []webappSource       `json:"sources"`
+	Pages         *pagesConfig         `json:"pages"`
+	Format        *formatConfig        `json:"format"`
+}
+
+type webappPluginManager struct {
+	Plugins []string `json:"plugins"`
+}
+
+type webappSource struct {
+	Downloadable bool   `json:"downloadable"`
+	IndexName    string `json:"indexName"`
+}
+
+type pagesConfig struct {
+	Disabled  []string         `json:"disabled,omitempty"`
+	MediaView *mediaViewConfig `json:"mediaView,omitempty"`
+}
+
+type mediaViewConfig struct {
+	Disabled []string `json:"disabled,omitempty"`
+}
+
+func (pages *pagesConfig) object() *common.JSObject {
+	object := &common.JSObject{}
+	if len(pages.Disabled) > 0 {
+		object.Properties = append(object.Properties,
+			common.Property{Name: "disabled", Value: pages.Disabled})
+	}
+	if pages.MediaView != nil {
+		mediaView := &common.JSObject{}
+		if len(pages.MediaView.Disabled) > 0 {
+			mediaView.Properties = append(mediaView.Properties,
+				common.Property{Name: "disabled", Value: pages.MediaView.Disabled})
+		}
+		object.Properties = append(object.Properties,
+			common.Property{Name: "mediaView", Value: mediaView})
+	}
+	return object
+}
+
+type formatConfig struct {
+	Date       *string `json:"date,omitempty"`
+	MonthYear  *string `json:"monthYear,omitempty"`
+	Year       *string `json:"year,omitempty"`
+	Time       *string `json:"time,omitempty"`
+	HourMinute *string `json:"hourMinute,omitempty"`
+}
+
+type apiServerConfig struct {
+	URL        *string  `json:"url"`
+	Timeout    *float64 `json:"timeout"`
+	Concurrent *float64 `json:"concurrent"`
+	Disable    []string `json:"disable"`
+}
+
+type pluginEntry struct {
+	File string
+	URL  string
+}
+
+type loggerConfig struct {
+	Type   string `json:"type"`
+	Level  string `json:"level"`
+	Format string `json:"format"`
+	File   string `json:"file"`
+}
+
+func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) > 0 && trimmed[0] == '"' {
+		return json.Unmarshal(trimmed, &entry.File)
+	}
+	if len(trimmed) == 0 || trimmed[0] != '{' {
+		return errors.New("plugin must be a file name or an object with a url")
+	}
+	var object struct {
+		URL string `json:"url"`
+	}
+	if err := decodeStrict(trimmed, &object); err != nil {
+		return err
+	}
+	entry.URL = object.URL
+	return nil
+}
+
+func readGalleryConfig(file string, env map[string]string) (*galleryConfig, error) {
+	raw, err := cli.ReadConfig(file, env)
+	if err != nil {
+		return nil, err
+	}
+	return decodeGalleryConfig(raw)
+}
+
+func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
+	if err := validateGallerySchema(raw); err != nil {
+		return nil, err
+	}
+	config := &galleryConfig{}
+	sections := []struct {
+		path   string
+		target any
+	}{
+		{"server", &config.Server},
+		{"database", &config.Database},
+		{"events", &config.Events},
+		{"storage", &config.Storage},
+		{"sources", &config.Sources},
+		{"webapp", &config.Webapp},
+		{"extractor.apiServer", &config.APIServer},
+		{"pluginManager.plugins", &config.Plugins},
+		{"logger", &config.Logger},
+	}
+	for _, section := range sections {
+		if err := decodeSection(raw, section.path, section.target); err != nil {
+			return nil, err
+		}
+	}
+	if err := config.validate(); err != nil {
+		return nil, err
+	}
+	return config, nil
+}
+
+var (
+	gallerySchemaOnce sync.Once
+	gallerySchema     *jsonschema.Schema
+	gallerySchemaErr  error
+)
+
+func validateGallerySchema(config map[string]any) error {
+	gallerySchemaOnce.Do(func() {
+		file, err := findGalleryAsset("reveries.config.schema.json")
+		if err != nil {
+			gallerySchemaErr = err
+			return
+		}
+		gallerySchema, gallerySchemaErr = jsonschema.NewCompiler().Compile(file)
+	})
+	if gallerySchemaErr != nil {
+		return fmt.Errorf("load gallery configuration schema: %w", gallerySchemaErr)
+	}
+	if err := gallerySchema.Validate(config); err != nil {
+		return fmt.Errorf("configuration does not match reveries.config.schema.json: %w", err)
+	}
+	return nil
+}
+
+func findGalleryAsset(name string) (string, error) {
+	roots := []string{}
+	if executable, err := os.Executable(); err == nil {
+		roots = append(roots, filepath.Dir(executable))
+	}
+	if workingDir, err := os.Getwd(); err == nil {
+		roots = append(roots, workingDir)
+	}
+	seen := map[string]bool{}
+	for _, root := range roots {
+		for range 8 {
+			candidate := filepath.Join(root, name)
+			if !seen[candidate] {
+				seen[candidate] = true
+				if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
+					return candidate, nil
+				}
+			}
+			parent := filepath.Dir(root)
+			if parent == root {
+				break
+			}
+			root = parent
+		}
+	}
+	return "", fmt.Errorf("%s was not found from the executable or working directory", name)
+}
+
+func resolveWebappDir(configured string) (string, error) {
+	if configured != "" {
+		return configured, nil
+	}
+	indexFile, err := findGalleryAsset(filepath.Join("public", "index.html"))
+	if err != nil {
+		return "", fmt.Errorf("find bundled webapp: %w", err)
+	}
+	return filepath.Dir(indexFile), nil
+}
+
+func decodeSection(config map[string]any, path string, target any) error {
+	var value any = config
+	walked := ""
+	for _, name := range strings.Split(path, ".") {
+		object, ok := value.(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s: not an object", walked)
+		}
+		value = object[name]
+		walked = strings.TrimPrefix(walked+"."+name, ".")
+	}
+	if value == nil {
+		return nil
+	}
+
+	data, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if err := decodeStrict(data, target); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+func decodeStrict(data []byte, target any) error {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target)
+}
+
+func (config *galleryConfig) validate() error {
+	prefix := server.RouterPrefix(config.Server.Prefix)
+	if prefix != "/" && (!strings.HasPrefix(prefix, "/") || path.Clean(prefix) != prefix) {
+		return fmt.Errorf("server.prefix %q is not a clean URL path", config.Server.Prefix)
+	}
+	port := config.Server.Port
+	if port == nil {
+		return errors.New("server.port: must be a number")
+	}
+	if *port != math.Trunc(*port) || *port < 0 || *port > 65535 {
+		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
+	}
+
+	if err := config.validateAuth(); err != nil {
+		return err
+	}
+
+	if timeout := config.APIServer.Timeout; timeout != nil && *timeout < 0 {
+		return fmt.Errorf("extractor.apiServer.timeout: %v is negative", *timeout)
+	}
+	return nil
+}
+
+func (config *galleryConfig) validateAuth() error {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	for index, rule := range auth.Rules {
+		if rule.Type != "allow" && rule.Type != "deny" {
+			return fmt.Errorf(
+				"server.auth.rules[%d].type: %q is not allow or deny",
+				index, rule.Type,
+			)
+		}
+	}
+	if len(auth.Users) == 0 {
+		return nil
+	}
+	for index, user := range auth.Users {
+		if user.Username == "" || user.Password == "" {
+			return fmt.Errorf(
+				"server.auth.users[%d] needs a username and a password", index,
+			)
+		}
+	}
+	for index, rule := range auth.Rules {
+		if !server.IsRuleValue(rule.Value) {
+			return fmt.Errorf(
+				"server.auth.rules[%d].value %q is not all, localhost or an IPv4 network",
+				index, rule.Value,
+			)
+		}
+	}
+	return nil
+}
+
+func (config *galleryConfig) apiServer() (string, time.Duration) {
+	api := config.APIServer
+	var url string
+	if api.URL != nil {
+		url = *api.URL
+	}
+	var timeout time.Duration
+	if api.Timeout != nil {
+		timeout = time.Duration(*api.Timeout * float64(time.Second))
+	}
+	return url, timeout
+}
+
+func (config *galleryConfig) authUsers() []server.User {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	users := make([]server.User, len(auth.Users))
+	for index, user := range auth.Users {
+		users[index] = server.User{
+			Username: user.Username, Password: user.Password, Filter: user.Filter,
+		}
+	}
+	return users
+}
+
+func (config *galleryConfig) publicFilter() *string {
+	auth := config.Server.Auth
+	if auth == nil || auth.Public == nil {
+		return nil
+	}
+	return auth.Public.Filter
+}
+
+func (config *galleryConfig) authRules() []server.Rule {
+	auth := config.Server.Auth
+	if auth == nil || auth.Rules == nil {
+		return nil
+	}
+	rules := make([]server.Rule, len(auth.Rules))
+	for index, rule := range auth.Rules {
+		rules[index] = server.Rule{Type: rule.Type, Value: rule.Value}
+	}
+	return rules
+}
+
+func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
+	sources := make([]server.Source, len(config.Sources))
+	for index, source := range config.Sources {
+		sources[index] = server.Source{
+			Index:        source.Index,
+			Dir:          source.Dir,
+			Offline:      source.Offline,
+			Downloadable: source.Downloadable,
+		}
+	}
+	return server.DownloadableSources(sources)
+}
+
+func (webapp *webappConfig) object() *common.JSObject {
+	object := &common.JSObject{}
+	if webapp == nil {
+		return object
+	}
+	add := func(name string, value any) {
+		object.Properties = append(object.Properties, common.Property{
+			Name: name, Value: value,
+		})
+	}
+	if webapp.Title != "" {
+		add("title", webapp.Title)
+	}
+	if webapp.PluginManager != nil {
+		add("pluginManager", webapp.PluginManager)
+	}
+	if webapp.Disabled != nil {
+		add("disabled", webapp.Disabled)
+	}
+	if webapp.Sources != nil {
+		add("sources", webapp.Sources)
+	}
+	if webapp.Pages != nil {
+		add("pages", webapp.Pages.object())
+	}
+	if webapp.Format != nil {
+		add("format", webapp.Format)
+	}
+	return object
+}

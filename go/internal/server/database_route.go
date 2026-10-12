@@ -96,18 +96,18 @@ func FirstEntriesCacheKey(username string, count float64, now string) string {
 //
 // An empty database short circuits before the filter runs, and a filter
 // failure yields no entries rather than an error.
-func FirstEntries(
-	entries []any,
+func FirstEntries[Entry any](
+	entries []Entry,
 	count float64,
-	filter func([]any) ([]any, error),
-) []any {
+	filter func([]Entry) ([]Entry, error),
+) []Entry {
 	if len(entries) == 0 {
-		return []any{}
+		return []Entry{}
 	}
 
 	filtered, err := filter(entries)
 	if err != nil {
-		return []any{}
+		return []Entry{}
 	}
 	if float64(len(filtered)) < count {
 		count = float64(len(filtered))

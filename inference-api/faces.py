@@ -1,11 +1,16 @@
 from pathlib import Path
 from threading import Lock
+from typing import cast
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 from PIL import Image
 
 from config import Settings
+
+type ImageArray = npt.NDArray[np.uint8]
+type FaceArray = npt.NDArray[np.float32]
 
 
 class Faces:
@@ -60,20 +65,22 @@ class Faces:
     def detect(self, image: Image.Image) -> list[dict[str, object]]:
         with self._lock:
             rgb = np.asarray(image, dtype=np.uint8)
-            bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+            bgr = cast(ImageArray, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
             self.detector.setInputSize((image.width, image.height))
-            _, faces = self.detector.detect(bgr)
+            _, detected = self.detector.detect(bgr)
+            faces = cast(FaceArray | None, detected)
             if faces is None:
                 return []
             return [self._map_face(bgr, face) for face in faces]
 
     def _map_face(
         self,
-        image: np.ndarray,
-        face: np.ndarray,
+        image: ImageArray,
+        face: FaceArray,
     ) -> dict[str, object]:
-        aligned = self.recognizer.alignCrop(image, face)
-        descriptor = self.recognizer.feature(aligned).flatten()
+        aligned = cast(ImageArray, self.recognizer.alignCrop(image, face))
+        features = cast(FaceArray, self.recognizer.feature(aligned))
+        descriptor = features.flatten()
         norm = float(np.linalg.norm(descriptor))
         if norm:
             descriptor = descriptor / norm
@@ -96,18 +103,6 @@ class Faces:
                 },
                 "score": score,
             },
-            "gender": "unknown",
-            "genderProbability": 0.0,
-            "age": 0.0,
-            "expressions": {
-                "neutral": 1.0,
-                "happy": 0.0,
-                "sad": 0.0,
-                "angry": 0.0,
-                "fearful": 0.0,
-                "disgusted": 0.0,
-                "surprised": 0.0,
-            },
             "landmarks": {
                 "positions": points,
                 "leftEye": points[:1],
@@ -119,5 +114,5 @@ class Faces:
                 "jawOutline": [],
                 "refPointsForAlignment": points,
             },
-            "descriptor": descriptor.tolist(),
+            "descriptor": [float(value) for value in descriptor],
         }

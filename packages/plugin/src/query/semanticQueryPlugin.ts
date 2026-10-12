@@ -6,7 +6,7 @@ import type {
   TQueryAst,
   TQueryContext,
   TQueryPlugin,
-} from "@home-gallery/types";
+} from "@home-gallery/types/browser";
 
 type TSemanticEmbedding = {
   model: string

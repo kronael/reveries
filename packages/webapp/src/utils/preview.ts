@@ -1,3 +1,5 @@
+import { toAbsoluteUrl } from './toAbsoluteUrl'
+
 export const getPreviewSize = preview => {
   const prefix = 'image-preview-'
   const pos = preview.indexOf(prefix) + prefix.length
@@ -15,7 +17,7 @@ export const getLowerPreviewUrl = (previews, size) => {
   if (!preview) {
     return false
   }
-  return `files/${preview}`
+  return toAbsoluteUrl(`files/${preview}`)
 }
 
 export const getHigherPreviewUrl = (previews, size) => {
@@ -23,7 +25,7 @@ export const getHigherPreviewUrl = (previews, size) => {
   if (!preview) {
     return getLowerPreviewUrl(previews, size)
   }
-  return `files/${preview}`
+  return toAbsoluteUrl(`files/${preview}`)
 }
 
 export const getWidthFactor = (width, height) => width >= height ? 1 : height / (width || 1)

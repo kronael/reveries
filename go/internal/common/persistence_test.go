@@ -1,24 +1,9 @@
 package common
 
 import (
-	"errors"
 	"math"
-	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 )
-
-func TestPersistenceFormatting(t *testing.T) {
-	t.Parallel()
-	if HumanizeBytes(786.5) != "0.8KB" {
-		t.Fatal("byte threshold or rounding changed")
-	}
-	if HumanizeDuration(3600) != "00:00" ||
-		HumanizeDuration(3600.1) != "1:00:00" {
-		t.Fatal("duration hour boundary changed")
-	}
-}
 
 func TestSerializePreservesJavaScriptValues(t *testing.T) {
 	t.Parallel()
@@ -115,120 +100,6 @@ func TestSerializeRejectsUnsupportedAndCyclicValues(t *testing.T) {
 	excludeSlice[0] = excludeSlice
 	if _, err := Serialize(map[string]int{"value": 1}, excludeSlice); err == nil {
 		t.Fatal("cyclic exclusion slice did not fail")
-	}
-}
-
-func TestLRUCachePreservesFalsyReloads(t *testing.T) {
-	t.Parallel()
-	loads := 0
-	cache := NewLRUCache[any, string](
-		func(any) string { return "key" },
-		func(_ any, callback func(error, any)) {
-			loads++
-			if loads == 1 {
-				callback(nil, false)
-				return
-			}
-			callback(nil, true)
-		},
-		2,
-	)
-	cache.GetItem(nil, func(error, any) {})
-	cache.GetItem(nil, func(error, any) {})
-	cache.GetItem(nil, func(error, any) {})
-	if loads != 2 {
-		t.Fatalf("falsy cache entry did not reload: %d loads", loads)
-	}
-	cache = NewLRUCache[any, string](
-		func(any) string { return "key" },
-		func(_ any, callback func(error, any)) { callback(errors.New("boom"), nil) },
-		2,
-	)
-	cache.GetItem(nil, func(err error, _ any) {
-		if err == nil {
-			t.Fatal("loader error was swallowed")
-		}
-	})
-}
-
-func TestLRUCacheAllowsConcurrentAndReentrantCallbacks(t *testing.T) {
-	t.Parallel()
-	var loads atomic.Int64
-	cache := NewLRUCache[string, string](
-		func(item string) string { return item },
-		func(item string, callback func(error, string)) {
-			loads.Add(1)
-			callback(nil, item)
-		},
-		8,
-	)
-	var group sync.WaitGroup
-	for i := 0; i < 100; i++ {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			cache.GetItem("shared", func(err error, value string) {
-				if err != nil || value != "shared" {
-					t.Errorf("unexpected callback: %q, %v", value, err)
-				}
-			})
-		}()
-		if i%10 == 0 {
-			group.Add(1)
-			go func() {
-				defer group.Done()
-				cache.Clear()
-			}()
-		}
-	}
-	group.Wait()
-	if loads.Load() == 0 {
-		t.Fatal("loader was never called")
-	}
-
-	completed := false
-	cache.GetItem("outer", func(err error, _ string) {
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		cache.Clear()
-		cache.GetItem("inner", func(err error, value string) {
-			completed = err == nil && value == "inner"
-		})
-	})
-	if !completed {
-		t.Fatal("reentrant callback did not complete")
-	}
-}
-
-func TestFormatDateUsesLocalTime(t *testing.T) {
-	location, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Fatal(err)
-	}
-	previous := time.Local
-	time.Local = location
-	t.Cleanup(func() { time.Local = previous })
-
-	if got := FormatDate(
-		"%Y-%m-%d %H:%M:%S",
-		time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
-	); got != "2023-12-31 19:00:00" {
-		t.Fatalf("unexpected local date: %s", got)
-	}
-	cases := map[string]string{
-		"2024-03-10T02:30": "2024-03-10 03:30:00",
-		"2024-11-03T01:30": "2024-11-03 01:30:00",
-		"2024-01-01T24:00": "2024-01-02 00:00:00",
-		"2024-02-30T12:00": "2024-03-01 12:00:00",
-		"2024-2":           "2024-02-01 00:00:00",
-		"2024-01-01 00:00": "2024-01-01 00:00:00",
-	}
-	for value, expected := range cases {
-		if actual := FormatDate("%Y-%m-%d %H:%M:%S", value); actual != expected {
-			t.Errorf("FormatDate(%q) = %q, want %q", value, actual, expected)
-		}
 	}
 }
 

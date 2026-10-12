@@ -23,9 +23,9 @@ echo "legacy MobileNet embeddings preserved: $legacy_count"
 echo "existing SigLIP embeddings: $semantic_count"
 echo
 echo "Generate missing SigLIP embeddings without deleting legacy metadata:"
-printf '  gallery extract --storage %q\n' "$storage"
+printf '  reveries extract --storage %q\n' "$storage"
 echo
 echo "After extraction succeeds, rebuild the browser database:"
-printf '  gallery database create --storage %q\n' "$storage"
+printf '  reveries database create --storage %q\n' "$storage"
 echo
 echo "Legacy similarity hashes remain available for visual-similarity search."

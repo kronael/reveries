@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
@@ -61,8 +60,6 @@ const searchLink = (value) => {
 }
 
 const unifyTags = (tagCount: {[key: string]: number}) => {
-  const tags = Object.keys(tagCount)
-
   const normalizedMap: {[key: string]: {tag: string, count:number}[]} = {}
   Object.entries(tagCount).forEach(([tag, count]) => {
     const normalizedTag = tag.toLocaleLowerCase()

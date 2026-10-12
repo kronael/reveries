@@ -1,5 +1,5 @@
 ---
-status: active
+status: partial
 ---
 
 # Go gallery and CLI port

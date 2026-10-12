@@ -1,107 +1,175 @@
 # Reveries
 
-Reveries is a self-hosted photo and video gallery forked from HomeGallery, with a React browser app and local inference services.
+Reveries is a self-hosted photo and video gallery derived from
+[HomeGallery](https://github.com/xemle/home-gallery). It keeps HomeGallery's
+file-based data formats and React browser while providing a native Go backend
+and CLI plus local SigLIP text-to-image search.
 
-A **file index** records source files. **Storage** holds extracted metadata and previews.
-The **database** is a compressed JSON catalogue. An **event log** records manual tags.
-An **embedding** is a numeric vector used to compare images or match a text query to images.
+See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
+[screens and states](SCREENS.md), and the [query language](QUERIES.md).
 
-## What works in this checkout
+## Architecture
 
-The main checkout is the documentation baseline, reviewed on 2026-10-11 at `3f964db2cbc353d2b92387340afb271804cbcad1`.
-Unmerged worktrees and proposed specifications do not define the running product.
+- `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
+  fetch, cast, compiled extensions, plugin-service integration, and the
+  in-process MCP endpoint.
+- `packages/webapp` is the React 19 and Vite frontend. The other retained
+  `@home-gallery/*` packages are browser support libraries.
+- `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
+  object detection, and face descriptors. It produces separate embeddings and
+  vision processes from one codebase.
+- `tests/e2e` contains independent HTTP, browser, and whole-flow tests.
 
-- The [React app](packages/webapp/src/AppRoutes.tsx) provides a media stream, search, years, tags, maps, and an image/video viewer.
-- The [Node CLI](packages/cli/src/index.js) indexes files, extracts previews and metadata, builds the database, and exports derived data.
-- The [Node server](packages/server/src/app.js) defines the behavior reference for query, event, source-download, plugin-status, and browser APIs.
-- The [Go executable](go/cmd/gallery/main.go) serves an existing database, storage files, events, and the React bundle. Its only command is `serve`.
-- The [Python services](inference-api/services.py) compute SigLIP embeddings, object detections, and face descriptors over HTTP.
+Node is required to build and test the browser. It is not part of the product
+runtime. The runtime image contains the Go executable, the built webapp, media
+tools, schemas, examples, and license notices.
 
-The root [Compose file](docker-compose.yml) selects the Go server. That selection does **not** establish full Go parity.
-The Go executable ignores database `q=` filters and `server.auth`. It lacks `/text-embed`, plugin status, database trees, and original-source routes.
-It also loads the database only at startup and does not apply tag events to its database response.
-Go is the product server. Node remains the batch runtime and TypeScript parity reference.
-Missing product APIs require Go implementation and verification. See [runtime boundaries](ARCHITECTURE.md#http-boundaries) and [known defects](BUGS.md).
+The pipeline is index → extract → database → server. `reveries run import`
+runs the first three stages for configured sources. The server can import on
+startup and watch sources for later changes. It reloads the database and event
+file without losing the last good generation when a replacement is invalid.
 
-## Browsing and search
+The native server supplies Basic and trusted-IP authentication, URL-prefix
+mounting, public and per-user query filters, browser event streaming, original
+source access, durable tags, and ordered album or slideshow collections. Its
+Streamable HTTP MCP endpoint exposes eight tools: `search`, `get_entry`, `tag`,
+`plugins`, `list_collections`, `get_collection`, `put_collection`, and
+`delete_collection`.
 
-Open a thumbnail to inspect an image or play a video. Use Years, Tags, Videos, or Map to narrow the view.
-Edit mode applies tags to selected media. The viewer provides details, annotations, similarity search, and a shareable URL.
-The [screen reference](SCREENS.md) covers each control, overlay, keyboard shortcut, and failure state.
+## Development
 
-Browser free text requests a text embedding through the gallery, then ranks compatible image vectors locally.
-The Node reference implements that proxy. The current Go product server does not.
-The Node database API requires an explicit `semantic:` term for semantic search. Bare API text searches metadata.
-Structured browser filters can run over loaded entries even with the limited Go server.
-[Query syntax](QUERIES.md) lists every supported field, operator, function, and runtime difference.
-[Query paths](ARCHITECTURE.md#query-paths) explain where each form runs.
-
-Face search compares descriptors from a selected face. It does not name people or manage person albums.
-Manual tags do not alter original files. [Product flows](FLOWS.md) explain persistence and the separate metadata export command.
-
-## Start from source
-
-Use GNU Make, Node `22.23.2`, pnpm `10.14.0`, Python `3.13`, uv, and a Go toolchain that meets `go.mod`.
-The Go module declares `1.25.12` as its minimum version. Check [toolchain issues](BUGS.md) before release.
-The versions and commands come from [package.json](package.json), [go.mod](go/go.mod),
-[Makefile](Makefile), and the [inference Makefile](inference-api/Makefile).
+Use Node 22.23.2, pnpm 10.14.0, Go 1.27.2, and the Python version managed by
+`uv`:
 
 ```sh
 make prepare
 make build
-make -C go prepare
-make -C go build
-node gallery.js --help
+make test
+make right
 ```
 
-Root `make build` runs every pnpm workspace build, including the React webapp, and compiles the Python sources.
-It does not build Go. The Go target builds `go/dist/gallery` and `go/dist/parity` separately.
-Create the configuration and run the index, extract, and database stages in [INSTALL.md](INSTALL.md).
-That guide includes a standalone Go launch with absolute host paths and `GALLERY_WEBAPP_DIR`.
-It also configures Node batch jobs, inference services, and checks for the actual output.
-`make image` builds **three image tags**: `reveries-gallery:local`, `reveries-go:local`, and `reveries-inference-api:local`.
-The Go image takes its webapp bundle from the Node image. Image builds need network access and model-download capacity.
+`make test` runs independent harness, race-enabled Go, browser-package,
+model-free inference, and migration tests. The root targets also cover strict
+Go, Python, and React checks, component tests, and four disposable whole flows.
+`make test-all` adds the larger build, component, whole-flow, real-model, and
+pipeline checks. Those checks need more time, memory, media tools, and browser
+dependencies than the fast suite.
 
-For frontend development, use [packages/webapp/README.md](packages/webapp/README.md).
-For inference development and model setup, use [inference-api/README.md](inference-api/README.md).
+The root `reveries.config.schema.json` is generated. Its sources are
+`schema/base.schema.json`, the other `schema/*.schema.json` fragments, and
+`packages/webapp/webapp.schema.json`:
 
-## Constraints and tradeoffs
+```sh
+pnpm build:config
+```
 
-Flat files avoid a separate database service. Both servers and the browser load catalogue data into memory.
-Embedding vectors increase catalogue transfer and memory use. Search scans compatible entries without a separate vector-index service.
-There is no supported library-size or search-quality guarantee in this documentation.
+## Configuration
 
-Inference uses local model files, but the whole application is not automatically offline.
-The map fetches OpenStreetMap tiles. Extraction can call a configured reverse-geocoding service.
-Review [network and trust boundaries](ARCHITECTURE.md#network-and-trust) before choosing a deployment.
+The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
+to select another file. `reveries.config-example.yml` is a minimal starting
+point. `reveries.config.schema.json` is the complete contract.
 
-Extraction can log failures and still exit zero. Existing artifacts can mask incomplete inference.
-The Node image uses `npm install` despite the pnpm lockfile, so image dependencies are not fully locked.
-The Go cutover and real-model quality checks remain incomplete. See [verification gates](ARCHITECTURE.md#verification-gates).
+An instance normally keeps its photos, configuration, indexes, database,
+events, and extracted storage under one directory:
 
-Collections, an MCP gallery server, caption generation, and a plugin dashboard are **proposed or deferred**, not current React features.
-[Specifications](specs/index.md) describe intent. Some problem statements describe a different source snapshot.
-Check implementation links before treating any spec claim as current behavior.
+```yaml
+sources:
+  - dir: /srv/data/reveries_dev/photos
+    index: /srv/data/reveries_dev/photos.idx
+storage:
+  dir: /srv/data/reveries_dev/storage
+database:
+  file: /srv/data/reveries_dev/database.db
+events:
+  file: /srv/data/reveries_dev/events.db
+extractor:
+  apiServer:
+    url: http://127.0.0.1:49180
+server:
+  host: 127.0.0.1
+  port: 49179
+  openBrowser: false
+webapp:
+  title: Reveries
+```
+
+This development example is an open instance because it has no `server.auth`
+users. Configured Basic authentication covers the application routes. Health
+and readiness remain outside auth. OAuth, tag-path ACLs, and caption generation
+are deferred.
+
+HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
+face-api descriptors remain supported. Embeddings are compared only when their
+model, version carrying revision identity, and dimensions match. Native query
+ordering, persisted SHA-1 file and entry hashes, and JSON field omission keep
+the established contracts.
+
+## Containers
+
+The root `Dockerfile` defines the native runtime image.
+`inference-api/Dockerfile` builds both inference deployables:
+
+```sh
+make image
+```
+
+The default image names are `reveries:local` and
+`reveries-inference:local`. The checked-in Compose file uses host networking,
+stores data at `/srv/data/reveries_dev`, exposes Reveries on
+`127.0.0.1:49179`, embeddings on `127.0.0.1:49180`, and vision on
+`127.0.0.1:49181`.
+
+```sh
+REVERIES_DATA=/srv/data/reveries_dev docker compose up -d \
+  inference-embeddings reveries
+docker compose --profile extraction run --rm extract
+```
+
+The inference services are optional. Without them, gallery browsing and the
+native pipeline still work, while ML-backed features are unavailable.
+The final image build and live development apply remain pending. This document
+does not claim a deployment or final acceptance.
+
+## Extensions and plugins
+
+In-process extensions are compiled Go packages registered in deterministic
+dependency order. An HTTP plugin is configured only by base URL. It declares
+its name, version, capabilities, schemas, hooks, and field paths through
+`GET /plugin.json`. It does not ship a mapper module. See the
+[compiled registry](go/internal/plugins/compiled.go) and
+[service adapter](go/internal/plugins/service.go).
+
+## Tests
+
+The Playwright suite can target an existing server or launch a disposable
+native flow:
+
+```sh
+REVERIES_URL=http://127.0.0.1:49179 make e2e
+make e2e-local
+```
+
+See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
+contracts.
+
+Source-defined scope and recorded results are separate. The current recorded
+evidence is 16 race-tested Go packages, 32 fast Python tests, 30 component
+tests, and all 4 disposable whole flows passing. It does not replace the
+pending final image and live-apply checks.
+
+## Project records
+
+- [specs/index.md](specs/index.md) lists the design records.
+- [BUGS.md](BUGS.md) is the open defect queue.
+- [USELESS.md](USELESS.md) records the case against the project.
+- [INSTALL.md](INSTALL.md) covers installation.
+- [docs/MIGRATION.md](docs/MIGRATION.md) covers migration from MobileNet
+  similarity data to SigLIP embeddings.
 
 ## License and attribution
 
-Reveries is distributed under **GPL-3.0-only**. See [LICENSE](LICENSE) for the GNU General Public License, version 3.
-Reveries builds on [HomeGallery](https://github.com/xemle/home-gallery), created and maintained by Sebastian Felis ([xemle](https://github.com/xemle)).
-The upstream copyright and MIT permission notice remain in [licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt).
-Existing upstream package declarations and file notices retain their source licenses.
-Diagram sources and screenshot media credits appear in [NOTICE](NOTICE).
-The `@home-gallery/*` package names and file-format identities remain part of this checkout.
-The installation examples set the browser title to Reveries. Some hardcoded loader labels still use the upstream name.
-
-## How to read this
-
-- [INSTALL.md](INSTALL.md) explains how to configure, populate, serve, and check an instance.
-- [ARCHITECTURE.md](ARCHITECTURE.md) explains runtime boundaries, formats, query execution, plugins, and verification gates.
-- [Architecture diagram](docs/architecture.html) shows the current processes and data paths in a standalone HTML file.
-- [Screens](SCREENS.md) documents every React route, overlay, control, and important state.
-- [Flows](FLOWS.md) follows visitor and operator tasks through persistence and failure outcomes.
-- [Queries](QUERIES.md) defines executable search fields, operators, functions, ordering, plugins, and errors.
-- [Inference API](inference-api/README.md) defines model services, requests, responses, and local development.
-- [Embedding migration](docs/MIGRATION.md) explains how to add SigLIP data without deleting legacy similarity data.
-- [Webapp development](packages/webapp/README.md) covers Vite, proxy configuration, and browser state.
-- [Specs](specs/index.md), [BUGS.md](BUGS.md), and [USELESS.md](USELESS.md) contain design proposals, recorded defects, and the case against further investment.
+Reveries is GPL-3.0-only. It retains HomeGallery's MIT-licensed work and
+attribution to Sebastian Felis. See [LICENSE](LICENSE), [NOTICE](NOTICE), and
+[licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt). Reference screen
+captures keep per-image credits and licenses in
+[docs/images/credits.json](docs/images/credits.json).

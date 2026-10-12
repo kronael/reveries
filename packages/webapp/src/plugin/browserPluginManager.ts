@@ -1,6 +1,6 @@
 import Logger from '@home-gallery/logger'
-import type { TGalleryConfig, TGalleryContext, TLogger, TPlugin, TGalleryPluginManager, TQueryContext, TPluginExtension, TQueryPlugin, TExtenstionType } from "@home-gallery/types";
-import { QueryExecutor, ExtensionRegistry, QuerySchema, PluginSchema, proxyRegisterForPlugin } from '@home-gallery/plugin'
+import type { TGalleryConfig, TGalleryContext, TLogger, TPlugin, TGalleryPluginManager, TQueryContext, TPluginExtension, TQueryPlugin, TExtenstionType } from "@home-gallery/types/browser";
+import { QueryExecutor, ExtensionRegistry, QuerySchema, proxyRegisterForPlugin } from '@home-gallery/plugin'
 import { BrowserPluginLoader } from './browserPluginLoader';
 
 type TPluginContext = {
@@ -50,8 +50,8 @@ export class BrowserPluginManager implements TGalleryPluginManager {
     return this.context
   }
 
-  addPlugin(plugin: TPlugin) {
-    this.loader.addPlugin(plugin)
+  async addPlugin(plugin: TPlugin): Promise<void> {
+    await this.loader.addPlugin(plugin)
   }
 
   async loadPlugins() {
@@ -75,7 +75,7 @@ export class BrowserPluginManager implements TGalleryPluginManager {
     this.queryExecutor.addQueryPlugins(queryPlugins)
   }
 
-  async register(type: TExtenstionType, extension: any) {
+  async register(_type: TExtenstionType, _extension: any) {
     // will by proxied to registry
   }
 

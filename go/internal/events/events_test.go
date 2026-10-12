@@ -2,13 +2,20 @@ package events
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 )
+
+func TestReadMissingReturnsNotExist(t *testing.T) {
+	_, err := Read(filepath.Join(t.TempDir(), "missing.ndjson"))
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("Read() error = %v, want os.ErrNotExist", err)
+	}
+}
 
 func TestOptionalJSONFieldsPreserveMissingNullAndEmpty(t *testing.T) {
 	for _, fixture := range []string{
@@ -148,38 +155,49 @@ func TestWriteAppendAndReadNDJSON(t *testing.T) {
 	}
 }
 
-func TestReadSkipsInvalidLinesAndRejectsHeaders(t *testing.T) {
-	directory := t.TempDir()
-	filename := filepath.Join(directory, "events.ndjson")
-	data := "not-json\n{\"type\":\"home-gallery/events@1.9\",\"created\":\"x\"}\n" +
+func TestReadSkipsMalformedLines(t *testing.T) {
+	filename := filepath.Join(t.TempDir(), "events.ndjson")
+	raw := "not-json\n{\"type\":\"home-gallery/events@1.9\",\"created\":\"x\"}\n" +
 		"broken\n{\"type\":\"userAction\",\"id\":\"ok\",\"targetIds\":[],\"actions\":[]}\n"
-	if err := os.WriteFile(filename, []byte(data), 0o600); err != nil {
+	if err := os.WriteFile(filename, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
+
 	database, err := Read(filename)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(database.Data) != 1 || database.Data[0].ID != "ok" {
+	if database.Type != "home-gallery/events@1.9" || database.Created != "x" ||
+		len(database.Data) != 1 || database.Data[0].ID != "ok" {
 		t.Fatalf("database = %#v", database)
 	}
+}
 
-	bad := filepath.Join(directory, "bad.ndjson")
-	if err := os.WriteFile(bad, []byte("{\"type\":\"other@1.0\"}\n"), 0o600); err != nil {
-		t.Fatal(err)
+func TestReadReportsNodeHeaderErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		data string
+		want string
+	}{
+		{name: "empty", want: "No event header found"},
+		{
+			name: "array",
+			data: "[]\n{\"type\":\"home-gallery/events@1.0\",\"created\":\"too-late\"}\n",
+			want: "Unknown events database header: '[]...'. Expect " +
+				"'{\"type\":\"home-gallery/events@1.0\",...}'",
+		},
 	}
-	_, err = Read(bad)
-	if err == nil || !strings.Contains(err.Error(), "Unknown events database header") {
-		t.Fatalf("header error = %v", err)
-	}
-
-	empty := filepath.Join(directory, "empty.ndjson")
-	if err := os.WriteFile(empty, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err = Read(empty)
-	if err == nil || err.Error() != "No event header found" {
-		t.Fatalf("empty error = %v", err)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			filename := filepath.Join(t.TempDir(), "events.ndjson")
+			if err := os.WriteFile(filename, []byte(test.data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Read(filename)
+			if err == nil || err.Error() != test.want {
+				t.Fatalf("Read() error = %v, want %q", err, test.want)
+			}
+		})
 	}
 }
 

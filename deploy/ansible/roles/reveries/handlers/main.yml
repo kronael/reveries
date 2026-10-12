@@ -1,0 +1,6 @@
+---
+- name: Restart Reveries
+  ansible.builtin.systemd:
+    name: "{{ reveries_service_name }}.service"
+    state: restarted
+    daemon_reload: true

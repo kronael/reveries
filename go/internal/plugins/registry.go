@@ -2,200 +2,208 @@ package plugins
 
 import (
 	"fmt"
-	"strings"
+	"sync"
 )
 
 // RegistryLogModule is the @home-gallery/logger module name the extension
 // registry logs under.
 const RegistryLogModule = "extensionRegistry"
 
-// SchemaBinding attaches a schema to an extension type. The order of bindings
-// is the order getSupportedExtensionTypes reports.
-type SchemaBinding struct {
-	Type   string
-	Schema *Schema
+type ExtensionStatus struct {
+	Type string `json:"type"`
+	Name string `json:"name"`
 }
 
-// ExtensionEntry is one registered extension.
-type ExtensionEntry struct {
-	Plugin    *Plugin
-	Type      string
-	Extension map[string]any
-}
-
-// LegacyFactory is the deprecated object an initialize call may return. A nil
-// field is an absent method.
-type LegacyFactory struct {
-	GetExtractors      func() []map[string]any
-	GetDatabaseMappers func() []map[string]any
-	GetQueryPlugins    func() []map[string]any
+type compiledExtension struct {
+	plugin    *Plugin
+	kind      string
+	name      string
+	extractor Extractor
+	mapper    DatabaseMapper
+	query     QueryPlugin
 }
 
 // ExtensionRegistry validates and collects plugin extensions in registration
 // order.
 type ExtensionRegistry struct {
-	entries  []ExtensionEntry
-	bindings []SchemaBinding
-	disabled []string
-	log      LogSink
+	mu         sync.Mutex
+	plugins    []*PluginContext
+	services   []*RemoteService
+	extensions []compiledExtension
+	failed     []ServiceStatus
+	disabled   []string
+	log        LogSink
 }
 
-func NewExtensionRegistry(
-	bindings []SchemaBinding,
-	disabled []string,
-	log LogSink,
-) *ExtensionRegistry {
+func NewExtensionRegistry(disabled []string, log LogSink) *ExtensionRegistry {
 	return &ExtensionRegistry{
-		entries:  []ExtensionEntry{},
-		bindings: bindings,
 		disabled: disabled,
 		log:      log,
 	}
 }
 
-// Register validates one extension and appends it on success.
-//
-// The stored extension is the caller's object, not the validated copy, so
-// schema defaults such as the extractor phase are never applied.
-func (registry *ExtensionRegistry) Register(
+func (registry *ExtensionRegistry) registerCompiled(
 	plugin *Plugin,
-	extensionType string,
-	extension map[string]any,
+	kind string,
+	name string,
+	extension compiledExtension,
+	validate func() error,
 ) error {
-	name, named := extensionName(extension)
-	if !named {
-		return fmt.Errorf(
+	registry.mu.Lock()
+	if name == "" {
+		err := fmt.Errorf(
 			"Plugin extension of type %s has no name of plugin %s",
-			extensionType, plugin.Name,
+			kind, plugin.Name,
 		)
+		registry.recordFailureLocked("compiled", plugin, "", err)
+		registry.mu.Unlock()
+		return err
 	}
 
 	disabledName := plugin.Name + "." + name
 	if contains(registry.disabled, disabledName) {
-		if registry.log != nil {
-			registry.log.Info(fmt.Sprintf(
+		log := registry.log
+		registry.mu.Unlock()
+		if log != nil {
+			log.Info(fmt.Sprintf(
 				"Plugin extension %s is disabled. Skip extension registration",
 				disabledName,
 			))
 		}
 		return nil
 	}
+	registry.mu.Unlock()
 
-	schema := registry.schemaFor(extensionType)
-	if schema == nil {
+	if err := validate(); err != nil {
 		//lint:ignore ST1005 This error is part of the plugin registration contract.
-		return fmt.Errorf(
-			"Registration error for plugin %s: Unsupported extension type: %s",
-			plugin.Name, extensionType,
+		registrationErr := fmt.Errorf(
+			"Registration error for plugin %s: %s",
+			plugin.Name, err,
 		)
+		registry.mu.Lock()
+		registry.recordFailureLocked("compiled", plugin, "", registrationErr)
+		registry.mu.Unlock()
+		return registrationErr
 	}
 
-	if err := schema.Validate(extension); err != nil {
-		validationErr, ok := err.(*ValidationError)
-		if !ok {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	if err := registry.registerPluginLocked(plugin, "compiled", nil); err != nil {
+		registry.recordFailureLocked("compiled", plugin, "", err)
+		return err
+	}
+	for _, extension := range registry.extensions {
+		if extension.plugin == plugin && extension.kind == kind && extension.name == name {
+			//lint:ignore ST1005 This error is part of the plugin registration contract.
+			err := fmt.Errorf(
+				"Registration error for plugin %s: duplicate %s extension %s",
+				plugin.Name, kind, name,
+			)
+			registry.recordFailureLocked("compiled", plugin, "", err)
 			return err
 		}
-		//lint:ignore ST1005 This error is part of the plugin registration contract.
-		return fmt.Errorf(
-			"Registration error for plugin %s: %s",
-			plugin.Name, validationErr.String(),
-		)
 	}
 
-	registry.entries = append(registry.entries, ExtensionEntry{
-		Plugin:    plugin,
-		Type:      extensionType,
-		Extension: extension,
-	})
+	extension.plugin = plugin
+	extension.kind = kind
+	extension.name = name
+	registry.extensions = append(registry.extensions, extension)
 	return nil
 }
 
-// RegisterLegacyFactory registers the extensions of a deprecated module
-// factory, always extractors first, then database mappers, then query plugins.
-func (registry *ExtensionRegistry) RegisterLegacyFactory(
-	plugin *Plugin,
-	factory *LegacyFactory,
-) error {
-	if factory == nil {
-		return nil
+// Catalog is the single inventory for compiled extensions, remote services,
+// and registrations that failed. Callers use this for both CLI and HTTP data.
+func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	result := []ServiceStatus{}
+	services := map[string]*RemoteService{}
+	for _, service := range registry.services {
+		services[service.Descriptor.Name] = service
 	}
-
-	groups := []struct {
-		extensionType string
-		get           func() []map[string]any
-	}{
-		{"extractor", factory.GetExtractors},
-		{"database", factory.GetDatabaseMappers},
-		{"query", factory.GetQueryPlugins},
-	}
-	for _, group := range groups {
-		if group.get == nil {
+	for _, context := range registry.plugins {
+		if service := services[context.Plugin.Name]; service != nil {
+			result = append(result, statusForService(service))
 			continue
 		}
-		for _, extension := range group.get() {
-			if err := registry.Register(plugin, group.extensionType, extension); err != nil {
-				return err
-			}
+		status := ServiceStatus{
+			Kind: "compiled", Name: context.Plugin.Name,
+			Version: context.Plugin.Version, Ready: true,
+			Requires: append([]string{}, context.Plugin.Requires...),
 		}
-	}
-	return nil
-}
-
-// GetSupportedExtensionTypes reports the registered schema types in order.
-func (registry *ExtensionRegistry) GetSupportedExtensionTypes() []string {
-	types := make([]string, len(registry.bindings))
-	for index, binding := range registry.bindings {
-		types[index] = binding.Type
-	}
-	return types
-}
-
-// GetExtensions reports the registered extensions in registration order.
-func (registry *ExtensionRegistry) GetExtensions() []ExtensionEntry {
-	return registry.entries
-}
-
-func (registry *ExtensionRegistry) schemaFor(extensionType string) *Schema {
-	for _, binding := range registry.bindings {
-		if binding.Type == extensionType {
-			return binding.Schema
-		}
-	}
-	return nil
-}
-
-// extensionName reports the name the registry checks for truthiness before any
-// schema runs. A missing extension object fails the same way.
-func extensionName(extension map[string]any) (string, bool) {
-	if extension == nil {
-		return "", false
-	}
-	value := property(extension, "name")
-	if !truthy(value) {
-		return "", false
-	}
-	return jsString(value), true
-}
-
-// jsString renders a value the way a template literal would.
-func jsString(value any) string {
-	if items, ok := value.([]any); ok {
-		parts := make([]string, len(items))
-		for index, item := range items {
-			if item == nil || isUndefined(item) {
+		for _, extension := range registry.extensions {
+			if extension.plugin.Name != context.Plugin.Name {
 				continue
 			}
-			parts[index] = jsString(item)
+			status.Extensions = append(status.Extensions, ExtensionStatus{
+				Type: extension.kind, Name: extension.name,
+			})
 		}
-		return strings.Join(parts, ",")
+		result = append(result, status)
 	}
-	if cast, _ := castString(value); cast != nil {
-		if text, ok := cast.(string); ok {
-			return text
+	result = append(result, registry.failed...)
+	return result
+}
+
+func (registry *ExtensionRegistry) registerPluginLocked(
+	plugin *Plugin,
+	kind string,
+	service *RemoteService,
+) error {
+	for _, registered := range registry.plugins {
+		if registered.Plugin.Name != plugin.Name {
+			continue
 		}
+		if registered.Plugin == plugin && kind == "compiled" {
+			return nil
+		}
+		if kind == "service" && service != nil {
+			for index, current := range registry.services {
+				if current.Descriptor.Name == plugin.Name && current.URL == service.URL {
+					registry.services[index] = service
+					registered.Plugin = plugin
+					kept := registry.failed[:0]
+					for _, failure := range registry.failed {
+						if failure.Kind != "service" || failure.URL != service.URL {
+							kept = append(kept, failure)
+						}
+					}
+					registry.failed = kept
+					return nil
+				}
+			}
+		}
+		return fmt.Errorf("duplicate plugin name %s", plugin.Name)
 	}
-	if isObjectLike(value) {
-		return "[object Object]"
+	registry.plugins = append(registry.plugins, &PluginContext{Plugin: plugin, Initialized: true})
+	if service != nil {
+		registry.services = append(registry.services, service)
 	}
-	return ""
+	return nil
+}
+
+func (registry *ExtensionRegistry) recordFailureLocked(
+	kind string,
+	plugin *Plugin,
+	address string,
+	err error,
+) {
+	status := ServiceStatus{Kind: kind, URL: address, Error: err.Error()}
+	if plugin != nil {
+		status.Name = plugin.Name
+		status.Version = plugin.Version
+	}
+	registry.failed = append(registry.failed, status)
+}
+
+func (registry *ExtensionRegistry) RecordFailure(
+	kind string,
+	name string,
+	version string,
+	address string,
+	err error,
+) {
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+	registry.recordFailureLocked(kind, &Plugin{Name: name, Version: version}, address, err)
 }

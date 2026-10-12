@@ -1,4 +1,4 @@
-import type { TAst, TPlugin, TPluginManager, TQueryAst, TQueryContext, TQueryPlugin, TAstTransformRule } from "@home-gallery/types";
+import type { TAst, TPlugin, TPluginManager, TQueryAst, TQueryContext, TQueryPlugin, TAstTransformRule } from "@home-gallery/types/browser";
 
 const SimilarQueryPlugin: TPlugin = {
   name: 'default',
@@ -21,7 +21,7 @@ const addSeedFromContext: TAstTransformRule = {
     const text: TAst = { type: 'text', value: similar?.seedId, col: ast.col };
     const cmp: TAst = { type: 'cmp', key: 'similar', op: '=', value: text, col: ast.col };
 
-    if (ast.value?.type == 'noop') {
+    if ((ast.value as TAst | undefined)?.type == 'noop') {
       // empty query
       return { ...ast, value: cmp };
     }
@@ -33,7 +33,7 @@ const addSeedFromContext: TAstTransformRule = {
 
 const setOrderBySimilar: TAstTransformRule = {
   types: ['query'],
-  transform(ast, context) {
+  transform(ast) {
     if (ast.orderBy || !hasSimilar(ast)) {
       return ast;
     }
@@ -47,9 +47,9 @@ const setOrderBySimilar: TAstTransformRule = {
 const mapSimilarKeyValue: TAstTransformRule = {
   types: ['keyValue'],
   keys: ['similar'],
-  transform(ast, context) {
+  transform(ast) {
     const valueAst = ast.value as TAst;
-    const value = { type: 'text', value: ast.value?.value || '', col: valueAst.col } as TAst;
+    const value = { type: 'text', value: valueAst?.value || '', col: valueAst.col } as TAst;
     return { ...ast, type: 'cmp', op: '=', value };
   }
 }
@@ -61,7 +61,7 @@ const similarQuery: TQueryPlugin = {
     setOrderBySimilar,
     mapSimilarKeyValue
   ],
-  queryHandler(ast: TQueryAst, context: TQueryContext, reason: string) {
+  queryHandler(ast: TQueryAst, context: TQueryContext, _reason: string) {
     return handleSimilarCmp(ast, context) || handleSimilarOrder(ast, context)
   }
 }
@@ -112,7 +112,7 @@ function handleSimilarCmp(ast: TQueryAst, context: TQueryContext): boolean {
 
 function getSeedScore(ast: TQueryAst, context: TQueryContext): TSeedScores {
   const { database: { entries } } = context.plugin
-  const seedId = ast.value?.value || '';
+  const seedId = `${(ast.value as TAst | undefined)?.value || ''}`;
   const seedEntry = (entries?.findAllByIdPrefix?.(seedId) || [])
     .find(entry => entry.semanticEmbedding || entry.similarityHash)
 

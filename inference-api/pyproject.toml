@@ -3,7 +3,7 @@ name = "reveries-inference-api"
 version = "0.1.0"
 description = "Local inference service for Reveries"
 license = "GPL-3.0-only"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE", "NOTICE", "licenses/*.txt"]
 requires-python = ">=3.13"
 dependencies = [
   "fastapi==0.116.1",
@@ -27,6 +27,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "--tb=short"
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
@@ -42,7 +43,9 @@ explicit = true
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
-exclude = ["tests", "download_models.py"]
+exclude = ["tests", "download_models.py", ".venv"]
+venvPath = "."
+venv = ".venv"
 
 [tool.ruff]
 line-length = 88

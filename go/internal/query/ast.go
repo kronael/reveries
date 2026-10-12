@@ -30,6 +30,12 @@ type Node struct {
 
 	Data    string
 	HasData bool
+
+	// Filter, Score and Sort are what Assemble derives from the node; they
+	// are not part of its JSON form.
+	Filter func(entry *Entry) (bool, error)
+	Score  func(entry *Entry) any
+	Sort   func(entries []*Entry) ([]*Entry, error)
 }
 
 type Undefined struct{}

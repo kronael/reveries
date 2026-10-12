@@ -452,7 +452,7 @@ func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 			state: WebappState{
 				BasePath: "/", InjectRemoteConsole: true, SerializedState: "{}",
 			},
-			contains: []string{`<script src="/remote-console.js"></script></head>`},
+			contains: []string{`<script src="remote-console.js"></script></head>`},
 		},
 		{
 			label: "the state replaces the placeholder",

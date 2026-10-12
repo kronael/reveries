@@ -8,7 +8,7 @@ func Apply(entries []*Taggable, source []Event) []*Taggable {
 
 	changed := make([]*Taggable, 0)
 	for _, event := range source {
-		if !valid(event) {
+		if !valid(event) || isCollectionEvent(event) {
 			continue
 		}
 		targets := make([]*Taggable, 0)

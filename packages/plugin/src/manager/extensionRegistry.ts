@@ -1,7 +1,7 @@
 import { Schema } from 'yup'
 
 import Logger from "@home-gallery/logger";
-import { TPlugin, TExtenstionType, TPluginExtension, TExtensionBase } from "@home-gallery/types";
+import type { TPlugin, TExtenstionType, TPluginExtension, TExtensionBase } from "@home-gallery/types/browser";
 
 export type TExtentionEntry = {
   plugin: TPlugin

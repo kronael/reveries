@@ -1,3 +1,5 @@
+import { toAbsoluteUrl } from './utils/toAbsoluteUrl'
+
 ((window, document) => {
   const queryParams = new URLSearchParams((document?.location?.search || '?').substring(1))
   const debugToken = queryParams.get('debugToken')
@@ -20,7 +22,7 @@
   const logMethods = ['debug', 'log', 'info', 'warn', 'error']
 
   const send = (method, ...args) => {
-    const url = new URL('api/debug/console', document?.baseURI || 'http://localhost:3000')
+    const url = toAbsoluteUrl('api/debug/console')
     fetch(url, {
       method: 'POST',
       headers: {

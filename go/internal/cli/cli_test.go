@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,21 +16,21 @@ func TestEnvNameUpperCasesAndSeparates(t *testing.T) {
 		key  string
 		want string
 	}{
-		{key: "baseDir", want: "GALLERY_BASE_DIR"},
-		{key: "configDir", want: "GALLERY_CONFIG_DIR"},
-		{key: "configPrefix", want: "GALLERY_CONFIG_PREFIX"},
-		{key: "cacheDir", want: "GALLERY_CACHE_DIR"},
-		{key: "plain", want: "GALLERY_PLAIN"},
-		{key: "camelCaseWithManyWords", want: "GALLERY_CAMEL_CASE_WITH_MANY_WORDS"},
-		{key: "aB", want: "GALLERY_A_B"},
+		{key: "baseDir", want: "REVERIES_BASE_DIR"},
+		{key: "configDir", want: "REVERIES_CONFIG_DIR"},
+		{key: "configPrefix", want: "REVERIES_CONFIG_PREFIX"},
+		{key: "cacheDir", want: "REVERIES_CACHE_DIR"},
+		{key: "plain", want: "REVERIES_PLAIN"},
+		{key: "camelCaseWithManyWords", want: "REVERIES_CAMEL_CASE_WITH_MANY_WORDS"},
+		{key: "aB", want: "REVERIES_A_B"},
 		// Every character that is not a letter or underscore becomes one.
-		{key: "a2b", want: "GALLERY_A_B"},
-		{key: "dashed-key", want: "GALLERY_DASHED_KEY"},
-		{key: "dotted.key", want: "GALLERY_DOTTED_KEY"},
-		{key: "with space", want: "GALLERY_WITH_SPACE"},
-		{key: "", want: "GALLERY_"},
+		{key: "a2b", want: "REVERIES_A_B"},
+		{key: "dashed-key", want: "REVERIES_DASHED_KEY"},
+		{key: "dotted.key", want: "REVERIES_DOTTED_KEY"},
+		{key: "with space", want: "REVERIES_WITH_SPACE"},
+		{key: "", want: "REVERIES_"},
 		// An upper case key gains an underscore before every letter.
-		{key: "ALLCAPS", want: "GALLERY__A_L_L_C_A_P_S"},
+		{key: "ALLCAPS", want: "REVERIES__A_L_L_C_A_P_S"},
 	}
 
 	for _, test := range tests {
@@ -41,12 +42,12 @@ func TestEnvNameUpperCasesAndSeparates(t *testing.T) {
 
 func TestResolveEnvReportsOnlyNonEmptyVariables(t *testing.T) {
 	env := map[string]string{
-		"GALLERY_BASE_DIR":      "/srv",
-		"GALLERY_CONFIG_PREFIX": "",
+		"REVERIES_BASE_DIR":      "/srv",
+		"REVERIES_CONFIG_PREFIX": "",
 	}
 
 	name, found := ResolveEnv(env, "baseDir")
-	if !found || name != "GALLERY_BASE_DIR" {
+	if !found || name != "REVERIES_BASE_DIR" {
 		t.Errorf("baseDir = %q/%v", name, found)
 	}
 	if _, found := ResolveEnv(env, "configPrefix"); found {
@@ -59,14 +60,14 @@ func TestResolveEnvReportsOnlyNonEmptyVariables(t *testing.T) {
 
 func TestUseEnvDefaultsOverridesOnlySetVariables(t *testing.T) {
 	env := map[string]string{
-		"GALLERY_BASE_DIR":      "/srv/gallery",
-		"GALLERY_CONFIG_PREFIX": "",
+		"REVERIES_BASE_DIR":      "/srv/gallery",
+		"REVERIES_CONFIG_PREFIX": "",
 	}
 	keys := []string{"baseDir", "configPrefix", "cacheDir"}
 	config := map[string]string{
 		"baseDir":      "~",
 		"configPrefix": "fallback",
-		"cacheDir":     "{baseDir}/.cache",
+		"cacheDir":     "{baseDir}/.cache/reveries",
 	}
 
 	UseEnvDefaults(keys, config, env)
@@ -74,7 +75,7 @@ func TestUseEnvDefaultsOverridesOnlySetVariables(t *testing.T) {
 	want := map[string]string{
 		"baseDir":      "/srv/gallery",
 		"configPrefix": "fallback",
-		"cacheDir":     "{baseDir}/.cache",
+		"cacheDir":     "{baseDir}/.cache/reveries",
 	}
 	if !reflect.DeepEqual(config, want) {
 		t.Errorf("config = %v, want %v", config, want)
@@ -82,18 +83,18 @@ func TestUseEnvDefaultsOverridesOnlySetVariables(t *testing.T) {
 }
 
 func TestEnvDefaultTreatsAnEmptyVariableAsUnset(t *testing.T) {
-	env := map[string]string{"GALLERY_PLAIN": ""}
+	env := map[string]string{"REVERIES_PLAIN": ""}
 	if got := EnvDefault(env, "plain", "fallback"); got != "fallback" {
 		t.Errorf("EnvDefault = %q, want the default", got)
 	}
-	env["GALLERY_PLAIN"] = "set"
+	env["REVERIES_PLAIN"] = "set"
 	if got := EnvDefault(env, "plain", "fallback"); got != "set" {
 		t.Errorf("EnvDefault = %q, want the variable", got)
 	}
 }
 
 func TestResolveAllExpandsConfigurationValues(t *testing.T) {
-	env := map[string]string{"HOME": "/home/tester", "GALLERY_CACHE_DIR": "/var/cache"}
+	env := map[string]string{"HOME": "/home/tester", "REVERIES_CACHE_DIR": "/var/cache"}
 
 	tests := []struct {
 		label  string
@@ -186,7 +187,7 @@ func TestResolveAllExpandsConfigurationValues(t *testing.T) {
 }
 
 func TestResolveAllPrefersTheEnvironment(t *testing.T) {
-	env := map[string]string{"HOME": "/home/tester", "GALLERY_CACHE_DIR": "/var/cache"}
+	env := map[string]string{"HOME": "/home/tester", "REVERIES_CACHE_DIR": "/var/cache"}
 	object := map[string]any{"cacheDir": "/ignored"}
 
 	ResolveAll(object, []string{"cacheDir"}, map[string]any{}, "/base", env)
@@ -201,9 +202,9 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 	env := map[string]string{"HOME": "/home/tester"}
 	config := map[string]any{
 		"baseDir":      "~",
-		"configDir":    "{baseDir}/.config/home-gallery",
+		"configDir":    "{baseDir}/.config/reveries",
 		"configPrefix": "",
-		"cacheDir":     "{baseDir}/.cache/home-gallery",
+		"cacheDir":     "{baseDir}/.cache/reveries",
 		"sources": []any{
 			map[string]any{
 				"dir":   "~/Pictures",
@@ -212,7 +213,7 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 		},
 		"storage":  map[string]any{"dir": "{cacheDir}/storage"},
 		"database": map[string]any{"file": "{configDir}/{configPrefix}database.db"},
-		"logger":   []any{map[string]any{"file": "{configDir}/gallery.log"}},
+		"logger":   []any{map[string]any{"file": "{configDir}/reveries.log"}},
 	}
 
 	ResolveConfig(config, "/srv/gallery", env)
@@ -220,7 +221,7 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 	if config["baseDir"] != "/home/tester" {
 		t.Errorf("baseDir = %v", config["baseDir"])
 	}
-	if config["configDir"] != "/home/tester/.config/home-gallery" {
+	if config["configDir"] != "/home/tester/.config/reveries" {
 		t.Errorf("configDir = %v", config["configDir"])
 	}
 
@@ -228,17 +229,17 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 	if source["dir"] != "/home/tester/Pictures" {
 		t.Errorf("source dir = %v", source["dir"])
 	}
-	if source["index"] != "/home/tester/.config/home-gallery/Pictures.idx" {
+	if source["index"] != "/home/tester/.config/reveries/Pictures.idx" {
 		t.Errorf("source index = %v", source["index"])
 	}
 
 	storage := config["storage"].(map[string]any)
-	if storage["dir"] != "/home/tester/.cache/home-gallery/storage" {
+	if storage["dir"] != "/home/tester/.cache/reveries/storage" {
 		t.Errorf("storage dir = %v", storage["dir"])
 	}
 
 	logger := config["logger"].([]any)[0].(map[string]any)
-	if logger["file"] != "/home/tester/.config/home-gallery/gallery.log" {
+	if logger["file"] != "/home/tester/.config/reveries/reveries.log" {
 		t.Errorf("logger file = %v", logger["file"])
 	}
 }
@@ -479,7 +480,7 @@ func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
 	if config["baseDir"] != "~" {
 		t.Errorf("baseDir = %v", config["baseDir"])
 	}
-	if config["configDir"] != "{baseDir}/.config/home-gallery" {
+	if config["configDir"] != "{baseDir}/.config/reveries" {
 		t.Errorf("configDir = %v", config["configDir"])
 	}
 	if sources, ok := config["sources"].([]any); !ok || len(sources) != 0 {
@@ -551,8 +552,8 @@ func TestExpandConfigDefaultsKeepsConfiguredValues(t *testing.T) {
 
 func TestExpandConfigDefaultsReadsTheEnvironment(t *testing.T) {
 	config := ExpandConfigDefaults(map[string]any{}, map[string]string{
-		"GALLERY_BASE_DIR":      "/srv/gallery",
-		"GALLERY_CONFIG_PREFIX": "work-",
+		"REVERIES_BASE_DIR":      "/srv/gallery",
+		"REVERIES_CONFIG_PREFIX": "work-",
 	})
 
 	if config["baseDir"] != "/srv/gallery" {
@@ -870,18 +871,18 @@ func TestConfigLookupFilesFollowTheSearchOrder(t *testing.T) {
 	files := ConfigLookupFiles(lookup)
 	want := []string{
 		"/explicit.yml",
-		"/configured/gallery.config.yml",
-		"/configured/gallery.config.json",
-		"/work/gallery.config.yml",
-		"/work/gallery.config.json",
-		"/gallery/gallery.config.yml",
-		"/gallery/gallery.config.json",
-		"/home/tester/.config/home-gallery/gallery.config.yml",
-		"/home/tester/.config/home-gallery/gallery.config.json",
-		"/home/tester/.gallery.config.yml",
-		"/home/tester/.gallery.config.json",
-		"/etc/gallery.config.yml",
-		"/etc/gallery.config.json",
+		"/configured/reveries.config.yml",
+		"/configured/reveries.config.json",
+		"/work/reveries.config.yml",
+		"/work/reveries.config.json",
+		"/gallery/reveries.config.yml",
+		"/gallery/reveries.config.json",
+		"/home/tester/.config/reveries/reveries.config.yml",
+		"/home/tester/.config/reveries/reveries.config.json",
+		"/home/tester/.reveries.config.yml",
+		"/home/tester/.reveries.config.json",
+		"/etc/reveries.config.yml",
+		"/etc/reveries.config.json",
 	}
 	if !reflect.DeepEqual(files, want) {
 		t.Errorf("candidates = %v, want %v", files, want)
@@ -895,7 +896,7 @@ func TestConfigLookupSkipsUnsetSources(t *testing.T) {
 		HomeDir:    "/home/tester",
 	})
 	for _, file := range files {
-		if file == "/explicit.yml" || file == "/configured/gallery.config.yml" {
+		if file == "/explicit.yml" || file == "/configured/reveries.config.yml" {
 			t.Errorf("unset source %s was searched", file)
 		}
 	}
@@ -912,13 +913,13 @@ func TestConfigLookupSkipsUnsetSources(t *testing.T) {
 }
 
 func TestDefaultDirectoriesFollowThePlatform(t *testing.T) {
-	if got := DefaultConfigDir("/home/tester", false); got != "/home/tester/.config/home-gallery" {
+	if got := DefaultConfigDir("/home/tester", false); got != "/home/tester/.config/reveries" {
 		t.Errorf("config dir = %q", got)
 	}
-	if got := DefaultCacheDir("/home/tester", false); got != "/home/tester/.cache" {
+	if got := DefaultCacheDir("/home/tester", false); got != "/home/tester/.cache/reveries" {
 		t.Errorf("cache dir = %q", got)
 	}
-	if got := DefaultConfigDir(`C:\home`, true); got != `C:\home/home-gallery/config` {
+	if got := DefaultConfigDir(`C:\home`, true); got != `C:\home/reveries/config` {
 		t.Errorf("windows config dir = %q", got)
 	}
 }
@@ -929,11 +930,11 @@ func TestFindConfigReportsTheFirstExisting(t *testing.T) {
 	}
 
 	present := map[string]bool{
-		"/work/gallery.config.json":                            true,
-		"/home/tester/.config/home-gallery/gallery.config.yml": true,
+		"/work/reveries.config.json":                        true,
+		"/home/tester/.config/reveries/reveries.config.yml": true,
 	}
 	found, ok := FindConfig(lookup, func(file string) bool { return present[file] })
-	if !ok || found != "/work/gallery.config.json" {
+	if !ok || found != "/work/reveries.config.json" {
 		t.Errorf("found = %q/%v, want the working directory file", found, ok)
 	}
 
@@ -947,15 +948,15 @@ func TestConfigFormatOfRecognisesExtensions(t *testing.T) {
 		file string
 		want ConfigFormat
 	}{
-		{file: "gallery.config.yml", want: ConfigFormatYAML},
-		{file: "gallery.config.yaml", want: ConfigFormatYAML},
-		{file: "GALLERY.CONFIG.YML", want: ConfigFormatYAML},
+		{file: "reveries.config.yml", want: ConfigFormatYAML},
+		{file: "reveries.config.yaml", want: ConfigFormatYAML},
+		{file: "REVERIES.CONFIG.YML", want: ConfigFormatYAML},
 		{file: "config.YaMl", want: ConfigFormatYAML},
 		{file: ".yml", want: ConfigFormatYAML},
-		{file: "gallery.config.json", want: ConfigFormatJSON},
-		{file: "GALLERY.CONFIG.JSON", want: ConfigFormatJSON},
-		{file: "gallery.config.txt", want: ConfigFormatUnknown},
-		{file: "gallery.config", want: ConfigFormatUnknown},
+		{file: "reveries.config.json", want: ConfigFormatJSON},
+		{file: "REVERIES.CONFIG.JSON", want: ConfigFormatJSON},
+		{file: "reveries.config.txt", want: ConfigFormatUnknown},
+		{file: "reveries.config", want: ConfigFormatUnknown},
 		{file: "gallery.yml.txt", want: ConfigFormatUnknown},
 	}
 
@@ -970,7 +971,7 @@ func TestReadConfigReportsBadFiles(t *testing.T) {
 	dir := t.TempDir()
 	env := map[string]string{"HOME": "/home/tester"}
 
-	unknown := filepath.Join(dir, "gallery.config.txt")
+	unknown := filepath.Join(dir, "reveries.config.txt")
 	_, err := ReadConfig(unknown, env)
 	want := "Unknown file extension of '" + unknown + "'. Expect a .yaml or .json file"
 	if err == nil || err.Error() != want {
@@ -984,7 +985,7 @@ func TestReadConfigReportsBadFiles(t *testing.T) {
 		t.Errorf("error = %v, want %q", err, want)
 	}
 
-	yamlFile := filepath.Join(dir, "gallery.config.yml")
+	yamlFile := filepath.Join(dir, "reveries.config.yml")
 	if err := os.WriteFile(yamlFile, []byte("sources: []\n"), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
@@ -1018,8 +1019,8 @@ func TestReadDataExpandsAndResolves(t *testing.T) {
 	}
 }
 
-// The oracle's yaml reader leaves a merge key in place rather than folding the
-// aliased entries into the parent map.
+// Reveries preserves merge keys instead of folding aliased entries into the
+// parent map.
 func TestParseConfigKeepsMergeKeys(t *testing.T) {
 	config, err := ParseConfig(
 		[]byte("defaults: &d\n  dir: /photos\nsources:\n  - <<: *d\n"),
@@ -1052,6 +1053,36 @@ func TestParseConfigNormalisesYamlNumbers(t *testing.T) {
 	port := config["server"].(map[string]any)["port"]
 	if _, ok := port.(float64); !ok {
 		t.Errorf("port = %T, want a float", port)
+	}
+}
+
+func TestParseConfigRejectsADocumentThatIsNotAnObject(t *testing.T) {
+	cases := []struct {
+		name   string
+		raw    string
+		format ConfigFormat
+		kind   string
+	}{
+		{"empty yaml", "", ConfigFormatYAML, "empty"},
+		{"comment yaml", "# nothing\n", ConfigFormatYAML, "empty"},
+		{"null json", "null", ConfigFormatJSON, "empty"},
+		{"list", "- a\n", ConfigFormatYAML, "a list"},
+		{"string", "text\n", ConfigFormatYAML, "a string"},
+		{"number", "42\n", ConfigFormatYAML, "a number"},
+		{"boolean", "true\n", ConfigFormatYAML, "a boolean"},
+		{"json list", "[]", ConfigFormatJSON, "a list"},
+	}
+	for _, test := range cases {
+		_, err := ParseConfig([]byte(test.raw), test.format)
+		var notObject *NotObjectError
+		if !errors.As(err, &notObject) || notObject.Kind != test.kind {
+			t.Errorf("%s: error = %v, want kind %q", test.name, err, test.kind)
+			continue
+		}
+		want := "configuration is " + test.kind + ", not an object"
+		if err.Error() != want {
+			t.Errorf("%s: error = %q, want %q", test.name, err, want)
+		}
 	}
 }
 

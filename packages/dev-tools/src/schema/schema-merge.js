@@ -7,7 +7,7 @@ import { glob } from 'glob'
 
 export async function schemaMerge() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8'))
-  const config = pkg?.gallery?.config
+  const config = pkg?.reveries?.config
   if (!config) {
     return
   }
@@ -18,8 +18,9 @@ export async function schemaMerge() {
   }
 
 
-  const schema = await access(schemaFile)
-    .then(async () => JSON.parse(await readFile(schemaFile, 'utf-8')), () => ({
+  const sourceFile = config.source || schemaFile
+  const schema = await access(sourceFile)
+    .then(async () => JSON.parse(await readFile(sourceFile, 'utf-8')), () => ({
       $schema: 'https://json-schema.org/draft/2020-12/schema',
       $id: 'https://schema.home-gallery.org/',
       title: schemaFile.replace(/\.schema\.json$/, ''),
@@ -55,7 +56,7 @@ export async function schemaMerge() {
   await writeFile(schemaFile, JSON.stringify(schema, null, 2), 'utf-8')
   console.log(`Merged ${count} schemas into ${schemaFile}`)
 
-  const typeFile = pkg?.gallery?.config?.type
+  const typeFile = config.type
   if (!typeFile) {
     return
   }

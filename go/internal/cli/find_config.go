@@ -7,16 +7,16 @@ import "path/filepath"
 const FindConfigLogModule = "cli.config.find"
 
 // DefaultConfigFilename is the configuration a fresh install writes.
-const DefaultConfigFilename = "gallery.config.yml"
+const DefaultConfigFilename = "reveries.config.yml"
 
 // configFiles are the names looked for in every candidate directory.
-var configFiles = []string{"gallery.config.yml", "gallery.config.json"}
+var configFiles = []string{"reveries.config.yml", "reveries.config.json"}
 
 // ConfigLookup is where the configuration search happens.
 type ConfigLookup struct {
-	// ConfigFile is the GALLERY_CONFIG variable, which wins outright.
+	// ConfigFile is the REVERIES_CONFIG variable, which wins outright.
 	ConfigFile string
-	// ConfigDir is the GALLERY_CONFIG_DIR variable.
+	// ConfigDir is the REVERIES_CONFIG_DIR variable.
 	ConfigDir  string
 	WorkingDir string
 	GalleryDir string
@@ -27,17 +27,17 @@ type ConfigLookup struct {
 // DefaultConfigDir is where a configuration lives when none is configured.
 func DefaultConfigDir(homeDir string, windows bool) string {
 	if windows {
-		return filepath.Join(homeDir, "home-gallery", "config")
+		return filepath.Join(homeDir, "reveries", "config")
 	}
-	return filepath.Join(homeDir, ".config", "home-gallery")
+	return filepath.Join(homeDir, ".config", "reveries")
 }
 
 // DefaultCacheDir is where derived files live when none is configured.
 func DefaultCacheDir(homeDir string, windows bool) string {
 	if windows {
-		return filepath.Join(homeDir, "home-gallery")
+		return filepath.Join(homeDir, "reveries")
 	}
-	return filepath.Join(homeDir, ".cache")
+	return filepath.Join(homeDir, ".cache", "reveries")
 }
 
 // expandFiles names every configuration file in a directory.

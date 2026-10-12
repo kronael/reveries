@@ -412,93 +412,6 @@ func TestReadEntryFilesReturnsCorruptMetadataError(t *testing.T) {
 	}
 }
 
-func TestCachedEntryFilesUsesCacheAndFallsBackOnlyWhenMissing(t *testing.T) {
-	root := newStorageTestRoot(t)
-	const sha1sum = "dddddddddddddddddddddddddddddddddddddddd"
-	entry := Entry{
-		IndexName: "idx", Filename: "photos/d.jpg", SHA1Sum: sha1sum,
-		Files: []string{}, Meta: NewMetadata(),
-	}
-	storagePaths := GetStoragePaths(sha1sum)
-	storageFilename := nodePathJoin(
-		storagePaths.Dir, storagePaths.Prefix+"-meta.json",
-	)
-	if err := WriteStorageFile(
-		&entry, root, storageFilename, []byte(`{"source":"disk"}`),
-	); err != nil {
-		t.Fatal(err)
-	}
-	cacheMeta := NewMetadata()
-	if err := cacheMeta.Set("meta", json.RawMessage(`{"source":"cache"}`)); err != nil {
-		t.Fatal(err)
-	}
-	cacheEntry := entry
-	cacheEntry.Files = []string{"cached-file"}
-	cacheEntry.Meta = cacheMeta
-	cacheFilename := GetEntryFilesCacheFilename(entry)
-	if _, err := UpdateEntryFilesCache(
-		root, cacheFilename, []Entry{cacheEntry}, nil,
-	); err != nil {
-		t.Fatal(err)
-	}
-	cachePaths := GetStoragePaths(GetEntryFilesCacheID(entry))
-	fullStorage := filepath.Join(root, storageFilename)
-	fullCache := filepath.Join(root, cacheFilename)
-	t.Cleanup(func() {
-		removeStorageTestPath(t, fullCache)
-		removeStorageTestPath(t, fullStorage)
-		removeStorageTestPath(t, filepath.Join(root, cachePaths.Dir))
-		removeStorageTestPath(t, filepath.Join(root, cachePaths.Dir[:2]))
-		removeStorageTestPath(t, filepath.Join(root, storagePaths.Dir))
-		removeStorageTestPath(t, filepath.Join(root, storagePaths.Dir[:2]))
-		removeStorageTestPath(t, root)
-	})
-	reader := NewCachedEntryFilesReader(root, 2)
-	got, err := reader.Read(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got.Files, []string{"cached-file"}) {
-		t.Fatalf("cached files = %v", got.Files)
-	}
-	reader.Clear()
-	removeStorageTestPath(t, fullCache)
-	got, err = reader.Read(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(got.Files, []string{storageFilename}) {
-		t.Fatalf("fallback files = %v", got.Files)
-	}
-}
-
-func TestCachedEntryFilesReturnsCorruptCacheError(t *testing.T) {
-	root := newStorageTestRoot(t)
-	entry := Entry{
-		IndexName: "idx", Filename: "photos/e.jpg",
-		SHA1Sum: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-	}
-	cacheFilename := GetEntryFilesCacheFilename(entry)
-	fullCache := filepath.Join(root, cacheFilename)
-	if err := os.MkdirAll(filepath.Dir(fullCache), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(fullCache, []byte("not gzip"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	cachePaths := GetStoragePaths(GetEntryFilesCacheID(entry))
-	t.Cleanup(func() {
-		removeStorageTestPath(t, fullCache)
-		removeStorageTestPath(t, filepath.Join(root, cachePaths.Dir))
-		removeStorageTestPath(t, filepath.Join(root, cachePaths.Dir[:2]))
-		removeStorageTestPath(t, root)
-	})
-	_, err := NewCachedEntryFilesReader(root, 2).Read(entry)
-	if err == nil || !strings.Contains(err.Error(), "read entry files cache") {
-		t.Fatalf("corrupt cache error = %v", err)
-	}
-}
-
 func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 	for _, dryRun := range []bool{true, false} {
 		t.Run(fmt.Sprintf("dryRun=%v", dryRun), func(t *testing.T) {
@@ -535,6 +448,14 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 				),
 				[]byte("ignored below max depth"),
 			)
+			originalFiles := make(map[string][]byte, len(fixture.files))
+			for _, filename := range fixture.files {
+				data, err := os.ReadFile(filename)
+				if err != nil {
+					t.Fatal(err)
+				}
+				originalFiles[filename] = data
+			}
 
 			stats, err := PurgeOrphanFiles(PurgeOptions{
 				StorageDir: fixture.storageDir, DatabaseFile: databaseFile,
@@ -552,6 +473,15 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			}
 			if !dryRun && !errors.Is(statErr, os.ErrNotExist) {
 				t.Fatalf("orphan stat error = %v", statErr)
+			}
+			for filename, expected := range originalFiles {
+				if !dryRun && filename == orphanFile {
+					continue
+				}
+				actual, err := os.ReadFile(filename)
+				if err != nil || !bytes.Equal(actual, expected) {
+					t.Errorf("purge changed retained file %s: %v", filename, err)
+				}
 			}
 		})
 	}

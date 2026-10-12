@@ -12,9 +12,8 @@ import (
 
 // ExifFeatureTags are the tags the gallery pipeline reads from an extraction.
 //
-// Parity is gated on these rather than on the whole payload: the rest of the
-// output carries file system state and the tool's own version, which change
-// with the environment rather than with the port.
+// These are the stable contract fields. The rest of the payload carries file
+// system state and the tool's own version, which change with the environment.
 var ExifFeatureTags = []string{
 	"Make",
 	"Model",
@@ -32,9 +31,8 @@ var ExifFeatureTags = []string{
 	"FileType",
 }
 
-// ExifDateTags are read but not compared: the reader the oracle uses infers a
-// timezone from the coordinates and renders the date in it, which is its own
-// behaviour rather than the binary's. See BUGS.md RV19.
+// ExifDateTags are read without assuming a timezone: readers may infer one
+// from coordinates and render the date in it. See BUGS.md RV19.
 var ExifDateTags = []string{"DateTimeOriginal", "CreateDate"}
 
 // ExifVolatileTags carry environment state rather than media metadata.

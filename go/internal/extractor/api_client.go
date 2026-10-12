@@ -12,6 +12,8 @@ import (
 	"math"
 	"net/http"
 	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 // ErrorThreshold is the number of consecutive failures after which an API
@@ -159,7 +161,7 @@ func (api *APIServerEntry) Process(entry *Entry) {
 	if err := api.task(entry); err != nil {
 		api.logWarn(fmt.Sprintf(
 			"Failed to fetch %s for %s: %s",
-			api.options.Name, entry, JSError(err),
+			api.options.Name, entry, common.JSError(err),
 		))
 		api.currentErrors++
 		if api.currentErrors > ErrorThreshold {
@@ -228,12 +230,6 @@ func (api *APIServerEntry) fetch(buffer []byte) (any, error) {
 		return nil, err
 	}
 	return ParseResponseBody(body)
-}
-
-// JSError renders an error the way a JavaScript template literal renders an
-// Error instance, which is how the failure message embeds it.
-func JSError(err error) string {
-	return "Error: " + err.Error()
 }
 
 // StatusError reports a response outside the 2xx range.

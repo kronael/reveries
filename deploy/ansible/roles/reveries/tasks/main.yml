@@ -1,0 +1,156 @@
+---
+- name: Validate the final runtime image identities
+  ansible.builtin.assert:
+    that:
+      - reveries_image == "reveries:local"
+      - reveries_image_id is match('^sha256:[0-9a-f]{64}$')
+      - reveries_source_commit is match('^[0-9a-f]{40}$')
+      - reveries_inference_image == "reveries-inference:local"
+      - reveries_inference_image_id is match('^sha256:[0-9a-f]{64}$')
+      - reveries_inference_source_commit == reveries_source_commit
+    fail_msg: >-
+      Set both full local image IDs and their shared source commit.
+    quiet: true
+
+- name: Inspect the gallery image
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - image
+      - inspect
+      - "{{ reveries_image }}"
+  check_mode: false
+  changed_when: false
+  register: reveries_gallery_image_inspect
+
+- name: Inspect the inference image
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/docker
+      - image
+      - inspect
+      - "{{ reveries_inference_image }}"
+  check_mode: false
+  changed_when: false
+  register: reveries_inference_image_inspect
+
+- name: Verify image provenance and entrypoints
+  vars:
+    gallery_image: "{{ (reveries_gallery_image_inspect.stdout | from_json)[0] }}"
+    inference_image: >-
+      {{ (reveries_inference_image_inspect.stdout | from_json)[0] }}
+  ansible.builtin.assert:
+    that:
+      - gallery_image.Id == reveries_image_id
+      - >-
+        gallery_image.Config.Labels['org.opencontainers.image.revision'] ==
+        reveries_source_commit
+      - gallery_image.Config.Entrypoint == ['/app/reveries']
+      - inference_image.Id == reveries_inference_image_id
+      - >-
+        inference_image.Config.Labels['org.opencontainers.image.revision'] ==
+        reveries_inference_source_commit
+      - inference_image.Config.Entrypoint == ['python', '-m', 'uvicorn']
+    fail_msg: The local images do not match the reviewed provenance.
+    quiet: true
+
+- name: Inspect the data root
+  ansible.builtin.stat:
+    path: "{{ reveries_data_dir }}"
+  register: reveries_data_root
+
+- name: Preserve the existing data root
+  ansible.builtin.assert:
+    that:
+      - reveries_data_root.stat.isdir | default(false)
+      - reveries_data_root.stat.uid == reveries_uid
+      - reveries_data_root.stat.gid == reveries_gid
+    fail_msg: >-
+      The existing Reveries data root is absent or has an unexpected owner.
+    quiet: true
+
+- name: Inspect durable gallery files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ reveries_data_dir }}/photos.idx"
+    - "{{ reveries_data_dir }}/database.db"
+    - "{{ reveries_data_dir }}/events.db"
+    - "{{ reveries_data_dir }}/photos/CREDITS.json"
+  register: reveries_durable_files
+
+- name: Preserve durable gallery files
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg | default(false)
+      - item.stat.size | default(0) > 0
+    fail_msg: "Required durable file {{ item.item }} is absent or empty."
+    quiet: true
+  loop: "{{ reveries_durable_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Count source photos
+  ansible.builtin.find:
+    paths: "{{ reveries_data_dir }}/photos"
+    recurse: true
+    file_type: file
+    excludes:
+      - CREDITS.json
+  register: reveries_source_photos
+
+- name: Preserve the authorized source library
+  ansible.builtin.assert:
+    that:
+      - reveries_source_photos.matched >= 176
+    fail_msg: The source library must contain at least 176 photos.
+    quiet: true
+
+- name: Install managed data directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ reveries_owner }}"
+    group: "{{ reveries_group }}"
+    mode: "0755"
+  loop:
+    - "{{ reveries_data_dir }}/config"
+    - "{{ reveries_data_dir }}/storage"
+
+- name: Install the Reveries configuration
+  ansible.builtin.template:
+    src: reveries.config.yml.j2
+    dest: "{{ reveries_data_dir }}/config/reveries.config.yml"
+    owner: "{{ reveries_owner }}"
+    group: "{{ reveries_group }}"
+    mode: "0644"
+    backup: true
+  notify: Restart Reveries
+
+- name: Install the Compose owner
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ reveries_data_dir }}/docker-compose.yml"
+    owner: "{{ reveries_owner }}"
+    group: "{{ reveries_group }}"
+    mode: "0644"
+    backup: true
+    validate: /usr/bin/docker compose -f %s config --quiet
+  notify: Restart Reveries
+
+- name: Install the systemd owner
+  ansible.builtin.template:
+    src: reveries.service.j2
+    dest: "/etc/systemd/system/{{ reveries_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: Restart Reveries
+
+- name: Enable the existing service owner
+  ansible.builtin.systemd:
+    name: "{{ reveries_service_name }}.service"
+    enabled: true
+    state: started
+    daemon_reload: true

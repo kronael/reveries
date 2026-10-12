@@ -1,7 +1,7 @@
 import t from 'tap'
 
 import { QueryExecutor } from './queryExecutor.js'
-import { TQueryPlugin, TAst, TQueryAst, TQueryContext } from '@home-gallery/types'
+import { TQueryPlugin, TAst, TQueryAst, TQueryContext } from '@home-gallery/types/browser'
 import { createQueryContext, createEntryMock } from './query-test-utils.js'
 
 t.test('QueryExecutor', async t => {

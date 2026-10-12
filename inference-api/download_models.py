@@ -47,26 +47,9 @@ def download_models(
         )
 
 
-def warm_object_detector(settings: Settings) -> None:
-    """Load the detector once so its backbone is cached.
-
-    The detection checkpoint names a timm backbone that is a separate
-    repository, fetched when the model is constructed rather than when the
-    checkpoint is downloaded. Loading it here puts it in the Hub cache, which
-    the runtime reads offline.
-    """
-    from transformers import AutoModelForObjectDetection
-
-    AutoModelForObjectDetection.from_pretrained(
-        settings.model_dir / "objects",
-        local_files_only=False,
-    )
-
-
 def main() -> None:
     settings = get_settings()
     download_models(settings)
-    warm_object_detector(settings)
 
 
 if __name__ == "__main__":

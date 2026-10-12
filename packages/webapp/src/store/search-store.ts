@@ -7,11 +7,14 @@ export interface Search {
   query?: string
 }
 
+export type SearchErrorOwner = 'database' | 'search'
+
 export interface SearchStore {
   query: Search
   error?: string
+  errorOwner?: SearchErrorOwner
   search: (query: Search) => void
-  setError: (error?: string) => void
+  setError: (error?: string, owner?: SearchErrorOwner) => void
 }
 
 export const useSearchStore = create<
@@ -20,12 +23,34 @@ export const useSearchStore = create<
     ["zustand/persist", SearchStore]
   ]
   >(
-  persist((set, get) => ({
+  persist((set) => ({
     query: { type: 'none' },
 
     search: (query: Search) => {
-      set((state) => ({...state, query, error: undefined}))
+      set((state) => {
+        if (state.error !== undefined && state.errorOwner === 'database') {
+          return {...state, query}
+        }
+        return {...state, query, error: undefined, errorOwner: undefined}
+      })
     },
-    setError: (error?: string) => set(state => ({...state, error})),
+    setError: (error?: string, owner: SearchErrorOwner = 'search') => {
+      set(state => {
+        if (error === undefined) {
+          if (state.error === undefined) return state
+          if (owner === 'database' && state.errorOwner !== 'database') return state
+          if (owner === 'search' && state.errorOwner === 'database') return state
+          return {...state, error: undefined, errorOwner: undefined}
+        }
+        if (
+          owner === 'search'
+          && state.error !== undefined
+          && state.errorOwner === 'database'
+        ) {
+          return state
+        }
+        return {...state, error, errorOwner: owner}
+      })
+    },
   }), { name: 'gallery-search' })
 )

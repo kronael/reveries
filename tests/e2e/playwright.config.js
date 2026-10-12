@@ -1,21 +1,30 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/**
- * The suite runs against a gallery that is already serving, named by
- * GALLERY_URL. It never starts one itself, so the same suite can check the
- * Go server, the TypeScript server, or a deployed instance.
- */
-const baseURL = process.env.GALLERY_URL || 'http://127.0.0.1:49179'
+const url = process.env.REVERIES_URL || 'http://127.0.0.1:49179'
+const baseURL = url.endsWith('/') ? url : `${url}/`
+const { REVERIES_USER, REVERIES_PASSWORD } = process.env
+const reporters = [['list']]
+if (process.env.FORBID_SKIPS === '1') reporters.push(['./no-skips-reporter.mjs'])
+else reporters.push(['html', { open: 'never', outputFolder: 'report' }])
 
 export default defineConfig({
   testDir: './specs',
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
+  globalTimeout: 4 * 60 * 1000,
   retries: 0,
-  workers: 2,
-  reporter: [['list'], ['html', { open: 'never', outputFolder: 'report' }]],
+  timeout: 2 * 60 * 1000,
+  workers: 1,
+  reporter: reporters,
   use: {
     baseURL,
+    ...(REVERIES_USER && {
+      httpCredentials: {
+        username: REVERIES_USER,
+        password: REVERIES_PASSWORD ?? '',
+        send: 'always',
+      },
+    }),
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

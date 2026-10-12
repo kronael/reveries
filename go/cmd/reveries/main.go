@@ -1,0 +1,725 @@
+// Command reveries manages and serves a Reveries gallery.
+package main
+
+import (
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+)
+
+const shutdownTimeout = 10 * time.Second
+
+const initialEntryCount = 50
+
+type sourceLaunch struct {
+	Import       bool
+	Watch        bool
+	Options      gallerypipeline.ImportOptions
+	WatchOptions gallerypipeline.WatchOptions
+}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "Failed:", err)
+		var exitErr *cliExitError
+		if errors.As(err, &exitErr) {
+			os.Exit(exitErr.Code)
+		}
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	runtime, err := defaultCLIRuntime()
+	if err != nil {
+		return err
+	}
+	return runCLI(context.Background(), args, runtime)
+}
+
+type Gallery struct {
+	DatabaseFile string
+	EventsFile   string
+	StorageDir   string
+	WebappDir    string
+	Address      string
+	KeyFile      string
+	CertFile     string
+
+	config *galleryConfig
+	logger *log.Logger
+	auth   *server.Auth
+
+	sources    []server.DownloadableSource
+	debugToken string
+
+	queries *plugins.QueryExecutor
+	plugins *plugins.ExtensionRegistry
+
+	webapp              *common.JSObject
+	basePath            string
+	injectRemoteConsole bool
+
+	streams *eventStreams
+
+	refreshMutex  sync.Mutex
+	stateMutex    sync.RWMutex
+	generation    *galleryGeneration
+	databaseError error
+	eventsError   error
+}
+
+func loadGallery(configFile string) (*Gallery, error) {
+	absoluteConfig, err := filepath.Abs(configFile)
+	if err != nil {
+		return nil, fmt.Errorf("resolve config path: %w", err)
+	}
+	config, err := readGalleryConfig(absoluteConfig, environment())
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
+	}
+	registry := plugins.NewExtensionRegistry(nil, nil)
+	if _, err := loadConfiguredPluginServices(
+		context.Background(), config, registry, false,
+	); err != nil {
+		return nil, err
+	}
+	return loadConfiguredGallery(absoluteConfig, config, registry)
+}
+
+func loadConfiguredGallery(
+	absoluteConfig string,
+	config *galleryConfig,
+	registry *plugins.ExtensionRegistry,
+) (*Gallery, error) {
+	databaseFile := config.Database.File
+	eventsFile := config.Events.File
+	storageDir := config.Storage.Dir
+	if databaseFile == "" {
+		return nil, fmt.Errorf("database.file is not set in %s", absoluteConfig)
+	}
+	if storageDir == "" {
+		return nil, fmt.Errorf("storage.dir is not set in %s", absoluteConfig)
+	}
+
+	webappDir, err := resolveWebappDir(os.Getenv("REVERIES_WEBAPP_DIR"))
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(webappDir, "index.html")); err != nil {
+		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
+	}
+	indexFile, _, err := server.OpenRegularFileInRoot(webappDir, "index.html")
+	if err != nil {
+		return nil, fmt.Errorf("webapp index not found in %s: %w", webappDir, err)
+	}
+	if err := indexFile.Close(); err != nil {
+		return nil, fmt.Errorf("close webapp index in %s: %w", webappDir, err)
+	}
+
+	logger := log.New(os.Stdout, "[reveries] ", 0)
+	for _, plugin := range config.Plugins {
+		if plugin.File != "" {
+			return nil, fmt.Errorf(
+				"backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service",
+				plugin.File,
+			)
+		}
+	}
+	debugToken, err := remoteDebugToken(config.Server.RemoteConsoleToken)
+	if err != nil {
+		return nil, err
+	}
+	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
+	apiServerURL, apiServerTimeout := config.apiServer()
+	queries, err := server.NewQueryExecutor(server.QuerySettings{
+		Registry:         registry,
+		Users:            config.authUsers(),
+		PublicFilter:     config.publicFilter(),
+		APIServerURL:     apiServerURL,
+		APIServerTimeout: apiServerTimeout,
+	}, logger.Printf)
+	if err != nil {
+		return nil, err
+	}
+
+	prefixOrBase := config.Server.Prefix
+	if prefixOrBase == "" {
+		prefixOrBase = config.Server.BasePath
+	}
+
+	downloadableSources := config.downloadableSources()
+	browserPlugins := []string{}
+	if config.Webapp != nil && config.Webapp.PluginManager != nil {
+		browserPlugins = append(
+			browserPlugins, config.Webapp.PluginManager.Plugins...,
+		)
+	}
+	gallery := &Gallery{
+		DatabaseFile: databaseFile,
+		EventsFile:   eventsFile,
+		StorageDir:   storageDir,
+		WebappDir:    webappDir,
+		Address: net.JoinHostPort(
+			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
+		),
+		KeyFile:    config.Server.Key,
+		CertFile:   config.Server.Cert,
+		config:     config,
+		logger:     logger,
+		auth:       auth,
+		queries:    queries,
+		sources:    downloadableSources,
+		plugins:    registry,
+		debugToken: debugToken,
+		webapp: server.StaticWebappState(
+			config.Webapp.object(), downloadableSources, browserPlugins,
+		),
+		basePath:            server.BrowserBasePath(prefixOrBase),
+		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
+		streams:             newEventStreams(),
+	}
+	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return gallery, nil
+}
+
+func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
+	handle, err := os.Open(file)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open database %s: %w", file, err)
+	}
+	defer handle.Close()
+
+	reader, err := gzip.NewReader(handle)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read database %s: %w", file, err)
+	}
+	defer reader.Close()
+
+	decoder := json.NewDecoder(reader)
+	if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+		return nil, nil, fmt.Errorf("parse database %s: not an object", file)
+	}
+
+	header := &common.JSObject{}
+	entries := []*query.Entry{}
+	for decoder.More() {
+		token, err := decoder.Token()
+		if err != nil {
+			return nil, nil, fmt.Errorf("parse database %s: %w", file, err)
+		}
+		name, isName := token.(string)
+		if !isName {
+			return nil, nil, fmt.Errorf("parse database %s: bad key", file)
+		}
+
+		if name == "data" {
+			var raw []json.RawMessage
+			if err := decoder.Decode(&raw); err != nil {
+				return nil, nil, fmt.Errorf("parse database %s data: %w", file, err)
+			}
+			entries = make([]*query.Entry, len(raw))
+			for index, data := range raw {
+				entry, err := query.DecodeEntry(data)
+				if err != nil {
+					return nil, nil, fmt.Errorf(
+						"parse database %s entry %d: %w", file, index, err,
+					)
+				}
+				entries[index] = entry
+			}
+			continue
+		}
+
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, nil, fmt.Errorf("parse database %s %s: %w", file, name, err)
+		}
+		header.Properties = append(
+			header.Properties, common.Property{Name: name, Value: value},
+		)
+	}
+	if token, err := decoder.Token(); err != nil || token != json.Delim('}') {
+		return nil, nil, fmt.Errorf("parse database %s: incomplete object", file)
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return nil, nil, fmt.Errorf("parse database %s: trailing JSON", file)
+		}
+		return nil, nil, fmt.Errorf("parse database %s: %w", file, err)
+	}
+	return header, entries, nil
+}
+
+func serveWithContext(
+	ctx context.Context,
+	gallery *Gallery,
+	sources sourceLaunch,
+) error {
+	httpServer := &http.Server{
+		Addr:              gallery.Address,
+		Handler:           gallery.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	listener, err := net.Listen("tcp", gallery.Address)
+	if err != nil {
+		return err
+	}
+	gallery.logStartup()
+	lifecycleContext, stopLifecycle := context.WithCancel(ctx)
+	databaseDone := gallery.watch(lifecycleContext)
+
+	serverFailed := make(chan error, 1)
+	serverDone := make(chan struct{})
+	go func() {
+		defer close(serverDone)
+		gallery.logf(
+			"serving %d entries on %s", gallery.entryCount(), listener.Addr(),
+		)
+		var err error
+		if gallery.KeyFile != "" && gallery.CertFile != "" {
+			err = httpServer.ServeTLS(listener, gallery.CertFile, gallery.KeyFile)
+		} else {
+			err = httpServer.Serve(listener)
+		}
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			serverFailed <- err
+		}
+	}()
+
+	sourceResults := make(chan error, 1)
+	activeSource := sourceResults
+	sourceDone := make(chan struct{})
+	go func() {
+		defer close(sourceDone)
+		sourceResults <- runSourceLifecycle(lifecycleContext, gallery, sources)
+	}()
+
+	var runErr error
+	for runErr == nil {
+		select {
+		case err := <-serverFailed:
+			runErr = err
+		case err := <-activeSource:
+			activeSource = nil
+			if err != nil {
+				runErr = err
+			}
+		case <-ctx.Done():
+			gallery.logf("stopping")
+			stopLifecycle()
+			runErr = context.Canceled
+		}
+	}
+	stopLifecycle()
+	<-sourceDone
+	<-databaseDone
+	gallery.streams.close()
+
+	shutdownContext, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	shutdownErr := httpServer.Shutdown(shutdownContext)
+	<-serverDone
+	if runErr == context.Canceled && ctx.Err() != nil {
+		runErr = nil
+	}
+	if activeSource != nil {
+		if sourceErr := <-sourceResults; sourceErr != nil {
+			runErr = errors.Join(runErr, sourceErr)
+		}
+	}
+	select {
+	case serverErr := <-serverFailed:
+		runErr = errors.Join(runErr, serverErr)
+	default:
+	}
+	return errors.Join(runErr, shutdownErr)
+}
+
+func runSourceLifecycle(
+	ctx context.Context,
+	gallery *Gallery,
+	launch sourceLaunch,
+) error {
+	if !launch.Import {
+		return nil
+	}
+	if err := validateImportServices(launch.Options.Services); err != nil {
+		return fmt.Errorf("prepare source import: %w", err)
+	}
+	options := launch.Options
+	report := func(result gallerypipeline.ImportResult, runErr error) error {
+		if runErr != nil {
+			return runErr
+		}
+		gallery.logf(
+			"imported %d files, extracted %d, database %d entries",
+			result.Indexed, result.Extracted, result.Entries,
+		)
+		return nil
+	}
+	if !launch.Watch {
+		result, err := gallerypipeline.Import(ctx, options)
+		if reportErr := report(result, err); reportErr != nil {
+			if errors.Is(reportErr, context.Canceled) && ctx.Err() != nil {
+				return nil
+			}
+			return fmt.Errorf("import sources: %w", reportErr)
+		}
+		return nil
+	}
+	watchContext, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	err := gallerypipeline.Watch(
+		watchContext,
+		options,
+		launch.WatchOptions,
+		func(result gallerypipeline.ImportResult, runErr error) error {
+			if runErr != nil {
+				cancel(runErr)
+			}
+			return report(result, runErr)
+		},
+	)
+	cause := context.Cause(watchContext)
+	if cause != nil && !errors.Is(cause, context.Canceled) {
+		return fmt.Errorf("watch sources: %w", cause)
+	}
+	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("watch sources: %w", err)
+	}
+	return nil
+}
+
+func serverWatchOptions() gallerypipeline.WatchOptions {
+	return gallerypipeline.WatchOptions{
+		PollInterval:  time.Second,
+		Delay:         10 * time.Second,
+		MaxDelay:      10 * time.Minute,
+		ImportOnStart: true,
+	}
+}
+
+func (gallery *Gallery) logStartup() {
+	if gallery.debugToken != "" {
+		gallery.logf("remote debug token is: %s", gallery.debugToken)
+	}
+	if gallery.plugins != nil {
+		for _, status := range gallery.plugins.Catalog() {
+			if status.Error != "" {
+				gallery.logf("plugin service %s failed: %s", status.URL, status.Error)
+			}
+		}
+	}
+}
+
+func (gallery *Gallery) handleHealth(writer http.ResponseWriter, _ *http.Request) {
+	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request) {
+	if err := gallery.readinessError(); err != nil {
+		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{
+			"status": "reload failed",
+			"error":  err.Error(),
+		})
+		return
+	}
+	writeJSON(writer, http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
+	header, loaded := gallery.snapshot()
+
+	if header == nil {
+		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
+		return
+	}
+
+	text, display, err := server.QueryText(request.URL.Query()["q"])
+	var selected []*query.Entry
+	if err == nil {
+		selected, err = gallery.query(request, loaded, text)
+	}
+	if err != nil {
+		gallery.logf("Failed to filter database with query '%s': %s",
+			display, server.ErrorChain(err))
+		writeError(writer, http.StatusBadRequest,
+			"Failed to filter database with query '"+display+"': "+common.JSError(err))
+		return
+	}
+	entries := rawEntries(selected)
+
+	params := request.URL.Query()
+	offset := queryParam(params, "offset")
+	limit := queryParam(params, "limit")
+
+	paginated := server.DatabasePaginated(offset, limit)
+	page := server.DatabasePage{}
+	if paginated {
+		page = server.DatabasePageOf(offset, limit, float64(len(entries)))
+		entries = server.SliceEntries(entries, page)
+	}
+
+	body := server.DatabaseResponseBody(header, entries, page, paginated)
+	rendered, err := json.Marshal(body)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render the database")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.Header().Set("Cache-Control", "no-store, no-cache")
+	writer.WriteHeader(http.StatusOK)
+	_, _ = writer.Write(rendered)
+}
+
+func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Request) {
+	name, found := strings.CutPrefix(request.URL.Path, "/files/")
+	if !found {
+		name, found = strings.CutPrefix(request.URL.Path, "/view/files/")
+	}
+	if !found || name == "" {
+		writeError(writer, http.StatusNotFound, "File not found")
+		return
+	}
+
+	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
+	if err != nil {
+		writeError(writer, http.StatusNotFound, "File not found")
+		return
+	}
+	// Response completion makes a close error unactionable.
+	defer handle.Close() //nolint:errcheck
+	writer.Header().Set(
+		"Cache-Control", "public, max-age=172800, immutable",
+	)
+	server.ServeOpenFile(writer, request, handle, info)
+}
+
+func (gallery *Gallery) routes() http.Handler {
+	apiServerURL, apiServerTimeout := gallery.config.apiServer()
+	protected := http.NewServeMux()
+	protected.Handle("/text-embed", methods(server.TextEmbedHandler(
+		apiServerURL, apiServerTimeout, gallery.logf,
+	), http.MethodPost))
+	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/database.json", methods(
+		http.HandlerFunc(gallery.handleDatabase), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/database/tree/{hash}", methods(
+		http.HandlerFunc(gallery.handleTree), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/events.json", methods(
+		http.HandlerFunc(gallery.handleEvents), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/events", methods(
+		http.HandlerFunc(gallery.handlePushEvent), http.MethodPost,
+	))
+	protected.Handle("/api/events/stream", methods(
+		http.HandlerFunc(gallery.handleEventStream), http.MethodGet,
+	))
+	protected.Handle("/api/sources", methods(
+		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/sources/", methods(
+		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/plugins.json", methods(
+		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
+	))
+	gallery.registerCollections(protected)
+	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
+	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))
+	if gallery.debugToken != "" {
+		protected.Handle("/api/debug/console", methods(
+			http.HandlerFunc(gallery.handleDebugConsole), http.MethodPost,
+		))
+	}
+	protected.Handle("/api", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/files", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/files/", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/view/files", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/view/files/", methods(
+		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/plugins", methods(
+		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/plugins/", methods(
+		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/", methods(
+		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
+	))
+
+	outer := http.NewServeMux()
+	outer.Handle("/health", methods(
+		http.HandlerFunc(gallery.handleHealth), http.MethodGet, http.MethodHead,
+	))
+	outer.Handle("/ready", methods(
+		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
+	))
+	application := gallery.staticAssets(gallery.auth.Middleware(protected))
+	outer.Handle("/", server.CORS(server.Compression(application)))
+	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
+	return rejectUnsafePath(mountPrefix(prefix, server.WithUser(outer)))
+}
+
+func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if request.Method == http.MethodGet || request.Method == http.MethodHead {
+			if server.IsIndex(request.URL.Path) || reservedHTTPPath(request.URL.Path) {
+				next.ServeHTTP(writer, request)
+				return
+			}
+			handle, info, err := gallery.assetFile(request.URL.Path)
+			if err == nil {
+				// Response completion makes a close error unactionable.
+				defer handle.Close() //nolint:errcheck
+				writer.Header().Set("Cache-Control", "public, max-age=3600")
+				server.ServeOpenFile(writer, request, handle, info)
+				return
+			}
+			if filepath.Ext(request.URL.Path) != "" {
+				writeError(writer, http.StatusNotFound, "File not found")
+				return
+			}
+		}
+		next.ServeHTTP(writer, request)
+	})
+}
+
+func (gallery *Gallery) assetFile(requestPath string) (*os.File, os.FileInfo, error) {
+	if server.IsIndex(requestPath) || reservedHTTPPath(requestPath) {
+		return nil, nil, os.ErrNotExist
+	}
+	return server.OpenRegularFileInRoot(
+		gallery.WebappDir, strings.TrimPrefix(requestPath, "/"),
+	)
+}
+
+func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.Request) {
+	handle, _, err := server.OpenRegularFileInRoot(gallery.WebappDir, "index.html")
+	if err != nil {
+		writeError(writer, http.StatusNotFound,
+			"Failed to read index.html. Please see server logs for details")
+		return
+	}
+	// The read result owns the response; a close error cannot change it.
+	defer handle.Close() //nolint:errcheck
+	html, err := io.ReadAll(handle)
+	if err != nil {
+		writeError(writer, http.StatusNotFound,
+			"Failed to read index.html. Please see server logs for details")
+		return
+	}
+
+	username, _ := server.RequestUser(request.Context())
+	loaded := gallery.loadedEntries()
+	share, err := gallery.sharePage(request, loaded)
+	if err != nil {
+		gallery.logf("Failed to query the shared entry: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError,
+			"Failed to query the shared entry. Please see server logs for details")
+		return
+	}
+	entries := share.entries
+	if !share.shared {
+		entries = gallery.firstEntries(request, loaded)
+	}
+	state := server.RequestWebappState(gallery.webapp, username, entries)
+	if share.disableFeatures {
+		state = server.ShareWebappState(state)
+	}
+	serialized, err := json.Marshal(state)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError,
+			"Could not render the page state. Please see server logs for details")
+		return
+	}
+
+	basePath := gallery.basePath
+	if basePath == "/" {
+		basePath = server.RelativeBase(request.URL.Path)
+	}
+	page := server.InjectWebapp(string(html), server.WebappState{
+		BasePath:            basePath,
+		InjectRemoteConsole: gallery.injectRemoteConsole,
+		SerializedState:     string(serialized),
+	})
+	if share.metaTags != "" {
+		page = server.InjectSocialMetaTags(page, share.metaTags)
+	}
+
+	for _, header := range server.WebappHeaders() {
+		writer.Header().Set(header[0], header[1])
+	}
+	writer.WriteHeader(http.StatusOK)
+	if request.Method != http.MethodHead {
+		_, _ = writer.Write([]byte(page))
+	}
+}
+
+func (gallery *Gallery) logf(format string, args ...any) {
+	gallery.logger.Printf(format, args...)
+}
+
+func queryParam(query url.Values, name string) any {
+	if !query.Has(name) {
+		return nil
+	}
+	return query.Get(name)
+}
+
+func writeJSON(writer http.ResponseWriter, status int, body any) {
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.WriteHeader(status)
+	_ = json.NewEncoder(writer).Encode(body)
+}
+
+func writeError(writer http.ResponseWriter, status int, message string) {
+	server.WriteError(writer, status, message)
+}
+
+func environment() map[string]string {
+	values := map[string]string{}
+	for _, entry := range os.Environ() {
+		name, value, found := strings.Cut(entry, "=")
+		if found {
+			values[name] = value
+		}
+	}
+	return values
+}

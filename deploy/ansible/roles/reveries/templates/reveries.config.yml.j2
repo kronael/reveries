@@ -1,0 +1,40 @@
+---
+sources:
+  - dir: "{{ reveries_data_dir }}/photos"
+    index: "{{ reveries_data_dir }}/photos.idx"
+    downloadable: true
+
+storage:
+  dir: "{{ reveries_data_dir }}/storage"
+
+database:
+  file: "{{ reveries_data_dir }}/database.db"
+
+events:
+  file: "{{ reveries_data_dir }}/events.db"
+
+server:
+  host: 0.0.0.0
+  port: {{ reveries_port }}
+  openBrowser: false
+  basePath: /
+  importSources: true
+  watchSources: true
+
+extractor:
+  apiServer:
+    url: "http://127.0.0.1:{{ reveries_embeddings_port }}"
+    timeout: 30
+    concurrent: 1
+
+pluginManager:
+  plugins:
+    - url: "http://127.0.0.1:{{ reveries_vision_port }}"
+
+webapp:
+  disabled:
+    - offlineDatabase
+
+logger:
+  - type: console
+    level: info

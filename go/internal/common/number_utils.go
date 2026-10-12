@@ -136,37 +136,6 @@ func JSNumberToString(value float64) string {
 	return jsNumberToString(value)
 }
 
-func jsToFixed(value float64, digits int) string {
-	if math.IsNaN(value) || math.IsInf(value, 0) || math.Abs(value) >= 1e21 {
-		return jsNumberToString(value)
-	}
-
-	negative := value < 0
-	value = math.Abs(value)
-	scaled := new(big.Rat).SetFloat64(value)
-	factor := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(digits)), nil)
-	scaled.Mul(scaled, new(big.Rat).SetInt(factor))
-	integer := new(big.Int)
-	remainder := new(big.Int)
-	integer.QuoRem(scaled.Num(), scaled.Denom(), remainder)
-	if new(big.Int).Lsh(remainder, 1).Cmp(scaled.Denom()) >= 0 {
-		integer.Add(integer, big.NewInt(1))
-	}
-
-	result := integer.String()
-	if digits > 0 {
-		for len(result) <= digits {
-			result = "0" + result
-		}
-		point := len(result) - digits
-		result = result[:point] + "." + result[point:]
-	}
-	if negative {
-		result = "-" + result
-	}
-	return result
-}
-
 // ToInt32 is the ECMAScript abstract operation every bitwise operator applies
 // to its operands: NaN and the infinities become zero, and the truncated value
 // wraps modulo 2^32 into a signed 32-bit integer.
@@ -224,7 +193,6 @@ func ToFixed(value float64, digits int) string {
 	numerator.Abs(numerator)
 
 	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
-	// Ties round away from zero rather than to even.
 	if new(big.Int).Lsh(remainder, 1).Cmp(denominator) >= 0 {
 		quotient.Add(quotient, big.NewInt(1))
 	}
@@ -236,8 +204,6 @@ func ToFixed(value float64, digits int) string {
 		}
 		text = text[:len(text)-digits] + "." + text[len(text)-digits:]
 	}
-	// A negative value keeps its sign even when it rounds to zero, but
-	// negative zero itself does not.
 	if negative || value < 0 {
 		text = "-" + text
 	}

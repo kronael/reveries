@@ -6,6 +6,7 @@ export class EventBus {
       this.listeners[type] = []
     }
     this.listeners[type].push(callback)
+    return () => this.removeEventListener(type, callback)
   }
 
   removeEventListener(type: string, callback: Function) {

@@ -75,7 +75,8 @@ func ReadData(
 	return config, nil
 }
 
-// ParseConfig decodes a configuration in either encoding.
+// ParseConfig decodes a configuration in either encoding. A document that is
+// not a mapping is a *NotObjectError.
 //
 // Yaml numbers, keys, and nested values are normalised to the shapes a decoded
 // json document has, so both encodings expand and resolve identically.
@@ -97,9 +98,38 @@ func ParseConfig(raw []byte, format ConfigFormat) (map[string]any, error) {
 
 	config, ok := normaliseConfigValue(decoded).(map[string]any)
 	if !ok {
-		return map[string]any{}, nil
+		return nil, &NotObjectError{Kind: jsonKind(decoded)}
 	}
 	return config, nil
+}
+
+// NotObjectError reports a configuration document whose top level is not a
+// mapping, which the loader cannot expand.
+type NotObjectError struct {
+	// Kind names what the document holds instead: empty, a list, a string,
+	// a number or a boolean.
+	Kind string
+}
+
+func (err *NotObjectError) Error() string {
+	return "configuration is " + err.Kind + ", not an object"
+}
+
+func jsonKind(value any) string {
+	switch value.(type) {
+	case nil:
+		return "empty"
+	case []any:
+		return "a list"
+	case string:
+		return "a string"
+	case bool:
+		return "a boolean"
+	case int, int64, uint64, float64:
+		return "a number"
+	default:
+		return "a scalar"
+	}
 }
 
 // normaliseConfigValue converts a decoded yaml value into the json shapes the
@@ -137,9 +167,9 @@ func normaliseConfigValue(value any) any {
 
 // decodeYAMLNode converts a parsed document without resolving merge keys.
 //
-// The oracle's yaml reader leaves a `<<` key in place with its aliased value,
-// where a merging reader would fold those entries into the parent map. The
-// node tree is walked here so both readers produce the same configuration.
+// HomeGallery configuration keeps a `<<` key with its aliased value, where a
+// merging reader would fold those entries into the parent map. Walking the
+// node tree preserves that persisted behavior.
 func decodeYAMLNode(node *yaml.Node) (any, error) {
 	switch node.Kind {
 	case yaml.DocumentNode:

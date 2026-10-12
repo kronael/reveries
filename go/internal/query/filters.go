@@ -85,9 +85,8 @@ func InListFilter(entry map[string]any, key string, values []string) bool {
 		return true
 	}
 
-	// A tags value that is not a list crashes the oracle, which has a length
-	// but no find. The guard is kept here as the safe behaviour on input that
-	// cannot legitimately occur. See BUGS.md RV22.
+	// Reject a tags value that is not a list. Such input cannot legitimately
+	// occur. See BUGS.md RV22.
 	tags, ok := entryValue(entry, "tags").([]any)
 	if !ok || len(tags) == 0 {
 		return false

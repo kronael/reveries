@@ -1,4 +1,3 @@
-import * as React from "react";
 import { useEffect } from "react";
 import { useState } from 'react';
 import { useNavigate } from "react-router-dom";
@@ -9,7 +8,7 @@ import { useSearchStore } from "../store/search-store";
 
 export const SearchButton = ({onClick}) => {
   return (
-    <button className="flex items-center justify-center gap-2 px-3 py-2 bg-gray-700 hover:bg-gray-500 hover:cursor-pointer" onClick={onClick}>
+    <button type="button" aria-label="Search" className="flex items-center justify-center gap-2 px-3 py-2 bg-gray-700 hover:bg-gray-500 hover:cursor-pointer" onClick={onClick}>
       <FontAwesomeIcon icon={icons.faSearch} className="text-gray-300"/>
     </button>
   )
@@ -49,7 +48,7 @@ export const SearchInput = ({focus}) => {
   return (
     <>
       <div className="flex gap-2 overflow-hidden border border-gray-500 rounded focus-within:border-gray-300 hover:cursor-pointer">
-        <input className="flex-1 px-2 text-gray-300 bg-transparent border-0 focus:border-transparent focus:ring-0 focus:outline-none" value={term || ''} onChange={onChange} onKeyUp={onKeyUp} ref={input => input && focus && input.focus()} placeholder="Search..."/>
+        <input aria-label="Search media" className="flex-1 px-2 text-gray-300 bg-transparent border-0 focus:border-transparent focus:ring-0 focus:outline-none" value={term || ''} onChange={onChange} onKeyUp={onKeyUp} ref={input => { if (input && focus) input.focus() }} placeholder="Search..."/>
         <SearchButton onClick={() => onSearch(term)} />
       </div>
       {error && (

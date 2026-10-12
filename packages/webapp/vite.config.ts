@@ -4,8 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pwaConditionalPlugin from './vite/pwa-conditional-plugin'
 import injectAppState from './vite/inject-app-state'
+import browserDependencyGuard from './vite/browser-dependency-guard'
 
-const proxyTarget = process.env.GALLERY_SERVER_URL || 'http://localhost:3000';
+const proxyTarget = process.env.REVERIES_SERVER_URL || 'http://localhost:3000';
 const serverUrls = [
   '/api',
   '/files',
@@ -28,38 +29,39 @@ export default defineConfig(() => {
     plugins: [
       react(), 
       tailwindcss(),
+      browserDependencyGuard(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'logo.svg'],
         manifest: {
-          id: '/',
-          name: 'HomeGallery App',
-          short_name: 'HomeGallery',
-          description: 'All personal photos in your pocket',
+          id: './',
+          name: 'Reveries',
+          short_name: 'Reveries',
+          description: 'Personal photos and videos',
           start_url: '.',
-          scope: '/',
+          scope: './',
           display: 'fullscreen',
           orientation: 'any',
           theme_color: '#000000',
           background_color: '#eee',
           icons: [
             {
-              src: '/favicon.ico',
+              src: 'favicon.ico',
               type: 'image/x-icon',
               sizes: '64x64 32x32 24x24 16x16'
             },
             {
-              src: '/logo192.png',
+              src: 'logo192.png',
               type: 'image/png',
               sizes: '192x192'
             },
             {
-              src: '/logo512.png',
+              src: 'logo512.png',
               type: 'image/png',
               sizes: '512x512'
             },
             {
-              src: '/logo.svg',
+              src: 'logo.svg',
               type: 'image/svg+xml',
               sizes: '512x512'
             }
@@ -71,7 +73,7 @@ export default defineConfig(() => {
       }),
       pwaConditionalPlugin({ disabled: false }),
       injectAppState({
-        // See gallery.config-example.yml for all available options
+        // See reveries.config.schema.json for all available options
         disabled: false,
         state: {
           sources: [

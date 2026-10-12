@@ -7,10 +7,6 @@ type Header struct {
 	Created string `json:"created"`
 }
 
-func CreateHeader() Header {
-	return CreateHeaderAt(time.Now())
-}
-
 func CreateHeaderAt(now time.Time) Header {
 	return Header{
 		Type:    HeaderType,

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "noImplicitAny": false,
+    "outDir": "./dist/browser",
+    "tsBuildInfoFile": "./dist/browser.tsbuildinfo"
+  },
+  "include": ["src/index.ts"]
+}

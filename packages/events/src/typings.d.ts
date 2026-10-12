@@ -1,1 +1,0 @@
-declare module '@home-gallery/logger'

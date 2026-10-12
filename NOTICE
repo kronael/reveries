@@ -18,3 +18,17 @@ Screen capture media:
   The photographs retain their individual source credits and licenses.
   See docs/images/credits.json for author, source, and license links.
   The photographs retain their source licenses independently of the software license.
+
+Vibrant palette extraction:
+  node-vibrant 3.1.6 © 2015 Jari Zwarts and AKFish (MIT)
+    https://github.com/Vibrant-Colors/node-vibrant
+  JavaScript Image Resizer © 2012 Grant Galitz (public domain)
+    https://github.com/grantgalitz/JS-Image-Resizer
+    Included through Jimp 0.16.13 © 2018 Oliver Moran (MIT).
+    https://github.com/jimp-dev/jimp
+  jpgjs © 2011 notmasteryet (Apache-2.0)
+    https://github.com/notmasteryet/jpgjs
+    Included through jpeg-js 0.4.4 © 2014 Eugene Ware (BSD-3-Clause).
+    https://github.com/jpeg-js/jpeg-js
+  Full source notices and license texts:
+    go/internal/extractor/vibrant_LICENSE.md

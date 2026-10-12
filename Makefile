@@ -1,32 +1,76 @@
-.PHONY: prepare build test test-all right image clean
+.PHONY: prepare build test test-contract test-pipeline test-harness test-all test-models test-model-pipeline test-components right right-webapp image clean e2e e2e-local smoke
+
+REVERIES_URL ?= http://127.0.0.1:49179
+PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
+E2E_SPECS ?=
+REVERIES_BIN ?=
+REVERIES_WEBAPP_DIR ?= packages/webapp/dist
 
 prepare:
-	pnpm install
+	$(MAKE) -C go prepare
+	pnpm install --frozen-lockfile
 	$(MAKE) -C inference-api prepare
 
 build:
+	$(MAKE) -C go build
 	pnpm build
 	$(MAKE) -C inference-api build
 
 test:
+	$(MAKE) test-harness
+	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
 	./scripts/migrate-to-siglip.test.sh
 
+test-contract:
+	$(MAKE) -C go test-contract
+
+test-pipeline:
+	$(MAKE) -C go test TEST_PACKAGES="./internal/index ./internal/extractor ./internal/database ./internal/pipeline ./internal/storage ./cmd/reveries"
+
+test-harness:
+	node --test tests/e2e/local-harness.test.mjs
+
+test-components:
+	pnpm --filter @home-gallery/webapp test:components
+
+test-models:
+	$(MAKE) -C inference-api test-models
+
+test-model-pipeline:
+	$(MAKE) -C inference-api test-model-pipeline
+
+right-webapp:
+	pnpm --filter @home-gallery/webapp typecheck
+	pnpm --filter @home-gallery/webapp build
+
 test-all:
-	pnpm test
-	$(MAKE) -C inference-api test-all
-	./scripts/migrate-to-siglip.test.sh
+	$(MAKE) build
+	$(MAKE) test
+	$(MAKE) test-components
+	$(MAKE) e2e-local
+	$(MAKE) test-models
+	$(MAKE) test-model-pipeline
 
 right:
-	pnpm --filter @home-gallery/plugin build:types
+	$(MAKE) -C go right
+	$(MAKE) right-webapp
 	$(MAKE) -C inference-api right
 
-image:
-	sudo docker build -t reveries-gallery:local .
-	sudo docker build -f Dockerfile.gallery -t reveries-go:local .
-	sudo docker build -t reveries-inference-api:local inference-api
+e2e:
+	cd tests/e2e && test -x "$(PLAYWRIGHT_BIN)" || { echo "Failed: Playwright is absent at $(PLAYWRIGHT_BIN)"; exit 1; }
+	cd tests/e2e && REVERIES_URL=$(REVERIES_URL) "$(PLAYWRIGHT_BIN)" test $(E2E_SPECS)
+
+e2e-local:
+	REVERIES_BIN="$(REVERIES_BIN)" REVERIES_WEBAPP_DIR="$(REVERIES_WEBAPP_DIR)" PLAYWRIGHT_BIN="$(PLAYWRIGHT_BIN)" ./tests/e2e/run-local.sh
+
+smoke:
+	EXPECT_ML=1 FORBID_SKIPS=1 $(MAKE) e2e E2E_SPECS=specs/smoke.spec.js
+
+include scripts/image.mk
 
 clean:
 	pnpm clean
+	$(MAKE) -C go clean
 	$(MAKE) -C inference-api clean

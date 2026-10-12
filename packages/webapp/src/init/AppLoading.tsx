@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import { useState, useEffect, type CSSProperties, type FC } from "react"
 import { useAppConfig } from "../config/useAppConfig";
 type TAppLoadingProps = {
   isLoading: boolean
@@ -23,8 +23,8 @@ const Dots = () => {
   )
 }
 
-const AppIcon : React.FC<{state: TAppLoadingProps}> = ({state}) => {
-  const glowStyle = {
+const AppIcon : FC<{state: TAppLoadingProps}> = ({state}) => {
+  const glowStyle: CSSProperties = {
     fill: 'none',
     stroke: state.isLoading ? '#aaa' : '#dc2626',
     strokeWidth: 0.53,
@@ -46,7 +46,7 @@ const AppIcon : React.FC<{state: TAppLoadingProps}> = ({state}) => {
   )
 }
 
-export const AppLoading : React.FC<{state: TAppLoadingProps}> = ({state}) => {
+export const AppLoading : FC<{state: TAppLoadingProps}> = ({state}) => {
   const appConfig = useAppConfig();
 
   useEffect(() => {
@@ -60,10 +60,10 @@ export const AppLoading : React.FC<{state: TAppLoadingProps}> = ({state}) => {
       <div className="container">
         <AppIcon state={state} />
         {state.isLoading && (
-          <p>Your Home Gallery is loading<Dots /></p>
+          <p role="status">{appConfig.title} is loading<Dots /></p>
         )}
         {state.hasError && (
-          <h1 className="text-red-600">The app could not be loaded</h1>
+          <h1 className="text-red-600" role="alert">The app could not be loaded</h1>
         )}
       </div>
     </div>

@@ -1,0 +1,57 @@
+package query
+
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/events"
+)
+
+func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {
+	raw := json.RawMessage(`{"id":"entry-1","other":1,"tags":["old"]}`)
+	entry, err := DecodeEntry(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	date := "2026-10-11T10:00:00.000Z"
+	event := events.Event{
+		Type: "userAction", ID: "event-1", Date: &date,
+		TargetIDs: []string{"entry-1"},
+		Actions:   []events.Action{{Action: "addTag", Value: "red"}},
+	}
+	projected, err := ProjectEvents([]*Entry{entry}, []events.Event{event, event})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantRaw := `{"id":"entry-1","other":1,"tags":["old","red"],` +
+		`"updated":"2026-10-11T10:00:00.000Z","appliedEventIds":["event-1"],` +
+		`"hash":"7b09a809864b3d20c3fb45e7d96e404faa9004bf"}`
+	if string(projected[0].Raw) != wantRaw {
+		t.Fatalf("projected raw = %s", projected[0].Raw)
+	}
+	if string(entry.Raw) != string(raw) {
+		t.Fatalf("base entry changed to %s", entry.Raw)
+	}
+	if !reflect.DeepEqual(projected[0].Fields["tags"], []any{"old", "red"}) {
+		t.Fatalf("projected tags = %#v", projected[0].Fields["tags"])
+	}
+}
+
+func TestProjectEventsPersistsAppliedIDWhenAnActionChangesNoTag(t *testing.T) {
+	entry, err := DecodeEntry(json.RawMessage(`{"id":"entry-1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := events.Event{
+		Type: "userAction", ID: "event-1", TargetIDs: []string{"entry-1"},
+		Actions: []events.Action{{Action: "removeTag", Value: "absent"}},
+	}
+	projected, err := ProjectEvents([]*Entry{entry}, []events.Event{event})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(projected[0].Raw) != `{"id":"entry-1","appliedEventIds":["event-1"]}` {
+		t.Fatalf("projected raw = %s", projected[0].Raw)
+	}
+}

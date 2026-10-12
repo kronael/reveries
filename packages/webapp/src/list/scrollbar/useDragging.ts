@@ -145,7 +145,7 @@ export const useMouseDragging = (ref: RefObject<any>): Dragging => {
     setMouseDragging(dragging => ({...dragging, isDragging: true, current: getMousePos(e)}))
   }, true), [])
 
-  const handleMouseUp = useCallback(e => {
+  const handleMouseUp = useCallback(() => {
     if (!state.isPressing) {
       return
     }

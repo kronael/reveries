@@ -1,5 +1,12 @@
-import { TPluginManager } from "./plugin.js"
-import { TQueryContext } from "./query.js"
+import type { TPluginManager } from "./plugin.js"
+import type { TQueryContext } from "./query.js"
+
+export type * from './config.js'
+export type * from './entry.js'
+export type * from './logger.js'
+export type * from './manager.js'
+export type * from './plugin.js'
+export type * from './query.js'
 
 export type TBrowserPlugin = {
   name: string

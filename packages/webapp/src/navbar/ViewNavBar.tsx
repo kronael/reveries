@@ -1,4 +1,3 @@
-import * as React from "react";
 import {
   useNavigate
 } from "react-router-dom";
@@ -15,9 +14,7 @@ type TNavItem = {
   icon: any
   text: string
   action: () => void
-  // if true the item is shown but not clickable
   disabled?: boolean
-  // if true the item is not shown at all
   hidden?: boolean
 }
 
@@ -30,6 +27,11 @@ export const ViewNavBar = ({disableEdit}) => {
   const appConfig = useAppConfig()
 
   const items: TNavItem[] = [
+    {
+      icon: icons.faImages,
+      text: 'Collections',
+      action: () => navigate('/collections'),
+    },
     {
       icon: icons.faGlobe,
       text: 'Show All',

@@ -568,7 +568,7 @@ func TestFFProbeTestUpgradesOldMetadata(t *testing.T) {
 	}
 }
 
-// The parity fixtures run on linux, so the windows suffix is pinned here.
+// The Windows suffix is platform-specific and pinned here.
 func TestNativeCommandAppendsTheWindowsSuffix(t *testing.T) {
 	tests := []struct {
 		command string
@@ -1132,7 +1132,7 @@ func TestRawPreviewExifTaskReleasesTheCopyOnFailure(t *testing.T) {
 	storage := &stubLocalStorage{existing: map[string]bool{RawPreviewSuffix: true}}
 	entry := &Entry{Filename: "a.raw"}
 
-	// A failed read is reported, where the oracle raises a ReferenceError.
+	// A failed read is reported to the caller.
 	err := RawPreviewExifTask(storage, stubExifReader{fails: true}, entry)
 	if err == nil {
 		t.Fatal("a failed read was not reported")

@@ -15,44 +15,53 @@ func MergeAt(filename string, source []Event, now time.Time) ([]Event, error) {
 	if len(source) == 0 {
 		return nil, nil
 	}
-	if _, err := os.Stat(filename); err != nil {
-		if err := WriteAt(filename, source, now); err != nil {
-			return nil, err
+	var unique []Event
+	sortUnique := false
+	err := withEventLock(filename, true, func() error {
+		database, err := readUnlocked(filename)
+		if errors.Is(err, os.ErrNotExist) {
+			unique = source
+			return writeAtUnlocked(filename, source, now)
 		}
-		return source, nil
-	}
+		if err != nil {
+			return err
+		}
 
-	database, err := Read(filename)
+		ids := make(map[string]struct{}, len(database.Data))
+		for _, event := range database.Data {
+			if event.isNull() {
+				return errNullEventID
+			}
+			ids[event.idValue().propertyKey()] = struct{}{}
+		}
+		unique = make([]Event, 0, len(source))
+		sortUnique = true
+		for _, event := range source {
+			if event.isNull() {
+				return errNullEventID
+			}
+			if _, exists := ids[event.idValue().propertyKey()]; !exists {
+				unique = append(unique, event)
+			}
+		}
+		if len(unique) == 0 {
+			return nil
+		}
+
+		merged := append(append(make([]Event, 0, len(database.Data)+len(unique)),
+			database.Data...), unique...)
+		sortEvents(merged)
+		return writeAtUnlocked(filename, merged, now)
+	})
 	if err != nil {
 		return nil, err
 	}
-	ids := make(map[string]struct{}, len(database.Data))
-	for _, event := range database.Data {
-		if event.isNull() {
-			return nil, errNullEventID
-		}
-		ids[event.idValue().propertyKey()] = struct{}{}
+	if unique == nil {
+		return nil, nil
 	}
-	unique := make([]Event, 0, len(source))
-	for _, event := range source {
-		if event.isNull() {
-			return nil, errNullEventID
-		}
-		if _, exists := ids[event.idValue().propertyKey()]; !exists {
-			unique = append(unique, event)
-		}
+	if sortUnique {
+		sortEvents(unique)
 	}
-	if len(unique) == 0 {
-		return unique, nil
-	}
-
-	merged := append(append(make([]Event, 0, len(database.Data)+len(unique)),
-		database.Data...), unique...)
-	sortEvents(merged)
-	if err := WriteAt(filename, merged, now); err != nil {
-		return nil, err
-	}
-	sortEvents(unique)
 	return unique, nil
 }
 

@@ -1,0 +1,9 @@
+storage:
+  dir: storage
+database:
+  file: database.db
+events:
+  file: events.db
+server:
+  host: 127.0.0.1
+  port: 3000

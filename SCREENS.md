@@ -1,13 +1,13 @@
 # Reveries screens and states
 
-The React app is a media browser with route-based lists and a full-screen viewer.
-This reference describes the main checkout at `3f964db2cbc353d2b92387340afb271804cbcad1`, reviewed on 2026-10-11.
-It describes source behavior, not a particular deployed gallery or a screenshot acceptance test.
+The React app is a media browser with route-based lists, durable collections,
+and a full-screen viewer. This reference describes source behavior, not a
+particular deployed gallery or a screenshot acceptance test.
 
 The [route table](packages/webapp/src/AppRoutes.tsx) is the screen inventory.
 The app uses a [BrowserRouter](packages/webapp/src/Main.tsx) beneath the document's `<base>` path.
 Paths below omit any deployment prefix. Data and settings supplied by the selected server affect what appears.
-The [Node/Go comparison](ARCHITECTURE.md#http-boundaries) is part of each screen's operating context.
+The [native HTTP boundary](ARCHITECTURE.md#http-server) is part of each screen's operating context.
 
 ## Route inventory
 
@@ -21,20 +21,23 @@ The [Node/Go comparison](ARCHITECTURE.md#http-boundaries) is part of each screen
 | `/map` | Browse loaded media by location | Map, markers, and popups | Omitted when `pages.disabled` contains `map` |
 | `/view/:id` | Inspect one media entry | Image or video viewer | Always registered |
 | `/share/:id` | Open a copied link to an entry | Same viewer component | Always registered |
+| `/collections` | List saved albums and slideshows | Collection index | Always registered |
+| `/collections/new` | Create a collection | Collection editor | Always registered. Writes are disabled when edit is disabled |
+| `/collections/:id` | Read, edit, delete, or play a collection | Collection detail and player | Always registered. Writes are disabled when edit is disabled |
 | `/similar/:id` | Find images resembling an entry | Ranked media stream, optional `?q=` | Always registered |
 | `/faces/:id/:faceIndex` | Find media containing a similar face | Ranked media stream, optional `?q=` | Always registered |
 | Any unmatched path | Recover from an unknown URL | Redirect to `/` with history replacement | Includes optional routes disabled by config |
 
 Videos is a navigation shortcut to `/search/type:video`. It is not a separate route.
 Edit mode, search expansion, details, annotations, tag dialogs, and map popups are states or overlays.
-There is no React settings, upload, login, plugin-status, named-person, collection, or administration route.
-Collections and MCP controls belong to [proposed work](ARCHITECTURE.md#proposed-work).
+There is no React settings, upload, login, plugin-status, named-person,
+MCP-control, or administration route.
 
 ## Startup and shared navigation
 
 [AppContext](packages/webapp/src/AppContext.tsx) loads browser query plugins before showing routes.
-During that work, [AppLoading](packages/webapp/src/init/AppLoading.tsx) shows animated dots and the upstream "Home Gallery" loader label.
-The installation examples set `webapp.title: Reveries` for the browser tab. The loader label is hardcoded separately.
+During that work, [AppLoading](packages/webapp/src/init/AppLoading.tsx) shows animated dots and the configured gallery title.
+The title defaults to Reveries and also sets the browser tab label.
 A rejected plugin-load promise shows "The app could not be loaded". There is no retry button in that component.
 Reloading the page starts initialization again.
 
@@ -48,6 +51,7 @@ The shared [navigation bar](packages/webapp/src/navbar/ViewNavBar.tsx) offers:
 
 | Control | Result | Conditions |
 | --- | --- | --- |
+| Collections | Open `/collections` | Always present in view mode |
 | Show All | Navigate to `/` and clear the active query | Always present in view mode |
 | Years | Open `/years` | Hidden by the `date` page flag |
 | Videos | Open `/search/type:video` | Hidden by the `video` page flag |
@@ -115,15 +119,15 @@ There is no separate search mode selector or visible result-progress indicator.
 | `sunset at beach` | Semantic text-to-image query | Compatible vectors and working gallery `/text-embed` |
 | `semantic:"sunset at beach"` | Explicit semantic query | Same vector and endpoint requirements |
 
-Free text is semantic in the browser. Bare text in the Node database API is a metadata search.
-The Go executable lacks the text-embedding proxy and ignores API `q=`.
-Do not use successful browser metadata filtering to infer server query support.
+Free text is semantic in the browser. Bare text in the native database API is
+a flattened-metadata search. The native server also handles explicit
+`semantic:` terms and provides the browser's `/text-embed` proxy.
 Use the [query language reference](QUERIES.md) for fields, operators, quoting, functions, ordering, and error behavior.
 See [query paths](ARCHITECTURE.md#query-paths) for runtime boundaries.
 
 [useSearchFilter](packages/webapp/src/init/useSearchFilter.ts) replaces results only for the active query operation.
 A rejected operation empties results and puts an error beside the search field with `role="alert"`.
-The message follows the deepest error cause. A successful zero-match query shows a blank list without a dedicated empty-state message.
+The message follows the deepest error cause. An empty result list shows `No media found` with `role="status"`.
 Valid but unsupported expressions become match-all clauses and are logged as skipped.
 A parser or semantic-preparation failure produces the visible error state. Check that results satisfy the intended filter.
 
@@ -251,8 +255,8 @@ Date parts link to year/month/day queries. Source folders and names link to path
 Type, tags, camera fields, and address fields also create searches.
 Object class links submit bare text, so they take the browser semantic path.
 A location link opens the map. Edit tags opens the single-entry tag dialog.
-An original download link appears only for a source marked downloadable by injected app config.
-The Go executable injects an empty source list, so it does not expose that control.
+An original download link appears only for a source marked downloadable by
+the native server's injected app config.
 
 On wider layouts, the panel sits beside the media. On narrower layouts, it sits below a media area reduced to half height.
 The close control or `i` hides it. The chosen details state persists.
@@ -265,17 +269,20 @@ There is no copy-success message or clipboard-failure handler in the component.
 ### Annotations overlay
 
 [MediaAnnotations](packages/webapp/src/single/MediaAnnotations.tsx) draws normalized face and object rectangles over the image.
-Objects show class labels. Faces show gender and approximate age fields.
+Objects show class labels. Face labels show only attributes present in the
+stored record.
 Clicking a face opens the similar-face route. Object boxes do not provide a separate editor.
-The current Python face adapter supplies compatibility values `unknown` and age zero.
-Those labels do not establish age or gender inference. See [face adapter](inference-api/faces.py) and RV33 in [BUGS.md](BUGS.md).
+The current Python SFace adapter omits age and gender because it does not
+measure them. Legacy records can still contain those fields. See the
+[face adapter](inference-api/faces.py).
 
 ## Tag dialogs
 
 Both dialogs are fixed overlays with a dimmed backdrop, title, collapse control, close control, input, help, and submit/cancel actions.
 The input receives focus. The backdrop itself has no close handler.
 Collapsing hides the body and footer without discarding the draft.
-The source does not implement an explicit dialog focus trap or `aria-modal` contract.
+The dialog has `role="dialog"`, `aria-modal="true"`, and a labelled title. The
+source does not implement an explicit focus trap.
 See [dialogs](packages/webapp/src/dialog/tag-dialog.tsx) and [providers](packages/webapp/src/dialog/tag-dialog-provider.tsx).
 
 | Dialog | Entry point | Draft and submit behavior |
@@ -308,15 +315,42 @@ Sources: [input](packages/webapp/src/dialog/tag-input.tsx), [draft reducer](pack
 
 ### Save and failure states
 
-The [tag service](packages/webapp/src/api/ApiService.ts) creates a `userAction` event with a UUID, target IDs, and tag actions.
-It applies the event locally before the request finishes. The dialog closes when the POST promise resolves.
+The [tag service](packages/webapp/src/api/ApiService.ts) creates a `userAction`
+event with a UUID, target IDs, and tag actions. It keeps the event in an
+in-memory unsaved set while it waits for the server echo. An accepted response
+is dispatched locally, and the dialog closes. The matching SSE event removes
+the unsaved marker instead of applying the same change twice.
 A single-entry edit with no changes closes without sending an event.
 
-The [POST client](packages/webapp/src/api/api.ts) does not reject HTTP 4xx/5xx responses.
-A server rejection can therefore appear saved and close the dialog. A network rejection leaves the dialog open and logs a failure.
-Neither path supplies a dedicated save-error banner or rolls back the optimistic tags.
-Unsaved events live only in memory and can be lost on reload. There is no durable offline write queue.
-Verify important edits by reloading and reading the event log or another client.
+The [POST client](packages/webapp/src/api/api.ts) rejects network failures and
+non-success HTTP responses. The dialog stays open, shows an alert, changes its
+submit label to Retry, and keeps the draft. The native server accepts an event
+ID once: the same event can be retried, while conflicting content with that ID
+is rejected. There is no durable offline write queue.
+
+## Collections
+
+The [collection index](packages/webapp/src/collections/Collections.tsx) lists
+saved albums and slideshows with their media counts. It has explicit loading,
+empty, error, and Retry states. The create control is disabled when the gallery
+has disabled editing.
+
+The [collection editor](packages/webapp/src/collections/CollectionEditor.tsx)
+sets a required name and chooses `album` or `slideshow`. Members can be added,
+removed, and moved up or down. Their `entryIds` are saved in that order. A save
+failure remains in the editor as an alert. Delete failures remain on the
+collection screen.
+
+The [collection view](packages/webapp/src/collections/CollectionView.tsx)
+retains missing entry IDs and labels them `Missing media`. The
+[player](packages/webapp/src/collections/CollectionPlayer.tsx) skips those IDs,
+keeps the saved order, and offers Previous, Play or Pause, Next, and Open media.
+It advances every five seconds while playing. A collection with no available
+members reports `No available media to play`.
+
+Collection PUT and DELETE operations become events in the native event file.
+They survive reload and restart. A static export disables edits but can still
+show collection data included in its exported state.
 
 ## Keyboard reference
 
@@ -341,9 +375,9 @@ Form focus and browser key handling can affect delivery.
 Movement clamps to the first or last entry. The `nav` flag disables Escape and chronology shortcuts, but does not remove every movement shortcut.
 Other viewer flags disable their named shortcut. Flags hide or suppress UI behavior. They are not server authorization rules.
 
-The app does not provide complete keyboard equivalents for all pointer controls.
-Many navbar and viewer actions are `<a>` elements without `href`; media tiles use gesture-bound `<div>` elements.
-Do not describe this source as fully keyboard-accessible. The table documents implemented shortcuts, not a full accessibility certification.
+Navbar actions, viewer actions, and media tiles use labelled buttons.
+Media tiles support Enter and Space in addition to pointer gestures.
+The table documents implemented shortcuts. It does not certify the complete app's accessibility.
 
 ## Persistence and recovery
 
@@ -357,7 +391,8 @@ Do not describe this source as fully keyboard-accessible. The table documents im
 | Loaded entries and event projection | In-memory Zustand stores | Rebuilt from injection, server/cache data, and events |
 | Tag dialog draft and map popup | Component state | Not a durable draft |
 | Accepted tag edits | Server event file | Replayed on later loads |
-| Unsent tag edits | In-memory unsaved-event list | Lost when that session ends |
+| Tag write awaiting its SSE echo | In-memory unsaved-event set | Removed by the matching echo, or by a failed request. No durable offline queue |
+| Collections | Native event file, projected into server state | Rebuilt with their saved member order |
 
 Sources: [stores](packages/webapp/src/store), [offline database](packages/webapp/src/offline/index.ts),
 [unsaved-event handler](packages/webapp/src/api/UnsavedEventHandler.ts).
@@ -366,15 +401,15 @@ Use separate origins or clear site data deliberately when switching identities o
 Clearing site data also removes local preferences and cached entries.
 
 The production [PWA setup](packages/webapp/vite/pwa-conditional-plugin.ts) registers a service worker when supported, except on localhost or when disabled.
-Node disables PWA in injected state for requests carrying a username.
+The native server disables PWA in injected state for requests carrying a username.
 The [Vite cache configuration](packages/webapp/vite.config.ts) does not define an offline download of all media or map tiles.
 Cached catalogue metadata and app assets do not guarantee offline photos, videos, search inference, or saved edits.
 
-## Live screen captures
+## Reference screen captures
 
-These captures show the development gallery at `https://krons.cx/reveries/` on 2026-10-11.
-The deployed image was not compared with the source baseline. The captures document observed presentation only.
-The walkthrough used read-only actions. It opened the tag dialog without submitting an edit.
+These retained captures illustrate the desktop, mobile, viewer, and semantic
+error surfaces. They are not evidence that the current image was deployed or
+that a live apply passed.
 
 | Capture | Viewport | Observation |
 | --- | --- | --- |
@@ -385,6 +420,4 @@ The walkthrough used read-only actions. It opened the tag dialog without submitt
 
 ![Desktop gallery stream with navigation and media previews](docs/images/gallery-desktop.png)
 
-The live `/text-embed` POST returned `200 text/html`. The browser reported "Semantic search failed: invalid ML API response".
-That observation does not prove which source revision the deployment uses.
 Photos in these captures retain their individual credits and licenses in [credits.json](docs/images/credits.json).

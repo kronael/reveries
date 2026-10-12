@@ -6,12 +6,12 @@ import { MultiTagDialog, SingleTagDialog } from './tag-dialog'
 
 export type TagDialogConfig = {
   initialTags?: Tag[];
-  onSubmit: ({tags}: {tags: Tag[]}) => void
+  onSubmit: ({tags}: {tags: Tag[]}) => Promise<void> | void
 }
 
 const initialTagDialogConfig: TagDialogConfig = {
   initialTags: [],
-  onSubmit: () => false
+  onSubmit: () => undefined
 }
 
 export type TagDialogContextType = {
@@ -35,9 +35,7 @@ export const MultiTagDialogProvider = ({children}) => {
     setConfig((prev) => ({...prev, ...dialgConfig}));
   };
 
-  const onSubmit = ({tags}) => {
-    config.onSubmit({tags})
-  }
+  const onSubmit = ({tags}) => config.onSubmit({tags})
 
   return (
     <TagDialogContext.Provider value={{ setDialogVisible, openDialog }}>
@@ -58,9 +56,7 @@ export const SingleTagDialogProvider = ({children}) => {
     setConfig({ initialTags: tags, onSubmit });
   };
 
-  const onSubmit = ({tags}) => {
-    config.onSubmit({tags})
-  }
+  const onSubmit = ({tags}) => config.onSubmit({tags})
 
   return (
     <TagDialogContext.Provider value={{ setDialogVisible, openDialog }}>
