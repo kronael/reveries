@@ -1,6 +1,8 @@
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock, call
 
+import cv2
 import numpy as np
 import pytest
 import torch
@@ -187,3 +189,52 @@ def test_face_adapter_normalizes_the_sface_descriptor() -> None:
     assert not {"age", "gender", "genderProbability", "expressions"}.intersection(
         result[0]
     )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV113: Faces.load creates YuNet with top_k=10, which caps the "
+    "candidate boxes before NMS, so a group photo loses faces",
+)
+def test_face_load_keeps_every_yunet_candidate_for_nms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in "face-detector", "face-recognizer":
+        Path(tmp_path, name).mkdir()
+        Path(tmp_path, name, "model.onnx").touch()
+    options: dict[str, float] = {}
+
+    def create_detector(*_: object, **kwargs: float) -> Mock:
+        options.update(kwargs)
+        return Mock()
+
+    monkeypatch.setattr(cv2.FaceDetectorYN, "create", create_detector)
+    monkeypatch.setattr(cv2.FaceRecognizerSF, "create", Mock())
+
+    Faces.load(replace(get_settings(), model_dir=tmp_path))
+
+    # OpenCV's default keeps the 5000 best candidates before NMS
+    assert options.get("top_k", 5000) >= 5000
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV100: Faces.detect runs YuNet at the full image size, so a "
+    "6000x6000 JPEG peaks near 3 GB of memory",
+)
+def test_face_detection_bounds_the_input_size_handed_to_yunet() -> None:
+    detector = Mock()
+    detector.detect.return_value = (1, None)
+    adapter = Faces(
+        detector,
+        Mock(),
+        "yunet-sface",
+        "detector+recognizer",
+        "detector-revision+recognizer-revision",
+        "recognizer@revision",
+    )
+
+    adapter.detect(Image.new("RGB", (6000, 6000)))
+
+    (size,) = detector.setInputSize.call_args.args
+    assert max(size) <= 2048

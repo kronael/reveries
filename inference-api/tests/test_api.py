@@ -1,12 +1,17 @@
 import io
 import re
+import threading
 import warnings
-from dataclasses import dataclass, replace
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import IO
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from PIL import Image
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from config import Settings
 from main import create_app
@@ -261,3 +266,190 @@ def test_startup_failure_propagates() -> None:
             raise AssertionError("startup unexpectedly succeeded")
     except RuntimeError as exc:
         assert str(exc) == "missing models"
+
+
+def get_multi_picture_jpeg() -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", (8, 6), color="red").save(
+        output,
+        format="MPO",
+        save_all=True,
+        append_images=[Image.new("RGB", (8, 6), color="blue")],
+    )
+    return output.getvalue()
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV148: a multi-picture JPEG, which Pillow reports as MPO, is "
+    "rejected as invalid_image",
+)
+def test_multi_picture_jpeg_is_accepted() -> None:
+    with TestClient(create_app(get_settings(), get_models)) as client:
+        response = client.post(
+            "/embeddings",
+            content=get_multi_picture_jpeg(),
+            headers={"content-type": "image/jpeg"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["data"] == [0.6, 0.8]
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV149: an unknown route or a wrong method answers Starlette's "
+    "{detail} body without error.code",
+)
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [("GET", "/nope", 404), ("DELETE", "/ready", 405)],
+)
+def test_routing_errors_use_the_error_contract(
+    method: str, path: str, status: int
+) -> None:
+    with TestClient(create_app(get_settings(), get_models)) as client:
+        response = client.request(method, path)
+
+    assert response.status_code == status
+    error = response.json()["error"]
+    assert isinstance(error["code"], str)
+    assert isinstance(error["message"], str)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV149: the media type is compared as a raw string, so an uppercase "
+    "spelling or a space before a parameter is answered with 415",
+)
+@pytest.mark.parametrize("content_type", ["Image/JPEG", "image/jpeg ; foo=bar"])
+def test_media_type_spellings_are_accepted(content_type: str) -> None:
+    with TestClient(create_app(get_settings(), get_models)) as client:
+        response = client.post(
+            "/embeddings",
+            content=get_jpeg(),
+            headers={"content-type": content_type},
+        )
+
+    assert response.status_code == 200
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV114: read_image decodes the JPEG on the event loop, so a decode "
+    "in flight blocks /health",
+)
+def test_decoding_does_not_block_the_event_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entered = threading.Event()
+    release = threading.Event()
+    real_open = Image.open
+
+    def open_slowly(fp: IO[bytes]) -> Image.Image:
+        entered.set()
+        release.wait(10)
+        return real_open(fp)
+
+    monkeypatch.setattr(Image, "open", open_slowly)
+    app = create_app(get_settings(), lambda _: Models(siglip=FakeSiglip()))
+    with TestClient(app) as client, ThreadPoolExecutor(2) as pool:
+        post = pool.submit(post_jpeg, client)
+        try:
+            assert entered.wait(5)
+            health = pool.submit(client.get, "/health")
+            try:
+                answered = health.result(timeout=2)
+            except TimeoutError:
+                pytest.fail("/health did not answer while a JPEG was decoding")
+        finally:
+            release.set()
+        assert answered.status_code == 200
+        assert post.result(timeout=10).status_code == 200
+
+
+def post_jpeg(client: TestClient) -> Response:
+    return client.post(
+        "/embeddings",
+        content=get_jpeg(),
+        headers={"content-type": "image/jpeg"},
+    )
+
+
+@dataclass
+class HeldImages:
+    live: int = 0
+    peak: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def decoded(self) -> None:
+        with self.lock:
+            self.live += 1
+            self.peak = max(self.peak, self.live)
+
+    def released(self) -> None:
+        with self.lock:
+            self.live -= 1
+
+
+@dataclass
+class GatedSiglip(FakeSiglip):
+    held: HeldImages = field(default_factory=HeldImages)
+    entered: threading.Event = field(default_factory=threading.Event)
+    release: threading.Event = field(default_factory=threading.Event)
+    # one image at a time, as the real adapter's lock allows
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def embed_image(self, image: Image.Image) -> list[float]:
+        with self.lock:
+            self.entered.set()
+            self.release.wait(10)
+            self.held.released()
+            return super().embed_image(image)
+
+
+class CountingPosts:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.entered = threading.Semaphore(0)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] == "POST":
+            self.entered.release()
+        await self.app(scope, receive, send)
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="RV115: there is no admission limit, so every queued request holds "
+    "its decoded image while it waits for the model",
+)
+def test_queued_requests_do_not_each_hold_a_decoded_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    model = GatedSiglip()
+    real_open = Image.open
+
+    def open_counted(fp: IO[bytes]) -> Image.Image:
+        model.held.decoded()
+        return real_open(fp)
+
+    monkeypatch.setattr(Image, "open", open_counted)
+    app = CountingPosts(create_app(get_settings(), lambda _: Models(siglip=model)))
+    with TestClient(app) as client, ThreadPoolExecutor(4) as pool:
+        posts: list[Future[Response]] = []
+        try:
+            for index in range(4):
+                posts.append(pool.submit(post_jpeg, client))
+                assert app.entered.acquire(timeout=5)
+                # the loop answers /health only once that request reached its
+                # first await, so it either holds a decoded image or waits
+                assert client.get("/health").status_code == 200
+                if index == 0:
+                    assert model.entered.wait(5)
+        finally:
+            model.release.set()
+        for post in posts:
+            assert post.result(timeout=10).status_code == 200
+
+    assert model.held.peak <= 1

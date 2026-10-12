@@ -494,3 +494,26 @@ func TestCosineSimilarityIsMinusOneForAZeroVector(t *testing.T) {
 		t.Errorf("cosine = %v", got)
 	}
 }
+
+// NewSemanticQuery and TextEmbedHandler hand their timeout straight to
+// context.WithTimeout, so apiServer.timeout 0 expires every request at once,
+// while the plugin client treats a timeout of zero or less as 30 seconds.
+func TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime(t *testing.T) {
+	t.Skip("RV150: NewSemanticQuery and TextEmbedHandler pass a zero timeout straight to context.WithTimeout, so every request expires at once")
+	stub := newEmbeddingStub(t, map[string]stubAnswer{"dog": vectorAnswer("v1", 0.6, 0.8)})
+
+	embedding, err := NewSemanticQuery(stub.URL, 0).post("dog")
+	if err != nil || len(embedding.Data) != 2 {
+		t.Errorf("semantic post with a zero timeout: %+v, %v", embedding, err)
+	}
+
+	request := httptest.NewRequest(
+		http.MethodPost, "/api/text-embed", strings.NewReader(`{"text":"dog"}`),
+	)
+	request.Header.Set("Content-Type", "application/json")
+	recorder := httptest.NewRecorder()
+	TextEmbedHandler(stub.URL, 0, silent).ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Errorf("text-embed with a zero timeout: %d %s", recorder.Code, recorder.Body.String())
+	}
+}

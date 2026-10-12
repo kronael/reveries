@@ -689,6 +689,7 @@ closer than 1.111, so `/faces/:id/:faceIndex` returns the seed photo only.
   specs 4/2 and 5/4 put the table in the server face plugin.
 
 
+
 ## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
 
 `ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
@@ -865,6 +866,24 @@ same input.
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
 
+## RV100 — `/faces` runs YuNet at full resolution, so one legal request uses 3 GB (2026-10-12, open)
+
+`Faces.detect` calls `setInputSize((image.width, image.height))`. A 6000×6000
+JPEG is 36 MP and about 600 KB, inside `MAX_BYTES` (2 MiB) and `MAX_PIXELS`
+(40 M). Measured with real YuNet: peak `VmHWM 3000344 kB` in 6.7 s; 3000×3000
+peaks at 847 MB. That exceeds the 2 GiB profile and the compose `mem_limit:
+3g` once DETR is loaded too, and the vision service has `restart: "no"`. Any
+local client can send it; the services bind 127.0.0.1.
+
+- **Severity:** high
+- **Scope:** inference vision service, `/faces`
+- **Affected:** the vision service and every extraction that waits on it
+- **Source:** `inference-api/faces.py` `Faces.detect`
+- **Measured:** `inference-api/tests/test_adapters.py::test_face_detection_bounds_the_input_size_handed_to_yunet` (a fake detector; the memory figure needs the real weights)
+- **Status:** open
+- **Fix:** shrink to about 1280 px on the long side before detection and scale
+  the boxes and landmarks back.
+
 ## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
 
 `WithUser` names the user from the `Authorization` header before any check, a
@@ -1019,6 +1038,72 @@ grows the heap by 299 MiB, and about 11 KiB is retained per entry. Under the
 - **Status:** open
 - **Fix:** stream the output file into storage; release each entry's metadata
   once its result is recorded.
+
+## RV112 — The 20-object cap keeps the first 20 DETR queries, not the 20 best (2026-10-12, open)
+
+`map_object_detections` returns `detections[:20]`, and `transformers`
+`post_process_object_detection` returns the results in query order, unsorted.
+The database keeps only scores > 0.6 (`go/internal/database/build.go`).
+Observed with real DETR on a 5×5 sheet of cat, dog and boat tiles: 47 raw
+detections, 25 above 0.6; 20 are returned and only 12 of them are above 0.6; a
+0.998 detection is dropped.
+
+- **Severity:** medium
+- **Scope:** inference vision service, `/objects`
+- **Affected:** every photo with more than 20 candidate detections
+- **Source:** `inference-api/model_utils.py` `map_object_detections`, `inference-api/objects.py`
+- **Measured:** `inference-api/tests/test_objects.py::test_object_cap_keeps_the_highest_scores`
+- **Status:** open
+- **Fix:** sort by score, descending, before the cap.
+
+## RV113 — YuNet `top_k=10` caps group photos (2026-10-12, open)
+
+`Faces.load` creates the detector with `top_k=10`. OpenCV documents the
+setting as "keep top K bboxes before NMS". With `score_threshold=0.1` each face
+produces several overlapping candidates, so 10 candidates cover a few faces:
+`cv2.dnn.NMSBoxes` on 3 faces × 5 candidates with `top_k=10` keeps 2 of 3. Not
+run on real faces; the only face corpus is under `/srv/data`.
+
+- **Severity:** medium
+- **Scope:** inference vision service, `/faces`
+- **Affected:** every group photo
+- **Source:** `inference-api/faces.py` `Faces.load`
+- **Measured:** `inference-api/tests/test_adapters.py::test_face_load_keeps_every_yunet_candidate_for_nms`
+- **Status:** open
+- **Fix:** keep the default `top_k` (5000); cap after NMS if a cap is wanted.
+
+## RV114 — JPEG decode blocks the inference event loop (2026-10-12, open)
+
+`read_image` runs `Image.open` and `convert("RGB")` synchronously inside the
+async handler, against spec 1/1 ("worker threads keep the event loop
+available"). Observed with real uvicorn and a fake model: while one 39.6 MP
+request is handled, `/health` takes up to 1.004 s; N queued large requests
+stall `/health` and `/ready` for about N seconds, and the Docker healthcheck
+times out at 5 s.
+
+- **Severity:** medium
+- **Scope:** inference services, every image route
+- **Affected:** readiness and health probes under load
+- **Source:** `inference-api/routes.py` `read_image`
+- **Measured:** `inference-api/tests/test_api.py::test_decoding_does_not_block_the_event_loop`
+- **Status:** open
+- **Fix:** decode inside `run_in_threadpool`.
+
+## RV115 — Every queued inference request holds its decoded image (2026-10-12, open)
+
+`routes.py` has no admission limit. Each request decodes about 113 MiB of RGB
+for a 39.6 MP JPEG and then waits on the model lock while holding it.
+Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
+919 MiB; about 17 exceed 2 GiB.
+
+- **Severity:** medium
+- **Scope:** inference services, every image route
+- **Affected:** the service under concurrent large requests
+- **Source:** `inference-api/routes.py` (the route handlers and the adapter locks)
+- **Measured:** `inference-api/tests/test_api.py::test_queued_requests_do_not_each_hold_a_decoded_image`
+- **Status:** open
+- **Fix:** a semaphore sized to the adapter's concurrency, acquired before
+  decode, or a much lower `MAX_PIXELS`.
 
 ## RV116 — The relative base is computed from the decoded path (2026-10-12, open)
 
@@ -1283,6 +1368,86 @@ inference, not a run.
 - **Measured:** `go/internal/cli/rv_bugs_test.go::TestParseConfigExpandsYAMLMergeKeys`
 - **Status:** open
 - **Fix:** expand `<<` in `decodeYAMLNode`.
+
+## RV147 — The reserved-suffix check is bypassed by camelCase spelling (2026-10-12, open)
+
+`go/internal/plugins/service.go` compares the literal `entrySuffix` against
+the reserved suffixes and between services, while the database reads
+`storage.GetMetaKeyName(sha + "-" + suffix)`, which camelCases.
+`geoReverse.json`, `similarityEmbeddings.json` and `rawPreviewExif.json`
+register and land on the reserved keys `geoReverse`, `similarityEmbeddings`
+and `rawPreviewExif`; `semanticEmbeddings.json` would land on the embeddings
+service's key.
+
+- **Severity:** low
+- **Scope:** plugin service registration
+- **Affected:** every service descriptor with a camelCase suffix
+- **Source:** `go/internal/plugins/service.go` (the reserved and owned suffix checks)
+- **Measured:** `go/internal/plugins/service_test.go::TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix`
+- **Status:** open
+- **Fix:** compare the derived meta keys.
+
+## RV148 — Multi-picture JPEGs are rejected with 400 (2026-10-12, open)
+
+`read_image` requires `image.format == "JPEG"`; Pillow reports `MPO` for
+camera, Ultra HDR and gain-map JPEGs, which get `400 invalid_image`. The
+gallery cannot hit this, because its previews come from ffmpeg, vips or
+convert.
+
+- **Severity:** low
+- **Scope:** inference services, every image route
+- **Affected:** direct clients that send camera JPEGs
+- **Source:** `inference-api/routes.py` `read_image`
+- **Measured:** `inference-api/tests/test_api.py::test_multi_picture_jpeg_is_accepted`
+- **Status:** open
+- **Fix:** accept `{"JPEG", "MPO"}`.
+
+## RV149 — Error contract gaps in the inference API (2026-10-12, open)
+
+`main.py` has no `StarletteHTTPException` handler, so 404 and 405 answer
+`{'detail': …}` with no `error.code`. `read_image` compares the media type
+literally, so `Image/JPEG` and `image/jpeg ; foo=bar` get 415 although media
+types are case-insensitive.
+
+- **Severity:** low
+- **Scope:** inference services, error bodies
+- **Affected:** every client that reads `error.code`
+- **Source:** `inference-api/main.py` `create_app`, `inference-api/routes.py` `read_image`
+- **Measured:** `inference-api/tests/test_api.py::test_routing_errors_use_the_error_contract`, `inference-api/tests/test_api.py::test_media_type_spellings_are_accepted`
+- **Status:** open
+- **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
+  parse the media type with `.strip().lower()`.
+
+## RV150 — `apiServer.timeout: 0` makes every semantic search fail at once (2026-10-12, open)
+
+`SemanticQuery.post` and `textEmbed.forward` pass the configured timeout
+straight to `context.WithTimeout`, while the plugin client (`serviceDefaults`)
+treats ≤ 0 as 30 s. `NewSemanticQuery(url, 0).post("dog")` fails with
+`context deadline exceeded`, and `TextEmbedHandler(url, 0, …)` answers 502
+`ml_api_unavailable`.
+
+- **Severity:** low
+- **Scope:** Go server, semantic search and `/api/text-embed`
+- **Affected:** every configuration with `extractor.apiServer.timeout: 0`
+- **Source:** `go/internal/server/semantic.go` `post`, `go/internal/server/text_embed.go` `forward`
+- **Measured:** `go/internal/server/semantic_test.go::TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime`
+- **Status:** open
+- **Fix:** apply the plugin client's default in both places.
+
+## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, open)
+
+`siglip.py`, `objects.py` and `faces.py` build the reported model and version
+from `SIGLIP_REVISION` and the other settings. A changed environment variable
+mislabels every embedding while the weights stay the same. Shown from the
+code.
+
+- **Severity:** low
+- **Scope:** inference services, model identity
+- **Affected:** every deployment whose revision variable and weights disagree
+- **Source:** `inference-api/siglip.py`, `inference-api/objects.py`, `inference-api/faces.py` (the version strings)
+- **Measured:** no test — design
+- **Status:** open
+- **Fix:** read the commit from `.cache/huggingface/download/*.metadata`.
 
 ## RV154 — Shutdown waits exactly Docker's 10 s grace period (2026-10-12, open)
 

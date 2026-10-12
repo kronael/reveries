@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
 
 func TestServiceRegistryLoadsProbesExtractsAndCaches(t *testing.T) {
@@ -483,5 +485,35 @@ func writePluginJSON(t *testing.T, writer http.ResponseWriter, value any) {
 	writer.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(writer).Encode(value); err != nil {
 		t.Error(err)
+	}
+}
+
+// The reserved-suffix check compares the literal entrySuffix, while the
+// database derives the meta key with storage.GetMetaKeyName, which folds
+// "geo-reverse.json" and "geoReverse.json" onto the same key geoReverse.
+func TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix(t *testing.T) {
+	t.Skip("RV147: the reserved-suffix check compares the literal entrySuffix while the database keys on storage.GetMetaKeyName, so a camelCase spelling lands on a reserved key")
+	spellings := map[string]string{
+		"geoReverse.json":           "geo-reverse.json",
+		"similarityEmbeddings.json": "similarity-embeddings.json",
+		"rawPreviewExif.json":       "raw-preview-exif.json",
+	}
+	for suffix, reserved := range spellings {
+		if storage.GetMetaKeyName("x-"+suffix) != storage.GetMetaKeyName("x-"+reserved) {
+			t.Fatalf("%s does not share the meta key of %s", suffix, reserved)
+		}
+		value := descriptor("shadow")
+		value.Capabilities[0].EntrySuffix = suffix
+		server := pluginServiceServer(t, value)
+		registry, err := LoadServices(context.Background(), []string{server.URL}, ServiceOptions{})
+		server.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		status := registry.Status()
+		_, found := registry.Service("shadow")
+		if found || len(status) != 1 || status[0].Error == "" {
+			t.Errorf("%s: registered on a reserved meta key; status = %+v", suffix, status)
+		}
 	}
 }
