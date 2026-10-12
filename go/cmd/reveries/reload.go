@@ -21,16 +21,27 @@ type fileVersion struct {
 
 func (gallery *Gallery) watch(ctx context.Context) <-chan struct{} {
 	done := make(chan struct{})
+	if ctx.Err() != nil {
+		close(done)
+		return done
+	}
+	databaseVersion := versionOf(gallery.DatabaseFile)
+	eventsVersion := versionOf(gallery.EventsFile)
+	if err := gallery.reload(); err != nil {
+		gallery.logf("Database reload failed: %s", err)
+	}
 	go func() {
 		defer close(done)
-		gallery.watchFiles(ctx, reloadInterval)
+		gallery.watchFiles(ctx, reloadInterval, databaseVersion, eventsVersion)
 	}()
 	return done
 }
 
-func (gallery *Gallery) watchFiles(ctx context.Context, interval time.Duration) {
-	databaseVersion := versionOf(gallery.DatabaseFile)
-	eventsVersion := versionOf(gallery.EventsFile)
+func (gallery *Gallery) watchFiles(
+	ctx context.Context,
+	interval time.Duration,
+	databaseVersion, eventsVersion fileVersion,
+) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
