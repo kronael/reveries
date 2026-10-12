@@ -432,10 +432,6 @@ func quoteJSString(value string) string {
 	return quoteJSUnits(utf16.Encode([]rune(value)))
 }
 
-func QuoteJSString(value string) string {
-	return quoteJSString(value)
-}
-
 func QuoteJSUnits(units []uint16) string {
 	return quoteJSUnits(units)
 }

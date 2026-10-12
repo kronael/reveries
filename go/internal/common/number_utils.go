@@ -193,7 +193,6 @@ func ToFixed(value float64, digits int) string {
 	numerator.Abs(numerator)
 
 	quotient, remainder := new(big.Int).QuoRem(numerator, denominator, new(big.Int))
-	// Ties round away from zero rather than to even.
 	if new(big.Int).Lsh(remainder, 1).Cmp(denominator) >= 0 {
 		quotient.Add(quotient, big.NewInt(1))
 	}
@@ -205,8 +204,6 @@ func ToFixed(value float64, digits int) string {
 		}
 		text = text[:len(text)-digits] + "." + text[len(text)-digits:]
 	}
-	// A negative value keeps its sign even when it rounds to zero, but
-	// negative zero itself does not.
 	if negative || value < 0 {
 		text = "-" + text
 	}

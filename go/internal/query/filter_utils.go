@@ -70,7 +70,6 @@ func DateField(date, key string) (float64, bool) {
 	return common.JSToNumber(sliceString(date, bound[0], bound[1])), true
 }
 
-// sliceString mirrors String.slice, which clamps rather than failing.
 func sliceString(value string, start, end int) string {
 	if start > len(value) {
 		start = len(value)
@@ -130,10 +129,4 @@ func Extension(file string) string {
 		return file
 	}
 	return file[position+1:]
-}
-
-// MatchesValue reports whether an entry's text contains the needle, which is
-// how a bare word in a query is applied.
-func MatchesValue(text, needle string) bool {
-	return strings.Contains(text, needle)
 }
