@@ -194,6 +194,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	}{
 		{"tag", map[string]any{"entry_ids": []string{id}, "tag": "bad", "action": "wipe"}},
 		{"tag", map[string]any{"entry_ids": []string{}, "tag": "bad", "action": "add"}},
+		{"tag", map[string]any{"entry_ids": []string{id}, "tag": " ", "action": "add"}},
 		{"tag", map[string]any{"entry_ids": []string{id}, "tag": "bad", "action": "add", "extra": true}},
 		{"delete_collection", map[string]any{"id": "../../api/events"}},
 		{"put_collection", map[string]any{"id": "bad", "name": "", "kind": "album", "entry_ids": []string{id}}},
@@ -228,6 +229,38 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	removed := mcpTool(t, server, "", "", "delete_collection", map[string]any{"id": "mcp-album"})
 	if removed.IsError || len(gallery.collections()) != 0 {
 		t.Fatalf("delete: %+v", removed)
+	}
+}
+
+func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {
+	raw := json.RawMessage(`{"id":"a","similarityHash":"legacy",` +
+		`"similarityEmbeddings":{"data":[1]},"semanticEmbeddings":{"data":[1]},` +
+		`"semanticEmbedding":{"model":"siglip","version":"v1","data":[1,0]},` +
+		`"faces":[{"age":30,"descriptor":[1,2]}],"previews":["ab/cd/preview.jpg"]}`)
+	data, err := mcpEntry(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry map[string]any
+	if err := json.Unmarshal(data, &entry); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"similarityHash", "similarityEmbeddings", "semanticEmbeddings"} {
+		if _, found := entry[field]; found {
+			t.Errorf("%s is exposed", field)
+		}
+	}
+	embedding, _ := entry["semanticEmbedding"].(map[string]any)
+	if _, found := embedding["data"]; found || embedding["version"] != "v1" {
+		t.Errorf("semanticEmbedding = %v", entry["semanticEmbedding"])
+	}
+	faces, _ := entry["faces"].([]any)
+	face, _ := faces[0].(map[string]any)
+	if _, found := face["descriptor"]; found || face["age"] != 30.0 {
+		t.Errorf("faces = %v", entry["faces"])
+	}
+	if !reflect.DeepEqual(entry["previewUrls"], []any{"files/ab/cd/preview.jpg"}) {
+		t.Errorf("previewUrls = %v", entry["previewUrls"])
 	}
 }
 
