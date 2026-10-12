@@ -199,6 +199,13 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await expect(share).toHaveAttribute('href', sharedURL)
   await share.click()
   await expect.poll(() => prefixPage.evaluate(() => navigator.clipboard.readText())).toBe(sharedURL)
+  await prefixPage.evaluate(async baseURL => {
+    await navigator.serviceWorker.register(new URL('sw.js', baseURL), {
+      scope: new URL('.', baseURL).pathname,
+    })
+    await navigator.serviceWorker.ready
+  }, prefixURL)
+  await expect.poll(() => prefixPage.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await prefixPage.goto(sharedURL)
   await prefixPage.reload()
   await expect(prefixPage.getByRole('img', { name: 'city-night.jpg' })).toBeVisible()

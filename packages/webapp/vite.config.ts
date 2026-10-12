@@ -68,17 +68,14 @@ export default defineConfig(() => {
           ]
         },
         workbox: {
-          navigateFallbackDenylist: [/\/api\//, /\/files\//],
+          navigateFallback: null,
         }
       }),
       pwaConditionalPlugin({ disabled: false }),
       injectAppState({
-        // See reveries.config.schema.json for all available options
         disabled: false,
         state: {
           sources: [
-            // enable downloadable sources
-            //{ indexName: "Camera roll", downloadable: true }
           ]
         }
       })
