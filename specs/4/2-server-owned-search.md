@@ -7,6 +7,7 @@ status: draft
 ## Approval items
 
 The status moves to `planned` only after the owner approves each item.
+The owner approved every item below on 2026-10-12.
 
 - The browser packages `packages/{events,logger,plugin,query,types}` and
   their `@home-gallery/*` package ids go, which changes the `CLAUDE.md`
@@ -53,7 +54,7 @@ Spec 6/1 renders HTML fragments from the same three projections.
 | Route | Parameters | Returns |
 | --- | --- | --- |
 | `/api/search.json` | `q`, `offset`, `limit`, `around` | One page of thin items for one query |
-| `/api/suggest.json` | `text`, `limit` | Counts for the search box and the tag cards |
+| `/api/suggest.json` | `text`, `limit`, `q` | Counts for the search box and the tag cards |
 | `/api/entry/{id}` | the id, or its first 12 characters | One full entry without vector payloads |
 
 Both `/api/search.json` and `/api/database.json` call the one `gallery.query`
@@ -128,12 +129,15 @@ The syntax is [QUERIES.md](../../QUERIES.md). Two transform rules apply on
   order the same way as every list.
 
 Two compiled query plugins register in `NewQueryExecutor` for every route,
-beside the semantic plugin, with the browser's thresholds. `similar:<id
-prefix>` keeps entries with similarity 0.5 or more on embeddings in the same
-space, or on paired legacy `similarityHash` values. `face:<id prefix>.<index>`
-keeps faces with distance below 0.55 and an equal `descriptorModel`. The seed
-comes from the loaded generation by id prefix. The MCP `search` tool gains the
-two keys without a change of its own.
+beside the semantic plugin. `similar:<id prefix>` keeps entries with
+similarity 0.5 or more, the browser's threshold, on embeddings in the same
+space, or on paired legacy `similarityHash` values. `face:<id
+prefix>.<index>` keeps faces with an equal `descriptorModel` and a distance
+below that model's threshold: 0.55 for `face-api`, the browser's value, and
+1.128 for `opencv/face_recognition_sface`, OpenCV's published value, keyed
+without the `@` revision. A seed with another model is HTTP 400 (spec 5/4).
+The seed comes from the loaded generation by id prefix. The MCP `search`
+tool gains the two keys without a change of its own.
 
 A parse error or an unknown key is HTTP 400, as the native executor already
 answers. The browser shows the message with `role="alert"`.
@@ -171,6 +175,9 @@ nothing.
   directory matches on its last segment or on its full path.
 - `limit` caps each list, default 12 and at most 1000. The Tag panel's All
   tags grid asks for 1000.
+- `q` restricts every count to the entries that match the query, with the
+  rules of the search route. A row with no match leaves out. The person view
+  of spec 5/4 reads a person's journeys this way.
 - Counts cover the user's visible entries and are computed per request in one
   pass. No cache, no precomputation: the latency gate bounds the pass.
 - `cover` is the smallest preview of the newest entry in the group.
@@ -278,7 +285,7 @@ and measures p95 over fifty requests each:
 | Request | p95 |
 | --- | --- |
 | `/api/search.json` with `limit=200` for the empty query, `tag:`, `year:`, and `around` | 50 ms |
-| `/api/suggest.json` with and without `text` | 50 ms |
+| `/api/suggest.json` with and without `text`, and with `q=tag:` | 50 ms |
 | `/api/search.json` for `semantic:` and `similar:` with the embedding cached | 200 ms |
 
 The test runs when `REVERIES_LATENCY=1` is set and `make test-all` sets it.

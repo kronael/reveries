@@ -141,8 +141,9 @@ new feature adds one entry and one panel component. It adds no chrome.
 | Places | No | The current photo's location | `/map` |
 | Info | No | The current photo | None. Viewer only, opened from the top scrim |
 
-Journeys (spec 5/1) is one more registry entry. Spec 5/2 adds a chip row of
-place names to the Places panel. Play (spec 5/3) is a bar control after the
+Journeys (spec 5/1) is one more registry entry. Spec 5/4 adds a People row
+at the top of the Journeys panel. Spec 5/2 adds a chip row of place names to
+the Places panel. Play (spec 5/3) is a bar control after the
 tabs, not a panel.
 
 Select mode is stream state. It turns on when a panel that acts on photos
@@ -259,6 +260,7 @@ below it.
 ```text
 │ [ beach|                                  ] │
 │ Tags    beach 24   family 12   alps 9   All tags │
+│ People  (Anna) (Ben) (Eva)                      │
 │ Directories holiday 61   alps 9                 │
 │ Years   2026 172   2023 1   2014 1              │
 │ Places  Lisbon 312   Brno 1 203                 │
@@ -268,6 +270,9 @@ below it.
 
 - Tags: up to twelve chips by count, then "All tags", which opens the Tag
   panel. The server narrows the chips by prefix as the user types.
+- People: up to twelve named persons by count, each a pill with the face
+  picture and the name. Each submits the `query` the server gives it and
+  opens the Journeys panel on the person (spec 5/4).
 - Directories: up to twelve directory chips by count, labeled by the last
   path segment with a folder glyph. Each submits the `path:` query the
   server gives it (spec 4/3).

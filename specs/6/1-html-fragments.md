@@ -41,7 +41,7 @@ htmx is one pinned file of about 48 KB. `webapp-size.sh` of spec 4/2
 measures the script and fails over the bound.
 
 This changes the React frontend rule in `CLAUDE.md` and needs owner approval
-before the status moves to `planned`.
+before the status moves to `planned`. The owner approved it on 2026-10-12.
 
 ## Code pointers
 
