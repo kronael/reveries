@@ -5,7 +5,7 @@ import { glob } from 'glob'
 
 export async function schemaToType() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8').catch(() => '{}'))
-  const config = pkg?.reveries?.config || pkg?.gallery?.config
+  const config = pkg?.reveries?.config
   const includes = config?.includes || ['./src/**/*.schema.json']
 
   const files = await glob(includes, {

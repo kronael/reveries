@@ -34,6 +34,5 @@ dist/staticcheck dist/govulncheck: go.mod tools/go.mod tools/go.sum
 	cd tools && GOBIN=$(CURDIR)/dist $(GO) install $(PKG)
 
 clean:
-	rm -f dist/reveries dist/staticcheck dist/govulncheck \
-		dist/parity dist/oracle-ffprobe
+	rm -f dist/reveries dist/staticcheck dist/govulncheck
 	rmdir dist 2>/dev/null || true

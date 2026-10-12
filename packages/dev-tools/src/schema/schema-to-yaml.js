@@ -3,7 +3,7 @@ import { YamlNode } from './YamlNode.js'
 
 export async function schemaToYaml() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8').catch(cause => Promise.reject(new Error('Failed to read package.json in current directory', {cause}))))
-  const config = pkg.reveries?.config || pkg.gallery?.config
+  const config = pkg.reveries?.config
   const schemaFile = config?.schema
   if (!schemaFile) {
     throw new Error('No schema file configured in package.json config metadata')
@@ -47,7 +47,6 @@ export function renderYaml(schema, output) {
 
   let isPrevObjectArray = false
   root.children.forEach((child, i) => {
-    // surround empty lines of top-level objects/arrays for better readability
     const isObjectArray = child.schema.type == 'object' || child.schema.type == 'array'
     if (i > 0 && (isObjectArray || isPrevObjectArray)) {
       output.push('')
@@ -76,7 +75,7 @@ function expandNode(parent, schema, name = '', depth = 0, isArrayItem = false, i
 
   if (schema.type == 'array' && typeof schema.items == 'object') {
     const array = new YamlNode(parent, schema, name, depth)
-    expandNode(array, schema.items, '', depth + 2, true) // doubled depth for array items for '- ' prefix
+    expandNode(array, schema.items, '', depth + 2, true)
     return
   }
 

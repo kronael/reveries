@@ -41,7 +41,7 @@
     "@home-gallery/types": "file:../types",
     "swr": "2.5.1"
   },
-  "gallery": {
+  "reveries": {
     "config": {
       "schema": "webapp.schema.json",
       "type": "src/config/AppConfig.ts"

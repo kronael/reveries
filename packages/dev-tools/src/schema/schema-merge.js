@@ -7,7 +7,7 @@ import { glob } from 'glob'
 
 export async function schemaMerge() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8'))
-  const config = pkg?.reveries?.config || pkg?.gallery?.config
+  const config = pkg?.reveries?.config
   if (!config) {
     return
   }
