@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +20,78 @@ import (
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
+
+func TestCLIFetchUsesConfiguredEventsWithExplicitDatabaseAndStorage(t *testing.T) {
+	remoteEvent := events.Event{
+		Type: "userAction", ID: "remote-tag", TargetIDs: []string{"remote"},
+		Actions: []events.Action{{Action: "addTag", Value: "tagged"}},
+	}
+	server := httptest.NewServer(http.HandlerFunc(
+		func(writer http.ResponseWriter, request *http.Request) {
+			switch request.URL.Path {
+			case "/api/database.json":
+				writeJSONResponse(t, writer, map[string]any{
+					"type": "home-gallery/database@1.3.0",
+					"data": []any{map[string]any{
+						"id": "remote", "date": "2026-10-12",
+						"tags": []string{"remote"}, "files": []any{},
+						"previews": []string{"preview.jpg"},
+					}},
+				})
+			case "/api/events.json":
+				writeJSONResponse(t, writer, map[string]any{
+					"type": events.HeaderType, "data": []events.Event{remoteEvent},
+				})
+			case "/files/preview.jpg":
+				_, _ = writer.Write([]byte("preview"))
+			default:
+				http.NotFound(writer, request)
+			}
+		},
+	))
+	defer server.Close()
+
+	runtime := testCLIRuntime(t)
+	configuredDatabase := filepath.Join(runtime.workingDir, "configured.db")
+	configuredEvents := filepath.Join(runtime.workingDir, "events.db")
+	configuredStorage := filepath.Join(runtime.workingDir, "configured-storage")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := fmt.Sprintf(
+		"database: {file: %q}\nevents: {file: %q}\nstorage: {dir: %q}\n",
+		configuredDatabase, configuredEvents, configuredStorage,
+	)
+	if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	explicitDatabase := filepath.Join(runtime.workingDir, "explicit.db")
+	explicitStorage := filepath.Join(runtime.workingDir, "explicit-storage")
+	if err := runCLI(t.Context(), []string{
+		"fetch", "--config", configFile, "--server-url", server.URL,
+		"--database", explicitDatabase, "--storage", explicitStorage,
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+
+	storedEvents, err := events.Read(configuredEvents)
+	if err != nil || len(storedEvents.Data) != 1 ||
+		storedEvents.Data[0].ID != remoteEvent.ID {
+		t.Fatalf("events=%+v err=%v", storedEvents.Data, err)
+	}
+	_, entries, err := readDatabase(explicitDatabase)
+	if err != nil || len(entries) != 1 ||
+		!reflect.DeepEqual(entries[0].Fields["tags"], []any{"remote"}) {
+		t.Fatalf("entries=%+v err=%v", entries, err)
+	}
+	preview, err := os.ReadFile(filepath.Join(explicitStorage, "preview.jpg"))
+	if err != nil || string(preview) != "preview" {
+		t.Fatalf("preview=%q err=%v", preview, err)
+	}
+	for _, path := range []string{configuredDatabase, configuredStorage} {
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("configured override path %s exists: %v", path, err)
+		}
+	}
+}
 
 func TestRealGalleryFetchesAuthenticatedGoGallery(t *testing.T) {
 	packageDir, err := os.Getwd()

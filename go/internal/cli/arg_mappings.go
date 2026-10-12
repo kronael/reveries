@@ -32,8 +32,6 @@ type CommandArgMapping struct {
 	Maximum float64
 }
 
-// commandArgMappings holds every command's table, keyed by command name so a
-// handler and its test reach the same data.
 var commandArgMappings = map[string][]CommandArgMapping{
 	"database": {
 		{Arg: "index", Path: "fileIndex.files"},
@@ -55,7 +53,7 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "edit", Path: "export.disableEdit", Transform: ArgTransformNegate},
 	},
 	"fetch": {
-		{Arg: "url", Path: "remote.url"},
+		{Arg: "serverUrl", Path: "remote.url"},
 		{Arg: "insecure", Path: "remote.insecure"},
 		{Arg: "query", Path: "remote.query"},
 		{Arg: "watch", Path: "remote.watch"},
@@ -121,7 +119,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "prefix", Path: "server.prefix"},
 		{Arg: "basePath", Path: "server.basePath"},
 		{Arg: "openBrowser", Path: "server.openBrowser"},
-		// The configuration key is misspelled; the argument is not.
 		{Arg: "remoteConsoleToken", Path: "server.removeConsoleToken"},
 		{Arg: "apiServer", Path: "extractor.apiServer.url"},
 		{Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout"},
