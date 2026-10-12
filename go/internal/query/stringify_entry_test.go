@@ -2,8 +2,8 @@ package query
 
 import "testing"
 
-// The expected texts were captured from the oracle's stringifyEntry.
-func TestStringifyEntryMatchesTheOracleText(t *testing.T) {
+// The expected texts pin the HomeGallery search document format.
+func TestStringifyEntryMatchesHomeGalleryText(t *testing.T) {
 	tests := []struct {
 		entry string
 		want  string

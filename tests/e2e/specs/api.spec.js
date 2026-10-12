@@ -3,9 +3,8 @@ import { test, expect } from '@playwright/test'
 /**
  * The HTTP contract the browser and any other client depend on.
  *
- * These run against whatever is serving, so the same assertions hold for the
- * Go server and the TypeScript one. A difference between them is a parity
- * failure, not a test that needs relaxing.
+ * These assertions describe the native service contract and must not be
+ * relaxed for a particular deployment.
  */
 
 test('the database route serves a gallery database', async ({ request }) => {

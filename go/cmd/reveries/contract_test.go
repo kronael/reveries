@@ -22,9 +22,8 @@ import (
 )
 
 type commandInventory struct {
-	Schema                 int               `json:"schema"`
-	Commands               []commandContract `json:"commands"`
-	DisposableOracleQuirks []string          `json:"disposableOracleQuirks"`
+	Schema   int               `json:"schema"`
+	Commands []commandContract `json:"commands"`
 }
 
 type commandContract struct {
@@ -227,9 +226,6 @@ func validateCommandInventory(
 	t.Helper()
 	if inventory.Schema != 1 {
 		t.Fatalf("command inventory schema = %d, want 1", inventory.Schema)
-	}
-	if len(inventory.DisposableOracleQuirks) == 0 {
-		t.Fatal("command inventory does not identify disposable oracle quirks")
 	}
 	ids := make([]string, 0, len(inventory.Commands))
 	seen := map[string]bool{}

@@ -150,9 +150,8 @@ func MigrateExtractorConfig(config map[string]any) error {
 	}
 	geoReverse, ok := extractor["geoReverse"].(map[string]any)
 	if !ok {
-		// The oracle writes through a geo reverse object it never creates, so
-		// a configuration that carries the old key without the new object
-		// fails there. The port reports it instead of writing nothing.
+		// A configuration that carries the old key without the new object is
+		// invalid. Report it instead of silently writing nothing.
 		return fmt.Errorf(
 			"cannot migrate geoAddressLanguage without extractor.geoReverse",
 		)
@@ -204,8 +203,7 @@ var CreatePluginModulesDefault = []any{"extractor", "database", "query"}
 func SetCreatePluginDefaults(config map[string]any, resolve func(string) string) error {
 	createPlugin, ok := config["createPlugin"].(map[string]any)
 	if !ok {
-		// The oracle reads through the createPlugin object without creating
-		// it, so a configuration without one fails there.
+		// Plugin defaults require an explicit createPlugin object.
 		return fmt.Errorf("cannot set plugin defaults without createPlugin")
 	}
 

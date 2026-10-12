@@ -20,8 +20,7 @@ type UserFilter struct {
 // a filter.
 //
 // A filter that does not parse, or that is only an order, is an error naming
-// the user: the TypeScript server skips such a filter and shows that user
-// everything. A configured user named anonymous with a filter keeps the name,
+// the user. A configured user named anonymous with a filter keeps the name,
 // and the public filter is dropped with a log line.
 func NewUserFilter(
 	users []User, publicFilter *string, logf func(string, ...any),

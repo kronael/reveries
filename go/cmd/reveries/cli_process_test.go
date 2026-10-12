@@ -57,7 +57,7 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		t.Fatalf("initialized config = %s", data)
 	}
 
-	media, err := os.ReadFile(filepath.Join(goRoot, "parity", "fixtures", "photo.jpg"))
+	media, err := os.ReadFile(filepath.Join(projectRoot, "tests", "fixtures", "native-photo.jpg"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func testRealRunServerLifecycle(t *testing.T, binary, projectRoot string) {
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	fixture := filepath.Join(projectRoot, "go", "parity", "fixtures", "photo.jpg")
+	fixture := filepath.Join(projectRoot, "tests", "fixtures", "native-photo.jpg")
 	data := mustReadFile(t, fixture)
 	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), data, 0o600); err != nil {
 		t.Fatal(err)
@@ -260,7 +260,7 @@ func testRealServerServiceDependencies(t *testing.T, binary, projectRoot string)
 		t.Fatal(err)
 	}
 	data := mustReadFile(
-		t, filepath.Join(projectRoot, "go", "parity", "fixtures", "photo.jpg"),
+		t, filepath.Join(projectRoot, "tests", "fixtures", "native-photo.jpg"),
 	)
 	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), data, 0o600); err != nil {
 		t.Fatal(err)

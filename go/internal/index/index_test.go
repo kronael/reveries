@@ -55,7 +55,7 @@ func TestWriteMatchesPinnedNodeFileIndexV1(t *testing.T) {
 }
 
 func TestUpdateChecksumsRealJPEGCorpusFixture(t *testing.T) {
-	media, err := os.ReadFile(filepath.Join("..", "..", "parity", "fixtures", "photo.jpg"))
+	media, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "native-photo.jpg"))
 	if err != nil {
 		t.Fatal(err)
 	}

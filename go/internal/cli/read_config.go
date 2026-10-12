@@ -167,9 +167,9 @@ func normaliseConfigValue(value any) any {
 
 // decodeYAMLNode converts a parsed document without resolving merge keys.
 //
-// The oracle's yaml reader leaves a `<<` key in place with its aliased value,
-// where a merging reader would fold those entries into the parent map. The
-// node tree is walked here so both readers produce the same configuration.
+// HomeGallery configuration keeps a `<<` key with its aliased value, where a
+// merging reader would fold those entries into the parent map. Walking the
+// node tree preserves that persisted behavior.
 func decodeYAMLNode(node *yaml.Node) (any, error) {
 	switch node.Kind {
 	case yaml.DocumentNode:

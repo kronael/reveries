@@ -114,8 +114,7 @@ func describeEntry(entry MetaEntry) string {
 	return strings.Join(parts, " | ")
 }
 
-// lastImagePreview reports the preview the oracle ends up with: the sort never
-// reorders, so this is simply the last image preview in the entry.
+// lastImagePreview reports the last image preview in the entry.
 func lastImagePreview(previews []string) string {
 	selected := ""
 	for _, preview := range previews {

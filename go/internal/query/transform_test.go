@@ -14,7 +14,7 @@ func transformed(t *testing.T, text string) *Node {
 	return TransformAST(CloneAST(parsed), &Context{}, TransformRules, SimplifyRules)
 }
 
-// The expected texts were captured from the oracle's transformed trees.
+// The expected texts pin the HomeGallery transformed tree format.
 func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 	tests := map[string]string{
 		"y:2010":                 "year = 2010",

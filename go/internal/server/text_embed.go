@@ -52,9 +52,8 @@ type textEmbed struct {
 // TextEmbedHandler answers POST text-embed by forwarding the JSON body to the
 // inference service at apiServerURL and sending its status and JSON body back.
 //
-// The body is read as the TypeScript server's JSON body parser reads it: only
-// an application/json body, at most a megabyte, an empty one standing for {},
-// and nothing but an object or an array. A request without a JSON body
+// The body contract accepts only application/json, at most a megabyte, with an
+// empty body standing for {}, and nothing but an object or an array. A request without a JSON body
 // forwards no body. The forward ends after timeout; an unreachable service,
 // a late one and one that does not answer JSON are all a 502.
 func TextEmbedHandler(

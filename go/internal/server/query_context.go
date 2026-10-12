@@ -54,10 +54,10 @@ func QueryContextRequest(request RequestInfo) (PluginRequest, bool) {
 // NewQueryContext builds the context the server runs a query with. Matching a
 // bare word reads StringifyEntry's text.
 //
-// A comparison nothing serves ends the query with a *query.UnknownKeyError
-// where the TypeScript server matches every entry, so a typo, a disabled
-// feature or a plugin that did not load cannot look like a full-library
-// match. Any other error is logged through logf and does not stop the query.
+// A comparison nothing serves ends the query with a *query.UnknownKeyError, so
+// a typo, disabled feature, or plugin that did not load cannot look like a
+// full-library match. Any other error is logged through logf and does not stop
+// the query.
 func NewQueryContext(
 	request *PluginRequest, logf func(format string, args ...any),
 ) *query.Context {

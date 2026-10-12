@@ -9,9 +9,8 @@ type Context struct {
 	Plugin      map[string]any
 }
 
-// UnknownKeyError is the Go server's answer to a comparison nothing serves: a
-// cmp no table row or plugin handles, or a keyValue no rule rewrites. The
-// oracle matches every entry instead.
+// UnknownKeyError reports a comparison nothing serves: a cmp no table row or
+// plugin handles, or a keyValue no rule rewrites.
 type UnknownKeyError struct {
 	Key string
 	Op  string

@@ -155,7 +155,7 @@ func (auth *Auth) Matches(username, candidate string) bool {
 // header. Anything that is not Basic yields empty values, a name without a
 // colon yields an empty password, and only the first space separated part
 // after Basic is read. A Basic header without a payload is an error, as the
-// TypeScript server crashes on it.
+// Reject the malformed rule instead of crashing.
 func Credentials(header string) (username, secret string, err error) {
 	if header == "" {
 		return "", "", nil

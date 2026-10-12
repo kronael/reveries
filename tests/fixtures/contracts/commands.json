@@ -384,11 +384,5 @@
       "contract": "product",
       "expected": {"exit": 0, "stdoutContains": ["1 init\n", "8 plugins\n", "q quit\n", "> "], "stderr": ""}
     }
-  ],
-  "disposableOracleQuirks": [
-    "yargs help wrapping, colours, and epilog layout",
-    "JavaScript exception text and malformed-input coercion",
-    "V8 sort internals outside persisted ordering",
-    "handlers that log a failure and return exit status zero"
   ]
 }

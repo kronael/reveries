@@ -66,8 +66,8 @@ func NewQueryExecutor(
 // text an error message names it by. An absent parameter queries everything
 // and is named undefined, as a template literal names it.
 //
-// Several values are an array in the TypeScript server, which fails to parse
-// one; the error here carries that message, and the display joins the values.
+// Several values form an array and cannot be parsed as one query; the error
+// carries that message, while the display joins the values.
 func QueryText(values []string) (text, display string, err error) {
 	switch len(values) {
 	case 0:

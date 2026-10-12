@@ -41,7 +41,7 @@ func NewManagedProcess(cmd *exec.Cmd, terminateTimeout time.Duration) *ManagedPr
 		process.stopped = true
 		process.exitCode = cmd.ProcessState.ExitCode()
 		if process.exitCode < 0 {
-			// A signalled child reports no exit code, like the oracle's null.
+			// A signalled child has no portable exit code.
 			process.exitCode = 0
 		}
 		process.mutex.Unlock()
@@ -66,8 +66,7 @@ func (process *ManagedProcess) Kill(signal os.Signal) int {
 		return process.exitCode
 	}
 
-	// The escalation is a termination request, not a kill, matching the
-	// second signal the oracle sends.
+	// Escalation is another termination request rather than an uncatchable kill.
 	timer := time.AfterFunc(process.terminateTimeout, func() {
 		_ = process.cmd.Process.Signal(syscall.SIGTERM)
 	})

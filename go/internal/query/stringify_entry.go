@@ -15,8 +15,8 @@ var errNotReadable = errors.New("cannot read properties of an entry value")
 // the entry's id prefix, type, date, camera, first file name, place, tags,
 // object classes and face expressions and ages, lowercased.
 //
-// It fails where the oracle throws, which is an entry whose id is not a
-// string, whose first file is missing, or whose list holds a null.
+// It fails when an entry id is not a string, its first file is missing, or a
+// list contains null.
 func StringifyEntry(fields map[string]any) (string, error) {
 	field := func(key string) any { return common.JSProperty(fields, key) }
 

@@ -445,8 +445,8 @@ func (stored storedEmbedding) sameSpace(query semanticEmbedding) bool {
 }
 
 // cosineSimilarity accumulates in index order with every product rounded to a
-// float64 before it is added, so that no fused multiply-add changes a bit of
-// the result the TypeScript server computes.
+// float64 before it is added, so that a fused multiply-add cannot change the
+// stored score.
 func cosineSimilarity(left, right []float64) float64 {
 	var dot, leftMagnitude, rightMagnitude float64
 	for index := range left {

@@ -930,7 +930,7 @@ func TestFindConfigReportsTheFirstExisting(t *testing.T) {
 	}
 
 	present := map[string]bool{
-		"/work/reveries.config.json":                            true,
+		"/work/reveries.config.json":                        true,
 		"/home/tester/.config/reveries/reveries.config.yml": true,
 	}
 	found, ok := FindConfig(lookup, func(file string) bool { return present[file] })
@@ -1019,8 +1019,8 @@ func TestReadDataExpandsAndResolves(t *testing.T) {
 	}
 }
 
-// The oracle's yaml reader leaves a merge key in place rather than folding the
-// aliased entries into the parent map.
+// Reveries preserves merge keys instead of folding aliased entries into the
+// parent map.
 func TestParseConfigKeepsMergeKeys(t *testing.T) {
 	config, err := ParseConfig(
 		[]byte("defaults: &d\n  dir: /photos\nsources:\n  - <<: *d\n"),

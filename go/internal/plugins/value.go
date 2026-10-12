@@ -9,8 +9,7 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
-// Func marks a JavaScript function value. Decoded plugin objects carry it
-// wherever the oracle would hold a callable.
+// Func marks a callable value in decoded HomeGallery plugin objects.
 type Func struct{}
 
 // Undefined marks an absent property. A nil value models JavaScript null,
@@ -103,9 +102,8 @@ func isNumber(value any) bool {
 // printValue mirrors Yup's printValue helper used in validation messages.
 //
 // Objects with more than one property print their keys in Go's sorted map
-// order rather than the oracle's insertion order. Reaching that difference
-// requires a plugin to pass a multi-property object where a string, number, or
-// array is expected; parity fixtures stay clear of it. See BUGS.md RV9.
+// order. A plugin should pass the expected string, number, or array instead of
+// a multi-property object. See BUGS.md RV9.
 func printValue(value any) string {
 	if simple, ok := printSimpleValue(value); ok {
 		return simple

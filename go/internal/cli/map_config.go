@@ -235,7 +235,7 @@ func splitListValues(value any) []any {
 }
 
 // clampNumber keeps a number inside the range its option allows. A value that
-// is not a number stays outside the range, as the oracle's arithmetic does.
+// is not a number stays unchanged.
 func clampNumber(minimum float64, value any, maximum float64) any {
 	number, isNumber := value.(float64)
 	if !isNumber {

@@ -56,7 +56,7 @@ func TestServeWatchesConfiguredSourcesContinuously(t *testing.T) {
 	waitForHTTPStatus(t, result, baseURL+"/health", http.StatusOK)
 	waitForServedEntries(t, result, baseURL+"/api/database.json", 1)
 
-	data, err := os.ReadFile(filepath.Join("..", "..", "parity", "fixtures", "photo.jpg"))
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "native-photo.jpg"))
 	if err != nil {
 		t.Fatal(err)
 	}
