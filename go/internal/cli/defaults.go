@@ -1,8 +1,5 @@
 package cli
 
-// defaultVars are the base locations every other default is written against.
-// They are filled from the environment before the configuration overrides
-// them, so an unset value falls back to the literal here.
 var defaultVars = []struct {
 	Key   string
 	Value string
@@ -104,8 +101,6 @@ func ExpandConfigDefaults(
 	})
 }
 
-// expandSources gives every source its defaults. A source written as a bare
-// string names its directory.
 func expandSources(value any) []any {
 	sources, ok := value.([]any)
 	if !ok || len(sources) == 0 {
@@ -132,8 +127,6 @@ func expandSources(value any) []any {
 	return expanded
 }
 
-// withDefaults merges a configured object over a set of defaults. A property
-// the configuration set, even to null, wins.
 func withDefaults(configured any, defaults map[string]any) map[string]any {
 	result := map[string]any{}
 	for key, value := range defaults {
@@ -147,13 +140,7 @@ func withDefaults(configured any, defaults map[string]any) map[string]any {
 	return result
 }
 
-// toArray wraps a lone value in a list, mirroring the configuration shorthand.
 func toArray(value any, defaultValue []any) []any {
-	if value == nil {
-		if _, present := value.([]any); !present {
-			return defaultValue
-		}
-	}
 	switch typed := value.(type) {
 	case nil:
 		return defaultValue
