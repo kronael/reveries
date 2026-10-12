@@ -56,18 +56,22 @@ func concatString(value any) string {
 // A date too short for the field yields an empty slice, which converts to zero
 // rather than to not a number. An unknown key has no value at all.
 func DateField(date, key string) (float64, bool) {
-	bounds := map[string][2]int{
-		"year":   {0, 4},
-		"month":  {5, 7},
-		"day":    {8, 10},
-		"hour":   {11, 13},
-		"minute": {14, 16},
-	}
-	bound, ok := bounds[key]
-	if !ok {
+	var start, end int
+	switch key {
+	case "year":
+		start, end = 0, 4
+	case "month":
+		start, end = 5, 7
+	case "day":
+		start, end = 8, 10
+	case "hour":
+		start, end = 11, 13
+	case "minute":
+		start, end = 14, 16
+	default:
 		return 0, false
 	}
-	return common.JSToNumber(sliceString(date, bound[0], bound[1])), true
+	return common.JSToNumber(sliceString(date, start, end)), true
 }
 
 func sliceString(value string, start, end int) string {

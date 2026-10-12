@@ -142,7 +142,8 @@ func displayValue(node *Node) string {
 
 func assembleCompare(node *Node, context *Context) error {
 	text, _ := valueTextOf(node)
-	if CompareKindOf(node.Key, node.Operation, text) == CompareUnsupported {
+	kind := CompareKindOf(node.Key, node.Operation, text)
+	if kind == CompareUnsupported {
 		node.Filter = matchAll
 		_, err := context.HandleError(
 			node, context, UnknownCompareMessage(node.Key, node.Operation),
@@ -150,7 +151,7 @@ func assembleCompare(node *Node, context *Context) error {
 		return err
 	}
 	node.Filter = func(entry *Entry) (bool, error) {
-		return CompareEntry(entry.Fields, node.Key, node.Operation, text), nil
+		return compareEntry(entry.Fields, node.Key, node.Operation, text, kind), nil
 	}
 	return nil
 }

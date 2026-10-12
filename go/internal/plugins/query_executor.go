@@ -237,7 +237,7 @@ func (executor *QueryExecutor) Execute(
 		}
 	}
 
-	filtered := []*query.Entry{}
+	filtered := make([]*query.Entry, 0, len(entries))
 	for _, entry := range entries {
 		matched, err := ast.Filter(entry)
 		if err != nil {

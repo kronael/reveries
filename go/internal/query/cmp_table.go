@@ -128,8 +128,10 @@ func containsText(values []string, candidate string) bool {
 // A comparison the table cannot serve matches everything, so an unusable query
 // widens the result rather than emptying it.
 func CompareEntry(entry map[string]any, key, op, value string) bool {
-	kind := CompareKindOf(key, op, value)
+	return compareEntry(entry, key, op, value, CompareKindOf(key, op, value))
+}
 
+func compareEntry(entry map[string]any, key, op, value string, kind CompareKind) bool {
 	switch kind {
 	case CompareIDPrefix, CompareIDNotPrefix, CompareIDContains:
 		// An id shorter than five characters never matches, so a stray word
@@ -201,11 +203,21 @@ func CompareEntry(entry map[string]any, key, op, value string) bool {
 		return CompareNumbers(duration, op, right)
 	case CompareTag:
 		tags, present := entryList(entry, "tags")
-		values := make([]string, len(tags))
-		for index, tag := range tags {
-			values[index] = ToLower(tag)
+		if !present {
+			return op == "!="
 		}
-		return CompareTextList(values, op, ToLower(value), present)
+		right := ToLower(value)
+		for _, tag := range tags {
+			text := ToLower(tag)
+			if op == "!=" {
+				if text == right {
+					return false
+				}
+			} else if CompareText(text, op, right) {
+				return true
+			}
+		}
+		return op == "!="
 	case CompareObject:
 		objects, present := entryList(entry, "objects")
 		values := make([]string, len(objects))
