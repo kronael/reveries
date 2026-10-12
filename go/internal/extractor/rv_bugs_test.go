@@ -1,0 +1,182 @@
+package extractor
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"image"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
+)
+
+// A video transcode through renderFile gets at least a ten-minute budget;
+// every tool run goes through runTool, which caps it at the 30 s default
+// ToolTimeout that nothing configures.
+func TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout(t *testing.T) {
+	t.Skip("RV98: runTool caps every tool at the 30 s default ToolTimeout")
+	var budget time.Duration
+	options := PipelineOptions{Runner: runnerFunc(func(ctx context.Context, _ string, arguments ...string) ([]byte, error) {
+		if deadline, ok := ctx.Deadline(); ok {
+			budget = time.Until(deadline)
+		}
+		return nil, os.WriteFile(arguments[len(arguments)-1], []byte("x"), 0o644)
+	})}
+	setPipelineDefaults(&options)
+	if _, err := renderFile(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
+		t.Fatal(err)
+	}
+	if budget != 0 && budget < 10*time.Minute {
+		t.Fatalf("video transcode budget is %s, want at least 10m", budget)
+	}
+}
+
+var previewScaleArgument = regexp.MustCompile(`min\((\d+),iw\)`)
+
+// previewWidthRunner answers exiftool with a bare orientation and renders
+// every preview as a JPEG exactly as wide as the requested scale.
+func previewWidthRunner(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+	if name == "exiftool" {
+		return []byte(`[{"EXIF:Orientation":1}]`), nil
+	}
+	width := 16
+	for _, argument := range arguments {
+		if match := previewScaleArgument.FindStringSubmatch(argument); match != nil {
+			width, _ = strconv.Atoi(match[1])
+		}
+	}
+	handle, err := os.Create(arguments[len(arguments)-1])
+	if err != nil {
+		return nil, err
+	}
+	return nil, errors.Join(jpeg.Encode(handle, image.NewRGBA(image.Rect(0, 0, width, width/2)), nil), handle.Close())
+}
+
+func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
+	t.Helper()
+	var mutex sync.Mutex
+	widths := []int{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/plugin.json":
+			_ = json.NewEncoder(w).Encode(plugins.RemoteDescriptor{
+				Name: "probe", Version: "1.0.0", APIVersion: "1.0",
+				Capabilities: []plugins.RemoteCapability{{
+					Name: "probe", Hooks: []string{"extractor"}, EntrySuffix: "probe.json", MediaTypes: []string{"image"},
+				}},
+			})
+		case "/extract.schema.json":
+			_, _ = w.Write([]byte(`{"type":"object"}`))
+		case "/ready":
+			_, _ = w.Write([]byte(`{"ready":true}`))
+		case "/extract":
+			body, _ := io.ReadAll(r.Body)
+			config, err := jpeg.DecodeConfig(bytes.NewReader(body))
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			mutex.Lock()
+			widths = append(widths, config.Width)
+			mutex.Unlock()
+			_ = json.NewEncoder(w).Encode(map[string]any{"width": config.Width})
+		}
+	}))
+	t.Cleanup(server.Close)
+	return server, func() []int {
+		mutex.Lock()
+		defer mutex.Unlock()
+		return append([]int{}, widths...)
+	}
+}
+
+// A service plugin receives the 800 px preview whether or not the previews
+// already exist from an earlier run; firstPreview takes the last preview in
+// entry.Files, which is the 128 px thumbnail on a fresh run and whatever the
+// unsorted storage listing ends with on a resumed one.
+func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
+	t.Skip("RV99: firstPreview takes the last preview in entry.Files")
+	for _, resumed := range []bool{false, true} {
+		name := "fresh"
+		if resumed {
+			name = "resumed"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			indexFile, _ := createPipelineIndex(t, root, "one.jpg")
+			storageDir := filepath.Join(root, "storage")
+			runner := runnerFunc(previewWidthRunner)
+			if resumed {
+				if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			server, widths := previewWidthService(t)
+			services, err := plugins.LoadServices(context.Background(), []string{server.URL}, plugins.ServiceOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner, Services: services}); err != nil {
+				t.Fatal(err)
+			}
+			if got := widths(); len(got) != 1 || got[0] != 800 {
+				t.Fatalf("service received preview widths %v, want [800]", got)
+			}
+		})
+	}
+}
+
+// Extractor excludes follow gitignore semantics as the schema documents:
+// a bare "*.png" matches at any depth and "thumbs/" matches a directory at
+// any depth. eligibleItem uses path.Match, which anchors the pattern to the
+// whole relative path.
+func TestExtractorExcludesMatchNestedFiles(t *testing.T) {
+	t.Skip("RV109: eligibleItem excludes use path.Match")
+	item := func(name string) galleryindex.Entry {
+		return galleryindex.Entry{IsFile: true, SHA1Sum: "x", Size: 1, Filename: name}
+	}
+	if eligibleItem(item("d/x.png"), "", []string{"*.png"}) {
+		t.Error("*.png must exclude d/x.png")
+	}
+	if eligibleItem(item("a/thumbs/x.jpg"), "", []string{"thumbs/"}) {
+		t.Error("thumbs/ must exclude a/thumbs/x.jpg")
+	}
+}
+
+// renderFile hands a rendered artifact on without holding all of it in
+// memory; renderOutputFile reads the whole output file into one buffer,
+// so a 64 MiB transcode allocates 64 MiB.
+func TestRenderFileDoesNotBufferTheWholeOutput(t *testing.T) {
+	t.Skip("RV111: renderOutputFile reads the whole output into memory")
+	const size = 64 << 20
+	options := PipelineOptions{Runner: runnerFunc(func(_ context.Context, _ string, arguments ...string) ([]byte, error) {
+		handle, err := os.OpenFile(arguments[len(arguments)-1], os.O_WRONLY, 0)
+		if err != nil {
+			return nil, err
+		}
+		return nil, errors.Join(handle.Truncate(size), handle.Close())
+	})}
+	setPipelineDefaults(&options)
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	if _, err := renderFile(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
+		t.Fatal(err)
+	}
+	runtime.ReadMemStats(&after)
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 16<<20 {
+		t.Fatalf("rendering a %d MiB artifact allocated %d MiB, want under 16 MiB", size>>20, grew>>20)
+	}
+}

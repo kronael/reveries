@@ -1,0 +1,132 @@
+package pipeline
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Two sources that share one IndexFile are rejected before anything is
+// published; Import indexes both into the same file, publishes the database,
+// and only then fails committing the first source's journal against the
+// second source's base.
+func TestImportRejectsSourcesSharingAnIndexBeforePublishing(t *testing.T) {
+	t.Skip("RV107: the database is published before the index commit fails")
+	root := t.TempDir()
+	indexFile := filepath.Join(root, "photos.idx")
+	sources := []Source{}
+	for _, dir := range []string{"a/photos", "b/photos"} {
+		sourceDir := filepath.Join(root, dir)
+		if err := os.MkdirAll(sourceDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(sourceDir, dir[:1]+".jpg"), []byte(dir), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		sources = append(sources, Source{Directory: sourceDir, IndexFile: indexFile})
+	}
+	databaseFile := filepath.Join(root, "database.db")
+	_, err := Import(context.Background(), ImportOptions{
+		Sources: sources, StorageDir: filepath.Join(root, "storage"),
+		DatabaseFile: databaseFile, Runner: importRunner{},
+	})
+	if err == nil {
+		t.Fatal("import accepted two sources sharing one index")
+	}
+	if _, statErr := os.Stat(databaseFile); !os.IsNotExist(statErr) {
+		t.Fatalf("database published before the error %q: stat err=%v", err, statErr)
+	}
+}
+
+// A failed import leaves no journal once a later import succeeds; each
+// attempt names its own import-<nanos> journal and only removes that one.
+func TestFailedImportsLeaveNoJournalsAfterASuccessfulImport(t *testing.T) {
+	t.Skip("RV138: a failed import leaves its journal behind")
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	indexFile := filepath.Join(root, "photos.idx")
+	options := ImportOptions{
+		Sources:    []Source{{Directory: sourceDir, IndexFile: indexFile}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: importRunner{fail: true},
+	}
+	for range 3 {
+		if _, err := Import(context.Background(), options); err == nil {
+			t.Fatal("import with a failing runner succeeded")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	options.Runner = importRunner{}
+	if _, err := Import(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	left, err := filepath.Glob(indexFile + ".*.journal")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) != 0 {
+		t.Fatalf("%d journals of abandoned attempts remain: %v", len(left), left)
+	}
+}
+
+type failOnceRunner struct {
+	failures *atomic.Int32
+}
+
+func (runner failOnceRunner) Run(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+	if runner.failures.Add(-1) >= 0 {
+		return nil, errors.New("transient tool failure")
+	}
+	return importRunner{}.Run(ctx, name, arguments...)
+}
+
+// Watch retries a failed startup import on its next poll as it does for
+// later failures; today it returns the startup error and quits.
+func TestWatchRetriesAFailedStartupImport(t *testing.T) {
+	t.Skip("RV139: Watch returns the failed startup import error")
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var failures atomic.Int32
+	failures.Store(1)
+	options := ImportOptions{
+		Sources:    []Source{{Directory: sourceDir, IndexFile: filepath.Join(root, "photos.idx")}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: failOnceRunner{&failures},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	succeeded := make(chan struct{})
+	var once sync.Once
+	err := Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond, ImportOnStart: true},
+		func(_ ImportResult, runErr error) error {
+			if runErr == nil {
+				once.Do(func() {
+					close(succeeded)
+					cancel()
+				})
+			}
+			return nil
+		})
+	select {
+	case <-succeeded:
+	default:
+		t.Fatalf("watch gave up after the failed startup import instead of retrying: %v", err)
+	}
+}

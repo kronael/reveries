@@ -688,6 +688,7 @@ closer than 1.111, so `/faces/:id/:faceIndex` returns the seed photo only.
 - **Fix:** a threshold per descriptor model, `face-api` 0.55 and SFace 1.128;
   specs 4/2 and 5/4 put the table in the server face plugin.
 
+
 ## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
 
 `ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
@@ -759,6 +760,111 @@ checked. Which origins to allow, if any, is the owner's decision.
   `*` or limit it to configured origins, and require `application/json` on
   `/api/events`.
 
+## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
+
+`filepath.WalkDir(base)` does not follow a symlinked root, and the watch scan
+(`sourceFingerprint`) walks the same way. A `sources[].dir` of
+`/srv/photos -> /mnt/disk/photos` indexes 0 entries: `run import` prints
+`imported 0 files, extracted 0, database 0 entries` and exits 0. If the index
+already held entries, every one is recorded as a remove, the next database
+drops them, and `storage purge` can then delete their previews.
+
+- **Severity:** high
+- **Scope:** file index, watch scan
+- **Affected:** every source whose directory is a symlink
+- **Source:** `go/internal/index/index.go` (the `filepath.WalkDir(base)` walk), `go/internal/pipeline/import.go` `sourceFingerprint`
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestSymlinkedSourceRootIndexesItsTargetFiles`
+- **Status:** open
+- **Fix:** walk `filepath.EvalSymlinks(base)` and keep `Base` as the
+  configured path; the same in `sourceFingerprint`.
+
+## RV96 — A file that vanishes during a scan fails the index run, and the server exits on it (2026-10-12, open)
+
+`index.Update` fails at `item.Info()` and at the checksum open on a file
+removed between readdir and lstat, and `sourceFingerprint` fails the same way.
+The watch callback in `go/cmd/reveries/main.go` calls `cancel(runErr)` on any
+import or scan error, so with `server.importSources: true` the server exits
+when a sync tool or a camera upload creates and renames a temp file, and on one
+corrupt image; under a supervisor it crash-loops. Observed with 3000 files plus
+a churn of `.part-*` files: the server is gone after 149500 churns with exit 1
+and `Failed: watch sources: scan source …/photos: lstat …/photos/.part-183: no
+such file or directory`; `index.Update` under the same churn fails 20 of 50
+runs. The index half is pinned through the `Options.Now` callback, which runs
+once per listed entry and once before the checksum loop; `sourceFingerprint`
+has no such seam, so that half has no test — timing.
+
+- **Severity:** high
+- **Scope:** file index, watch scan, server lifecycle
+- **Affected:** every source with files that are created and removed while it is scanned
+- **Source:** `go/internal/index/index.go` (the walk's `item.Info()` and the checksum open), `go/internal/pipeline/import.go` `sourceFingerprint`, `go/cmd/reveries/main.go` (the watch callback)
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenListingAndStat`, `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum`
+- **Status:** open
+- **Fix:** skip entries that return ENOENT during the walk and the checksum;
+  in server mode log a failed import and retry it instead of cancelling the
+  server.
+
+## RV97 — A 0-byte events.db stops the server from starting and `Accept` cannot repair it (2026-10-12, open)
+
+`go/internal/events/file.go` opens the file with `O_CREATE` before the first
+write, so a kill or a power loss in between leaves 0 bytes. `readUnlocked`
+returns `No event header found` before `appendUnlocked`, which handles size 0,
+runs, and a failed events read aborts the load in `go/cmd/reveries/state.go`
+and `main.go`. Observed: `: > config/events.db` then `Failed: read events
+…/events.db: No event header found`, exit 1; `AcceptOne` on the empty file
+fails while `AppendOne` on it succeeds. The `Read` error on an empty file is
+the Node contract and stays.
+
+- **Severity:** high
+- **Scope:** events store, server start
+- **Affected:** every gallery after a crash between the create and the first event write
+- **Source:** `go/internal/events/file.go` (the `O_CREATE` open), `go/internal/events/accept.go` `readUnlocked`
+- **Measured:** `go/internal/events/rv_bugs_test.go::TestAcceptOneRecoversAnEmptyEventsFile`
+- **Status:** open
+- **Fix:** write the first append through a temp file, fsync and link so an
+  empty file cannot exist; let `Accept` treat a size-0 file like a missing
+  one.
+
+## RV98 — Every ffmpeg run, video transcodes included, is capped at 30 s (2026-10-12, open)
+
+`runTool` applies `ToolTimeout` to every tool, `renderFile` runs the video
+transcode through it, and nothing sets `ToolTimeout` (`cli_extract.go` does
+not pass it), so the 30 s default holds and no setting changes it. A 90 s
+1080p clip fails with `ffmpeg exceeded 30s: context deadline exceeded` on every
+retry and blocks the import, and through RV96 the server.
+
+- **Severity:** high
+- **Scope:** video extraction
+- **Affected:** every video whose transcode takes longer than 30 s
+- **Source:** `go/internal/extractor/pipeline.go` `runTool`, `renderFile`
+- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout`
+- **Status:** open
+- **Fix:** no cap, or a configurable one, for transcodes; keep the short
+  timeout for probes.
+
+## RV99 — Service plugins receive the 128 px thumbnail, not the 800 px preview (2026-10-12, open)
+
+`firstPreview` walks `entry.Files` from the end and takes the first preview it
+meets. Previews are written 1920→128, so a fresh run sends the 128 px
+thumbnail to every service plugin and to the compiled extractors. On a resumed
+run `ReadEntryFiles` lists the storage directory unsorted and the pick becomes
+320 px. The Node extractor kept the sizes ≤ 800 and took the largest. The model
+gate (`tests/models/conftest.py` `load_jpeg`) feeds 800 px itself, which is why
+it never caught this. Observed with a fake service that decodes the JPEG it
+receives: fresh `[128]`, resumed `[320]`, want `[800]`. With real DETR weights
+on the repo fixtures: dog at 800 px `dog 1.0 + frisbee 0.95`, at 128 px
+`cat 0.89`; boat `boat 0.99 + boat 0.79` against `train 0.68`; sunflowers
+`potted plant 0.84` against `traffic light 0.92`. SigLIP and YuNet get the
+same input.
+
+- **Severity:** high
+- **Scope:** extraction input for every plugin service and compiled extractor
+- **Affected:** every embedding, object and face artifact extracted by the Go pipeline
+- **Source:** `go/internal/extractor/pipeline.go` `firstPreview`, `go/internal/storage/read_entry_files.go` (unsorted `Readdirnames`)
+- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns`
+- **Status:** open
+- **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
+  and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
+
 ## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
 
 `WithUser` names the user from the `Authorization` header before any check, a
@@ -818,6 +924,66 @@ list) is a new config surface, which is the owner's decision.
 - **Status:** open — needs sign-off
 - **Fix:** refuse a host outside the allowed list with 421 or 403.
 
+## RV107 — `run import` skips config validation; two sources with one index name publish a corrupt database (2026-10-12, open)
+
+`runImportCLI` never calls `ValidateConfig`; `server` and `extract` do. The
+default index name `{basename(dir)}.idx` collides for `a/photos` and
+`b/photos`, and `Import` publishes the database before it commits the index
+journals. Observed: `Failed: commit index …/photos.idx: journal base
+…/b/photos does not match index base …/a/photos`, exit 1, while `database.db`
+is already replaced: `1 ['two.jpg', 'two.jpg']` — source a's photo is gone
+and b's file appears twice; `photos.idx` is left empty and a stray journal
+remains.
+
+- **Severity:** medium
+- **Scope:** `run import`, import pipeline
+- **Affected:** every configuration with two sources whose directories share a base name
+- **Source:** `go/cmd/reveries/cli_import.go` `runImportCLI`, `go/internal/cli/defaults.go` (the default index name), `go/internal/pipeline/import.go` `Import`
+- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestImportRejectsSourcesSharingAnIndexBeforePublishing`
+- **Status:** open
+- **Fix:** `ValidateConfig` in `runImportCLI`; reject duplicate `IndexFile`
+  values in `Import` before any write.
+
+## RV108 — Storage files are world-writable and the catalogue files are owner-only (2026-10-12, open)
+
+`go/internal/storage/json_gzip.go` chmods to 0666, which ignores the umask, so
+previews and `exif.json` that the server serves and merges into the database
+can be overwritten by any local user. `os.CreateTemp` without a chmod leaves
+0600 in `go/internal/database/build.go`, `go/internal/index/index.go` (index
+and journals), `go/internal/export/meta.go` (which replaces the user's `.xmp`
+sidecars with 0600 copies) and the fetch-created `events.db`
+(`go/internal/fetch/fetch.go`), so a server that runs as another user or in a
+container cannot read them. Observed under umask 022: `photos.idx
+-rw-------`, `database.db -rw-------`, `…-exif.json -rw-rw-rw-`.
+
+- **Severity:** medium
+- **Scope:** every file the pipeline writes
+- **Affected:** multi-user hosts and containers that run the server as another user
+- **Source:** `go/internal/storage/json_gzip.go`, `go/internal/database/build.go`, `go/internal/index/index.go`, `go/internal/export/meta.go`, `go/internal/fetch/fetch.go`
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestIndexFilePermissionsFollowUmask`, `go/internal/storage/rv_bugs_test.go::TestWriteStorageFileArtifactIsNotWorldWritable`
+- **Status:** open
+- **Fix:** one atomic-write helper that keeps the existing file's mode or
+  uses `0o666 &^ umask` for a new one.
+
+## RV109 — Extractor and database `excludes` use `path.Match` (2026-10-12, open)
+
+`eligibleItem` and the database build match excludes with `path.Match` and
+drop its error, so `*.png` misses `d/x.png`, and `!` and `dir/` do nothing.
+This is a second matcher next to the gitignore one in
+`go/internal/index/gitignore.go`, and `schema/cli.schema.json` documents
+gitignore semantics for excludes. Observed: `2024/clip.mp4 extracted=true`
+under `*.*`; `a/thumbs/x.jpg extracted=true` under `thumbs/`. A `*.svg`
+pattern cannot show it because `.svg` is a text type and is rejected before
+the pattern runs.
+
+- **Severity:** medium
+- **Scope:** extractor and database excludes
+- **Affected:** every exclude pattern on a nested file or a directory
+- **Source:** `go/internal/extractor/pipeline.go` `eligibleItem`, `go/internal/database/build.go` (the excludes match)
+- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestExtractorExcludesMatchNestedFiles`
+- **Status:** open
+- **Fix:** export the index's gitignore matcher and use it in both places.
+
 ## RV110 — Each tag edit makes the server reload the whole database and tells every browser to reload (2026-10-12, open)
 
 The watcher sees the server's own append to `events.db` and calls `reload()`,
@@ -837,6 +1003,22 @@ browser re-fetches the database for every tag edit, and event POSTs wait on
 - **Fix:** when only the events file changed, take the `reloadEventsLocked`
   path without the broadcast, or record the file version after the server's
   own accept.
+
+## RV111 — A whole video preview is read into memory, and all entry metadata is held until extraction ends (2026-10-12, open)
+
+`renderFile` reads the rendered output into one byte slice, and the pipeline
+keeps every entry's result until the end. Observed: a 300 MiB fake output
+grows the heap by 299 MiB, and about 11 KiB is retained per entry. Under the
+512 MiB gallery limit that matters.
+
+- **Severity:** medium
+- **Scope:** extractor memory
+- **Affected:** large videos and large galleries
+- **Source:** `go/internal/extractor/pipeline.go` `renderFile`, `renderOutputFile`, and the result collection in `RunPipeline`
+- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestRenderFileDoesNotBufferTheWholeOutput`
+- **Status:** open
+- **Fix:** stream the output file into storage; release each entry's metadata
+  once its result is recorded.
 
 ## RV116 — The relative base is computed from the decoded path (2026-10-12, open)
 
@@ -973,6 +1155,134 @@ net/http's documented behaviour, not run.
 - **Status:** open
 - **Fix:** `IdleTimeout` (for example 120 s) and a body `ReadTimeout`; SSE is
   unaffected.
+
+## RV138 — Every failed or interrupted import leaves a `.journal` behind (2026-10-12, open)
+
+`Import` writes the journal before extraction and removes only its own on
+success, so each failed attempt keeps one; watch mode leaves one per retry.
+Observed: 5 journals after 6 s of failed watch retries, 3 after 3 failed CLI
+runs.
+
+- **Severity:** low
+- **Scope:** import pipeline
+- **Affected:** every failed import
+- **Source:** `go/internal/pipeline/import.go` `Import`
+- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestFailedImportsLeaveNoJournalsAfterASuccessfulImport`
+- **Status:** open
+- **Fix:** remove the journal of a failed attempt, or reuse one journal name.
+
+## RV139 — `Watch` quits on a failed startup import but retries later failures (2026-10-12, open)
+
+`Watch` returns the startup import's error although it retries later failures
+and its doc comment says it retries. Observed: rc=1 after the first failure.
+
+- **Severity:** low
+- **Scope:** import pipeline, watch mode
+- **Affected:** every watch whose first import fails
+- **Source:** `go/internal/pipeline/import.go` `Watch`
+- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestWatchRetriesAFailedStartupImport`
+- **Status:** open
+- **Fix:** treat the startup import like every later one.
+
+## RV140 — A filename that is not valid UTF-8 is re-added and removed on every update (2026-10-12, open)
+
+The index stores the name as U+FFFD, so the next update reads `bad\xff.jpg`
+from disk and `bad�.jpg` from the index and reports
+`adds="bad\xff.jpg" removes="bad�.jpg"` every time.
+
+- **Severity:** low
+- **Scope:** file index
+- **Affected:** every file whose name is not valid UTF-8
+- **Source:** `go/internal/index/index.go` (the JSON encode of `Filename`)
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestInvalidUTF8FilenameIsStableAcrossUpdates`
+- **Status:** open
+- **Fix:** compare names in the stored form, or refuse the file once with a
+  warning.
+
+## RV141 — `maxFilesize` is applied to directories (2026-10-12, open)
+
+The size check in the walk runs on directory entries too, so a 4 KiB
+directory under a `1K` limit is skipped with its whole subtree: `a 1-byte
+file was dropped under a 1K limit: 0 entries`. The test needs a filesystem
+whose directory entries are larger than the limit, such as ext4.
+
+- **Severity:** low
+- **Scope:** file index
+- **Affected:** every `maxFilesize` below the directory entry size
+- **Source:** `go/internal/index/index.go` (the `maximum` check in the walk)
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestMaxFileSizeDoesNotPruneDirectories`
+- **Status:** open
+- **Fix:** check the size of files only.
+
+## RV142 — Reading events needs write access to the directory (2026-10-12, open)
+
+The read lock creates `events.db.lock`, so a read from a read-only directory
+fails with `open event lock: … permission denied`.
+
+- **Severity:** low
+- **Scope:** events store
+- **Affected:** every read-only mount of a gallery
+- **Source:** `go/internal/events/lock.go`
+- **Measured:** `go/internal/events/rv_bugs_test.go::TestReadSucceedsFromAReadOnlyDirectory`
+- **Status:** open
+- **Fix:** lock the events file itself for reading, or read without a lock
+  when the directory is not writable.
+
+## RV143 — A fetch with no remote events leaves a lock file each time (2026-10-12, open)
+
+`mergeEventsAtomic` writes the empty database through a temporary whose lock
+file is never removed, so each fetch leaves `.fetch-events-empty-*.lock` next
+to `events.db`: `[.fetch-events-empty-4023055106.lock events.db]`.
+
+- **Severity:** low
+- **Scope:** fetch
+- **Affected:** every fetch from a remote without events
+- **Source:** `go/internal/fetch/fetch.go` `mergeEventsAtomic`, `go/internal/events/lock.go`
+- **Measured:** `go/internal/fetch/rv_bugs_test.go::TestEmptyEventsMergeLeavesOnlyTheEventsFile`
+- **Status:** open
+- **Fix:** remove the temporary's lock with the temporary.
+
+## RV144 — A symlink's birthtime is its target's (2026-10-12, open)
+
+`birthtime_linux_amd64.go` calls statx with flags 0, which follows links, so
+the link's birthtime predates its own ctime.
+
+- **Severity:** low
+- **Scope:** file index
+- **Affected:** every symlink entry
+- **Source:** `go/internal/index/birthtime_linux_amd64.go`
+- **Measured:** `go/internal/index/rv_bugs_test.go::TestSymlinkBirthtimeIsTheLinksOwn`
+- **Status:** open
+- **Fix:** `AT_SYMLINK_NOFOLLOW`.
+
+## RV145 — `storage purge` never removes temp files left by a crash (2026-10-12, open)
+
+`PurgeOrphanFiles` only considers names that match the storage filename
+pattern, so `.gallery-write-*` and `/tmp/.gallery-media-*` survive every
+purge.
+
+- **Severity:** low
+- **Scope:** storage purge
+- **Affected:** every storage directory after a crash mid-write
+- **Source:** `go/internal/storage/purge_orphan_files.go`
+- **Measured:** `go/internal/storage/rv_bugs_test.go::TestPurgeRemovesLeftoverWriteTemporaries`
+- **Status:** open
+- **Fix:** remove the write temporaries during purge.
+
+## RV146 — YAML merge keys are rejected as an unknown property (2026-10-12, open)
+
+`ParseConfig` does not expand `<<: *x`, so schema validation rejects `<<` as
+an additional property: `additional properties '<<' not allowed`. It fails
+loudly; that js-yaml expands merge keys for the TypeScript CLI is an
+inference, not a run.
+
+- **Severity:** low
+- **Scope:** configuration parsing
+- **Affected:** every configuration that uses YAML anchors with merge keys
+- **Source:** `go/internal/cli/read_config.go` `decodeYAMLNode`
+- **Measured:** `go/internal/cli/rv_bugs_test.go::TestParseConfigExpandsYAMLMergeKeys`
+- **Status:** open
+- **Fix:** expand `<<` in `decodeYAMLNode`.
 
 ## RV154 — Shutdown waits exactly Docker's 10 s grace period (2026-10-12, open)
 
