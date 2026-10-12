@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-import { build } from '../src/build.js'
 import { schema } from '../src/schema/index.js'
 
 const args = process.argv.splice(2)
@@ -15,9 +14,6 @@ run(args)
 async function run(args) {
   const command = args.shift()
   switch (command) {
-    case 'build': {
-      return build(args)
-    }
     case 'schema': {
       return schema(args)
     }

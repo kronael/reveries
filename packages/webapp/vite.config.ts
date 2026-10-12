@@ -73,7 +73,7 @@ export default defineConfig(() => {
       }),
       pwaConditionalPlugin({ disabled: false }),
       injectAppState({
-        // See gallery.config-example.yml for all available options
+        // See reveries.config.schema.json for all available options
         disabled: false,
         state: {
           sources: [

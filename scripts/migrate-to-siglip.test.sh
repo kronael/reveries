@@ -20,8 +20,8 @@ trap cleanup EXIT
 output="$(./scripts/migrate-to-siglip.sh "$fixture")"
 
 grep -F "gallery storage: $fixture" <<<"$output" >/dev/null
-grep -F "gallery extract --storage $fixture" <<<"$output" >/dev/null
-grep -F "gallery database create --storage $fixture" <<<"$output" >/dev/null
+grep -F "reveries extract --storage $fixture" <<<"$output" >/dev/null
+grep -F "reveries database create --storage $fixture" <<<"$output" >/dev/null
 
 relative_output="$(./scripts/migrate-to-siglip.sh "${relative_fixture#./}")"
 grep -F "gallery storage: $PWD/${relative_fixture#./}" <<<"$relative_output" >/dev/null

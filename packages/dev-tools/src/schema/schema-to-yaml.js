@@ -3,9 +3,10 @@ import { YamlNode } from './YamlNode.js'
 
 export async function schemaToYaml() {
   const pkg = JSON.parse(await readFile('./package.json', 'utf-8').catch(cause => Promise.reject(new Error('Failed to read package.json in current directory', {cause}))))
-  const schemaFile = pkg.gallery?.config?.schema
+  const config = pkg.reveries?.config || pkg.gallery?.config
+  const schemaFile = config?.schema
   if (!schemaFile) {
-    throw new Error('No schema file configured in package.json#gallery.config.schema')
+    throw new Error('No schema file configured in package.json config metadata')
   }
 
   /* @type {import('json-schema-to-typescript').JSONSchema} */
@@ -14,7 +15,7 @@ export async function schemaToYaml() {
   const output = []
   renderYaml(schema, output)
 
-  const yamlFile = pkg.gallery?.config?.yaml || schemaFile.replace('.schema.json', '.yaml')
+  const yamlFile = config?.yaml || schemaFile.replace('.schema.json', '.yaml')
   await writeFile(yamlFile, output.join('\n')).catch(cause => Promise.reject(new Error(`Failed to write yaml file: ${yamlFile}`, {cause})))
   console.log(`Wrote config yaml to ${yamlFile}`)
 }

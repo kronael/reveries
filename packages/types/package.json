@@ -5,8 +5,8 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "types": "./dist/browser/browser.d.ts",
+      "import": "./dist/browser/browser.js"
     },
     "./browser": {
       "types": "./dist/browser/browser.d.ts",
@@ -18,10 +18,8 @@
   ],
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo",
-    "build": "npm-run-all -p build:js build:types",
-    "build:browser": "tsc -p tsconfig.browser.json",
-    "build:js": "dev-cli build",
-    "build:types": "tsc"
+    "build": "tsc -p tsconfig.browser.json",
+    "build:browser": "tsc -p tsconfig.browser.json"
   },
   "keywords": [
     "HomeGallery",

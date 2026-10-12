@@ -266,7 +266,7 @@ containers+=("$runtime_name")
 docker_timed run --rm --name "$runtime_name" --entrypoint /bin/sh \
   "$REVERIES_IMAGE" -eu -c '
     test -x /app/reveries
-    test -r /app/gallery.config.schema.json
+    test -r /app/reveries.config.schema.json
     test -r /app/reveries.config-example.yml
     test -r /app/public/index.html
     test -r /app/LICENSE

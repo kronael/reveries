@@ -51,12 +51,12 @@ func prepareCommandContract(
 			t.Fatal(err)
 		}
 	}
-	schema, err := os.ReadFile(filepath.Join(repoRoot, "gallery.config.schema.json"))
+	schema, err := os.ReadFile(filepath.Join(repoRoot, "reveries.config.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(
-		filepath.Join(root, "gallery.config.schema.json"), schema, 0o644,
+		filepath.Join(root, "reveries.config.schema.json"), schema, 0o644,
 	); err != nil {
 		t.Fatal(err)
 	}

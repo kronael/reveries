@@ -1,4 +1,4 @@
-import { TQueryContext, TQueryAst } from "@home-gallery/types"
+import { TQueryContext, TQueryAst } from "@home-gallery/types/browser"
 
 export const createEntryMock = (id: string, data = {}) => {
   return {

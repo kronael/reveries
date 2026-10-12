@@ -1,50 +1,74 @@
-# Image builder
-FROM node:22.23.2-alpine AS builder
-ARG TARGETPLATFORM
-ARG NO_SHARP
+FROM node:22.23.2-bookworm-slim AS webapp
 
-COPY .npmrc *.json *.yaml *.js *.md *.yml LICENSE /build/
-COPY e2e /build/e2e/
-COPY packages /build/packages/
-COPY scripts /build/scripts/
+ENV PNPM_HOME=/pnpm \
+    PATH=/pnpm:$PATH
+
 WORKDIR /build
 
-RUN if [[ -n "$NO_SHARP" || "$TARGETPLATFORM" == "linux/arm/v6" || "$TARGETPLATFORM" == "linux/arm/v7" ]]; then node scripts/disable-dependency.js --prefix=packages/extractor sharp ; fi && \
-  npm install --no-audit --loglevel verbose
+RUN corepack enable \
+  && corepack prepare pnpm@10.14.0 --activate
 
-RUN npm run build --loglevel verbose
-RUN node scripts/bundle.js --bundle-file=bundle-docker.yml && \
-  mkdir -p app && tar -xvf dist/latest/home-gallery-*.tar.gz -C app
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/ packages/
 
+RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN pnpm --filter @home-gallery/webapp build
 
-# Final image
-FROM node:22.23.2-alpine
-LABEL org.opencontainers.image.title="Reveries Gallery"
+FROM golang:1.27.2-bookworm AS server
 
-RUN apk add --no-cache \
-  ffmpeg \
-  vips-tools \
-  perl
+ARG SOURCE_COMMIT=unknown
 
-COPY --from=builder /build/app /app
+WORKDIR /build/go
 
-VOLUME [ "/srv/data/reveries" ]
+COPY go/go.mod go/go.sum ./
+RUN go mod download
 
-WORKDIR /srv/data/reveries
+COPY go/ ./
 
-ENV HOME=/srv/data/reveries
-ENV GALLERY_BASE_DIR=/srv/data/reveries
-ENV GALLERY_CONFIG_DIR=/srv/data/reveries/config
-ENV GALLERY_CACHE_DIR=/srv/data/reveries/cache
-ENV GALLERY_CONFIG=/srv/data/reveries/config/gallery.config.yml
-ENV GALLERY_OPEN_BROWSER=false
-ENV GALLERY_USE_NATIVE=ffprobe,ffmpeg
-# Use polling for safety of possible network mounts. Try 0 to use inotify via fs.watch
-ENV GALLERY_WATCH_POLL_INTERVAL=300
+RUN CGO_ENABLED=0 go build -trimpath \
+  -ldflags="-s -w -X main.buildCommit=${SOURCE_COMMIT} -X main.buildCreatedBy=container" \
+  -o /out/reveries ./cmd/reveries
 
-EXPOSE 3000
+FROM debian:bookworm-slim
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD wget --quiet --tries=1 --spider http://127.0.0.1:3000/ || exit 1
+RUN apt-get update -yy \
+  && apt-get install -yy --no-install-recommends \
+       ca-certificates \
+       curl \
+       ffmpeg \
+       imagemagick \
+       libimage-exiftool-perl \
+       libvips-tools \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --gid 10001 reveries \
+  && useradd --uid 10001 --gid reveries --home-dir /srv/data/reveries_dev \
+       --no-create-home --shell /usr/sbin/nologin reveries \
+  && install -d -o reveries -g reveries /app /srv/data/reveries_dev
 
-ENTRYPOINT [ "node", "/app/gallery.js" ]
+COPY --from=server --chown=reveries:reveries /out/reveries /app/reveries
+COPY --from=webapp --chown=reveries:reveries /build/packages/webapp/dist/ /app/public/
+COPY --chown=reveries:reveries reveries.config.schema.json /app/
+COPY --chown=reveries:reveries reveries.config-example.yml /app/
+COPY --chown=reveries:reveries LICENSE /app/LICENSE
+COPY --chown=reveries:reveries NOTICE /app/NOTICE
+COPY --chown=reveries:reveries licenses/homegallery-MIT.txt /app/licenses/homegallery-MIT.txt
+COPY --chown=reveries:reveries go/internal/extractor/vibrant_LICENSE.md /app/licenses/vibrant_LICENSE.md
+
+ARG SOURCE_COMMIT=unknown
+
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
+      org.opencontainers.image.licenses="GPL-3.0-only"
+
+ENV REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+    REVERIES_WEBAPP_DIR=/app/public \
+    HOME=/srv/data/reveries_dev
+
+WORKDIR /srv/data/reveries_dev
+
+USER 10001:10001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["curl", "--fail", "--silent", "--show-error", "http://127.0.0.1:49179/ready"]
+
+ENTRYPOINT ["/app/reveries"]
+CMD ["serve"]

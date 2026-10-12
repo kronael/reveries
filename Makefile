@@ -8,7 +8,7 @@ REVERIES_WEBAPP_DIR ?= packages/webapp/dist
 
 prepare:
 	$(MAKE) -C go prepare
-	pnpm install
+	pnpm install --frozen-lockfile
 	$(MAKE) -C inference-api prepare
 
 build:
@@ -46,15 +46,16 @@ right-webapp:
 	pnpm --filter @home-gallery/webapp build
 
 test-all:
-	$(MAKE) test-harness
-	$(MAKE) -C go test-all
-	pnpm test
-	$(MAKE) -C inference-api test-all
-	./scripts/migrate-to-siglip.test.sh
+	$(MAKE) build
+	$(MAKE) test
+	$(MAKE) test-components
+	$(MAKE) e2e-local
+	$(MAKE) test-models
+	$(MAKE) test-model-pipeline
 
 right:
 	$(MAKE) -C go right
-	pnpm --filter @home-gallery/plugin build:types
+	$(MAKE) right-webapp
 	$(MAKE) -C inference-api right
 
 e2e:
@@ -71,4 +72,5 @@ include scripts/image.mk
 
 clean:
 	pnpm clean
+	$(MAKE) -C go clean
 	$(MAKE) -C inference-api clean

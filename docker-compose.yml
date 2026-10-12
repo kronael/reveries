@@ -51,7 +51,7 @@ services:
   reveries:
     build:
       context: .
-      dockerfile: Dockerfile.reveries
+      dockerfile: Dockerfile
       args:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     image: "${REVERIES_IMAGE:-reveries:local}"

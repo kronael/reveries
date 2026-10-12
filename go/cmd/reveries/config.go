@@ -241,7 +241,7 @@ var (
 
 func validateGallerySchema(config map[string]any) error {
 	gallerySchemaOnce.Do(func() {
-		file, err := findGalleryAsset("gallery.config.schema.json")
+		file, err := findGalleryAsset("reveries.config.schema.json")
 		if err != nil {
 			gallerySchemaErr = err
 			return
@@ -252,7 +252,7 @@ func validateGallerySchema(config map[string]any) error {
 		return fmt.Errorf("load gallery configuration schema: %w", gallerySchemaErr)
 	}
 	if err := gallerySchema.Validate(config); err != nil {
-		return fmt.Errorf("configuration does not match gallery.config.schema.json: %w", err)
+		return fmt.Errorf("configuration does not match reveries.config.schema.json: %w", err)
 	}
 	return nil
 }

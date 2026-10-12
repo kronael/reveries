@@ -13,7 +13,7 @@
     "prebuild": "pnpm run build:browser-deps",
     "build": "vite build",
     "build:browser-deps": "pnpm --filter @home-gallery/types build:browser && pnpm --filter @home-gallery/logger build:browser && pnpm --filter @home-gallery/query build:browser && pnpm --filter @home-gallery/events build:browser && pnpm --filter @home-gallery/plugin build:browser",
-    "build:schema": "run-s schema:to-type schema:merge",
+    "build:schema": "pnpm run schema:to-type && pnpm run schema:merge",
     "schema:to-type": "dev-cli schema to-type",
     "schema:merge": "dev-cli schema merge",
     "serve": "vite preview",

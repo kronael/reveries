@@ -5,8 +5,8 @@
   "type": "module",
   "exports": {
     ".": {
-      "browser": "./dist/web/index.js",
-      "default": "./dist/index.js"
+      "import": "./dist/web/index.js",
+      "default": "./dist/web/index.js"
     }
   },
   "files": [
@@ -15,13 +15,9 @@
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo",
     "compile": "nearleyc -o src/parser/grammar.js src/parser/grammar.ne",
-    "build": "dev-cli build",
+    "build": "tsc -p tsconfig.browser.json",
     "build:browser": "tsc -p tsconfig.browser.json",
-    "watch": "npm-run-all -p watch:js watch:nearley",
-    "watch:js": "dev-cli build --watch",
-    "watch:nearley": "onchange \"src/parser/*.ne\" --delay 500 -- npm run compile",
-    "test": "tap",
-    "watch:test": "tap repl w"
+    "test": "tap"
   },
   "keywords": [
     "HomeGallery",
@@ -37,8 +33,5 @@
   "dependencies": {
     "moo": "^0.5.1",
     "nearley": "^2.20.1"
-  },
-  "devDependencies": {
-    "@home-gallery/dev-tools": "file:../dev-tools"
   }
 }

@@ -1,6 +1,0 @@
-disable-coverage: true
-allow-empty-coverage: true
-allow-incomplete-coverage: true
-include:
-  - 'src/*.test.ts'
-reporter: tap

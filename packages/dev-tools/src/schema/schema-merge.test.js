@@ -60,7 +60,7 @@ test('insertSchema()', async t => {
 
     insertSchema(target, {
       $schema: 'https://json-schema.org/draft/2020-12/schema',
-      $id: 'https://schema.home-gallery.org/gallery.config.schema.json#foo.bar',
+      $id: 'https://example.test/config.schema.json#foo.bar',
       type: 'string',
     }, ['foo', 'bar'])
 

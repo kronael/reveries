@@ -28,7 +28,7 @@ image-check:
 
 image-reveries:
 	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
-		--memory 2g --file Dockerfile.reveries \
+		--memory 2g --file Dockerfile \
 		--build-arg SOURCE_COMMIT="$(SOURCE_COMMIT)" \
 		--tag "$(REVERIES_IMAGE)" .
 
