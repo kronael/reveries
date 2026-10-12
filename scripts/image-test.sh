@@ -94,7 +94,7 @@ run_container() {
   local name=$1
   shift
   containers+=("$name")
-  docker_timed run --rm --name "$name" --memory 512m \
+  docker_timed run --rm --name "$name" --init --memory 512m \
     --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --env HOME=/work/data/home \
     --volume "$tmp:/work" \
@@ -113,7 +113,7 @@ start_server() {
     args+=(--prefix "$prefix")
   fi
   containers+=("$name")
-  docker_timed run --detach --name "$name" --memory 512m \
+  docker_timed run --detach --name "$name" --init --memory 512m \
     --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --env HOME=/work/data/home \
     --publish 127.0.0.1::49179 \
@@ -155,7 +155,7 @@ run_inference_profile() {
   local oom_killed
   local restart_count
   containers+=("$name")
-  docker_timed run --detach --name "$name" --memory 2g \
+  docker_timed run --detach --name "$name" --init --memory 2g \
     --network none \
     --volume "$INFERENCE_CORPUS_DIR:/work/corpus:ro" \
     --volume "$PWD/inference-api/tests/models/corpus.json:/work/corpus.json:ro" \
@@ -263,7 +263,7 @@ done
 
 runtime_name="${name_prefix}-runtime"
 containers+=("$runtime_name")
-docker_timed run --rm --name "$runtime_name" --memory 512m --entrypoint /bin/sh \
+docker_timed run --rm --name "$runtime_name" --init --memory 512m --entrypoint /bin/sh \
   "$REVERIES_IMAGE" -eu -c '
     test -x /app/reveries
     test -r /app/reveries.config.schema.json
@@ -354,7 +354,7 @@ grep --fixed-strings '"Make":"TestCam"' "$exif_file" >/dev/null
 
 probe_name="${name_prefix}-probe"
 containers+=("$probe_name")
-docker_timed run --rm --name "$probe_name" --memory 512m --entrypoint ffprobe \
+docker_timed run --rm --name "$probe_name" --init --memory 512m --entrypoint ffprobe \
   --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" --volume "$tmp:/work:ro" \
   "$REVERIES_IMAGE" -v error /work/data/storage/18/91/\
 6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg
@@ -367,7 +367,7 @@ do
     --storage "/work/native-${backend}" --use-native "$backend"
   probe_name="${name_prefix}-${backend}-probe"
   containers+=("$probe_name")
-  dimensions=$(docker_timed run --rm --name "$probe_name" --memory 512m \
+  dimensions=$(docker_timed run --rm --name "$probe_name" --init --memory 512m \
     --entrypoint ffprobe --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --volume "$tmp:/work:ro" "$REVERIES_IMAGE" \
     -v error -select_streams v:0 -show_entries stream=width,height \
