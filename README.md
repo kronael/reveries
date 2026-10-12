@@ -6,7 +6,8 @@ file-based data formats and React browser while providing a native Go backend
 and CLI plus local SigLIP text-to-image search.
 
 See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
-[screens and states](SCREENS.md), and the [query language](QUERIES.md).
+[screens and states](SCREENS.md), [visual design](DESIGN.md), and the
+[query language](QUERIES.md).
 
 ## Architecture
 

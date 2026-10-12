@@ -5,7 +5,8 @@ pipeline, server, and in-process MCP endpoint. A React application provides the
 browser interface. Python provides local model inference through HTTP.
 
 The [diagram](docs/architecture.html), [screens](SCREENS.md),
-[flows](FLOWS.md), and [query language](QUERIES.md) complement this reference.
+[flows](FLOWS.md), [visual design](DESIGN.md), and [query language](QUERIES.md)
+complement this reference.
 
 ## Runtime ownership
 

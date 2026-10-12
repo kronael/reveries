@@ -2,7 +2,8 @@
 
 The React app is a media browser with route-based lists, durable collections,
 and a full-screen viewer. This reference describes source behavior, not a
-particular deployed gallery or a screenshot acceptance test.
+particular deployed gallery or a screenshot acceptance test. The
+[visual design reference](DESIGN.md) covers colors, type, layout, and icons.
 
 The [route table](packages/webapp/src/AppRoutes.tsx) is the screen inventory.
 The app uses a [BrowserRouter](packages/webapp/src/Main.tsx) beneath the document's `<base>` path.
