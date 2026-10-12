@@ -148,6 +148,43 @@ describe('database reload lifecycle', () => {
     expect(requests).toBe(requestsAfterUnmount)
   })
 
+  /** Overlapping paged reloads publish the latest generation and recover an earlier failure. */
+  it.each([false, true])('serializes paged reloads after an initial failure=%s', async failFirst => {
+    const releaseFirst = deferred()
+    let rootRequests = 0
+    let activeRoots = 0
+    let maxActiveRoots = 0
+    worker.use(http.get('*/api/database.json', async ({request}) => {
+      const offset = new URL(request.url).searchParams.get('offset')
+      if (offset !== '0') return HttpResponse.json({data: []})
+      const generation = ++rootRequests
+      activeRoots++
+      maxActiveRoots = Math.max(maxActiveRoots, activeRoots)
+      if (generation === 1) await releaseFirst.promise
+      activeRoots--
+      if (generation === 1 && failFirst) {
+        return HttpResponse.json({error: 'unavailable'}, {status: 503})
+      }
+      return HttpResponse.json({data: [imageEntry({
+        id: generation === 1 ? 'deleted-entry' : 'current-entry',
+      })]})
+    }))
+    window.__homeGallery = {
+      disabled: ['events', 'serverEvents', 'worker', 'offlineDatabase'],
+    }
+    renderProductionHooks()
+    await waitFor(() => expect(rootRequests).toBe(1))
+    act(() => eventBus.dispatch({type: 'server', action: 'databaseReloaded'}))
+    await delay(100)
+    releaseFirst.resolve()
+    await waitFor(() => expect(rootRequests).toBe(2))
+    await waitFor(() => {
+      expect(screen.getByLabelText('All entries').textContent).toBe('current-entry')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+    expect(maxActiveRoots).toBe(1)
+  })
+
   /** A browser without IndexedDB loads entries through paged requests. */
   it('uses paged loading when IndexedDB is unavailable', async () => {
     let pagedRequests = 0

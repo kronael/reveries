@@ -87,8 +87,10 @@ export const useLoadDatabase = () => {
     async function loadLegacyDatabase() {
       console.log('Use paged database requests for entries')
       const chunkLimits = [1000, 2000, 4000, 8000, 16000, 32000]
+      let syncTail = Promise.resolve()
 
       async function sync() {
+        if (!active) return
         console.log('Loading database from server')
         let entries: Entry[] = []
         await fetchAll(chunkLimits, (chunk: Entry[]) => {
@@ -98,8 +100,14 @@ export const useLoadDatabase = () => {
         completeSync()
       }
 
-      removeReloadListener = onDatabaseReloaded(sync)
-      await sync()
+      function runSync() {
+        const result = syncTail.then(sync, sync)
+        syncTail = result
+        return result
+      }
+
+      removeReloadListener = onDatabaseReloaded(runSync)
+      await runSync()
     }
 
     async function loadDatabase() {
