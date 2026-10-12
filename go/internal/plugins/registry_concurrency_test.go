@@ -10,7 +10,7 @@ import (
 
 func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		registry := NewExtensionRegistry(nil, nil)
+		registry := NewExtensionRegistry()
 		services := &Services{registry: registry}
 		replace := func(version string) error {
 			service := &RemoteService{
@@ -58,7 +58,7 @@ func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 
 func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		registry := NewExtensionRegistry(nil, nil)
+		registry := NewExtensionRegistry()
 		services := &Services{
 			registry: registry,
 			options:  ServiceOptions{CacheFile: filepath.Join(t.TempDir(), "plugins.json")},
