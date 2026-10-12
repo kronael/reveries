@@ -8,9 +8,9 @@
 | [3/3-semantic-search-quality.md](3/3-semantic-search-quality.md) | shipped | Embedding identity and retrieval quality |
 | [3/4-mcp-gallery-server.md](3/4-mcp-gallery-server.md) | shipped | Search, tags, collections, and plugins |
 | [3/5-page-view-cache.md](3/5-page-view-cache.md) | planned | Saved pages, two view hooks, and partial background repair |
-| [4/1-screen-simplification.md](4/1-screen-simplification.md) | draft | One bar, one panel slot, minimal screens |
-| [4/2-server-owned-search.md](4/2-server-owned-search.md) | draft | Three JSON routes, a dumb paged browser |
-| [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | draft | Tags and directories replace collections |
+| [4/1-screen-simplification.md](4/1-screen-simplification.md) | planned | One bar, one panel slot, minimal screens |
+| [4/2-server-owned-search.md](4/2-server-owned-search.md) | planned | Three JSON routes, a dumb paged browser |
+| [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | planned | Tags and directories replace collections |
 | [5/1-journeys.md](5/1-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [5/2-places.md](5/2-places.md) | draft | Offline place names and configured personal places |
 | [5/3-slideshow.md](5/3-slideshow.md) | draft | Play any query with a server-computed time per photo |
