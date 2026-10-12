@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -407,5 +408,83 @@ func TestHTTPBasePathDoesNotMountRoutes(t *testing.T) {
 	)
 	if status != http.StatusOK || !strings.Contains(string(body), `<base href="/external/">`) {
 		t.Fatalf("page = %d %s", status, body)
+	}
+}
+
+// The Earley parser runs over an ambiguous Terms grammar, so a query of a few
+// hundred repeated words takes seconds and allocates hundreds of MiB; one
+// request can push the gallery past its 512 MiB limit.
+func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
+	t.Skip("RV90: the ambiguous Terms grammar makes the Earley parse super-linear")
+	routes := newRoutes(t, "")
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	start := time.Now()
+	call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
+	elapsed := time.Since(start)
+	runtime.ReadMemStats(&after)
+	if allocated := (after.TotalAlloc - before.TotalAlloc) >> 20; elapsed > time.Second || allocated > 64 {
+		t.Errorf("an 800-byte query took %v and allocated %d MiB", elapsed, allocated)
+	}
+}
+
+// The unauthenticated /ready probe answers with the reload error, which names
+// the absolute database path and the parse failure.
+func TestReadyDoesNotRevealPaths(t *testing.T) {
+	t.Skip("RV131: /ready answers with the reload error text")
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(fixture, "database.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := t.TempDir()
+	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte(indexPage), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", web)
+	database := filepath.Join(t.TempDir(), "database.db")
+	if err := os.WriteFile(database, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery, err := loadGallery(writeConfig(t, "database: {file: "+database+"}\n"+
+		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+withUsers))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(database, []byte("not gzip"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The failed reload is the state under test.
+	_ = gallery.reload()
+	recorder := call{path: "/ready", peer: remote}.serve(gallery.routes())
+	if recorder.Code != http.StatusServiceUnavailable || strings.Contains(recorder.Body.String(), database) {
+		t.Errorf("unauthenticated /ready: %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+// ServeMux builds the path-cleaning 307 from the path after the prefix was
+// stripped, so its Location is root-absolute and leaves the prefix.
+func TestACleaningRedirectKeepsThePrefix(t *testing.T) {
+	t.Skip("RV135: the cleaning redirect is built after the prefix is stripped")
+	routes := newRoutes(t, withUsers+"  prefix: /reveries\n")
+	recorder := call{path: "/reveries/files//x.jpg", peer: remote}.serve(routes)
+	location := recorder.Header().Get("Location")
+	if strings.HasPrefix(location, "/") && !strings.HasPrefix(location, "/reveries/") {
+		t.Errorf("Location %q leaves the prefix", location)
+	}
+}
+
+// A zero suffix length passes isByteRangeSpec, and net/http answers 206 with
+// an empty inverted Content-Range instead of 416.
+func TestAZeroSuffixRangeIsUnsatisfiable(t *testing.T) {
+	t.Skip("RV136: a zero suffix range reaches net/http as satisfiable")
+	headers := map[string]string{"Range": "bytes=-0"}
+	recorder := call{path: "/files/" + previewPath, peer: loopback, headers: headers}.serve(newRoutes(t, ""))
+	if recorder.Code != http.StatusRequestedRangeNotSatisfiable {
+		t.Errorf("status %d Content-Range %q, want 416", recorder.Code, recorder.Header().Get("Content-Range"))
 	}
 }

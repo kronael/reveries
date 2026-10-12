@@ -603,12 +603,16 @@ directory to anyone the auth gate lets through (`handleFiles`), so a user
 whose filter hides an entry still gets its
 previews and originals by URL. A path is a content hash, so it has to be known
 first; the events routes do not run a query either and carry entry ids.
+`handlePushEvent` (`go/cmd/reveries/events.go`) and the MCP `tag` tool accept
+target ids the user's filter hides, because neither runs a query, so the gap
+is on the write side too, and `/api/collections*` lists hidden entry ids.
 
 - **Severity:** medium
 - **Scope:** Go server, per-user access control
 - **Affected:** `/files/*`, `/api/events.json`, `/api/events/stream`, and every
   other route that does not run a query
 - **Source:** `go/cmd/reveries/main.go` `handleFiles`
+- **Measured:** `go/cmd/reveries/events_test.go::TestAFilteredUserCannotTagAHiddenEntry`
 - **Status:** open
 - **Fix:** the tag ACL step's server-side enforcement on every surface: resolve
   a storage path to its owning entry and run it through the user's query
@@ -683,3 +687,306 @@ closer than 1.111, so `/faces/:id/:faceIndex` returns the seed photo only.
 - **Status:** open
 - **Fix:** a threshold per descriptor model, `face-api` 0.55 and SFace 1.128;
   specs 4/2 and 5/4 put the table in the server face plugin.
+
+## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
+
+`ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
+middleware checks the allow rules against it. With users and the default rules
+(`allow 127/8`, `deny all`), any remote client that sends
+`X-Forwarded-For: 127.0.0.1` gets full read and write access. This also holds
+behind nginx, which appends the real address (`127.0.0.1, <real ip>`).
+Observed: peer 203.0.113.9 with that header gets `/api/database.json` 200 with
+16 entries and `/files/<preview>` 200. `go/cmd/reveries/auth_test.go`
+`TestAuthGatesEverythingButAssetsAndProbes` pins the pass as intended ("a
+spoofed forwarded address passes under the default rules"), which copies the
+TypeScript server's `app.enable('trust proxy')`. The trust model is the owner's
+decision; the pinned case flips with it.
+
+- **Severity:** critical
+- **Scope:** Go server, authentication
+- **Affected:** every gallery that relies on the IP allow rules
+- **Source:** `go/internal/server/auth.go` `ClientIP`, `Middleware`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestASpoofedForwardedForDoesNotOpenTheGate`
+- **Status:** open — needs sign-off
+- **Fix:** trust `X-Forwarded-For` only when the peer is a configured trusted
+  proxy, then take the rightmost address that is not a trusted proxy;
+  otherwise use `RemoteAddr`.
+
+## RV90 — A short repeated query exhausts memory and CPU (2026-10-12, open)
+
+The Earley parser runs over an ambiguous `Terms` grammar, so a query of
+repeated words grows super-linearly. Measured through `GET
+/api/database.json?q=a+a+a+…`: 800 bytes take 0.5 s and allocate 134 MiB,
+1600 bytes take 7.8 s and 859 MiB, 2200 bytes reach a live heap of 2 GiB, and a
+3200-byte parse kills the test process. The gallery runs under 512 MiB, so one
+request from any client the gate lets through kills the server. The MCP
+`search` tool accepts up to 1 MiB of query, and `a/a/a…` at 1600 bytes takes
+2.9 s.
+
+- **Severity:** high
+- **Scope:** query parser, `GET /api/database.json`, MCP `search`
+- **Affected:** every gallery that is reachable by a client
+- **Source:** `go/internal/query/parser.go` `feed`, `process`; reached from `go/cmd/reveries/main.go` `handleDatabase`
+- **Measured:** `go/cmd/reveries/http_routes_test.go::TestALongQueryIsBoundedInTimeAndMemory`
+- **Status:** open
+- **Fix:** cap the query length and the Earley states per column and answer
+  400 "query too complex"; the root fix makes `Terms`, `_` and `__`
+  unambiguous.
+
+## RV91 — CORS allows every origin and the changing routes have no cross-site check (2026-10-12, open)
+
+`server.CORS` sets `Access-Control-Allow-Origin: *` and answers every preflight
+with every method and any requested header before auth runs. The REST routes
+under `protected` have no cross-origin protection, while `/mcp` has
+`http.NewCrossOriginProtection`, and `handlePushEvent` does not check the
+Content-Type. A page on another site, opened in a browser on a whitelisted
+address (loopback by default) or against an open gallery, reads the whole
+database (ACAO `*`, no credentials needed), PUTs or DELETEs collections (the
+preflight is approved) and posts tag events as a simple `text/plain` request.
+Observed: the preflight answers 204 with `GET,HEAD,PUT,PATCH,POST,DELETE`; a
+cross-site PUT of a collection gets 200; a cross-site `text/plain` POST to
+`/api/events` gets 201; a cross-site GET of the database gets 200 with ACAO
+`*`. Whether browsers attach cached Basic credentials to these requests was not
+checked. Which origins to allow, if any, is the owner's decision.
+
+- **Severity:** high
+- **Scope:** Go server, every REST route
+- **Affected:** collections, events and the database of a whitelisted or open gallery
+- **Source:** `go/internal/server/http_middleware.go` `CORS`, `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/events.go` `handlePushEvent`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestACrossSiteRequestCannotReadOrMutate`
+- **Status:** open — needs sign-off
+- **Fix:** wrap `protected` in `http.NewCrossOriginProtection()`, drop ACAO
+  `*` or limit it to configured origins, and require `application/json` on
+  `/api/events`.
+
+## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
+
+`WithUser` names the user from the `Authorization` header before any check, a
+whitelisted client passes the middleware without the name being checked, and
+the query (`go/cmd/reveries/query.go`) uses that name. With no users and a
+`server.auth.public.filter`, any client that sends `Authorization: Basic
+anyone:x` sees everything; with users, a whitelisted client that names an
+unfiltered user with a wrong password escapes the public filter and any user
+filter. Observed: anonymous sees 1 entry, the fake name 16. The TypeScript
+server (`auth/index.js`) behaves the same, and specs/3/1 says filters "do not
+form an access boundary", while the schema example (`year >= 2024
+tag:public`) presents the filter as a restriction.
+
+- **Severity:** medium
+- **Scope:** Go server, per-user filters
+- **Affected:** every public filter, and every user filter on a whitelisted address
+- **Source:** `go/internal/server/auth.go` `WithUser`, `Middleware`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter`
+- **Status:** open
+- **Fix:** carry a user name only after `auth.Matches` succeeds; otherwise
+  the request is anonymous.
+
+## RV105 — `/api/sources` serves any file under a source as active content (2026-10-12, open)
+
+The sources route opens any regular file under a downloadable source by name,
+excluded or never indexed, and sends HTML and SVG as `text/html` and
+`image/svg+xml` with no `nosniff`, CSP or `Content-Disposition`. A file dropped
+into a synced source folder runs script on the gallery's origin. Observed:
+`.git/config` (excluded) 200 with its content; `page.html` 200 `text/html`;
+`evil.svg` 200 `image/svg+xml`. Whether the TypeScript server's `sendFile`
+does the same was not checked.
+
+- **Severity:** medium
+- **Scope:** Go server, `GET /api/sources/<index>/<path>`
+- **Affected:** every downloadable source
+- **Source:** `go/cmd/reveries/sources.go`
+- **Measured:** `go/cmd/reveries/server_sources_test.go::TestSourcesServeOnlyInertIndexedFiles`
+- **Status:** open
+- **Fix:** serve only files that belong to an indexed entry the user can see,
+  with `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
+  sandbox` or `Content-Disposition: attachment`.
+
+## RV106 — No Host check, so DNS rebinding reaches a loopback gallery (2026-10-12, open)
+
+Nothing in `routes()` checks the `Host` header, and `/mcp` sets
+`DisableLocalhostProtection: true`. A rebinding page reaches a gallery on
+127.0.0.1 as same-origin and inherits the loopback whitelist, MCP included.
+Observed: `Host: rebind.evil.example` from loopback answers 200 with 16
+entries. The allowed-host list (from `publicUrl`, the bind address or a config
+list) is a new config surface, which is the owner's decision.
+
+- **Severity:** medium
+- **Scope:** Go server, every route
+- **Affected:** every gallery that relies on the loopback whitelist
+- **Source:** `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/mcp.go` (`DisableLocalhostProtection`)
+- **Measured:** `go/cmd/reveries/auth_test.go::TestAForeignHostIsRefused`
+- **Status:** open — needs sign-off
+- **Fix:** refuse a host outside the allowed list with 421 or 403.
+
+## RV110 — Each tag edit makes the server reload the whole database and tells every browser to reload (2026-10-12, open)
+
+The watcher sees the server's own append to `events.db` and calls `reload()`,
+which re-reads the full database and broadcasts `databaseReloaded`, although
+`acceptEvent` has already re-projected the events. Observed on the SSE stream
+after one `POST /api/events`: the event message, then
+`{"type":"server","action":"databaseReloaded"}` about 100 ms later. Every
+browser re-fetches the database for every tag edit, and event POSTs wait on
+`refreshMutex` during the reload.
+
+- **Severity:** medium
+- **Scope:** Go server, event handling
+- **Affected:** every tag edit and every connected browser
+- **Source:** `go/cmd/reveries/reload.go` `watchFiles`, `go/cmd/reveries/state.go` `acceptEvent`
+- **Measured:** `go/cmd/reveries/reload_test.go::TestAnAcceptedEventDoesNotReloadTheDatabase`
+- **Status:** open
+- **Fix:** when only the events file changed, take the `reloadEventsLocked`
+  path without the broadcast, or record the file version after the server's
+  own accept.
+
+## RV116 — The relative base is computed from the decoded path (2026-10-12, open)
+
+`handleWebapp` calls `RelativeBase(request.URL.Path)`, and `RelativeBase`
+counts the slashes of the decoded path, while the webapp produces `%2F` from
+folder crumbs (`MediaView.tsx`). Under a prefix, `…/reveries/search/a%2Fb`
+gets `<base href="../../">`, which resolves to `https://krons.cx/`; the JS and
+CSS 404 and the page stays on "Reveries is loading". Without a prefix,
+`/view/a%2Fb%2Fc` gets `../../../`. Observed on the deployed gallery.
+
+- **Severity:** medium
+- **Scope:** index page under a prefix
+- **Affected:** every reload of a URL that carries `%2F`
+- **Source:** `go/cmd/reveries/main.go` `handleWebapp`, `go/internal/server/webapp.go` `RelativeBase`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestTheBaseFollowsTheEscapedPath`
+- **Status:** open
+- **Fix:** `RelativeBase(request.URL.EscapedPath())`.
+
+## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
+
+`handleFiles` and the sources route send `public`, which lets a shared cache
+(front proxy or CDN) store a response to a request that carried
+`Authorization` and serve it to unauthenticated clients. Observed: `/files`
+answers `public, max-age=172800, immutable`.
+
+- **Severity:** low
+- **Scope:** Go server, `/files`, `/api/sources`
+- **Affected:** every gallery with users behind a shared cache
+- **Source:** `go/cmd/reveries/main.go` `handleFiles`, `go/cmd/reveries/sources.go`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestAuthenticatedMediaIsNotPubliclyCacheable`
+- **Status:** open
+- **Fix:** `private` whenever auth is configured.
+
+## RV131 — The unauthenticated `/ready` probe reveals absolute paths and parse errors (2026-10-12, open)
+
+`handleReady` writes the reload error text. After the database is corrupted,
+`/ready` answers 503 with `{"error":"read database /tmp/…/database.db:
+unexpected EOF",…}` to anyone.
+
+- **Severity:** low
+- **Scope:** Go server, `/ready`
+- **Affected:** every gallery reachable by an unauthenticated client
+- **Source:** `go/cmd/reveries/main.go` `handleReady`
+- **Measured:** `go/cmd/reveries/http_routes_test.go::TestReadyDoesNotRevealPaths`
+- **Status:** open
+- **Fix:** log the error and answer only `{"status":"reload failed"}`.
+
+## RV132 — A password containing `:` can never log in (2026-10-12, open)
+
+`Credentials` splits the decoded userinfo with `strings.Split(…, ":")` and
+keeps only `fields[1]`; RFC 7617 allows a colon in the password. Password
+`{PLAIN}pa:ss` with credentials `alice:pa:ss` answers 401.
+
+- **Severity:** low
+- **Scope:** Go server, Basic authentication
+- **Affected:** every password with a colon
+- **Source:** `go/internal/server/auth.go` `Credentials`
+- **Measured:** `go/cmd/reveries/auth_test.go::TestAPasswordMayContainAColon`
+- **Status:** open
+- **Fix:** `strings.Cut(decoded, ":")`.
+
+## RV133 — An unauthenticated client can forge log lines (2026-10-12, open)
+
+The middleware logs the decoded user name with `'%s'`, and `handleDatabase`
+logs `q` the same way. One refused request writes a forged line `invalid
+credentials … Block client with ip 1.2.3.4 …` followed by a second line.
+
+- **Severity:** low
+- **Scope:** server logging
+- **Affected:** every log reader
+- **Source:** `go/internal/server/auth.go` `Middleware`, `go/cmd/reveries/main.go` `handleDatabase`
+- **Measured:** `go/internal/server/auth_test.go::TestAUserNameCannotForgeALogLine`
+- **Status:** open
+- **Fix:** log with `%q`.
+
+## RV134 — A wrong method on the collection routes answers 404 instead of 405 (2026-10-12, open)
+
+`registerCollections` registers method-scoped patterns, so another method
+falls through to the `/api/` catch-all and gets "Unknown API route"; every
+other route answers a JSON 405.
+
+- **Severity:** low
+- **Scope:** Go server, `/api/collections*`
+- **Affected:** every client that probes the collection routes with another method
+- **Source:** `go/cmd/reveries/collections.go` `registerCollections`
+- **Measured:** `go/cmd/reveries/collections_test.go::TestCollectionRoutesAnswer405ForAnotherMethod`
+- **Status:** open
+- **Fix:** register the paths through `methods()`, or add method-less
+  patterns that answer 405.
+
+## RV135 — The path-cleaning redirect drops the prefix (2026-10-12, open)
+
+ServeMux builds its 307 `Location` from the path after `mountPrefix` stripped
+the prefix. With `prefix: /reveries`, `/reveries/files//x.jpg` answers
+`Location: /files/x.jpg`; behind the external stripping proxy this is
+root-absolute, against the RV74 ruling.
+
+- **Severity:** low
+- **Scope:** Go server under a prefix
+- **Affected:** every unclean path behind a prefix
+- **Source:** `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/middleware.go` `rejectUnsafePath`
+- **Measured:** `go/cmd/reveries/http_routes_test.go::TestACleaningRedirectKeepsThePrefix`
+- **Status:** open
+- **Fix:** answer 404 for a path that is not clean in `rejectUnsafePath`, or
+  emit a relative Location.
+
+## RV136 — `Range: bytes=-0` gets a malformed 206 (2026-10-12, open)
+
+`isByteRangeSpec` passes the range through, and net/http answers `206
+Content-Range: bytes 3230-3229/3230`; Express's range-parser answers 416.
+
+- **Severity:** low
+- **Scope:** Go server, file ranges
+- **Affected:** every client that sends a zero suffix range
+- **Source:** `go/internal/server/serve_file.go` `isByteRangeSpec`
+- **Measured:** `go/cmd/reveries/http_routes_test.go::TestAZeroSuffixRangeIsUnsatisfiable`
+- **Status:** open
+- **Fix:** treat a zero suffix length as unsatisfiable and answer 416 with
+  `bytes */size`.
+
+## RV137 — Idle keep-alive connections never time out (2026-10-12, open)
+
+`serveWithContext` sets only `ReadHeaderTimeout`; with `IdleTimeout` and
+`ReadTimeout` both zero, net/http never closes an idle keep-alive connection.
+An unauthenticated client can hit `/health` and hold many sockets open, and a
+logged-in client can stall a POST body forever. Shown from the code and
+net/http's documented behaviour, not run.
+
+- **Severity:** low
+- **Scope:** Go server, connection lifecycle
+- **Affected:** every gallery reachable by a client that holds connections
+- **Source:** `go/cmd/reveries/main.go` `serveWithContext`
+- **Measured:** no test — resource; the `http.Server` is built inline in `serveWithContext`, so a test needs that construction extracted first
+- **Status:** open
+- **Fix:** `IdleTimeout` (for example 120 s) and a body `ReadTimeout`; SSE is
+  unaffected.
+
+## RV154 — Shutdown waits exactly Docker's 10 s grace period (2026-10-12, open)
+
+`shutdownTimeout` is 10 s, the same as Docker's default stop grace, and
+neither the compose file nor a unit sets `stop_grace_period` or
+`TimeoutStopSec`. With a slow download in flight the stop returns `context
+deadline exceeded` after 10.0 s and exits 1, at the moment the container is
+killed.
+
+- **Severity:** low
+- **Scope:** server shutdown
+- **Affected:** every container stop with a download in flight
+- **Source:** `go/cmd/reveries/main.go` `shutdownTimeout`, `serveWithContext`
+- **Measured:** `go/cmd/reveries/server_sources_test.go::TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight`
+- **Status:** open
+- **Fix:** a shutdown timeout shorter than the grace period, or a configured
+  grace.

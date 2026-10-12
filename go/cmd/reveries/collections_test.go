@@ -90,3 +90,20 @@ func TestCollectionHTTPErrorsDoNotPublishOrPersist(t *testing.T) {
 		t.Fatal("failed collection write published state")
 	}
 }
+
+// The method-scoped collection patterns fall through to the /api/ catch-all,
+// so a wrong method gets 404 "Unknown API route" where every other route
+// answers 405.
+func TestCollectionRoutesAnswer405ForAnotherMethod(t *testing.T) {
+	t.Skip("RV134: the collection patterns fall through to the /api/ catch-all")
+	routes := newRoutes(t, "")
+	for _, path := range []string{"/api/collections.json", "/api/collections/x"} {
+		request := httptest.NewRequest(http.MethodPost, path, nil)
+		request.RemoteAddr = loopback
+		recorder := httptest.NewRecorder()
+		routes.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s: status %d, want 405", path, recorder.Code)
+		}
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -242,5 +243,80 @@ func waitForServeResult(t *testing.T, result <-chan error) error {
 	case <-time.After(8 * time.Second):
 		t.Fatal("server did not stop")
 		return nil
+	}
+}
+
+// The sources route serves any regular file under a downloadable source,
+// excluded or never indexed, and sends HTML and SVG as active same-origin
+// content.
+func TestSourcesServeOnlyInertIndexedFiles(t *testing.T) {
+	t.Skip("RV105: the sources route serves any file under a source as active content")
+	source := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(source, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		".git/config": "token",
+		"page.html":   "<script>alert(1)</script>",
+	} {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	routes := newRoutes(t, "sources: [{dir: "+source+", index: "+filepath.Join(t.TempDir(), "photos.idx")+
+		", downloadable: true, excludes: ['.git']}]\n")
+	if got := (call{path: "/api/sources/photos/.git/config", peer: loopback}).serve(routes).Code; got != http.StatusNotFound {
+		t.Errorf("excluded .git/config: status %d, want 404", got)
+	}
+	page := call{path: "/api/sources/photos/page.html", peer: loopback}.serve(routes)
+	inert := page.Header().Get("X-Content-Type-Options") == "nosniff" ||
+		strings.Contains(page.Header().Get("Content-Security-Policy"), "sandbox") ||
+		strings.HasPrefix(page.Header().Get("Content-Disposition"), "attachment")
+	if page.Code == http.StatusOK && !inert {
+		t.Errorf("an HTML original is served as active same-origin content: %q", page.Header().Get("Content-Type"))
+	}
+}
+
+// docker stop sends SIGKILL ten seconds after SIGTERM and shutdownTimeout is
+// also ten seconds, so a download in flight holds the stop until the kill and
+// turns it into an error exit.
+func TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight(t *testing.T) {
+	t.Skip("RV154: shutdownTimeout equals the container grace period")
+	gallery := stateTestGallery(t, nil)
+	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
+	if err := os.WriteFile(filepath.Join(gallery.StorageDir, "big.bin"), make([]byte, 256<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	result := make(chan error, 1)
+	go func() {
+		result <- serveWithContext(ctx, gallery, sourceLaunch{})
+	}()
+	waitForHTTPStatus(t, result, "http://"+gallery.Address+"/health", http.StatusOK)
+
+	connection, err := net.Dial("tcp", gallery.Address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The connection is closed by the deferred call; the test ends anyway.
+	defer connection.Close() //nolint:errcheck
+	// The client never reads, so the response stays in flight like a slow download.
+	if _, err := connection.Write([]byte("GET /files/big.bin HTTP/1.1\r\nHost: x\r\n\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	started := time.Now()
+	cancel()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatalf("a requested stop returned %v after %s", err, time.Since(started))
+		}
+		if elapsed := time.Since(started); elapsed > 5*time.Second {
+			t.Fatalf("stop took %s, docker kills at 10s", elapsed)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("stop did not finish")
 	}
 }

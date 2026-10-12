@@ -263,3 +263,23 @@ func TestABasicHeaderWithoutPayloadIsAServerError(t *testing.T) {
 		t.Errorf("status = %d, want 500", recorder.Code)
 	}
 }
+
+// The refusal log line prints the decoded user name with '%s', so a name
+// carrying a newline writes a second, forged line.
+func TestAUserNameCannotForgeALogLine(t *testing.T) {
+	t.Skip("RV133: the refusal log line prints the decoded user name unquoted, so a newline in it writes a forged line")
+	var out bytes.Buffer
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, log.New(&out, "[reveries] ", 0),
+	)
+	out.Reset()
+	forged := "x'. Block client with ip 1.2.3.4. Request authentication\n" +
+		"[reveries] forged:pw"
+
+	serveAuth(auth, http.Header{"Authorization": {basic(forged)}}, "203.0.113.9:1")
+
+	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
+	if len(lines) != 1 {
+		t.Errorf("one refused request wrote %d log lines:\n%s", len(lines), out.String())
+	}
+}
