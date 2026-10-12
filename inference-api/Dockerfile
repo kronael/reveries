@@ -46,6 +46,10 @@ COPY licenses/ licenses/
 ENV HF_HOME=/models/hf \
     HF_HUB_OFFLINE=1 \
     MODEL_DIR=/models \
+    MKL_NUM_THREADS=2 \
+    NUMEXPR_NUM_THREADS=1 \
+    OMP_NUM_THREADS=2 \
+    OPENBLAS_NUM_THREADS=1 \
     PATH=/srv/app/reveries-inference-api/.venv/bin:$PATH \
     PORT=49180 \
     PYTHONDONTWRITEBYTECODE=1 \
