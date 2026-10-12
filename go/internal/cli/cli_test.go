@@ -566,15 +566,12 @@ func TestExpandConfigDefaultsReadsTheEnvironment(t *testing.T) {
 
 func TestExpandConfigDefaultsWrapsLoneListValues(t *testing.T) {
 	config := ExpandConfigDefaults(map[string]any{
-		"pluginManager": map[string]any{"dirs": "plugins", "disabled": []any{"x"}},
+		"pluginManager": map[string]any{"dirs": "plugins"},
 	}, map[string]string{})
 
 	plugins := config["pluginManager"].(map[string]any)
 	if !reflect.DeepEqual(plugins["dirs"], []any{"plugins"}) {
 		t.Errorf("dirs = %v", plugins["dirs"])
-	}
-	if !reflect.DeepEqual(plugins["disabled"], []any{"x"}) {
-		t.Errorf("disabled = %v", plugins["disabled"])
 	}
 	if !reflect.DeepEqual(plugins["plugins"], []any{}) {
 		t.Errorf("plugins = %v", plugins["plugins"])

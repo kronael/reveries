@@ -271,7 +271,7 @@ func TestServiceRegistryRejectsDuplicateArtifactSuffixOwnership(t *testing.T) {
 }
 
 func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
-	registry := testRegistry(nil, nil)
+	registry := NewExtensionRegistry()
 	core := &Plugin{Name: "core", Version: "1.2.0"}
 	if err := registry.RegisterExtractor(
 		core, compiledTestExtractor{name: "metadata"},
@@ -301,7 +301,7 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 }
 
 func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) {
-	registry := testRegistry(nil, nil)
+	registry := NewExtensionRegistry()
 	core := &Plugin{Name: "core", Version: "1.0.0"}
 	if err := registry.RegisterExtractor(core, compiledTestExtractor{
 		name: "broken", phase: "invalid",

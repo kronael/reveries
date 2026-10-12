@@ -5,10 +5,6 @@ import (
 	"sync"
 )
 
-// RegistryLogModule is the @home-gallery/logger module name the extension
-// registry logs under.
-const RegistryLogModule = "extensionRegistry"
-
 type ExtensionStatus struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
@@ -32,15 +28,10 @@ type ExtensionRegistry struct {
 	services   []*RemoteService
 	extensions []compiledExtension
 	failed     []ServiceStatus
-	disabled   []string
-	log        LogSink
 }
 
-func NewExtensionRegistry(disabled []string, log LogSink) *ExtensionRegistry {
-	return &ExtensionRegistry{
-		disabled: disabled,
-		log:      log,
-	}
+func NewExtensionRegistry() *ExtensionRegistry {
+	return &ExtensionRegistry{}
 }
 
 func (registry *ExtensionRegistry) registerCompiled(
@@ -59,19 +50,6 @@ func (registry *ExtensionRegistry) registerCompiled(
 		registry.recordFailureLocked("compiled", plugin, "", err)
 		registry.mu.Unlock()
 		return err
-	}
-
-	disabledName := plugin.Name + "." + name
-	if contains(registry.disabled, disabledName) {
-		log := registry.log
-		registry.mu.Unlock()
-		if log != nil {
-			log.Info(fmt.Sprintf(
-				"Plugin extension %s is disabled. Skip extension registration",
-				disabledName,
-			))
-		}
-		return nil
 	}
 	registry.mu.Unlock()
 

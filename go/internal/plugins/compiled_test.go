@@ -3,7 +3,6 @@ package plugins
 import (
 	"context"
 	"math"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -104,12 +103,8 @@ func readCatalogFromGetter(t *testing.T, registry *ExtensionRegistry) {
 	registry.Catalog()
 }
 
-func testRegistry(disabled []string, log LogSink) *ExtensionRegistry {
-	return NewExtensionRegistry(disabled, log)
-}
-
 func TestCompiledQueryExecutesThroughRegistry(t *testing.T) {
-	registry := NewExtensionRegistry(nil, nil)
+	registry := NewExtensionRegistry()
 	if err := registry.RegisterQueryPlugin(&Plugin{Name: "search", Version: "1.0.0"}, compiledTestQuery{name: "caption", text: "find-me"}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,13 +125,12 @@ func TestCompiledQueryExecutesThroughRegistry(t *testing.T) {
 	}
 }
 
-func TestCompiledRegistryHonorsDisableDependencyAndEnvironment(t *testing.T) {
-	registry := NewExtensionRegistry([]string{"disabled.skip"}, nil)
+func TestCompiledRegistryHonorsDependencyAndEnvironment(t *testing.T) {
+	registry := NewExtensionRegistry()
 	dependent := &Plugin{Name: "dependent", Version: "1.0.0", Requires: []string{"core"}}
 	core := &Plugin{Name: "core", Version: "1.0.0"}
 	browser := &Plugin{Name: "browser", Version: "1.0.0", Environments: []string{"browser"}}
-	disabled := &Plugin{Name: "disabled", Version: "1.0.0"}
-	for plugin, name := range map[*Plugin]string{dependent: "second", core: "first", browser: "browser", disabled: "skip"} {
+	for plugin, name := range map[*Plugin]string{dependent: "second", core: "first", browser: "browser"} {
 		if err := registry.RegisterExtractor(plugin, compiledTestExtractor{name: name}); err != nil {
 			t.Fatal(err)
 		}
@@ -195,7 +189,7 @@ func TestCompiledRegistryValidatesTypedHooks(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			registry := testRegistry(nil, nil)
+			registry := NewExtensionRegistry()
 			plugin := &Plugin{Name: "fixture", Version: "1.0.0"}
 			err := test.run(registry, plugin)
 			if err == nil || err.Error() != test.want {
@@ -210,7 +204,7 @@ func TestCompiledRegistryValidatesTypedHooks(t *testing.T) {
 }
 
 func TestCompiledRegistryGettersCanReadCatalog(t *testing.T) {
-	registry := testRegistry(nil, nil)
+	registry := NewExtensionRegistry()
 	plugin := &Plugin{Name: "fixture", Version: "1.0.0"}
 	if err := registry.RegisterExtractor(plugin, catalogReadingExtractor{
 		registry: registry, t: t,
@@ -234,27 +228,15 @@ func TestCompiledRegistryGettersCanReadCatalog(t *testing.T) {
 	}
 }
 
-func TestCompiledRegistryPreservesDisableDuplicateAndStatus(t *testing.T) {
-	log := &recordingLog{}
-	registry := testRegistry([]string{"fixture.skip"}, log)
+func TestCompiledRegistryPreservesDuplicateAndStatus(t *testing.T) {
+	registry := NewExtensionRegistry()
 	plugin := &Plugin{Name: "fixture", Version: "1.0.0"}
-	if err := registry.RegisterExtractor(plugin, compiledTestExtractor{
-		name: "skip", phase: "invalid",
-	}); err != nil {
-		t.Fatalf("disabled registration = %v", err)
-	}
 	if err := registry.RegisterExtractor(plugin, compiledTestExtractor{name: "keep"}); err != nil {
 		t.Fatal(err)
 	}
 	err := registry.RegisterExtractor(plugin, compiledTestExtractor{name: "keep"})
 	if err == nil || !strings.Contains(err.Error(), "duplicate extractor extension keep") {
 		t.Fatalf("duplicate error = %v", err)
-	}
-	wantLog := []string{
-		"info: Plugin extension fixture.skip is disabled. Skip extension registration",
-	}
-	if !reflect.DeepEqual(log.messages, wantLog) {
-		t.Fatalf("messages = %v, want %v", log.messages, wantLog)
 	}
 	catalog := registry.Catalog()
 	if len(catalog) != 2 || !catalog[0].Ready || catalog[0].Name != "fixture" ||

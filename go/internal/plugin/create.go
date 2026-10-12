@@ -273,7 +273,7 @@ import (
 )
 
 func TestRegister(t *testing.T) {
-    registry := plugins.NewExtensionRegistry(nil, nil)
+    registry := plugins.NewExtensionRegistry()
     if err := Register(registry); err != nil { t.Fatal(err) }
 ` + checks.String() + `
 }

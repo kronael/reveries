@@ -194,7 +194,7 @@
       "additionalProperties": false,
       "properties": {
         "dirs": {
-          "description": "Load plugins from following directories.\n\nEach file or directory is handled as plugin",
+          "description": "Plugin directories. `plugin create` writes a new plugin under the first one; the gallery does not load plugins from them",
           "type": "array",
           "examples": [
             "plugins"
@@ -228,17 +228,6 @@
                 }
               }
             ]
-          }
-        },
-        "disabled": {
-          "description": "Disable plugins by name or by name.extension",
-          "type": "array",
-          "examples": [
-            "acmePlugin",
-            "acmePlugin.exentionName"
-          ],
-          "items": {
-            "type": "string"
           }
         }
       }

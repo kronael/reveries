@@ -196,7 +196,7 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 	}))
 	defer failed.Close()
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry(nil, nil)
+	runtime.plugins = plugins.NewExtensionRegistry()
 	compiled := &plugins.Plugin{Name: "builtin", Version: "1.0.0"}
 	if err := runtime.plugins.RegisterExtractor(compiled, cliTestExtractor{}); err != nil {
 		t.Fatal(err)
@@ -238,7 +238,7 @@ func TestCLIExtractFailsClosedForNeverSeenService(t *testing.T) {
 
 func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry(nil, nil)
+	runtime.plugins = plugins.NewExtensionRegistry()
 	if err := runtime.plugins.RegisterExtractor(
 		&plugins.Plugin{Name: "builtin", Version: "1.0.0"},
 		cliTestExtractor{},

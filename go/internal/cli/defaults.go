@@ -92,7 +92,6 @@ func ExpandConfigDefaults(
 	}
 	plugins["dirs"] = toArray(pluginManager["dirs"], []any{"plugins"})
 	plugins["plugins"] = toArray(pluginManager["plugins"], []any{})
-	plugins["disabled"] = toArray(pluginManager["disabled"], []any{})
 	config["pluginManager"] = plugins
 
 	return MapConfig(config, []Mapping{

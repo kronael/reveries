@@ -117,7 +117,7 @@ func RegistryFromContext(ctx context.Context) *ExtensionRegistry { return regist
 func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
 	registry := registryFromContext(ctx)
 	if registry == nil {
-		registry = NewExtensionRegistry(nil, nil)
+		registry = NewExtensionRegistry()
 	}
 	return LoadServicesInto(ctx, registry, urls, options)
 }

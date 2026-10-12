@@ -149,7 +149,7 @@ func TestPipelinePublishesArtifactsCacheAndResumes(t *testing.T) {
 func TestPipelineExecutesCompiledExtractor(t *testing.T) {
 	root := t.TempDir()
 	indexFile, item := createPipelineIndex(t, root, "compiled.jpg")
-	registry := plugins.NewExtensionRegistry(nil, nil)
+	registry := plugins.NewExtensionRegistry()
 	if err := registry.RegisterExtractor(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureExtractor{}); err != nil {
 		t.Fatal(err)
 	}
