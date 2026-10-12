@@ -13,3 +13,4 @@
 | [5/1-journeys.md](5/1-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [5/2-places.md](5/2-places.md) | draft | Offline place names and configured personal places |
 | [5/3-slideshow.md](5/3-slideshow.md) | draft | Play any query with a server-computed time per photo |
+| [6/1-html-fragments.md](6/1-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
