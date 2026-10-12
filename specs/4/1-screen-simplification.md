@@ -47,7 +47,7 @@ weight, and where they sit.
 | Tag and year suggestion chips under the search field | Google Photos, PhotoPrism | Makes tags and years discoverable without their own pages |
 | Right side panel on desktop, bottom sheet on a phone | Google Photos info, Immich info, Apple Maps sheet | The photo stays visible while a tool is open |
 | Keyword field that commits on Enter | Lightroom web, Apple Photos info | Tagging without a dialog or a Save button |
-| Cover cards for tags and collections | PhotoPrism labels, Ente albums, Apple albums | A photo is a better target than a text row |
+| Cover cards for tags and directories | PhotoPrism labels, Ente albums, Apple albums | A photo is a better target than a text row |
 | Hover check circle, long press to select | Google Photos | Selection without a mode button |
 | Black viewer with chrome that fades on idle | Apple Photos, Google Photos, Flickr | The photo is the only bright thing |
 | Justified rows with 4 px gaps | Flickr, Google Photos | Already in the fluent layout. Smaller gaps give more photo |
@@ -63,7 +63,7 @@ Desktop at `md` and wider. A 56 px top bar:
 
 ```text
 ┌──────────────────────────────────────────────────────────────────┐
-│ ◇ Reveries  [ Search photos, tags, places     ]  Tag Places Colls │ 56 px
+│ ◇ Reveries  [ Search photos, tags, places     ]  Tag Places       │ 56 px
 ├──────────────────────────────────────────────────────────────────┤
 │▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒│▌│ scrubber
 │▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒│ │
@@ -74,7 +74,7 @@ Desktop at `md` and wider. A 56 px top bar:
 Desktop with the Tag panel open and three photos selected:
 
 ```text
-│ ◇ Reveries  [ Search photos, tags, places     ] [Tag] Places Colls │
+│ ◇ Reveries  [ Search photos, tags, places     ] [Tag] Places       │
 ├───────────────────────────────────────┬──────────────────────────┤
 │▒▒▒▒○▒▒▒▒▒▒○▒▒▒▒▒▒●▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒│ 3 selected  Select all  Clear │
 │▒▒▒▒▒▒▒▒▒●▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒●▒▒▒▒▒▒▒▒▒▒│ [beach 2/3 ×] [2024 ×]  │
@@ -98,7 +98,7 @@ Phone below `md`. A 56 px bottom bar plus the safe-area inset:
 ├──────────────────────────┤
 │ tag:beach · 24         × │  status strip, only when a filter is active
 ├──────────────────────────┤
-│ Search   Tag   Places  Collections │  bottom bar, icon above label
+│ Search   Tag   Places    │  bottom bar, icon above label
 └──────────────────────────┘
 ```
 
@@ -106,14 +106,14 @@ Phone below `md`. A 56 px bottom bar plus the safe-area inset:
 - The bar has no home tab. A second tap on the active tab closes its panel.
   The status strip clears a filter. The viewer's back arrow returns to the
   stream.
-- The bar holds at most five tabs on a phone. Four are in use.
+- The phone bar holds at most five controls. This spec uses three. Journeys
+  (spec 5/1) takes the fourth and Play (spec 5/3) the fifth.
 
 The status strip sits under the top bar on desktop and above the bottom bar
 on a phone. It renders only when a filter or a selection exists. It shows one
 chip for the filter and one count for the selection, each with a clear
 control. The chip names the context: the query text, a year, "Similar to"
-with a thumbnail, "Faces like" with a thumbnail, "Videos", or a collection
-name.
+with a thumbnail, "Faces like" with a thumbnail, "Videos", or a directory.
 
 ## The panel slot
 
@@ -139,12 +139,11 @@ new feature adds one entry and one panel component. It adds no chrome.
 | Search | No | The query. A submitted query returns to the stream | `/search/:term`, `/years`, `/years/:year` |
 | Tag | Yes | The current photo | `/tags` |
 | Places | No | The current photo's location | `/map` |
-| Collections | Yes | The current photo | `/collections`, `/collections/:id` |
 | Info | No | The current photo | None. Viewer only, opened from the top scrim |
 
-Journeys and Places, specified elsewhere, are two more registry entries: the
-Journeys panel takes the fifth phone tab, and the Places panel extends the
-map panel with location tagging.
+Journeys (spec 5/1) is one more registry entry. Spec 5/2 adds a chip row of
+place names to the Places panel. Play (spec 5/3) is a bar control after the
+tabs, not a panel.
 
 Select mode is stream state. It turns on when a panel that acts on photos
 opens from the stream. Tiles show a check circle. A tap toggles a tile. Shift
@@ -168,11 +167,9 @@ the viewer, because the photo is the first click from the stream.
 | Photos by year | Stream | Field or Search tab | A year chip |
 | Videos | Stream | Field or Search tab | The Videos chip |
 | Places | Stream | Places tab | A marker or a cluster |
-| Open a collection | Stream | Collections tab | A collection card |
-| New collection | Stream | Collections tab | New collection |
-| Add photos to a collection | Stream | Collections tab | Tap photos, then a collection card |
+| Browse a directory | Stream | Field or Search tab | A directory chip |
 | Tag this photo | Viewer | Tag tab | Type a tag and press Enter |
-| Add this photo to a collection | Viewer | Collections tab | A collection card |
+| Play the results | Stream | Play, specified in spec 5/3 | None |
 | This photo on the map | Viewer | Places tab | A marker |
 | Photo details | Viewer | Info | A link in the panel |
 | Similar photos, faces, link, download | Viewer | More | The named row |
@@ -180,8 +177,8 @@ the viewer, because the photo is the first click from the stream.
 ## Stream
 
 The stream is the home screen and every filtered list: `/`, `/search/:term`,
-`/years/:year`, `/similar/:id`, `/faces/:id/:faceIndex`, and an open
-collection.
+`/years/:year`, `/similar/:id`, and `/faces/:id/:faceIndex`. Every list is
+one page of `/api/search.json` at a time (spec 4/2).
 
 - Justified rows from `fluent.ts`. Gap 4 px on desktop and 2 px on a phone.
   No row padding and no page margin.
@@ -201,9 +198,9 @@ collection.
 - Empty states are one sentence and one 44 px button. No photos: "No photos
   yet." No matches: "No photos match <term>." with "Clear search".
 
-The stream has no mode toggle, no Show All, no Years, Videos, Tags, Map, or
-Collections buttons, and no selection toolbar with Reset all, All, invert,
-or View selected.
+The stream has no mode toggle, no Show All, no Years, Videos, Tags, or Map
+buttons, and no selection toolbar with Reset all, All, invert, or View
+selected.
 
 ## Viewer
 
@@ -212,7 +209,7 @@ or View selected.
 ```text
 desktop                                         phone, Tag sheet open
 ┌───────────────────────────────────────────┐   ┌────────────────────────┐
-│ ← Back  [ Search ]  Tag Places Colls  i ⋯ │   │ ←                 i  ⋯ │
+│ ← Back  [ Search ]  Tag Places        i ⋯ │   │ ←                 i  ⋯ │
 │                                           │   │                        │
 │ ‹          (photo on #000)              › │   │        (photo)         │
 │                                           │   │                        │
@@ -221,7 +218,7 @@ desktop                                         phone, Tag sheet open
                                                 │ [beach ×] [ Add tag  ] │
                                                 │ Recent  holiday  alps  │
                                                 ├────────────────────────┤
-                                                │ Search Tag Places Colls│
+                                                │ Search Tag Places      │
                                                 └────────────────────────┘
 ```
 
@@ -251,7 +248,9 @@ seedling button.
 ## Search
 
 The search field accepts the query language in [QUERIES.md](../../QUERIES.md)
-unchanged. Bare text stays a semantic query.
+unchanged. Bare text stays a semantic query. The server runs every query: the
+field submits to `/api/search.json` and the suggestions come from
+`/api/suggest.json` (spec 4/2). The browser renders what they return.
 
 A focused field shows suggestions. On desktop they drop down under the field.
 On a phone the Search sheet holds the field at its top and the suggestions
@@ -260,21 +259,28 @@ below it.
 ```text
 │ [ beach|                                  ] │
 │ Tags    beach 24   family 12   alps 9   All tags │
+│ Directories holiday 61   alps 9                 │
 │ Years   2026 172   2023 1   2014 1              │
+│ Places  Lisbon 312   Brno 1 203                 │
 │ Videos  3                                       │
 │ Search "beach" by meaning                       │
 ```
 
 - Tags: up to twelve chips by count, then "All tags", which opens the Tag
-  panel. Typing narrows the chips by prefix.
+  panel. The server narrows the chips by prefix as the user types.
+- Directories: up to twelve directory chips by count, labeled by the last
+  path segment with a folder glyph. Each submits the `path:` query the
+  server gives it (spec 4/3).
 - Years: up to eight chips, newest first, with counts. Each opens
   `/years/:year`.
+- Places: up to twelve place chips by count. Each submits the `query` the
+  server gives it.
 - Videos: one chip that opens `/search/type:video`.
 - The last row submits the typed text.
 - Chips are 44 px tall pills.
 
 Results render in the stream with the status strip chip. An error renders
-under the field with `role="alert"` as it does now. `/years` opens the
+under the field with `role="alert"`. `/years` opens the
 suggestions with the Years row expanded to every year.
 
 ## Tag panel
@@ -300,7 +306,8 @@ Top zone, Add tags. It renders when editing is enabled.
 Bottom zone, All tags. It always renders.
 
 - A grid of cover cards: the tag's newest photo as a square cover, the name,
-  and the count. Cards are at least 120 px square.
+  and the count. Cards are at least 120 px square. Directory cards follow
+  the tag cards with a folder glyph and no remove control (spec 4/3).
 - A tap filters the stream to `tag:<name>` and keeps the panel open. The
   stream beside the panel updates in place.
 - Empty: "No tags yet. Select photos and type a tag."
@@ -323,29 +330,11 @@ desktop and the sheet on a phone. The sheet expands to full height on drag.
   without coordinates shows "No location".
 - Empty: "No photos have a location." over the dimmed map.
 
-## Collections panel
-
-`/collections` opens the Collections panel.
-
-- Cover cards: the first member as the cover, the name, the kind, and the
-  count. New collection is a 44 px button at the top when editing is
-  enabled.
-- A card opens `/collections/:id`. The stream filters to the members in
-  saved order. The panel shows the name, Play, and a More menu with Edit and
-  Delete. The player from `CollectionPlayer.tsx` runs inside the panel with
-  44 px controls.
-- With a selection in the stream, every card offers "Add N photos". With a
-  photo in the viewer, every card offers "Add".
-- The editor keeps the name, the kind, and the ordered member list with Move
-  up, Move down, and Remove. Members join through the stream selection.
-- Read-only galleries show the cards and the player only.
-
 ## Similar and faces
 
 `/similar/:id` and `/faces/:id/:faceIndex` are filtered streams. The status
-strip chip shows the seed thumbnail. The plugins in
-`packages/webapp/src/plugin/` do not change. The screens have no dedicated
-chrome.
+strip chip shows the seed thumbnail. The server's similar and face query
+plugins answer them (spec 4/2). The screens have no dedicated chrome.
 
 ## Visual language
 
@@ -395,7 +384,7 @@ The design resolves every row of the table in
 [DESIGN.md](../../DESIGN.md#inconsistencies) by construction:
 
 - One token set with no `info` palette. The help panel does not exist.
-- `<body>` sets the text color. Collections inherit it.
+- `<body>` sets the text color. Every screen inherits it.
 - Errors use `danger`. Annotations use `accent` and `ink-2`.
 - The loader and the theme colors use the `bg` value. Unused loader classes
   do not exist.
@@ -412,21 +401,20 @@ The design resolves every row of the table in
 ## Unchanged
 
 - Routes and URL parameters, including `?q=`, `?lat=`, `?lng=`, and
-  `?zoom=`. Unknown paths still redirect to `/`.
-- The query language, the search store, and the semantic path.
+  `?zoom=`. Unknown paths redirect to `/`.
+- The query language. The server runs it (spec 4/2).
 - `/share/:id` and the server's social meta tags.
-- Events, the database, previews under `/files/`, collections, and every
-  server API. One tag chip equals one `userAction` event.
-- The config schema. `pages.disabled` and `pages.mediaView.disabled` keep
+- Events, the database, and previews under `/files/`. Server routes follow
+  spec 4/2. One tag chip equals one `userAction` event.
+- The `pages` config. `pages.disabled` and `pages.mediaView.disabled` keep
   their names and hide the same features in their new places.
-- Browser-facing `@home-gallery/*` package ids.
 - Viewer gestures, zoom, video playback, and keyboard shortcuts.
-- Local storage keys `gallery-search` and `gallery-single-view`. The
+- Local storage key `gallery-single-view`. The query lives in the URL. The
   selection and the chrome visibility stop persisting.
 
 | Flag | Effect |
 | --- | --- |
-| `edit` | Tag panel shows All tags only. Select mode is off. Collections are read-only |
+| `edit` | Tag panel shows All tags only. Select mode is off |
 | `tag` | Tag tab, tag chips, and tags in Info are hidden |
 | `map` | Places tab and Show on map are hidden |
 | `date` | Year chips and `/years` are hidden |
@@ -449,8 +437,8 @@ The design resolves every row of the table in
   The query language covers exclusion with `not tag:`.
 - On a phone the bottom bar sits above the browser's own bottom toolbar.
   The safe-area inset keeps it clear.
-- A shared page with editing enabled shows the Tag and Collections tabs to
-  the visitor. Authorization does not change.
+- A shared page with editing enabled shows the Tag tab to the visitor.
+  Authorization does not change.
 
 ## Code pointers
 
@@ -490,22 +478,15 @@ The design resolves every row of the table in
   `packages/webapp/src/dialog/tag-dialog-provider.tsx`,
   `packages/webapp/src/dialog/use-tag-dialog.ts` — the dialogs. Removed.
 - `packages/webapp/src/tags/Tags.tsx` — the Tag panel with the cover cards.
-  The count logic stays.
-- `packages/webapp/src/year/Years.tsx` — the year counts feed the Years
-  suggestion row. The list page is gone.
+  The counts come from `/api/suggest.json`.
+- `packages/webapp/src/year/Years.tsx` — the list page is gone. The Years
+  suggestion row reads `/api/suggest.json`.
 - `packages/webapp/src/map/Map.tsx` — the Places panel inside the slot.
-- `packages/webapp/src/collections/Collections.tsx`,
-  `packages/webapp/src/collections/CollectionView.tsx`,
-  `packages/webapp/src/collections/CollectionEditor.tsx` — the Collections
-  panel with cover cards and the stream filter for members.
-- `packages/webapp/src/init/useSearchFilter.ts` — a collection filter type
-  for the member stream.
 - `packages/webapp/src/App.css`, `packages/webapp/index.html`,
   `packages/webapp/vite.config.ts` — the token set, the body defaults, and
   one theme color.
 - `packages/webapp/src/list/gallery.browser.test.tsx`,
   `packages/webapp/src/init/search.browser.test.tsx`,
   `packages/webapp/src/dialog/tag-persistence.browser.test.tsx`,
-  `packages/webapp/src/single/media.browser.test.tsx`,
-  `packages/webapp/src/collections/collections.browser.test.tsx` — the
-  tests that pin the labels and flows above.
+  `packages/webapp/src/single/media.browser.test.tsx` — the tests that pin
+  the labels and flows above.
