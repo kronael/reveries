@@ -7,8 +7,8 @@ The role preserves the existing photo source, credits, index, database, events,
 and storage paths. Collections and tags remain in `events.db`. The role refuses
 to continue if the durable files or the 176-photo source library are absent.
 
-The role starts three host-network services. Reveries binds to
-`127.0.0.1:49179`. Embeddings bind to `127.0.0.1:49180`. Vision binds to
+The role starts three host-network services. The container proxy reaches
+Reveries on host port `49179`, bound to `0.0.0.0`. Embeddings bind to `127.0.0.1:49180`. Vision binds to
 `127.0.0.1:49181`. The server imports sources on start and watches for changes,
 so vision must remain online with embeddings.
 
