@@ -21,6 +21,11 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
   vision processes from one codebase.
 - `tests/e2e` contains independent HTTP, browser, and whole-flow tests.
 
+The planned [page view cache](specs/3/5-page-view-cache.md) assigns ML
+orchestration to Python, HTTP and page serving to Go, and rendering to the
+frontend. One local SQLite cache stores calculated views. Go serves cached
+pages while source checks and partial repairs run in the background.
+
 Node is required to build and test the browser. It is not part of the product
 runtime. The runtime image contains the Go executable, the built webapp, media
 tools, schemas, examples, and license notices.
@@ -153,8 +158,8 @@ make e2e-local
 See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
 contracts.
 
-Required checks cover 16 Go packages under the race detector, 32 fast Python
-tests, 32 mounted component tests, and four disposable whole flows. Real-model
+Required checks cover Go packages under the race detector, model-free Python
+tests, mounted component tests, and four disposable whole flows. Real-model
 gates use 176 licensed photos and verify complete artifacts, model identity,
 and retrieval quality. Image tests enforce runtime memory limits and clean
 shutdown. `make smoke` checks a deployed gallery without changing its data.

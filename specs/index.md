@@ -7,6 +7,7 @@
 | [3/2-plugins-as-microservices.md](3/2-plugins-as-microservices.md) | shipped | HTTP plugin discovery and schemas |
 | [3/3-semantic-search-quality.md](3/3-semantic-search-quality.md) | shipped | Embedding identity and retrieval quality |
 | [3/4-mcp-gallery-server.md](3/4-mcp-gallery-server.md) | shipped | Search, tags, collections, and plugins |
+| [3/5-page-view-cache.md](3/5-page-view-cache.md) | planned | Saved pages, two view hooks, and partial background repair |
 | [4/1-screen-simplification.md](4/1-screen-simplification.md) | draft | One bar, one panel slot, minimal screens |
 | [4/2-server-owned-search.md](4/2-server-owned-search.md) | draft | Three JSON routes, a dumb paged browser |
 | [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | draft | Tags and directories replace collections |

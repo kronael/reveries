@@ -28,6 +28,27 @@ SigLIP. `vision_app` loads the object and face adapters. The
 [Compose file](docker-compose.yml) starts them as separate processes so the
 gallery can keep text search available without loading the vision models.
 
+## Planned serving model
+
+The [page view cache contract](specs/3/5-page-view-cache.md) defines the
+accepted serving design. Python owns ML orchestration. Go owns HTTP,
+authentication, media serving, query semantics, and cache synchronization.
+The frontend supplies input and renders the resulting pages.
+
+One local SQLite file per gallery stores parsed records and calculated view
+blocks. A cache hit reads the saved page through a short transaction. Views
+provide affected-scope detection and calculation through one shared
+interface. They do not own separate scanners or caches.
+
+Directory and date nodes are logical scopes within that file. Dirty scopes
+receive partial updates. A restart serves the last valid cache while source
+verification runs in the background. Directory mtimes do not detect edits to
+existing file contents, so the background sweep checks file stamps too.
+
+The runtime currently serves loaded catalogue generations. SQLite serving
+and the thin frontend are planned work. The CLI and source file formats keep
+their declared contracts.
+
 ## Native data pipeline
 
 The pipeline is index → extract → database → server.
