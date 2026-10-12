@@ -7,6 +7,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -42,6 +43,9 @@ func Validate(event Event) error {
 		case "addTag", "removeTag":
 			if action.Collection != nil {
 				return fmt.Errorf("%w: tag value must be a string", ErrInvalidEvent)
+			}
+			if strings.TrimSpace(action.Value) == "" {
+				return fmt.Errorf("%w: tag is required", ErrInvalidEvent)
 			}
 		case "putCollection", "deleteCollection":
 			if err := validateCollectionAction(event, action); err != nil {

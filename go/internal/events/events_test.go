@@ -91,6 +91,14 @@ func TestApplyMutatesEntriesAndReturnsEachChangedIdentityOnce(t *testing.T) {
 	}
 }
 
+func TestApplyReplaysAStoredBlankTagAsWritten(t *testing.T) {
+	entry := &Taggable{ID: "entry"}
+	Apply([]*Taggable{entry}, []Event{storeTestEvent("legacy", "")})
+	if entry.Tags == nil || !reflect.DeepEqual(*entry.Tags, []string{""}) {
+		t.Fatalf("tags = %v", entry.Tags)
+	}
+}
+
 func TestApplyRecordsUnchangedAndUnknownActions(t *testing.T) {
 	tags := []string{"same"}
 	entry := &Taggable{ID: "1", Tags: &tags}

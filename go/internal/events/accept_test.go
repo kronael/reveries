@@ -25,6 +25,10 @@ func TestValidateRejectsInvalidProducerEvents(t *testing.T) {
 		{name: "targets", event: withEvent(valid, func(event *Event) { event.TargetIDs = nil }), want: "targets"},
 		{name: "target id", event: withEvent(valid, func(event *Event) { event.TargetIDs = []string{""} }), want: "target id"},
 		{name: "actions", event: withEvent(valid, func(event *Event) { event.Actions = nil }), want: "actions"},
+		{name: "blank tag", event: storeTestEvent("event-1", " \t"), want: "tag is required"},
+		{name: "blank tag removal", event: withEvent(valid, func(event *Event) {
+			event.Actions = []Action{{Action: "removeTag", Value: ""}}
+		}), want: "tag is required"},
 		{
 			name: "unknown action",
 			event: withEvent(valid, func(event *Event) {
