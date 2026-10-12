@@ -1,82 +1,56 @@
 ---
-status: partial
+status: shipped
 ---
 
 # Python inference API
 
-## Problem
+## Purpose
 
-The gallery needs one image/text embedding space for semantic retrieval, but the
-prototype mixed a JavaScript inference runtime into the Node monorepo, discarded
-image vectors while building the browser database, and performed remote work
-inside synchronous query predicates. The gallery also lacked a same-origin route
-to the separate inference service.
+Reveries needs one image and text embedding space for semantic search. Model
+weights and native vision dependencies belong in HTTP services with a separate
+lifecycle from the gallery.
 
-## Approach
+One Python 3.13 FastAPI codebase supplies two deployables. The embedding service
+owns SigLIP image and text inference. The vision service owns object detection
+and face descriptors. Each service loads only its declared weights.
 
-`inference-api/` is a standalone Python 3.13 FastAPI codebase deployed as two
-services, `inference-embeddings` and `inference-vision`. It preserves the
-existing `/health`, `/embeddings`, `/text-embed`, `/objects`, and `/faces`
-contracts so the Node extractor remains an HTTP client. Each service loads only
-its own weights and answers 503 `capability_not_served` for a route whose model
-it does not hold, so readiness means readiness for what that service claims.
-SigLIP image and text
-adapters share one loaded model and return normalized vectors carrying the same
-model and version identity. Model adapters load once during application
-lifespan and are injectable for model-free API tests. Inference runs in worker
-threads behind one lock per adapter, so Torch and mutable OpenCV state never
-block the event loop or execute concurrently.
+## Runtime contract
 
-The production image contains model assets downloaded during its build and
-runs with remote model access disabled. `/health` reports process liveness and
-`/ready` reports whether lifespan initialization completed. Errors have a
-stable machine code and human message.
+Model adapters load during application lifespan. One lock per adapter protects
+Torch and OpenCV state while worker threads keep the event loop available.
+Model-free API tests inject adapters at that boundary.
 
-Image bodies are read as bounded streams, checked as JPEG before conversion,
-and rejected before decode when their dimensions exceed `MAX_PIXELS`.
+The image includes pinned model assets and disables remote model access.
+`/health` reports process liveness. `/ready` reports completed initialization.
+A route outside a service's capabilities returns 503 `capability_not_served`.
+Errors carry a stable machine code and a human message.
 
-Object and face inference retain the established HTTP metadata contracts:
-`cocossd` with version `mobilenet_v2`, CocoSSD-style `[x, y, width, height]`
-boxes, and `face-api` without a version field. Responses also expose honest
-`runtimeModel` and `runtimeVersion` values. Face responses carry a versioned
-`descriptorModel`; the database and query plugin use it to prevent comparisons
-between SFace and legacy face-api vectors.
+JPEG request bodies are bounded before decode. Image dimensions are checked
+against `MAX_PIXELS`. `/embeddings` and `/text-embed` return normalized vectors
+with the full model and revision identity. The gallery compares equal model,
+version, and dimensions only.
 
-The database exports a versioned signed SigLIP vector alongside the legacy
-MobileNet `similarityHash`. Semantic queries compare vectors only when model,
-version, and dimensions match. Query plugins prepare remote state
-asynchronously before the existing filter/map/sort phase, leaving predicates
-synchronous. Bare text and `semantic:<text>` use descending semantic relevance
-unless an explicit order is present.
+Object responses retain `cocossd` metadata and `[x, y, width, height]` boxes.
+Face responses retain `face-api` metadata. Both expose the actual runtime model
+identity. Versioned SFace descriptors stay distinct from legacy face-api vectors.
 
-The gallery router proxies its prefix-relative text-embedding route to the
-configured extractor API URL. This keeps browser configuration and
-cross-origin policy out of the public client.
-
-Migration preserves old metadata until fresh extraction replaces it. Local
-Compose builds explicit Reveries gallery and inference images, exposes only the
-gallery port, and mounts project data below `/srv/data/reveries`.
+Service discovery and extraction follow
+[the plugin contract](../3/2-plugins-as-microservices.md).
+The native gallery proxies text embedding through its own access middleware.
+The browser does not need an inference URL or a separate cross-origin policy.
 
 ## Code pointers
 
-- `inference-api/main.py` — application composition and lifespan ownership;
-  builds the combined app and the two per-service apps.
-- `inference-api/services.py` — which models each service loads and what it
-  declares to the gallery.
-- `inference-api/contract.py` — the plugin-contract routes of specs/3/2.
-- `inference-api/routes.py` — stable HTTP compatibility boundary.
-- `inference-api/config.py` — environment configuration and pinned model
-  locations.
-- `inference-api/siglip.py` — shared SigLIP image/text projection space.
-- `inference-api/objects.py` — object-detection adapter and legacy response
-  mapping.
-- `inference-api/faces.py` — face-detection/descriptor adapter and legacy
-  mapping.
-- `packages/plugin/src/query/queryExecutor.ts` — async preparation seam before
-  synchronous execution.
-- `packages/plugin/src/query/semanticQueryPlugin.ts` — semantic syntax,
-  scoring, bounded cache, and relevance order.
-- `packages/database/src/media/similarity.js` — browser embedding persistence.
-- `packages/server/src/api/text-embed.js` — authenticated same-origin proxy.
-- `scripts/migrate-to-siglip.sh` — nondestructive migration guidance.
-- `docker-compose.yml` — local two-service topology.
+- `inference-api/main.py` owns application composition and lifespan.
+- `inference-api/services.py` owns the two service profiles and capabilities.
+- `inference-api/contract.py` owns plugin discovery and extraction routes.
+- `inference-api/routes.py` owns the inference HTTP boundary.
+- `inference-api/config.py` owns limits, model pins, and local weight paths.
+- `inference-api/siglip.py` owns image and text projection into one space.
+- `inference-api/objects.py` and `inference-api/faces.py` own vision inference.
+- `go/internal/database/build.go` preserves embedding and descriptor identity.
+- `go/internal/server/semantic.go` owns native semantic query preparation.
+- `go/internal/server/text_embed.go` owns the same-origin inference proxy.
+- `packages/plugin/src/query/semanticQueryPlugin.ts` owns browser ranking.
+- `inference-api/tests/models/test_pipeline.py` verifies full native extraction.
+- `inference-api/Dockerfile` owns the offline model image.

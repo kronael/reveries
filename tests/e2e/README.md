@@ -15,6 +15,9 @@ Run every target from the repository root.
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
 
+The prefix flow activates the service worker and verifies copied share links
+through navigation and reload.
+
 Run the deployed smoke check with its prefixed address:
 
 ```sh

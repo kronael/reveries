@@ -1,5 +1,5 @@
 ---
-status: planned
+status: shipped
 ---
 
 # MCP gallery server
@@ -16,7 +16,7 @@ creating another state path.
 
 ## In-process endpoint
 
-The `gallery` executable serves MCP at `/mcp`. The endpoint uses the same route
+The `reveries` executable serves MCP at `/mcp`. The endpoint uses the same route
 tree and basic-auth middleware as REST. It works at the origin root and behind
 the stripping `/reveries/` proxy.
 
@@ -63,8 +63,10 @@ paths. RV83 remains open until file routes enforce the accepted access model.
 
 ## Code pointers
 
-- `go/cmd/gallery/main.go` owns the server and route tree.
-- `go/cmd/gallery/events.go` owns event request handling.
+- `go/cmd/reveries/main.go` owns the server and route tree.
+- `go/cmd/reveries/mcp.go` owns the in-process MCP adapter.
+- `go/cmd/reveries/mcp_test.go` verifies real protocol and access behavior.
+- `go/cmd/reveries/events.go` owns event request handling.
 - `go/internal/events` owns event validation and projection.
 - `go/internal/server/auth.go` owns basic authentication.
 - `go/internal/server/query_executor.go` owns prepared search.

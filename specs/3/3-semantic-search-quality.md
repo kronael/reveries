@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # Semantic search quality
@@ -63,7 +63,9 @@ provider call, or fused embedding score is part of this contract.
 
 - `go/internal/server/semantic.go` checks embedding identity and ranking.
 - `go/internal/server/query_executor.go` prepares semantic queries.
-- `go/cmd/gallery/text_embed_test.go` covers the server inference boundary.
+- `go/cmd/reveries/text_embed_test.go` covers the server inference boundary.
 - `inference-api/siglip.py` owns real SigLIP inference.
 - `tests/e2e/specs/search.spec.js` covers visible semantic results.
-- `BUGS.md` RV34 and RV87 track real-model coverage and extraction capacity.
+- `inference-api/tests/models/test_siglip.py` owns held-out retrieval quality.
+- `inference-api/tests/models/test_pipeline.py` owns full-library artifacts and
+  native retrieval checks.

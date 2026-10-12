@@ -1,33 +1,3 @@
-## RV6 — Local Docker packaging is not deployment-proven (2026-07-30, open)
-
-Compose references upstream HomeGallery images, so none of the local SigLIP
-changes are present. The API image can also succeed after a failed model
-download, and the repository has no `make image` target required by Morha.
-Both services default to port 3000, which conflicts under Morha host networking.
-
-- **Severity:** high
-- **Scope:** Docker and Morha deployment
-- **Affected:** image builds and hel1v5 deployment
-- **Source:** docker-compose.yml:3
-- **Status:** open
-- **Fix:** Local-image wiring exists in 08b1838; clean image builds, pinned
-  install reproducibility, UID/GID setup, and target startup remain unverified.
-
-## RV7 — hel1v5 lacks safe capacity for the ML image (2026-07-30, open)
-
-On 2026-08-02 the host had about 23 GB free disk, 1.7 GB available RAM, and
-2.6 GB of 5 GB swap in use. A production Uvicorn process was already using
-about 3 GB RSS, and a prior ML test caused a kernel OOM kill. Building or
-starting the model image here is unsafe until capacity is freed or inference is
-moved.
-
-- **Severity:** high
-- **Scope:** hel1v5 capacity
-- **Affected:** Reveries image build and SigLIP runtime
-- **Source:** host metrics and kernel OOM behavior observed 2026-08-02
-- **Status:** open
-- **Fix:**
-
 ## RV10 — Scoped plugin dependencies can never resolve (2026-08-02, open)
 
 The dependency resolver splits `name@version` on `@`, so a scoped dependency
@@ -726,21 +696,3 @@ neither.
 - **Fix:** answer 415 for a charset that is not `utf-*` and for a
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/parity/semantic.test.mjs`.
-
-## RV87 — The dev ML container is OOM-killed during a full extract (2026-10-04, open)
-
-During the 176-photo extract on the dev instance, the kernel killed
-`reveries_dev-ml-api-1` twice at its 5 GB limit. The extract then stopped with
-"Too many errors" and still exited 0. The photo-set worker reported that the
-container's memory grows until the kill; nobody has measured the growth or
-found its cause. The host also had full swap at the time, so host pressure may
-be part of it.
-
-- **Severity:** medium
-- **Scope:** `inference-api` under a long extract; `gallery extract` exit code
-- **Affected:** any full extract of more than a few dozen photos on this host
-- **Source:** photo-set worker report, 2026-10-04 (not reproduced here)
-- **Status:** open
-- **Fix:** measure the container's RSS over one extract to confirm growth, then
-  find what it keeps per request. Separately, decide whether extract must exit
-  non-zero when it gives up.
