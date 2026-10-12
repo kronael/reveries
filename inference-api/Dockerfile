@@ -23,11 +23,6 @@ RUN uv run python download_models.py
 
 FROM python:3.13.5-slim-bookworm
 
-ARG SOURCE_COMMIT=unknown
-
-LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
-      org.opencontainers.image.licenses="GPL-3.0-only"
-
 RUN apt-get update -yy \
   && apt-get install -yy --no-install-recommends ca-certificates libgomp1 \
   && rm -rf /var/lib/apt/lists/* \
@@ -56,6 +51,11 @@ ENV HF_HOME=/models/hf \
     TRANSFORMERS_OFFLINE=1
 
 USER 10002:10002
+
+ARG SOURCE_COMMIT=unknown
+
+LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
+      org.opencontainers.image.licenses="GPL-3.0-only"
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["python", "-c", \
