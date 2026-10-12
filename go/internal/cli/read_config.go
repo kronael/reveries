@@ -70,6 +70,23 @@ func ReadData(
 		return nil, err
 	}
 
+	for _, path := range []string{
+		"storage", "database", "events", "server", "extractor",
+		"pluginManager", "extractor.stream", "extractor.image",
+		"extractor.video", "extractor.geoReverse", "extractor.apiServer",
+	} {
+		parent, key, present := resolveKey(config, path)
+		if !present {
+			continue
+		}
+		if _, ok := parent[key].(map[string]any); !ok {
+			return nil, fmt.Errorf(
+				"configuration section %s is %s, not an object",
+				path, jsonKind(parent[key]),
+			)
+		}
+	}
+
 	ExpandConfigDefaults(config, env)
 	ResolveConfig(config, baseDir, env)
 	return config, nil
@@ -132,8 +149,6 @@ func jsonKind(value any) string {
 	}
 }
 
-// normaliseConfigValue converts a decoded yaml value into the json shapes the
-// rest of the configuration code expects: string keys and float numbers.
 func normaliseConfigValue(value any) any {
 	switch typed := value.(type) {
 	case map[string]any:
@@ -165,11 +180,6 @@ func normaliseConfigValue(value any) any {
 	}
 }
 
-// decodeYAMLNode converts a parsed document without resolving merge keys.
-//
-// HomeGallery configuration keeps a `<<` key with its aliased value, where a
-// merging reader would fold those entries into the parent map. Walking the
-// node tree preserves that persisted behavior.
 func decodeYAMLNode(node *yaml.Node) (any, error) {
 	switch node.Kind {
 	case yaml.DocumentNode:

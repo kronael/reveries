@@ -588,23 +588,6 @@ under any prefix.
   are relative. `go/parity/webapp.test.mjs` pins both divergences, and
   `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
 
-## RV75 — A config section that is not a mapping is replaced by its defaults (2026-10-04, open)
-
-`withDefaults` (`go/internal/cli/defaults.go`) drops a configured value that is
-not an object, so `database: [a]` or `storage: text` loads as the default
-database and storage with no error. Node spreads it (`...config.database`),
-which turns a list or string into numeric keys that `gallery.config.schema.json`
-rejects (`additionalProperties: false`). The Go server's typed config (D8)
-sees only the expanded result, so it cannot catch this.
-
-- **Severity:** low
-- **Scope:** configuration
-- **Affected:** `database`, `storage`, `events`, `server`, `extractor.*` given a scalar or list
-- **Source:** `go/internal/cli/defaults.go` `withDefaults`
-- **Status:** open
-- **Fix:** make `withDefaults` report a non-object so `ReadConfig` fails and
-  names the section; pin it with a `cli` unit test.
-
 ## RV78 — Go lowercases text differently from JavaScript for two letters (2026-10-04, open)
 
 `query.ToLower` calls `strings.ToLower`, which maps each rune on its own.
