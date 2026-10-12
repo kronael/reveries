@@ -113,7 +113,7 @@ jobs:
           fi
           curl --fail --silent --show-error "http://127.0.0.1:$port/" >/dev/null
           kill -INT "$server_pid"
-          wait "$server_pid" || true
+          wait "$server_pid"
           trap - EXIT
 
       - name: Upload
