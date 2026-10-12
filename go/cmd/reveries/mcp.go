@@ -202,6 +202,7 @@ func mcpEntry(raw json.RawMessage) (json.RawMessage, error) {
 	if err := json.Unmarshal(raw, &entry); err != nil {
 		return nil, err
 	}
+	delete(entry, "similarityHash")
 	delete(entry, "similarityEmbeddings")
 	delete(entry, "semanticEmbeddings")
 	if raw, found := entry["semanticEmbedding"]; found {
