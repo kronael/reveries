@@ -60,8 +60,8 @@ embedding service returns an error under
 ## Status
 
 `GET /api/plugins.json` reports compiled and service plugins through the same
-access middleware as other APIs. Service status includes URL, version,
-readiness, fields, and registration errors. A configured service that fails to
+access middleware as other APIs. Service status includes URL, version, the
+result of the last readiness probe, fields, and registration errors. A configured service that fails to
 register remains visible. The batch commands, the server, and `reveries plugin
 list` fill the registry through one loader, so all of them describe the same
 services.

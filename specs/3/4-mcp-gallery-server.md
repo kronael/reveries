@@ -20,9 +20,10 @@ The `reveries` executable serves MCP at `/mcp`. The endpoint uses the same route
 tree and basic-auth middleware as REST. It works at the origin root and behind
 the stripping `/reveries/` proxy.
 
-MCP calls the same Go handler functions as REST inside the process. It does not
-make loopback HTTP requests. REST and MCP errors use one validated domain error
-before each transport maps the result.
+MCP builds a request for the REST route of each tool and serves it through the
+route tree in process, under the caller's identity. It does not make loopback
+network requests. REST and MCP errors use one validated domain error before
+each transport maps the result.
 
 MCP exposes tools only. It does not expose MCP resources in this scope.
 
@@ -33,7 +34,8 @@ MCP exposes tools only. It does not expose MCP resources in this scope.
 - `tag(entry_ids, tag, action)` accepts only `add` or `remove`.
 - `put_collection(id, name, kind, entry_ids)` replaces one album or slideshow.
 - `delete_collection(id)` writes a collection tombstone.
-- `list_collections()` returns ordered collection summaries.
+- `list_collections()` returns the collections in saved order, each with its
+  ordered entry IDs.
 - `get_collection(id)` returns one collection and its ordered entry IDs.
 - `plugins()` returns compiled and service plugin status.
 

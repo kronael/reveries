@@ -26,7 +26,8 @@ compare only when model, revision or version, and dimensions match.
 ## Extensions
 
 Compiled extensions are ordinary Go packages registered in deterministic order.
-The registry checks names, API versions, dependencies, and cycles. Model or
+The registry checks names, dependencies, and cycles, and the API version of
+each service descriptor. Model or
 runtime dependencies belong in HTTP plugin services under
 [the service contract](../3/2-plugins-as-microservices.md).
 

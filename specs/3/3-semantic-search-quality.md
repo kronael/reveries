@@ -42,14 +42,13 @@ three times the corpus random-chance Recall@5. Chance for one query is
 Freeze relevance labels before evaluation. Use separate tuning and held-out queries;
 the held-out score must not use the same labels that selected the cutoff.
 
-The report also records:
-
-- the first five IDs for each query;
-- the relevant and irrelevant similarity distributions;
-- the F1-maximizing similarity cutoff;
-- the configured cutoff relative to that measured cutoff;
-- matching image and text model identity fields;
-- peak memory and service process exit status.
+The held-out report records the corpus size, the chance and held-out Recall@5,
+top-1 and F1, the shipped cutoff and the F1-maximizing tuning cutoff, the model
+identity, each query's top five names and IDs with its relevant and irrelevant
+scores, and the test process peak memory. The pipeline evidence records the
+same retrieval metrics through the native gallery, the artifact and database
+checks, the failure manifest size, and the exit status, signal, peak memory,
+and elapsed time of each service and command.
 
 Real-adapter evidence uses pinned local weights and bounded sequential
 processes. A readiness response alone does not satisfy the quality gate.
@@ -67,7 +66,9 @@ provider call, or fused embedding score is part of this contract.
 - `go/internal/server/query_executor.go` prepares semantic queries.
 - `go/cmd/reveries/text_embed_test.go` covers the server inference boundary.
 - `inference-api/siglip.py` owns real SigLIP inference.
-- `tests/e2e/specs/search.spec.js` covers visible semantic results.
+- `tests/e2e/specs/search.spec.js` covers semantic API results when the
+  service is up; `tests/e2e/specs/local-flow.spec.js` covers the visible
+  semantic result in the browser.
 - `inference-api/tests/models/test_siglip.py` owns held-out retrieval quality.
 - `inference-api/tests/models/test_pipeline.py` owns full-library artifacts and
   native retrieval checks.

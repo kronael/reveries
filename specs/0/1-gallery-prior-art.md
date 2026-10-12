@@ -37,7 +37,7 @@ Four threads run through it, and each one landed somewhere:
   built on. Spec 3/2 supersedes the in-process model with plugins as separate
   HTTP services.
 - **The parity effort estimate.** "CLIP integration, 2-3 weeks" became
-  `ml-api/` (spec 1/1), a standalone Python service rather than the forked
+  `inference-api/` (spec 1/1), a standalone Python service rather than the forked
   `api-server` sketched here, and SigLIP rather than CLIP. Face clustering and
   OCR were never built.
 - **Captions and narrative.** The design in the last section is the earliest

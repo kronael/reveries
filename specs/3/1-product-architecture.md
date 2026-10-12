@@ -43,10 +43,12 @@ The supported surface contains these command families and aliases:
 - `plugin [list|ls] [plugins]`, `plugin create`, and `interactive`.
 
 `tests/fixtures/contracts/commands.json` is the executable inventory. All 36 rows
-assert exact exit status and output from the built executable. Command fixtures
-also verify persisted side effects and actual protocol behavior. Help output
-alone does not satisfy a command contract. A signal exit does not satisfy an
-expected nonzero command exit.
+assert the exact exit status of the built executable; 33 assert exact output
+and three (`cast`, `interactive`, `default-interactive`) assert substrings.
+The three server rows assert the failed start of a gallery without a webapp
+index. Command fixtures also verify persisted side effects and actual protocol
+behavior. Help output alone does not satisfy a command contract. A signal exit
+does not satisfy an expected nonzero command exit.
 
 ## Data contracts
 
@@ -75,8 +77,8 @@ Generated browser URLs stay relative. API routes return their declared data or
 an API error. They do not return the index HTML for an unknown API route.
 
 Basic authentication protects browser, REST, file, event, collection, and MCP
-routes through one middleware. OAuth and tag or path access control are
-deferred. Query filters limit views but do not form an access boundary. RV83
+routes through one middleware. Static assets and the `/health` and `/ready`
+probes are open. OAuth and tag or path access control are deferred. Query filters limit views but do not form an access boundary. RV83
 tracks file access that is wider than a filtered database view.
 
 ### Share links
@@ -114,8 +116,9 @@ Compiled Go extensions register in deterministic order. Service plugins are
 configured by base URL and declare capabilities through `GET /plugin.json`.
 They declare field paths and do not provide mapper modules.
 
-MCP runs in the `reveries` process at `/mcp`. It adapts the existing handler
-and authorization functions in process. It does not call the gallery through a
+MCP runs in the `reveries` process at `/mcp`. Each tool call becomes a request
+for the REST route, served through the route tree in process, so one handler
+and one authorization path serve both. It does not call the gallery through a
 loopback HTTP client and does not create a second mutation path. Spec 3/4 owns
 the exact tool list.
 
