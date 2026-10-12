@@ -1,4 +1,4 @@
-.PHONY: prepare build test test-contract test-all right clean
+.PHONY: prepare build test test-contract test-latency test-all right clean
 
 GO ?= go
 STATICCHECK ?= $(CURDIR)/dist/staticcheck
@@ -20,7 +20,10 @@ test-contract:
 	$(GO) test -race -count=1 -timeout=5m -v ./cmd/reveries \
 		-run '^TestContract'
 
-test-all: test
+test-latency:
+	REVERIES_LATENCY=1 $(GO) test -count=1 -run TestSearchLatency -v ./cmd/reveries
+
+test-all: test test-latency
 
 right: dist/staticcheck dist/govulncheck
 	$(GO) vet ./...

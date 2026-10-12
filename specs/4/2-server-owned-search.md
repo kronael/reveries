@@ -1,12 +1,46 @@
 ---
-status: planned
+status: partial
 ---
 
 # Server-owned search
 
+## Implementation status
+
+The three JSON routes and search-only query transforms are implemented.
+The browser still uses the database and event routes. Implementation stops
+at the failed latency gate; no page cache or metadata index is implemented.
+
+The 100,000-entry fixture uses 301.3 MiB of live Go heap. Fifty requests per
+case through the real route tree give these p95 values without race
+instrumentation on 2026-10-12:
+
+| Request | Measured p95 | Bound |
+| --- | --- | --- |
+| Empty search | 141.038 ms | 50 ms |
+| Tag search | 105.097 ms | 50 ms |
+| Year search | 156.427 ms | 50 ms |
+| Around search | 155.282 ms | 50 ms |
+| Suggestions | 362.891 ms | 50 ms |
+| Suggestions with text | 272.932 ms | 50 ms |
+| Suggestions with query | 105.963 ms | 50 ms |
+
+`make -C go test-latency` reproduces this failing gate. The root
+`make test-all` invokes it. Normal tests skip it. The fixture covers the
+seven requests above; semantic and similar measurements remain absent.
+The heap measurement does not prove peak resident memory under 512 MiB.
+
+Remaining work: compiled similar and face plugins, first-page HTML injection,
+MCP entry-route integration, browser migration, size gate, tree and static
+export removal, and deployed smoke measurements. Directory queries inherit
+the path case defect recorded as RV93. Suggestions return a visible error
+when the query grammar cannot represent a stored name without changing it.
+No claim of complete route compatibility applies to those gaps.
+
+The owner requires the thin item's video length field to be `seconds`,
+which replaces `duration` in the thin projection only.
+
 ## Approval items
 
-The status moves to `planned` only after the owner approves each item.
 The owner approved every item below on 2026-10-12.
 
 - The browser packages `packages/{events,logger,plugin,query,types}` and
@@ -99,7 +133,7 @@ panel, and the viewer need:
 | `previews` | Tile and viewer sources, ascending by size; video previews included | Never |
 | `color` | Tile placeholder: the second vibrant color | The entry has none |
 | `tags` | Tag panel chips for the selection and the viewer | Empty |
-| `duration` | Video badge | Not a video |
+| `seconds` | Video badge | Not a video |
 | `lat`, `lng` | Places markers | Zero or absent |
 
 Paging is by offset. `limit` is 1 to 1000, default 200. `offset` is 0 or more.

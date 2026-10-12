@@ -50,6 +50,7 @@ right-webapp:
 test-all:
 	$(MAKE) build
 	$(MAKE) test
+	$(MAKE) -C go test-latency
 	$(MAKE) test-components
 	$(MAKE) e2e-local
 	$(MAKE) test-models

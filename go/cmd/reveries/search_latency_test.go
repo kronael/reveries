@@ -1,0 +1,105 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
+)
+
+func TestSearchLatency(t *testing.T) {
+	if os.Getenv("REVERIES_LATENCY") != "1" {
+		t.Skip("set REVERIES_LATENCY=1 to measure the 100,000-entry routes")
+	}
+	gallery := stateTestGallery(t, nil)
+	entries := make([]*query.Entry, 100000)
+	for index := range entries {
+		tags := make([]string, index%4)
+		for tag := range tags {
+			tags[tag] = fmt.Sprintf("tag%02d", (index+tag)%50)
+		}
+		fields := map[string]any{
+			"id": fmt.Sprintf("%040x", index+1), "type": "image",
+			"date": time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).
+				Add(-time.Duration(index) * time.Hour * 7 / 4).Format(time.RFC3339),
+			"width": 1920, "height": 1080, "tags": tags,
+			"files":    []map[string]any{{"filename": fmt.Sprintf("dir%03d/photo%06d.jpg", index%200, index)}},
+			"previews": []string{fmt.Sprintf("%040x-image-preview-128.jpg", index+1)},
+		}
+		if index%10 == 0 {
+			fields["latitude"], fields["longitude"] = 40.0, 18.0
+			fields["city"] = fmt.Sprintf("City %d", index%100)
+			vector := make([]float64, 768)
+			for dimension := range vector {
+				vector[dimension] = float64((index+dimension)%17) / 16
+			}
+			fields["semanticEmbedding"] = map[string]any{
+				"schema": 1, "model": "siglip", "version": "test",
+				"encoding": "float32", "dimensions": 768, "data": vector,
+			}
+			fields["faces"] = []map[string]any{{
+				"descriptorModel": "face-api", "descriptor": make([]float64, 128),
+			}}
+		}
+		raw, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries[index], err = query.DecodeEntry(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	gallery.generation.entries = entries
+	gallery.generation.baseEntries = entries
+	runtime.GC()
+	var memory runtime.MemStats
+	runtime.ReadMemStats(&memory)
+	t.Logf("generation heap: %.1f MiB", float64(memory.HeapAlloc)/(1<<20))
+	if memory.HeapAlloc > 512<<20 {
+		t.Fatalf("generation heap exceeds 512 MiB: %d", memory.HeapAlloc)
+	}
+	routes := gallery.routes()
+	cases := []struct{ name, path string }{
+		{"empty", "/api/search.json?limit=200"},
+		{"tag", "/api/search.json?limit=200&q=tag:tag01"},
+		{"year", "/api/search.json?limit=200&q=year:2024"},
+		{"around", "/api/search.json?limit=200&around=" + fmt.Sprintf("%040x", 50001)},
+		{"suggest", "/api/suggest.json"},
+		{"suggest-text", "/api/suggest.json?text=tag0"},
+		{"suggest-query", "/api/suggest.json?q=" + url.QueryEscape("tag:tag01")},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			samples := make([]time.Duration, 50)
+			for index := range samples {
+				request := httptest.NewRequest(http.MethodGet, test.path, nil)
+				response := httptest.NewRecorder()
+				start := time.Now()
+				routes.ServeHTTP(response, request)
+				samples[index] = time.Since(start)
+				if response.Code != http.StatusOK {
+					t.Fatalf("%d: %s", response.Code, response.Body)
+				}
+				if !strings.Contains(response.Header().Get("Content-Type"), "application/json") {
+					t.Fatal("route did not return JSON")
+				}
+			}
+			slices.Sort(samples)
+			p95 := samples[47]
+			t.Logf("p95: %s", p95)
+			if p95 > 50*time.Millisecond {
+				t.Errorf("p95 %s exceeds 50 ms", p95)
+			}
+		})
+	}
+}
