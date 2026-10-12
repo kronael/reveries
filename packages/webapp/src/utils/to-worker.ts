@@ -1,7 +1,7 @@
 export const isSupported = () => {
-  const hasWorker = typeof Worker != undefined
-  const hasBlob = typeof Blob != undefined
-  const hasCreateObjectURL = typeof URL != undefined && typeof URL.createObjectURL == 'function'
+  const hasWorker = typeof Worker != 'undefined'
+  const hasBlob = typeof Blob != 'undefined'
+  const hasCreateObjectURL = typeof URL != 'undefined' && typeof URL.createObjectURL == 'function'
   const isDisabled = window['__homeGallery']?.disabled?.includes('worker')
 
   return hasWorker && hasBlob && hasCreateObjectURL && !isDisabled
@@ -40,7 +40,7 @@ function createWorkerInstance(name, factoryFn, factoryArgs: any[] = [], eventHan
           return
         }
         const { resolve, reject } = promises[id]
-        promises[id] = null
+        delete promises[id]
         err ? reject(err) : resolve(data)
         break
       }
@@ -90,8 +90,6 @@ export function toNativeFactory(_: string, factoryFn: Function, factoryArgs: any
 
 function createWorker(name, factoryFn, factoryArgs: any[] = [], events: string[] = []) {
   const script = `"use strict";
-    //debugger;
-
     const factory = ${factoryFn}
     const instance = factory(${stringifyArgs(factoryArgs)})
 
