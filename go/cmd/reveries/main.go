@@ -97,7 +97,7 @@ func loadGallery(configFile string) (*Gallery, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
 	}
-	registry := plugins.NewExtensionRegistry()
+	registry := newExtensionRegistry()
 	if _, err := loadConfiguredPluginServices(
 		context.Background(), config, registry, false,
 	); err != nil {

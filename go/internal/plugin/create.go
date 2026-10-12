@@ -286,7 +286,7 @@ func compiledReadme(name, sourceType string) string {
 	case "vanilla", "javascript", "typescript":
 		migration = "\nThe legacy `" + sourceType + "` backend flag was mapped to compiled Go; the gallery does not load backend JavaScript at runtime.\n"
 	}
-	return "# " + name + "\n\nThis package exposes `Register(*plugins.ExtensionRegistry)` and is linked into the gallery build. Add a deterministic import and `Register` call in the gallery's compiled plugin wiring.\n" + migration
+	return "# " + name + "\n\nThis package exposes `Register(*plugins.ExtensionRegistry)` and is linked into the gallery build. Import it in `go/cmd/reveries/extensions.go` and call `Register` from `newExtensionRegistry`; the calls there run in source order.\n" + migration
 }
 
 func serviceReadme(name string) string {

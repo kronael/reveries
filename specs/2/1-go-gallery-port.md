@@ -49,6 +49,8 @@ Runtime image checks exercise extraction, browsing, inference, and clean shutdow
 - `go/cmd/reveries` owns executable dispatch and server composition.
 - `go/internal` owns the shared pipeline and format contracts.
 - `go/internal/plugins/compiled.go` owns compiled extension registration.
+- `go/cmd/reveries/extensions.go` builds the one registry the CLI and the
+  server read; a linked Go extension calls `Register` there, in source order.
 - `tests/fixtures/contracts` owns independent command and fixture inventories.
 - `go/cmd/reveries/contract_test.go` executes the built command inventory.
 - `tests/e2e/specs/local-flow.spec.js` owns disposable whole-flow tests.
