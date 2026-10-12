@@ -666,3 +666,20 @@ neither.
 - **Fix:** answer 415 for a charset that is not `utf-*` and for a
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/cmd/reveries/text_embed_test.go`.
+
+## RV88 — Face search uses the face-api threshold for SFace descriptors (2026-10-12, open)
+
+`faceQueryPlugin.ts` keeps faces with a Euclidean distance below 0.55 for
+every descriptor model. SFace descriptors from `inference-api/faces.py` are
+unit vectors, so 0.55 means a cosine similarity above 0.85; OpenCV's
+`face_detect.py` sample uses 1.128 (cosine 0.363) for the same person. On the
+deployed 176-photo corpus the 14 SFace faces have no pair from two entries
+closer than 1.111, so `/faces/:id/:faceIndex` returns the seed photo only.
+
+- **Severity:** medium
+- **Scope:** face search in the browser
+- **Affected:** every gallery extracted with the SFace faces service
+- **Source:** packages/webapp/src/plugin/faceQueryPlugin.ts `handleFaceCmp`
+- **Status:** open
+- **Fix:** a threshold per descriptor model, `face-api` 0.55 and SFace 1.128;
+  specs 4/2 and 5/4 put the table in the server face plugin.
