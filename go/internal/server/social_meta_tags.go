@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html"
 	"net/url"
 	"regexp"
 	"slices"
@@ -57,12 +58,8 @@ func PublicURL(request MetaRequest) string {
 	return trailingSlashPattern.ReplaceAllString(publicURL, "$1")
 }
 
-// SocialMetaTags renders the meta tag block injected into a share page.
-//
-// Two behaviours are transcribed rather than corrected: the preview sort
-// compares whole regular expression matches, so its comparator is always NaN
-// and the order never changes, and the image width and height tags carry the
-// opposite entry dimensions. See BUGS.md RV12 and RV13.
+// SocialMetaTags renders escaped metadata for a share page. The last image
+// preview supplies the image URL; width and height carry opposite dimensions.
 func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 	publicURL := PublicURL(request)
 
@@ -83,17 +80,16 @@ func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 	tags := []string{
 		`<meta name="twitter:card" content="summary_large_image">`,
 		`<meta property="og:type" content="article">`,
-		`<meta property="og:title" content="` + title + `">`,
-		`<meta property="og:description" content="` + description + `">`,
-		`<meta property="og:image" content="` + publicURL + "/files/" + preview + `"/>`,
-		`<meta property="og:image:width" content="` + entry.Height + `">`,
-		`<meta property="og:image:height" content="` + entry.Width + `"/>`,
-		`<meta property="og:url" content="` + publicURL + "/share/" + id + `"/>`,
+		`<meta property="og:title" content="` + html.EscapeString(title) + `">`,
+		`<meta property="og:description" content="` + html.EscapeString(description) + `">`,
+		`<meta property="og:image" content="` + html.EscapeString(publicURL+"/files/"+preview) + `"/>`,
+		`<meta property="og:image:width" content="` + html.EscapeString(entry.Height) + `">`,
+		`<meta property="og:image:height" content="` + html.EscapeString(entry.Width) + `"/>`,
+		`<meta property="og:url" content="` + html.EscapeString(publicURL+"/share/"+id) + `"/>`,
 	}
 	return "  " + strings.Join(tags, "\n  ") + "\n"
 }
 
-// describeEntry joins the camera settings that are set.
 func describeEntry(entry MetaEntry) string {
 	parts := []string{}
 	if entry.Model != "" {
@@ -114,7 +110,6 @@ func describeEntry(entry MetaEntry) string {
 	return strings.Join(parts, " | ")
 }
 
-// lastImagePreview reports the last image preview in the entry.
 func lastImagePreview(previews []string) string {
 	selected := ""
 	for _, preview := range previews {
