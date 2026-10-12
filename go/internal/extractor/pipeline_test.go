@@ -321,8 +321,11 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 	if output, err := exec.Command("/usr/bin/exiftool", "-PreviewImage<="+preview, embeddedMIE).CombinedOutput(); err != nil {
 		t.Fatalf("create embedded RAW fixture: %v: %s", err, output)
 	}
-	if err := os.Rename(embeddedMIE, filepath.Join(sourceDir, "embedded.cr2")); err != nil {
+	if err := os.Rename(embeddedMIE, filepath.Join(sourceDir, "embedded.2025.cr2")); err != nil {
 		t.Fatal(err)
+	}
+	if output, err := exec.Command("/usr/bin/convert", "-size", "20x10", "xc:#226688", filepath.Join(sourceDir, "embedded.2026.jpg")).CombinedOutput(); err != nil {
+		t.Fatalf("create unrelated JPEG: %v: %s", err, output)
 	}
 	companionMIE := filepath.Join(root, "companion.mie")
 	if output, err := exec.Command("/usr/bin/exiftool", "-Comment=raw", companionMIE).CombinedOutput(); err != nil {
@@ -356,14 +359,14 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 			continue
 		}
 		_, previewErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-8.jpg"))
-		if item.Filename == "embedded.cr2" && previewErr != nil {
+		if item.Filename == "embedded.2025.cr2" && previewErr != nil {
 			t.Errorf("embedded RAW preview size: %v", previewErr)
 		}
 		if item.Filename == "companion.cr2" && !os.IsNotExist(previewErr) {
 			t.Errorf("JPEG companion wrote RAW image preview: %v", previewErr)
 		}
 		_, rawErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, RawPreviewSuffix))
-		if item.Filename == "embedded.cr2" && rawErr != nil {
+		if item.Filename == "embedded.2025.cr2" && rawErr != nil {
 			t.Errorf("embedded RAW preview: %v", rawErr)
 		}
 		if item.Filename == "companion.cr2" && !os.IsNotExist(rawErr) {

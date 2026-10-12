@@ -390,7 +390,7 @@ func jpegCompanions(items []galleryindex.Entry, base string) map[string]string {
 func sidecarStem(filename string) string {
 	ext := filepath.Ext(filename)
 	stem := strings.TrimSuffix(filename, ext)
-	if second := filepath.Ext(stem); second != "" {
+	if second := filepath.Ext(stem); second != "" && mediaTypeByName(stem) != "" {
 		stem = strings.TrimSuffix(stem, second)
 	}
 	return strings.ToLower(filepath.ToSlash(stem))
