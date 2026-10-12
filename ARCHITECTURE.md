@@ -268,15 +268,15 @@ release has final acceptance.
 | `make image-test` | Runtime and inference image checks through the image harness |
 
 The current recorded evidence is 16 race-tested Go packages, 32 fast Python
-tests, 30 mounted component tests, and all 4 disposable whole flows passing.
+tests, 32 mounted component tests, and all 4 disposable whole flows passing.
 These counts describe test results for this source state. They do not expand
 the source-defined scope above.
 
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
 [four flow cases](tests/e2e/specs/local-flow.spec.js), and
-[image targets](scripts/image.mk). The final image gate and live development
-apply remain pending operator actions. These documents do not claim deployment
-or final acceptance.
+[image targets](scripts/image.mk). Runtime image checks enforce 512 MiB for
+the gallery and 2 GiB for each inference profile. The
+[Ansible role](deploy/ansible/README.md) manages the development deployment.
 
 ## Architectural decisions
 

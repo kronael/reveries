@@ -42,8 +42,9 @@ make right
 ```
 
 The fast inference suite excludes real model adapters. `make test-all` and
-image tests are required before release but currently exceed this host's safe
-capacity.
+`make image-test` are required before release. Run model and image gates
+sequentially. Runtime checks limit the gallery to 512 MiB and each inference
+profile to 2 GiB.
 
 `reveries.config.schema.json` is generated from `schema/base.schema.json`, the
 other `schema/*.schema.json` fragments, and `packages/webapp/webapp.schema.json`.

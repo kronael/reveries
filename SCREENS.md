@@ -402,7 +402,9 @@ Clearing site data also removes local preferences and cached entries.
 
 The production [PWA setup](packages/webapp/vite/pwa-conditional-plugin.ts) registers a service worker when supported, except on localhost or when disabled.
 The native server disables PWA in injected state for requests carrying a username.
-The [Vite cache configuration](packages/webapp/vite.config.ts) does not define an offline download of all media or map tiles.
+Shared pages load their server HTML to preserve the application base URL.
+The [Vite cache configuration](packages/webapp/vite.config.ts) caches app assets.
+It does not define an offline download of all media or map tiles.
 Cached catalogue metadata and app assets do not guarantee offline photos, videos, search inference, or saved edits.
 
 ## Reference screen captures

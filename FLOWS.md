@@ -407,7 +407,9 @@ Use the [source contract table](ARCHITECTURE.md#source-contracts-and-recorded-ev
 Root targets cover Go, Python, React, mounted components, and four disposable
 whole flows. Real model and image gates need more memory and time.
 
-The current recorded evidence is 16 race-tested Go packages, 32 fast Python
-tests, 30 mounted component tests, and all 4 disposable whole flows passing.
-These results do not prove deployment or final acceptance. The final runtime
-image and live development apply remain pending operator steps.
+Required checks cover 16 Go packages under the race detector, 32 fast Python
+tests, 32 mounted component tests, and four disposable whole flows. Real-model
+gates use 176 licensed photos and require complete artifacts, compatible model
+identity, and retrieval quality. `make image-test` verifies runtime behavior,
+memory limits, and clean shutdown. `make smoke` checks the deployed gallery
+without changing its data.

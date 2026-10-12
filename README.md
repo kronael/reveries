@@ -127,8 +127,8 @@ docker compose --profile extraction run --rm extract
 
 The inference services are optional. Without them, gallery browsing and the
 native pipeline still work, while ML-backed features are unavailable.
-The final image build and live development apply remain pending. This document
-does not claim a deployment or final acceptance.
+The [Ansible role](deploy/ansible/README.md) manages the development instance
+through `reveries_dev.service` and its Compose configuration.
 
 ## Extensions and plugins
 
@@ -145,17 +145,18 @@ The Playwright suite can target an existing server or launch a disposable
 native flow:
 
 ```sh
-REVERIES_URL=http://127.0.0.1:49179 make e2e
+REVERIES_URL=http://127.0.0.1:49179 make smoke
 make e2e-local
 ```
 
 See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
 contracts.
 
-Source-defined scope and recorded results are separate. The current recorded
-evidence is 16 race-tested Go packages, 32 fast Python tests, 30 component
-tests, and all 4 disposable whole flows passing. It does not replace the
-pending final image and live-apply checks.
+Required checks cover 16 Go packages under the race detector, 32 fast Python
+tests, 32 mounted component tests, and four disposable whole flows. Real-model
+gates use 176 licensed photos and verify complete artifacts, model identity,
+and retrieval quality. Image tests enforce runtime memory limits and clean
+shutdown. `make smoke` checks a deployed gallery without changing its data.
 
 ## Project records
 
