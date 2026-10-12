@@ -91,8 +91,8 @@ func (registry *ExtensionRegistry) RegisterQueryPlugin(plugin *Plugin, value Que
 }
 
 func (registry *ExtensionRegistry) compiled(kind string) []compiledExtension {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
+	registry.mu.RLock()
+	defer registry.mu.RUnlock()
 	values := make([]compiledExtension, 0, len(registry.extensions))
 	for _, extension := range registry.extensions {
 		if extension.kind == kind {
@@ -107,14 +107,15 @@ func serverEnvironment(plugin *Plugin) bool {
 }
 
 func (registry *ExtensionRegistry) activeOrder() (map[string]int, error) {
-	registry.mu.Lock()
+	registry.mu.RLock()
 	serverPlugins := make([]*PluginContext, 0, len(registry.plugins))
 	for _, plugin := range registry.plugins {
 		if serverEnvironment(plugin.Plugin) {
-			serverPlugins = append(serverPlugins, plugin)
+			context := *plugin
+			serverPlugins = append(serverPlugins, &context)
 		}
 	}
-	registry.mu.Unlock()
+	registry.mu.RUnlock()
 	ordered, err := Resolve(serverPlugins)
 	if err != nil {
 		return nil, err

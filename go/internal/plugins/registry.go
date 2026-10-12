@@ -26,7 +26,8 @@ type compiledExtension struct {
 // ExtensionRegistry validates and collects plugin extensions in registration
 // order.
 type ExtensionRegistry struct {
-	mu         sync.Mutex
+	mu         sync.RWMutex
+	cacheMutex sync.Mutex
 	plugins    []*PluginContext
 	services   []*RemoteService
 	extensions []compiledExtension
@@ -114,25 +115,32 @@ func (registry *ExtensionRegistry) registerCompiled(
 // Catalog is the single inventory for compiled extensions, remote services,
 // and registrations that failed. Callers use this for both CLI and HTTP data.
 func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
+	registry.mu.RLock()
+	plugins := make([]*Plugin, len(registry.plugins))
+	for index, context := range registry.plugins {
+		plugins[index] = context.Plugin
+	}
+	remote := append([]*RemoteService(nil), registry.services...)
+	extensions := append([]compiledExtension(nil), registry.extensions...)
+	failed := append([]ServiceStatus(nil), registry.failed...)
+	registry.mu.RUnlock()
 	result := []ServiceStatus{}
 	services := map[string]*RemoteService{}
-	for _, service := range registry.services {
+	for _, service := range remote {
 		services[service.Descriptor.Name] = service
 	}
-	for _, context := range registry.plugins {
-		if service := services[context.Plugin.Name]; service != nil {
+	for _, plugin := range plugins {
+		if service := services[plugin.Name]; service != nil {
 			result = append(result, statusForService(service))
 			continue
 		}
 		status := ServiceStatus{
-			Kind: "compiled", Name: context.Plugin.Name,
-			Version: context.Plugin.Version, Ready: true,
-			Requires: append([]string{}, context.Plugin.Requires...),
+			Kind: "compiled", Name: plugin.Name,
+			Version: plugin.Version, Ready: true,
+			Requires: append([]string{}, plugin.Requires...),
 		}
-		for _, extension := range registry.extensions {
-			if extension.plugin.Name != context.Plugin.Name {
+		for _, extension := range extensions {
+			if extension.plugin.Name != plugin.Name {
 				continue
 			}
 			status.Extensions = append(status.Extensions, ExtensionStatus{
@@ -141,7 +149,7 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 		}
 		result = append(result, status)
 	}
-	result = append(result, registry.failed...)
+	result = append(result, failed...)
 	return result
 }
 

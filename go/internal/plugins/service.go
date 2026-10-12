@@ -84,7 +84,7 @@ type RemoteService struct {
 	readyTTL   time.Duration
 	now        func() time.Time
 	readyUntil time.Time
-	mu         sync.Mutex
+	mu         sync.RWMutex
 }
 
 type serviceCache struct {
@@ -186,17 +186,15 @@ func LoadServicesInto(
 }
 
 func (registry *Services) Status() []ServiceStatus {
-	registry.registry.mu.Lock()
-	defer registry.registry.mu.Unlock()
-	return registry.registry.serviceStatusLocked()
-}
-
-func (registry *ExtensionRegistry) serviceStatusLocked() []ServiceStatus {
-	result := make([]ServiceStatus, 0, len(registry.services)+len(registry.failed))
-	for _, service := range registry.services {
+	registry.registry.mu.RLock()
+	services := append([]*RemoteService(nil), registry.registry.services...)
+	failed := append([]ServiceStatus(nil), registry.registry.failed...)
+	registry.registry.mu.RUnlock()
+	result := make([]ServiceStatus, 0, len(services)+len(failed))
+	for _, service := range services {
 		result = append(result, statusForService(service))
 	}
-	for _, status := range registry.failed {
+	for _, status := range failed {
 		if status.Kind == "service" {
 			result = append(result, status)
 		}
@@ -205,8 +203,8 @@ func (registry *ExtensionRegistry) serviceStatusLocked() []ServiceStatus {
 }
 
 func statusForService(service *RemoteService) ServiceStatus {
-	service.mu.Lock()
-	defer service.mu.Unlock()
+	service.mu.RLock()
+	defer service.mu.RUnlock()
 	errorText := service.Error
 	warning := ""
 	if service.Cached {
@@ -225,8 +223,8 @@ func statusForService(service *RemoteService) ServiceStatus {
 }
 
 func (registry *Services) Service(name string) (*RemoteService, bool) {
-	registry.registry.mu.Lock()
-	defer registry.registry.mu.Unlock()
+	registry.registry.mu.RLock()
+	defer registry.registry.mu.RUnlock()
 	for _, service := range registry.registry.services {
 		if service.Descriptor.Name == name {
 			return service, true
@@ -839,14 +837,16 @@ func (registry *ExtensionRegistry) resolveDependencies() error {
 }
 
 func (registry *Services) writeCache() error {
+	registry.registry.cacheMutex.Lock()
+	defer registry.registry.cacheMutex.Unlock()
 	cache := serviceCache{}
-	registry.registry.mu.Lock()
-	defer registry.registry.mu.Unlock()
+	registry.registry.mu.RLock()
 	for _, service := range registry.registry.services {
 		cache.Services = append(cache.Services, cachedService{
 			URL: service.URL, Descriptor: service.Descriptor, Schemas: service.Schemas,
 		})
 	}
+	registry.registry.mu.RUnlock()
 	data, err := json.Marshal(cache)
 	if err != nil {
 		return err
