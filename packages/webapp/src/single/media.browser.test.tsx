@@ -23,6 +23,18 @@ describe('media elements', () => {
     expect(screen.queryByText(/unknown|~0y/)).toBeNull()
   })
 
+  /** Share links retain the document base at the origin root and a public prefix. */
+  it.each(['/', '/reveries/'])('keeps share links under the document base %s', (path) => {
+    const base = document.createElement('base')
+    base.dataset.testBase = ''
+    base.href = window.location.origin + path
+    document.head.append(base)
+    render(<SingleTagDialogProvider><Details entry={imageEntry()} dispatch={() => undefined} /></SingleTagDialogProvider>)
+    expect(screen.getByRole('link', {name: 'Share media'}).getAttribute('href'))
+      .toBe(window.location.origin + path + 'share/image-000000')
+  })
+
+  /** Image and video controls expose names and use the configured media base. */
   it('renders named image and video media with prefix-relative URLs', () => {
     const image = imageEntry()
     const imageView = render(<MediaViewImage media={image} showAnnotations={false} zoomFactor={1} />)
@@ -42,6 +54,7 @@ describe('media elements', () => {
     expect(new URL(source?.src || '').pathname).toContain('/files/video-preview-720.mp4')
   })
 
+  /** Keyboard navigation invokes the same visible media actions as a pointer. */
   it('exposes keyboard-operable media navigation controls', async () => {
     const actions: string[] = []
     const current = imageEntry({similarityHash: 'AAAA'})

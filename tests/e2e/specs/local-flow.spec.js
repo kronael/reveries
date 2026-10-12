@@ -178,7 +178,11 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   assertClean(authWatch)
   await auth.close()
 
-  const prefixed = await browser.newContext({ baseURL: prefixURL, viewport: { width: 1365, height: 768 } })
+  const prefixed = await browser.newContext({
+    baseURL: prefixURL,
+    viewport: { width: 1365, height: 768 },
+    permissions: ['clipboard-read', 'clipboard-write'],
+  })
   const prefixPage = await prefixed.newPage()
   const prefixWatch = watchPage(prefixPage)
   const prefixRequests = []
@@ -186,6 +190,18 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await prefixPage.goto('./')
   await search(prefixPage, 'filename:city-night.jpg')
   await expect(prefixPage.getByRole('button', { name: 'Open city-night.jpg' })).toBeVisible()
+  await prefixPage.getByRole('button', { name: 'Open city-night.jpg' }).click()
+  await prefixPage.getByRole('button', { name: 'Show media details' }).click()
+  const selectedId = new URL(prefixPage.url()).pathname.split('/').at(-1)
+  expect(selectedId).toMatch(/^[0-9a-f]{12}$/)
+  const sharedURL = `${prefixURL}share/${selectedId}`
+  const share = prefixPage.getByRole('link', { name: 'Share media' })
+  await expect(share).toHaveAttribute('href', sharedURL)
+  await share.click()
+  await expect.poll(() => prefixPage.evaluate(() => navigator.clipboard.readText())).toBe(sharedURL)
+  await prefixPage.goto(sharedURL)
+  await prefixPage.reload()
+  await expect(prefixPage.getByRole('img', { name: 'city-night.jpg' })).toBeVisible()
   expect(prefixRequests.filter(url => /^https?:/.test(url) && !url.startsWith(prefixURL))).toEqual([])
   assertClean(prefixWatch)
   await prefixed.close()

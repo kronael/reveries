@@ -141,8 +141,7 @@ export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
   }
 
   function getShareUrl() {
-    const url = new URL("../../share/" + entry.shortId, window.location.href);
-    return url.toString();
+    return toAbsoluteUrl("share/" + entry.shortId);
   }
 
   return (
