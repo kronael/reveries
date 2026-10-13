@@ -39,10 +39,11 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
 export function FluentList({rows, onVisible, onScroll}: {
   rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void,
 }) {
-  const {page, loading, error, firstVisible, more, before, lastViewed, position} = useAppContext()
-  return <VirtualScroll items={rows} onScroll={onScroll} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
+  const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto, restoreFocus} = useAppContext()
+  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)
+    restoreFocus()
     if (loading || error) return
     if (first < 10 && page.offset > 0) void before()
     else if (last >= page.items.length - 15) void more()

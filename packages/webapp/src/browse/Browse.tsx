@@ -68,8 +68,8 @@ function Categories({rows}: {rows: BrowseRow[]}) {
     </button>)}</nav>
 }
 
-function Rail({section, active}: {section: BrowseRow, active: boolean}) {
-  const {route, go, position, finishRestore} = useAppContext()
+function Rail({section, active, restoreFocus}: {section: BrowseRow, active: boolean, restoreFocus: boolean}) {
+  const {route, go, position, finishRestore, disabled} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
   const [offset, setOffset] = useState(() => {
@@ -105,9 +105,13 @@ function Rail({section, active}: {section: BrowseRow, active: boolean}) {
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     if (pendingLeft.current != null && data && data.offset === offset) {
-      node.scrollLeft = pendingLeft.current
-      pendingLeft.current = null
-      node.style.scrollSnapType = ''
+      const next = Math.max(0, Math.floor(pendingLeft.current / step.current) - 2)
+      if (next < offset || next >= offset + 40) setOffset(next)
+      else {
+        node.scrollLeft = pendingLeft.current
+        pendingLeft.current = null
+        node.style.scrollSnapType = ''
+      }
     }
     if (!restored.current && data) {
       const saved = position?.rails[key]
@@ -116,13 +120,13 @@ function Rail({section, active}: {section: BrowseRow, active: boolean}) {
         const index = data.groups?.findIndex(group => group.key === saved.key) ?? -1
         node.scrollLeft = (index >= 0 ? data.offset + index : saved.offset) * step.current - saved.delta
       }
-      if (position?.focusRail === key) {
+      if (restoreFocus) {
         const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
-        const index = Math.max(0, Math.min(cards.length - 1, (position.rails[key]?.offset || 0) - data.offset))
-        ;(cards.find(card => card.dataset.group === position.focus) || cards[index])?.focus({preventScroll: true})
+        const index = Math.max(0, Math.min(cards.length - 1, (position?.rails[key]?.offset || 0) - data.offset))
+        ;(cards.find(card => card.dataset.group === position?.focus) || cards[index])?.focus({preventScroll: true})
       }
       restored.current = true
-      if (position?.focusRail === key) finishRestore()
+      if (restoreFocus) finishRestore()
     }
     return () => observer.disconnect()
   }, [data])
@@ -133,7 +137,7 @@ function Rail({section, active}: {section: BrowseRow, active: boolean}) {
       step.current + direction * cards * step.current)
   }
   return <>
-    <div className="rail-heading"><h2>{section.title}</h2>
+    <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
       <span>{section.count} photos and videos</span>
       {layout.overflow && <><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
       <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></>}
@@ -141,8 +145,9 @@ function Rail({section, active}: {section: BrowseRow, active: boolean}) {
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
       onScroll={event => {
+        if (pendingLeft.current != null) { pendingLeft.current = event.currentTarget.scrollLeft; return }
         const next = Math.max(0, Math.floor(event.currentTarget.scrollLeft / step.current) - 2)
-        if ((next < offset || next >= offset + 40) && pendingLeft.current == null) {
+        if (next < offset || next >= offset + 40) {
           pendingLeft.current = event.currentTarget.scrollLeft
           event.currentTarget.style.scrollSnapType = 'none'
           setOffset(next)
@@ -182,8 +187,10 @@ export function Browse() {
     const node = ref.current
     if (!node || !sections.data) return
     const restore = () => {
-      const section = Array.from(node.querySelectorAll<HTMLElement>('[data-section]'))
-        .find(section => section.dataset.section === position?.section)
+      if (!position?.section) return
+      const rows = Array.from(node.querySelectorAll<HTMLElement>('[data-section]'))
+      const section = rows.find(section => section.dataset.section === position?.section) ||
+        rows[Math.max(0, Math.min(rows.length - 1, (position?.sectionOffset || 0) - sections.data!.offset))]
       if (section) node.scrollTop += section.getBoundingClientRect().top -
         node.getBoundingClientRect().top - (position?.sectionDelta || 0)
     }
@@ -217,6 +224,9 @@ export function Browse() {
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
       (disabled('people') || disabled('tag')) || row.key === 'trips' &&
       (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
+  const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
+    sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
+      (position?.sectionOffset || 0) - sections.data.offset))]
   return <main className={`browse ${route.home ? 'browse-home' : ''}`}>
     <Categories rows={categories} />
     {route.home ? <>
@@ -239,7 +249,8 @@ export function Browse() {
         <button onClick={sections.retry}>Retry</button></p>}
       {sections.data?.sections?.map(section => <section key={`${route.category}:${route.query}:${section.key}`}
         data-section={section.key} className="year-section">
-        <Rail section={section} active={active.includes(section.key)} />
+        <Rail section={section} active={active.includes(section.key)}
+          restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
       {sections.data && !sections.data.total && <p>No photos in this category</p>}
       {sections.data && offset + sections.data.sections!.length < sections.data.total &&

@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { renderGallery, menuAction } from './test/gallery'
 import { imageEntry, item, searchPage } from './test/fixtures'
 import { worker } from './test/server'
@@ -94,10 +94,11 @@ describe('responsive screens', () => {
     window.__homeGallery!.searchQuery = 'tag:summer'
     window.__homeGallery!.searchPage!.total = 800
     const anchors: string[] = []
-    worker.use(http.get('*/api/search.json', ({request}) => {
+    worker.use(http.get('*/api/search.json', async ({request}) => {
       const params = new URL(request.url).searchParams
       const id = params.get('around') || ''
       anchors.push(id)
+      if (id) await delay(150)
       const offset = id ? Math.floor(Number(id.split('-')[1]) / 200) * 200 : Number(params.get('offset'))
       return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
         item({id: `photo-${offset + index}`})), offset, 800))
@@ -113,6 +114,10 @@ describe('responsive screens', () => {
     const name = button.getAttribute('aria-label')!
     await userEvent.click(button)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/view/photo-799?q=tag%3Asummer'))
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => {
       const restored = screen.getByRole('button', {name})

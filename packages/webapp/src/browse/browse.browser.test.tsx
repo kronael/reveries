@@ -39,6 +39,16 @@ describe('basic browse', () => {
     expect(screen.getByLabelText('Current URL').textContent).toBe('/')
   })
 
+  /** Hiding dates leaves Albums usable without displaying year headings. */
+  it('respects the date flag while browsing Albums', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}}
+    renderGallery('/browse/albums')
+    await screen.findByRole('link', {name: /Summer/})
+    expect(screen.queryByRole('button', {name: 'Years'})).toBeNull()
+    expect(screen.queryByRole('heading', {name: '2024'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Albums'})).toBeTruthy()
+  })
+
   /** Legacy annotations cannot enable diagnostics, and explicit off persists. */
   it('requires explicit debug consent and saves animation opt-out', async () => {
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {showAnnotations: true}}))
@@ -70,6 +80,39 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/one?q=tag%3Asummer'))
+  })
+
+  /** Each history entry restores its submitted query and its separate unfinished draft. */
+  it('restores two search histories without overwriting their drafts', async () => {
+    renderGallery('/search/tag%3Asummer')
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
+    await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'unfinished winter draft')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await screen.findByRole('heading', {name: 'Recent photos'})
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished winter draft')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished summer draft')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
   })
 
   /** Search selection edits matching targets without opening the unfiltered library. */
@@ -148,7 +191,7 @@ describe('basic browse', () => {
   })
 
   /** A late year restores its group key; deleted group anchors retry only within that section. */
-  it('restores the tenth year and recovers a deleted group anchor', async () => {
+  it.each([false, true])('restores the tenth year after deleted anchors (whole year removed: %s)', async removeYear => {
     let removed = false
     const requests: URLSearchParams[] = []
     worker.use(http.get('*/api/suggest.json', ({request}) => {
@@ -162,8 +205,9 @@ describe('basic browse', () => {
       if (!params.has('section')) {
         const offset = Number(params.get('offset'))
         return HttpResponse.json({...base, offset, level: 'sections', total: 100,
-          sections: Array.from({length: 48}, (_, index) => ({key: String(2024 - offset - index),
-            title: String(2024 - offset - index), count: 1, query: `year:${2024 - offset - index}`}))})
+          sections: Array.from({length: 100}, (_, index) => String(2024 - index))
+            .filter(year => !(removed && removeYear && year === '2015')).slice(offset, offset + 48)
+            .map(year => ({key: year, title: year, count: 1, query: `year:${year}`}))})
       }
       const year = params.get('section')!
       return HttpResponse.json({...base, level: 'groups', total: 1, groups: [{
@@ -180,14 +224,49 @@ describe('basic browse', () => {
     await userEvent.click(await screen.findByRole('link', {name: /Album 2015 /}))
     removed = true
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
-    expect(await screen.findByRole('link', {name: /Album 2015 replacement/})).toBeTruthy()
+    const replacement = await screen.findByRole('link', {name: removeYear ? /Album 2014 replacement/ : /Album 2015 replacement/})
+    await waitFor(() => expect(document.activeElement).toBe(replacement))
     expect(requests.some(params => params.get('around') === '2015')).toBe(true)
     expect(requests.some(params => params.get('browse') === 'years' && !params.has('section') &&
       params.get('offset') === '9' && !params.has('around'))).toBe(true)
     expect(requests.some(params => !params.has('section') && params.get('offset') === '52')).toBe(false)
-    expect(requests.some(params => params.get('around') === 'tag:2015:original')).toBe(true)
-    expect(requests.some(params => params.get('section') === '2015' && !params.has('around'))).toBe(true)
+    if (!removeYear) {
+      expect(requests.some(params => params.get('around') === 'tag:2015:original')).toBe(true)
+      expect(requests.some(params => params.get('section') === '2015' && !params.has('around'))).toBe(true)
+    }
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  /** A delayed page follows the latest native scroll position rather than the request's start. */
+  it('keeps continued rail movement while a page response is delayed', async () => {
+    await page.viewport(1000, 700)
+    let release: (() => void) | undefined
+    const offsets: number[] = []
+    worker.use(http.get('*/api/suggest.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({categories:
+        [{key: 'albums', title: 'Albums', count: 200, query: ''}], level: 'home'})
+      if (!params.has('section')) return HttpResponse.json({sections:
+        [{key: '2024', title: '2024', count: 200, query: 'year:2024'}], total: 1})
+      const offset = Number(params.get('offset'))
+      if (params.get('browse') === 'albums') {
+        offsets.push(offset)
+        if (offset && !release) await new Promise<void>(resolve => { release = resolve })
+      }
+      return HttpResponse.json({offset, total: 200, groups: Array.from({length: Math.min(48, 200 - offset)},
+        (_, index) => ({key: `tag:${offset + index}`, kind: 'tag', title: `Album ${offset + index}`,
+          count: 1, query: `year:2024 tag:${offset + index}`, covers: [item()]}))})
+    }))
+    renderGallery('/browse/albums')
+    await screen.findByRole('link', {name: /Album 0 /})
+    const rail = screen.getByLabelText('2024 groups')
+    act(() => { rail.scrollLeft = 60 * 276; fireEvent.scroll(rail) })
+    await waitFor(() => expect(release).toBeTypeOf('function'))
+    act(() => { rail.scrollLeft = 80 * 276; fireEvent.scroll(rail) })
+    act(() => release!())
+    await screen.findByRole('link', {name: /Album 80 /})
+    await waitFor(() => expect(rail.scrollLeft).toBeGreaterThan(79 * 276))
+    expect(offsets.filter(offset => offset > 0)).toHaveLength(1)
   })
 
   /** A scrollbar jump requests a bounded page near the final group, not the catalogue. */

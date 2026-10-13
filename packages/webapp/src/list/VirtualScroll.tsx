@@ -9,9 +9,9 @@ function visible(items: Row[], top: number, height: number) {
   return {start, end}
 }
 
-export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, initial = {id: '', delta: 0}}: {
+export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, initial = {id: '', delta: 0}, pending = false}: {
   items: T[], children: (row: T) => ReactNode,
-  onVisible: (first: number, last: number) => void, onScroll?: () => void, initial?: {id: string, delta: number},
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, initial?: {id: string, delta: number}, pending?: boolean,
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef(initial)
@@ -25,13 +25,10 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
     const element = ref.current!
     const update = () => {
       const row = items.find(row => row.top + row.height >= element.scrollTop)
-      if (row) anchor.current = {id: row.columns[0].item.id, delta: element.scrollTop - row.top}
+      if (row && !pending) anchor.current = {id: row.columns[0].item.id, delta: element.scrollTop - row.top}
       setView({top: element.scrollTop, height: element.clientHeight})
-      const {start, end} = visible(items, element.scrollTop, element.clientHeight)
-      if (items.length) callback.current(items[start].columns[0].index,
-        items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
     }
-    if (previous.current !== items) {
+    if (previous.current !== items || !pending) {
       const row = items.find(row => row.columns.some(cell => cell.item.id === anchor.current.id))
       element.scrollTop = row ? Math.max(0, row.top + anchor.current.delta) : 0
       previous.current = items
@@ -44,7 +41,14 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
       observer.disconnect()
       element.removeEventListener('scroll', update)
     }
-  }, [items])
+  }, [items, pending])
+
+  useLayoutEffect(() => {
+    const element = ref.current!
+    const {start, end} = visible(items, element.scrollTop, element.clientHeight)
+    if (items.length && !pending) callback.current(items[start].columns[0].index,
+      items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
+  }, [items, view, pending])
 
   const last = items.at(-1)
   return <div ref={ref} className="stream-scroll" data-position="photos" onScroll={onScroll} aria-label="Photo stream">

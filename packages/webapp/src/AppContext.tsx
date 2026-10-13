@@ -13,6 +13,8 @@ import useBodyDimensions from './utils/useBodyDimensions'
 type Panel = typeof panels[number]['id'] | null
 
 interface Position {
+  draft: string
+  submitted: string
   focus: string
   focusRail: string
   offset: number
@@ -94,7 +96,7 @@ function useGallery() {
       sectionDelta: firstSection && sections ? firstSection.getBoundingClientRect().top - sections.getBoundingClientRect().top : 0,
       sectionOffset: Number(sections?.dataset.offset || 0) + (firstSection && sections
         ? Array.from(sections.querySelectorAll('[data-section]')).indexOf(firstSection) : 0), rails, offset: windowPage.firstVisible.current,
-      photo, scroll})
+      photo, scroll, draft: searchDraft.current, submitted: submittedSearch.current})
     while (positions.current.size > 32)
       positions.current.delete(positions.current.keys().next().value!)
   }
@@ -109,10 +111,14 @@ function useGallery() {
       focused.current = ''
       restoring.current = !!position?.focus
       if (position) {
+        searchDraft.current = position.draft
+        submittedSearch.current = position.submitted
+        setSearchText(position.draft)
         lastViewed.current = position.photo
         if (!route.viewer && !route.category && (!route.home || route.query)) {
           restorePending.current = true
           void windowPage.reset(position.offset, position.photo).then(() => {
+            if (restored.current !== location.key) return
             restorePending.current = false
             setRestoreRevision(value => value + 1)
           })
@@ -128,16 +134,19 @@ function useGallery() {
       }
     })
   }, [location.key, windowPage.revision])
-  useEffect(() => {
+  function restoreFocus() {
     if (route.category || restorePending.current || windowPage.loading || focused.current === location.key || !position?.focus) return
-    const target = Array.from(document.querySelectorAll<HTMLElement>('[data-focus], [data-photo], [aria-label]'))
-      .find(node => node.dataset.focus === position.focus || node.dataset.photo === position.focus || node.getAttribute('aria-label') === position.focus) || document.querySelector<HTMLElement>('[data-photo]')
+    let target = Array.from(document.querySelectorAll<HTMLElement>('[data-focus], [data-photo], [aria-label]'))
+      .find(node => node.dataset.focus === position.focus || node.dataset.photo === position.focus || node.getAttribute('aria-label') === position.focus)
+    if (!target && windowPage.page.items.some(item => item.id === position.focus)) return
+    target ||= document.querySelector<HTMLElement>('[data-photo]') || undefined
     if (target) {
       (target.querySelector<HTMLElement>('button') || target).focus({preventScroll: true})
       focused.current = location.key
       restoring.current = false
     }
-  }, [location.key, windowPage.revision, windowPage.loading, restoreRevision])
+  }
+  useEffect(restoreFocus, [location.key, windowPage.revision, windowPage.loading, restoreRevision])
   const recordPosition = useRef(save)
   recordPosition.current = save
   useEffect(() => {
@@ -146,12 +155,12 @@ function useGallery() {
     return () => document.removeEventListener('scroll', record, true)
   }, [location.key])
   useEffect(() => {
-    if (route.name === 'search' && route.query !== submittedSearch.current) {
+    if (!position && route.name === 'search' && route.query !== submittedSearch.current) {
       submittedSearch.current = route.query
       searchDraft.current = route.query
       setSearchText(route.query)
     }
-  }, [route.name, route.query])
+  }, [location.key])
   function setDraft(value: string) {
     searchDraft.current = value
     setSearchText(value)
@@ -265,10 +274,10 @@ function useGallery() {
   function submit(query: string) {
     if (route.shared) return
     openPanel(null)
+    go(query ? searchPath(query) : photosPath(''))
     submittedSearch.current = query
     searchDraft.current = query
     setSearchText(query)
-    go(query ? searchPath(query) : photosPath(''))
   }
 
   function startSelection() {
@@ -290,7 +299,8 @@ function useGallery() {
     else navigate(location.state?.returnTo || (route.viewer ? photosPath(route.query) : '/'), {replace: true})
   }
 
-  return {phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
+  return {restoreFocus, restoringPhoto: !!position && !route.viewer && !route.category && (!route.home || !!route.query) &&
+    (restored.current !== location.key || restorePending.current), phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
