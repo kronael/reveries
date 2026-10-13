@@ -24,8 +24,10 @@ for (const variant of ['root', 'prefix']) {
         const stream = second.waitForResponse(response => response.url().endsWith('/api/events/stream'))
         await Promise.all([page.goto(`view/${entry.id}`), second.goto(`view/${entry.id}`)])
         expect((await stream).status()).toBe(200)
-        await second.getByRole('button', { name: 'Info', exact: true }).click()
-        await page.getByRole('button', { name: 'Tag', exact: true }).click()
+        await second.getByRole('button', { name: 'Menu', exact: true }).click()
+        await second.getByRole('button', { name: 'Show details', exact: true }).click()
+        await page.getByRole('button', { name: 'Menu', exact: true }).click()
+        await page.getByRole('button', { name: 'Edit tags', exact: true }).click()
         const input = page.getByRole('combobox', { name: 'Add tag' })
         await input.fill(tag)
         const saved = page.waitForResponse(response =>
@@ -36,7 +38,8 @@ for (const variant of ['root', 'prefix']) {
         const projected = await request.get(`api/database.json?q=id:${entry.id}`)
         expect((await projected.json()).data[0].tags).toContain(tag)
         await second.reload()
-        await second.getByRole('button', { name: 'Info', exact: true }).click()
+        await second.getByRole('button', { name: 'Menu', exact: true }).click()
+        await second.getByRole('button', { name: 'Show details', exact: true }).click()
         await expect(second.getByRole('button', { name: tag, exact: true })).toBeVisible()
         expect(errors).toEqual([])
       } finally {

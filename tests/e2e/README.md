@@ -14,8 +14,11 @@ Run every target from the repository root.
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
 
-The prefix flow activates the service worker and verifies copied share links
-through navigation and reload.
+The prefix flow verifies global search, copied links, single-photo scope,
+and Back through navigation and reload. Phone checks select three tag targets,
+use Add, and verify saved membership through the server API. Captures use
+`/tmp/reveries-minimize-` with desktop-stream, desktop-details, phone-stream,
+phone-viewer, and phone-tags PNG suffixes.
 
 Run the deployed smoke check with its prefixed address:
 
