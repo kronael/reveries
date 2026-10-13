@@ -14,11 +14,10 @@ complement this reference.
 | --- | --- | --- |
 | Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, fetch, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/main.go) |
 | Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
-| React application | Routes, lists, viewer, search, tags, maps, durable collections, and browser caches | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
-| Browser support packages | `@home-gallery/events`, `@home-gallery/logger`, `@home-gallery/plugin`, `@home-gallery/query`, and `@home-gallery/types` | [workspace packages](packages) |
+| React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
 | Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application profiles](inference-api/main.py), [service definitions](inference-api/services.py) |
 
-Node and pnpm build and test the React application and its browser packages.
+Node and pnpm build and test the React application.
 They are not product runtime processes. The [runtime image](Dockerfile) contains
 the Go executable, built browser files, native media tools, schemas, examples,
 and license notices.
@@ -28,26 +27,23 @@ SigLIP. `vision_app` loads the object and face adapters. The
 [Compose file](docker-compose.yml) starts them as separate processes so the
 gallery can keep text search available without loading the vision models.
 
-## Planned serving model
+## Serving generations
 
-The [page view cache contract](specs/3/5-page-view-cache.md) defines the
-accepted serving design. Python owns ML orchestration. Go owns HTTP,
-authentication, media serving, query semantics, and cache synchronization.
-The frontend supplies input and renders the resulting pages.
+Go prepares each catalogue generation with event projections, validated vector
+metadata, thin items, and suggestion names. Reloads build the complete snapshot
+before publishing it under the existing RW lock. Each request keeps one
+snapshot through query execution and response projection.
 
-One local SQLite file per gallery stores parsed records and calculated view
-blocks. A cache hit reads the saved page through a short transaction. Views
-provide affected-scope detection and calculation through one shared
-interface. They do not own separate scanners or caches.
+The shared Go executor applies the query and user filter per request. Search
+returns a page, suggestions aggregate the matching entries, and the entry route
+returns metadata for one visible ID. HTML injects the first thin page and its
+query. React handles rendering, page requests, selection, and gestures.
 
-Directory and date nodes are logical scopes within that file. Dirty scopes
-receive partial updates. A restart serves the last valid cache while source
-verification runs in the background. Directory mtimes do not detect edits to
-existing file contents, so the background sweep checks file stamps too.
-
-The runtime currently serves loaded catalogue generations. SQLite serving
-and the thin frontend are planned work. The CLI and source file formats keep
-their declared contracts.
+There is no separate page cache, query-result cache, or SQLite store in this
+serving path. The semantic service client caches text embeddings.
+The planned [SQLite view cache](specs/3/5-page-view-cache.md) is separate future
+work. [Spec 4/2](specs/4/2-server-owned-search.md) records the serving contract,
+performance evidence, and outstanding acceptance gaps.
 
 ## Native data pipeline
 
@@ -73,8 +69,9 @@ successful entries and returns a nonzero command result when a stage fails.
 
 Source media remain separate from derived storage. A preview is not an
 original-file backup. `files[]` records each source reference. Sidecars group
-related source files. Durable albums and slideshows use collection events and
-do not change sidecar grouping.
+related source files. Tags group entries independently of sidecar grouping.
+`export meta` writes XMP sidecars. `fetch` can copy a gallery for a local
+`serve` process; browsing requires a server.
 
 ## Persisted contracts
 
@@ -93,7 +90,7 @@ Database entries contain identity, type, date, dimensions, previews, source
 files, and mapped metadata. Optional fields stay absent when no source value
 exists. The native mapper preserves the legacy `similarityHash`, maps SigLIP
 data to `semanticEmbedding`, and keeps legacy face descriptors. A missing face
-model means `face-api` to the browser. See the
+model means `face-api` to the query executor. See the
 [database mapper](go/internal/database/build.go) and the
 [face omission test](go/internal/database/faces_test.go).
 
@@ -111,12 +108,11 @@ A semantic vector uses this shape:
 ```
 
 The native SigLIP adapter includes the checkpoint revision in `version`.
-Semantic and similar-image comparisons require equal model identity, equal
-version identity, and equal dimensions. External services must give `version`
-the same complete identity. The comparison code does not infer a revision from
-a separate field. See the [SigLIP identity](inference-api/siglip.py),
-[server comparison](go/internal/server/semantic.go), and
-[browser comparison](packages/webapp/src/plugin/similarQueryPlugin.ts).
+Semantic and similar-image comparisons require equal model, version, optional
+revision, and dimensions. Two absent revision fields match. See the
+[SigLIP identity](inference-api/siglip.py),
+[vector compatibility](go/internal/query/vectors.go), and
+[media queries](go/internal/server/media_query.go).
 
 Reveries uses SHA-1 where the persisted HomeGallery contract requires it. It
 does not use that hash as a security primitive. The
@@ -133,9 +129,11 @@ behind one Basic-auth middleware.
 
 | Request | Behavior | Source |
 | --- | --- | --- |
-| `GET /` and browser routes | Injects browser configuration and the first visible entries, then serves the React application | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
+| `GET /` and browser routes | Injects browser configuration, `searchQuery`, and a thin `searchPage`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
-| `GET /api/database/tree/:hash` | Serves content-addressed tree objects for browser cache sync | [tree handler](go/cmd/reveries/tree.go) |
+| `GET /api/search.json` | Runs search-mode queries and returns thin items, total, offset, limit, and date-order month offsets | [search handler](go/cmd/reveries/search.go) |
+| `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions | [suggestions](go/cmd/reveries/suggest.go) |
+| `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
@@ -143,15 +141,14 @@ behind one Basic-auth middleware.
 | `GET /api/events.json` | Returns the event log as JSON | [event handler](go/cmd/reveries/events.go) |
 | `POST /api/events` | Validates and accepts one idempotent event | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
-| `/api/collections*` | Lists, reads, replaces, and deletes durable collections | [collection handlers](go/cmd/reveries/collections.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 
 The server supports TLS files, route prefixes, compression, CORS, source
-downloads, static browser assets, database trees, and safe byte ranges. It
+downloads, static browser assets, and safe byte ranges. It
 watches the database and event files. A successful replacement creates one
-new generation, replays events, rebuilds collections, and tells open browsers
-to reload. A failed replacement keeps the last valid generation and makes
+new generation with event projections and derived metadata. SSE tells open
+browsers to refresh their loaded pages. A failed replacement keeps the last valid generation and makes
 `/ready` report the failure. See [reload logic](go/cmd/reveries/reload.go) and
 [generation state](go/cmd/reveries/state.go).
 
@@ -164,9 +161,10 @@ See [authentication](go/internal/server/auth.go) and
 [user filters](go/internal/server/user_filter.go).
 
 The authentication gate covers the browser, APIs, files, source downloads,
-text embedding, collections, and MCP. Health and readiness checks remain open.
-Query filters constrain entry queries and derived trees. They are not tag or
-source-path access-control lists.
+text embedding, and MCP. Static assets, health, and readiness checks remain
+open. Query filters constrain search results, suggestions, individual entries,
+and similarity seeds. They are not tag or source-path access-control lists.
+RV83 in [BUGS.md](BUGS.md) records the wider file and tag-write access.
 
 Reveries does not implement OAuth, tag-path access control, or captions. Basic
 authentication and query filters define the current access scope.
@@ -175,30 +173,31 @@ The browser requests OpenStreetMap tiles for maps. Optional reverse geocoding
 also uses its configured network URL. Python inference has no gallery auth
 layer, so operators must keep inference services on a private address.
 
-## Events and durable collections
+## Events and tags
 
-Tag edits and collection changes share the event log. Event acceptance uses a
-file lock, validates the full event, rejects an ID with different content, and
-treats an identical retry as success without a second append. The server
-reprojects entries and collections before it publishes the accepted event.
+Tag acceptance uses a file lock, validates the full event, rejects an ID with
+different content, and accepts an identical retry without a second append.
+The server reprojects entries before it publishes the accepted event through
+SSE. Tags remain in `events.db`; source media stay unchanged.
 
-Collections have an ID, name, kind, and ordered `entryIds`. The kind is
-`album` or `slideshow`. A `putCollection` event replaces the named collection
-without moving it in the saved collection order. A `deleteCollection` event
-removes it. Projection preserves member order and permits a missing media ID
-so a source removal does not rewrite the collection. See the
-[collection projection](go/internal/events/collections.go).
+The write boundary accepts only `addTag` and `removeTag`. Historical collection
+records remain readable and retain their raw JSON on read and append.
+Collection-only events do not stamp a photo with a colliding target ID.
+Valid tags in mixed records still apply after unknown object-valued actions.
+See [event acceptance](go/internal/events/accept.go),
+[event JSON](go/internal/events/json.go), and
+[history coverage](go/internal/events/history_test.go).
 
-The React collection editor selects, removes, and reorders members. Playback
-skips missing entries and follows the saved order. Static exports include
-collections but disable mutation. See the
-[collection editor](packages/webapp/src/collections/CollectionEditor.tsx),
-[player](packages/webapp/src/collections/CollectionPlayer.tsx), and
-[static exporter](go/internal/export/static.go).
+Source directories provide implicit groups through exact, case-sensitive
+`path:` queries. They are derived from `files[].filename`, do not appear in
+`tags`, and cannot be removed by a tag event. Query order defines the order
+within a group. [Spec 4/3](specs/4/3-tags-replace-collections.md) owns that choice.
+The ordered-items player remains a tested module for the draft slideshow
+contract in [spec 5/3](specs/5/3-slideshow.md); it has no current gallery route.
 
 ## In-process MCP
 
-The Go server exposes eight MCP tools through the same authenticated and
+The Go server exposes four MCP tools through the same authenticated and
 prefixed route tree as the REST API.
 
 | Tool | Result |
@@ -206,10 +205,6 @@ prefixed route tree as the REST API.
 | `search` | Runs the gallery query language and removes vector payloads |
 | `get_entry` | Returns one full-ID entry without vector payloads |
 | `tag` | Adds or removes one tag through the durable event API |
-| `put_collection` | Replaces an album or slideshow with ordered members |
-| `delete_collection` | Deletes one collection |
-| `list_collections` | Lists collections in saved order |
-| `get_collection` | Returns one collection and ordered member IDs |
 | `plugins` | Reports compiled and HTTP service status |
 
 The MCP handler calls the internal REST routes. It therefore keeps auth,
@@ -218,27 +213,21 @@ stateless and returns JSON responses. See [MCP registration](go/cmd/reveries/mcp
 
 ## Query paths
 
-The browser and server share query syntax but add different plugins.
+All gallery searches run in Go. Search and suggestion routes convert bare text
+to a semantic comparison and default to descending date order. The database
+API keeps bare text as flattened metadata search and preserves catalogue order
+unless a query or plugin sets an order. MCP search uses that database contract.
+An explicit `semantic:` term works on both paths.
 
-- Browser bare text becomes a semantic comparison. The browser asks the
-  gallery `/text-embed` route for one text vector and ranks loaded entries.
-- Native API bare text searches flattened entry metadata.
-- An explicit `semantic:"text"` term makes the native API request a text
-  vector and rank server-side entries.
-- Similar-image and face terms are browser-only because they depend on route
-  context and loaded seed entries.
+Compiled similar-image and face plugins resolve their seeds inside the same
+user-filtered generation. Hidden and missing seeds both yield no matches.
+Unknown comparison keys and operators return HTTP 400. Other unsupported
+constructs retain the limits recorded in [BUGS.md](BUGS.md).
 
-The [query reference](QUERIES.md) lists fields, operators, functions, quoting,
-ordering, and runtime differences. The native query path rejects unknown
-comparison keys and operators with HTTP 400. The browser keeps the
-`@home-gallery/query` behavior that logs an unsupported expression and uses a
-match-all clause for that expression.
-
-Normal browser lists default to descending date order. Year lists default to
-ascending date order. Known native order keys and count orders default to
-descending order. Equal values use the entry date as the compatible tie
-breaker. See [native ordering](go/internal/query/order_by.go) and
-[browser defaults](packages/webapp/src/plugin/defaultQueryPlugin.ts).
+The [query reference](QUERIES.md) defines syntax, ordering, vector identity,
+model thresholds, and errors. See [search transforms](go/internal/server/search_query.go),
+[query composition](go/internal/server/query_executor.go), and
+[ordering](go/internal/query/order_by.go).
 
 ## Extension model
 
@@ -262,17 +251,26 @@ the same registry catalogue.
 
 ## Browser state
 
-The server injects `window.__homeGallery`. React seeds the first entries, then
-tries an IndexedDB tree sync. The browser falls back to paged database JSON if
-tree sync fails. Events load separately and the SSE stream applies later
-events or triggers database reload. See [database loading](packages/webapp/src/init/useLoadDatabase.ts),
-[event loading](packages/webapp/src/init/useLoadEvents.ts), and
-[offline cache](packages/webapp/src/offline/index.ts).
+The URL owns the query. Matching `window.__homeGallery.searchQuery` and
+`searchPage` values seed the first render. React keeps one contiguous loaded
+window, appends or prepends pages on scroll, and uses `around` for viewer links.
+The full entry request is separate from thin page items.
 
-Local storage keeps search context, edit selection, and viewer preferences.
-IndexedDB keeps catalogue trees. Tag dialogs and collection editors keep
-unsaved drafts in component memory. Failed saves stay visible and offer a
-retry. Neither browser store is a durable write queue.
+SSE refreshes the stream at its first visible offset and the viewer around its
+current ID. Request cancellation and sequence checks prevent stale responses
+from replacing current results. Selection lives in memory and covers only the
+loaded window. Closing the Tag panel clears it; a reset drops absent IDs.
+
+Pending and failed tag events live in application memory across panel changes.
+A retry sends the same event ID and targets. The server response clears a
+successful request, and SSE refreshes projected tags. There is no durable
+write queue. Local storage keeps only the annotation preference under
+`gallery-single-view`. There is no browser catalogue, event replay, IndexedDB,
+service worker, or offline mode.
+
+See [application context](packages/webapp/src/AppContext.tsx),
+[page loading](packages/webapp/src/api/usePage.ts), and
+[tag writes](packages/webapp/src/panels/useTagWrites.ts).
 
 ## Source contracts and recorded evidence
 
@@ -282,20 +280,19 @@ release has final acceptance.
 
 | Command | Source-defined scope |
 | --- | --- |
-| `make test` | Harness units, race-enabled Go units, browser-package units, model-free Python units, and migration tests |
+| `make test` | Harness units, race-enabled Go units, browser utility units, model-free Python units, and migration tests |
 | `make test-components` | Mounted React component tests |
-| `make e2e-local` | Four disposable whole flows with a fresh import, auth, prefix, source watch, static exports, collections, MCP, restart, and browser checks |
-| `make test-all` | Build, fast tests, component tests, disposable whole flows, real-model tests, and the model pipeline |
-| `make right` | Go vet, staticcheck, vulnerability scan, React type and build checks, and Python type checks |
+| `make e2e-local` | Three disposable whole flows with fresh imports, auth, prefix, source watch, tags, MCP, restart, and browser checks |
+| `make test-all` | Build, fast tests, server latency, component tests, disposable whole flows, real-model tests, and the model pipeline |
+| `make right` | Go vet, staticcheck, vulnerability scan, React type, build, and browser size checks, and Python type checks |
 | `make image-test` | Runtime and inference image checks through the image harness |
 
-The current recorded evidence is 16 race-tested Go packages, 32 fast Python
-tests, 32 mounted component tests, and all 4 disposable whole flows passing.
-These counts describe test results for this source state. They do not expand
-the source-defined scope above.
+[Spec 4/2](specs/4/2-server-owned-search.md) records redesign measurements and
+remaining gaps. Model, image, and deployed smoke gates remain release
+requirements; local browser acceptance does not establish those results.
 
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
-[four flow cases](tests/e2e/specs/local-flow.spec.js), and
+[local flow cases](tests/e2e/specs/local-flow.spec.js), and
 [image targets](scripts/image.mk). Runtime image checks enforce 512 MiB for
 the gallery and 2 GiB for each inference profile. The
 [Ansible role](deploy/ansible/README.md) manages the development deployment.
@@ -304,7 +301,7 @@ the gallery and 2 GiB for each inference profile. The
 
 ### Files remain the durable store
 
-The catalogue, indices, artifacts, events, and collections remain portable
+The catalogue, indices, artifacts, and events remain portable
 files. This avoids a database service. Operators must back up the related files
 as one coherent set.
 

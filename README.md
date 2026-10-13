@@ -14,17 +14,19 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 - `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
   fetch, cast, compiled extensions, plugin-service integration, and the
   in-process MCP endpoint.
-- `packages/webapp` is the React 19 and Vite frontend. The other retained
-  `@home-gallery/*` packages are browser support libraries.
+- `packages/webapp` is the React 19 and Vite frontend. It renders server
+  pages through the `@home-gallery/webapp` package.
 - `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
   object detection, and face descriptors. It produces separate embeddings and
   vision processes from one codebase.
 - `tests/e2e` contains independent HTTP, browser, and whole-flow tests.
 
-The planned [page view cache](specs/3/5-page-view-cache.md) assigns ML
-orchestration to Python, HTTP and page serving to Go, and rendering to the
-frontend. One local SQLite cache stores calculated views. Go serves cached
-pages while source checks and partial repairs run in the background.
+Go runs queries against one immutable gallery generation and returns thin
+search pages, suggestions, and individual entries. React renders those results
+and refreshes its loaded window after server events. There is no page or
+query-result cache. The planned [SQLite view cache](specs/3/5-page-view-cache.md)
+is separate future work. [Spec 4/2](specs/4/2-server-owned-search.md) records the
+current serving contract, measurements, and remaining acceptance gaps.
 
 Node is required to build and test the browser. It is not part of the product
 runtime. The runtime image contains the Go executable, the built webapp, media
@@ -37,10 +39,9 @@ file without losing the last good generation when a replacement is invalid.
 
 The native server supplies Basic and trusted-IP authentication, URL-prefix
 mounting, public and per-user query filters, browser event streaming, original
-source access, durable tags, and ordered album or slideshow collections. Its
-Streamable HTTP MCP endpoint exposes eight tools: `search`, `get_entry`, `tag`,
-`plugins`, `list_collections`, `get_collection`, `put_collection`, and
-`delete_collection`.
+source access, and durable tags. Tags and exact source directories group
+photos. Its Streamable HTTP MCP endpoint exposes four tools: `search`,
+`get_entry`, `tag`, and `plugins`.
 
 ## Development
 
@@ -54,11 +55,12 @@ make test
 make right
 ```
 
-`make test` runs independent harness, race-enabled Go, browser-package,
+`make test` runs independent harness, race-enabled Go, browser utility,
 model-free inference, and migration tests. The root targets also cover strict
-Go, Python, and React checks, component tests, and four disposable whole flows.
-`make test-all` adds the larger build, component, whole-flow, real-model, and
-pipeline checks. Those checks need more time, memory, media tools, and browser
+Go, Python, and React checks, component tests, and three disposable whole flows.
+`make test-all` adds the build, server latency, component, whole-flow,
+real-model, and pipeline checks. The measured RV169 latency gap remains open
+in [spec 4/2](specs/4/2-server-owned-search.md#acceptance-and-gaps). Those checks need more time, memory, media tools, and browser
 dependencies than the fast suite.
 
 The root `reveries.config.schema.json` is generated. Its sources are
@@ -106,7 +108,8 @@ are deferred.
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their
-model, version carrying revision identity, and dimensions match. Native query
+model, version, optional revision, and dimensions match. Two absent revision
+fields match; the native SigLIP version also includes its checkpoint revision. Native query
 ordering, persisted SHA-1 file and entry hashes, and JSON field omission keep
 the established contracts.
 
@@ -159,7 +162,7 @@ See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
 contracts.
 
 Required checks cover Go packages under the race detector, model-free Python
-tests, mounted component tests, and four disposable whole flows. Real-model
+tests, mounted component tests, and three disposable whole flows. Real-model
 gates use 176 licensed photos and verify complete artifacts, model identity,
 and retrieval quality. Image tests enforce runtime memory limits and clean
 shutdown. `make smoke` checks a deployed gallery without changing its data.

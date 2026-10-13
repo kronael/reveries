@@ -1,426 +1,274 @@
 # Reveries screens and states
 
-The React app is a media browser with route-based lists, durable collections,
-and a full-screen viewer. This reference describes source behavior, not a
-particular deployed gallery or a screenshot acceptance test. The
-[visual design reference](DESIGN.md) covers colors, type, layout, and icons.
+The React app renders server search pages, a media viewer, and one shared panel
+slot. [Visual design](DESIGN.md) defines its layout and tokens.
+[Flows](FLOWS.md) describes user tasks. These references describe source
+behavior, not a deployed gallery.
 
-The [route table](packages/webapp/src/AppRoutes.tsx) is the screen inventory.
-The app uses a [BrowserRouter](packages/webapp/src/Main.tsx) beneath the document's `<base>` path.
-Paths below omit any deployment prefix. Data and settings supplied by the selected server affect what appears.
-The [native HTTP boundary](ARCHITECTURE.md#http-server) is part of each screen's operating context.
+The [route parser](packages/webapp/src/routes.ts) and
+[route table](packages/webapp/src/AppRoutes.tsx) define the screens.
+[BrowserRouter](packages/webapp/src/Main.tsx) uses the document's base path.
+Paths below omit the deployment prefix.
 
 ## Route inventory
 
-| Route | User story | Main surface | Availability |
-| --- | --- | --- | --- |
-| `/` | Browse the whole loaded library | Media stream | Always registered |
-| `/search/:term` | Find media using a query | Filtered media stream and search input | Always registered |
-| `/years` | Choose a year or media type within a year | Year counts and links | Omitted when `pages.disabled` contains `date` |
-| `/years/:year` | Browse one year | Media stream, optional `?q=` filter | Same date flag |
-| `/tags` | Find media by an existing tag | Tag names and counts | Omitted when `pages.disabled` contains `tag` |
-| `/map` | Browse loaded media by location | Map, markers, and popups | Omitted when `pages.disabled` contains `map` |
-| `/view/:id` | Inspect one media entry | Image or video viewer | Always registered |
-| `/share/:id` | Open a copied link to an entry | Same viewer component | Always registered |
-| `/collections` | List saved albums and slideshows | Collection index | Always registered |
-| `/collections/new` | Create a collection | Collection editor | Always registered. Writes are disabled when edit is disabled |
-| `/collections/:id` | Read, edit, delete, or play a collection | Collection detail and player | Always registered. Writes are disabled when edit is disabled |
-| `/similar/:id` | Find images resembling an entry | Ranked media stream, optional `?q=` | Always registered |
-| `/faces/:id/:faceIndex` | Find media containing a similar face | Ranked media stream, optional `?q=` | Always registered |
-| Any unmatched path | Recover from an unknown URL | Redirect to `/` with history replacement | Includes optional routes disabled by config |
-
-Videos is a navigation shortcut to `/search/type:video`. It is not a separate route.
-Edit mode, search expansion, details, annotations, tag dialogs, and map popups are states or overlays.
-There is no React settings, upload, login, plugin-status, named-person,
-MCP-control, or administration route.
-
-## Startup and shared navigation
-
-[AppContext](packages/webapp/src/AppContext.tsx) loads browser query plugins before showing routes.
-During that work, [AppLoading](packages/webapp/src/init/AppLoading.tsx) shows animated dots and the configured gallery title.
-The title defaults to Reveries and also sets the browser tab label.
-A rejected plugin-load promise shows "The app could not be loaded". There is no retry button in that component.
-Reloading the page starts initialization again.
-
-After initialization, routes can render injected entries before the full catalogue arrives.
-[Database loading](packages/webapp/src/init/useLoadDatabase.ts) tries IndexedDB tree sync, then falls back to paged JSON.
-[Event loading](packages/webapp/src/init/useLoadEvents.ts) runs separately.
-A missing initial event log is logged to the console. Paged database failure is also logged without a blocking error screen.
-An empty stream can therefore mean no entries, no matches, no selection, or incomplete loading.
-
-The shared [navigation bar](packages/webapp/src/navbar/ViewNavBar.tsx) offers:
-
-| Control | Result | Conditions |
+| Route | Surface | Availability |
 | --- | --- | --- |
-| Collections | Open `/collections` | Always present in view mode |
-| Show All | Navigate to `/` and clear the active query | Always present in view mode |
-| Years | Open `/years` | Hidden by the `date` page flag |
-| Videos | Open `/search/type:video` | Hidden by the `video` page flag |
-| Edit | Toggle selection mode | Hidden by edit flags. Disabled on years, tags, and map overview pages |
-| Tags | Open `/tags` | Hidden by the `tag` page flag |
-| Map | Open `/map` with the current list location in router state | Hidden by the `map` page flag |
-| Search | Submit the input with the search button or Enter | Error text can appear below the input |
+| `/` | Whole-library stream | Always registered |
+| `/search/:term` | Query results | Always registered |
+| `/years` | Stream with Search open on year suggestions | Requires the `date` page feature |
+| `/years/:year` | Year results with optional `?q=` | Requires the `date` page feature |
+| `/tags` | Stream with Tag open | Requires the `tag` page feature |
+| `/map` | Standalone map with optional `q`, `lat`, `lng`, and `zoom` | Requires the `map` page feature |
+| `/view/:id` | Viewer in the query supplied by `?q=` | Always registered |
+| `/share/:id` | Viewer scoped to one visible entry | Always registered |
+| `/similar/:id` | Similar-image results with optional `?q=` | Always registered |
+| `/faces/:id/:faceIndex` | Face results with optional `?q=` | Always registered |
+| Unmatched or disabled route | Redirect to `/` | History replacement |
 
-The [device helper](packages/webapp/src/utils/useDeviceType.ts) selects the mobile navigation layout below 1280 CSS pixels.
-That differs from Tailwind's `md` breakpoint used to hide many button labels.
-At narrow widths, the search button replaces the input. Tapping it expands a focused input and a back control.
-The back control collapses search without submitting. Desktop navigation keeps the input visible.
-See [NavBar](packages/webapp/src/navbar/NavBar.tsx) and [NavItem](packages/webapp/src/navbar/NavItem.tsx).
+Videos is a `type:video` search. Search, Tag, and viewer-only Info are the
+registered panels. Places, Journeys, and Play belong to draft specs 5 and have
+no panel or tab. There is no collection, settings, upload, login, plugin-status,
+named-person, MCP-control, or administration screen.
+
+## Startup and navigation
+
+HTML supplies browser configuration, `searchPage`, and `searchQuery`.
+A matching query uses that page for the first render. Other queries request
+`/api/search.json`. The browser does not load the full catalogue or replay the
+event log. See [page loading](packages/webapp/src/api/usePage.ts).
+
+The desktop bar contains the gallery title or viewer Back action, a search
+field, and available panel tabs. The phone bar contains labelled Search and
+Tag tabs. Viewer Back, Info, and More remain near the top of the phone screen.
+Feature flags can hide the related controls.
+
+Search suggestions use the shared panel slot on both widths. Desktop focus
+stays in the bar field. The phone Search tab focuses the sheet field. `/`
+focuses desktop search or opens phone search unless a form field has focus.
+
+A desktop panel occupies 400 px beside the media. A phone panel overlays the
+lower half of the viewport. Drag its handle up to expand or down to close.
+The handle button expands or collapses it with the keyboard. Close dismisses
+the panel. At most one panel is open.
+
+A status strip shows the active query and selection count with separate clear
+actions. Year, video, directory, similar-image, and face contexts have readable
+labels. Similar and face contexts include the seed thumbnail when available.
+See [navigation](packages/webapp/src/navbar/NavBar.tsx),
+[status strip](packages/webapp/src/navbar/StatusStrip.tsx), and
+[panel slot](packages/webapp/src/panels/PanelSlot.tsx).
 
 ## Media stream
 
-The [shared List](packages/webapp/src/list/List.tsx) backs the all, search, year, similar, and face routes.
-Rows use varying image widths and bounded heights. The mobile layout uses smaller rows.
-[VirtualScroll](packages/webapp/src/list/VirtualScroll.tsx) renders rows around the viewport.
-The [date scrollbar](packages/webapp/src/list/scrollbar/index.tsx) provides a draggable position control and a date overview.
-Video tiles show a play icon and duration. Preview requests use `/files/<artifact>`.
+[List](packages/webapp/src/list/List.tsx) arranges thin items in justified rows.
+[VirtualScroll](packages/webapp/src/list/VirtualScroll.tsx) renders nearby rows.
+Scrolling near a loaded edge requests the adjacent page. Returning from the
+viewer restores the last viewed item's row when it remains loaded.
 
-In view mode, tap or click a tile to open `/view/<shortId>`.
-The router records the current list and item index. Returning from the viewer tries to scroll to the last viewed entry.
-[FluentList](packages/webapp/src/list/FluentList.tsx) uses the first 12 characters of entry IDs through browser mapping.
-A missing preview leaves an image that cannot decode. The tile component has no explanatory replacement or retry action.
+Tiles show the server's preview and optional placeholder color. Video badges
+format the numeric `seconds` value. Clicking a tile opens its viewer with the
+current query in the URL. Preview requests use `/files/<artifact>`.
 
-### Selection mode
+The date pill appears while scrolling and hides after one idle second.
+Opening its overview lists server month offsets for date-ordered results.
+Other orders use a photo-position slider. A jump resets the loaded window.
 
-Edit mode replaces the navigation actions with [selection controls](packages/webapp/src/navbar/EditNavBar.tsx):
+Loading has a status message. Request failures show an alert and Retry search.
+An empty query result offers Clear search; an empty library offers Refresh.
+An image that cannot decode has no dedicated tile recovery action.
 
-| Control | Behavior |
-| --- | --- |
-| Back | Return to view mode. Does not reset selected IDs or View selected |
-| Reset all | Clear selection, last selection anchor, and View selected |
-| All | Select every entry in the current filtered result set |
-| invert | Toggle selection for current result entries. Other selected IDs remain |
-| View selected | Show only selected entries within the current results |
-| Edit N media | Open the bulk tag dialog for all selected IDs |
+### Selection
 
-Click or tap a tile to toggle selection. Selected tiles receive an outline and color changes.
-Shift-click selects a range from the last anchor. A long press uses the same range action on touch devices.
-The range adopts the anchor's selected or unselected state.
-The handler ignores taps after more than ten pixels of vertical scrolling.
+A tile check circle, Shift-click, or touch long press opens Tag and selects
+photos. With Tag open, tile clicks toggle selection. Shift-click selects a
+range within the loaded window. Moving a touch cancels its pending long press.
 
-Selection persists in local storage. A new search does not automatically clear it.
-The bulk dialog's count can include IDs outside the visible results.
-There is no dedicated zero-selection guard in the Edit N action.
-Use Reset all when starting a new selection task.
-Sources: [selection store](packages/webapp/src/store/edit-mode-store.ts), [tile gestures](packages/webapp/src/list/FluentList.tsx).
+Select all loaded selects only the current window. Clear selection empties it.
+Selection lives in memory. Closing Tag or switching to another panel clears
+it. A completed page reset removes IDs absent from the new window.
+Selected tiles have a teal outline. The count states the tag targets.
+See [tile interaction](packages/webapp/src/list/FluentList.tsx) and
+[selection state](packages/webapp/src/AppContext.tsx).
 
-## Search and ranked lists
+## Search and suggestions
 
-The [search input](packages/webapp/src/navbar/SearchInput.tsx) submits on Enter or search-button click.
-An empty input navigates to `/`.
-On a year, similar, or face route, nonempty input becomes `?q=` and retains that route's context.
-On ordinary browsing, it becomes `/search/:term`.
-There is no separate search mode selector or visible result-progress indicator.
+Enter submits the search field. Text on year, similar, and face routes keeps
+the route context through `?q=`. Suggestion chips submit the exact query string
+from the server. The browser does not quote stored names or parse queries.
 
-| Example | Browser meaning | Dependencies |
-| --- | --- | --- |
-| `tag:holiday` | Filter loaded tags | Catalogue and replayed events |
-| `type:video` | Filter loaded media types | Catalogue |
-| `year:2024` | Filter dates | Catalogue |
-| `sunset at beach` | Semantic text-to-image query | Compatible vectors and working gallery `/text-embed` |
-| `semantic:"sunset at beach"` | Explicit semantic query | Same vector and endpoint requirements |
+Search offers tag, directory, year, place, and video suggestions. All tags
+opens Tag. Open map navigates to the standalone map with the current query.
+The `tag`, `date`, `map`, and `video` page flags govern those choices.
 
-Free text is semantic in the browser. Bare text in the native database API is
-a flattened-metadata search. The native server also handles explicit
-`semantic:` terms and provides the browser's `/text-embed` proxy.
-Use the [query language reference](QUERIES.md) for fields, operators, quoting, functions, ordering, and error behavior.
-See [query paths](ARCHITECTURE.md#query-paths) for runtime boundaries.
+Bare text uses semantic search on `/api/search.json` and `/api/suggest.json`.
+Structured terms such as `tag:holiday`, `year:2024`, and `type:video` filter
+metadata. All these lists default to descending date order. An explicit order
+can select semantic or similar scores. `/api/database.json` keeps bare text
+as metadata search. See [QUERIES.md](QUERIES.md).
 
-[useSearchFilter](packages/webapp/src/init/useSearchFilter.ts) replaces results only for the active query operation.
-A rejected operation empties results and puts an error beside the search field with `role="alert"`.
-The message follows the deepest error cause. An empty result list shows `No media found` with `role="status"`.
-Valid but unsupported expressions become match-all clauses and are logged as skipped.
-A parser or semantic-preparation failure produces the visible error state. Check that results satisfy the intended filter.
+Go prepares semantic, similar-image, and face queries. Similar images require
+compatible embeddings or paired legacy hashes. Face search compares matching
+descriptor models with the model's distance threshold. Hidden or missing seeds
+yield no matches. An unsupported face seed model produces an error.
+These are resemblance queries, not named-person records.
 
-### Similar images
+Syntax, unknown comparison, inference, and suggestion failures appear as
+alerts. Some stored names cannot be represented by the query grammar; their
+suggestion request fails visibly. Entry tag links report those errors per tag.
+See [search panel](packages/webapp/src/panels/SearchPanel.tsx) and
+[media queries](go/internal/server/media_query.go).
 
-`/similar/:id` selects a seed from loaded entries by ID prefix.
-The [similarity plugin](packages/webapp/src/plugin/similarQueryPlugin.ts) first compares compatible semantic vectors.
-If that is unavailable for a pair, it can compare legacy `similarityHash` values.
-It keeps scores of at least `0.5` and defaults to descending similarity.
-The seed is not explicitly excluded. Additional `?q=` terms narrow the result set.
-No usable seed representation means no matches. The page provides no special "missing embedding" explanation.
+## Tag panel
 
-### Similar faces
+Tag edits target selected loaded items or the open viewer entry. Enter or
+comma commits each trimmed, distinct name as its own event. Recent chips also
+add a tag. Removing a displayed tag targets only selected entries that have
+that exact spelling. A partial tag shows its count among the selected items.
 
-`/faces/:id/:faceIndex` identifies an entry and its zero-based face index.
-The [face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts) compares descriptors from the same `descriptorModel`.
-Missing model names mean `face-api`. It orders accepted matches by ascending distance below `0.55`.
-This is resemblance search, not a named-person identity record.
-A missing seed face or missing descriptors yields no matches without a special message.
+Each request has a UUID and fixed target IDs. Sending chips show pending
+requests. A failed chip shows Retry and an alert. Retrying sends the same event,
+including its ID and targets. Pending and failed requests survive panel changes
+in application memory; reloading the page discards them. Successful responses
+clear the request chip. SSE refreshes the projected page and viewer entry.
 
-## Years and tags
+All tags shows cover cards and counts from the server. Directory cards follow
+tag cards and show the final path segment, a folder glyph, and the count.
+Their accessible name is the full path. A card opens an exact, case-sensitive
+`path:` query. Directory groups are not stored tags and have no removal action.
 
-The [Years screen](packages/webapp/src/year/Years.tsx) groups all loaded entries by the date's first four characters.
-It lists years newest first, with total, image, and video counts.
-Image counts include `image` and `rawImage`. Separate image/video links add `?q=type:image` or `?q=type:video`.
-The year detail route combines that filter with the year and defaults to ascending date order.
-An empty year index has its heading and navigation but no rows.
-
-The [Tags screen](packages/webapp/src/tags/Tags.tsx) counts tags across all loaded entries.
-Case variants share a count and one displayed spelling. Tags sort by their lowercase names.
-A tag opens a `tag:` search. Values containing spaces or plus signs receive query quotes.
-The screen offers navigation and search, but no tag rename, global delete, or tag-management dialog.
-An untagged library leaves the list empty.
+Editing flags suppress mutation controls while permitted tag browsing remains
+available. See [TagPanel](packages/webapp/src/panels/TagPanel.tsx) and
+[request state](packages/webapp/src/panels/useTagWrites.ts).
 
 ## Map and popups
 
-The [map](packages/webapp/src/map/Map.tsx) uses the current filtered entries, not necessarily the whole catalogue.
-Its location filter requires truthy latitude and longitude. Entries on a zero coordinate are omitted by this implementation.
-The map uses Leaflet navigation and OpenStreetMap raster tiles. Tile requests leave the gallery origin.
-There is no offline tile download flow.
+Search → Open map and viewer Show on map reach the standalone
+[map](packages/webapp/src/map/Map.tsx). `lat`, `lng`, and `zoom` keep its view in
+the URL. Each move requests the current bounds and query from search, with a
+maximum of 1,000 items. A subset notice asks the user to zoom in when more
+results exist. Empty bounds show a no-location message; request errors show
+an alert. Thin items omit zero coordinates, so those entries have no marker.
 
-`?lat=<latitude>&lng=<longitude>&zoom=<level>` sets the initial view.
-Without those parameters, [FitBounds](packages/webapp/src/map/FitBounds.ts) fits the media bounds.
-Panning or zooming replaces the URL parameters while retaining the list location.
-There is no dedicated no-location state. Empty bounds can leave an unusable map rather than an explanation.
-
-[Individual markers](packages/webapp/src/map/EntryMarker.tsx) use thumbnail icons.
-Opening a marker shows a larger preview, source filename, and date.
-Click the popup image to enter the viewer. Popups do not add their own close button.
-
-[Clusters](packages/webapp/src/map/ClusterMarker.tsx) group nearby entries based on viewport scale.
-Groups smaller than five remain individual markers. A cluster popup shows up to 16 thumbnails.
-"and view N more..." opens a latitude/longitude range query when there are more entries.
-The date link opens a date-range query for the cluster's earliest and latest dates.
-These links search coordinate or date bounds, so their results can include entries beyond the popup's exact membership.
-
-Edit is disabled in the map navbar. Shared search still navigates according to the current search context.
-A failed tile request has no gallery-specific error banner or retry button.
+Leaflet uses OpenStreetMap raster tiles. Tile requests leave the gallery
+origin. There is no offline tile download or dedicated tile-failure screen.
+Individual markers show previews. Cluster popups show thumbnails and links to
+coordinate or date ranges. Those ranges can include entries beyond the exact
+cluster membership. See [markers](packages/webapp/src/map/EntryMarker.tsx) and
+[clusters](packages/webapp/src/map/ClusterMarker.tsx).
 
 ## Image and video viewer
 
-[MediaView](packages/webapp/src/single/MediaView.tsx) resolves `:id` by prefix in the current result list.
-It does not fetch an individual entry from the server.
-An entry outside that list is not guaranteed to open on a copied URL while a saved search remains active.
+[MediaView](packages/webapp/src/single/MediaView.tsx) uses `around` to load the
+page containing a linked ID. It separately fetches `/api/entry/{id}` for Info,
+files, tags, and annotations. The entry route omits vector payloads.
+Shared links constrain the page to one visible entry and disable next/previous
+navigation. Missing entries and request failures have visible messages.
 
-The viewer supports `image`, `rawImage`, and `video`.
-An unknown type or unresolved entry uses the [unsupported-media component](packages/webapp/src/single/MediaViewUnknownType.tsx).
-If a current entry disappears and a last index exists, navigation selects the nearest remaining index.
-If the list becomes empty after viewing, navigation returns to the list.
+Desktop arrows and keyboard movement navigate the query, fetching adjacent
+pages as needed. Coarse pointers use swipes. Back returns to the originating
+list or the query URL. SSE refreshes around the current viewer ID.
 
-[Viewer controls](packages/webapp/src/single/MediaNav.tsx) overlay the media:
+More offers Similar photos, Faces and objects, Copy link, allowed original
+downloads, Show in all photos, and Show on map. Feature flags govern related
+actions. Copy link uses `/share/:id`, preserves the deployment base, and reports
+clipboard errors. It creates no token or permission grant.
 
-| Control | Action and visibility |
-| --- | --- |
-| X and grid | Return to the stored list location. Hidden by the `nav` flag |
-| Left and right arrows | Move within current results. The corresponding arrow is absent at each end |
-| Map | Open a centered map at zoom 14. Requires nonzero coordinates and enabled map control |
-| Similar images | Open the similar route. Requires `semanticEmbedding` or `similarityHash` |
-| Chronology | Clear the query and open `/`. Appears for an active query when date navigation is enabled |
-| Annotations | Toggle detected objects/faces. Appears when either collection is nonempty |
-| Details | Toggle metadata panel |
+On a fine pointer, chrome hides after two idle seconds. Mouse movement restores
+it. A media tap toggles chrome. Open panels, the menu, and keyboard focus keep
+controls visible. Hidden controls leave the focus order. Video playback hides
+chrome; pause restores it.
 
-Desktop controls become more opaque on hover. Mobile controls stay visible when navigation is enabled.
-`t` toggles the navigation overlay. Video playback temporarily hides it.
-Viewer preferences persist, so hidden navigation can remain hidden on a later visit.
-The `t` shortcut restores it.
+### Image gestures
 
-### Image gestures and loading
-
-[Image rendering](packages/webapp/src/single/MediaViewImage.tsx) starts with a small preview and requests a larger image for the viewport and zoom.
-A permitted downloadable original can join the preview candidates for ordinary images.
-Failed larger-image loads retain the current image. There is no dedicated error message for that request.
-Adjacent previews are prefetched.
-
-[Zoomable](packages/webapp/src/single/Zoomable.tsx) implements the following gestures:
+[Image rendering](packages/webapp/src/single/MediaViewImage.tsx) starts with a
+small preview and requests a suitable larger image for the viewport and zoom.
+A permitted downloadable original can join the candidates. A failed larger
+request retains the current image. Adjacent previews are prefetched.
 
 | Gesture | Result |
 | --- | --- |
-| Swipe left/right at scale 1 | Next/previous media |
+| Swipe left/right at scale 1 | Next/previous entry |
 | Pinch | Zoom between 1 and 10 |
-| Drag while enlarged | Pan within clamped image bounds |
-| Double tap/click | Zoom to 4, or reset if already above 1.5 |
+| Drag while enlarged | Pan within image bounds |
+| Double tap/click | Zoom to 4, or reset above 1.5 |
 | Shift plus mouse wheel at scale 1 | Start wheel zoom |
-| Mouse wheel while enlarged | Adjust zoom, clamped between 1 and 5 for wheel input |
+| Mouse wheel while enlarged | Adjust zoom between 1 and 5 |
 
-Swipes do not change media while enlarged. A different media entry resets its zoom component.
-There is no persistent image transform or original-file edit.
+Swipes do not navigate while enlarged. Opening another entry resets zoom.
+[Zoomable](packages/webapp/src/single/Zoomable.tsx) changes only the display.
 
-### Video behavior
+### Video
 
-[Video rendering](packages/webapp/src/single/MediaViewVideo.tsx) selects a `video-preview` artifact and a preview poster.
-The native video element provides play/pause, seeking, volume, and browser-dependent fullscreen controls.
-A tap on the paused overlay starts playback. A swipe on that overlay moves to adjacent media.
-While playing, the overlay hides and native video interaction takes over.
-Pausing restores the overlay and gallery navigation.
-A missing preview or unsupported codec follows native media failure behavior. The gallery has no separate transcoding-status screen.
+[Video rendering](packages/webapp/src/single/MediaViewVideo.tsx) selects a video
+preview and poster. Native controls provide playback, seeking, volume, and
+browser-dependent fullscreen. The paused overlay supports play and swipe.
+Native video interaction takes over during playback. Missing previews or
+unsupported codecs follow native media failure behavior.
 
-### Details panel
+### Info and annotations
 
-[Details](packages/webapp/src/single/Details.tsx) shows the main filename, type, short identity, dimensions, duration, date, and source files.
-Available metadata adds address, coordinates, description, tags, camera make/model, exposure values, detected objects, and face attributes.
-Missing metadata can leave individual labels or values sparse.
+[Info](packages/webapp/src/single/Details.tsx) shows identity, type, dimensions,
+date, files, video duration, tags, and available location, camera, object, and
+face metadata. Date chips and server-provided tag queries open searches.
+Download links require a source marked downloadable by server configuration.
+Missing camera values can leave sparse labels.
 
-Date parts link to year/month/day queries. Source folders and names link to path or filename queries.
-Type, tags, camera fields, and address fields also create searches.
-Object class links submit bare text, so they take the browser semantic path.
-A location link opens the map. Edit tags opens the single-entry tag dialog.
-An original download link appears only for a source marked downloadable by
-the native server's injected app config.
-
-On wider layouts, the panel sits beside the media. On narrower layouts, it sits below a media area reduced to half height.
-The close control or `i` hides it. The chosen details state persists.
-
-"Share media" copies a `/share/<shortId>` URL through the Clipboard API.
-It does not create an access token, public permission, snapshot, or collection.
-The link still depends on server access and browser entry state.
-There is no copy-success message or clipboard-failure handler in the component.
-
-### Annotations overlay
-
-[MediaAnnotations](packages/webapp/src/single/MediaAnnotations.tsx) draws normalized face and object rectangles over the image.
-Objects show class labels. Face labels show only attributes present in the
-stored record.
-Clicking a face opens the similar-face route. Object boxes do not provide a separate editor.
-The current Python SFace adapter omits age and gender because it does not
-measure them. Legacy records can still contain those fields. See the
-[face adapter](inference-api/faces.py).
-
-## Tag dialogs
-
-Both dialogs are fixed overlays with a dimmed backdrop, title, collapse control, close control, input, help, and submit/cancel actions.
-The input receives focus. The backdrop itself has no close handler.
-Collapsing hides the body and footer without discarding the draft.
-The dialog has `role="dialog"`, `aria-modal="true"`, and a labelled title. The
-source does not implement an explicit focus trap.
-See [dialogs](packages/webapp/src/dialog/tag-dialog.tsx) and [providers](packages/webapp/src/dialog/tag-dialog-provider.tsx).
-
-| Dialog | Entry point | Draft and submit behavior |
-| --- | --- | --- |
-| Edit media tags | Viewer details, Edit tags | Starts with current tags. Save Tags computes additions and removals against that entry |
-| Edit tags of N selected media | Selection navbar, Edit N media | Applies each add/remove operation to all selected IDs. Add Tags is the submit label |
-
-[Tag input](packages/webapp/src/dialog/tag-input.tsx) offers suggestions from known tags.
-Click a suggestion, a recent tag, or a used tag to add a chip.
-The bulk dialog also shows tags of selected media. "show more..." doubles the visible count in each suggestion group.
-Recent tags come from added-tag events, not a separate named collection.
-
-| Input action | Result |
-| --- | --- |
-| Enter with text | Add the trimmed text or active suggestion as a chip |
-| Comma after a name | Add the preceding text as a chip and retain the following text |
-| Enter with empty input | Submit the dialog |
-| Up/down arrows | Move the active suggestion |
-| Backspace with empty input | Remove the last chip |
-| Escape with text | Hide suggestions and clear the active suggestion. Input text remains |
-| Escape with empty input | Cancel the dialog |
-| Chip X | Remove that chip from the draft |
-| Bulk chip name | Toggle the operation between add and remove |
-| Bulk `-tag` prefix | Create a removal operation when added through input |
-
-The help control expands inline instructions for either single or bulk editing.
-The single dialog edits the final set. It does not display the bulk add/remove toggle.
-On submit, leftover input is appended as an add operation. Finish a bulk `-tag` with Enter or comma before submitting.
-Sources: [input](packages/webapp/src/dialog/tag-input.tsx), [draft reducer](packages/webapp/src/dialog/tag-dialog-store.ts), [help](packages/webapp/src/dialog/tag-dialog-help.tsx).
-
-### Save and failure states
-
-The [tag service](packages/webapp/src/api/ApiService.ts) creates a `userAction`
-event with a UUID, target IDs, and tag actions. It keeps the event in an
-in-memory unsaved set while it waits for the server echo. An accepted response
-is dispatched locally, and the dialog closes. The matching SSE event removes
-the unsaved marker instead of applying the same change twice.
-A single-entry edit with no changes closes without sending an event.
-
-The [POST client](packages/webapp/src/api/api.ts) rejects network failures and
-non-success HTTP responses. The dialog stays open, shows an alert, changes its
-submit label to Retry, and keeps the draft. The native server accepts an event
-ID once: the same event can be retried, while conflicting content with that ID
-is rejected. There is no durable offline write queue.
-
-## Collections
-
-The [collection index](packages/webapp/src/collections/Collections.tsx) lists
-saved albums and slideshows with their media counts. It has explicit loading,
-empty, error, and Retry states. The create control is disabled when the gallery
-has disabled editing.
-
-The [collection editor](packages/webapp/src/collections/CollectionEditor.tsx)
-sets a required name and chooses `album` or `slideshow`. Members can be added,
-removed, and moved up or down. Their `entryIds` are saved in that order. A save
-failure remains in the editor as an alert. Delete failures remain on the
-collection screen.
-
-The [collection view](packages/webapp/src/collections/CollectionView.tsx)
-retains missing entry IDs and labels them `Missing media`. The
-[player](packages/webapp/src/collections/CollectionPlayer.tsx) skips those IDs,
-keeps the saved order, and offers Previous, Play or Pause, Next, and Open media.
-It advances every five seconds while playing. A collection with no available
-members reports `No available media to play`.
-
-Collection PUT and DELETE operations become events in the native event file.
-They survive reload and restart. A static export disables edits but can still
-show collection data included in its exported state.
+[Annotations](packages/webapp/src/single/MediaAnnotations.tsx) draw normalized
+face and object rectangles. Face actions open the matching face query.
+The Python SFace adapter omits age and gender because it does not measure them.
+Legacy face records can contain those fields.
 
 ## Keyboard reference
 
-These [viewer shortcuts](packages/webapp/src/single/useMediaViewHotkeys.ts) act on the current result list.
-Form focus and browser key handling can affect delivery.
+Viewer shortcuts are inactive while a panel is open or an interactive element
+has focus. Feature flags suppress their named actions.
 
 | Key | Action |
 | --- | --- |
-| Home / End | First / last entry |
+| Home / End | First / last query result |
 | Left, `j`, Backspace | Previous entry |
 | Right, `k`, Space | Next entry |
-| Ctrl+Left / Ctrl+Right | Move by ten entries |
-| Ctrl+Shift+Left / Ctrl+Shift+Right | Move by one hundred entries |
-| Escape | Return to list |
-| `i` | Toggle details |
+| Ctrl with a movement key | Move by ten entries |
+| Ctrl+Shift with a movement key | Move by one hundred entries |
+| Escape | Back to the list |
+| `i` | Open Info |
 | `a` | Toggle annotations |
-| `s` | Similar images |
-| `c` | Clear search and return to chronology |
-| `t` | Toggle navigation controls |
-| `m` | Map at the entry location |
+| `s` | Similar photos |
+| `c` | Show current entry in all photos |
+| `t` | Toggle chrome |
+| `m` | Show on map |
 
-Movement clamps to the first or last entry. The `nav` flag disables Escape and chronology shortcuts, but does not remove every movement shortcut.
-Other viewer flags disable their named shortcut. Flags hide or suppress UI behavior. They are not server authorization rules.
-
-Navbar actions, viewer actions, and media tiles use labelled buttons.
-Media tiles support Enter and Space in addition to pointer gestures.
-The table documents implemented shortcuts. It does not certify the complete app's accessibility.
+Movement clamps to query bounds. The `nav` flag disables movement, Back, and
+chronology actions. Flags control the UI; they do not authorize server access.
 
 ## Persistence and recovery
 
-| State | Storage | Reload behavior |
+| State | Owner | Lifetime |
 | --- | --- | --- |
-| Search context | `gallery-search` local storage | Restored, then list routes can replace it from their URL |
-| Edit mode and selected IDs | `gallery-edit-mode` local storage | Restored, including View selected |
-| Details, annotations, navigation | `gallery-single-view` local storage | Restored |
-| Last viewer ID/index | In-memory viewer store | Excluded from persisted state |
-| Catalogue trees | IndexedDB database `gallery`, store `trees` | Used during sync, then reconciled with the server |
-| Loaded entries and event projection | In-memory Zustand stores | Rebuilt from injection, server/cache data, and events |
-| Tag dialog draft and map popup | Component state | Not a durable draft |
-| Accepted tag edits | Server event file | Replayed on later loads |
-| Tag write awaiting its SSE echo | In-memory unsaved-event set | Removed by the matching echo, or by a failed request. No durable offline queue |
-| Collections | Native event file, projected into server state | Rebuilt with their saved member order |
+| Query and viewer ID | URL | Copied links and reloads |
+| Loaded pages, selection, last viewed item | Application memory | Current page session |
+| Open panel and search input | Application memory | Current page session |
+| Pending or failed tag event | Application memory | Retained across panel changes |
+| Annotation preference | `gallery-single-view` local storage | Browser origin until cleared |
+| Accepted tags | Server event file | Replayed after reload and restart |
 
-Sources: [stores](packages/webapp/src/store), [offline database](packages/webapp/src/offline/index.ts),
-[unsaved-event handler](packages/webapp/src/api/UnsavedEventHandler.ts).
-Local storage and IndexedDB belong to the browser origin. These names do not include a per-user or gallery namespace.
-Use separate origins or clear site data deliberately when switching identities or galleries on a shared origin.
-Clearing site data also removes local preferences and cached entries.
-
-The production [PWA setup](packages/webapp/vite/pwa-conditional-plugin.ts) registers a service worker when supported, except on localhost or when disabled.
-The native server disables PWA in injected state for requests carrying a username.
-Shared pages load their server HTML to preserve the application base URL.
-The [Vite cache configuration](packages/webapp/vite.config.ts) caches app assets.
-It does not define an offline download of all media or map tiles.
-Cached catalogue metadata and app assets do not guarantee offline photos, videos, search inference, or saved edits.
+There is no browser catalogue cache, service worker, or offline write queue.
+Local preferences are not scoped to an authenticated user on a shared origin.
+See [application context](packages/webapp/src/AppContext.tsx) and
+[viewer preference](packages/webapp/src/store/single-view-store.ts).
 
 ## Reference screen captures
 
-These retained captures illustrate the desktop, mobile, viewer, and semantic
-error surfaces. They are not evidence that the current image was deployed or
-that a live apply passed.
+The captures under [docs/images](docs/images) are visual reference material.
+They are not proof of the current layout, deployment, or release acceptance.
 
-| Capture | Viewport | Observation |
-| --- | --- | --- |
-| [Desktop stream](docs/images/gallery-desktop.png) | 1440 × 900 | Navigation, search input, media rows, and date scrollbar |
-| [Viewer and details](docs/images/gallery-viewer.png) | 1440 × 900 | Selected image, navigation controls, metadata, and tag action |
-| [Mobile stream](docs/images/gallery-mobile.png) | 390 × 844 | Compact navigation and media rows |
-| [Semantic search error](docs/images/gallery-search.png) | Desktop | The UI reports an invalid inference response |
+| Capture | Viewport |
+| --- | --- |
+| [Desktop stream](docs/images/gallery-desktop.png) | 1440 × 900 |
+| [Viewer and details](docs/images/gallery-viewer.png) | 1440 × 900 |
+| [Mobile stream](docs/images/gallery-mobile.png) | 390 × 844 |
+| [Semantic search error](docs/images/gallery-search.png) | Desktop |
 
-![Desktop gallery stream with navigation and media previews](docs/images/gallery-desktop.png)
-
-Photos in these captures retain their individual credits and licenses in [credits.json](docs/images/credits.json).
+Photos retain their individual credits and licenses in
+[credits.json](docs/images/credits.json).
