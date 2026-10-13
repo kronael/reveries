@@ -4,9 +4,10 @@ import type { Page } from './models'
 
 const empty: Page = {items: [], offset: 0, total: 0, limit: 200}
 
-export function usePage(query: string, around: string, shared: boolean) {
+export function usePage(query: string, around: string, shared: boolean, limit = 200) {
   const injected = window.__homeGallery
-  const initial = injected?.searchQuery === query ? injected.searchPage : undefined
+  const injectedPage = injected?.searchQuery === query ? injected.searchPage : undefined
+  const initial = injectedPage && limit < 200 ? {...injectedPage, items: injectedPage.items.slice(0, limit), limit} : injectedPage
   const [page, setPage] = useState(initial || empty)
   const [loading, setLoading] = useState(!initial)
   const [error, setError] = useState('')
@@ -28,8 +29,17 @@ export function usePage(query: string, around: string, shared: boolean) {
     setLoading(true)
     setError('')
     const scopedQuery = shared ? `id:${around} ${query}`.trim() : query
-    const task = search(scopedQuery, offset, id, controller.current.signal)
-      .then(result => {
+    const task = search(scopedQuery, offset, id, controller.current.signal, limit)
+      .catch(reason => {
+        if (reason.status === 404 && id) {
+          return search(scopedQuery, offset, '', controller.current!.signal, limit)
+            .then(result => result.total && !result.items.length
+              ? search(scopedQuery, Math.max(0, result.total - limit), '',
+                controller.current!.signal, limit) : result)
+        }
+        throw reason
+      })
+      .then(async result => {
         if (sequence.current !== token)
           return undefined
         const previous = current.current
@@ -39,6 +49,17 @@ export function usePage(query: string, around: string, shared: boolean) {
           items: mode === 'before'
             ? result.items.slice(0, previous.offset - result.offset).concat(previous.items)
             : previous.items.concat(result.items),
+        }
+        if (next.items.length > 600) {
+          const trim = next.items.length - 600
+          const start = mode === 'before' ? next.offset : next.offset + trim
+          const focused = document.activeElement?.closest<HTMLElement>('[data-photo]')?.dataset.photo
+          const focusIndex = focused ? next.items.findIndex(item => item.id === focused) + next.offset : firstVisible.current
+          if (firstVisible.current < start || firstVisible.current >= start + 600 ||
+            focusIndex < start || focusIndex >= start + 600) {
+            Object.assign(next, previous)
+          } else if (mode === 'before') next.items = next.items.slice(0, 600)
+          else { next.items = next.items.slice(trim); next.offset += trim }
         }
         current.current = next
         setPage(next)
@@ -56,7 +77,7 @@ export function usePage(query: string, around: string, shared: boolean) {
       })
     pending.current = task
     return task
-  }, [query, shared, shared ? around : ''])
+  }, [query, shared, shared ? around : '', limit])
 
   useEffect(() => {
     if (!initialized.current && initial) {
@@ -84,7 +105,7 @@ export function usePage(query: string, around: string, shared: boolean) {
 
   function more() {
     const next = current.current.offset + current.current.items.length
-    if (shared || next >= current.current.total)
+    if (shared || limit < 200 || next >= current.current.total)
       return Promise.resolve(current.current)
     return load('more', next)
   }

@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom'
+import { useAppContext } from '../AppContext'
 import { useEffect, useState, type RefObject } from 'react'
 import type { Entry, Face } from '../api/models'
 import { useClientRect } from '../utils/useClientRect'
@@ -8,7 +8,7 @@ export function MediaAnnotations({media, imgRef, src}: {
   media: Entry, imgRef: RefObject<HTMLImageElement | null>, src?: string,
 }) {
   const rect = useClientRect(imgRef)
-  const navigate = useNavigate()
+  const {go} = useAppContext()
   const [natural, setNatural] = useState({width: media.width, height: media.height})
   useEffect(() => {
     const image = imgRef.current
@@ -32,7 +32,7 @@ export function MediaAnnotations({media, imgRef, src}: {
   })
   return <div className="annotations">
     {media.faces?.map((face, index) => <button key={index} className="annotation"
-      style={style(face)} onClick={() => navigate(`/faces/${media.id}/${index}`)}>
+      style={style(face)} onClick={() => go(`/faces/${media.id}/${index}`)}>
       {faceLabel(face)}
     </button>)}
     {media.objects?.map((object, index) => <span key={index} className="annotation object"

@@ -15,22 +15,17 @@ function seed(count = 2) {
 }
 
 describe('responsive screens', () => {
-  it('keeps desktop input focus while opening suggestions and reflows beside one 400px panel', async () => {
+  it('opens one inline Home search field at desktop width', async () => {
     await page.viewport(1200, 800)
     seed(30)
-    renderGallery()
+    renderGallery('/')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     const input = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
-    await userEvent.click(input)
     expect(document.activeElement).toBe(input)
-    const panel = screen.getByRole('complementary', {name: 'Search panel'})
-    expect(panel.getBoundingClientRect().width).toBe(400)
-    expect(document.querySelector('.gallery-bar')!.getBoundingClientRect().height).toBe(56)
-    expect(document.querySelector('.stream')!.getBoundingClientRect().width).toBe(800)
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
-    await menuAction('Select photos')
-    expect(screen.queryByRole('complementary', {name: 'Search panel'})).toBeNull()
     expect(screen.queryByRole('complementary')).toBeNull()
-    expect(screen.getByText('0 selected')).toBeTruthy()
+    expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(6)
   })
 
   it('keeps phone viewer tools above the photo and supports sheet drag and keyboard-size viewports', async () => {
@@ -46,7 +41,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(Math.round(panel.getBoundingClientRect().height)).toBe(422))
     expect(document.querySelector('.viewer')!.getBoundingClientRect().height).toBe(height)
     await userEvent.dragAndDrop(screen.getByRole('button', {name: 'Expand panel'}),
-      screen.getByRole('button', {name: /Back/}))
+      screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(panel.getBoundingClientRect().height).toBeGreaterThan(700))
     await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
     await page.viewport(390, 430)
@@ -56,12 +51,16 @@ describe('responsive screens', () => {
       expect(box.bottom).toBeLessThanOrEqual(430)
     }
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
-    await userEvent.click(screen.getByRole('button', {name: /^Search$/}))
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
   })
 
   it('returns to the viewed row and its query after browsing a photo', async () => {
     seed(100)
+    const photos = window.__homeGallery!.searchPage!
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
+      new URL(request.url).searchParams.get('q') === 'tag:summer' ? photos : searchPage([item()]))))
     window.__homeGallery!.searchQuery = 'tag:summer'
     renderGallery('/search/tag%3Asummer')
     const scroll = screen.getByLabelText('Photo stream')
@@ -69,7 +68,17 @@ describe('responsive screens', () => {
     const tile = await screen.findByRole('button', {name: /Open .* photo-20$/})
     await userEvent.click(tile)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: /Back/}))
+    const viewer = screen.getByLabelText('Current URL').textContent
+    await menuAction('Find similar photos')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/similar/photo-20'))
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
+    await menuAction('Show details')
+    await userEvent.click(await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer'))
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
     await waitFor(() => expect(screen.getByLabelText('Photo stream').scrollTop).toBeGreaterThan(0))
     const restored = screen.getByRole('button', {name: /Open .* photo-20$/}).getBoundingClientRect()
@@ -78,18 +87,57 @@ describe('responsive screens', () => {
     expect(restored.bottom).toBeLessThanOrEqual(viewport.bottom)
   })
 
+  /** Returning from a paged viewer restores an ID inside a different bounded window. */
+  it('returns to a late photo after the server replaces its six-hundred item window', async () => {
+    await page.viewport(1000, 700)
+    seed(600)
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    window.__homeGallery!.searchPage!.total = 800
+    const anchors: string[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      const id = params.get('around') || ''
+      anchors.push(id)
+      const offset = id ? Math.floor(Number(id.split('-')[1]) / 200) * 200 : Number(params.get('offset'))
+      return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
+        item({id: `photo-${offset + index}`})), offset, 800))
+    }))
+    renderGallery('/photos?q=tag%3Asummer')
+    const scroll = screen.getByLabelText('Photo stream')
+    act(() => { scroll.scrollTop = scroll.scrollHeight * .85; fireEvent.scroll(scroll) })
+    const button = Array.from(screen.getAllByRole('button', {name: /^Open /})).find(button => {
+      const box = button.getBoundingClientRect()
+      const view = scroll.getBoundingClientRect()
+      return box.top >= view.top && box.bottom <= view.bottom
+    })!
+    const name = button.getAttribute('aria-label')!
+    await userEvent.click(button)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await waitFor(() => {
+      const restored = screen.getByRole('button', {name})
+      const box = restored.getBoundingClientRect()
+      const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
+      expect(box.bottom).toBeLessThanOrEqual(viewport.bottom + 2)
+      expect(document.activeElement).toBe(restored)
+    })
+    expect(anchors.some(id => Number(id.split('-')[1]) >= 400)).toBe(true)
+  })
+
   it('opens the standalone map from Menu and respects the map flag', async () => {
     seed()
-    const first = renderGallery('/search/tag%3Asummer')
-    await menuAction('Open map')
+    const first = renderGallery('/photos?q=tag%3Asummer')
+    await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Open map'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?q=tag%3Asummer'))
     await menuAction('View photos')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
     first.unmount()
     seed()
     window.__homeGallery!.pages = {disabled: ['map']}
     renderGallery('/years')
-    await screen.findByRole('button', {name: '2024'})
+    await screen.findByRole('heading', {name: '2024'})
     expect(screen.queryByRole('button', {name: 'Open map'})).toBeNull()
   })
 
@@ -100,7 +148,7 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await menuAction('Show details')
     await screen.findByText('Fileless entry loaded')
-    await userEvent.click(screen.getByRole('button', {name: /^Menu$/}))
+    await userEvent.click(screen.getByRole('button', {name: /^Actions$/}))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: /Download original/})).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
@@ -125,11 +173,11 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
     act(() => fireEvent.play(document.querySelector('video')!))
-    expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull())
     await userEvent.keyboard('{ArrowRight}')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Menu$/})).toBeTruthy())
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Actions$/})).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull(), {timeout: 3000})
   })
 
   it('fades idle viewer chrome, removes its focus targets, and restores it by keyboard', async () => {
@@ -138,13 +186,12 @@ describe('responsive screens', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-1'))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull(), {timeout: 3000})
     await userEvent.keyboard('/')
-    await waitFor(() => expect(document.activeElement).toBe(
-      screen.getByRole('textbox', {name: 'Search photos, tags, places'})))
-    await userEvent.click(screen.getByRole('button', {name: 'Close Search'}))
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Menu$/})).toBeTruthy())
-    await userEvent.click(screen.getByRole('button', {name: /^Menu$/}))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.keyboard('t')
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Actions$/})).toBeTruthy())
+    await userEvent.click(screen.getByRole('button', {name: /^Actions$/}))
     await new Promise(resolve => setTimeout(resolve, 2100))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
   })
@@ -158,7 +205,7 @@ describe('responsive screens', () => {
       offsets.push(new URL(request.url).searchParams.get('offset')!)
       return HttpResponse.json(searchPage([item()], 23, 100))
     }))
-    renderGallery()
+    renderGallery('/photos?q=')
     const scroll = screen.getByLabelText('Photo stream')
     act(() => { scroll.scrollTop = 700; fireEvent.scroll(scroll) })
     await waitFor(() => expect(screen.getByRole('button', {name: /Browse dates/})
@@ -180,6 +227,6 @@ describe('responsive screens', () => {
     expect(screen.getByText('Similar to seed')).toBeTruthy()
     expect(screen.getByRole('button', {name: /Browse dates/}).textContent).toBe('1 / 2')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
   })
 })

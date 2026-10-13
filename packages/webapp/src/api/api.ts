@@ -1,17 +1,19 @@
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
-import type { Entry, Page, Suggestions, TagEvent } from './models'
+import type { Entry, Page, Suggestions, TagEvent, BrowsePage } from './models'
 
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(toAbsoluteUrl(path), options)
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      window.dispatchEvent(new Event('gallery-auth-error'))
     const text = await response.text()
-    throw new Error(text || `HTTP ${response.status}`)
+    throw Object.assign(new Error(text || `HTTP ${response.status}`), {status: response.status})
   }
   return response.json()
 }
 
-export function search(query: string, offset = 0, around = '', signal?: AbortSignal) {
-  const params = new URLSearchParams({q: query, offset: String(offset), limit: '200'})
+export function search(query: string, offset = 0, around = '', signal?: AbortSignal, limit = 200) {
+  const params = new URLSearchParams({q: query, offset: String(offset), limit: String(limit)})
   if (around)
     params.set('around', around)
   return request<Page>(`api/search.json?${params}`, {signal})
@@ -45,4 +47,14 @@ export function eventStream(refresh: () => void) {
       refresh()
   }
   return () => source.close()
+}
+
+export function browse(category: string, section = '', offset = 0,
+  around = '', signal?: AbortSignal, query = '') {
+  const params = new URLSearchParams({browse: category})
+  if (query) params.set('q', query)
+  if (category !== 'home') { params.set('offset', String(offset)); params.set('limit', '48') }
+  if (section) params.set('section', section)
+  if (around) params.set('around', around)
+  return request<BrowsePage>(`api/suggest.json?${params}`, {signal})
 }

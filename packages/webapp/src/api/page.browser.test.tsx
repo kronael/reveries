@@ -97,3 +97,58 @@ describe('page window', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('unknown key: nope')
   })
 })
+
+/** A deleted anchor near an old end restores the last valid page of the same query. */
+it('clamps a missing anchor to a nonempty end page without broadening the query', async () => {
+  const requests: URLSearchParams[] = []
+  worker.use(http.get('*/api/search.json', ({request}) => {
+    const params = new URL(request.url).searchParams
+    requests.push(params)
+    if (params.has('around')) return new HttpResponse('anchor not found', {status: 404})
+    const offset = Number(params.get('offset'))
+    return HttpResponse.json(searchPage(offset >= 10 ? [] : [item({id: 'survivor'})], offset, 10))
+  }))
+  render(<Window query="tag:summer" />)
+  await userEvent.click(screen.getByRole('button', {name: 'Around'}))
+  expect(await screen.findByLabelText('Loaded IDs')).toBeTruthy()
+  await waitFor(() => expect(screen.getByLabelText('Loaded IDs').textContent).toBe('survivor'))
+  expect(requests.every(params => params.get('q') === 'tag:summer')).toBe(true)
+  await waitFor(() => expect(requests.some(params => params.get('offset') === '200' && !params.has('around'))).toBe(true))
+  await waitFor(() => expect(screen.queryByText('Loading')).toBeNull())
+  expect(requests.at(-1)!.get('offset')).toBe('0')
+})
+
+/** A pending fourth page cannot displace the current visible and focused pages. */
+it('retains its safe six-hundred item window when focus conflicts with eviction', async () => {
+  const items = Array.from({length: 600}, (_, index) => item({id: `photo-${index}`}))
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage(items, 0, 1000)}
+  let finish: () => void = () => {}
+  const response = new Promise<void>(resolve => { finish = resolve })
+  const requests: string[] = []
+  worker.use(http.get('*/api/search.json', async ({request}) => {
+    requests.push(new URL(request.url).searchParams.get('offset')!)
+    await response
+    return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
+      item({id: `photo-${600 + index}`})), 600, 1000))
+  }))
+  function Photos() {
+    const {page, loading, more, firstVisible} = usePage('', '', false)
+    return <>
+      <output aria-label="Count">{page.items.length}</output>
+      <output aria-label="First">{page.items[0]?.id}</output>
+      {loading && <p>Loading</p>}
+      <button data-photo={page.items[0]?.id}>Old photo</button>
+      <button onClick={() => { firstVisible.current = 500; void more() }}>More</button>
+    </>
+  }
+  render(<Photos />)
+  await userEvent.click(screen.getByRole('button', {name: 'More'}))
+  const focused = screen.getByRole('button', {name: 'Old photo'})
+  await userEvent.click(focused)
+  finish()
+  await waitFor(() => expect(screen.queryByText('Loading')).toBeNull())
+  expect(screen.getByLabelText('Count').textContent).toBe('600')
+  expect(screen.getByLabelText('First').textContent).toBe('photo-0')
+  expect(document.activeElement).toBe(focused)
+  expect(requests).toEqual(['600'])
+})

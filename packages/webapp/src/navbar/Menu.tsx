@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
-import { searchPath } from '../routes'
+import { photosPath } from '../routes'
 import { sourceUrl } from '../single/Details'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 export function Menu() {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
-    startSelection, tagWrites, menu, setMenu} = useAppContext()
-  const navigate = useNavigate()
+    go, startSelection, tagWrites, menu, setMenu, showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -31,13 +29,18 @@ export function Menu() {
     } catch (reason) { setError((reason as Error).message) }
   }
   return <div className="menu" ref={ref}>
-    <button aria-expanded={menu} onClick={() => setMenu(!menu)}>Menu</button>
+    <button aria-expanded={menu} onClick={() => setMenu(!menu)}>{route.home ? 'Settings' : 'Actions'}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {route.viewer ? <>
+      {route.home ? <><label><input type="checkbox" checked={!reduceMotion}
+        onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
+        <details open><summary>Debug</summary>
+        {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
+          onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
+      </details></> : route.viewer ? <>
         {editable && <button onClick={() => openPanel(panel === 'tag' ? null : 'tag')}>Edit tags</button>}
         {!disabled('detail') && <button onClick={() => openPanel(panel === 'info' ? null : 'info')}>Show details</button>}
         {!route.shared && !disabled('similar') && <button
-          onClick={() => { openPanel(null); navigate(`/similar/${route.id}`) }}>Find similar photos</button>}
+          onClick={() => { openPanel(null); go(`/similar/${route.id}`) }}>Find similar photos</button>}
         {files.length === 1 && <a href={sourceUrl(files[0].index, files[0].filename)} download>Download original</a>}
         {files.length > 1 && <details><summary>Download original</summary>{files.map(file =>
           <a key={file.filename} href={sourceUrl(file.index, file.filename)} download>{file.filename}</a>)}</details>}
@@ -46,10 +49,10 @@ export function Menu() {
         {error && <p role="alert">{error}</p>}
       </> : <>
         {editable && tagWrites.length > 0 && <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>}
-        {editable && route.name !== 'map' && <button onClick={startSelection}>Select photos</button>}
+        {editable && route.name !== 'map' && !route.category && <button onClick={startSelection}>Select photos</button>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
-          navigate(route.name === 'map' ? searchPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
+          go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
         }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>}
       </>}
     </div>}

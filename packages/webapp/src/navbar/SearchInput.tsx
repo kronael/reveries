@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 
 export function SearchInput({focus = false}: {focus?: boolean}) {
-  const {submit, openPanel, panel, route, phone, searchText: text, setSearchText: setText} = useAppContext()
+  const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home} = useAppContext()
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (panel === 'search') ref.current?.focus()
@@ -16,7 +16,7 @@ export function SearchInput({focus = false}: {focus?: boolean}) {
       placeholder="Search photos, tags, places" onFocus={() => { if (panel !== 'search') openPanel('search') }}
       onChange={event => setText(event.target.value)} />
     <button type="submit">Search</button>
-    {route.query && !route.context && (!phone || route.viewer) && <button type="button" aria-label="Clear search"
-      onClick={() => submit('')}>×</button>}
+    {!route.context && <button type="button" aria-label="Clear search"
+      onClick={() => { openPanel(null); home() }}>×</button>}
   </form>
 }

@@ -1,10 +1,10 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { entry, eventStream } from './api/api'
 import type { Entry } from './api/models'
 import { usePage } from './api/usePage'
 import { useAppConfig } from './config/useAppConfig'
-import { routeOf, searchPath, viewerPath } from './routes'
+import { routeOf, photosPath, searchPath, viewerPath } from './routes'
 import { useSingleView } from './store/single-view-store'
 import { useTagWrites } from './panels/useTagWrites'
 import { panels } from './panels/registry'
@@ -12,9 +12,19 @@ import useBodyDimensions from './utils/useBodyDimensions'
 
 type Panel = typeof panels[number]['id'] | null
 
-function routePanel(name: string) {
-  return name === 'tags' || name === 'years' ? 'search' : null
+interface Position {
+  focus: string
+  focusRail: string
+  offset: number
+  photo: string
+  photoDelta: number
+  scroll: Record<string, number>
+  section: string
+  sectionDelta: number
+  sectionOffset: number
+  rails: Record<string, {key: string, offset: number, delta: number}>
 }
+
 
 function useGallery() {
   const location = useLocation()
@@ -22,8 +32,8 @@ function useGallery() {
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768
-  const windowPage = usePage(route.query, route.id, route.shared)
-  const [panel, setPanel] = useState<Panel>(routePanel(route.name))
+  const windowPage = usePage(route.query, route.id, route.shared, route.home && !route.query ? 6 : 200)
+  const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -34,22 +44,154 @@ function useGallery() {
   const [refresh, setRefresh] = useState(0)
   const [chrome, setChrome] = useState(true)
   const [searchText, setSearchText] = useState(route.text)
-  useEffect(() => setSearchText(route.text), [route.text])
+  const searchDraft = useRef(route.text)
+  const submittedSearch = useRef(route.name === 'search' ? route.query : '')
+  const positions = useRef(new Map<string, Position>())
+  const position = positions.current.get(location.key)
+  const restored = useRef('')
+  const restorePending = useRef(false)
+  const [restoreRevision, setRestoreRevision] = useState(0)
+  const restoring = useRef(false)
+  const focused = useRef('')
+  function save(force = false) {
+    if (restoring.current && !force) return
+    const scroll: Record<string, number> = {}
+    const railsNear = Array.from(document.querySelectorAll<HTMLElement>('.group-rail'))
+      .sort((a, b) => {
+        const bounds = a.closest('.year-sections')!.getBoundingClientRect()
+        const distance = (node: HTMLElement) => {
+          const box = node.getBoundingClientRect()
+          return Math.max(bounds.top - box.bottom, box.top - bounds.bottom, 0)
+        }
+        return distance(a) - distance(b)
+      }).slice(0, 8)
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('[data-position]'))
+      .filter(node => !node.classList.contains('group-rail')).concat(railsNear)
+    for (const node of nodes) scroll[node.dataset.position!] =
+      node.classList.contains('group-rail') || node.classList.contains('categories') ? node.scrollLeft : node.scrollTop
+    const rails: Position['rails'] = {}
+    railsNear.forEach(node => {
+      const left = node.getBoundingClientRect().left
+      const card = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
+        .find(card => card.getBoundingClientRect().right > left)
+      if (card) rails[node.dataset.position!] = {key: card.dataset.group!,
+        offset: Number(card.dataset.offset), delta: card.getBoundingClientRect().left - left}
+    })
+    const active = document.activeElement as HTMLElement | null
+    const sections = document.querySelector<HTMLElement>('.year-sections')
+    const firstSection = active?.closest<HTMLElement>('[data-section]') || sections && Array.from(sections.querySelectorAll<HTMLElement>('[data-section]'))
+      .find(node => node.getBoundingClientRect().bottom > sections.getBoundingClientRect().top)
+    const focus = active?.closest<HTMLElement>('[data-focus]')?.dataset.focus ||
+      active?.closest<HTMLElement>('[data-group]')?.dataset.group ||
+      active?.closest<HTMLElement>('[data-photo]')?.dataset.photo || active?.getAttribute('aria-label') || ''
+    const photo = route.viewer ? route.id : windowPage.page.items[
+      windowPage.firstVisible.current - windowPage.page.offset]?.id || ''
+    const tile = Array.from(document.querySelectorAll<HTMLElement>('[data-photo]'))
+      .find(node => node.dataset.photo === photo)
+    const stream = document.querySelector('.stream-scroll')
+    const photoDelta = tile && stream ? stream.getBoundingClientRect().top - tile.getBoundingClientRect().top : 0
+    positions.current.set(location.key, {focus, focusRail: active?.closest<HTMLElement>('.group-rail')?.dataset.position || '', photoDelta, section: firstSection?.dataset.section || '',
+      sectionDelta: firstSection && sections ? firstSection.getBoundingClientRect().top - sections.getBoundingClientRect().top : 0,
+      sectionOffset: Number(sections?.dataset.offset || 0) + (firstSection && sections
+        ? Array.from(sections.querySelectorAll('[data-section]')).indexOf(firstSection) : 0), rails, offset: windowPage.firstVisible.current,
+      photo, scroll})
+    while (positions.current.size > 32)
+      positions.current.delete(positions.current.keys().next().value!)
+  }
+  function go(path: string, title = '') {
+    save(true)
+    navigate(path, {state: {previous: location.key, title,
+      returnTo: location.pathname + location.search}})
+  }
+  useLayoutEffect(() => {
+    if (restored.current !== location.key) {
+      restored.current = location.key
+      focused.current = ''
+      restoring.current = !!position?.focus
+      if (position) {
+        lastViewed.current = position.photo
+        if (!route.viewer && !route.category && (!route.home || route.query)) {
+          restorePending.current = true
+          void windowPage.reset(position.offset, position.photo).then(() => {
+            restorePending.current = false
+            setRestoreRevision(value => value + 1)
+          })
+        }
+      }
+    }
+    document.querySelectorAll<HTMLElement>('[data-position]').forEach(node => {
+      const value = !route.category && node.dataset.position !== 'photos'
+        ? position?.scroll[node.dataset.position!] : undefined
+      if (value != null) {
+        if (node.classList.contains('group-rail') || node.classList.contains('categories')) node.scrollLeft = value
+        else node.scrollTop = value
+      }
+    })
+  }, [location.key, windowPage.revision])
+  useEffect(() => {
+    if (route.category || restorePending.current || windowPage.loading || focused.current === location.key || !position?.focus) return
+    const target = Array.from(document.querySelectorAll<HTMLElement>('[data-focus], [data-photo], [aria-label]'))
+      .find(node => node.dataset.focus === position.focus || node.dataset.photo === position.focus || node.getAttribute('aria-label') === position.focus) || document.querySelector<HTMLElement>('[data-photo]')
+    if (target) {
+      (target.querySelector<HTMLElement>('button') || target).focus({preventScroll: true})
+      focused.current = location.key
+      restoring.current = false
+    }
+  }, [location.key, windowPage.revision, windowPage.loading, restoreRevision])
+  const recordPosition = useRef(save)
+  recordPosition.current = save
+  useEffect(() => {
+    const record = () => recordPosition.current()
+    document.addEventListener('scroll', record, true)
+    return () => document.removeEventListener('scroll', record, true)
+  }, [location.key])
+  useEffect(() => {
+    if (route.name === 'search' && route.query !== submittedSearch.current) {
+      submittedSearch.current = route.query
+      searchDraft.current = route.query
+      setSearchText(route.query)
+    }
+  }, [route.name, route.query])
+  function setDraft(value: string) {
+    searchDraft.current = value
+    setSearchText(value)
+  }
+  function home() { if (!route.home || route.query) go('/') }
+  function searchHome() {
+    setSearchText(searchDraft.current)
+    setPanel('search')
+    if (submittedSearch.current && route.query !== submittedSearch.current) {
+      save()
+      navigate(searchPath(submittedSearch.current), {replace: true, state: location.state})
+    }
+  }
+  useEffect(() => {
+    const clear = () => {
+      positions.current.clear()
+      restoring.current = false
+      restorePending.current = false
+      focused.current = ''
+      searchDraft.current = ''
+      submittedSearch.current = ''
+      setSearchText('')
+    }
+    if (route.shared) clear()
+    window.addEventListener('gallery-auth-error', clear)
+    return () => window.removeEventListener('gallery-auth-error', clear)
+  }, [route.shared])
   const preferences = useSingleView()
   const tagWrites = useTagWrites()
   const pageDisabled = config.pages?.disabled || []
   const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
-  const canSearch = !disabled('search') && !route.shared
+  const canSearch = !disabled('search') && !route.shared && route.home
   const availablePanels = panels.filter(item => !disabled(item.flag) &&
     (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) &&
     (!item.viewerOnly || route.viewer))
 
   useEffect(() => {
-    const owner = routePanel(route.name)
-    if (owner && availablePanels.some(item => item.id === owner)) setPanel(owner)
-    else if (!availablePanels.some(item => item.id === panel)) setPanel(null)
+    if (!availablePanels.some(item => item.id === panel)) setPanel(null)
     if (selectMode) {
       setSelected(new Set())
       setSelectMode(false)
@@ -91,12 +233,12 @@ function useGallery() {
     })
   }, [windowPage.page.items, windowPage.loading])
 
-  function openPanel(next: Panel) {
+  function openPanel(next: Panel, keepSelection = false) {
     if (next && !availablePanels.some(item => item.id === next)) return
     const value = next === panel ? null : next
     setPanel(value)
     setMenu(false)
-    if (value !== 'tag') {
+    if (value !== 'tag' && !keepSelection) {
       setSelected(new Set())
       setSelectMode(false)
       anchor.current = ''
@@ -123,7 +265,10 @@ function useGallery() {
   function submit(query: string) {
     if (route.shared) return
     openPanel(null)
-    navigate(searchPath(query))
+    submittedSearch.current = query
+    searchDraft.current = query
+    setSearchText(query)
+    go(query ? searchPath(query) : photosPath(''))
   }
 
   function startSelection() {
@@ -135,19 +280,21 @@ function useGallery() {
 
   function openItem(id: string) {
     lastViewed.current = id
-    navigate(viewerPath(id, route.query), {state: {returnTo: location.pathname + location.search}})
+    go(viewerPath(id, route.query))
   }
 
   function back() {
     if (route.shared) return
-    navigate(location.state?.returnTo || searchPath(route.query))
+    save(true)
+    if (location.state?.previous) navigate(-1)
+    else navigate(location.state?.returnTo || (route.viewer ? photosPath(route.query) : '/'), {replace: true})
   }
 
-  return {phone, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
+  return {phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
-    entryError, refresh, chrome, setChrome, searchText, setSearchText,
+    entryError, refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position, hasPrevious: !!location.state?.previous, title: location.state?.title || '',
     lastViewed, submit, openItem, back}
 }
 

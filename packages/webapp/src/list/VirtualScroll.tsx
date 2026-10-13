@@ -2,17 +2,24 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 type Row = {top: number, height: number, columns: {item: {id: string}, index: number}[]}
 
-export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, lastId = ''}: {
+function visible(items: Row[], top: number, height: number) {
+  const start = Math.max(0, items.findIndex(row => row.top + row.height >= top))
+  let end = start
+  while (end < items.length && items[end].top < top + height) end++
+  return {start, end}
+}
+
+export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, initial = {id: '', delta: 0}}: {
   items: T[], children: (row: T) => ReactNode,
-  onVisible: (first: number, last: number) => void, onScroll?: () => void, lastId?: string,
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, initial?: {id: string, delta: number},
 }) {
   const ref = useRef<HTMLDivElement>(null)
-  const anchor = useRef({id: lastId, delta: 0})
+  const anchor = useRef(initial)
   const previous = useRef<T[]>([])
   const [view, setView] = useState({top: 0, height: window.innerHeight})
-  const start = Math.max(0, items.findIndex(row => row.top + row.height >= view.top))
-  let end = start
-  while (end < items.length && items[end].top < view.top + view.height) end++
+  const {start, end} = visible(items, view.top, view.height)
+  const callback = useRef(onVisible)
+  callback.current = onVisible
 
   useLayoutEffect(() => {
     const element = ref.current!
@@ -20,6 +27,9 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
       const row = items.find(row => row.top + row.height >= element.scrollTop)
       if (row) anchor.current = {id: row.columns[0].item.id, delta: element.scrollTop - row.top}
       setView({top: element.scrollTop, height: element.clientHeight})
+      const {start, end} = visible(items, element.scrollTop, element.clientHeight)
+      if (items.length) callback.current(items[start].columns[0].index,
+        items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
     }
     if (previous.current !== items) {
       const row = items.find(row => row.columns.some(cell => cell.item.id === anchor.current.id))
@@ -36,13 +46,8 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
     }
   }, [items])
 
-  useLayoutEffect(() => {
-    if (items.length) onVisible(items[start].columns[0].index,
-      items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
-  }, [start, end, items, view.height])
-
   const last = items.at(-1)
-  return <div ref={ref} className="stream-scroll" onScroll={onScroll} aria-label="Photo stream">
+  return <div ref={ref} className="stream-scroll" data-position="photos" onScroll={onScroll} aria-label="Photo stream">
     <div style={{position: 'relative', height: last ? last.top + last.height : 0}}>
       {items.slice(Math.max(0, start - 2), end + 3).map(row =>
         <div key={row.columns[0].item.id} style={{position: 'absolute', top: row.top,

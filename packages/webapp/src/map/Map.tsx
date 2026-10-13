@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { useAppContext } from '../AppContext'
 import { request } from '../api/api'
+import { photosPath } from '../routes'
 import type { Page } from '../api/models'
 import { ClusterMarkers } from './ClusterMarker'
 import { QueryParams, initialView } from './queryParams'
@@ -10,11 +11,10 @@ import type { GeoItem } from './cluster'
 
 function MapPhotos() {
   const map = useMap()
-  const {route, refresh, submit, openItem} = useAppContext()
+  const {route, refresh, go, openItem} = useAppContext()
   const [bounds, setBounds] = useState(map.getBounds())
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState('')
-  const navigate = useNavigate()
   useMapEvents({moveend: () => setBounds(map.getBounds())})
   useEffect(() => {
     const controller = new AbortController()
@@ -39,10 +39,10 @@ function MapPhotos() {
       if (action.type === 'entryClick') openItem(action.entry.id)
       if (action.type === 'clusterClick') {
         const {south, north, west, east} = action.cluster
-        submit(`latitude in [${south}:${north}] longitude in [${west}:${east}] ${route.query}`.trim())
+        go(photosPath(`latitude in [${south}:${north}] longitude in [${west}:${east}] ${route.query}`.trim()))
       }
       if (action.type === 'viewDateRange')
-        navigate(`/search/${encodeURIComponent(`date in ['${action.from.slice(0, 10)}':'${action.to.slice(0, 10)}'] ${route.query}`.trim())}`)
+        go(photosPath(`date in ['${action.from.slice(0, 10)}':'${action.to.slice(0, 10)}'] ${route.query}`.trim()))
     }} />
   </>
 }

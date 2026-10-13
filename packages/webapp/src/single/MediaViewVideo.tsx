@@ -1,102 +1,48 @@
-import { useState, useRef, useEffect } from "react";
-import Hammer from 'hammerjs'
-
+import { useState, useRef } from 'react'
+import type { Entry } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { usePreviewSize } from "./usePreviewSize";
-import { classNames } from "../utils/class-names";
-import { toAbsoluteUrl } from "../utils/toAbsoluteUrl";
+import { usePreviewSize } from './usePreviewSize'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
-export const MediaViewVideo = (props) => {
-  const { media, dispatch } = props
-  const { previews } = media;
-  const [isPlaying, setIsPlaying] = useState(false)
+interface Props {
+  media: Entry
+  dispatch: (event: {type: string}) => void
+}
+
+export function MediaViewVideo({media, dispatch}: Props) {
+  const [playing, setPlaying] = useState(false)
+  const [error, setError] = useState('')
   const ref = useRef<HTMLVideoElement>(null)
-  const gestureOverlay = useRef<HTMLDivElement>(null)
+  const start = useRef<{x: number, y: number} | null>(null)
   const previewSize = usePreviewSize()
-  const posterUrl = getHigherPreviewUrl(previews, previewSize) || ''
-
-  const videoPreview = previews.filter(p => p.match(/video-preview/)).shift()
-  const videoUrl = videoPreview ? toAbsoluteUrl(`files/${videoPreview}`) : ''
-  const videoMime = videoPreview ? `video/${videoPreview.substring(videoPreview.lastIndexOf('.') + 1).toLowerCase()}` : 'video/mp4'
-
-  useEffect(() => {
-    const e = ref.current;
-    if (!e) {
-      return
-    }
-
-    const onPause = () => {
-      setIsPlaying(false)
-      dispatch({type: 'pause'})
-    }
-    const onPlay = () => {
-      setIsPlaying(true)
-      dispatch({type: 'play'})
-    }
-
-    e.addEventListener('pause', onPause)
-    e.addEventListener('play', onPlay)
-
-    return () => {
-      e.removeEventListener('pause', onPause)
-      e.removeEventListener('play', onPlay)
-    }
-  }, [ref])
-
-  useEffect(() => {
-    const video = ref.current;
-    const overlay = gestureOverlay.current;
-
-    if (!overlay || !video) {
-      return
-    }
-
-    const onSwipeHandler = (ev) => {
-      if (!video.paused) {
-        return
-      }
-      ev.preventDefault()
-
-      if (ev.direction === Hammer.DIRECTION_LEFT) {
-        dispatch({type: 'next'})
-      } else if (ev.direction === Hammer.DIRECTION_RIGHT) {
-        dispatch({type: 'prev'})
-      }
-    }
-
-    const onTapHandler = (ev) => {
-      if (!video.paused) {
-        return
-      }
-
-      ev.preventDefault()
-
-      setIsPlaying(true)
-      video.play()
-    }
-
-    const mc = new Hammer.Manager(overlay)
-    mc.add(new Hammer.Swipe())
-    mc.add(new Hammer.Tap());
-
-    mc.on("swipe", onSwipeHandler)
-    mc.on("tap", onTapHandler)
-
-    return () => {
-      mc.stop(false)
-      mc.destroy()
-    }
-  }, [ref, gestureOverlay])
-
-  return (
-    <>
-      <div className="flex items-center justify-center w-full h-full">
-        <video ref={ref} controls playsInline aria-label={media.files?.[0]?.filename || 'Media video'} poster={posterUrl} className="w-full h-full">
-          <source src={videoUrl} type={videoMime} />
-          No native video element support. Watch video file from <a href={videoUrl}>here</a>
-        </video>
-        <div ref={gestureOverlay} className={classNames('absolute top-0 left-0 right-0 bottom-14 md:bottom-18', {'hidden': isPlaying})}></div>
-      </div>
-    </>
-  )
+  const preview = media.previews.find((value: string) => value.includes('video-preview'))
+  const url = preview ? toAbsoluteUrl(`files/${preview}`) : ''
+  async function play() {
+    setError('')
+    try { await ref.current!.play() }
+    catch (reason) { setError((reason as Error).message) }
+  }
+  return <div className="video-media">
+    <video ref={ref} controls playsInline
+      aria-label={media.files?.[0]?.filename || 'Media video'}
+      poster={getHigherPreviewUrl(media.previews, previewSize) || undefined}
+      onPlay={() => { setPlaying(true); dispatch({type: 'play'}) }}
+      onPause={() => { setPlaying(false); dispatch({type: 'pause'}) }}>
+      <source src={url} type={`video/${preview?.split('.').at(-1) || 'mp4'}`} />
+      Watch video file from <a href={url}>here</a>
+    </video>
+    {!playing && <div className="video-gesture" onPointerDown={event => {
+      event.currentTarget.setPointerCapture(event.pointerId)
+      start.current = {x: event.clientX, y: event.clientY}
+    }} onPointerCancel={() => { start.current = null }} onPointerUp={event => {
+      if (!start.current) return
+      const dx = event.clientX - start.current.x
+      const dy = event.clientY - start.current.y
+      start.current = null
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5)
+        dispatch({type: dx < 0 ? 'next' : 'prev'})
+      else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) void play()
+    }} />}
+    {error && <p role="alert">{error} <button onClick={() => void play()}>Retry play</button></p>}
+  </div>
 }

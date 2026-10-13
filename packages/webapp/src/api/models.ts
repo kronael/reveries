@@ -74,3 +74,28 @@ export interface TagEvent {
   targetIds: string[]
   actions: {action: 'addTag' | 'removeTag', value: string}[]
 }
+
+export interface BrowseRow {
+  key: string
+  title: string
+  count: number
+  query: string
+}
+
+export interface BrowseGroup extends BrowseRow {
+  kind: string
+  covers: Pick<Item, 'id' | 'type' | 'width' | 'height' | 'previews'>[]
+}
+
+export interface BrowsePage {
+  level: 'home' | 'sections' | 'groups'
+  category: string
+  scope: string
+  count: number
+  offset: number
+  limit: number
+  total: number
+  categories?: BrowseRow[]
+  sections?: BrowseRow[]
+  groups?: BrowseGroup[]
+}

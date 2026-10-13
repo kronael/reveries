@@ -5,8 +5,8 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Suggestion } from '../api/models'
 
 export function SearchPanel() {
-  const {submit, disabled, phone, searchText} = useAppContext()
-  const {data, error} = useSuggestions(searchText, 1000)
+  const {submit, disabled, searchText} = useAppContext()
+  const {data, error} = useSuggestions(searchText, 12)
   function rows(label: string, items: Suggestion[]) {
     if (!items.length) return null
     return <section><h3>{label}</h3><div className="chips">{items.map(row =>
@@ -17,7 +17,7 @@ export function SearchPanel() {
       </button>)}</div></section>
   }
   return <>
-    {phone && <SearchInput focus />}
+    <SearchInput focus />
     <p>Describe a photo, or choose a tag, folder or date.</p>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading suggestions…</p>}

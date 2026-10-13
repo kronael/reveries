@@ -1,0 +1,209 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { http, HttpResponse } from 'msw'
+import { renderGallery } from '../test/gallery'
+import { item, searchPage } from '../test/fixtures'
+import { worker } from '../test/server'
+
+/** Bounded Home and plain rails preserve exact group queries on small screens. */
+describe('basic browse', () => {
+  it.each([[390, 844], [1440, 900], [320, 700]])('renders plain rails at %s by %s', async (width, height) => {
+    await page.viewport(width, height)
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage(Array.from({length: 200}, (_, index) => item({id: String(index)})))}
+    renderGallery('/')
+    expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(6)
+    await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
+    const card = await screen.findByRole('link', {name: /Summer/})
+    const rail = screen.getByLabelText('2024 groups')
+    expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(width < 768 ? (width - 32) * .85 : 280)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+    expect(getComputedStyle(rail).scrollSnapType).toBe('x mandatory')
+    expect(document.querySelector('canvas')).toBeNull()
+    await page.screenshot({path: `.vitest/attachments/reveries-v1-rail-${width}.png`})
+    await userEvent.click(card)
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/photos?q=year%3A2024+tag%3Asummer'))
+    expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    const restored = await screen.findByRole('link', {name: /Summer/})
+    await waitFor(() => expect(document.activeElement).toBe(restored))
+  })
+
+  /** Unknown and disabled category links replace the current entry with Home. */
+  it.each(['/browse/unknown', '/browse', '/browse/years'])('returns unsupported category %s to Home', async path => {
+    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}}
+    renderGallery(path)
+    expect(await screen.findByRole('heading', {name: 'Recent photos'})).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+  })
+
+  /** Legacy annotations cannot enable diagnostics, and explicit off persists. */
+  it('requires explicit debug consent and saves animation opt-out', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {showAnnotations: true}}))
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    const annotations = screen.getByRole('checkbox', {name: 'Show annotations'})
+    const animations = screen.getByRole('checkbox', {name: 'Animations'})
+    expect((annotations as HTMLInputElement).checked).toBe(false)
+    expect((animations as HTMLInputElement).checked).toBe(false)
+    await userEvent.click(annotations)
+    await userEvent.click(annotations)
+    const state = JSON.parse(localStorage.getItem('gallery-single-view')!).state
+    expect(state.debugAnnotations).toBe(false)
+    expect(state.reduceMotion).toBe(true)
+    expect(annotations.closest('label')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
+  /** Returning to Home keeps a viewer excursion reachable without restoring search into Home. */
+  it('returns from Home to the exact viewer and query', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+      searchPage: searchPage([item({id: 'one'})])}
+    renderGallery('/photos?q=tag%3Asummer')
+    await userEvent.click(screen.getByRole('button', {name: /Open .* one/}))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    expect(await screen.findByRole('heading', {name: 'Recent photos'})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/view/one?q=tag%3Asummer'))
+  })
+
+  /** Search selection edits matching targets without opening the unfiltered library. */
+  it('selects three search matches without losing the query', async () => {
+    const matches = ['one', 'two', 'three'].map(id => item({id}))
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
+      new URL(request.url).searchParams.get('q') === 'tag:summer' ? matches : matches.concat(item({id: 'other'}))))))
+    renderGallery('/search/tag%3Asummer')
+    await screen.findByRole('button', {name: /Open .* one/})
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    for (const id of ['one', 'two', 'three'])
+      await userEvent.click(screen.getByRole('button', {name: new RegExp(`^Open .* ${id}$`)}))
+    expect(screen.getByText('3 selected')).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
+    expect(screen.queryByRole('button', {name: /Open .* other/})).toBeNull()
+  })
+
+  /** Phone Clear search keeps the draft and Escape closes the current task first. */
+  it('keeps a phone draft after clearing submitted results and closes selection with Escape', async () => {
+    await page.viewport(390, 844)
+    renderGallery('/search/tag%3Asummer')
+    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'red boat')
+    await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
+    await screen.findByRole('heading', {name: 'Recent photos'})
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('red boat')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.getByText('1 selected')).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByText('1 selected')).toBeNull()
+  })
+
+  /** Narrow submitted search and selection keep all current actions inside the viewport. */
+  it('contains submitted search and selection controls at 320 pixels', async () => {
+    await page.viewport(320, 844)
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'tag:summer')
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('button', {name: 'Select photos'})
+    const contained = () => {
+      for (const button of document.querySelectorAll<HTMLElement>('.gallery-bar button')) {
+        const box = button.getBoundingClientRect()
+        expect(box.left).toBeGreaterThanOrEqual(0)
+        expect(box.right).toBeLessThanOrEqual(320)
+      }
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320)
+    }
+    expect(screen.getByRole('button', {name: 'Return'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    contained()
+    await page.screenshot({path: '.vitest/attachments/reveries-v1-search-320.png'})
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
+    contained()
+    await page.screenshot({path: '.vitest/attachments/reveries-v1-selection-320.png'})
+  })
+
+  /** Empty results clear to the category root while keeping the submitted draft. */
+  it('clears an empty search to Home without replacing its draft', async () => {
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
+      new URL(request.url).searchParams.get('q') ? [] : [item()]))))
+    renderGallery('/search/tag%3Amissing')
+    await userEvent.click(await screen.findByRole('button', {name: 'Clear search'}))
+    await screen.findByRole('heading', {name: 'Recent photos'})
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:missing')
+  })
+
+  /** A late year restores its group key; deleted group anchors retry only within that section. */
+  it('restores the tenth year and recovers a deleted group anchor', async () => {
+    let removed = false
+    const requests: URLSearchParams[] = []
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      const base = {offset: 0, limit: 48, scope: '', category: 'years', count: 12}
+      if (params.get('browse') === 'home') return HttpResponse.json({...base, level: 'home',
+        categories: [{key: 'years', title: 'Years', count: 12, query: ''}]})
+      if (!params.has('section')) return HttpResponse.json({...base, level: 'sections', total: 12,
+        sections: Array.from({length: 12}, (_, index) => ({key: String(2024 - index),
+          title: String(2024 - index), count: 1, query: `year:${2024 - index}`}))})
+      const year = params.get('section')!
+      if (removed && params.has('around')) return new HttpResponse('deleted anchor', {status: 404})
+      return HttpResponse.json({...base, level: 'groups', total: 1, groups: [{
+        key: `tag:${year}:${removed ? 'replacement' : 'original'}`, kind: 'tag',
+        title: `Album ${year}${removed ? ' replacement' : ''}`, count: 1,
+        query: `year:${year} tag:album`, covers: [item()]}]})
+    }))
+    renderGallery('/browse/years')
+    await screen.findByRole('heading', {name: '2015'})
+    const years = document.querySelector<HTMLElement>('.year-sections')!
+    const section = document.querySelector<HTMLElement>('[data-section="2015"]')!
+    act(() => { years.scrollTop += section.getBoundingClientRect().top - years.getBoundingClientRect().top;
+      fireEvent.scroll(years) })
+    await userEvent.click(await screen.findByRole('link', {name: /Album 2015 /}))
+    removed = true
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    expect(await screen.findByRole('link', {name: /Album 2015 replacement/})).toBeTruthy()
+    expect(requests.some(params => params.get('around') === '2015')).toBe(true)
+    expect(requests.some(params => params.get('around') === 'tag:2015:original')).toBe(true)
+    expect(requests.some(params => params.get('section') === '2015' && !params.has('around'))).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  /** A scrollbar jump requests a bounded page near the final group, not the catalogue. */
+  it('pages a distant group without loading all preceding cards', async () => {
+    const offsets: number[] = []
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({categories:
+        [{key: 'albums', title: 'Albums', count: 1201, query: ''}], level: 'home'})
+      if (!params.has('section')) return HttpResponse.json({sections:
+        [{key: '2024', title: '2024', count: 1201, query: 'year:2024'}], total: 1})
+      const offset = Number(params.get('offset'))
+      offsets.push(offset)
+      return HttpResponse.json({offset, total: 1201, groups: Array.from({length: Math.min(48, 1201 - offset)},
+        (_, index) => ({key: `tag:${offset + index}`, kind: 'tag', title: `Album ${offset + index}`,
+          count: 1, query: `year:2024 tag:${offset + index}`, covers: [item()]}))})
+    }))
+    renderGallery('/browse/albums')
+    await screen.findByRole('link', {name: /Album 0 /})
+    const rail = screen.getByLabelText('2024 groups')
+    act(() => { rail.scrollLeft = rail.scrollWidth - rail.clientWidth; fireEvent.scroll(rail) })
+    expect(await screen.findByRole('link', {name: /Album 1200 /})).toBeTruthy()
+    expect(offsets.length).toBeLessThan(4)
+    expect(document.querySelectorAll('.group-card').length).toBeLessThanOrEqual(48)
+  })
+})

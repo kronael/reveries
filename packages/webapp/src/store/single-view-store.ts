@@ -1,16 +1,21 @@
 import { useState } from 'react'
 
 export function useSingleView() {
-  const [showAnnotations, setAnnotations] = useState(() => {
+  const [preferences, setPreferences] = useState(() => {
     try {
-      return !!JSON.parse(localStorage.getItem('gallery-single-view') || '{}').state?.showAnnotations
+      const state = JSON.parse(localStorage.getItem('gallery-single-view') || '{}').state
+      return {showAnnotations: state?.debugAnnotations === true,
+        reduceMotion: state?.reduceMotion !== false}
     } catch {
-      return false
+      return {showAnnotations: false, reduceMotion: true}
     }
   })
-  function setShowAnnotations(show: boolean) {
-    setAnnotations(show)
-    localStorage.setItem('gallery-single-view', JSON.stringify({state: {showAnnotations: show}, version: 0}))
+  function save(next: typeof preferences) {
+    setPreferences(next)
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {
+      debugAnnotations: next.showAnnotations, reduceMotion: next.reduceMotion}, version: 0}))
   }
-  return {showAnnotations, setShowAnnotations}
+  return {...preferences,
+    setShowAnnotations: (show: boolean) => save({...preferences, showAnnotations: show}),
+    setReduceMotion: (reduce: boolean) => save({...preferences, reduceMotion: reduce})}
 }

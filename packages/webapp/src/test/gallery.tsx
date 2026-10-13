@@ -16,6 +16,6 @@ export function renderGallery(path = '/') {
 }
 
 export async function menuAction(name: string) {
-  await userEvent.click(screen.getByRole('button', {name: 'Menu'}))
+  await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
   await userEvent.click(screen.getByRole('button', {name}))
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import Hammer from 'hammerjs'
 import { useAppContext } from '../AppContext'
 import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
@@ -10,7 +9,7 @@ import { MediaViewVideo } from './MediaViewVideo'
 export function MediaView() {
   const app = useAppContext()
   const {page, route, loading, error, disabled, fullEntry, entryError, reset, more, before,
-    firstVisible, lastViewed, chrome, setChrome, showAnnotations, setShowAnnotations} = app
+    firstVisible, lastViewed, chrome, setChrome, showAnnotations} = app
   const navigate = useNavigate()
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
@@ -53,7 +52,7 @@ export function MediaView() {
     if (Number.isFinite(lat) && Number.isFinite(lng)) {
       params.set('lat', String(lat)); params.set('lng', String(lng)); params.set('zoom', '14')
     }
-    navigate(`/map?${params}`)
+    app.go(`/map?${params}`)
   }
 
   function dispatch({type}: {type: string}) {
@@ -78,11 +77,10 @@ export function MediaView() {
         else if (key === 'home') void move(0)
         else if (key === 'end') void move(page.total - 1)
         else if (key === 'escape') app.back()
-        else if (key === 'c') navigate(viewerPath(route.id, ''), {state: {returnTo: '/'}})
+        else if (key === 'c') app.go(viewerPath(route.id, ''))
       }
       if (key === 'i' && !disabled('detail')) app.openPanel('info')
-      if (key === 'a' && !disabled('annotation') && !route.shared) setShowAnnotations(!showAnnotations)
-      if (key === 's' && !disabled('similar') && !route.shared) navigate(`/similar/${route.id}`)
+      if (key === 's' && !disabled('similar') && !route.shared) app.go(`/similar/${route.id}`)
       if (key === 't') setChrome(!chrome)
       if (key === 'm') showMap()
       if (['arrowleft', 'arrowright', 'j', 'k', ' ', 'backspace', 'home', 'end', 'escape',
@@ -115,7 +113,7 @@ export function MediaView() {
     }}>
       {media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
-          onSwipe={event => dispatch({type: event.direction === Hammer.DIRECTION_LEFT ? 'next' : 'prev'})}>
+          onSwipe={direction => dispatch({type: direction === 'left' ? 'next' : 'prev'})}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
             zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
         </Zoomable>}

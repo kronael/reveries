@@ -5,7 +5,7 @@ import { fluent } from './fluent'
 import { FluentList } from './FluentList'
 
 export function List() {
-  const {page, loading, error, reset, route, submit} = useAppContext()
+  const {page, loading, error, reset, route, home, openPanel, panel} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState(0)
@@ -33,8 +33,11 @@ export function List() {
     {loading && <p role="status" className="loading">Loading photos…</p>}
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
-      <button onClick={() => route.query ? submit('') : void reset()}>
-        {route.query ? 'Clear search' : 'Refresh'}</button>
+      {!(route.home && panel === 'search') && <button onClick={() => {
+        if (route.query) { openPanel(null); home() }
+        else void reset()
+      }}>
+        {route.query ? 'Clear search' : 'Refresh'}</button>}
     </div>}
     <FluentList rows={rows} onVisible={setVisible} onScroll={scrolling} />
     {page.total > 0 && <div className={`scrubber ${active || overview ? 'active' : ''}`}>

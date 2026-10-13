@@ -1,5 +1,5 @@
 /** Routed components submit server queries and keep selection and tag writes in memory. */
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -22,6 +22,7 @@ describe('gallery routes', () => {
     }))
     renderGallery(`/search/${encodeURIComponent(term)}`)
     await waitFor(() => expect(queries).toEqual([term]))
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe(term)
   })
 
@@ -32,6 +33,9 @@ describe('gallery routes', () => {
       return HttpResponse.json(searchPage([]))
     }))
     renderGallery(path)
+    expect(screen.queryByRole('textbox')).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
     await userEvent.fill(field, 'red boat order by date asc')
     await userEvent.keyboard('{Enter}')
@@ -40,7 +44,8 @@ describe('gallery routes', () => {
 
   it('RV127: a search from Tags opens its results without a prior list location', async () => {
     seed()
-    renderGallery('/tags')
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'tag:beach')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Abeach'))
@@ -50,9 +55,9 @@ describe('gallery routes', () => {
     localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'unrelated'}}))
     localStorage.setItem('gallery-edit-mode', JSON.stringify({state: {selectedIds: {stale: true}}}))
     seed()
-    renderGallery()
+    renderGallery('/photos?q=')
     expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(2)
-    expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe('')
+    expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByText(/selected$/)).toBeNull()
     await menuAction('Select photos')
     expect(await screen.findByText('0 selected')).toBeTruthy()
@@ -63,7 +68,8 @@ describe('gallery routes', () => {
     const query = 'tag:"summer trip" order by date asc'
     worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested,
       tags: [{name: 'Summer trip', query, count: 2}]})))
-    renderGallery('/tags')
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Summer trip'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe(`/search/${encodeURIComponent(query)}`))
@@ -79,7 +85,7 @@ describe('gallery routes', () => {
       events.push(await request.json() as TagEvent)
       return new HttpResponse(null, {status: 204})
     }))
-    renderGallery('/tags')
+    renderGallery('/photos?q=')
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select all loaded'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -104,7 +110,7 @@ describe('gallery routes', () => {
       events.push(await request.json() as TagEvent)
       return events.length === 1 ? new HttpResponse('disk full', {status: 500}) : new HttpResponse(null, {status: 204})
     }))
-    renderGallery('/tags')
+    renderGallery('/photos?q=')
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -131,7 +137,7 @@ describe('gallery routes', () => {
       }
       return new HttpResponse(null, {status: 204})
     }))
-    renderGallery('/tags')
+    renderGallery('/photos?q=')
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -157,7 +163,7 @@ describe('gallery routes', () => {
       saved = await request.json() as TagEvent
       return new HttpResponse(null, {status: 204})
     }))
-    renderGallery('/tags')
+    renderGallery('/photos?q=')
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -176,7 +182,7 @@ describe('gallery routes', () => {
     vi.stubGlobal('EventSource', Source)
     window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([item({id: 'photo-1'})]))))
-    renderGallery()
+    renderGallery('/photos?q=')
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     act(reload)
@@ -203,7 +209,7 @@ describe('gallery routes', () => {
       offsets.push(new URL(request.url).searchParams.get('offset')!)
       return HttpResponse.json(searchPage([item({id: 'after'})]))
     }))
-    const {unmount} = renderGallery()
+    const {unmount} = renderGallery('/photos?q=')
     expect(screen.getByRole('button', {name: /Open .* before/})).toBeTruthy()
     act(() => Source.instances[0].onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
     expect(await screen.findByRole('button', {name: /Open .* after/})).toBeTruthy()
@@ -215,10 +221,8 @@ describe('gallery routes', () => {
   it('shows only browsing cards when editing is disabled', async () => {
     seed()
     window.__homeGallery!.disabled = ['edit', 'serverEvents']
-    renderGallery('/tags')
-    const panel = within(screen.getByRole('complementary', {name: 'Search panel'}))
-    expect(await panel.findByRole('button', {name: 'summer'})).toBeTruthy()
-    expect(panel.queryByRole('combobox', {name: 'Add tag'})).toBeNull()
+    renderGallery('/photos?q=')
+    expect(await screen.findByRole('button', {name: /Open .* one/})).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 })

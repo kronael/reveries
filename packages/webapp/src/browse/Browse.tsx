@@ -1,0 +1,249 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useAppContext } from '../AppContext'
+import { browse } from '../api/api'
+import type { BrowsePage, BrowseRow } from '../api/models'
+import { photosPath } from '../routes'
+import { getHigherPreviewUrl } from '../utils/preview'
+import { SearchPanel } from '../panels/SearchPanel'
+import { List } from '../list/List'
+import { humanizeDuration } from '../utils/format'
+
+let running = 0
+const queue: (() => void)[] = []
+function load(category: string, section: string, offset: number,
+  around: string, signal: AbortSignal, query: string) {
+  return new Promise<BrowsePage>((resolve, reject) => {
+    const start = () => {
+      if (signal.aborted) { reject(new DOMException('Aborted', 'AbortError')); next(); return }
+      running++
+      browse(category, section, offset, around, signal, query).then(resolve, reject)
+        .finally(() => { running--; next() })
+    }
+    function next() { if (running < 4) queue.shift()?.() }
+    if (running < 4) start()
+    else queue.push(start)
+  })
+}
+
+function useBrowse(category: string, section = '', offset = 0, enabled = true, around = '') {
+  const [data, setData] = useState<BrowsePage | null>(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const {refresh, route} = useAppContext()
+  const query = category === 'home' ? '' : route.query
+  useEffect(() => setData(null), [category, section, enabled, query])
+  useEffect(() => {
+    if (!enabled) { setData(null); return }
+    const controller = new AbortController()
+    setError('')
+    load(category, section, offset, around, controller.signal, query)
+      .catch(reason => {
+        if (reason.status !== 404 || !around) throw reason
+        return load(category, section, offset, '', controller.signal, query)
+          .then(data => data.total && !(data.groups || data.sections || []).length
+            ? load(category, section, Math.max(0, data.total - 48), '', controller.signal, query) : data)
+      }).then(data => { if (!controller.signal.aborted) setData(data) })
+      .catch(reason => { if (reason.name !== 'AbortError') setError(reason.message) })
+    return () => controller.abort()
+  }, [category, section, offset, enabled, retry, refresh, around, query])
+  return {data, error, retry: () => setRetry(value => value + 1)}
+}
+
+function Categories({rows}: {rows: BrowseRow[]}) {
+  const {route, go, position, locationKey, finishRestore} = useAppContext()
+  const ref = useRef<HTMLElement>(null)
+  const focused = useRef('')
+  useLayoutEffect(() => {
+    if (focused.current === locationKey) return
+    const button = Array.from(ref.current!.querySelectorAll<HTMLElement>('[data-focus]'))
+      .find(node => node.dataset.focus === position?.focus)
+    if (button) { button.focus({preventScroll: true}); focused.current = locationKey; finishRestore() }
+  }, [rows, locationKey])
+  return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">{rows.map(row =>
+    <button key={row.key} data-focus={`category:${row.key}`} aria-current={route.category === row.key ? 'page' : undefined}
+      onClick={() => go(row.key === 'all' ? photosPath(route.category ? route.query : row.query) :
+        `/browse/${row.key}${route.category && route.query ? `?${new URLSearchParams({q: route.query})}` : ''}`)}>
+      {row.title}
+    </button>)}</nav>
+}
+
+function Rail({section, active}: {section: BrowseRow, active: boolean}) {
+  const {route, go, position, finishRestore} = useAppContext()
+  const ref = useRef<HTMLDivElement>(null)
+  const key = `rail:${section.key}`
+  const [offset, setOffset] = useState(() => {
+    if (position?.rails[key]) return Math.floor(position.rails[key].offset / 48) * 48
+    const left = position?.scroll[key] || 0
+    const width = window.innerWidth < 768 ? (window.innerWidth - 32) * .82 + 12 : 276
+    return Math.max(0, Math.floor(left / width / 48) * 48)
+  })
+  const total = useRef(0)
+  const step = useRef(276)
+  const [layout, setLayout] = useState({step: 276, overflow: false})
+  const restored = useRef(false)
+  const pendingLeft = useRef<number | null>(null)
+  const {data, error, retry} = useBrowse(route.category, section.key, offset, active,
+    !restored.current ? position?.rails[key]?.key || '' : '')
+  useEffect(() => { if (!active) restored.current = false }, [active])
+  if (data) total.current = data.total
+  useLayoutEffect(() => {
+    const node = ref.current!
+    const measure = () => {
+      const card = node.querySelector<HTMLElement>('.group-card')
+      if (!card) return
+      const prior = step.current
+      const index = Math.round(node.scrollLeft / prior)
+      step.current = card.getBoundingClientRect().width +
+        (window.innerWidth < 768 ? 12 : 16)
+      if (prior !== step.current) node.scrollLeft = index * step.current
+      const overflow = node.scrollWidth > node.clientWidth + 2
+      setLayout(previous => previous.step === step.current && previous.overflow === overflow
+        ? previous : {step: step.current, overflow})
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    if (pendingLeft.current != null && data && data.offset === offset) {
+      node.scrollLeft = pendingLeft.current
+      pendingLeft.current = null
+      node.style.scrollSnapType = ''
+    }
+    if (!restored.current && data) {
+      const saved = position?.rails[key]
+      if (saved) {
+        if (data.offset !== offset) setOffset(data.offset)
+        const index = data.groups?.findIndex(group => group.key === saved.key) ?? -1
+        node.scrollLeft = (index >= 0 ? data.offset + index : saved.offset) * step.current - saved.delta
+      }
+      if (position?.focusRail === key) {
+        const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
+        const index = Math.max(0, Math.min(cards.length - 1, (position.rails[key]?.offset || 0) - data.offset))
+        ;(cards.find(card => card.dataset.group === position.focus) || cards[index])?.focus({preventScroll: true})
+      }
+      restored.current = true
+      if (position?.focusRail === key) finishRestore()
+    }
+    return () => observer.disconnect()
+  }, [data])
+  function shift(direction: number) {
+    const node = ref.current!
+    const cards = Math.max(1, Math.floor(node.clientWidth / step.current))
+    node.scrollLeft = Math.max(0, Math.round(node.scrollLeft / step.current) *
+      step.current + direction * cards * step.current)
+  }
+  return <>
+    <div className="rail-heading"><h2>{section.title}</h2>
+      <span>{section.count} photos and videos</span>
+      {layout.overflow && <><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
+      <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></>}
+    </div>
+    {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
+    <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
+      onScroll={event => {
+        const next = Math.max(0, Math.floor(event.currentTarget.scrollLeft / step.current) - 2)
+        if ((next < offset || next >= offset + 40) && pendingLeft.current == null) {
+          pendingLeft.current = event.currentTarget.scrollLeft
+          event.currentTarget.style.scrollSnapType = 'none'
+          setOffset(next)
+        }
+      }}>
+      <div className="rail-space" style={{width: (data?.offset || offset) * layout.step}} />
+      {data?.groups?.map(group => {
+        const cover = group.covers[0]
+        const src = cover && getHigherPreviewUrl(cover.previews, 512)
+        return <Link className="group-card" key={group.key} data-group={group.key} data-offset={data.offset + data.groups!.indexOf(group)} to={photosPath(group.query)}
+          onClick={event => { event.preventDefault(); go(photosPath(group.query), group.title) }}>
+          <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>
+          <strong>{group.title}</strong>
+          <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
+            {group.count} photos and videos</small>
+        </Link>
+      })}
+      {!data && !error && <div className="group-card"><div className="group-cover" />
+        <span role="status">Loading groups…</span></div>}
+      <div className="rail-space" style={{width: data ?
+        Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
+        Math.max(0, total.current - offset - 1) * layout.step}} />
+    </div>
+  </>
+}
+
+export function Browse() {
+  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode} = useAppContext()
+  const home = useBrowse('home')
+  const [offset, setOffset] = useState(position?.sectionOffset || 0)
+  const sectionRestored = useRef(false)
+  const sections = useBrowse(route.category, '', offset, !route.home,
+    !sectionRestored.current ? position?.section || '' : '')
+  const ref = useRef<HTMLDivElement>(null)
+  const [active, setActive] = useState<string[]>([])
+  useLayoutEffect(() => {
+    const node = ref.current
+    if (!node || !sections.data) return
+    const restore = () => {
+      const section = Array.from(node.querySelectorAll<HTMLElement>('[data-section]'))
+        .find(section => section.dataset.section === position?.section)
+      if (section) node.scrollTop += section.getBoundingClientRect().top -
+        node.getBoundingClientRect().top - (position?.sectionDelta || 0)
+    }
+    restore()
+    if (!sectionRestored.current && position?.section && sections.data.offset !== offset)
+      setOffset(sections.data.offset)
+    sectionRestored.current = true
+    const observer = new ResizeObserver(restore)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [sections.data])
+  useEffect(() => { setOffset(position?.sectionOffset || 0); setActive([]); sectionRestored.current = false }, [route.category])
+  useEffect(() => {
+    if (!ref.current) return
+    const observer = new IntersectionObserver(entries => {
+      setActive(previous => {
+        let next = previous
+        for (const entry of entries) {
+          const key = (entry.target as HTMLElement).dataset.section!
+          if (entry.isIntersecting && !next.includes(key)) next = next.concat(key).slice(-8)
+        }
+        return next
+      })
+    }, {root: ref.current, rootMargin: '200px'})
+    ref.current.querySelectorAll('[data-section]').forEach(node => observer.observe(node))
+    return () => observer.disconnect()
+  }, [sections.data])
+  if (home.error) return <main className="empty-state" role="alert">{home.error}
+    <button onClick={home.retry}>Retry</button></main>
+  const categories = (home.data?.categories || []).filter(row =>
+    !(row.key === 'years' && disabled('date') || row.key === 'people' &&
+      (disabled('people') || disabled('tag')) || row.key === 'trips' &&
+      (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
+  return <main className={`browse ${route.home ? 'browse-home' : ''}`}>
+    <Categories rows={categories} />
+    {route.home ? <>
+      {panel === 'search' && <div className="inline-search"><SearchPanel /></div>}
+      {route.query ? <><div className="search-caption"><h2>{route.query}</h2>
+        {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
+      </div><List /></> : <div className="recent"><h2>Recent photos</h2>
+        <div className="recent-photos">{page.items.slice(0, 6).map(item =>
+          <button key={item.id} aria-label={`Open ${item.date} ${item.id}`}
+            onClick={() => openItem(item.id)}><img alt=""
+              src={getHigherPreviewUrl(item.previews, 512) || undefined} />
+            {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}</button>)}</div>
+        {error && <p role="alert">{error}</p>}
+        {loading && <p role="status">Loading photos…</p>}
+        {!loading && !page.total && <p>No photos yet <button onClick={() => void reset()}>Refresh</button></p>}
+      </div>}
+    </> : <div className="year-sections" ref={ref} data-position="sections" data-offset={offset}>
+      {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
+      {sections.error && <p role="alert">{sections.error}
+        <button onClick={sections.retry}>Retry</button></p>}
+      {sections.data?.sections?.map(section => <section key={`${route.category}:${route.query}:${section.key}`}
+        data-section={section.key} className="year-section">
+        <Rail section={section} active={active.includes(section.key)} />
+      </section>)}
+      {sections.data && !sections.data.total && <p>No photos in this category</p>}
+      {sections.data && offset + sections.data.sections!.length < sections.data.total &&
+        <button onClick={() => setOffset(offset + 48)}>Next years</button>}
+    </div>}
+  </main>
+}

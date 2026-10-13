@@ -13,7 +13,7 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
-    style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
+    data-photo={item.id} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
     <button aria-label={`Open ${item.date} ${item.id}`} aria-pressed={selectMode ? selected.has(item.id) : undefined}
       onPointerDown={event => {
         pressed.current = false
@@ -39,8 +39,8 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
 export function FluentList({rows, onVisible, onScroll}: {
   rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void,
 }) {
-  const {page, loading, error, firstVisible, more, before, lastViewed} = useAppContext()
-  return <VirtualScroll items={rows} onScroll={onScroll} lastId={lastViewed.current} onVisible={(first, last) => {
+  const {page, loading, error, firstVisible, more, before, lastViewed, position} = useAppContext()
+  return <VirtualScroll items={rows} onScroll={onScroll} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)
     if (loading || error) return

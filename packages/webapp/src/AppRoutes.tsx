@@ -5,17 +5,25 @@ import { PanelSlot } from './panels/PanelSlot'
 import { List } from './list/List'
 import { MediaView } from './single/MediaView'
 import { Map } from './map/Map'
+import { Browse } from './browse/Browse'
+import { photosPath } from './routes'
 
 export function AppRoutes() {
-  const {route, disabled, selectMode} = useAppContext()
+  const {route, disabled, selectMode, panel, reduceMotion} = useAppContext()
   if (!route.valid || route.name === 'years' && disabled('date') ||
-    route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map'))
+    route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
+    route.category === 'years' && disabled('date') ||
+    route.category === 'people' && (disabled('people') || disabled('tag')) ||
+    route.category === 'trips' && (disabled('journey') || disabled('tag')) ||
+    route.category === 'places' && disabled('map'))
     return <Navigate to="/" replace />
-  return <div className={`gallery ${route.viewer ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''}`}>
+  if (route.name === 'years') return <Navigate to={route.query ? photosPath(route.query) : '/browse/years'} replace />
+  if (route.name === 'tags') return <Navigate to="/browse/albums" replace />
+  return <div data-reduce-motion={reduceMotion || undefined} className={`gallery ${route.viewer ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''}`}>
     <NavBar />
     <div className="gallery-content">
-      {route.viewer ? <MediaView /> : route.name === 'map' ? <Map /> : <List key={route.query} />}
-      <PanelSlot />
+      {route.viewer ? <MediaView /> : route.name === 'map' ? <Map /> : route.home || route.category ? <Browse /> : <List key={route.query} />}
+      {panel !== 'search' && <PanelSlot />}
     </div>
   </div>
 }
