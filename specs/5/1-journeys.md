@@ -16,8 +16,8 @@ object classes.
 Google Photos and Apple Photos group such photos into trips, name them by
 place and month, type them by scene, and show who was there. Reveries keeps
 photos private, so the same grouping must run on the host with the data the
-host already has. [Screen simplification](../4/1-screen-simplification.md)
-reserves a Journeys panel and the fourth phone tab for it.
+host already has. This draft proposes a Journeys panel and fourth phone tab
+using the shared slot in [spec 4/1](../4/1-screen-simplification.md).
 
 ## Prior art
 
@@ -185,6 +185,9 @@ gallery process.
 
 ## Code pointers
 
+These existing modules are extension points for the draft. They do not imply
+that the proposed feature or its checks are implemented.
+
 - `go/cmd/reveries/state.go` — the generation load. Derived journey and
   experience events are built here once per database load and applied before
   the events file.
@@ -192,8 +195,8 @@ gallery process.
   list; it does not change.
 - `go/internal/events/apply.go` — the tag mechanism the derived events use;
   it does not change.
-- `go/internal/server/semantic.go` — cosine similarity and the 0.05 cutoff,
-  reused for type scoring.
+- `go/internal/query/vectors.go` — vector identity and cosine similarity.
+- `go/internal/server/semantic.go` — the 0.05 semantic cutoff for type scoring.
 - `go/internal/extractor/pipeline.go`,
   `go/internal/extractor/api_client.go` — extraction writes
   `journey-prompts.json` through the embeddings client.
@@ -202,11 +205,12 @@ gallery process.
 - `go/cmd/reveries/config.go` — reads `places` for the home points.
 - `packages/webapp/src/navbar/Pages.schema.json` — the `journey` flag;
   `pnpm build:config` regenerates `reveries.config.schema.json`.
-- `packages/webapp/src/tags/Tags.tsx` — the cover card grid the Journeys
+- `packages/webapp/src/panels/TagPanel.tsx` — the cover card grid the Journeys
   panel copies.
-- `specs/4/1-screen-simplification.md` — the registry entry and the slot.
-- `specs/4/2-server-owned-search.md` — the suggestion route that carries the
-  `journeys` rows and leaves journey tags out of `tags`.
+- `packages/webapp/src/panels/registry.ts` — the registry for a proposed panel.
+- `specs/4/1-screen-simplification.md` — the shared slot contract.
+- `go/cmd/reveries/suggest.go` — the suggestion route to extend with journey
+  rows and the draft tag exclusions.
 - `specs/4/3-tags-replace-collections.md` — the MCP tool list, which this
   spec leaves unchanged.
 - `go/cmd/reveries/state_test.go`, `go/internal/extractor/pipeline_test.go`,

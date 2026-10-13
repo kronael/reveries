@@ -28,7 +28,7 @@ Errors carry a stable machine code and a human message.
 JPEG request bodies are bounded before decode. Image dimensions are checked
 against `MAX_PIXELS`. `/embeddings` and `/text-embed` return normalized vectors
 with the full model and revision identity. The gallery compares equal model,
-version, and dimensions only.
+version, optional revision, and dimensions only. Two absent revisions match.
 
 Object responses retain `cocossd` metadata and `[x, y, width, height]` boxes.
 Face responses retain `face-api` metadata. Both expose the actual runtime model
@@ -52,6 +52,6 @@ browser does not need an inference URL or a separate cross-origin policy.
 - `go/internal/database/build.go` preserves embedding and descriptor identity.
 - `go/internal/server/semantic.go` owns native semantic query preparation.
 - `go/internal/server/text_embed.go` owns the same-origin inference proxy.
-- `packages/plugin/src/query/semanticQueryPlugin.ts` owns browser ranking.
+- `go/internal/server/search_query.go` owns bare-text search preparation.
 - `inference-api/tests/models/test_pipeline.py` verifies full native extraction.
 - `inference-api/Dockerfile` owns the offline model image.

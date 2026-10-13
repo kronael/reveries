@@ -35,7 +35,8 @@ MCP exposes tools only. It does not expose MCP resources in this scope.
 - `plugins()` returns compiled and service plugin status.
 
 Tool results include useful metadata and relative preview URLs. Vector payloads
-are omitted. Semantic search uses the same prepared query path as REST.
+are omitted. Search uses the database route: bare text matches metadata and
+`semantic:` requests semantic search. Entry inspection uses `/api/entry/{id}`.
 
 ## Mutation
 
@@ -48,10 +49,10 @@ actions fail before persistence.
 Basic-auth users are the active identity boundary. An operator can give an MCP
 client a dedicated user. The same user rules apply to REST and MCP.
 
-OAuth and tag or source-path access control are deferred. Query filters are a
-view feature and are not an authorization boundary. MCP does not expose source
-configuration, original-file deletion, arbitrary event actions, or filesystem
-paths. RV83 remains open until file routes enforce the accepted access model.
+OAuth and tag or source-path access control are deferred. Query filters
+constrain entry reads and similarity seeds, but do not authorize tag targets
+or files. MCP does not expose source configuration, original-file deletion,
+arbitrary event actions, or filesystem paths. RV83 remains open until file routes enforce the accepted access model.
 
 ## Code pointers
 

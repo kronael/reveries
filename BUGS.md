@@ -221,64 +221,45 @@ success having indexed nothing.
 - **Status:** open
 - **Fix:** document it, and name the config directory in the error message.
 
-## RV40 — An unknown comparison key matches every entry (2026-09-28, decided)
+## RV40 — Unknown comparisons must fail closed (2026-09-28, decided)
 
-`cmpFilter` sets `ast.filter = () => true` when no entry in its `cmpFilters`
-table matches the key, and reports the miss only through `queryErrorHandler` —
-which defaults to `ignoreUnknownExpressions` and, server-side, is a plain
-`log.info` that never fails the request. Observed against the fixture gallery
-after RV35 was fixed: `GET /api/database.json?q=bogus:dog` answers 200 with all
-sixteen entries while `q=semantic:dog` answers with one, and the server logs
-`Query error occured: undefined`.
+An explicit key defines the caller's scope. Ignoring a misspelled key can
+return plausible results outside that scope. Decision D5 requires a hard
+error for an unsupported comparison.
 
-A key written with an explicit comparison operator is a scope the caller chose.
-Silently ignoring it turns a typo, a disabled feature or a plugin that failed to
-load into a result that looks correct — the same failure shape RV35 had, for
-every key other than `semantic`. The fail-closed instinct of spec 3/1's
-persistence contract argues for a hard query error.
-
-The blast radius is every mistyped key. The decision (D5) leaves the browser
-as it is and fails closed on the Go server only.
+Go serves browser search, suggestions, and database queries. A `cmp` no table
+or plugin serves, or a `keyValue` no rule rewrites, returns HTTP 400. Other
+unsupported node types retain the separate RV92 gap.
 
 - **Severity:** high
 - **Scope:** query API
 - **Affected:** every query naming a key no plugin handles
-- **Source:** `go/internal/query/context.go` `UnknownKeyError`, `go/internal/server/query_executor.go`
+- **Source:** `go/internal/query/context.go` `UnknownKeyError`, `go/internal/server/query_context.go`
 - **Status:** decided
-- **Fix:** on the Go server a `cmp` no table row or plugin serves, and a
-  `keyValue` no rule rewrites, ends the query with `Unknown cmp mapping.
-  key=<key>, op=<op>` (`op` is `:` for a `keyValue`), which `GET
-  /api/database.json?q=` answers as a 400 with `Failed to filter database with
-  query '<q>': Error: <message>`. `go/cmd/reveries/query_test.go` pins the
-  message and `search.spec.js` checks the body over HTTP. Every other query
-  error is logged, not fatal.
+- **Fix:** unknown comparisons fail with `Unknown cmp mapping. key=<key>, op=<op>`.
+  The database route wraps this in `Failed to filter database with query`.
+  `go/cmd/reveries/query_test.go` and `tests/e2e/specs/search.spec.js` pin the
+  error contract; `go/cmd/reveries/search_test.go` covers the page route.
 
-## RV41 — Free text means different things in the browser and the API (2026-09-28, decided)
+## RV41 — Search text and database text have distinct contracts (2026-09-28, decided)
 
-`SemanticQueryPlugin`'s query-level transform rewrites bare words into
-`semantic:<text>` and orders the result by similarity. Registering it
-server-side unchanged would have turned `GET /api/database.json?q=dog` from the
-`stringifyEntry` bag of words match it is today into a semantic search, and tied
-every text query to the inference service being reachable. That is a contract change to a
-working route with a blast radius past `semantic:`, so RV35's fix applies the
-rewrite only in a `browserContext`; the server answers an explicit `semantic:`
-term and leaves free text alone.
+Bare text on the search and suggestion routes means semantic search. Go
+prepares that text query and defaults these routes to descending date order.
+Bare text on `/api/database.json` means flattened metadata search and needs no
+inference request. Explicit `semantic:` selects semantic search there.
 
-The product question stays open. The webapp's search box is semantic-first, and
-an MCP agent (spec 3/4) searching "dog" would plausibly want the same ranking.
-Agreeing the two means moving the rewrite into both registrations and deciding
-at the same time what a text query does when the inference service is down.
+Decision D6 preserves the database contract for API consumers, fetch, cast,
+and MCP. The browser renders the search route; it has no separate query engine.
 
 - **Severity:** medium
 - **Scope:** query API, semantic search
-- **Affected:** free text queries made outside the browser
-- **Source:** `packages/plugin/src/query/semanticQueryPlugin.ts`, `go/internal/server/semantic.go`
+- **Affected:** callers choosing between search and database routes
+- **Source:** `go/internal/server/search_query.go`, `go/internal/server/semantic.go`, `go/cmd/reveries/mcp.go`
 - **Status:** decided
-- **Fix:** free text on the API stays the bag of words match, and `semantic:`
-  is the explicit term (D6). The Go server's semantic plugin
-  (`go/internal/server/semantic.go`) rewrites no free text, so a text query
-  needs no inference service. The MCP `search` tool takes the query text as it
-  is; a semantic search writes `semantic:"<text>"` in it (`go/cmd/reveries/mcp.go`).
+- **Fix:** search-mode bare text becomes semantic. Database bare text remains
+  metadata search. `go/internal/server/search_query_test.go` pins both modes.
+  MCP `search` forwards the query unchanged to the database route, so semantic
+  requests use `semantic:"<text>"` explicitly.
 
 ## RV48 — The extraction boundary is named three different ways (2026-09-28, proposed)
 
@@ -296,7 +277,7 @@ on, which is why it is recorded instead of applied:
   an alias is a second path through `go/internal/cli/defaults.go`.
 - `--api-server`'s describe strings live in `go/internal/cli/commands.go`.
 - The server's error bodies are asserted verbatim by
-  `packages/webapp/src/init/useSearchFilter.test.js` and
+  `go/internal/server/semantic_test.go` and
   `go/cmd/reveries/text_embed_test.go`.
 
 The directory, the spec file and every document were renamed to inference
@@ -305,7 +286,7 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Severity:** low
 - **Scope:** configuration, CLI help, server error bodies
 - **Affected:** anyone reading the config or an error message after the docs
-- **Source:** `go/internal/cli/defaults.go`, `go/internal/cli/commands.go`, `go/internal/server/text_embed.go`, `go/internal/server/semantic.go`, `packages/plugin/src/query/semanticQueryPlugin.ts`
+- **Source:** `go/internal/cli/defaults.go`, `go/internal/cli/commands.go`, `go/internal/server/text_embed.go`, `go/internal/server/semantic.go`, `go/internal/server/search_query.go`
 - **Status:** proposed
 - **Fix:** rename to `extractor.inference` with the old key accepted for one
   release, and move the CLI and error prose in the same change.
@@ -571,15 +552,15 @@ The query fixtures carry no such letters.
 
 ## RV83 — A filtered user can fetch the files of an entry the filter hides (2026-10-04, open)
 
-`user filter` rewrites queries, so it holds for `database.json`, the index page
-and the share pages. `/files/<path>` serves any file under the storage
-directory to anyone the auth gate lets through (`handleFiles`), so a user
+`user filter` constrains database, search, suggestion, entry, index, and share
+queries, including similarity seeds. `/files/<path>` serves any file under
+the storage directory to anyone the auth gate lets through (`handleFiles`), so a user
 whose filter hides an entry still gets its
 previews and originals by URL. A path is a content hash, so it has to be known
 first; the events routes do not run a query either and carry entry ids.
 `handlePushEvent` (`go/cmd/reveries/events.go`) and the MCP `tag` tool accept
 target ids the user's filter hides, because neither runs a query, so the gap
-is on the write side too, and `/api/collections*` lists hidden entry ids.
+is on the write side too.
 
 - **Severity:** medium
 - **Scope:** Go server, per-user access control
@@ -698,17 +679,17 @@ under `protected` have no cross-origin protection, while `/mcp` has
 `http.NewCrossOriginProtection`, and `handlePushEvent` does not check the
 Content-Type. A page on another site, opened in a browser on a whitelisted
 address (loopback by default) or against an open gallery, reads the whole
-database (ACAO `*`, no credentials needed), PUTs or DELETEs collections (the
-preflight is approved) and posts tag events as a simple `text/plain` request.
+database (ACAO `*`, no credentials needed) and posts tag events as a simple
+`text/plain` request.
 Observed: the preflight answers 204 with `GET,HEAD,PUT,PATCH,POST,DELETE`; a
-cross-site PUT of a collection gets 200; a cross-site `text/plain` POST to
+cross-site `text/plain` POST to
 `/api/events` gets 201; a cross-site GET of the database gets 200 with ACAO
 `*`. Whether browsers attach cached Basic credentials to these requests was not
 checked. Which origins to allow, if any, is the owner's decision.
 
 - **Severity:** high
 - **Scope:** Go server, every REST route
-- **Affected:** collections, events and the database of a whitelisted or open gallery
+- **Affected:** events and the database of a whitelisted or open gallery
 - **Source:** `go/internal/server/http_middleware.go` `CORS`, `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/events.go` `handlePushEvent`
 - **Measured:** `go/cmd/reveries/auth_test.go::TestACrossSiteRequestCannotReadOrMutate`
 - **Status:** open — needs sign-off
@@ -996,15 +977,15 @@ the pattern runs.
 - **Status:** open
 - **Fix:** export the index's gitignore matcher and use it in both places.
 
-## RV110 — Each tag edit makes the server reload the whole database and tells every browser to reload (2026-10-12, open)
+## RV110 — Each tag edit reloads the whole server database and refreshes browser pages (2026-10-12, open)
 
 The watcher sees the server's own append to `events.db` and calls `reload()`,
 which re-reads the full database and broadcasts `databaseReloaded`, although
 `acceptEvent` has already re-projected the events. Observed on the SSE stream
 after one `POST /api/events`: the event message, then
 `{"type":"server","action":"databaseReloaded"}` about 100 ms later. Every
-browser re-fetches the database for every tag edit, and event POSTs wait on
-`refreshMutex` during the reload.
+browser refreshes its loaded page for each message. Viewers also refresh the
+current entry. Event POSTs wait on `refreshMutex` during the full server reload.
 
 - **Severity:** medium
 - **Scope:** Go server, event handling
