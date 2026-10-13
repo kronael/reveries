@@ -15,8 +15,8 @@
     "schema:to-type": "dev-cli schema to-type",
     "schema:merge": "dev-cli schema merge",
     "serve": "vite preview",
-    "test": "esbuild src/utils/format.test.js --bundle --platform=node --format=esm --outfile=dist/tests/format.test.mjs && node --test dist/tests/format.test.mjs src/test/remote-console.test.js",
-    "test:components": "vitest run --config vitest.config.ts --maxWorkers=1",
+    "test": "vitest run --project unit",
+    "test:components": "vitest run --project browser",
     "typecheck": "tsc -b tsconfig.app.json tsconfig.node.json && tsc -p tsconfig.test.json"
   },
   "keywords": [

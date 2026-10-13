@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test } from 'vitest'
 
 import { humanizeDuration } from './format.ts'
 
+/** Numeric and clock durations display rounded, valid times. */
 test('numeric and ExifTool clock durations display valid times', () => {
   for (const [duration, expected] of [
     [0, '00:00'],
@@ -16,6 +17,7 @@ test('numeric and ExifTool clock durations display valid times', () => {
   }
 })
 
+/** Invalid media durations throw an error. */
 test('invalid media durations surface an error', () => {
   for (const duration of [-1, Infinity, NaN, '', 'bad', '01::02']) {
     assert.throws(() => humanizeDuration(duration), /Invalid media duration/)
