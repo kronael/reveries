@@ -49,7 +49,7 @@ export interface Face {
 }
 
 export interface Entry extends Item {
-  files: {index: string, filename: string, size: number, type: string}[]
+  files?: {index: string, filename: string, size: number, type: string}[]
   duration?: number | string
   latitude?: number
   longitude?: number

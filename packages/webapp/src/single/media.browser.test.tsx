@@ -62,7 +62,8 @@ describe('media elements', () => {
     expect(screen.queryByText(/unknown|~0y/)).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('cannot quote tag')
     await userEvent.click(screen.getByRole('button', {name: 'summer trip'}))
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3A%22summer%20trip%22')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/search/tag%3A%22summer%20trip%22'))
   })
 
   it('RV126: the viewer removes a tag from its current photo only', async () => {
@@ -84,7 +85,8 @@ describe('media elements', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Info'}))
     const button = await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'})
     await userEvent.click(button)
-    expect(screen.getByLabelText('Current URL').textContent).toContain('/map?lat=0&lng=0&zoom=14')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toContain('/map?lat=0&lng=0&zoom=14'))
   })
 
   it('RV103: panel focus suppresses viewer navigation and closed panels restore it', async () => {

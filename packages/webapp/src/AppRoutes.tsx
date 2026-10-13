@@ -7,11 +7,11 @@ import { MediaView } from './single/MediaView'
 import { Map } from './map/Map'
 
 export function AppRoutes() {
-  const {route, disabled, panel} = useAppContext()
+  const {route, disabled, selectMode} = useAppContext()
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map'))
     return <Navigate to="/" replace />
-  return <div className={`gallery ${route.viewer ? 'is-viewer' : ''} ${panel ? 'has-panel' : ''}`}>
+  return <div className={`gallery ${route.viewer ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''}`}>
     <NavBar />
     <div className="gallery-content">
       {route.viewer ? <MediaView /> : route.name === 'map' ? <Map /> : <List key={route.query} />}

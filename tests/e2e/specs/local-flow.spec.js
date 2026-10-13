@@ -63,10 +63,14 @@ const entries = async request => {
 }
 
 const search = async (page, term, submit = 'enter') => {
-  const input = page.getByRole('textbox', { name: 'Search photos, tags, places' })
+  let input = page.getByRole('textbox', { name: 'Search photos, tags, places' })
+  if (!(await input.isVisible())) {
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    input = page.getByRole('textbox', { name: 'Search suggestions' })
+  }
   await expect(input).toBeVisible()
   await input.fill(term)
-  if (submit === 'button') await input.locator('..').getByRole('button', { name: 'Search', exact: true }).click()
+  if (submit === 'button') await input.locator('..').getByRole('button', { name: /^Search/ }).click()
   else await input.press('Enter')
 }
 
@@ -153,6 +157,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await expect(photo(prefixPage, 'city-night.jpg')).toBeVisible()
   await photo(prefixPage, 'city-night.jpg').click()
   await openDetails(prefixPage)
+  await prefixPage.screenshot({path: '/tmp/reveries-redesign-m4-desktop-real.png'})
   const selectedId = new URL(prefixPage.url()).pathname.split('/').at(-1)
   expect(selectedId).toMatch(/^[0-9a-f]{40}$/)
   const sharedURL = `${prefixURL}share/${selectedId}`
@@ -175,11 +180,26 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const mobilePage = await mobile.newPage()
   const mobileWatch = watchPage(mobilePage)
   await mobilePage.goto('./')
-  const mobileInput = mobilePage.getByRole('textbox', { name: 'Search photos, tags, places' })
+  await mobilePage.getByRole('button', { name: 'Search', exact: true }).click()
+  const mobileInput = mobilePage.getByRole('textbox', { name: 'Search suggestions' })
   await mobileInput.focus()
   await expect(mobileInput).toBeFocused()
-  await search(mobilePage, 'filename:golden-retriever.jpg', 'button')
+  await mobileInput.fill('filename:golden-retriever.jpg')
+  await mobilePage.getByRole('button', { name: 'Search by meaning' }).click()
   await expect(photo(mobilePage, 'golden-retriever.jpg')).toBeVisible()
+  await photo(mobilePage, 'golden-retriever.jpg').click()
+  await expect(mobilePage.getByRole('button', {name: 'Next photo'})).toBeHidden()
+  await expect(mobilePage.getByRole('button', {name: /Back/})).toBeVisible()
+  await expect(mobilePage.getByRole('button', {name: 'Info', exact: true})).toBeVisible()
+  await expect(mobilePage.getByRole('button', {name: 'More', exact: true})).toBeVisible()
+  await mobilePage.getByRole('button', {name: 'Tag', exact: true}).click()
+  await expect(mobilePage.getByRole('combobox', {name: 'Add tag'})).toBeVisible()
+  const tagSheet = mobilePage.getByRole('complementary', {name: 'Tag panel'})
+  await expect.poll(() => tagSheet.evaluate(element => {
+    const bounds = element.getBoundingClientRect()
+    return {top: Math.round(bounds.top), height: Math.round(bounds.height)}
+  })).toEqual({top: 322, height: 422})
+  await mobilePage.screenshot({path: '/tmp/reveries-redesign-m4-phone-real.png'})
   assertClean(mobileWatch)
   await mobile.close()
 })
@@ -245,6 +265,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
   await Promise.all([page.goto('./'), second.goto('./')])
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(3)
 
+  await expect(photo(page, 'fixture-video.webm')).toContainText('00:01')
   const dogButton = photo(page, 'golden-retriever.jpg')
   await dogButton.focus()
   await expect(dogButton).toBeFocused()

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
 mapfile -d '' sources < <(find packages/webapp/src -type f \( -name '*.ts' -o -name '*.tsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' -print0 | sort -z)
 handwritten=()

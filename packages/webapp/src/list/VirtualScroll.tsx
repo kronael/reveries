@@ -2,9 +2,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 type Row = {top: number, height: number, columns: {item: {id: string}, index: number}[]}
 
-export function VirtualScroll<T extends Row>({items, children, onVisible, lastId = ''}: {
+export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, lastId = ''}: {
   items: T[], children: (row: T) => ReactNode,
-  onVisible: (first: number, last: number) => void, lastId?: string,
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, lastId?: string,
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef({id: lastId, delta: 0})
@@ -42,7 +42,7 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, lastId
   }, [start, end, items, view.height])
 
   const last = items.at(-1)
-  return <div ref={ref} className="stream-scroll" aria-label="Photo stream">
+  return <div ref={ref} className="stream-scroll" onScroll={onScroll} aria-label="Photo stream">
     <div style={{position: 'relative', height: last ? last.top + last.height : 0}}>
       {items.slice(Math.max(0, start - 2), end + 3).map(row =>
         <div key={row.columns[0].item.id} style={{position: 'absolute', top: row.top,

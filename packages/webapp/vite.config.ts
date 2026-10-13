@@ -8,7 +8,7 @@ const proxy = Object.fromEntries(['/api', '/files'].map(prefix => [prefix, {targ
 
 export default defineConfig({
   base: '',
-  build: {outDir: 'dist', sourcemap: true},
+  build: {outDir: 'dist', sourcemap: true, minify: 'terser'},
   plugins: [react(), tailwindcss(), injectAppState({state: {sources: []}})],
   resolve: {extensions: ['.ts', '.tsx', '.json']},
   server: {proxy},

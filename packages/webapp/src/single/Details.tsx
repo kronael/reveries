@@ -24,7 +24,7 @@ export function Details() {
       <button onClick={() => submit(`year:${year} month:${month}`)}>{year}-{month}</button>
       <button onClick={() => submit(`year:${year} month:${month} day:${day}`)}>{entry.date.slice(0, 10)}</button>
     </div>}
-    {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? Number(entry.duration || 0))}</p>}
+    {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     <h3>Files</h3>{entry.files?.map(file => <p key={`${file.index}:${file.filename}`}>
       {file.index}: {file.filename} · {humanizeBytes(file.size)}
       {config.sources?.some(source => source.downloadable && source.indexName === file.index) &&

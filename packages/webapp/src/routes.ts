@@ -11,6 +11,7 @@ export function routeOf(pathname: string, search: string) {
   const query = name === 'search' ? value : [context, extra].filter(Boolean).join(' ')
   const known = ['', 'search', 'years', 'similar', 'faces', 'tags', 'view', 'share', 'map']
   return {name, query, context, text: context ? extra : query, viewer,
+    seed: name === 'similar' || name === 'faces' ? value : '',
     id: viewer ? value : '', shared: name === 'share', valid: known.includes(name)}
 }
 

@@ -7,13 +7,15 @@ export function SearchInput({focus = false}: {focus?: boolean}) {
   useEffect(() => {
     if (focus) ref.current?.focus()
     const keydown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || (event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')) return
+      const editing = (event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')
+      if (event.key !== '/' || editing) return
       event.preventDefault()
-      ref.current?.focus()
+      if (window.innerWidth < 768) { if (panel !== 'search') openPanel('search') }
+      else ref.current?.focus()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [focus])
+  }, [focus, panel])
   return <form className="search-form" onSubmit={event => {
     event.preventDefault()
     submitText(text)

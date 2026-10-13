@@ -16,6 +16,7 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
+      viewport: {width: 1000, height: 700},
       instances: [{browser: 'chromium'}],
       provider: playwright(),
     },

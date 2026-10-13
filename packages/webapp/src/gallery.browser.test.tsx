@@ -44,7 +44,7 @@ describe('gallery routes', () => {
     renderGallery('/tags')
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'tag:beach')
     await userEvent.keyboard('{Enter}')
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Abeach')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Abeach'))
   })
 
   it('RV102/RV165: ignores stored query and selection on a fresh home visit', async () => {
@@ -66,7 +66,8 @@ describe('gallery routes', () => {
       tags: [{name: 'Summer trip', query, count: 2}]})))
     renderGallery('/tags')
     await userEvent.click(await screen.findByRole('button', {name: 'Summer trip'}))
-    expect(screen.getByLabelText('Current URL').textContent).toBe(`/search/${encodeURIComponent(query)}`)
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe(`/search/${encodeURIComponent(query)}`))
     expect(screen.getByRole('complementary', {name: 'Tag panel'})).toBeTruthy()
   })
 

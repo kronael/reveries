@@ -1,15 +1,27 @@
 ---
-status: planned
+status: shipped
 ---
 
 # Screen simplification
+
+## Acceptance
+
+The scoped screens pass 52 component tests and three local browser flows.
+The browser flows cover authentication, URL prefixes, phone controls, video
+durations, tag writes, restart, and source watching.
 
 ## Delivery scope
 
 Milestone 2 connects the existing Search, Tag, and Info panels to server pages.
 Milestone 4 finishes their responsive layout and visual behavior. Places,
 Journeys, and Play panels are outside this change and belong to specs 5.
-The existing `/map` route remains a standalone map.
+The existing `/map` route remains a standalone map, reached through Search →
+Open map. This action respects the `map` flag and adds no panel or tab.
+
+Search suggestions use the shared slot on both widths; desktop field focus
+stays in the bar, while the phone Search tab focuses the sheet field.
+Primary controls use the target table's 48 px minimum. The bar is 56 px.
+An expanded phone viewer sheet leaves the top scrim visible.
 
 Selection applies to the loaded result window. The action says "Select all
 loaded". A completed reset removes selected IDs absent from that window.

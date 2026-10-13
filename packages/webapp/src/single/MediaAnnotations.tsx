@@ -35,7 +35,7 @@ export function MediaAnnotations({media, imgRef, src}: {
       style={style(face)} onClick={() => navigate(`/faces/${media.id}/${index}`)}>
       {faceLabel(face)}
     </button>)}
-    {media.objects?.map((object, index) => <span key={index} className="annotation"
+    {media.objects?.map((object, index) => <span key={index} className="annotation object"
       style={style(object)}>{object.class}</span>)}
   </div>
 }

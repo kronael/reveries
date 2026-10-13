@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
@@ -10,6 +10,7 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   const {selected, selectMode, editable, toggle, openItem} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressed = useRef(false)
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
     style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
@@ -35,10 +36,13 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   </div>
 }
 
-export function FluentList({rows}: {rows: IFluentRow[]}) {
+export function FluentList({rows, onVisible, onScroll}: {
+  rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void,
+}) {
   const {page, loading, error, firstVisible, more, before, lastViewed} = useAppContext()
-  return <VirtualScroll items={rows} lastId={lastViewed.current} onVisible={(first, last) => {
+  return <VirtualScroll items={rows} onScroll={onScroll} lastId={lastViewed.current} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
+    onVisible?.(first)
     if (loading || error) return
     if (first < 10 && page.offset > 0) void before()
     else if (last >= page.items.length - 15) void more()

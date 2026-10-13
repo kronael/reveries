@@ -33,10 +33,10 @@ const ClusterDate = ({cluster, dispatch}) => {
   return (
     <>
       { fromDate != toDate &&
-        <p><a className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all from {fromDate} to {toDate}</a></p>
+        <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all from {fromDate} to {toDate}</button></p>
       }
       { fromDate == toDate &&
-        <p><a className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all at {fromDate}</a></p>
+        <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all at {fromDate}</button></p>
       }
     </>
   )
@@ -46,7 +46,7 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
   const icon = useMemo(() => {
     return L.divIcon({
       iconSize: L.point(1, 1),
-      html: `<div class="inline-block -translate-x-1/2 -translate-y-1/2 px-2 py-1 bg-gray-700 border border-gray-800 shadow-md rounded-full text-base text-gray-300">${cluster.length}</div>`
+      html: `<div class="cluster-pill">${cluster.length}</div>`
     })
   }, [cluster])
 
@@ -65,7 +65,7 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
             })}
           </div>
           {cluster.length > 16 &&
-            <p><a className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>and view {cluster.length - 16} more...</a></p>
+            <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>and view {cluster.length - 16} more...</button></p>
           }
           <ClusterDate cluster={cluster} dispatch={dispatch}/>
         </Popup>
@@ -111,7 +111,6 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
     const entriesInBound = entries.filter(entry => inBounds(entry, bounds))
     const clusters = clusterEntries(entriesInBound, distance)
 
-    // console.log(`Found ${clusters.length} clusters from ${entriesInBound.length} entries in view of ${entries.length} entries in total in ${bounds.toBBoxString()}`)
 
     return clusters.reduce<[Cluster[], Entry[]]>(([clusters, entries], cluster) => {
       if (cluster.length < 5) {

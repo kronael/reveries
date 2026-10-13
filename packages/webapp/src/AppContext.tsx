@@ -7,8 +7,13 @@ import { useAppConfig } from './config/useAppConfig'
 import { routeOf, searchPath, viewerPath } from './routes'
 import { useSingleView } from './store/single-view-store'
 import { useTagWrites } from './panels/useTagWrites'
+import { panels } from './panels/registry'
 
-type Panel = 'search' | 'tag' | 'info' | null
+type Panel = typeof panels[number]['id'] | null
+
+function routePanel(name: string) {
+  return name === 'search' ? null : panels.find(item => item.routes.some(route => route === name))?.id || null
+}
 
 function useGallery() {
   const location = useLocation()
@@ -16,7 +21,7 @@ function useGallery() {
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const windowPage = usePage(route.query, route.id, route.shared)
-  const [panel, setPanel] = useState<Panel>(route.name === 'tags' ? 'tag' : route.name === 'years' ? 'search' : null)
+  const [panel, setPanel] = useState<Panel>(routePanel(route.name))
   const [selected, setSelected] = useState(new Set<string>())
   const anchor = useRef('')
   const lastViewed = useRef('')
@@ -32,25 +37,28 @@ function useGallery() {
   const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
-  const selectMode = panel === 'tag' && editable && !route.viewer
+  const availablePanels = panels.filter(item => !disabled(item.id) && !disabled(item.flag) &&
+    (route.viewer ? item.viewer : !item.viewerOnly))
+  const selectMode = !!availablePanels.find(item => item.id === panel)?.select && editable && !route.viewer
 
   useEffect(() => {
-    if (route.name === 'tags' && !disabled('tag')) setPanel('tag')
-    if (route.name === 'years' && !disabled('date')) setPanel('search')
-    if (!route.viewer && panel === 'info') setPanel(null)
+    const owner = routePanel(route.name)
+    if (owner && availablePanels.some(item => item.id === owner)) setPanel(owner)
+    else if (!availablePanels.some(item => item.id === panel)) setPanel(null)
     setChrome(true)
   }, [location.pathname])
 
   useEffect(() => {
     setFullEntry(null)
     setEntryError('')
-    if (!route.id) return
+    const id = route.id || route.seed
+    if (!id) return
     const controller = new AbortController()
-    entry(route.id, controller.signal).then(setFullEntry).catch(error => {
+    entry(id, controller.signal).then(setFullEntry).catch(error => {
       if (error.name !== 'AbortError') setEntryError(error.message)
     })
     return () => controller.abort()
-  }, [route.id, refresh])
+  }, [route.id, route.seed, refresh])
 
   const refreshWindow = useRef(() => {})
   refreshWindow.current = () => {
@@ -74,7 +82,7 @@ function useGallery() {
   function openPanel(next: Panel) {
     const value = next === panel ? null : next
     setPanel(value)
-    if (value !== 'tag') {
+    if (!panels.find(item => item.id === value)?.select) {
       setSelected(new Set())
       anchor.current = ''
     }
@@ -117,8 +125,10 @@ function useGallery() {
     navigate(location.state?.returnTo || searchPath(route.query))
   }
 
-  return {...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel, selected, setSelected,
-    toggle, selectMode, editable, disabled, fullEntry: fullEntry?.id.startsWith(route.id) ? fullEntry : null,
+  return {availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
+    selected, setSelected,
+    toggle, selectMode, editable, disabled,
+    fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
     entryError, refresh, chrome, setChrome, searchText, setSearchText,
     lastViewed, submit, submitText, openItem, back}
 }
