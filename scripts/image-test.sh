@@ -150,7 +150,7 @@ run_inference_profile() {
   local app=$2
   local name="${name_prefix}-inference-${profile}"
   local exit_code
-  local memory_peak
+  local memory_usage
   local network_mode
   local oom_killed
   local restart_count
@@ -176,20 +176,20 @@ run_inference_profile() {
     docker_cmd container logs "$name" >&2
     return 1
   fi
-  memory_peak=$(docker_timed exec "$name" python -c '
+  memory_usage=$(docker_timed exec "$name" python -c '
 from pathlib import Path
 peak = Path("/sys/fs/cgroup/memory.peak")
 current = Path("/sys/fs/cgroup/memory.current")
 print((peak if peak.exists() else current).read_text().strip())
 ')
-  if [[ ! "$memory_peak" =~ ^[0-9]+$ ]]
+  if [[ ! "$memory_usage" =~ ^[0-9]+$ ]]
   then
     printf 'Failed: %s profile memory evidence is %q\n' \
-      "$profile" "$memory_peak" >&2
+      "$profile" "$memory_usage" >&2
     return 1
   fi
-  printf 'inference %s profile peak memory: %s bytes\n' \
-    "$profile" "$memory_peak"
+  printf 'inference %s profile memory reading: %s bytes\n' \
+    "$profile" "$memory_usage"
   docker_timed container stop --time 15 "$name" >/dev/null
   exit_code=$(docker_cmd container inspect --format '{{.State.ExitCode}}' "$name")
   oom_killed=$(docker_cmd container inspect --format '{{.State.OOMKilled}}' "$name")
