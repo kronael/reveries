@@ -97,7 +97,7 @@ func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 				names = append(names, tool.Name)
 			}
 			slices.Sort(names)
-			want := []string{"delete_collection", "get_collection", "get_entry", "list_collections", "plugins", "put_collection", "search", "tag"}
+			want := []string{"get_entry", "plugins", "search", "tag"}
 			if !reflect.DeepEqual(names, want) {
 				t.Fatalf("tools=%v", names)
 			}
@@ -121,6 +121,9 @@ func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 			var metadata map[string]json.RawMessage
 			if err := json.Unmarshal(inspected.StructuredContent.Data, &metadata); err != nil {
 				t.Fatal(err)
+			}
+			if _, found := metadata["tagQueries"]; !found {
+				t.Fatal("MCP get_entry did not use the entry route projection")
 			}
 			var embedding map[string]json.RawMessage
 			if err := json.Unmarshal(metadata["semanticEmbedding"], &embedding); err != nil {
@@ -161,21 +164,8 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	}
 	server := httptest.NewServer(gallery.routes())
 	defer server.Close()
-	_, entries := gallery.snapshot()
+	entries := gallery.snapshot().entries
 	id, _ := entries[0].Fields["id"].(string)
-	collection := map[string]any{"id": "mcp-album", "name": "Album", "kind": "slideshow", "entry_ids": []string{id}}
-	saved := mcpTool(t, server, "", "", "put_collection", collection)
-	if saved.IsError {
-		t.Fatalf("put_collection: %+v", saved)
-	}
-	list := mcpTool(t, server, "", "", "list_collections", map[string]any{})
-	if list.IsError || !bytes.Contains(list.StructuredContent.Data, []byte("mcp-album")) {
-		t.Fatalf("list: %+v", list)
-	}
-	got := mcpTool(t, server, "", "", "get_collection", map[string]any{"id": "mcp-album"})
-	if got.IsError || !bytes.Equal(got.StructuredContent.Data, saved.StructuredContent.Data) {
-		t.Fatalf("get: %+v", got)
-	}
 	tagged := mcpTool(t, server, "", "", "tag", map[string]any{"entry_ids": []string{id}, "tag": "mcp-tag", "action": "add"})
 	if tagged.IsError {
 		t.Fatalf("tag: %+v", tagged)
@@ -196,8 +186,6 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 		{"tag", map[string]any{"entry_ids": []string{}, "tag": "bad", "action": "add"}},
 		{"tag", map[string]any{"entry_ids": []string{id}, "tag": " ", "action": "add"}},
 		{"tag", map[string]any{"entry_ids": []string{id}, "tag": "bad", "action": "add", "extra": true}},
-		{"delete_collection", map[string]any{"id": "../../api/events"}},
-		{"put_collection", map[string]any{"id": "bad", "name": "", "kind": "album", "entry_ids": []string{id}}},
 		{"get_entry", map[string]any{"id": strings.Repeat("f", 40)}},
 	} {
 		result := mcpTool(t, server, "", "", invalid.name, invalid.args)
@@ -219,17 +207,11 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(restarted.collections()) != 1 || restarted.collections()[0].ID != "mcp-album" {
-		t.Fatalf("restarted=%+v", restarted.collections())
-	}
-	_, projected := restarted.snapshot()
+	projected := restarted.snapshot().entries
 	if !bytes.Contains(projected[0].Raw, []byte("mcp-tag")) {
 		t.Fatal("restart lost accepted tag")
 	}
-	removed := mcpTool(t, server, "", "", "delete_collection", map[string]any{"id": "mcp-album"})
-	if removed.IsError || len(gallery.collections()) != 0 {
-		t.Fatalf("delete: %+v", removed)
-	}
+
 }
 
 func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {

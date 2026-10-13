@@ -1,0 +1,205 @@
+/** Routed components submit server queries and keep selection and tag writes in memory. */
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { worker } from './test/server'
+import { item, searchPage, suggested } from './test/fixtures'
+import { renderGallery } from './test/gallery'
+import type { TagEvent } from './api/models'
+
+function seed() {
+  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    searchPage: searchPage([item({id: 'one'}), item({id: 'two', tags: []})])}
+}
+
+describe('gallery routes', () => {
+  it.each(['100%', 'a/b', 'a%2Fb', '#hash?', 'tag:"summer trip"'])('RV101/RV117: sends literal query %s once decoded', async term => {
+    const queries: string[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      queries.push(new URL(request.url).searchParams.get('q')!)
+      return HttpResponse.json(searchPage([]))
+    }))
+    renderGallery(`/search/${encodeURIComponent(term)}`)
+    await waitFor(() => expect(queries).toEqual([term]))
+    expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe(term)
+  })
+
+  it.each(['/years/2024', '/similar/seed', '/faces/seed/1'])('RV127: keeps context when searching from %s', async path => {
+    const queries: string[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      queries.push(new URL(request.url).searchParams.get('q')!)
+      return HttpResponse.json(searchPage([]))
+    }))
+    renderGallery(path)
+    const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
+    await userEvent.fill(field, 'red boat order by date asc')
+    await userEvent.keyboard('{Enter}')
+    const prefix = path.startsWith('/years') ? 'year:2024' : path.startsWith('/similar') ? 'similar:seed' : 'face:seed.1'
+    await waitFor(() => expect(queries.at(-1)).toBe(`${prefix} red boat order by date asc`))
+  })
+
+  it('RV127: a search from Tags opens its results without a prior list location', async () => {
+    seed()
+    renderGallery('/tags')
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'tag:beach')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Abeach'))
+  })
+
+  it('RV102/RV165: ignores stored query and selection on a fresh home visit', async () => {
+    localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'unrelated'}}))
+    localStorage.setItem('gallery-edit-mode', JSON.stringify({state: {selectedIds: {stale: true}}}))
+    seed()
+    renderGallery()
+    expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(2)
+    expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe('')
+    expect(screen.queryByText(/selected$/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    expect(await screen.findByText('Select photos to tag')).toBeTruthy()
+  })
+
+  it('uses suggestion query strings verbatim and keeps Tag open for cards', async () => {
+    seed()
+    const query = 'tag:"summer trip" order by date asc'
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested,
+      tags: [{name: 'Summer trip', query, count: 2}]})))
+    renderGallery('/tags')
+    await userEvent.click(await screen.findByRole('button', {name: 'Summer trip'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe(`/search/${encodeURIComponent(query)}`))
+    expect(screen.getByRole('complementary', {name: 'Tag panel'})).toBeTruthy()
+  })
+
+  it('RV124/RV125/RV126: trims pasted tags and uses explicit removal on matching selected photos', async () => {
+    seed()
+    const events: TagEvent[] = []
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/tags')
+    await userEvent.click(screen.getByRole('button', {name: 'Select all loaded'}))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' beach , alps , coast')
+    await waitFor(() => expect(events).toHaveLength(3))
+    expect(events.map(event => event.actions[0])).toEqual([
+      {action: 'addTag', value: 'beach'}, {action: 'addTag', value: 'alps'}, {action: 'addTag', value: 'coast'},
+    ])
+    expect(events[0].targetIds).toEqual(['one', 'two'])
+    await userEvent.click(screen.getByRole('button', {name: 'Remove tag summer'}))
+    await waitFor(() => expect(events).toHaveLength(4))
+    expect(events[3].targetIds).toEqual(['one'])
+    expect(events[3].actions).toEqual([{action: 'removeTag', value: 'summer'}])
+    expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
+  })
+
+  it('retries a failed tag chip with its exact event ID and targets', async () => {
+    seed()
+    const events: TagEvent[] = []
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return events.length === 1 ? new HttpResponse('disk full', {status: 500}) : new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/tags')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'beach')
+    await userEvent.keyboard('{Enter}')
+    expect((await screen.findByRole('alert')).textContent).toContain('disk full')
+    await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Retry beach'}))
+    await waitFor(() => expect(events).toHaveLength(2))
+    expect(events[1]).toEqual(events[0])
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('keeps a delayed failed chip across panel close and retries the same event after reopening', async () => {
+    seed()
+    const events: TagEvent[] = []
+    let finish: (() => void) | undefined
+    const delayed = new Promise<void>(resolve => { finish = resolve })
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      if (events.length === 1) {
+        await delayed
+        return new HttpResponse('storage unavailable', {status: 503})
+      }
+      return new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/tags')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', {name: 'Close Tag'}))
+    finish!()
+    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Retry holiday'}))
+    await waitFor(() => expect(events).toHaveLength(2))
+    expect(events[1]).toEqual(events[0])
+    expect(events[1].targetIds).toEqual(['one'])
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  })
+
+  it('creates tag event IDs when crypto.randomUUID is unavailable on an HTTP origin', async () => {
+    seed()
+    const getRandomValues = crypto.getRandomValues.bind(crypto)
+    vi.stubGlobal('crypto', {getRandomValues})
+    let saved: TagEvent | undefined
+    worker.use(http.post('*/api/events', async ({request}) => {
+      saved = await request.json() as TagEvent
+      return new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/tags')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(saved?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/))
+  })
+
+  it('RV164: a missing range anchor falls back to the clicked photo', async () => {
+    seed()
+    renderGallery('/tags')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Trips/Summer'}))
+    await screen.findByRole('button', {name: 'Select photo-1'})
+    await userEvent.keyboard('{Shift>}')
+    await userEvent.click(screen.getByRole('button', {name: 'Select photo-1'}))
+    await userEvent.keyboard('{/Shift}')
+    expect(screen.getByRole('button', {name: 'Select photo-1'}).getAttribute('aria-pressed')).toBe('true')
+    await userEvent.click(screen.getByRole('button', {name: 'Close Tag'}))
+    expect(screen.queryByText(/selected$/)).toBeNull()
+  })
+
+  it('refreshes the authoritative page and closes its SSE connection on unmount', async () => {
+    class Source {
+      static instances: Source[] = []
+      onmessage: ((event: {data: string}) => void) | null = null
+      close = vi.fn()
+      constructor(public url: string) { Source.instances.push(this) }
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'before'})])}
+    const offsets: string[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      offsets.push(new URL(request.url).searchParams.get('offset')!)
+      return HttpResponse.json(searchPage([item({id: 'after'})]))
+    }))
+    const {unmount} = renderGallery()
+    expect(screen.getByRole('button', {name: /Open .* before/})).toBeTruthy()
+    act(() => Source.instances[0].onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    expect(await screen.findByRole('button', {name: /Open .* after/})).toBeTruthy()
+    expect(offsets).toEqual(['0'])
+    unmount()
+    expect(Source.instances[0].close).toHaveBeenCalledOnce()
+  })
+
+  it('shows only browsing cards when editing is disabled', async () => {
+    seed()
+    window.__homeGallery!.disabled = ['edit', 'serverEvents']
+    renderGallery('/tags')
+    const panel = within(screen.getByRole('complementary', {name: 'Tag panel'}))
+    expect(await panel.findByRole('button', {name: 'summer'})).toBeTruthy()
+    expect(panel.queryByRole('combobox', {name: 'Add tag'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
+  })
+})

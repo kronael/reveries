@@ -152,8 +152,6 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runDatabaseRemoveCLI(ctx, invocation, runtime)
 	case "storage purge":
 		runErr = runStoragePurgeCLI(invocation, runtime)
-	case "export static":
-		runErr = runExportStaticCLI(ctx, invocation, runtime)
 	case "export meta":
 		runErr = runExportMetaCLI(invocation, runtime)
 	case "fetch":
@@ -837,7 +835,7 @@ Commands:
   database    Create or remove database entries
   server      Start the web server
   storage     Purge unreferenced storage files
-  export      Export metadata or a static gallery
+  export      Export metadata sidecars
   fetch       Fetch and merge a remote gallery
   cast        Cast a gallery slideshow
   interactive Open the command menu

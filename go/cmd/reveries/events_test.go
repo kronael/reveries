@@ -33,6 +33,10 @@ func TestPushEventRejectsBadRequestsBeforePersistence(t *testing.T) {
 		{name: "missing id", body: strings.Replace(valid, `"id":"event-1",`, "", 1), status: 400},
 		{name: "missing targets", body: strings.Replace(valid, `["entry"]`, "[]", 1), status: 400},
 		{name: "missing actions", body: strings.Replace(valid, `[{"action":"addTag","value":"red"}]`, "[]", 1), status: 400},
+		{name: "put collection", body: strings.ReplaceAll(
+			strings.Replace(valid, "addTag", "putCollection", 1), `"red"`,
+			`{"id":"entry","name":"Album","kind":"album","entryIds":[]}`), status: 400},
+		{name: "delete collection", body: strings.Replace(valid, "addTag", "deleteCollection", 1), status: 400},
 		{name: "unknown action", body: strings.Replace(valid, "addTag", "renameTag", 1), status: 400},
 		{name: "numeric target", body: strings.Replace(valid, `"entry"`, "1", 1), status: 400},
 		{name: "numeric action value", body: strings.Replace(valid, `"red"`, "1", 1), status: 400},

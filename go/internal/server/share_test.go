@@ -38,7 +38,7 @@ func TestShareWebappStateAppendsAfterWhatIsConfigured(t *testing.T) {
 	shared := ShareWebappState(state)
 
 	disabled, _ := propertyValue(shared, "disabled").([]string)
-	want := []string{"map", "database", "serverEvents", "events", "edit", "pwa"}
+	want := []string{"map", "serverEvents", "edit"}
 	if !reflect.DeepEqual(disabled, want) {
 		t.Errorf("disabled = %v", disabled)
 	}

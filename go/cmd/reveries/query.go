@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
@@ -14,6 +15,16 @@ import (
 func (gallery *Gallery) query(
 	request *http.Request, entries []*query.Entry, text string,
 ) ([]*query.Entry, error) {
+	result, err := gallery.executeQuery(request, entries, text, false)
+	if err != nil {
+		return nil, err
+	}
+	return result.Entries, nil
+}
+
+func (gallery *Gallery) executeQuery(
+	request *http.Request, entries []*query.Entry, text string, search bool,
+) (*plugins.QueryResult, error) {
 	username, ignoreAuth := server.RequestUser(request.Context())
 	peer, _, err := net.SplitHostPort(request.RemoteAddr)
 	if err != nil {
@@ -28,34 +39,14 @@ func (gallery *Gallery) query(
 	})
 
 	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
+	queryContext.Plugin["search"] = search
 	result, err := gallery.queries.Execute(
 		request.Context(), entries, text, queryContext,
 	)
 	if err != nil {
 		return nil, err
 	}
-	return result.Entries, nil
-}
-
-// firstEntries reports the entries the index page carries, as the requesting
-// user sees them. A failing query yields none, so the page still renders.
-func (gallery *Gallery) firstEntries(
-	request *http.Request, entries []*query.Entry,
-) []any {
-	first := server.FirstEntries(
-		entries, initialEntryCount,
-		func(all []*query.Entry) ([]*query.Entry, error) {
-			selected, err := gallery.query(request, all, "")
-			if err != nil {
-				gallery.logf(
-					"Failed to query database for first entries. "+
-						"Return empty list: %s", server.ErrorChain(err),
-				)
-			}
-			return selected, err
-		},
-	)
-	return rawEntries(first)
+	return result, nil
 }
 
 func rawEntries(entries []*query.Entry) []any {
@@ -71,7 +62,7 @@ type sharedPage struct {
 	// shared is false for a path that addresses no entry; the page then
 	// carries the first entries.
 	shared          bool
-	entries         []any
+	entries         []*query.Entry
 	metaTags        string
 	disableFeatures bool
 }
@@ -88,7 +79,7 @@ func (gallery *Gallery) sharePage(
 	}
 	page := sharedPage{
 		shared:          true,
-		entries:         []any{},
+		entries:         []*query.Entry{},
 		disableFeatures: kind == "share",
 	}
 	if !server.IsShareID(id) {
@@ -102,7 +93,7 @@ func (gallery *Gallery) sharePage(
 	if len(found) == 0 {
 		return page, nil
 	}
-	page.entries = rawEntries(found[:1])
+	page.entries = found[:1]
 	page.metaTags = server.SocialMetaTags(
 		server.MetaEntryOf(found[0].Fields), gallery.metaRequest(request),
 	)

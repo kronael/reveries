@@ -1,23 +1,22 @@
 # Reveries query language
 
-Reveries keeps the HomeGallery query language in the native Go server and in
-the retained browser packages. The two runtimes add different plugins around
-the shared syntax.
-
-The small [query package README](packages/query/README.md) explains how to inspect parser trees.
-Use this file for queries that people can enter or send to the API.
+Reveries runs the HomeGallery query language in Go. The browser sends query
+strings and renders the returned pages. The server owns parsing, filtering,
+vector comparisons, and ordering.
 
 ## Where a query runs
 
 | Entry point | Query behavior |
 | --- | --- |
-| Browser search | Filters loaded entries. Bare text becomes a semantic image query. Structured fields remain metadata filters |
-| Native `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
-| Native CLI query options | Use the same Go query executor. Available compiled plugins depend on the command context |
+| `GET /api/search.json` and `/api/suggest.json` | Bare text becomes a semantic image query. Structured fields filter metadata. Default order is date descending |
+| `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
+| MCP `search` | Uses the database API contract |
+| CLI query options | Use Go query execution with the command's compiled plugin context |
 
-The [browser binding](packages/webapp/src/init/useSearchFilter.ts), [native
-database handler](go/cmd/reveries/main.go), and [native query
-executor](go/internal/server/query_executor.go) define these boundaries.
+The [search transforms](go/internal/server/search_query.go),
+[database handler](go/cmd/reveries/main.go), and
+[query executor](go/internal/server/query_executor.go) define these boundaries.
+The database route also serves `fetch` and `cast`.
 
 ## Examples
 
@@ -38,9 +37,7 @@ For example, `tag:a or tag:b type:image` means `(tag:a or tag:b) and type:image`
 Keywords accept all-lowercase or all-uppercase spelling. Mixed forms such as `Order BY` do not parse.
 Field names are case-sensitive. Use the spelling in the tables below.
 See the executable [native grammar](go/internal/query/grammar.go) and [parser
-tests](go/internal/query/parser_test.go). The retained
-[`@home-gallery/query` grammar](packages/query/src/parser/grammar.ne) defines
-the browser parse.
+tests](go/internal/query/parser_test.go).
 
 ## Comparison operators
 
@@ -91,8 +88,7 @@ Use `date = 2024-06-15` for one day. Use `year:2024` or `month:6` for a date par
 Use `not location:value` to exclude a location because `location != value` can match when any component differs.
 The native [keys and aliases](go/internal/query/keys.go), [comparison
 table](go/internal/query/cmp_table.go), and [filters](go/internal/query/filters.go)
-define these rules. The browser keeps the corresponding behavior in
-[`@home-gallery/query`](packages/query/src/query/cmp-filter.js).
+define these rules. A directory query matches the exact path, not its children.
 
 ## Lists and ranges
 
@@ -107,8 +103,7 @@ tags all in (vacation sunny)
 
 No other core field implements list membership.
 Use singular `tag` for one direct comparison.
-See the native [list filters](go/internal/query/filters.go) and the retained
-[browser filters](packages/query/src/query/in-list-filter.js).
+See the [list filters](go/internal/query/filters.go).
 
 `key in [low:high]` includes both limits.
 Ranges support `date`, date parts, file size, dimensions, ISO, ratio, duration, and coordinates.
@@ -161,7 +156,10 @@ tag:"order"
 ```
 
 Bare file values can contain slashes, as in `file:vacation/sunset.JPG`.
-Let the HTTP client encode the complete native API query:
+Suggestion rows and entry `tagQueries` supply ready query strings. Use those
+strings unchanged. A stored name that the grammar cannot represent produces a
+visible suggestion error or a per-tag entry error. Let the HTTP client encode
+the complete API query:
 
 ```sh
 curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
@@ -185,9 +183,9 @@ Known keys and counts default to descending order. Add `asc` or `desc` to overri
 Equal values use the entry date as a tie breaker in the same direction.
 `random` shuffles the results and ignores a direction.
 
-The browser adds `order by date desc` when a normal route has no order clause.
-A year route adds ascending date order. The native API preserves catalogue
-order when no plugin adds an order.
+Search and suggestion routes add `order by date desc` when no order clause
+exists, including year, semantic, similar-image, and face searches. The database
+API preserves catalogue order when no plugin adds an order.
 The semantic plugin also accepts `order by semantic` with a semantic comparison.
 It defaults to descending similarity. An explicit `asc` reverses that order.
 
@@ -195,55 +193,70 @@ It defaults to descending similarity. An explicit `asc` reverses that order.
 semantic:"red boat" order by semantic desc
 ```
 
-See native [ordering](go/internal/query/order_by.go) and the [browser
-defaults](packages/webapp/src/plugin/defaultQueryPlugin.ts).
+See [ordering](go/internal/query/order_by.go) and
+[search defaults](go/internal/server/search_query.go).
 
-## Plugin-only keys
+## Prepared query keys
 
-| Key | Runtime | Behavior |
-| --- | --- | --- |
-| `semantic:"text"` | Browser and native server | Requests a SigLIP text vector, keeps compatible entries with similarity at least `0.05`, and orders by score |
-| `similar:<entry-id-prefix>` | Browser | Uses compatible SigLIP vectors or paired legacy hashes. The similar route normally supplies this expression |
-| `face:<entry-id-prefix>.<face-index>` | Browser | Uses the selected zero-based face descriptor. The face route normally supplies this expression |
+| Key | Behavior |
+| --- | --- |
+| `semantic:"text"` | Requests a text vector and keeps compatible entries with similarity at least `0.05` |
+| `similar:<entry-id-prefix>` | Compares compatible embeddings or paired legacy hashes, with score at least `0.5` |
+| `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
 
-Browser bare text becomes one semantic expression. A query such as `red boat tag:harbor` sends `red boat` for embedding and keeps the tag filter.
-Native API bare text searches flattened metadata instead. That metadata includes the short ID, type, date, camera and location text,
-the first filename, tags, object classes, face expressions, and face age decades.
+These keys run on server query routes. Browser routes supply the seed terms
+for similar-image and face searches. The seed resolves through the same user
+filter as the results. Hidden or missing seeds produce no matches.
+Configured user filters cannot contain similar or face seeds.
 
-Semantic search needs matching model, checkpoint revision, and vector
-dimensions. The wire comparison uses model, version, and dimensions. The
-Python service puts `model@revision` in `version`, so revision identity remains
-part of that comparison. See [persisted compatibility](ARCHITECTURE.md#persisted-contracts).
-Similar-image search uses a minimum score of `0.5`. Face search uses a distance below `0.55` and matching descriptor models.
-See the native [semantic plugin](go/internal/server/semantic.go), browser [semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts), [similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
-[face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts), and [metadata text](packages/query/src/stringify-entry.js).
+Search-route bare text becomes a semantic expression. For `red boat tag:harbor`,
+Go embeds `red boat` and keeps the tag filter. Database-route bare text searches
+flattened metadata: short ID, type, date, camera and location text, first
+filename, tags, objects, face expressions, and face age decades.
+
+Semantic and similar-image comparisons require equal model, version, optional
+revision, and dimensions. Both absent revision fields match. Python's native
+SigLIP `version` contains the checkpoint revision. See
+[persisted compatibility](ARCHITECTURE.md#persisted-contracts).
+
+Face descriptors require equal full `descriptorModel` and dimensions. Missing
+model names mean `face-api`. The model name without its `@` revision selects
+the threshold; matching still requires the full identity.
+
+| Model | Accepted distance |
+| --- | --- |
+| `face-api` | Below `0.55` |
+| `opencv/face_recognition_sface` | Below `1.128` |
+
+An unsupported seed model returns HTTP 400. Database semantic queries default
+to descending similarity. To rank media seeds, use `order by similar` for
+descending score or `order by face` for ascending distance. Search-route date
+ordering applies unless an explicit order selects a different key.
+See [semantic preparation](go/internal/server/semantic.go),
+[media queries](go/internal/server/media_query.go),
+[vector identity](go/internal/query/vectors.go), and
+[metadata text](go/internal/query/stringify_entry.go).
 
 Compiled Go plugins can add query keys or searchable text and are registered in
 deterministic dependency order. HTTP plugins are configured only by base URL.
 They declare extraction capabilities, schemas, and entry field paths through
 `GET /plugin.json`. They do not ship mapper code or add browser handlers. See
 the [compiled registry](go/internal/plugins/compiled.go), [service
-adapter](go/internal/plugins/service.go), and browser [query
-executor](packages/plugin/src/query/queryExecutor.ts).
+adapter](go/internal/plugins/service.go), and
+[query executor](go/internal/server/query_executor.go).
 
 ## Errors and unknown expressions
 
-A syntax error stops execution. The browser shows an alert and clears the
-result list. The native database API returns HTTP 400.
+A syntax error stops execution and returns HTTP 400. The browser shows an
+alert with a retry action. Unsupported comparisons and `key:value` expressions
+also fail with HTTP 400, including `unknown:value tag:holiday` and
+`not unknown:value`.
 
-The browser installs a match-all filter for an unsupported clause and logs that
-it skipped the expression. The native server rejects an unsupported comparison
-or `key:value` expression. Other unsupported constructs call its error handler,
-which logs the error and continues.
-Plugin preparation can reject a query, including when the text embedding request fails.
-
-In the browser, `unknown:value tag:holiday` behaves like `tag:holiday`, and
-`not unknown:value` matches no entries because `not` reverses the match-all
-clause. The native API returns 400 for both unknown comparisons. An unknown
+Other unsupported constructs call the error handler, which logs the error and
+continues. RV92 in [BUGS.md](BUGS.md) records this remaining gap. An unknown
 order key uses a constant score and falls back to date ordering.
+Plugin preparation can reject a query, including a failed embedding request.
 
-Use only documented expressions and check representative results.
-The behavior comes from native [query assembly](go/internal/query/assemble.go)
-and [server context](go/internal/server/query_context.go), plus the browser
-[filter factory](packages/query/src/query/factory.js) and [error
-handler](packages/webapp/src/init/useSearchFilter.ts).
+Use documented expressions and check representative results. See
+[query assembly](go/internal/query/assemble.go) and
+[server context](go/internal/server/query_context.go).

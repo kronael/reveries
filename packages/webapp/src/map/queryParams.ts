@@ -1,57 +1,32 @@
 import { useEffect } from 'react'
 import { useMap } from 'react-leaflet'
+import { useLocation, useNavigate } from 'react-router-dom'
 
-import { useNavigate, useLocation } from 'react-router-dom'
-
-import useListLocation from '../utils/useListLocation'
-
-const throttle = (fn, delay): [() => void, () => void] => {
-  let id
-
-  const wrapper = () => {
-    if (id) {
-      return
-    }
-    id = setTimeout(() => {
-      id = false;
-      fn()
-    }, delay)
+export function initialView(search: string) {
+  const params = new URLSearchParams(search)
+  function number(key: string, fallback: number, min: number, max: number) {
+    const text = params.get(key)
+    const value = text?.trim() ? Number(text) : NaN
+    return Number.isFinite(value) && value >= min && value <= max ? value : fallback
   }
-
-  const cancel = () => clearTimeout(id)
-
-  return [wrapper, cancel]
+  return {lat: number('lat', 0, -90, 90), lng: number('lng', 0, -180, 180), zoom: number('zoom', 2, 1, 18)}
 }
 
-export const useQueryParams = () => {
+export function QueryParams() {
   const map = useMap()
-  const location = useLocation()
-  const listLocation = useListLocation()
   const navigate = useNavigate()
-
+  const location = useLocation()
   useEffect(() => {
-    const [onChange, onChangeCancel] = throttle(() => {
+    const change = () => {
       const {lat, lng} = map.getCenter()
-      const zoom = map.getZoom()
-      const search = new URLSearchParams({ lat: lat.toFixed(4), lng: lng.toFixed(4), zoom: `${zoom}` });
-      navigate(`${location.pathname}?${search.toString()}`, {replace: true, state: { listLocation }});
-    }, 200)
-
-    map.on('zoomend', onChange)
-    map.on('moveend', onChange)
-
-    return () => {
-      map.off('zoomend', onChange)
-      map.off('moveend', onChange)
-      onChangeCancel()
+      const params = new URLSearchParams(location.search)
+      params.set('lat', lat.toFixed(4))
+      params.set('lng', lng.toFixed(4))
+      params.set('zoom', String(map.getZoom()))
+      navigate(`/map?${params}`, {replace: true})
     }
-  }, [])
-
-  return null
-}
-
-export const QueryParams = () => {
-  useQueryParams()
-
+    map.on('moveend', change)
+    return () => { map.off('moveend', change) }
+  }, [map, location.search, navigate])
   return null
 }

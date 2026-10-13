@@ -1,32 +1,38 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+/** Map routes reject malformed coordinates and keep zero-valued positions visible. */
+import { screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { renderGallery } from '../test/gallery'
+import { item, searchPage } from '../test/fixtures'
+import { worker } from '../test/server'
+import { initialView } from './queryParams'
 
-import { AppContextProvider } from '../AppContext'
-import { Boundary } from '../test/boundary'
-import { Map } from './Map'
+describe('standalone map', () => {
+  it('RV166: uses finite defaults for malformed map parameters', () => {
+    expect(initialView('?lat=nope&lng=Infinity&zoom=-2')).toEqual({lat: 0, lng: 0, zoom: 2})
+    expect(initialView('?lat=0&lng=0&zoom=14')).toEqual({lat: 0, lng: 0, zoom: 14})
+  })
 
-const renderMap = (url: string) => render(
-  <Boundary>
-    <style>{'.w-screen{width:600px}.h-screen{height:400px}'}</style>
-    <MemoryRouter initialEntries={[url]}>
-      <AppContextProvider>
-        <Routes>
-          <Route path="/map" element={<Map />} />
-        </Routes>
-      </AppContextProvider>
-    </MemoryRouter>
-  </Boundary>,
-)
+  it('RV166: a malformed map URL still renders the map controls', async () => {
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
+    renderGallery('/map?lat=abc&lng=16.6')
+    expect(await screen.findByRole('button', {name: 'Zoom in'})).toBeTruthy()
+    expect(await screen.findByText('No photos have a location.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 
-describe('map route', () => {
-  beforeAll(async () => { await page.viewport(1400, 900) })
-
-  it.fails('RV166: /map?lat=abc&lng=16.6 does not blank the app', async () => {
-    renderMap('/map?lat=abc&lng=16.6')
-    await new Promise(r => setTimeout(r, 1000))
-    expect(screen.queryByRole('alert')?.textContent ?? '').toBe('')
-    expect(screen.queryByRole('textbox', {name: 'Search media'})).not.toBeNull()
+  it('requests at most 1000 bound photos and shows the subset warning', async () => {
+    const requests: URL[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const url = new URL(request.url)
+      requests.push(url)
+      return HttpResponse.json(searchPage([item({lat: 0, lng: 0})], 0, 2000))
+    }))
+    renderGallery('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer')
+    expect(await screen.findByText('Showing 1 of 2000 photos. Zoom in to see more.')).toBeTruthy()
+    await waitFor(() => expect(requests.some(url => url.searchParams.get('limit') === '1000')).toBe(true))
+    const q = requests.find(url => url.searchParams.get('limit') === '1000')!.searchParams.get('q')!
+    expect(q).toMatch(/^latitude in \[.+\] longitude in \[.+\] tag:summer$/)
+    expect(screen.getByRole('button', {name: 'Marker'})).toBeTruthy()
   })
 })

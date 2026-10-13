@@ -1,56 +1,62 @@
-import { useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { MapContainer, TileLayer } from 'react-leaflet'
-
-import { NavBar } from '../navbar/NavBar'
-import { useEntryStore } from "../store/entry-store";
-import { FitBounds } from './FitBounds'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { useAppContext } from '../AppContext'
+import { request } from '../api/api'
+import type { Page } from '../api/models'
 import { ClusterMarkers } from './ClusterMarker'
-import useBodyDimensions from "../utils/body-dimensions"
-import useListLocation from '../utils/useListLocation'
-import { QueryParams } from "./queryParams"
+import { QueryParams, initialView } from './queryParams'
+import type { GeoItem } from './cluster'
 
-
-export const Map = () => {
-  const entries = useEntryStore(state => state.entries)
-  const {width} = useBodyDimensions()
-  const geoEntries = useMemo(() => entries.filter(e => e.latitude && e.longitude), [entries])
-
+function MapPhotos() {
+  const map = useMap()
+  const {route, refresh, submit, openItem} = useAppContext()
+  const [bounds, setBounds] = useState(map.getBounds())
+  const [page, setPage] = useState<Page | null>(null)
+  const [error, setError] = useState('')
   const navigate = useNavigate()
-  const listLocation = useListLocation()
-
-  const dispatch = useCallback(action => {
-    const type = action.type
-    switch (type) {
-      case 'entryClick':
-        const entry = action.entry
-        navigate(`/view/${entry.shortId}`, {state: { listLocation }})
-        break;
-      case 'clusterClick':
-        const cluster = action.cluster
-        const {south, west, north, east} = cluster
-        navigate(`/search/latitude in [${south.toFixed(4)}:${north.toFixed(4)}] and longitude in [${west.toFixed(4)}:${east.toFixed(4)}]`)
-        break;
-      case 'viewDateRange':
-        navigate(`/search/date in ['${action.from.substring(0, 10)}':'${action.to.substring(0, 10)}']`)
-        break;
+  useMapEvents({moveend: () => setBounds(map.getBounds())})
+  useEffect(() => {
+    const controller = new AbortController()
+    const s = Math.max(-90, bounds.getSouth())
+    const n = Math.min(90, bounds.getNorth())
+    const w = Math.max(-180, bounds.getWest())
+    const e = Math.min(180, bounds.getEast())
+    const q = `latitude in [${s}:${n}] longitude in [${w}:${e}] ${route.query}`.trim()
+    setError('')
+    request<Page>(`api/search.json?${new URLSearchParams({q, limit: '1000'})}`, {signal: controller.signal})
+      .then(result => { if (!controller.signal.aborted) setPage(result) })
+      .catch(reason => { if (!controller.signal.aborted) setError(reason.message) })
+    return () => controller.abort()
+  }, [bounds, route.query, refresh])
+  const entries = page?.items.filter((item): item is GeoItem => Number.isFinite(item.lat) && Number.isFinite(item.lng)) || []
+  return <>
+    {error && <div className="map-message" role="alert">{error}</div>}
+    {page && <div className="map-message" role="status">{page.total > entries.length
+      ? `Showing ${entries.length} of ${page.total} photos. Zoom in to see more.`
+      : entries.length ? `${entries.length} photos` : 'No photos have a location.'}</div>}
+    <ClusterMarkers entries={entries} width={map.getSize().x} dispatch={(action: any) => {
+      if (action.type === 'entryClick') openItem(action.entry.id)
+      if (action.type === 'clusterClick') {
+        const {south, north, west, east} = action.cluster
+        submit(`latitude in [${south}:${north}] longitude in [${west}:${east}] ${route.query}`.trim())
       }
-  }, [])
+      if (action.type === 'viewDateRange')
+        navigate(`/search/${encodeURIComponent(`date in ['${action.from.slice(0, 10)}':'${action.to.slice(0, 10)}'] ${route.query}`.trim())}`)
+    }} />
+  </>
+}
 
-  return (
-    <>
-      <NavBar disableEdit={true} />
-      <div className="fixed top-0 w-screen h-screen mt-12">
-        <MapContainer scrollWheelZoom={true} style={{width: '100%', height: '100%'}}>
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <QueryParams />
-          <FitBounds entries={geoEntries} />
-          <ClusterMarkers entries={geoEntries} width={width} dispatch={dispatch}/>
-        </MapContainer>
-      </div>
-    </>
-  )
+export function Map() {
+  const location = useLocation()
+  const view = initialView(location.search)
+  return <main className="map-view">
+    <MapContainer center={[view.lat, view.lng]} zoom={view.zoom} minZoom={1}
+      maxBounds={[[-90, -180], [90, 180]]} style={{width: '100%', height: '100%'}}>
+      <TileLayer attribution='&copy; OpenStreetMap contributors'
+        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" noWrap />
+      <QueryParams />
+      <MapPhotos />
+    </MapContainer>
+  </main>
 }

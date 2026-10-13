@@ -6,17 +6,11 @@
  */
 
 /**
- * List of plugin urls to load
- */
-export type PluginUrls = string[];
-/**
  * List of feature flags to disable. By default all features are enabled.
  *
  * The feature flags can also be disabled by query param 'disabled'
  */
-export type FeatureFlags = (
-  ("serverEvents" | "events" | "edit") | "database" | "pwa" | ("offlineDatabase" | "worker") | string
-)[];
+export type FeatureFlags = ("serverEvents" | "edit")[];
 /**
  * List of downloadable media sources. This list will be injected from the server
  */
@@ -41,14 +35,10 @@ export interface AppConfig {
    * Title of the webapp
    */
   title?: string;
-  pluginManager?: PluginManager;
   disabled?: FeatureFlags;
   sources?: MediaSources;
   pages?: Pages;
   format?: FormatUtils;
-}
-export interface PluginManager {
-  plugins?: PluginUrls;
 }
 /**
  * Customize pages

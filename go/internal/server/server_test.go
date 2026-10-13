@@ -1,7 +1,6 @@
 package server
 
 import (
-	"errors"
 	"io"
 	"math"
 	"net/http"
@@ -1070,68 +1069,6 @@ func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
 	}
 	if !reflect.DeepEqual(names, []string{"type", "limit", "offset", "created", "data"}) {
 		t.Errorf("paged body = %v", names)
-	}
-}
-
-func TestFirstEntriesReturnsTheLeadingEntries(t *testing.T) {
-	entries := []any{"a", "b", "c", "d", "e"}
-	keep := func(all []any) ([]any, error) { return all, nil }
-
-	tests := []struct {
-		label string
-		count float64
-		want  []any
-	}{
-		{label: "fewer than held", count: 2, want: []any{"a", "b"}},
-		{label: "exactly the size", count: 5, want: entries},
-		{label: "more than held", count: 10, want: entries},
-		{label: "none at all", count: 0, want: []any{}},
-		{label: "a negative count", count: -1, want: []any{}},
-	}
-
-	for _, test := range tests {
-		got := FirstEntries(entries, test.count, keep)
-		if !reflect.DeepEqual(got, test.want) {
-			t.Errorf("%s: entries = %v, want %v", test.label, got, test.want)
-		}
-	}
-}
-
-func TestFirstEntriesHandlesAnEmptyDatabaseAndFailures(t *testing.T) {
-	called := false
-	empty := FirstEntries(nil, 5, func([]any) ([]any, error) {
-		called = true
-		return nil, nil
-	})
-	if len(empty) != 0 {
-		t.Errorf("entries = %v, want none", empty)
-	}
-	// An empty database short circuits before the filter runs.
-	if called {
-		t.Error("the filter ran for an empty database")
-	}
-
-	// A failing filter yields no entries rather than an error.
-	failed := FirstEntries([]any{"a"}, 5, func([]any) ([]any, error) {
-		return nil, errNoEntries
-	})
-	if len(failed) != 0 {
-		t.Errorf("entries = %v, want none after a failure", failed)
-	}
-}
-
-var errNoEntries = errors.New("query failed")
-
-// The key carries the moment it was built, so no two calls share one and the
-// cache can never be hit. See BUGS.md RV21.
-func TestFirstEntriesCacheKeyIsNeverReused(t *testing.T) {
-	first := FirstEntriesCacheKey("alice", 10, "1000")
-	second := FirstEntriesCacheKey("alice", 10, "1001")
-	if first == second {
-		t.Error("two keys built at different moments matched")
-	}
-	if !strings.HasPrefix(first, "firstEntries:alice:10") {
-		t.Errorf("key = %q", first)
 	}
 }
 

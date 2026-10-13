@@ -111,7 +111,6 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 		},
 		{"files are gated", call{path: "/files/" + previewPath, peer: remote}, 401},
 		{"plugins are gated", call{path: "/api/plugins.json", peer: remote}, 401},
-		{"collections are gated", call{path: "/api/collections.json", peer: remote}, 401},
 		{"the events stream is gated", call{path: "/api/events.json", peer: remote}, 401},
 		{"the index page is gated", call{path: "/", peer: remote}, 401},
 		{"a view page is gated", call{path: "/view/abc", peer: remote}, 401},
@@ -160,19 +159,6 @@ func TestAGalleryWithoutUsersStaysOpen(t *testing.T) {
 	routes := newRoutes(t, "")
 	if got := (call{path: "/api/database.json", peer: remote}).serve(routes).Code; got != 200 {
 		t.Errorf("status %d, want 200", got)
-	}
-}
-
-func TestIndexStateNamesAUserAndDisablesPWA(t *testing.T) {
-	routes := newRoutes(t, withUsers)
-
-	named := call{path: "/", peer: remote, headers: basicHeader("alice:secret")}.serve(routes)
-	if !strings.Contains(named.Body.String(), `"disabled":["pwa"]`) {
-		t.Errorf("a named user's page lacks pwa: %s", named.Body.String())
-	}
-	anonymous := call{path: "/", peer: loopback}.serve(routes)
-	if strings.Contains(anonymous.Body.String(), "pwa") {
-		t.Errorf("an anonymous page carries pwa: %s", anonymous.Body.String())
 	}
 }
 
@@ -229,7 +215,7 @@ func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
 
 // CORS answers every origin with `*` and approves every preflight before auth,
 // and the REST routes have no cross-origin check, so a page on another site
-// can read the database and change collections or tags from a whitelisted
+// can read the database and change tags from a whitelisted
 // browser.
 func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 	t.Skip("RV91: CORS allows every origin and the REST routes have no cross-origin check")
@@ -246,10 +232,7 @@ func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 		routes.ServeHTTP(recorder, request)
 		return recorder
 	}
-	if got := serve(http.MethodPut, "/api/collections/x", "application/json",
-		`{"id":"x","name":"n","kind":"album","entryIds":[]}`).Code; got != http.StatusForbidden {
-		t.Errorf("cross-site PUT collection: status %d, want 403", got)
-	}
+
 	if got := serve(http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
 		`{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],`+
 			`"actions":[{"action":"addTag","value":"x"}]}`).Code; got != http.StatusForbidden {
@@ -304,14 +287,13 @@ func TestAForeignHostIsRefused(t *testing.T) {
 	}
 }
 
-// RelativeBase counts the segments of the decoded path, so a one-segment id
-// that carries encoded slashes gets a base that climbs above the prefix.
 func TestTheBaseFollowsTheEscapedPath(t *testing.T) {
-	t.Skip("RV116: RelativeBase counts the segments of the decoded path")
-	body := call{path: "/view/a%2Fb%2Fc", peer: loopback}.serve(newRoutes(t, "")).Body.String()
-	if !strings.Contains(body, `<base href="../">`) {
-		base := regexp.MustCompile(`<base href="[^"]*">`).FindString(body)
-		t.Errorf("a one-segment id with encoded slashes gets base %s", base)
+	routes := newRoutes(t, "")
+	for _, path := range []string{"/view/a%2Fb%2Fc", "/search/a%2Fb"} {
+		response := call{path: path, peer: loopback}.serve(routes)
+		if response.Code != 200 || !strings.Contains(response.Body.String(), `<base href="../">`) {
+			t.Errorf("%s = %d %s", path, response.Code, response.Body)
+		}
 	}
 }
 

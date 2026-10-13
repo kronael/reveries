@@ -1,359 +1,51 @@
-import * as icons from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import * as React from "react";
+import { useAppContext } from '../AppContext'
+import { formatDate, humanizeBytes, humanizeDuration } from '../utils/format'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { faceLabel } from './face-label'
+import { useNavigate } from 'react-router-dom'
 
-import { addTags } from '../api/ApiService';
-import { type Tag } from "../api/models";
-import { useAppConfig } from "../config/useAppConfig";
-import { useTagDialog } from "../dialog/use-tag-dialog";
-import type { Entry } from "../store/entry";
-import { classNames } from "../utils/class-names";
-import { formatDate, humanizeBytes, humanizeDuration } from "../utils/format";
-import { MediaViewDisableFlags } from "./MediaViewPage";
-import { FeatureFlags } from '../config/AppConfig';
-import { toAbsoluteUrl } from '../utils/toAbsoluteUrl';
-import { faceLabel } from './face-label';
-
-const sourceUrl = (index: string, filename: string) => {
+export function sourceUrl(index: string, filename: string) {
   const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
   return toAbsoluteUrl(`api/sources/${encodeURIComponent(index)}/${path}`)
 }
 
-export const Details = ({entry, dispatch}: {entry: Entry, dispatch: any}) => {
-  const appConfig = useAppConfig()
-  const disabledFeatures = appConfig.disabled || [] as FeatureFlags
-  const disabledFlags = appConfig.pages?.mediaView?.disabled || [] as MediaViewDisableFlags
-  const dateFormat = appConfig.format?.date || '%d.%m.%y'
-  const timeFormat = appConfig.format?.time || '%H:%M:%S'
-  const {openDialog, setDialogVisible} = useTagDialog()
-
-  if (!entry) {
-    return (<></>)
-  }
-
-  const duration = humanizeDuration(entry.duration)
-
-  const dispatchSearch = (query: string) => {
-    dispatch({type: 'search', query})
-  }
-
-  const escapeSearchValue = (value: string) => /[\s+]/.test(value) ? `"${value}"` : value
-
-  const queryTerm = (key, value, op?) => {
-    let query
-    if (key && value && op) {
-      query = `${key}${op}${escapeSearchValue(value)}`
-    } else if (key && value) {
-      query = `${key}:${escapeSearchValue(value)}`
-    } else if (key) {
-      query = `${escapeSearchValue(key)}`
-    }
-    return query
-  }
-
-  const searchLink = (text, query) => {
-    return <button type="button" className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" key={query} onClick={() => dispatchSearch(query)} title={`Search for '${query}'`}>{text}</button>
-  }
-
-  const simpleSearchLink = (text, key?, value?) => {
-    let query = queryTerm(key || text, value)
-    return searchLink(text, query)
-  }
-
-  const sepSpan = sep => {
-    return (
-      <span className="px-1">{sep}</span>
-    )
-  }
-
-  const mapFile = file => {
-    const indexTerm = queryTerm('index', file.index)
-    const isDownloadable = !!appConfig.sources?.find((source) => source.downloadable && source.indexName === file.index);
-
-    const filename = file.filename
-    const links: React.JSX.Element[] = []
-    let lastPos = 0
-    filename.replace(/[\\/]/g, (sep, pos) => {
-      const name = filename.substring(lastPos, pos)
-      const path = filename.substring(0, pos)
-      const pathTerm = queryTerm('path', path, '~')
-      links.push(searchLink(name, `${indexTerm} ${pathTerm}`))
-      links.push(sepSpan(sep))
-      lastPos = pos + 1
-    })
-    const basename = filename.substring(lastPos)
-    links.push(searchLink(basename, queryTerm('filename', basename, '~')))
-
-    return [
-      simpleSearchLink(file.index, `index:${file.index}`),
-      sepSpan(':'),
-      ...links,
-      ` ${humanizeBytes(file.size)}`,
-      isDownloadable && (
-        <a href={sourceUrl(file.index, file.filename)} target="_blank" rel="noreferrer" className="px-1 text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" title={`Download original file ${file.filename}`}>
-          download <FontAwesomeIcon icon={icons.faArrowUpRightFromSquare} className="pl-1 text-gray-400 hover:text-gray-200"/>
-        </a>
-      ),
-    ]
-  }
-
-  const mainFileData = entry.files[0];
-  const mainFilename = mainFileData.filename.replace(/.*[/\\]/g, '')
-
-  const hasAddress = entry => entry.road || entry.city || entry.country
-
-  const hasGeo = entry => entry.latitude || entry.longitute
-
-  const GeoLink = entry => {
-    const { latitude, longitude } = entry
-    if (!latitude || !longitude) {
-      return null
-    }
-
-    return (
-      <button type="button" key={`${entry.shortId}-geo`} className="text-gray-300 break-all rounded hover:cursor-pointer hover:bg-gray-600 hover:text-gray-200" onClick={() => dispatch({type: 'map'})}>
-        {latitude.toFixed(4)},{longitude.toFixed(4)} (open map)
-      </button>
-    )
-  }
-
-  const origTags: Tag[] = (entry.tags || []).map(name => ({name, remove: false}))
-  const objects = entry.objects || []
-
-  const onSubmit = async ({tags}: {tags: Tag[]}) => {
-    const tagNames = tags.map(({name}) => name)
-    const origTagNames = entry.tags || []
-    const tagActions = origTagNames.filter(name => !tagNames.includes(name)).map(name => ({name, remove: true}))
-    tagActions.push(...tagNames.filter(name => !origTagNames.includes(name)).map(name => ({name, remove: false})))
-    if (tagActions.length) {
-      await addTags([entry.id], tagActions)
-    }
-    setDialogVisible(false)
-  }
-
-  const editTags = () => {
-    openDialog({initialTags: origTags, onSubmit})
-  }
-
-  function copyShareUrlToClipboard(e) {
-    e.preventDefault();
-    navigator.clipboard.writeText(getShareUrl());
-  }
-
-  function getShareUrl() {
-    return toAbsoluteUrl("share/" + entry.shortId);
-  }
-
-  return (
-    <>
-      <div className="p-4">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xl text-gray-300">Media Details</h3>
-          <button type="button" aria-label="Close media details" className="flex items-center justify-center w-6 h-6 rounded hover:bg-gray-700 hover:cursor-pointer"
-            onClick={() => dispatch({type: 'toggleDetails'})}
-            title="Close media details">
-            <FontAwesomeIcon icon={icons.faXmark} className="text-gray-700 hover:text-gray-400 active:text-gray-200"/>
-          </button>
-        </div>
-        <div className="flex flex-col gap-6 text-gray-500">
-          <div className="flex">
-            <div className="w-8">
-              <FontAwesomeIcon icon={icons.faIdCard} className="text-gray-300"/>
-            </div>
-            <div>
-              <p>{mainFilename}</p>
-              <p>{simpleSearchLink(entry.type, 'type', entry.type)} {entry.id.substring(0, 7)}</p>
-              <p>{duration !== '00:00' && (
-                <>{duration}, </>
-              )}{entry.width}x{entry.height}</p>
-            </div>
-          </div>
-          <div className="flex">
-            <div className="w-8">
-              <FontAwesomeIcon icon={icons.faCalendar} className="text-gray-300"/>
-            </div>
-            <div>
-              <p>
-                <DateFormat entry={entry} format={dateFormat} searchLink={searchLink}/>
-              </p>
-              <p>
-                {formatDate(timeFormat, entry.date)}
-              </p>
-            </div>
-          </div>
-          <div className="flex">
-            <div className="flex-shrink-0 w-8">
-              <FontAwesomeIcon icon={icons.faFolder} className="text-gray-300"/>
-            </div>
-            <div>
-              {entry.files.map(mapFile).map(l => (
-                <>
-                  <p>{l}</p>
-                </>
-              ))}
-            </div>
-          </div>
-          { !disabledFlags.includes('map') && (hasAddress(entry) || hasGeo(entry)) && (
-            <div className="flex">
-              <div className="flex-shrink-0 w-8">
-                <FontAwesomeIcon icon={icons.faMapPin} className="text-gray-300"/>
-              </div>
-              <div>
-                {entry.road && (
-                  <p>{simpleSearchLink(entry.road, 'road', entry.road)}</p>
-                )}
-                {entry.city && (
-                  <p>{simpleSearchLink(entry.city, 'city', entry.city)}</p>
-                )}
-                {entry.country && (
-                  <p>{simpleSearchLink(entry.country, 'country', entry.country)}</p>
-                )}
-                {hasGeo(entry) && (
-                  <p className={classNames({'mt-2': hasAddress(entry)})}>{GeoLink(entry)}</p>
-                )}
-              </div>
-            </div>
-          )}
-          { !!entry.description && (
-            <>
-              <div className="flex">
-                <div className="flex-shrink-0 w-8">
-                  <FontAwesomeIcon icon={icons.faNewspaper} className="text-gray-300"/>
-                </div>
-                <div>
-                  <p className="inline-flex flex-wrap gap-2">{entry.description}</p>
-                </div>
-              </div>
-            </>
-          )}
-          {!disabledFlags.includes('tag') && (entry.tags?.length > 0 || (!disabledFlags.includes('edit') && !disabledFeatures.includes('edit'))) && (<div className="flex">
-            <div className="flex-shrink-0 w-8">
-              <FontAwesomeIcon icon={icons.faTags} className="text-gray-300"/>
-            </div>
-            <div>
-              <p className="inline-flex flex-wrap gap-2">
-                {entry.tags.map(tag => (
-                  <button type="button" className="px-2 py-1 text-gray-300 bg-gray-800 rounded hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer" onClick={() => dispatchSearch(`${queryTerm("tag", tag)}`)} title={`Search for tag ${tag}`}>{tag}</button>
-                ))}
-                {!disabledFlags.includes('edit') && !disabledFeatures?.includes('edit') && (
-                  <button type="button" className="flex items-center gap-2 px-2 py-1 text-gray-500 bg-transparent border border-gray-700 rounded group inset-1 hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer active:bg-gray-600" onClick={editTags} title="Edit single tags">
-                    <FontAwesomeIcon icon={icons.faPen} className="text-gray-500 group-hover:text-gray-300"/>
-                    <span>Edit tags</span>
-                  </button>
-                )}
-              </p>
-            </div>
-          </div>)}
-          <div className="flex">
-            <div className="flex-shrink-0 w-8">
-              <FontAwesomeIcon icon={icons.faCamera} className="text-gray-300"/>
-            </div>
-            <div>
-              { (entry.make || entry.model) && (
-                <p>
-                  {entry.make && (
-                    <>{simpleSearchLink(entry.make, 'make', entry.make)}</>
-                  )}
-                  {entry.make && entry.model && (
-                    <><span className="px-2">/</span></>
-                  )}
-                  {entry.model && (
-                    <>{simpleSearchLink(entry.model, 'model', entry.model)}</>
-                  )}
-                </p>
-              )}
-              <p>ISO {entry.iso}, Aperture {entry.aperture}, Shutter Speed {entry.ShutterSpeedRaw}, Focal Length {entry.focalLength}mm</p>
-            </div>
-          </div>
-          { !disabledFlags.includes('annotation') && objects.length > 0 && (
-            <div className="flex">
-              <div className="flex-shrink-0 w-8">
-                <FontAwesomeIcon icon={icons.faShapes} className="text-gray-300"/>
-              </div>
-              <div>
-                <p className="inline-flex flex-wrap gap-2">{objects.map(object => (
-                  <span>{simpleSearchLink(object.class)} ({object.score})</span>
-                ))}</p>
-              </div>
-            </div>
-          )}
-          { !disabledFlags.includes('annotation') && !!entry.faces && entry.faces.length > 0 && (
-            <div className="flex">
-              <div className="flex-shrink-0 w-8">
-                <FontAwesomeIcon icon={icons.faUser} className="text-gray-300"/>
-              </div>
-              <div>
-                <p className="inline-flex flex-wrap gap-2">{entry.faces.map(face => (
-                  <span>{faceLabel(face)}</span>
-                ))}</p>
-              </div>
-            </div>
-          )}
-          <div className="flex">
-            <div className="flex-shrink-0 w-8">
-              <FontAwesomeIcon icon={icons.faShareNodes} className="text-gray-300"/>
-            </div>
-            <div>
-              <p className="inline-flex flex-wrap gap-2">
-                  <a className="flex items-center gap-2 px-1 py-0 text-gray-500 bg-transparent border border-gray-700 rounded group inset-1 hover:bg-gray-700 hover:text-gray-200 hover:cursor-pointer active:bg-gray-600" onClick={copyShareUrlToClipboard} href={getShareUrl()} title={`Click to copy shareable link to clipboard`}>
-                    <span>Share media</span>
-                  </a>
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
-function DateFormat({entry, format, searchLink}) {
-  const result: React.ReactNode[] = []
-
-  if (!entry?.date) {
-    return result
-  }
-
-  let last = 0;
-  let pos = format.indexOf('%', last)
-
-  while (pos >= 0 && pos < format.length - 1) {
-    if (pos > last) {
-      const head = (<span className="px-1">{format.substring(last, pos)}</span>)
-      result.push(head)
-    }
-    const code = format.substring(pos, pos + 2)
-
-    let link: React.JSX.Element | null = null
-    switch (code) {
-      case '%Y':
-        link = searchLink(formatDate(code, entry.date), `year:${entry.date.substr(0, 4)}`)
-        break
-      case '%y':
-        link = searchLink(formatDate(code, entry.date), `year:${entry.date.substr(0, 4)}`)
-        break
-      case '%m':
-        link = searchLink(formatDate(code, entry.date), `year:${entry.date.substr(0, 4)} month:${entry.date.substr(5, 2)}`)
-        break
-      case '%d':
-        link = searchLink(formatDate(code, entry.date), `year:${entry.date.substr(0, 4)} month:${entry.date.substr(5, 2)} day:${entry.date.substr(8, 2)}`)
-        break
-      default:
-        link = <span className="px-1">{formatDate(code, entry.date)}</span>
-    }
-
-    if (link) {
-      result.push(link)
-    }
-
-    last = pos + 2
-    pos = format.indexOf('%', last)
-  }
-
-  if (last < format.length) {
-    const tail = (<span className="px-1">{format.substring(last)}</span>)
-    result.push(tail)
-  }
-
-  return result
+export function Details() {
+  const {fullEntry: entry, entryError, config, disabled, submit, route} = useAppContext()
+  const navigate = useNavigate()
+  if (entryError) return <p role="alert">{entryError}</p>
+  if (!entry) return <p role="status">Loading details…</p>
+  const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
+  const [year, month, day] = entry.date.slice(0, 10).split('-')
+  return <div className="details">
+    <p>{entry.id} · {entry.type} · {entry.width} × {entry.height}</p>
+    <p>{formatDate(config.format?.date || '%d.%m.%Y', entry.date)} {formatDate(config.format?.time || '%H:%M:%S', entry.date)}</p>
+    {!disabled('date') && <div className="chips">
+      <button onClick={() => submit(`year:${year}`)}>{year}</button>
+      <button onClick={() => submit(`year:${year} month:${month}`)}>{year}-{month}</button>
+      <button onClick={() => submit(`year:${year} month:${month} day:${day}`)}>{entry.date.slice(0, 10)}</button>
+    </div>}
+    {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
+    <h3>Files</h3>{entry.files?.map(file => <p key={`${file.index}:${file.filename}`}>
+      {file.index}: {file.filename} · {humanizeBytes(file.size)}
+      {config.sources?.some(source => source.downloadable && source.indexName === file.index) &&
+        <a href={sourceUrl(file.index, file.filename)} download>Download {file.filename}</a>}
+    </p>)}
+    {!disabled('map') && <>
+      <p>{[entry.road, entry.city, entry.country].filter(Boolean).join(', ')}</p>
+      {hasGeo && <button onClick={() => navigate(`/map?${new URLSearchParams({
+        lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,
+      })}`)}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
+    </>}
+    {entry.description && <p>{entry.description}</p>}
+    {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>
+      tag.query ? <button key={tag.name} onClick={() => submit(tag.query!)}>{tag.name}</button>
+        : <span key={tag.name}>{tag.name}<span role="alert">{tag.error}</span></span>)}</div>}
+    {(entry.make || entry.model) && <p>{entry.make} {entry.model}</p>}
+    <p>ISO {entry.iso} · Aperture {entry.aperture} · Shutter {entry.ShutterSpeedRaw} · Focal length {entry.focalLength}</p>
+    {!disabled('annotation') && <>
+      {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} <button
+        onClick={() => navigate(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button></p>)}
+      {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
+    </>}
+  </div>
 }

@@ -1,11 +1,9 @@
 package events
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -41,15 +39,8 @@ func Validate(event Event) error {
 	for _, action := range event.Actions {
 		switch action.Action {
 		case "addTag", "removeTag":
-			if action.Collection != nil {
-				return fmt.Errorf("%w: tag value must be a string", ErrInvalidEvent)
-			}
 			if strings.TrimSpace(action.Value) == "" {
 				return fmt.Errorf("%w: tag is required", ErrInvalidEvent)
-			}
-		case "putCollection", "deleteCollection":
-			if err := validateCollectionAction(event, action); err != nil {
-				return err
 			}
 		default:
 			return fmt.Errorf(
@@ -103,15 +94,7 @@ func validateWireEvent(value *jsonValue) error {
 			return fmt.Errorf("%w: action name must be a string", ErrInvalidEvent)
 		}
 		value, exists := action.property("value")
-		if name.text == "putCollection" {
-			if !exists || value.kind != jsonObject {
-				return fmt.Errorf("%w: collection value must be an object", ErrInvalidEvent)
-			}
-			var decoded Action
-			if err := json.Unmarshal(action.marshal(), &decoded); err != nil {
-				return fmt.Errorf("%w: invalid collection value: %v", ErrInvalidEvent, err)
-			}
-		} else if !exists || value.kind != jsonString {
+		if !exists || value.kind != jsonString {
 			return fmt.Errorf("%w: action value must be a string", ErrInvalidEvent)
 		}
 	}
@@ -188,10 +171,7 @@ func AcceptOne(filename string, event Event) (bool, error) {
 func sameEvent(left Event, right Event) bool {
 	if left.Type != right.Type || left.ID != right.ID ||
 		!slices.Equal(left.TargetIDs, right.TargetIDs) ||
-		!slices.EqualFunc(left.Actions, right.Actions, func(a Action, b Action) bool {
-			return a.Action == b.Action && a.Value == b.Value &&
-				reflect.DeepEqual(a.Collection, b.Collection)
-		}) {
+		!slices.Equal(left.Actions, right.Actions) {
 		return false
 	}
 	if left.Date == nil || right.Date == nil {

@@ -6,7 +6,7 @@ status: draft
 
 ## Problem
 
-After spec 4/2 the browser renders JSON from three routes. It ships
+The browser renders JSON from the three routes in spec 4/2. It ships
 React, `react-dom`, `react-router-dom`, and a JSON-to-DOM layer inside a
 3,500-line, 450 KB budget. The owner's direction: after the features of
 phase 5, the browser renders mostly non-reactive server HTML with htmx.
@@ -40,8 +40,9 @@ bound is 500 lines of plain JavaScript and 16 KB minified, with no bundler.
 htmx is one pinned file of about 48 KB. `webapp-size.sh` of spec 4/2
 measures the script and fails over the bound.
 
-This changes the React frontend rule in `CLAUDE.md` and needs owner approval
-before the status moves to `planned`. The owner approved it on 2026-10-12.
+The owner approved this direction on 2026-10-12. Execution remains outside the
+current redesign scope, and the spec stays draft. React remains the frontend
+required by `CLAUDE.md` until that separate work begins.
 
 ## Code pointers
 
@@ -49,6 +50,6 @@ before the status moves to `planned`. The owner approved it on 2026-10-12.
 - `go/internal/server/webapp.go` — the index HTML; template rendering lives
   beside it.
 - `packages/webapp/src/single/Zoomable.tsx`,
-  `packages/webapp/src/single/useMediaViewHotkeys.ts`,
+  `packages/webapp/src/single/MediaView.tsx`,
   `packages/webapp/src/single/MediaViewVideo.tsx` — the behaviors the
   remaining script keeps.

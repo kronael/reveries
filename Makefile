@@ -46,10 +46,12 @@ test-model-pipeline:
 right-webapp:
 	pnpm --filter @home-gallery/webapp typecheck
 	pnpm --filter @home-gallery/webapp build
+	./scripts/webapp-size.sh
 
 test-all:
 	$(MAKE) build
 	$(MAKE) test
+	$(MAKE) -C go test-latency
 	$(MAKE) test-components
 	$(MAKE) e2e-local
 	$(MAKE) test-models

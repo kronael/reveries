@@ -15,7 +15,8 @@ type galleryGeneration struct {
 	header      *common.JSObject
 	baseEntries []*query.Entry
 	entries     []*query.Entry
-	collections []events.Collection
+	metadata    map[*query.Entry]*entryMetadata
+	events      []events.Event
 }
 
 func (gallery *Gallery) reload() error {
@@ -44,16 +45,9 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setEventsError(err)
 		return err
 	}
-	collections, err := events.ProjectCollections(source)
-	if err != nil {
-		gallery.setEventsError(err)
-		return err
-	}
+	generation := newGeneration(header, baseEntries, entries, source)
 	gallery.stateMutex.Lock()
-	gallery.generation = &galleryGeneration{
-		header: header, baseEntries: baseEntries, entries: entries,
-		collections: collections,
-	}
+	gallery.generation = generation
 	gallery.databaseError = nil
 	gallery.eventsError = nil
 	gallery.stateMutex.Unlock()
@@ -79,16 +73,10 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		gallery.setEventsError(err)
 		return err
 	}
-	collections, err := events.ProjectCollections(source)
-	if err != nil {
-		gallery.setEventsError(err)
-		return err
-	}
+	updated := newGeneration(generation.header, generation.baseEntries,
+		entries, source)
 	gallery.stateMutex.Lock()
-	gallery.generation = &galleryGeneration{
-		header: generation.header, baseEntries: generation.baseEntries,
-		entries: entries, collections: collections,
-	}
+	gallery.generation = updated
 	gallery.eventsError = nil
 	gallery.stateMutex.Unlock()
 	return nil
@@ -125,23 +113,21 @@ func readEvents(filename string) ([]events.Event, error) {
 	return database.Data, nil
 }
 
-func (gallery *Gallery) snapshot() (*common.JSObject, []*query.Entry) {
+func (gallery *Gallery) snapshot() *galleryGeneration {
 	gallery.stateMutex.RLock()
 	defer gallery.stateMutex.RUnlock()
-	if gallery.generation == nil {
-		return nil, nil
-	}
-	return gallery.generation.header, gallery.generation.entries
+	return gallery.generation
 }
 
 func (gallery *Gallery) loadedEntries() []*query.Entry {
-	_, entries := gallery.snapshot()
-	return entries
+	if generation := gallery.snapshot(); generation != nil {
+		return generation.entries
+	}
+	return nil
 }
 
 func (gallery *Gallery) entryCount() int {
-	_, entries := gallery.snapshot()
-	return len(entries)
+	return len(gallery.loadedEntries())
 }
 
 func (gallery *Gallery) readinessError() error {

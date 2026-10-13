@@ -47,6 +47,8 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"sources", "downloadble"},
 		},
 		{"webapp typo", "webapp: {titel: x}\n", []string{"webapp", "titel"}},
+		{"browser plugins", "webapp: {pluginManager: {plugins: []}}\n", []string{"pluginManager"}},
+		{"offline flag", "webapp: {disabled: [pwa]}\n", []string{"disabled"}},
 		{
 			"apiServer typo",
 			"extractor: {apiServer: {ulr: x}}\n",
@@ -127,7 +129,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   importSources: false
   watchSources: false
   remoteConsoleToken: t
-  api: {tree: {monthGroupSize: 4, ignoreRecentYears: 4}}
+  api: {}
   auth:
     users: [{username: a, password: b}]
     rules: [{type: allow, value: all}]
@@ -139,8 +141,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 `},
 		{"every webapp key", `webapp:
   title: T
-  pluginManager: {plugins: [a]}
-  disabled: [pwa]
+  disabled: [edit]
   sources: [{downloadable: true, indexName: i}]
   pages: {disabled: [map], mediaView: {disabled: [nav]}}
   format: {date: "%d", monthYear: "%b", year: "%Y", time: "%H", hourMinute: "%M"}
@@ -320,19 +321,18 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 	}
 }
 
-// handleTree answers 500 for these values on every request, so the read must
-// refuse them while the server can still fail to start.
-func TestReadGalleryConfigRejectsTreeValuesTheTreeRouteRefuses(t *testing.T) {
-	t.Skip("RV155: the tree settings are checked by the route, not the config read")
+func TestReadGalleryConfigRejectsRetiredTreeSettings(t *testing.T) {
 	for name, config := range map[string]string{
-		"month group zero":     "server: {api: {tree: {monthGroupSize: 0}}}\n",
-		"month group over 12":  "server: {api: {tree: {monthGroupSize: 13}}}\n",
-		"month group fraction": "server: {api: {tree: {monthGroupSize: 2.5}}}\n",
-		"negative recent":      "server: {api: {tree: {ignoreRecentYears: -1}}}\n",
+		"valid retired settings": "server: {api: {tree: {monthGroupSize: 4, ignoreRecentYears: 4}}}\n",
+		"empty retired settings": "server: {api: {tree: {}}}\n",
+		"month group zero":       "server: {api: {tree: {monthGroupSize: 0}}}\n",
+		"month group over 12":    "server: {api: {tree: {monthGroupSize: 13}}}\n",
+		"month group fraction":   "server: {api: {tree: {monthGroupSize: 2.5}}}\n",
+		"negative recent":        "server: {api: {tree: {ignoreRecentYears: -1}}}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := readGalleryConfig(writeConfig(t, config), nil); err == nil {
-				t.Fatal("read succeeded, want an error")
+			if _, err := readGalleryConfig(writeConfig(t, config), nil); err == nil || !strings.Contains(err.Error(), "tree") {
+				t.Fatalf("read error = %v, want a tree setting error", err)
 			}
 		})
 	}

@@ -32,19 +32,19 @@ type galleryConfig struct {
 }
 
 type serverConfig struct {
-	Port               *float64         `json:"port"`
-	Host               string           `json:"host"`
-	Key                string           `json:"key"`
-	Cert               string           `json:"cert"`
-	Prefix             string           `json:"prefix"`
-	BasePath           string           `json:"basePath"`
-	PublicURL          string           `json:"publicUrl"`
-	OpenBrowser        *bool            `json:"openBrowser"`
-	Auth               *authConfig      `json:"auth"`
-	ImportSources      *bool            `json:"importSources"`
-	WatchSources       *bool            `json:"watchSources"`
-	API                *serverAPIConfig `json:"api"`
-	RemoteConsoleToken string           `json:"remoteConsoleToken"`
+	API                *struct{}   `json:"api"`
+	Port               *float64    `json:"port"`
+	Host               string      `json:"host"`
+	Key                string      `json:"key"`
+	Cert               string      `json:"cert"`
+	Prefix             string      `json:"prefix"`
+	BasePath           string      `json:"basePath"`
+	PublicURL          string      `json:"publicUrl"`
+	OpenBrowser        *bool       `json:"openBrowser"`
+	Auth               *authConfig `json:"auth"`
+	ImportSources      *bool       `json:"importSources"`
+	WatchSources       *bool       `json:"watchSources"`
+	RemoteConsoleToken string      `json:"remoteConsoleToken"`
 }
 
 type authConfig struct {
@@ -66,15 +66,6 @@ type userConfig struct {
 type ruleConfig struct {
 	Type  string `json:"type"`
 	Value string `json:"value"`
-}
-
-type serverAPIConfig struct {
-	Tree *treeConfig `json:"tree"`
-}
-
-type treeConfig struct {
-	MonthGroupSize    *float64 `json:"monthGroupSize"`
-	IgnoreRecentYears *float64 `json:"ignoreRecentYears"`
 }
 
 type databaseConfig struct {
@@ -106,16 +97,11 @@ type sourceConfig struct {
 }
 
 type webappConfig struct {
-	Title         string               `json:"title"`
-	PluginManager *webappPluginManager `json:"pluginManager"`
-	Disabled      []string             `json:"disabled"`
-	Sources       []webappSource       `json:"sources"`
-	Pages         *pagesConfig         `json:"pages"`
-	Format        *formatConfig        `json:"format"`
-}
-
-type webappPluginManager struct {
-	Plugins []string `json:"plugins"`
+	Title    string         `json:"title"`
+	Disabled []string       `json:"disabled"`
+	Sources  []webappSource `json:"sources"`
+	Pages    *pagesConfig   `json:"pages"`
+	Format   *formatConfig  `json:"format"`
 }
 
 type webappSource struct {
@@ -456,9 +442,6 @@ func (webapp *webappConfig) object() *common.JSObject {
 	}
 	if webapp.Title != "" {
 		add("title", webapp.Title)
-	}
-	if webapp.PluginManager != nil {
-		add("pluginManager", webapp.PluginManager)
 	}
 	if webapp.Disabled != nil {
 		add("disabled", webapp.Disabled)

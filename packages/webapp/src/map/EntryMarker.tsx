@@ -23,13 +23,13 @@ export const EntryMarker = ({entry, dispatch}) => {
 
   const [width, height] = useMemo(() => resize(entry, 320), [entry])
 
-  const position = useMemo(() => L.latLng(entry.latitude, entry.longitude), [entry])
+  const position = useMemo(() => L.latLng(entry.lat, entry.lng), [entry])
 
   return (
     <Marker key={entry.id} position={position} icon={icon}>
       <Popup closeButton={false} minWidth={width} maxWidth={width}>
-        <img src={getHigherPreviewUrl(entry.previews, 320) || undefined} alt={entry.files[0]?.filename || 'Media preview'} width={width} height={height} onClick={() => dispatch({type: 'entryClick', entry})}/>
-        <p>File: {entry.files[0].index}:{entry.files[0].filename}</p>
+        <img src={getHigherPreviewUrl(entry.previews, 320) || undefined} alt={`Photo ${entry.date} ${entry.id}`} width={width} height={height} onClick={() => dispatch({type: 'entryClick', entry})}/>
+        <button onClick={() => dispatch({type: 'entryClick', entry})}>Open photo</button>
         <p>Date: {formatDate('%d.%m.%Y %H:%M', entry.date)}</p>
       </Popup>
     </Marker>

@@ -25,7 +25,7 @@ not in any gazetteer, yet they are the places a visitor searches for.
 | Reverse geocoding from a local GeoNames extract | Immich | The `cities500` dataset, nearest place within a radius, no network |
 | Places as cards or chips with counts | Immich Places, PhotoPrism Places | A chip row of place names that filters the stream |
 | A user-set home address | Google Photos memory settings | Configured places with a name, a point, and a radius |
-| A map that filters the stream | Immich, PhotoPrism | The Places panel of spec 4/1, unchanged |
+| A map that filters the stream | Immich, PhotoPrism | A proposed Places panel using the shared slot of spec 4/1 |
 
 ## Approach
 
@@ -62,12 +62,13 @@ GPS ──► nearest GeoNames row ≤ 25 km      config places ──► entrie
 | Personal places are `places: [{name, latitude, longitude, radius}]` in the configuration, radius in meters, default 500 | Config holds nested shapes and the operator is the user of a private gallery. No event type, no editor, no endpoint | `go/cmd/reveries/state_test.go`: an entry 300 m from a place gets the tag, one 700 m away does not |
 | A place name becomes a plain tag on every entry within the radius, as a derived `addTag` event at load, kept in memory | The tag surface already exists everywhere. A user `removeTag` excludes one photo. `export meta` reads the events file, so place tags never reach XMP sidecars | same test: a `removeTag` event wins |
 | Places named `Home` are the home points for Journeys | One name, one convention, no flag | `go/internal/server` journey test: a `Home` place overrides inference |
-| The `places` rows of `GET /api/suggest.json` (spec 4/2) list configured places first, with `tag:` queries, then cities by count with `city:` queries. The Places panel shows them as one chip row above the map and submits the row's `query` | Names are the way people reach places. The server already counts and quotes; the browser renders chips | `go/cmd/reveries/http_routes_test.go`: a configured place leads the rows with its tag query; `packages/webapp/src/init/search.browser.test.tsx`: the chips render |
+| The `places` rows of `GET /api/suggest.json` (spec 4/2) list configured places first, with `tag:` queries, then cities by count with `city:` queries. The Places panel shows them as one chip row above the map and submits the row's `query` | Names are the way people reach places. The server already counts and quotes; the browser renders chips | `go/cmd/reveries/http_routes_test.go`: a configured place leads the rows with its tag query; `packages/webapp/src/gallery.browser.test.tsx`: the chips render |
 | No new query key | `tag:` covers personal places; `city:`, `state:`, `country:`, and `location:` cover public names | `go/internal/query/parser_test.go` has the keys already |
 
 ### Places panel
 
-The panel is the Places panel of spec 4/1 plus one chip row.
+The draft Places panel uses the shared slot of spec 4/1 and adds a chip row.
+The current map is a standalone route reached from Search.
 
 ```text
 │ [Home 412] [Grandma's 96] [Lisbon 312] [Brno 1 203] [Vienna 88] … │ chips
@@ -127,6 +128,9 @@ tile server; that is the existing map behavior and out of scope here.
 
 ## Code pointers
 
+These existing modules are extension points for the draft. They do not imply
+that the proposed feature or its checks are implemented.
+
 - `go/internal/extractor/pipeline.go` — `extractGeo` gains the offline
   branch beside the HTTP one.
 - `go/internal/extractor/geo.go` — position parsing; the nearest-row lookup
@@ -140,7 +144,9 @@ tile server; that is the existing map behavior and out of scope here.
   `reveries.config.schema.json`.
 - `go/cmd/reveries/config.go`, `go/cmd/reveries/state.go` — configured
   places become derived tag events at load.
-- `packages/webapp/src/map/Map.tsx` — the chip row above the map.
+- `packages/webapp/src/map/Map.tsx` — the current standalone map to reuse
+  in the proposed panel.
+- `packages/webapp/src/panels/SearchPanel.tsx` — current place suggestions.
 - `specs/4/2-server-owned-search.md` — the `places` suggestion rows; this
   spec puts configured places at their head.
 - `Makefile` — the `prepare` download.
@@ -149,5 +155,5 @@ tile server; that is the existing map behavior and out of scope here.
   contract.
 - `go/internal/extractor/pipeline_test.go`, `go/cmd/reveries/state_test.go`,
   `go/cmd/reveries/http_routes_test.go`,
-  `packages/webapp/src/init/search.browser.test.tsx` — the tests named
+  `packages/webapp/src/gallery.browser.test.tsx` — the tests named
   above.

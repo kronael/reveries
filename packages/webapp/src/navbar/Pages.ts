@@ -10,5 +10,4 @@
  */
 export interface Pages {
   disabled?: (("edit" | "date" | "video" | "map" | "tag") | string)[];
-  [k: string]: unknown;
 }

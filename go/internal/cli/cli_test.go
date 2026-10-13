@@ -729,7 +729,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 		}},
 		{command: "database", subcommands: [][]string{{"create", "$0"}, {"remove"}}},
 		{command: "storage", subcommands: [][]string{{"purge"}}},
-		{command: "export", subcommands: [][]string{{"static", "$0"}, {"meta"}}},
+		{command: "export", subcommands: [][]string{{"meta"}}},
 		{command: "run", subcommands: [][]string{{"init"}, {"server"}, {"import"}}},
 		{command: "plugin", subcommands: [][]string{{"create"}, {"list", "ls", "$0"}}},
 		{command: "extract"},

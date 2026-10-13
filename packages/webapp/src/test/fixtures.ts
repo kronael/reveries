@@ -1,29 +1,26 @@
-import type { Entry } from '../store/entry'
+import type { Entry, Item, Page, Suggestions } from '../api/models'
 
 export const imageEntry = (overrides: Partial<Entry> = {}): Entry => ({
-  id: 'image-000000000000000000000000000001',
-  shortId: 'image-000000',
-  hash: 'image-hash',
-  type: 'image',
-  updated: '2024-06-01T12:00:00.000Z',
-  date: '2024-06-01T12:00:00.000Z',
-  year: 2024,
-  width: 1200,
-  height: 800,
-  duration: 0,
-  latitude: 0,
-  longitude: 0,
+  id: 'image-000000000000000000000000000001', type: 'image',
+  date: '2024-06-01T12:00:00.000Z', width: 1200, height: 800,
+  latitude: 0, longitude: 0,
   files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 2048, type: 'image'}],
   previews: ['image-preview-128.jpg', 'image-preview-1024.jpg'],
-  tags: ['summer'],
-  plugin: {},
-  ...overrides,
+  tags: ['summer'], tagQueries: [{name: 'summer', query: 'tag:summer'}], ...overrides,
 })
-export const semanticEmbedding = (data: number[]) => ({
-  schema: 1,
-  model: 'siglip',
-  version: 'fixture-v1',
-  dimensions: data.length,
-  encoding: 'float32' as const,
-  data,
-})
+
+export function item(overrides: Partial<Item> = {}): Item {
+  return {id: 'photo-1', type: 'image', date: '2024-06-01T12:00:00.000Z', width: 1200, height: 800,
+    previews: ['image-preview-128.jpg', 'image-preview-1024.jpg'], tags: ['summer'], ...overrides}
+}
+
+export function searchPage(items: Item[] = [item()], offset = 0, total = items.length): Page {
+  return {items, offset, total, limit: 200, months: [{month: '2024-06', offset: 0}]}
+}
+
+export const suggested: Suggestions = {
+  tags: [{name: 'summer', query: 'tag:summer', count: 1}],
+  directories: [{path: 'Trips/Summer', query: 'path:"Trips/Summer"', count: 1}],
+  years: [{year: 2024, query: 'year:2024', count: 1}], places: [],
+  videos: {query: 'type:video', count: 0}, recent: ['summer'],
+}

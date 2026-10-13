@@ -44,7 +44,7 @@ class EqualHeightRow {
 			return
 		}
 		const { width, height } = item
-		const ratio = width / height
+		const ratio = width > 0 && height > 0 ? width / height : 1
 		this.indices.push(index)
 		this.ratios.push(ratio)
 		this.ratioSum += ratio
@@ -107,7 +107,7 @@ export const fluent = (items, options) : IFluentRow[] => {
 	let lastTargetHeight = 0;
 	for (let i = 0; i < items.length; i++){
 		row.add(i)
-		const rowMaxWidth = width - (row.length + 1) * padding;
+		const rowMaxWidth = width - (row.length - 1) * padding;
 		const avgRatio = row.avgRatio
 		const targetHeight = avgRatio < 1 ? maxPotraitHeight : maxHeight;
 		const rowWidth = row.getWidthForHeight(targetHeight)

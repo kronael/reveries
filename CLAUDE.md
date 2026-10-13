@@ -1,14 +1,14 @@
 # CLAUDE.md
 
 Reveries is a HomeGallery fork with a native Go backend and CLI. Preserve the
-HomeGallery persisted formats, CLI behavior, React frontend, and browser-facing
-`@home-gallery/*` package IDs.
+HomeGallery persisted formats, CLI behavior, React frontend, and the
+browser-facing `@home-gallery/webapp` package ID.
 
 ## Current topology
 
 - `packages/webapp`: React 19, Tailwind 4, Vite; the retained frontend.
-- `packages/{events,logger,plugin,query,types}`: browser support packages. Node
-  22.23.2 and pnpm 10.14.0 are build and test tools, not a product runtime.
+- Node 22.23.2 and pnpm 10.14.0 are build and test tools, not a product runtime.
+  The webapp owns its API types and uses the server query routes.
 - `inference-api`: Python 3.13 FastAPI inference services managed with
   uv/`pyproject.toml`. One codebase, two deployables: embeddings, and objects
   plus faces.

@@ -16,60 +16,15 @@
           "description": "Title of the webapp",
           "default": "Reveries"
         },
-        "pluginManager": {
-          "title": "PluginManager",
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "plugins": {
-              "title": "PluginUrls",
-              "description": "List of plugin urls to load",
-              "type": "array",
-              "items": {
-                "type": "string"
-              },
-              "default": []
-            }
-          }
-        },
         "disabled": {
           "title": "FeatureFlags",
           "description": "List of feature flags to disable. By default all features are enabled.\n\nThe feature flags can also be disabled by query param 'disabled'",
           "default": [],
           "type": "array",
           "items": {
-            "anyOf": [
-              {
-                "description": "Flags for edition tags",
-                "enum": [
-                  "serverEvents",
-                  "events",
-                  "edit"
-                ]
-              },
-              {
-                "description": "Disable database loading and use embedded entries only",
-                "enum": [
-                  "database"
-                ]
-              },
-              {
-                "description": "Enable progressive web application support",
-                "enum": [
-                  "pwa"
-                ]
-              },
-              {
-                "description": "Recommended performance features. Disable them on local dev issues",
-                "enum": [
-                  "offlineDatabase",
-                  "worker"
-                ]
-              },
-              {
-                "type": "string",
-                "minLength": 0
-              }
+            "enum": [
+              "serverEvents",
+              "edit"
             ]
           }
         },

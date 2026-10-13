@@ -18,7 +18,8 @@ when every required child runs and a child failure returns a nonzero status.
 
 - `reveries` is one Go executable for the CLI, batch pipeline, HTTP server,
   source watch, and MCP endpoint.
-- `packages/webapp` is a React build served as static files by `reveries`.
+- `packages/webapp` is the `@home-gallery/webapp` React renderer of server
+  search pages, suggestions, and individual entries.
 - `inference-api` supplies embeddings and vision through HTTP. The embeddings
   service runs continuously. The vision service runs during extraction and continuous source watch.
 - Plugin services use the HTTP contract in `specs/3/2-plugins-as-microservices.md`.
@@ -39,11 +40,11 @@ The supported surface contains these command families and aliases:
 - `index`, `index create`, `index update`, `index stats`, and
   `index journal apply|remove`;
 - `extract`, `database [create]`, `database remove`, and `storage purge`;
-- `export [static]`, `export meta`, `fetch`, and `cast`;
+- `export meta`, `fetch`, and `cast`;
 - `plugin [list|ls] [plugins]`, `plugin create`, and `interactive`.
 
-`tests/fixtures/contracts/commands.json` is the executable inventory. All 36 rows
-assert the exact exit status of the built executable; 33 assert exact output
+`tests/fixtures/contracts/commands.json` is the executable inventory. All 34 rows
+assert the exact exit status of the built executable; 31 assert exact output
 and three (`cast`, `interactive`, `default-interactive`) assert substrings.
 The three server rows assert the failed start of a gallery without a webapp
 index. Command fixtures also verify persisted side effects and actual protocol
@@ -52,13 +53,13 @@ does not satisfy an expected nonzero command exit.
 
 ## Data contracts
 
-Reveries preserves HomeGallery database, index, event, storage, metadata, and
-archive formats. It preserves field omission, field order where the format
+Reveries preserves HomeGallery database, index, event, storage, and metadata
+formats. It preserves field omission, field order where the format
 observes it, timestamps, IDs, filenames, and command exit status.
 
 The legacy `similarityHash` and face-api descriptor formats remain readable.
-Embedding comparison requires equal model, revision or version, and
-dimensions.
+Embedding comparison requires equal model, version, optional revision, and
+dimensions. Two absent revision fields match.
 
 Configuration, event append, database replacement, extraction, and plugin
 output fail closed. A failed operation keeps the last complete readable data
@@ -76,15 +77,17 @@ The HTTP routes work at `/` and behind a proxy that strips `/reveries/`.
 Generated browser URLs stay relative. API routes return their declared data or
 an API error. They do not return the index HTML for an unknown API route.
 
-Basic authentication protects browser, REST, file, event, collection, and MCP
+Basic authentication protects browser, REST, file, event, and MCP
 routes through one middleware. Static assets and the `/health` and `/ready`
-probes are open. OAuth and tag or path access control are deferred. Query filters limit views but do not form an access boundary. RV83
-tracks file access that is wider than a filtered database view.
+probes are open. OAuth and tag or path access control are deferred. Query
+filters constrain entry queries, suggestions, and similarity seeds. They do
+not authorize individual files or tag writes. RV83 tracks that wider access.
 
 ### Share links
 
-Status: planned. A share link gives one person temporary access to one entry,
-without a gallery account. A recipient can keep any file they download, so a
+Status: planned. Current `/share/:id` links require ordinary server access.
+The bearer-link contract below is not implemented. A bearer link gives one
+person temporary access to one entry without a gallery account. A recipient can keep any file they download, so a
 link controls only future access.
 
 - A link is `share/<token>` under the gallery base path. The token is 32
@@ -133,7 +136,7 @@ parity family. Expected IDs, bytes, selections, status codes, and output come
 from reviewed fixtures or product rules. They do not call Node or the Go
 function under test to calculate the expected value.
 
-The runtime uses the native backend and retained browser packages. Acceptance
+The runtime uses the native backend and the React renderer. Acceptance
 requires a fresh frontend build, fresh and incremental imports, clean images,
 a complete real-model data cycle, and browser flows with no required skip.
 

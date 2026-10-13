@@ -142,15 +142,28 @@ func displayValue(node *Node) string {
 
 func assembleCompare(node *Node, context *Context) error {
 	text, _ := valueTextOf(node)
-	if CompareKindOf(node.Key, node.Operation, text) == CompareUnsupported {
+	kind := CompareKindOf(node.Key, node.Operation, text)
+	if kind == CompareUnsupported {
 		node.Filter = matchAll
 		_, err := context.HandleError(
 			node, context, UnknownCompareMessage(node.Key, node.Operation),
 		)
 		return err
 	}
+	rightTag := ToLower(text)
+	rightYear := jsNumber(text)
 	node.Filter = func(entry *Entry) (bool, error) {
-		return CompareEntry(entry.Fields, node.Key, node.Operation, text), nil
+		if entry.metadata != nil {
+			switch {
+			case kind == CompareTag:
+				return CompareTextList(entry.metadata.tags, node.Operation,
+					rightTag, entry.metadata.hasTags), nil
+			case kind == CompareDateField && node.Key == "year":
+				return CompareNumbers(entry.metadata.year, node.Operation,
+					rightYear), nil
+			}
+		}
+		return compareEntry(entry.Fields, node.Key, node.Operation, text, kind), nil
 	}
 	return nil
 }

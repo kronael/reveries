@@ -1,72 +1,19 @@
-import React, { useState, useEffect, useCallback, useLayoutEffect } from 'react'
-import { throttle } from './throttle'
+import { useLayoutEffect, useState, type RefObject } from 'react'
 
-const hasReizeObserver = typeof ResizeObserver === 'function'
-const defaultRect: DOMRect = new DOMRect(0, 0, window?.innerWidth || 0, window?.innerHeight || 0)
-
-export const useClientRect = (ref: React.RefObject<HTMLElement | null>, pollingMs = 0) => {
-  const [rect, setRect] = useState<DOMRect | null>(getRect(ref.current) || defaultRect)
-
-  const updateRect = useCallback(() => {
-    if (!ref.current) {
-      return
-    }
-
-    setRect(prev => {
-      const cur = getRect(ref.current)
-      return prev && isEqual(prev, cur) ? prev : cur
-    })
-  }, [])
-
+export function useClientRect(ref: RefObject<HTMLElement | null>) {
+  const [rect, setRect] = useState<DOMRect | null>(null)
   useLayoutEffect(() => {
-    if (!ref.current) {
-      return
+    const element = ref.current
+    if (!element) return
+    const update = () => {
+      const next = element.getBoundingClientRect()
+      setRect(previous => previous && previous.width === next.width && previous.height === next.height &&
+        previous.x === next.x && previous.y === next.y ? previous : next)
     }
-    updateRect()
-
-    if (hasReizeObserver) {
-      const element = ref.current
-      const observer = new ResizeObserver(updateRect)
-      observer.observe(element)
-
-      return () => {
-        observer.unobserve(element)
-      }
-    }
-
-    // missing ResizeObserver fallback
-    const throttledUpdate = throttle(updateRect, 1000 / 60)
-    window.addEventListener('resize', throttledUpdate)
-    return () => {
-      window.removeEventListener('resize', throttledUpdate)
-    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
   }, [ref])
-
-  useEffect(() => {
-    if (pollingMs <= 0) {
-      return
-    }
-
-    const id = setInterval(updateRect, pollingMs)
-
-    return () => clearInterval(id)
-  }, [])
-
   return rect
-}
-
-function isEqual(prev: DOMRect, cur: DOMRect | null) {
-  if (!prev || !cur) {
-    return false
-  }
-
-  return prev.x == cur.x && prev.y == cur.y &&
-    prev.width == cur.width && prev.height == cur.height
-}
-
-function getRect(e: HTMLElement | null) {
-  if (!e) {
-    return null
-  }
-  return e.getBoundingClientRect()
 }

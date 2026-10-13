@@ -34,7 +34,10 @@ func NewQueryExecutor(
 ) (*plugins.QueryExecutor, error) {
 	executor := plugins.NewQueryExecutor()
 	executor.AddQueryPlugins([]plugins.QueryPlugin{
+		searchQuery{},
 		NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout),
+		mediaQuery{key: "similar", executor: executor},
+		mediaQuery{key: "face", executor: executor},
 	})
 	if err := executor.AddRegistry(settings.Registry); err != nil {
 		return nil, fmt.Errorf("resolve compiled query plugins: %w", err)

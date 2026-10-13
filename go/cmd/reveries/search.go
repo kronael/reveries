@@ -1,0 +1,253 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+)
+
+type searchItem struct {
+	ID       string   `json:"id"`
+	Type     string   `json:"type"`
+	Date     string   `json:"date"`
+	Width    float64  `json:"width"`
+	Height   float64  `json:"height"`
+	Previews []string `json:"previews"`
+	Color    string   `json:"color,omitempty"`
+	Tags     []string `json:"tags,omitempty"`
+	Seconds  *float64 `json:"seconds,omitempty"`
+	Lat      float64  `json:"lat,omitempty"`
+	Lng      float64  `json:"lng,omitempty"`
+}
+
+type searchMonth struct {
+	Month  string `json:"month"`
+	Offset int    `json:"offset"`
+}
+
+type searchPage struct {
+	Total  int            `json:"total"`
+	Offset int            `json:"offset"`
+	Limit  int            `json:"limit"`
+	Months *[]searchMonth `json:"months,omitempty"`
+	Items  []searchItem   `json:"items"`
+}
+
+func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
+	values, found := params[key]
+	if !found {
+		return fallback, nil
+	}
+	if len(values) != 1 {
+		return 0, fmt.Errorf("%s must appear once", key)
+	}
+	value, err := strconv.Atoi(values[0])
+	if err != nil || value < minimum || maximum > 0 && value > maximum {
+		return 0, fmt.Errorf("invalid %s", key)
+	}
+	return value, nil
+}
+
+func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, error) {
+	return gallery.searchGenerationPage(request, gallery.snapshot())
+}
+
+func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *galleryGeneration) (searchPage, int, error) {
+	page := searchPage{Items: []searchItem{}}
+	params := request.URL.Query()
+	var err error
+	page.Limit, err = pageParameter(params, "limit", 200, 1, 1000)
+	if err != nil {
+		return page, http.StatusBadRequest, err
+	}
+	page.Offset, err = pageParameter(params, "offset", 0, 0, 0)
+	if err != nil {
+		return page, http.StatusBadRequest, err
+	}
+	text, _, err := server.QueryText(params["q"])
+	if err != nil {
+		return page, http.StatusBadRequest, err
+	}
+	if generation == nil || generation.header == nil {
+		return page, http.StatusServiceUnavailable, errors.New("database is not loaded")
+	}
+	result, err := gallery.executeQuery(request, generation.entries, text, true)
+	if err != nil {
+		return page, http.StatusBadRequest, err
+	}
+	entries := result.Entries
+	page.Total = len(entries)
+	if values, found := params["around"]; found {
+		if len(values) != 1 || !server.IsShareID(values[0]) {
+			return page, http.StatusBadRequest, errors.New("invalid around id")
+		}
+		index := slices.IndexFunc(entries, func(entry *query.Entry) bool {
+			return strings.HasPrefix(generation.metadata[entry].item.ID, values[0])
+		})
+		if index < 0 {
+			return page, http.StatusNotFound, errors.New("entry not found")
+		}
+		page.Offset = index / page.Limit * page.Limit
+	}
+	order := result.QueryAST.OrderBy
+	if order != nil {
+		key, _ := order.Value.(*query.Node)
+		if key != nil && key.Type == "orderKey" && key.Value == "date" {
+			months := []searchMonth{}
+			for index, entry := range entries {
+				month := generation.metadata[entry].month
+				if month == "" {
+					continue
+				}
+				if len(months) == 0 || months[len(months)-1].Month != month {
+					months = append(months, searchMonth{month, index})
+				}
+			}
+			page.Months = &months
+		}
+	}
+	start := min(page.Offset, len(entries))
+	end := start + min(page.Limit, len(entries)-start)
+	for _, entry := range entries[start:end] {
+		page.Items = append(page.Items, generation.metadata[entry].item)
+	}
+	return page, http.StatusOK, nil
+}
+
+func thinItem(entry *query.Entry) searchItem {
+	fields := entry.Fields
+	item := searchItem{
+		ID: stringValue(fields["id"], ""), Type: stringValue(fields["type"], ""),
+		Date:     stringValue(fields["date"], ""),
+		Previews: stringValues(fields["previews"]), Tags: stringValues(fields["tags"]),
+	}
+	if item.Previews == nil {
+		item.Previews = []string{}
+	}
+	slices.SortStableFunc(item.Previews, func(left, right string) int {
+		return previewSize(left) - previewSize(right)
+	})
+	item.Width, _ = fields["width"].(float64)
+	item.Height, _ = fields["height"].(float64)
+	item.Lat, _ = fields["latitude"].(float64)
+	item.Lng, _ = fields["longitude"].(float64)
+	colors := stringValues(fields["vibrantColors"])
+	if len(colors) > 1 {
+		item.Color = colors[1]
+	}
+	if item.Type == "video" {
+		seconds, _ := fields["duration"].(float64)
+		if duration, ok := fields["duration"].(string); ok {
+			for _, part := range strings.Split(duration, ":") {
+				value, err := strconv.ParseFloat(part, 64)
+				if err != nil || value < 0 {
+					seconds = 0
+					break
+				}
+				seconds = seconds*60 + value
+			}
+		}
+		if math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+			seconds = 0
+		}
+		item.Seconds = &seconds
+	}
+	return item
+}
+
+func previewSize(name string) int {
+	_, size, found := strings.Cut(name, "-preview-")
+	if !found {
+		return int(^uint(0) >> 1)
+	}
+	size, _, _ = strings.Cut(size, ".")
+	value, err := strconv.Atoi(size)
+	if err != nil {
+		return int(^uint(0) >> 1)
+	}
+	return value
+}
+
+func (gallery *Gallery) handleSearch(writer http.ResponseWriter, request *http.Request) {
+	page, status, err := gallery.searchPage(request)
+	if err != nil {
+		writeError(writer, status, server.ErrorChain(err))
+		return
+	}
+	writeSearchJSON(writer, request, page)
+}
+
+func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value any) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render response")
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
+	writer.Header().Set("Cache-Control", "no-store")
+	writer.WriteHeader(http.StatusOK)
+	if request.Method != http.MethodHead {
+		_, _ = writer.Write(data) // client disconnect; response is committed
+	}
+}
+
+func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Request) {
+	id := request.PathValue("id")
+	if !server.IsShareID(id) {
+		writeError(writer, http.StatusNotFound, "entry not found")
+		return
+	}
+	generation := gallery.snapshot()
+	if generation == nil || generation.header == nil {
+		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
+		return
+	}
+	entries, err := gallery.query(request, generation.entries, "id:"+id)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
+		return
+	}
+	if len(entries) != 1 {
+		writeError(writer, http.StatusNotFound, "entry not found")
+		return
+	}
+	entry, err := mcpEntry(entries[0].Raw)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render entry")
+		return
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(entry, &fields); err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render entry")
+		return
+	}
+	tags := []tagQuery{}
+	for _, tag := range generation.metadata[entries[0]].tags {
+		row := tagQuery{Name: tag.Name, Query: tag.Query}
+		if tag.queryError != nil {
+			row.Error = tag.queryError.Error()
+		}
+		tags = append(tags, row)
+	}
+	fields["tagQueries"], err = json.Marshal(tags)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render tag queries")
+		return
+	}
+	writeSearchJSON(writer, request, fields)
+}
+
+type tagQuery struct {
+	Name  string `json:"name"`
+	Query string `json:"query,omitempty"`
+	Error string `json:"error,omitempty"`
+}

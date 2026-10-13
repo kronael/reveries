@@ -83,23 +83,21 @@ test('a page of a query is floored at ten or the number of matches', async ({ re
   expect(paged.data.length).toBe(Math.min(10, whole.data.length))
 })
 
-test('a view page carries one entry and its meta tags, a share page disables editing', async ({
+test('a view page carries its window and meta tags, a share page carries one entry', async ({
   request,
 }) => {
   const { data } = await (await request.get('api/database.json')).json()
   const id = data[0].id.slice(0, 7)
 
   const view = await (await request.get(`view/${id}`)).text()
-  expect(stateOf(view).entries.map(entry => entry.id)).toEqual([data[0].id])
+  expect(stateOf(view).searchPage.items.map(entry => entry.id)).toContain(data[0].id)
   expect(view).toContain('<meta property="og:title" content="')
-  expect(stateOf(view).disabled).not.toContain('database')
 
   const share = await (await request.get(`share/${id}`)).text()
-  expect(stateOf(share).entries).toHaveLength(1)
-  expect(stateOf(share).disabled).toContain('database')
+  expect(stateOf(share).searchPage.items).toHaveLength(1)
 
   const missing = await (await request.get('view/zzzzzz')).text()
-  expect(stateOf(missing).entries).toEqual([])
+  expect(stateOf(missing).searchPage.items).toEqual([])
   expect(missing).not.toContain('og:title')
 })
 
@@ -212,13 +210,13 @@ test.describe('a user with a filter', () => {
     expect((await (await query(agented, 'object:boat')).json()).data).toEqual([])
 
     const page = stateOf(await (await agented.get('')).text())
-    expect(page.entries.length).toBeGreaterThan(0)
-    expect(page.entries.some(entry => hasObject(entry, 'boat'))).toBe(false)
-    expect(stateOf(await (await owned.get('')).text()).entries).toHaveLength(16)
+    expect(page.searchPage.items.length).toBeGreaterThan(0)
+    expect(page.searchPage.items.some(entry => boats.data.some(boat => boat.id === entry.id))).toBe(false)
+    expect(stateOf(await (await owned.get('')).text()).searchPage.items).toHaveLength(16)
 
     const hidden = boats.data[0].id.slice(0, 7)
     const view = await (await agented.get(`view/${hidden}`)).text()
-    expect(stateOf(view).entries).toEqual([])
+    expect(stateOf(view).searchPage.items).toEqual([])
     expect(view).not.toContain('og:title')
 
     await owned.dispose()

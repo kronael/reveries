@@ -14,15 +14,12 @@ The data exists. Extraction writes face boxes and descriptors on every entry
 with a detected face. The viewer's Info panel lists the faces, and the face
 search `/faces/:id/:faceIndex` finds similar faces from one seed. Nothing
 groups faces across the library, nothing gives a group a name, and a journey
-card ([Journeys](1-journeys.md)) links each face to a raw face search.
+card in the [Journeys draft](1-journeys.md) proposes raw face-search links.
 
-The face search threshold is also wrong for the current model. The browser
-keeps faces with a Euclidean distance below 0.55 for every descriptor model.
-SFace descriptors are unit vectors, so 0.55 means a cosine similarity above
-0.85. OpenCV publishes 1.128 as the same-person L2 threshold for SFace
-(the `face_detect.py` sample). On the deployed 176-photo corpus, the 14 SFace
-faces have no pair from two entries closer than 1.111, so the face search
-finds the seed photo only. `BUGS.md` RV88 records the defect.
+Face groups need model-specific distance thresholds. Go face search uses 0.55
+for face-api and 1.128 for SFace. OpenCV's SFace threshold reflects its normalized
+vectors. The proposed grouping shares those identities and thresholds with
+search rather than introducing another model comparison.
 
 ## Prior art
 
@@ -64,19 +61,19 @@ journey + place + person derived events, then the events file
 | Decision | Why | Test |
 | --- | --- | --- |
 | A person is the tag `person/<name>`. The name keeps the case the user typed; counts and matches fold case, as tag queries do | Tags replace collections (spec 4/3). `tag:`, the Tag panel, the Info chips, the MCP `tag` tool, and Play cover a person with no new code. `tag ~ "person/"` lists every person | `go/internal/query` parser test: `tag:"person/Anna Maria"` parses quoted |
-| Each descriptor model has one distance threshold: `face-api` 0.55, `opencv/face_recognition_sface` 1.128. The model string without its `@` revision is the key. A model without a threshold makes no groups, and a face search on it answers 400 with the model name | 0.55 is the face-api value the browser uses. 1.128 is OpenCV's published L2 threshold for normalized SFace features; it is the 0.363 cosine threshold of the same sample. One table serves the face search (spec 4/2), the groups, and the journey people (spec 5/1) | `go/internal/server` unit test: two SFace faces at 1.0 match and at 1.2 do not; two face-api faces at 0.5 match and at 0.6 do not; an unknown model is a 400 |
+| Each descriptor model has one distance threshold: `face-api` 0.55, `opencv/face_recognition_sface` 1.128. The model string without its `@` revision is the key. A model without a threshold makes no groups, and a face search on it answers 400 with the model name | 0.55 is the face-api value in server search. 1.128 is OpenCV's published L2 threshold for normalized SFace features; it is the 0.363 cosine threshold of the same sample. One table serves the face search (spec 4/2), the groups, and the journey people (spec 5/1) | `go/internal/server` unit test: two SFace faces at 1.0 match and at 1.2 do not; two face-api faces at 0.5 match and at 0.6 do not; an unknown model is a 400 |
 | Groups form once per database generation in one greedy pass. Faces go in order of box area, largest first, then entry id and face index. A face joins the first group whose seed has the same model and lies within the threshold; else the face is the seed of a new group | Descriptors change only with the database, so tag edits never regroup. One pass needs no index and no tuning beyond the threshold. Largest first makes the seed the face with the most pixels, which is the best descriptor and the best picture | unit test: descriptors of two persons give two groups; models never mix; the seed is the largest face; the same input gives the same groups |
 | Faces narrower than 5 % of the image width do not join groups | Background people in a crowd make most of the small faces. Their descriptors are poor, and every one of them is a new seed that costs one comparison per later face | unit test: a 0.04-wide face joins no group |
 | A group is listed when the user can see at least 5 of its entries | Bursts of a stranger make groups of 2 to 4. Five entries means the person comes back | `go/cmd/reveries/http_routes_test.go`: a 4-entry group is not listed; a user filter that hides one entry of a 5-entry group removes the row |
 | A group's name is the `person/` tag that at least half of its entries carry after the events file, without the person tags this rule derives. A tie or no such tag leaves the group unnamed. The derived tag uses the spelling that most of those entries carry | Tags belong to photos, not faces. A photo of Anna and Bob carries both tags, so one photo cannot name a face; a majority of the group's photos can. The first projection excludes the derived person tags, so a name never feeds itself | `go/cmd/reveries/state_test.go`: 3 of 5 entries tagged `person/Anna` name the group; 2 of 5 do not |
 | Every entry of a named group without the tag gets a derived `addTag person/<name>`. The person events go with the journey and place events of specs 5/1 and 5/2, before the events file, kept in memory | New photos of a named person join that person with no action. A user `removeTag` applies after the derived event, so it wins. `export meta` reads the events file, so derived tags never reach XMP sidecars | same test: a sixth entry gets the derived tag; a `removeTag` on it wins; `export meta` writes no derived person tag |
 | Names derive again on every accepted tag event: the server projects the events file once, reads the names, and projects again with the derived events | A name is a tag fact, so a tag edit can change it. The groups do not change, so the cost is one extra projection per accepted event and no regrouping | same test: an accepted `addTag person/Anna` on the third entry names the group and tags the other two |
-| Naming a group is one `addTag person/<name>` event on every entry of the group's query, sent from the name field | One event, the Tag panel's own mechanism. The user sees the photos that get the tag before Enter | `packages/webapp/src/list/gallery.browser.test.tsx`: Enter sends one event whose targets are every page of the query |
+| Naming a group is one `addTag person/<name>` event on every entry of the group's query, sent from the name field | One event, the Tag panel's own mechanism. The user sees the photos that get the tag before Enter | `packages/webapp/src/gallery.browser.test.tsx`: Enter sends one event whose targets are every page of the query |
 | Merging two groups is naming both with the same name. Correcting a wrong photo is removing the person tag from it | No merge editor and no face-level state. A removed derived tag stays removed because `removeTag` wins | `state_test.go`: two groups with one name give one person count; a `removeTag` on a group member survives a database reload |
 | The profile picture is the largest face of the group on an entry the user can see. For a person, it is the largest named group's picture; a person without a group shows the newest photo, as a tag card does | The largest face is the sharpest face. A user filter must never show a face from a hidden photo | `http_routes_test.go`: a hidden seed entry gives the next face as the picture |
 | The server sends the crop as two CSS values for a square element with the preview as its background: `size` and `position`. The square is 1.5 times the larger side of the face box, at most the shorter image side, moved inside the image. The preview is the smallest one in which the square is at least 96 px wide; else the largest | The view stays dumb: the browser sets three style properties and computes nothing. A server crop route needs image decoding and a cache for a 64 px picture. The previews already exist under `/files/` | `go/internal/server` table test: a centered face, a face at the corner, a portrait image, and the preview choice give fixed strings |
 | The journeys of a person are the `journeys` rows of `/api/suggest.json` with `q` set to the person's query. Spec 4/2 gives the route `q`: every count covers only the entries that match, and rows with no match leave out | One parameter answers "her journeys", "her places", and "who appears with her" with the pass the route already runs. A per-person journey list at load is a second index of the same facts | `http_routes_test.go`: with `q=tag:"person/Anna"`, a journey with two of her photos lists with count 2 and a journey without her leaves out |
-| People lives in the Journeys panel as its first row and in the search suggestions as a row of named persons | The phone bar is full (spec 4/1). See Screens | `packages/webapp/src/init/search.browser.test.tsx`: the People row renders and a chip opens the person view |
+| People lives in the Journeys panel as its first row and in the search suggestions as a row of named persons | People uses the proposed Journeys panel without another phone tab. See Screens | `packages/webapp/src/gallery.browser.test.tsx`: the People row renders and a chip opens the person view |
 | No new route, no new query key, no new event type, and no MCP tool | `/api/suggest.json` carries the people rows; a person is a `tag:` query; a group is a `face:` query; an agent names a person with `search` on the group's `face:` query and the `tag` tool | none |
 
 ### People rows
@@ -113,11 +110,11 @@ the name when the group has one.
 ### Screens
 
 People lives in the Journeys panel, as its first row, and in the search
-suggestions, as one more row. The phone bar is full with Search, Tag,
-Places, Journeys, and Play (spec 4/1). People and journeys answer "who and
-where", the person view is a list of journey cards, and the Journeys panel
-already renders journey cards. Search is where Google Photos puts people,
-and spec 5/2 already shows places in both a panel and the suggestions.
+suggestions, as one more row. The proposed phone bar across specs 5 contains
+Search, Tag, Places, Journeys, and Play. The current registry contains Search,
+Tag, and Info. People and journeys answer "who and where" through the draft
+journey cards. Search is where Google Photos puts people, and spec 5/2 proposes
+places in both a panel and the suggestions.
 
 Journeys panel, list view:
 
@@ -216,6 +213,9 @@ filter as every tile.
 
 ## Code pointers
 
+These existing modules are extension points for the draft. They do not imply
+that the proposed feature or its checks are implemented.
+
 - `go/cmd/reveries/state.go` — the generation load. The groups build once
   per database load; the names and the derived person events build on every
   events projection, with the journey and place events.
@@ -223,8 +223,9 @@ filter as every tile.
   and runs twice per projection.
 - `go/internal/events/apply.go` — the tag mechanism of the derived events;
   it does not change.
-- `go/internal/server/query_executor.go` — the face plugin of spec 4/2 and
-  its threshold table; the grouping code lives beside it in `people.go`.
+- `go/internal/server/media_query.go` — the current face thresholds and seed
+  matching for the proposed grouping code.
+- `go/internal/query/vectors.go` — descriptor validation and identity.
 - `go/internal/database/build.go` — `normalizeFaces`: the box fields, the
   0.7 detection score, and the `face-api` default model the groups read.
 - `go/internal/export/meta.go` — reads the events file only, so derived
@@ -234,21 +235,20 @@ filter as every tile.
 - `go/cmd/reveries/mcp.go` — the tool list, which does not change.
 - `inference-api/faces.py` — the SFace descriptors, normalized to unit
   length.
-- `packages/webapp/src/plugin/faceQueryPlugin.ts` — the browser face search
-  with 0.55 for every model; spec 4/2 deletes it.
-- `packages/webapp/src/dialog/tag-input.tsx` — the chip input of the name
-  field.
+- `packages/webapp/src/panels/TagPanel.tsx` — the tag input pattern for the
+  proposed name field.
+- `packages/webapp/src/panels/useTagWrites.ts` — immediate event requests.
 - `packages/webapp/src/single/Details.tsx` — the Info panel face rows; the
   person tags show as chips.
 - `packages/webapp/src/navbar/Pages.schema.json` — the `people` flag;
   `pnpm build:config` regenerates `reveries.config.schema.json`.
-- `specs/4/1-screen-simplification.md` — the bar, the slot, and the People
-  suggestion row.
+- `specs/4/1-screen-simplification.md` — the bar and shared slot.
+- `packages/webapp/src/panels/SearchPanel.tsx` — the suggestion surface to
+  extend with a People row.
 - `specs/4/2-server-owned-search.md` — the suggestion route, its `q`
   parameter, and the face threshold table.
 - `specs/5/1-journeys.md` — the Journeys panel and the journey `people`
   rows.
 - `go/cmd/reveries/state_test.go`, `go/cmd/reveries/http_routes_test.go`,
-  `packages/webapp/src/list/gallery.browser.test.tsx`,
-  `packages/webapp/src/init/search.browser.test.tsx` — the tests named
+  `packages/webapp/src/gallery.browser.test.tsx` — the tests named
   above; the grouping and crop unit tests live in `go/internal/server`.

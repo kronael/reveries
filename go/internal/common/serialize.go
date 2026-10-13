@@ -399,6 +399,12 @@ func addExcludePath(target map[string]any, path string) {
 }
 
 func compareUTF16(left, right string) int {
+	if asciiText(left) && asciiText(right) {
+		if strings.HasPrefix(left, right) || strings.HasPrefix(right, left) {
+			return len(left) - len(right)
+		}
+		return strings.Compare(left, right)
+	}
 	a := utf16.Encode([]rune(left))
 	b := utf16.Encode([]rune(right))
 	for i := 0; i < min(len(a), len(b)); i++ {
@@ -410,6 +416,15 @@ func compareUTF16(left, right string) int {
 		}
 	}
 	return len(a) - len(b)
+}
+
+func asciiText(value string) bool {
+	for index := range value {
+		if value[index] >= 128 {
+			return false
+		}
+	}
+	return true
 }
 
 func CompareUTF16(left, right string) int {

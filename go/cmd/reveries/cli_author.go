@@ -50,7 +50,7 @@ func runInteractiveCLI(ctx context.Context, invocation cliInvocation, runtime cl
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := fmt.Fprint(runtime.out, "1 init\n2 import\n3 server\n4 export\n5 config\n6 debug\n7 database\n8 plugins\nq quit\n> "); err != nil {
+		if _, err := fmt.Fprint(runtime.out, "1 init\n2 import\n3 server\n5 config\n6 debug\n7 database\n8 plugins\nq quit\n> "); err != nil {
 			return err
 		}
 		choice, err := reader.ReadString('\n')
@@ -111,8 +111,6 @@ func interactiveCommand(choice string) ([]string, bool) {
 		return []string{"run", "import"}, true
 	case "3":
 		return []string{"server"}, true
-	case "4":
-		return []string{"export", "static"}, true
 	case "5":
 		return []string{"config"}, true
 	case "6":

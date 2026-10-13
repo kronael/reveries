@@ -1,4 +1,76 @@
-export interface Tag {
-  name: string;
-  remove: boolean;
+export interface Item {
+  id: string
+  type: string
+  date: string
+  width: number
+  height: number
+  previews: string[]
+  color?: string
+  tags?: string[]
+  seconds?: number
+  lat?: number
+  lng?: number
+}
+
+export interface Page {
+  total: number
+  offset: number
+  limit: number
+  months?: {month: string, offset: number}[]
+  items: Item[]
+}
+
+export interface Suggestion {
+  name?: string
+  path?: string
+  year?: number
+  count: number
+  cover?: string
+  query: string
+}
+
+export interface Suggestions {
+  tags: Suggestion[]
+  directories: Suggestion[]
+  years: Suggestion[]
+  places: Suggestion[]
+  videos: Suggestion
+  recent: string[]
+}
+
+export interface Face {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  gender?: string
+  age?: number
+  descriptorModel?: string
+}
+
+export interface Entry extends Item {
+  files?: {index: string, filename: string, size: number, type: string}[]
+  duration?: number | string
+  latitude?: number
+  longitude?: number
+  road?: string
+  city?: string
+  country?: string
+  description?: string
+  make?: string
+  model?: string
+  iso?: number
+  aperture?: number
+  ShutterSpeedRaw?: string
+  focalLength?: number
+  faces?: Face[]
+  objects?: (Face & {class: string, score: number})[]
+  tagQueries?: {name: string, query?: string, error?: string}[]
+}
+
+export interface TagEvent {
+  type: 'userAction'
+  id: string
+  targetIds: string[]
+  actions: {action: 'addTag' | 'removeTag', value: string}[]
 }

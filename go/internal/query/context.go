@@ -4,6 +4,7 @@ package query
 // see; Text and HandleError are set in exactly two places: the server's query
 // context and the executor's proxy.
 type Context struct {
+	Entries     []*Entry
 	Text        func(entry *Entry) (string, error)
 	HandleError func(node *Node, context *Context, reason string) (bool, error)
 	Plugin      map[string]any

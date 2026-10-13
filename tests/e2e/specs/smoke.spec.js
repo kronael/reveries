@@ -10,7 +10,7 @@ test('the deployed gallery serves searchable media through its configured path',
   })
   page.on('pageerror', error => problems.push(`page: ${error}`))
   page.on('requestfailed', failed => {
-    if (!failed.url().endsWith('/api/events/stream')) {
+    if (!failed.url().endsWith('/api/events/stream') && failed.failure()?.errorText !== 'net::ERR_ABORTED') {
       problems.push(`request: ${failed.url()} ${failed.failure()?.errorText}`)
     }
   })
@@ -42,18 +42,17 @@ test('the deployed gallery serves searchable media through its configured path',
 
   await page.goto('./')
   await expect(page.getByRole('button', { name: /^Open / }).first()).toBeVisible()
-  const input = page.getByRole('textbox', { name: 'Search media' })
+  const input = page.getByRole('textbox', { name: 'Search photos, tags, places' })
   await expect(input).toBeVisible()
   await input.fill('dog')
-  const embeddedResponse = page.waitForResponse(response => response.url().endsWith('/text-embed'))
-  await page.getByRole('button', { name: 'Search' }).click()
-  expect((await embeddedResponse).status()).toBe(200)
+  const searched = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/api/search.json') && new URL(response.url()).searchParams.get('q') === 'dog')
+  await input.press('Enter')
+  expect((await searched).status()).toBe(200)
   await expect(page.getByRole('button', { name: /^Open / }).first()).toBeVisible()
   await page.getByRole('button', { name: /^Open / }).first().click()
   await expect(page).toHaveURL(/\/view\//)
-  await page.getByRole('button', { name: 'Show media details' }).click()
-  const share = page.getByRole('link', { name: 'Share media' })
-  const href = await share.getAttribute('href')
+  const id = new URL(page.url()).pathname.split('/').at(-1)
+  const href = new URL(`share/${id}`, baseURL).href
   await page.goto(href)
   await page.reload()
   await expect(page.locator('img[src*="files/"]').first()).toBeVisible()
@@ -65,4 +64,20 @@ test('the deployed gallery serves searchable media through its configured path',
   })
   expect(escaped).toEqual([])
   expect(problems).toEqual([])
+})
+
+/** Warm route responses stay below the deployed end-to-end latency bound. */
+test('search and suggestions answer within 250 ms at p95', async ({request}) => {
+  for (const path of ['api/search.json?limit=200', 'api/suggest.json']) {
+    const elapsed = []
+    for (let index = 0; index < 20; index++) {
+      const started = performance.now()
+      const response = await request.get(path)
+      expect(response.status()).toBe(200)
+      await response.body()
+      elapsed.push(performance.now() - started)
+    }
+    elapsed.sort((left, right) => left - right)
+    expect(elapsed[18], `${path} p95`).toBeLessThanOrEqual(250)
+  }
 })

@@ -67,24 +67,11 @@ test.describe('a gallery served below a path prefix', () => {
     expect(seen.missing).toEqual([])
   })
 
-  test('the API, the files and the manifest answer under the prefix', async ({ request }) => {
-    const database = await request.get('api/database.json')
-    expect(database.status()).toBe(200)
-    const preview = (await database.json()).data[0].previews[0]
+  test('the search API and files answer under the prefix', async ({ request }) => {
+    const result = await request.get('api/search.json?limit=200')
+    expect(result.status()).toBe(200)
+    const preview = (await result.json()).items[0].previews[0]
     expect((await request.get(`files/${preview}`)).status()).toBe(200)
-
-    const manifestUrl = new URL('manifest.webmanifest', baseURL)
-    const manifest = await request.get(manifestUrl.href)
-    expect(manifest.status()).toBe(200)
-    const { icons, scope, start_url: start } = await manifest.json()
-    for (const reference of [scope, start, ...icons.map(icon => icon.src)]) {
-      const resolved = new URL(reference, manifestUrl)
-      expect(resolved.href.startsWith(baseURL), reference).toBe(true)
-    }
-    for (const icon of icons) {
-      const response = await request.get(new URL(icon.src, manifestUrl).href)
-      expect(response.status(), icon.src).toBe(200)
-    }
   })
 
   test('the event stream opens under the prefix', async ({ page }) => {

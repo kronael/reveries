@@ -96,7 +96,7 @@ test.describe('a gallery with users', () => {
     await context.dispose()
   })
 
-  test('the index page of a named user disables the service worker', async ({ browser }) => {
+  test('a named user receives a search bootstrap without client catalogue state', async ({ browser }) => {
     const context = await browser.newContext({
       baseURL,
       httpCredentials: { ...owner, send: 'always' },
@@ -105,7 +105,10 @@ test.describe('a gallery with users', () => {
     await page.goto('./')
 
     const state = await page.evaluate(() => window.__homeGallery)
-    expect(state.disabled).toContain('pwa')
+    expect(state.searchPage.items.length).toBeGreaterThan(0)
+    expect(state).not.toHaveProperty('entries')
+    expect(state).not.toHaveProperty('pluginManager')
+    expect(state.disabled).not.toContain('pwa')
     await context.close()
   })
 })

@@ -1,8 +1,7 @@
 # End-to-end tests
 
 Playwright specs that drive the Go gallery over HTTP and in Chromium. The
-required local gate owns disposable Go, inference, proxy and static-export
-processes. The deployed smoke gate is read only.
+required local gate owns disposable Go, inference and proxy processes. The deployed smoke gate is read only.
 
 Run every target from the repository root.
 
@@ -75,8 +74,7 @@ copies two credited image previews and a tiny generated WebM into a new source
 directory, runs the real Go import, and verifies pinned IDs, model identity,
 dimensions and stored artifacts before opening a browser. It then covers
 keyword and semantic search, image/video details, download, SSE, MCP, ordered
-collections, a real process restart, three incremental source changes, root
-and nested static exports, authentication, a stripping prefix, desktop and
+MCP tag writes, a real process restart, three incremental source changes, authentication, a stripping prefix, desktop and
 mobile controls, and visible inference failure/recovery.
 
 The local auth config has two

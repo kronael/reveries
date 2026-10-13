@@ -1,70 +1,55 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useAppContext } from '../AppContext'
+import { useClientRect } from '../utils/useClientRect'
+import { fluent } from './fluent'
+import { FluentList } from './FluentList'
 
-import { useEntryStore } from "../store/entry-store";
-import { useEditModeStore } from '../store/edit-mode-store';
-
-import { FluentList } from "./FluentList";
-import { NavBar } from "../navbar/NavBar";
-import { Scrollbar } from "./scrollbar";
-
-import useBodyDimensions from '../utils/useBodyDimensions';
-import { useDeviceType, DeviceType } from "../utils/useDeviceType";
-import { fluent } from "./fluent";
-import { MultiTagDialogProvider } from "../dialog/tag-dialog-provider";
-
-const NAV_HEIGHT = 44
-const BOTTOM_MARGIN = 4
-
-const mobileRowHeights = {minHeight: 75, maxHeight: 110, maxPotraitHeight: 185}
-const desktopRowHeights = {minHeight: 120, maxHeight: 200, maxPotraitHeight: 280}
-
-export const List = () => {
-  const entries = useEntryStore(state => state.entries)
-
-  const showSelected = useEditModeStore(state => state.showSelected);
-  const selectedIds = useEditModeStore(state => state.selectedIds);
-
-  const containerRef = useRef(window)
-
-  const { width, height } = useBodyDimensions();
-  const [ deviceType ] = useDeviceType();
-
-  const viewHeight = height - NAV_HEIGHT - BOTTOM_MARGIN
-  const padding = 8
-
-  const visibleEntries = useMemo(() => {
-    if (!showSelected) {
-      return entries
-    }
-    return entries.filter(entry => selectedIds[entry.id])
-  }, [showSelected, selectedIds, entries])
-
-  const rows = useMemo(() => {
-    const rowHeights = deviceType === DeviceType.MOBILE ? mobileRowHeights : desktopRowHeights
-    return fluent(visibleEntries, {padding, width, ...rowHeights});
-  }, [width, visibleEntries, deviceType])
-
-  const topDateItems = useMemo(() => {
-    return rows.map(({top, height, columns}) => ({top, height, date: columns[0].item?.date || '1970-01-01T00:00:00', dateValue: '1970'}))
-  }, [rows])
-
-
-  return (
-    <>
-      <MultiTagDialogProvider>
-        <>
-          <NavBar />
-          <div className="relative z-0">
-            <Scrollbar containerRef={containerRef}
-              style={{marginTop: 0, marginBottom: BOTTOM_MARGIN}}
-              pageHeight={viewHeight}
-              topDateItems={topDateItems} />
-            {visibleEntries.length
-              ? <FluentList rows={rows} padding={padding} />
-              : <p className="p-8 text-center text-gray-400" role="status">No media found</p>}
-          </div>
-        </>
-      </MultiTagDialogProvider>
-    </>
-  )
+export function List() {
+  const {page, loading, error, reset, route, submit} = useAppContext()
+  const ref = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [visible, setVisible] = useState(0)
+  const [active, setActive] = useState(false)
+  const [overview, setOverview] = useState(false)
+  const rect = useClientRect(ref)
+  const phone = window.innerWidth < 768
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
+  const rows = useMemo(() => fluent(page.items, {width: rect?.width || window.innerWidth,
+    padding: phone ? 2 : 4, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260,
+    maxPotraitHeight: phone ? 200 : 320}), [page.items, rect?.width, phone])
+  function scrolling() {
+    setActive(true)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setActive(false), 1000)
+  }
+  function jump(offset: number) {
+    setOverview(false)
+    void reset(offset)
+  }
+  const date = page.months ? page.items[visible]?.date.slice(0, 7) || '' : ''
+  return <main ref={ref} className="stream">
+    {error && <div role="alert">{error}
+      <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
+    {loading && <p role="status" className="loading">Loading photos…</p>}
+    {!loading && !error && !page.total && <div className="empty-state">
+      <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
+      <button onClick={() => route.query ? submit('') : void reset()}>
+        {route.query ? 'Clear search' : 'Refresh'}</button>
+    </div>}
+    <FluentList rows={rows} onVisible={setVisible} onScroll={scrolling} />
+    {page.total > 0 && <div className={`scrubber ${active || overview ? 'active' : ''}`}>
+      <button className="date-pill" aria-label={`Browse dates: ${date}, ${page.offset + visible + 1} of ${page.total}`}
+        aria-expanded={overview} onClick={() => setOverview(true)} onPointerMove={event => {
+          if (event.buttons) setOverview(true)
+        }}>{date || `${page.offset + visible + 1} / ${page.total}`}</button>
+      {overview && <div className="date-overview" aria-label="Date overview">
+        <button onClick={() => setOverview(false)}>Close dates</button>
+        {page.months?.map(month => <button key={month.month} onClick={() => jump(month.offset)}>
+          {month.month}</button>)}
+        {!page.months && <label>Photo position<input aria-label="Photo position" type="range" min="0"
+          max={Math.max(0, page.total - 1)} defaultValue={page.offset + visible}
+          onChange={event => jump(Number(event.target.value))} /></label>}
+      </div>}
+    </div>}
+  </main>
 }

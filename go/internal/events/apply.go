@@ -108,3 +108,15 @@ func containsEntry(entries []*Taggable, target *Taggable) bool {
 	}
 	return false
 }
+
+func isCollectionEvent(event Event) bool {
+	if len(event.Actions) == 0 {
+		return false
+	}
+	for _, action := range event.Actions {
+		if action.Action != "putCollection" && action.Action != "deleteCollection" {
+			return false
+		}
+	}
+	return true
+}

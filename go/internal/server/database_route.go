@@ -83,41 +83,6 @@ func propertyValue(object *common.JSObject, name string) any {
 	return common.Undefined{}
 }
 
-// FirstEntriesCacheKey builds the key the first entries are cached under.
-//
-// The key carries the moment it was built, so it is different on every call
-// and the cache can never be hit. See BUGS.md RV21.
-func FirstEntriesCacheKey(username string, count float64, now string) string {
-	return "firstEntries:" + username + ":" + common.JSNumberToString(count) + now
-}
-
-// FirstEntries reports the leading entries of a filtered database, which the
-// share pages render before the browser has loaded anything.
-//
-// An empty database short circuits before the filter runs, and a filter
-// failure yields no entries rather than an error.
-func FirstEntries[Entry any](
-	entries []Entry,
-	count float64,
-	filter func([]Entry) ([]Entry, error),
-) []Entry {
-	if len(entries) == 0 {
-		return []Entry{}
-	}
-
-	filtered, err := filter(entries)
-	if err != nil {
-		return []Entry{}
-	}
-	if float64(len(filtered)) < count {
-		count = float64(len(filtered))
-	}
-	if count < 0 {
-		count = 0
-	}
-	return filtered[:int(count)]
-}
-
 // FilterDatabase reports the database with its entries replaced by the ones a
 // query kept, leaving every other property in place.
 func FilterDatabase(database *common.JSObject, filtered []any) *common.JSObject {

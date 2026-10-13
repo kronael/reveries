@@ -1,59 +1,29 @@
-import { useEffect } from "react";
-import { useState } from 'react';
-import { useNavigate } from "react-router-dom";
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import * as icons from '@fortawesome/free-solid-svg-icons'
+import { useEffect, useRef } from 'react'
+import { useAppContext } from '../AppContext'
 
-import { useSearchStore } from "../store/search-store";
-
-export const SearchButton = ({onClick}) => {
-  return (
-    <button type="button" aria-label="Search" className="flex items-center justify-center gap-2 px-3 py-2 bg-gray-700 hover:bg-gray-500 hover:cursor-pointer" onClick={onClick}>
-      <FontAwesomeIcon icon={icons.faSearch} className="text-gray-300"/>
-    </button>
-  )
-}
-
-export const SearchInput = ({focus}) => {
-  const query = useSearchStore(state => state.query);
-  const error = useSearchStore(state => state.error);
-
-  const [ term, setTerm ] = useState(query.type == 'query' ? query.value : query.query || '');
-
-  const navigate = useNavigate();
-
-  const onSearch = (termInput) => {
-    if (!termInput) {
-      navigate(`/`);
-    } else if (query.type == 'none' || query.type == 'query') {
-      navigate(`/search/${termInput}`);
-    } else if (query.type == 'year') {
-      navigate(`/years/${query.value}?q=${termInput}`);
-    } else if (query.type == 'similar') {
-      navigate(`/similar/${query.value}?q=${termInput}`);
-    } else if (query.type == 'faces') {
-      navigate(`/faces/${query.value.id}/${query.value.faceIndex}?q=${termInput}`);
-    }
-  }
-
-  const onChange = e => setTerm(e.target.value)
-
-  const onKeyUp = e => e.keyCode === 13 && onSearch(term)
-
+export function SearchInput({focus = false}: {focus?: boolean}) {
+  const {submitText, openPanel, panel, searchText: text, setSearchText: setText} = useAppContext()
+  const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    const queryTerm = query.type == 'query' ? query.value : query.query
-    setTerm(queryTerm)
-  }, [query])
-
-  return (
-    <>
-      <div className="flex gap-2 overflow-hidden border border-gray-500 rounded focus-within:border-gray-300 hover:cursor-pointer">
-        <input aria-label="Search media" className="flex-1 px-2 text-gray-300 bg-transparent border-0 focus:border-transparent focus:ring-0 focus:outline-none" value={term || ''} onChange={onChange} onKeyUp={onKeyUp} ref={input => { if (input && focus) input.focus() }} placeholder="Search..."/>
-        <SearchButton onClick={() => onSearch(term)} />
-      </div>
-      {error && (
-        <p className="mt-1 text-sm text-red-300" role="alert">{error}</p>
-      )}
-    </>
-  )
+    if (focus) ref.current?.focus()
+    const keydown = (event: KeyboardEvent) => {
+      const editing = (event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]')
+      if (event.key !== '/' || editing) return
+      event.preventDefault()
+      if (window.innerWidth < 768) { if (panel !== 'search') openPanel('search') }
+      else ref.current?.focus()
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [focus, panel])
+  return <form className="search-form" onSubmit={event => {
+    event.preventDefault()
+    submitText(text)
+    ref.current?.blur()
+  }}>
+    <input ref={ref} aria-label="Search photos, tags, places" value={text}
+      placeholder="Search photos, tags, places" onFocus={() => { if (panel !== 'search') openPanel('search') }}
+      onChange={event => setText(event.target.value)} />
+    <button type="submit">Search</button>
+  </form>
 }

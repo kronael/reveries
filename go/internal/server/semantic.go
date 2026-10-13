@@ -48,9 +48,11 @@ type embeddingRequest struct {
 }
 
 type semanticEmbedding struct {
-	Model   string
-	Version string
-	Data    []float64
+	Model    string
+	Version  string
+	Revision string
+	Data     []float64
+	vector   query.Vector
 }
 
 type semanticScore struct {
@@ -314,11 +316,12 @@ func (semantic *SemanticQuery) post(text string) (semanticEmbedding, error) {
 		)
 	}
 	version, isString := answer["version"].(string)
-	vector, isVector := vectorOf(answer["data"])
-	if !common.JSLooseEqual(answer["model"], semanticModel) || !isString || !isVector {
+	revision, revisionOK := answer["revision"].(string)
+	vector, isVector := query.ParseVector(answer["data"])
+	if !common.JSLooseEqual(answer["model"], semanticModel) || !isString || !isVector || answer["revision"] != nil && !revisionOK {
 		return semanticEmbedding{}, semanticFailure("invalid ML API response")
 	}
-	return semanticEmbedding{Model: semanticModel, Version: version, Data: vector}, nil
+	return semanticEmbedding{Model: semanticModel, Version: version, Revision: revision, Data: vector.Data, vector: vector}, nil
 }
 
 func semanticFailure(detail string) error {
@@ -332,34 +335,6 @@ func failureMessage(body map[string]any, status int) string {
 		}
 	}
 	return "HTTP " + strconv.Itoa(status)
-}
-
-func vectorOf(value any) ([]float64, bool) {
-	var vector []float64
-	switch typed := value.(type) {
-	case []float64:
-		vector = typed
-	case []any:
-		vector = make([]float64, len(typed))
-		for index, item := range typed {
-			number, ok := item.(float64)
-			if !ok {
-				return nil, false
-			}
-			vector[index] = number
-		}
-	default:
-		return nil, false
-	}
-	if len(vector) == 0 {
-		return nil, false
-	}
-	for _, number := range vector {
-		if math.IsNaN(number) || math.IsInf(number, 0) {
-			return nil, false
-		}
-	}
-	return vector, true
 }
 
 // HandleQuery claims the semantic comparison, which matches by similarity, and
@@ -403,72 +378,34 @@ func (semantic *SemanticQuery) HandleQuery(
 	return false, nil
 }
 
-type storedEmbedding struct {
-	model      any
-	version    string
-	dimensions any
-	data       []float64
-}
-
 func (score *semanticScore) matches(entry *query.Entry) (bool, error) {
-	stored, ok := storedEmbeddingOf(entry)
-	if !ok {
+	stored := entry.Embedding()
+	if stored == nil || !stored.Semantic {
 		return false, nil
 	}
-	if !stored.sameSpace(score.embedding) {
+	if stored.Revision != score.embedding.Revision {
+		return false, semanticFailure(fmt.Sprintf("entry %v stores embedding revision %q, the query revision is %q",
+			entry.Fields["id"], stored.Revision, score.embedding.Revision))
+	}
+	if stored.Model != score.embedding.Model || stored.Version != score.embedding.Version ||
+		len(stored.Vector.Data) != len(score.embedding.Data) {
 		return false, semanticFailure(fmt.Sprintf(
 			"entry %v stores embedding %v %s with %v dimensions, "+
 				"the query embedding is %s %s with %d dimensions",
-			entry.Fields["id"], stored.model, stored.version, stored.dimensions,
+			entry.Fields["id"], stored.Model, stored.Version, len(stored.Vector.Data),
 			score.embedding.Model, score.embedding.Version, len(score.embedding.Data),
 		))
 	}
-	similarity := cosineSimilarity(stored.data, score.embedding.Data)
+	similarity := query.CosineSimilarity(stored.Vector, score.embedding.vector)
 	score.scores[entry] = similarity
 	return similarity >= semanticMinSimilarity, nil
-}
-
-func storedEmbeddingOf(entry *query.Entry) (storedEmbedding, bool) {
-	fields, ok := entry.Fields["semanticEmbedding"].(map[string]any)
-	if !ok {
-		return storedEmbedding{}, false
-	}
-	version, isString := fields["version"].(string)
-	data, isVector := vectorOf(fields["data"])
-	valid := common.JSLooseEqual(fields["schema"], float64(1)) &&
-		common.JSLooseEqual(fields["model"], semanticModel) &&
-		isString &&
-		common.JSLooseEqual(fields["encoding"], "float32") &&
-		isVector &&
-		common.JSLooseEqual(fields["dimensions"], float64(len(data)))
-	if !valid {
-		return storedEmbedding{}, false
-	}
-	return storedEmbedding{
-		model: fields["model"], version: version,
-		dimensions: fields["dimensions"], data: data,
-	}, true
-}
-
-func (stored storedEmbedding) sameSpace(query semanticEmbedding) bool {
-	return common.JSLooseEqual(stored.model, query.Model) &&
-		stored.version == query.Version &&
-		common.JSLooseEqual(stored.dimensions, float64(len(query.Data)))
 }
 
 // cosineSimilarity accumulates in index order with every product rounded to a
 // float64 before it is added, so that a fused multiply-add cannot change the
 // stored score.
 func cosineSimilarity(left, right []float64) float64 {
-	var dot, leftMagnitude, rightMagnitude float64
-	for index := range left {
-		dot += float64(left[index] * right[index])
-		leftMagnitude += float64(left[index] * left[index])
-		rightMagnitude += float64(right[index] * right[index])
-	}
-	denominator := math.Sqrt(leftMagnitude) * math.Sqrt(rightMagnitude)
-	if denominator == 0 || math.IsNaN(denominator) {
-		return -1
-	}
-	return dot / denominator
+	a, _ := query.ParseVector(left)
+	b, _ := query.ParseVector(right)
+	return query.CosineSimilarity(a, b)
 }

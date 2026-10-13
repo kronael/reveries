@@ -1,12 +1,13 @@
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
 	publicDir: 'src/test/public',
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   optimizeDeps: {
-    include: ['leaflet', 'react-dom/client', 'react-hotkeys-hook', 'react-leaflet'],
+    include: ['leaflet', 'react-dom/client', 'react-leaflet', 'uuid'],
   },
   resolve: {
     conditions: ['browser'],
@@ -15,6 +16,7 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
+      viewport: {width: 1000, height: 700},
       instances: [{browser: 'chromium'}],
       provider: playwright(),
     },

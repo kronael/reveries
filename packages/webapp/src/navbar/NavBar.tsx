@@ -1,112 +1,17 @@
-import { useState } from "react";
-import * as icons from '@fortawesome/free-solid-svg-icons'
+import { useAppContext } from '../AppContext'
+import { SearchInput } from './SearchInput'
+import { StatusStrip } from './StatusStrip'
 
-import { useEditModeStore, ViewMode } from '../store/edit-mode-store';
-import { useTagDialog } from "../dialog/use-tag-dialog";
-import { addTags } from '../api/ApiService';
-import { useDeviceType, DeviceType } from "../utils/useDeviceType";
-import { type Tag } from "../api/models";
-
-import { EditNavBar } from './EditNavBar';
-import { NavItem } from './NavItem';
-import { ViewNavBar } from './ViewNavBar';
-import { SearchInput, SearchButton } from "./SearchInput";
-
-export const DesktopNavBar = ({disableEdit = false, showDialog}) => {
-  const viewMode = useEditModeStore(state => state.viewMode);
-
-  return (
-    <>
-      <nav className="sticky top-0 z-10 bg-gray-800">
-        <div className="mx-auto">
-          <div className="relative flex items-center justify-between h-12">
-            <div className="flex px-2 space-x-2 overflow-x-visible">
-              { viewMode === ViewMode.VIEW && (
-                <ViewNavBar disableEdit={disableEdit}/>
-              )}
-              { viewMode === ViewMode.EDIT && (
-                <EditNavBar showDialog={showDialog}/>
-              )}
-            </div>
-            <div className="flex pr-2 space-x-4">
-              <SearchInput focus={false} />
-            </div>
-          </div>
-        </div>
-      </nav>
-    </>
-  )
-}
-
-export const MobileNavBar = ({disableEdit = false, showDialog}) => {
-  const [showSearch, setShowSearch] = useState(false)
-  const viewMode = useEditModeStore(state => state.viewMode);
-
-  return (
-    <>
-      <nav className="sticky top-0 z-10 bg-gray-800">
-        <div className="mx-auto">
-          <div className="relative flex items-center justify-between h-12">
-            { !showSearch && (
-              <>
-                <div className="flex px-2 space-x-2 overflow-x-visible">
-                  { viewMode === ViewMode.VIEW && (
-                    <ViewNavBar disableEdit={disableEdit}/>
-                  )}
-                  { viewMode === ViewMode.EDIT && (
-                    <EditNavBar showDialog={showDialog}/>
-                  )}
-                </div>
-                <div className="flex pr-2 space-x-4">
-                  <div className="overflow-hidden border-gray-500 rounded">
-                    <SearchButton onClick={() => setShowSearch(true)}/>
-                  </div>
-                </div>
-              </>
-            )}
-            { showSearch && (
-              <>
-                <div className="flex px-2 space-x-2 overflow-x-visible grow-0">
-                  <NavItem icon={icons.faArrowLeft} onClick={() => setShowSearch(false)} />
-                </div>
-                <div className="flex pr-2 space-x-4 grow">
-                  <div className="overflow-hidden border-gray-500 rounded grow">
-                    <SearchInput focus={true} />
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </nav>
-    </>
-  )
-}
-
-export const NavBar = ({disableEdit = false}) => {
-  const [ deviceType ] = useDeviceType();
-  const { setDialogVisible, openDialog } = useTagDialog()
-
-  const selectedIds = useEditModeStore(state => state.selectedIds);
-
-  const onSubmit = async ({tags} : {tags: Tag[]}) => {
-    const entryIds = Object.entries(selectedIds).filter(([_, selected]) => selected).map(([id]) => id)
-    await addTags(entryIds, tags)
-    setDialogVisible(false)
-  }
-
-  const showDialog = () => {
-    openDialog({onSubmit})
-  }
-
-  return (
-    <>
-      { deviceType === DeviceType.DESKTOP &&
-        <DesktopNavBar showDialog={showDialog} disableEdit={disableEdit} />
-      }
-      { deviceType === DeviceType.MOBILE &&
-        <MobileNavBar showDialog={showDialog} disableEdit={disableEdit} />
-      }
-    </>
-  )
+export function NavBar() {
+  const {config, route, back, submit, panel, openPanel, disabled, chrome, availablePanels} = useAppContext()
+  return <header className={`gallery-bar ${route.viewer && !chrome ? 'chrome-hidden' : ''}`}>
+    {route.viewer ? !disabled('nav') && <button className="home-mark" onClick={back}>← Back</button>
+      : <button className="home-mark" onClick={() => submit('')}>{config.title}</button>}
+    <SearchInput />
+    <nav aria-label="Panels">{availablePanels.map(item => <button key={item.id}
+      className={`tab tab-${item.id}`} aria-pressed={panel === item.id} onClick={() => openPanel(item.id)}>
+      <span aria-hidden="true">{item.icon}</span><span>{item.label}</span>
+    </button>)}</nav>
+    <StatusStrip />
+  </header>
 }

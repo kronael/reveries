@@ -48,6 +48,9 @@ func assembleOrderBy(node *Node) {
 		direction = orderAscending
 	}
 	compare := sortBy(score, direction)
+	if value.Type == "orderKey" && value.Value == "date" {
+		compare = sortDate(direction, compare)
+	}
 	node.Sort = func(entries []*Entry) ([]*Entry, error) {
 		common.SortJS(entries, compare)
 		return entries, nil
@@ -160,5 +163,23 @@ func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry
 		default:
 			return value
 		}
+	}
+}
+
+func sortDate(direction any, fallback func(*Entry, *Entry) float64) func(*Entry, *Entry) float64 {
+	value := float64(1)
+	if common.JSLooseEqual(direction, orderAscending) {
+		value = -1
+	}
+	return func(left, right *Entry) float64 {
+		a, aText := left.date()
+		b, bText := right.date()
+		if !aText || !bText || a == "" || b == "" {
+			return fallback(left, right)
+		}
+		if common.CompareUTF16(a, b) <= 0 {
+			return value
+		}
+		return -value
 	}
 }

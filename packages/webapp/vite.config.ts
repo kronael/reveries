@@ -1,90 +1,15 @@
-import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { VitePWA } from 'vite-plugin-pwa'
-import pwaConditionalPlugin from './vite/pwa-conditional-plugin'
 import injectAppState from './vite/inject-app-state'
-import browserDependencyGuard from './vite/browser-dependency-guard'
 
-const proxyTarget = process.env.REVERIES_SERVER_URL || 'http://localhost:3000';
-const serverUrls = [
-  '/api',
-  '/files',
-  '/text-embed'
-]
+const target = process.env.REVERIES_SERVER_URL || 'http://localhost:3000'
+const proxy = Object.fromEntries(['/api', '/files'].map(prefix => [prefix, {target, changeOrigin: true}]))
 
-const proxy = Object.fromEntries(serverUrls.map(prefix => [prefix, {
-  target: proxyTarget,
-  changeOrigin: true,
-  secure: false,
-}]))
-
-export default defineConfig(() => {
-  return {
-    base: '',
-    build: {
-      outDir: 'dist',
-      sourcemap: true,
-    },
-    plugins: [
-      react(), 
-      tailwindcss(),
-      browserDependencyGuard(),
-      VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'logo.svg'],
-        manifest: {
-          id: './',
-          name: 'Reveries',
-          short_name: 'Reveries',
-          description: 'Personal photos and videos',
-          start_url: '.',
-          scope: './',
-          display: 'fullscreen',
-          orientation: 'any',
-          theme_color: '#000000',
-          background_color: '#eee',
-          icons: [
-            {
-              src: 'favicon.ico',
-              type: 'image/x-icon',
-              sizes: '64x64 32x32 24x24 16x16'
-            },
-            {
-              src: 'logo192.png',
-              type: 'image/png',
-              sizes: '192x192'
-            },
-            {
-              src: 'logo512.png',
-              type: 'image/png',
-              sizes: '512x512'
-            },
-            {
-              src: 'logo.svg',
-              type: 'image/svg+xml',
-              sizes: '512x512'
-            }
-          ]
-        },
-        workbox: {
-          navigateFallback: null,
-        }
-      }),
-      pwaConditionalPlugin({ disabled: false }),
-      injectAppState({
-        disabled: false,
-        state: {
-          sources: [
-          ]
-        }
-      })
-    ],
-    resolve: {
-      extensions: ['.ts', '.tsx', '.json']
-    },
-    server: {
-      proxy
-    },
-  };
-});
+export default defineConfig({
+  base: '',
+  build: {outDir: 'dist', sourcemap: true, minify: 'terser'},
+  plugins: [react(), tailwindcss(), injectAppState({state: {sources: []}})],
+  resolve: {extensions: ['.ts', '.tsx', '.json']},
+  server: {proxy},
+})

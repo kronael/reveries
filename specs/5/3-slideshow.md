@@ -7,9 +7,8 @@ status: draft
 ## Problem
 
 A gallery on a television or a tablet on the shelf should play photos. The
-collection player does that for one saved album, five seconds per photo, in
-the saved order. Collections give way to tags and queries (spec 4/3), so the
-player loses its only input. Any list a visitor can see should play: the
+ordered-items player advances every five seconds. Tags and queries define
+grouping and order in spec 4/3; the player has no gallery route. Any list a visitor can see should play: the
 whole stream, a search, a tag, a year, a journey.
 
 Five seconds for every photo is wrong in both directions. A burst of eight
@@ -17,6 +16,11 @@ near-identical shots takes forty seconds of one scene. The one photo the
 visitor marked as a favorite gets the same five seconds as a blurry retake.
 
 ## Approach
+
+The current thin-item `seconds` field means video duration and is omitted for
+nonvideo items. This draft's slideshow timing needs a distinct field decision
+before implementation. The timing called `seconds` below is a proposed play
+time, not a change to the current field.
 
 The server gives each item of a query a play time in seconds. The browser
 shows each preview for that many seconds and knows nothing about why.
@@ -69,10 +73,10 @@ threshold on both sides.
 
 | Decision | Why | Test |
 | --- | --- | --- |
-| Every item of `GET /api/search.json` (spec 4/2) carries `seconds`, never omitted. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 4/2. `seconds` is a separate field because `duration` is the video length | `go/cmd/reveries/http_routes_test.go`: items carry `seconds` in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
+| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 4/2. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
 | The player shows the last, largest entry of the item's `previews` | The item already carries it; no second projection | `slideshow.browser.test.tsx` beside the player: the largest preview renders |
 | The player sends the same `q` and `limit` as the stream and fetches the next page when three items remain; a short last page wraps to offset 0 | One query string, built once by the stream. No rewrite, no second parser | same test: the next page loads before the end and the list wraps |
-| Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the fifth control on a phone (spec 4/1) | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/list/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
+| Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the proposed fifth control on a phone using the bar of spec 4/1 | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
 | `/play?q=<query>` is a full-screen `#000` surface with the preview, a timer per item, and four controls: Pause or Play, Previous, Next, Open | `CollectionPlayer.tsx` is this surface with a fixed timer. It moves to `packages/webapp/src/slideshow/` with a list as input | same test: with fake timers a 1 s item yields to the next after 1 s and a 10 s item after 10 s |
 | A video shows its poster for its `seconds` | Playing video needs audio policy and controls; a poster keeps one code path | component test: a video item renders the poster |
 | The slideshow loops | A shelf display runs for hours | component test: the last item advances to the first |
@@ -116,25 +120,28 @@ Nothing. The query runs on the gallery server; previews come from `/files/`.
 
 ## Code pointers
 
-- `go/cmd/reveries/query.go` — `gallery.query`, the executor call of the
-  search route that computes `seconds`.
-- `go/internal/server/semantic.go` — cosine similarity and the embedding
-  identity check, reused for the duplicate signal.
+These existing modules are extension points for the draft. They do not imply
+that the proposed feature or its checks are implemented.
+
+- `go/cmd/reveries/search.go` — the search page projection to extend with
+  the proposed play-time field.
+- `go/cmd/reveries/query.go` — shared query execution.
+- `go/internal/query/vectors.go` — cosine similarity and embedding identity
+  for the proposed duplicate signal.
 - `packages/webapp/src/collections/CollectionPlayer.tsx` — the player
   surface that moves to `packages/webapp/src/slideshow/`; the fixed
   five-second interval becomes the item's `seconds`.
 - `packages/webapp/src/collections/collections.browser.test.tsx` — the player
   tests that move with it.
-- `packages/webapp/src/navbar/NavBar.tsx` — the Play control.
-- `packages/webapp/src/AppRoutes.tsx` — `/play`.
+- `packages/webapp/src/navbar/NavBar.tsx` — host for the proposed Play control.
+- `packages/webapp/src/AppRoutes.tsx` — host for the proposed `/play` route.
 - `packages/webapp/src/single/MediaView.tsx` — the chrome fade rule the
   slideshow copies.
-- `specs/4/1-screen-simplification.md` — the bar, the viewer rules, and the
-  fifth phone slot.
+- `specs/4/1-screen-simplification.md` — the shared bar and viewer rules.
 - `specs/4/2-server-owned-search.md` — the search route, its item, its
   paging, and the `q` the stream builds.
 - `specs/4/3-tags-replace-collections.md` — the collection player this spec
   takes over.
 - `go/cmd/reveries/http_routes_test.go`,
-  `packages/webapp/src/list/gallery.browser.test.tsx` — the tests named
+  `packages/webapp/src/gallery.browser.test.tsx` — the tests named
   above.

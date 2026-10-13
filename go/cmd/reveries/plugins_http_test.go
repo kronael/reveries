@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestHTTPPluginDescriptorsAndBrowserAssets(t *testing.T) {
+func TestHTTPPluginDescriptors(t *testing.T) {
 	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
@@ -34,15 +34,8 @@ func TestHTTPPluginDescriptorsAndBrowserAssets(t *testing.T) {
 	}))
 	t.Cleanup(failed.Close)
 	gallery := newHTTPTestGallery(t,
-		"pluginManager: {plugins: [{url: "+service.URL+"}, {url: "+failed.URL+"}]}\n"+
-			"webapp: {pluginManager: {plugins: [assets/browser-plugin.js]}}\n",
+		"pluginManager: {plugins: [{url: "+service.URL+"}, {url: "+failed.URL+"}]}\n",
 	)
-	if err := os.WriteFile(
-		filepath.Join(gallery.webapp, "assets", "browser-plugin.js"),
-		[]byte("export default true"), 0o600,
-	); err != nil {
-		t.Fatal(err)
-	}
 	httpServer := startHTTPTestGallery(t, gallery)
 
 	status, _, body := httpCall(
@@ -61,21 +54,6 @@ func TestHTTPPluginDescriptorsAndBrowserAssets(t *testing.T) {
 		if !strings.Contains(string(body), value) {
 			t.Errorf("plugin response lacks %s: %s", value, body)
 		}
-	}
-
-	status, _, body = httpCall(
-		t, httpServer.Client(), http.MethodGet, httpServer.URL+"/", "", nil,
-	)
-	if status != http.StatusOK ||
-		!strings.Contains(string(body), `"plugins":["assets/browser-plugin.js"]`) {
-		t.Fatalf("page = %d %s", status, body)
-	}
-	status, _, body = httpCall(
-		t, httpServer.Client(), http.MethodGet,
-		httpServer.URL+"/assets/browser-plugin.js", "", nil,
-	)
-	if status != http.StatusOK || string(body) != "export default true" {
-		t.Fatalf("browser plugin = %d %s", status, body)
 	}
 }
 

@@ -1,91 +1,62 @@
 # Reveries user and operator flows
 
-These flows connect user intent to routes, requests, durable writes, and
-failure outcomes. Use [screens](SCREENS.md) for individual controls,
-[architecture](ARCHITECTURE.md) for formats and boundaries, and the
-[query language](QUERIES.md) for executable filters.
+These flows connect user actions to routes, durable writes, and failure states.
+Use [screens](SCREENS.md) for controls, [architecture](ARCHITECTURE.md) for
+boundaries, and [queries](QUERIES.md) for filters.
 
 ## Open and browse a library
 
-**Story:** A visitor wants to browse photos without knowing their filenames.
-
 1. Open the gallery URL.
-2. Wait for browser plugin initialization.
-3. Scroll the media stream or use its date scrollbar.
-4. Select a thumbnail to open the viewer.
-5. Use arrows or swipes to move through the current results.
-6. Return with Escape, X, or the grid control.
+2. Scroll the stream or open its date overview.
+3. Open a tile in the viewer.
+4. Use arrows or swipes to move through the query results.
+5. Choose Back to return to the list.
 
-The server injects initial visible entries into the HTML. React then syncs the
-catalogue and events. The browser tries IndexedDB trees first and falls back to
-paged database JSON. The list returns to the last viewed entry when that entry
-remains available. Sources: [bootstrap](packages/webapp/src/AppContext.tsx),
-[database loading](packages/webapp/src/init/useLoadDatabase.ts),
-[list](packages/webapp/src/list/FluentList.tsx), and
+HTML supplies the matching first page. Scrolling loads adjacent server pages.
+A viewer link uses `around` to find its page and a separate entry request for
+full metadata. Returning to the stream restores the loaded item's row.
+Loading, empty results, and request errors have distinct visible states.
+Retry search repeats a failed request.
+
+The URL keeps the query. Viewer annotation preference persists locally.
+Browsing writes no gallery files. See
+[page loading](packages/webapp/src/api/usePage.ts) and
 [viewer](packages/webapp/src/single/MediaView.tsx).
 
-**Success:** The preview decodes and navigation stays inside the current list.
+## Find media by date, tag, directory, or type
 
-**Persistence:** Viewer preferences persist locally. The last position stays in
-memory. Browsing does not write gallery files.
+1. Focus desktop search or choose Search on a phone.
+2. Choose a suggestion, Videos, or All tags.
+3. Open a tag or directory cover card when using Tag.
+4. Open a result or submit another filter.
 
-**Failure:** A loader error reports plugin initialization failure. A missing
-preview has no separate recovery screen. Check `/files/` and server logs.
+Suggestions come from the server with counts and ready query strings.
+Directory cards use exact, case-sensitive paths; a parent directory does not
+include its children. Years and ordinary searches default to descending date
+order. Search on a year, similar-image, or face route keeps that context.
+The status strip shows the active filter and a clear action.
 
-## Find media by date, tag, or type
-
-**Story:** A visitor wants one year, videos, or media with a known tag.
-
-1. Choose Years, Tags, or Videos from navigation.
-2. Choose a year or tag when the overview requires it.
-3. Submit a structured term to narrow the list.
-4. Open a result and inspect its details.
-
-Years and Tags aggregate loaded entries. `/years/:year?q=...` combines the year
-constraint with the extra query. Examples include `type:video`, `tag:holiday`,
-and `year:2024`. Sources: [years](packages/webapp/src/year/Years.tsx),
-[tags](packages/webapp/src/tags/Tags.tsx), and
-[query binding](packages/webapp/src/init/useSearchFilter.ts).
-
-**Success:** Each result satisfies the known filter.
-
-**Persistence:** The URL carries route filters. Local storage keeps search
-context.
-
-**Failure:** A syntax or semantic error clears the list and appears beside the
-search field. A valid browser expression with an unsupported key logs the
-skipped clause. The native API rejects an unknown comparison.
+A syntax or unsupported comparison error appears as an alert. Some stored
+names cannot be expressed by the query grammar; those suggestions fail visibly.
+See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx),
+[TagPanel](packages/webapp/src/panels/TagPanel.tsx), and
+[suggestion queries](go/cmd/reveries/suggest.go).
 
 ## Search by meaning
 
-**Story:** A visitor remembers the scene but not a filename or tag.
-
 1. Enter a phrase such as `sunset at beach`.
-2. Submit with Enter or the search button.
-3. Inspect the ranked previews.
-4. Add explicit metadata filters when useful.
+2. Submit with Enter or Search.
+3. Add metadata filters when useful.
+4. Add `order by semantic desc` to order by similarity.
 
-The browser converts bare text to one semantic comparison. It sends the text
-to the gallery `/text-embed` route. The Go server forwards the JSON request to
-the configured embeddings profile. Python returns a SigLIP vector. The browser
-compares the vector with compatible image vectors already in the catalogue.
-It does not send every image to inference for each search. Sources:
-[browser semantic plugin](packages/plugin/src/query/semanticQueryPlugin.ts),
-[Go proxy](go/internal/server/text_embed.go), and
-[Python route](inference-api/routes.py).
+The search route turns bare text into a semantic term. Go requests a text
+embedding from the configured Python service and compares compatible vectors
+in its generation. It caches successful text embeddings. Image inference does
+not run per search. Missing inference or invalid vectors produce a visible
+error. A library without compatible vectors can return no matches.
 
-**Success:** Results rank by similarity inside the compatible subset. A match
-does not prove that an image contains a fact or identity.
-
-**Persistence:** A 32-entry memory cache reuses text embeddings. Search state
-persists locally. Search writes no gallery files.
-
-**Failure:** Missing inference, proxy failure, or invalid vectors produce a
-visible search alert and an empty list. The browser removes failed requests
-from its cache, so a later retry can succeed. A library with no compatible
-vectors can return no results even when inference works.
-
-The native database API accepts an explicit semantic term:
+The database API keeps bare text as flattened metadata search. Use an explicit
+semantic term there:
 
 ```sh
 curl --fail --get \
@@ -93,170 +64,77 @@ curl --fail --get \
   http://127.0.0.1:49179/api/database.json
 ```
 
-Bare API text searches flattened metadata. Browser bare text is semantic.
-Image and text vectors compare only when model identity, version identity, and
-dimensions match. The native SigLIP version includes its checkpoint revision.
+Matching requires equal model, version, optional revision, and dimensions.
+Two absent revision fields match. Search does not write gallery files.
+See [search transforms](go/internal/server/search_query.go) and
+[semantic preparation](go/internal/server/semantic.go).
 
 ## Find similar images or faces
 
-**Story:** A visitor finds one useful image and wants related media.
-
 1. Open the seed image.
-2. Choose Similar images when the control is available.
-3. Show annotations and select a face rectangle for face search.
+2. Choose More → Similar photos for an image query.
+3. Use Info or an annotation's face action for a face query.
 4. Open a match or add a `?q=` filter.
 
-Image similarity uses compatible semantic vectors. It can fall back to paired
-legacy `similarityHash` values. Face similarity uses the seed face index and
-matching descriptor model. Both comparisons run over loaded browser entries
-without a new image inference request. Sources:
-[similar plugin](packages/webapp/src/plugin/similarQueryPlugin.ts),
-[face plugin](packages/webapp/src/plugin/faceQueryPlugin.ts), and
+Go resolves the seed through the user's filter. Similar-image search compares
+compatible semantic vectors or paired legacy hashes. Face search compares
+matching descriptor models with their model-specific thresholds.
+Missing or hidden seeds yield no matches; unsupported face models fail visibly.
+The query creates no named-person record. See
+[media queries](go/internal/server/media_query.go) and
 [annotations](packages/webapp/src/single/MediaAnnotations.tsx).
-
-**Success:** The list contains results inside the configured threshold.
-
-**Persistence:** Only route and search state change. The gallery creates no
-named person record.
-
-**Failure:** Missing seed data yields no matches. A hidden control can mean
-absent data or a disabled viewer feature. The SFace adapter omits unmeasured
-age and gender fields.
 
 ## Browse a place
 
-**Story:** A visitor wants media near a remembered location.
-
-1. Open Map from a result list or the viewer.
-2. Pan or zoom to the place.
+1. Choose Search → Open map, or Show on map in the viewer.
+2. Pan or zoom to the location.
 3. Open a marker or cluster.
-4. Select a preview, date range, or coordinate-range link.
+4. Choose a preview or a coordinate/date-range link.
 
-The map uses active results with nonzero coordinates. It fetches OpenStreetMap
-tiles. A viewer map action centers the entry at zoom 14. Panning and zooming
-replace `lat`, `lng`, and `zoom` in the URL. Sources:
-[map](packages/webapp/src/map/Map.tsx),
-[popups](packages/webapp/src/map/ClusterMarker.tsx), and
-[URL state](packages/webapp/src/map/queryParams.ts).
+Map bounds and the active query go to the server. The map displays at most
+1,000 items and asks for a closer zoom when more results exist. The URL keeps
+`lat`, `lng`, and `zoom`. Empty results and query failures have visible states.
+Thin items omit zero coordinates. OpenStreetMap tile requests leave the gallery
+origin and have no gallery-specific retry screen.
+See [map](packages/webapp/src/map/Map.tsx) and
+[popups](packages/webapp/src/map/ClusterMarker.tsx).
 
-**Success:** A popup leads to an entry or bounded search.
+## Tag one image or a selection
 
-**Persistence:** The URL keeps the view. The flow does not edit locations.
+1. Open Tag in the viewer, or select stream tiles with their check circles.
+2. Review the selection count. Select all loaded covers only loaded items.
+3. Enter a tag and press Enter or comma, or choose a Recent chip.
+4. Use a tag's remove control to remove it from selected entries that have it.
+5. If a request fails, read its alert and choose its Retry chip.
 
-**Failure:** Missing or zero coordinates omit media. Empty bounds and tile
-failures have no gallery-specific recovery screen.
+Each committed name sends one event with a fixed ID and target list. The server
+validates and appends it, projects the generation, and then sends SSE.
+A successful response clears the request chip. SSE refreshes the stream and
+open entry. Manual tags persist in `events.db`; source files stay unchanged.
 
-## Tag one image
-
-**Story:** A visitor wants a durable label without changing the source file.
-
-1. Open the viewer details panel.
-2. Choose Edit tags.
-3. Add chips with Enter or comma.
-4. Remove unwanted chips with X.
-5. Choose Save Tags.
-6. If the save fails, read the alert and choose Retry.
-
-The dialog compares the final names with the entry tags. It creates one
-`userAction` event with the required `addTag` and `removeTag` actions. The Go
-server validates and appends the event, reprojects the catalogue, and then
-publishes it to open browsers. Sources:
-[details submit](packages/webapp/src/single/Details.tsx),
-[tag service](packages/webapp/src/api/ApiService.ts),
-[event handler](go/cmd/reveries/events.go), and
-[state projection](go/cmd/reveries/state.go).
-
-**Success:** The server accepts the event. The dialog closes and another open
-browser receives the tag through SSE.
-
-**Persistence:** Manual tags live in `events.db`. Source media stay unchanged.
-
-**Failure:** An HTTP or network failure leaves the dialog and draft visible.
-The submit label becomes Retry and the alert contains the actionable error.
-The browser does not dispatch the failed event to its entry store. No durable
-offline queue exists.
-
-## Tag a selection
-
-**Story:** A visitor wants to label or unlabel a group of media.
-
-1. Open the relevant result list.
-2. Enter Edit mode.
-3. Use Reset all if a saved selection is not intended.
-4. Select tiles, Shift-click a range, or long-press a range endpoint.
-5. Review View selected and the Edit N count.
-6. Open Edit N media.
-7. Add tags or finish a `-tag` removal chip with Enter or comma.
-8. Submit Add Tags.
-
-All selects the current result list. Invert changes current results without
-discarding selections elsewhere. The dialog applies operations to every
-selected ID, including hidden selected IDs. Select a bulk chip name to toggle
-add and remove. X deletes the operation. Sources:
-[selection store](packages/webapp/src/store/edit-mode-store.ts),
-[navbar](packages/webapp/src/navbar/EditNavBar.tsx), and
-[dialog](packages/webapp/src/dialog/tag-dialog.tsx).
-
-**Success:** One accepted event targets the intended IDs.
-
-**Persistence:** Selection and edit mode persist in local storage. Tag changes
-persist in the event log.
-
-**Failure:** The dialog keeps the draft and shows Retry. An empty selection can
-reach the dialog, so review the count before submitting.
-
-## Create and play a collection
-
-**Story:** A visitor wants an ordered album or slideshow that survives reload.
-
-1. Open Collections from navigation.
-2. Choose Create collection.
-3. Enter a name and choose Album or Slideshow.
-4. Select media and arrange the playback order.
-5. Choose Save collection.
-6. Use Previous, Play, Pause, or Next in the collection player.
-
-The editor stores full entry IDs in explicit order. Save sends `PUT
-/api/collections/:id`. The server writes a `putCollection` event and returns
-the projected collection. The list updates after collection SSE events.
-Sources: [collection editor](packages/webapp/src/collections/CollectionEditor.tsx),
-[browser API](packages/webapp/src/collections/api.ts), and
-[server API](go/cmd/reveries/collections.go).
-
-**Success:** The collection appears in the list and keeps its member order
-after reload or process restart.
-
-**Persistence:** Albums and slideshows live as collection events in
-`events.db`. Editing replaces one collection. Deleting appends a
-`deleteCollection` event.
-
-**Failure:** A failed load shows Retry. A failed save keeps the ordered draft
-and shows an alert. Playback skips missing media but the saved ID remains.
-Static exports show collections and disable create, edit, and delete controls.
+Shift-click selects a loaded range. Touch long press starts selection.
+Closing Tag clears selection. A page reset drops IDs absent from the new
+window. Pending and failed events remain in application memory across panel
+changes. Retry sends the exact same event; reloading the page discards pending
+request state. There is no offline write queue.
+See [tag panel](packages/webapp/src/panels/TagPanel.tsx),
+[tag writes](packages/webapp/src/panels/useTagWrites.ts), and
+[event acceptance](go/internal/events/accept.go).
 
 ## Share or download an entry
 
-**Story:** A visitor wants to copy a link or download an original.
+1. Open More in the viewer.
+2. Choose Copy link or an available original download.
+3. Use Info for the full source filenames and metadata.
 
-1. Open the details panel.
-2. Choose Share media to copy the viewer URL.
-3. Choose a source download when the source allows it.
-
-Sharing copies an address. It does not create a grant or expiring token. The
-recipient needs access to the server. `/share/:id` asks the server for the
-visible entry and injects social metadata. Source downloads require
-`sources[].downloadable: true` and an online source. Sources:
-[details](packages/webapp/src/single/Details.tsx),
-[share selection](go/cmd/reveries/query.go), and
+Copy link produces `/share/:id` under the configured base path. It grants no
+new permission or expiring token. The recipient needs server access. The share
+viewer shows one visible entry and no adjacent-entry navigation. Clipboard
+failures appear as alerts. Original downloads require a downloadable source
+and an accessible file; failures return an HTTP error.
+See [viewer](packages/webapp/src/single/MediaView.tsx),
+[bootstrap](go/cmd/reveries/bootstrap.go), and
 [source route](go/cmd/reveries/sources.go).
-
-**Success:** The URL opens the entry or the source route returns the original
-bytes.
-
-**Persistence:** Sharing creates no server record.
-
-**Failure:** Clipboard failure has no in-app message. Missing, disabled, or
-inaccessible originals return an HTTP error.
 
 ## Operator flows
 
@@ -339,8 +217,8 @@ Run the [migration helper](scripts/migrate-to-siglip.sh), then follow
 `similarity-embeddings.json` and face descriptors. Run import or extraction,
 then rebuild the catalogue.
 
-**Success:** Entries contain valid `semanticEmbedding` objects. Browser bare
-text and native explicit `semantic:` queries use compatible vectors.
+**Success:** Entries contain valid `semanticEmbedding` objects. Search-route bare
+text and database-route explicit `semantic:` queries use compatible vectors.
 
 **Failure:** Artifact counts do not prove ranking quality. `/ready` proves that
 the service loaded its models. It does not prove that the catalogue contains
@@ -353,9 +231,9 @@ server's normal access boundary.
 
 1. Connect a Streamable HTTP MCP client to `/mcp`.
 2. Supply Basic credentials when the gallery requires them.
-3. List the eight tools.
+3. List the four tools: `search`, `get_entry`, `tag`, and `plugins`.
 4. Search or inspect entries.
-5. Use `tag` or collection tools for durable changes.
+5. Use `tag` for durable changes.
 
 MCP calls the in-process REST routes. The same prefix, credentials, query
 filters, validation, event log, and SSE publication therefore apply. Entry
@@ -365,18 +243,18 @@ results remove embedding arrays and face descriptor arrays. Source:
 **Success:** The REST and browser views show accepted MCP mutations.
 
 **Failure:** Tool errors return an MCP error result. Invalid full IDs,
-collection IDs, actions, or gallery responses do not mutate state.
+actions, or gallery responses do not mutate state.
 
 ### Export or remove derived data
 
-**Story:** An operator wants a static subset, XMP sidecars, or less storage.
+**Story:** An operator wants XMP sidecars, a local gallery copy, or less storage.
 
-`reveries export static` creates a browsable directory or archive. It includes
-projected tags and collections. `reveries export meta` writes sidecars and
-supports `--dry-run`. `reveries database remove --query ... --dry-run` previews
-a catalogue rewrite. `reveries storage purge --dry-run` reports orphaned
-storage. Sources: [static export](go/internal/export/static.go),
-[metadata export](go/internal/export/meta.go),
+`reveries export meta` writes sidecars and supports `--dry-run`.
+`reveries fetch` copies a remote gallery for a local `reveries serve` process.
+`reveries database remove --query ... --dry-run` previews a catalogue rewrite.
+`reveries storage purge --dry-run` reports orphaned storage.
+Sources: [metadata export](go/internal/export/meta.go),
+[fetch](go/cmd/reveries/cli_fetch.go),
 [database removal](go/internal/database/filter.go), and
 [storage purge](go/internal/storage/purge_orphan_files.go).
 
@@ -389,13 +267,12 @@ output and backups before a destructive run.
 | --- | --- | --- |
 | New files do not appear | Import is disabled, watcher failed, or source is offline | Run import, inspect logs, and compare entry IDs |
 | `/ready` returns 503 | Database or event reload failed | Repair the named file and wait for reload |
-| A tag dialog shows Retry | The event request failed | Read the alert, check the event API, and retry |
+| A tag chip shows Retry | The event request failed | Read the alert, check the event API, and retry |
 | Another browser misses an edit | SSE disconnected or mutation failed | Check the stream, event log, and fresh API entry |
-| A collection has Missing media | A saved member is outside the current catalogue | Restore the media or edit the collection |
 | Semantic search errors | Missing URL, unavailable models, or invalid response | Check `/text-embed`, service `/ready`, and entry vectors |
 | Semantic search returns nothing | Missing, incompatible, or below-threshold vectors | Inspect artifacts and `semanticEmbedding` identity |
 | An API returns HTML | A proxy or prefix sent the request to the browser route | Check the base URL, prefix, content type, and route |
-| The gallery looks incomplete | Active query, user filter, stale cache, or partial import | Compare the raw API, logs, filters, and site data |
+| The gallery looks incomplete | Active query, user filter, failed page refresh, or partial import | Compare the raw API, logs, filters, and site data |
 
 Back up the event file before repair. Event acceptance uses a file lock and
 atomic replacements where a rewrite is required. Do not edit a live event file
@@ -404,12 +281,13 @@ without controlling its writer.
 ### Verify a release candidate
 
 Use the [source contract table](ARCHITECTURE.md#source-contracts-and-recorded-evidence).
-Root targets cover Go, Python, React, mounted components, and four disposable
+Root targets cover Go, Python, React, mounted components, and three disposable
 whole flows. Real model and image gates need more memory and time.
 
-Required checks cover 16 Go packages under the race detector, 32 fast Python
-tests, 32 mounted component tests, and four disposable whole flows. Real-model
-gates use 176 licensed photos and require complete artifacts, compatible model
+Required checks cover Go packages under the race detector, model-free Python
+tests, mounted component tests, and disposable whole flows. Real-model gates
+use 176 licensed photos and require complete artifacts, compatible model
 identity, and retrieval quality. `make image-test` verifies runtime behavior,
 memory limits, and clean shutdown. `make smoke` checks the deployed gallery
-without changing its data.
+without changing its data. Local redesign evidence and its remaining gaps live
+in [spec 4/2](specs/4/2-server-owned-search.md).

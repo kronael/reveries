@@ -1,187 +1,52 @@
-import {type CSSProperties, type ReactNode, type Ref, useRef, useEffect, useLayoutEffect, useState, useMemo, useImperativeHandle } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-import { throttle } from '../utils/throttle';
+type Row = {top: number, height: number, columns: {item: {id: string}, index: number}[]}
 
-export const useScrollTop = () => {
-  const [scrollTop, setScrollTop] = useState(0);
-  const ref = useRef<number | null>(null);
-
-  useEffect(() => {
-    const scroll = () => {
-      if (!ref.current) {
-        ref.current = requestAnimationFrame(() => {
-          ref.current = null;
-          setScrollTop(document.documentElement.scrollTop);
-        })
-      }
-    }
-    window.addEventListener('scroll', scroll)
-    return () => window.removeEventListener('scroll', scroll)
-  }, []);
-
-  return [scrollTop, setScrollTop] as const;
-}
-
-export const useHeight = () => {
-  const getHeight = () => window.innerHeight
-
-  const [height, setHeight] = useState(getHeight());
+export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, lastId = ''}: {
+  items: T[], children: (row: T) => ReactNode,
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, lastId?: string,
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const anchor = useRef({id: lastId, delta: 0})
+  const previous = useRef<T[]>([])
+  const [view, setView] = useState({top: 0, height: window.innerHeight})
+  const start = Math.max(0, items.findIndex(row => row.top + row.height >= view.top))
+  let end = start
+  while (end < items.length && items[end].top < view.top + view.height) end++
 
   useLayoutEffect(() => {
-    const updateHeight = () => {
-      setHeight(getHeight())
+    const element = ref.current!
+    const update = () => {
+      const row = items.find(row => row.top + row.height >= element.scrollTop)
+      if (row) anchor.current = {id: row.columns[0].item.id, delta: element.scrollTop - row.top}
+      setView({top: element.scrollTop, height: element.clientHeight})
     }
-    setHeight(getHeight())
-    window.addEventListener('resize', updateHeight)
-    return () => window.removeEventListener('resize', updateHeight);
-  }, [])
-
-  return height;
-}
-
-export const useScrolling = () => {
-  const [scrolling, setScrolling] = useState(false);
-  const ref = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    const scroll = () => {
-      if (!ref.current) {
-        setScrolling(true);
-      } else {
-        clearTimeout(ref.current);
-      }
-      ref.current = setTimeout(() => {
-        setScrolling(false)
-        ref.current = null;
-      }, 200)
+    if (previous.current !== items) {
+      const row = items.find(row => row.columns.some(cell => cell.item.id === anchor.current.id))
+      element.scrollTop = row ? Math.max(0, row.top + anchor.current.delta) : 0
+      previous.current = items
     }
-    window.addEventListener('scroll', scroll)
-    return () => window.removeEventListener('scroll', scroll)
-  }, [])
-
-  return scrolling;
-}
-
-export const useScrollSpeed = () => {
-  const height = useHeight();
-  const [scrollSpeed, setScrollSpeed] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const delay = 200;
-  const timeout = 100;
-
-  let lastScrollTop = document.documentElement.scrollTop;
-
-  useEffect(() => {
-    const scroll = throttle(() => {
-      const scrollTop = document.documentElement.scrollTop;
-      if (lastScrollTop != scrollTop) {
-        const speed = (1000 / delay) * (scrollTop - lastScrollTop) / height;
-        setScrollSpeed(+speed.toFixed(2));
-      }
-      lastScrollTop = scrollTop;
-
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-      timerRef.current = setTimeout(() => {
-        setScrollSpeed(0);
-        timerRef.current = null;
-      }, timeout);
-    }, delay);
-    window.addEventListener('scroll', scroll)
-    return () => window.removeEventListener('scroll', scroll)
-  }, [])
-
-  return scrollSpeed;
-}
-
-interface IVirtualScrollRow {
-  top: number;
-  height: number;
-}
-
-export type VirtualScrollHandle = {
-  scrollToRow: ({rowIndex}: {rowIndex: number}) => void
-}
-
-type VirtualScrollProps<T extends IVirtualScrollRow> = {
-  ref?: Ref<VirtualScrollHandle>
-  items: T[]
-  padding: number
-  children: (value: {row: T, index: number, scrollSpeed: number}) => ReactNode
-}
-
-const binarySearch = (items: IVirtualScrollRow[], low: number, high: number, value: number) => {
-  if (high - low < 2) {
-    return low;
-  }
-  const mid = Math.floor(low + (high - low) / 2);
-  if (items[mid].top > value) {
-    return binarySearch(items, low, mid, value)
-  }
-  return binarySearch(items, mid, high, value);
-}
-
-export const VirtualScroll = <T extends IVirtualScrollRow>({ref, items, padding, children}: VirtualScrollProps<T>) => {
-  const [scrollTop, setScrollTop] = useScrollTop();
-  const height = useHeight();
-  const scrollSpeed = useScrollSpeed();
-
-  const rowHeights: T[] = useMemo(() => {
-    let top = 0;
-    return items.map(item => {
-      const lastTop = top;
-      top += item.height + padding;
-      return Object.assign(item, { top: lastTop })
-    })
-  }, [height, items])
-
-  const {start, end } = useMemo(() => {
-    const start = binarySearch(rowHeights, 0, items.length, scrollTop);
-    let end = start;
-    while (end < items.length && rowHeights[end].top < scrollTop + height) {
-      end++;
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    element.addEventListener('scroll', update)
+    return () => {
+      observer.disconnect()
+      element.removeEventListener('scroll', update)
     }
-    return {start, end}
-  }, [items, scrollTop])
+  }, [items])
 
-  const renderItems = useMemo(() => {
-    const result: ReactNode[] = [];
-    for (let index = Math.max(0, start - 2); index < Math.min(end + 5, items.length); index++) {
-      const row = rowHeights[index];
-      const style: CSSProperties = {
-        position: 'absolute',
-        top: row.top,
-        height: row.height
-      }
-      result.push(<div className="item" key={index} style={style}>{children({row, index, scrollSpeed})}</div>)
-    }
-    return result;
-  }, [start, end, items]);
+  useLayoutEffect(() => {
+    if (items.length) onVisible(items[start].columns[0].index,
+      items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
+  }, [start, end, items, view.height])
 
-  const lastRow = rowHeights[rowHeights.length - 1];
-  const style = {
-    position: 'relative',
-    height: `${lastRow ? lastRow.top + lastRow.height : 0}px`
-  } as CSSProperties;
-
-  useImperativeHandle(ref, () => ({
-    scrollToRow: ({rowIndex}) => {
-      if (!rowHeights.length || rowIndex < 0) {
-        return;
-      }
-      const index = Math.min(rowIndex, rowHeights.length);
-      const row = rowHeights[index];
-      const scrollToY = row.top + (row.height / 2) - (height / 2);
-      console.log(`scrollToRow() to row ${rowIndex} (${index}) with scrollToY ${scrollToY}`);
-      window.scrollTo(0, Math.max(0, scrollToY));
-      setScrollTop(scrollToY);
-    }
-  }));
-
-  return (
-    <div style={style}>
-      {renderItems}
+  const last = items.at(-1)
+  return <div ref={ref} className="stream-scroll" onScroll={onScroll} aria-label="Photo stream">
+    <div style={{position: 'relative', height: last ? last.top + last.height : 0}}>
+      {items.slice(Math.max(0, start - 2), end + 3).map(row =>
+        <div key={row.columns[0].item.id} style={{position: 'absolute', top: row.top,
+          height: row.height, width: '100%'}}>{children(row)}</div>)}
     </div>
-  )
+  </div>
 }

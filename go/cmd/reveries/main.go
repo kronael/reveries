@@ -28,8 +28,6 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
-const initialEntryCount = 50
-
 type sourceLaunch struct {
 	Import       bool
 	Watch        bool
@@ -160,12 +158,6 @@ func loadConfiguredGallery(
 	}
 
 	downloadableSources := config.downloadableSources()
-	browserPlugins := []string{}
-	if config.Webapp != nil && config.Webapp.PluginManager != nil {
-		browserPlugins = append(
-			browserPlugins, config.Webapp.PluginManager.Plugins...,
-		)
-	}
 	gallery := &Gallery{
 		DatabaseFile: databaseFile,
 		EventsFile:   eventsFile,
@@ -184,7 +176,7 @@ func loadConfiguredGallery(
 		plugins:    registry,
 		debugToken: debugToken,
 		webapp: server.StaticWebappState(
-			config.Webapp.object(), downloadableSources, browserPlugins,
+			config.Webapp.object(), downloadableSources,
 		),
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
@@ -446,9 +438,9 @@ func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request)
 }
 
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
-	header, loaded := gallery.snapshot()
+	generation := gallery.snapshot()
 
-	if header == nil {
+	if generation == nil || generation.header == nil {
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
@@ -456,7 +448,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	text, display, err := server.QueryText(request.URL.Query()["q"])
 	var selected []*query.Entry
 	if err == nil {
-		selected, err = gallery.query(request, loaded, text)
+		selected, err = gallery.query(request, generation.entries, text)
 	}
 	if err != nil {
 		gallery.logf("Failed to filter database with query '%s': %s",
@@ -478,7 +470,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		entries = server.SliceEntries(entries, page)
 	}
 
-	body := server.DatabaseResponseBody(header, entries, page, paginated)
+	body := server.DatabaseResponseBody(generation.header, entries, page, paginated)
 	rendered, err := json.Marshal(body)
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render the database")
@@ -520,11 +512,17 @@ func (gallery *Gallery) routes() http.Handler {
 		apiServerURL, apiServerTimeout, gallery.logf,
 	), http.MethodPost))
 	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
+	protected.Handle("/api/search.json", methods(
+		http.HandlerFunc(gallery.handleSearch), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/suggest.json", methods(
+		http.HandlerFunc(gallery.handleSuggest), http.MethodGet, http.MethodHead,
+	))
+	protected.Handle("/api/entry/{id}", methods(
+		http.HandlerFunc(gallery.handleEntry), http.MethodGet, http.MethodHead,
+	))
 	protected.Handle("/api/database.json", methods(
 		http.HandlerFunc(gallery.handleDatabase), http.MethodGet, http.MethodHead,
-	))
-	protected.Handle("/api/database/tree/{hash}", methods(
-		http.HandlerFunc(gallery.handleTree), http.MethodGet, http.MethodHead,
 	))
 	protected.Handle("/api/events.json", methods(
 		http.HandlerFunc(gallery.handleEvents), http.MethodGet, http.MethodHead,
@@ -544,7 +542,6 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/api/plugins.json", methods(
 		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
 	))
-	gallery.registerCollections(protected)
 	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
 	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))
 	if gallery.debugToken != "" {
@@ -638,20 +635,27 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	username, _ := server.RequestUser(request.Context())
-	loaded := gallery.loadedEntries()
-	share, err := gallery.sharePage(request, loaded)
+	generation := gallery.snapshot()
+	if generation == nil || generation.header == nil {
+		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
+		return
+	}
+	share, err := gallery.sharePage(request, generation.entries)
 	if err != nil {
 		gallery.logf("Failed to query the shared entry: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to query the shared entry. Please see server logs for details")
 		return
 	}
-	entries := share.entries
-	if !share.shared {
-		entries = gallery.firstEntries(request, loaded)
+	bootstrap, bootstrapQuery, status, err := gallery.bootstrapPage(request, generation, share)
+	if err != nil {
+		writeError(writer, status, server.ErrorChain(err))
+		return
 	}
-	state := server.RequestWebappState(gallery.webapp, username, entries)
+	state := &common.JSObject{Properties: append([]common.Property{}, gallery.webapp.Properties...)}
+	state.Properties = append(state.Properties,
+		common.Property{Name: "searchPage", Value: bootstrap},
+		common.Property{Name: "searchQuery", Value: bootstrapQuery})
 	if share.disableFeatures {
 		state = server.ShareWebappState(state)
 	}
@@ -664,7 +668,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 
 	basePath := gallery.basePath
 	if basePath == "/" {
-		basePath = server.RelativeBase(request.URL.Path)
+		basePath = server.RelativeBase(request.URL.EscapedPath())
 	}
 	page := server.InjectWebapp(string(html), server.WebappState{
 		BasePath:            basePath,

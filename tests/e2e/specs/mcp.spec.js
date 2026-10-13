@@ -7,7 +7,7 @@ for (const variant of ['root', 'prefix']) {
     if (variant === 'prefix') test.use({ baseURL: process.env.PREFIX_REVERIES_URL })
 
     /** The built server exposes MCP tools that share REST state and reject malformed writes. */
-    test('search and collection tools use the same durable REST projection', async ({ request }) => {
+    test('search and tag tools use the same durable REST projection', async ({ request }) => {
       async function rpc(method, params) {
         const response = await request.post('mcp', {
           headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25' },
@@ -29,20 +29,20 @@ for (const variant of ['root', 'prefix']) {
       const entry = result.structuredContent.data[0]
       expect(entry.semanticEmbedding.data).toBeUndefined()
       expect(entry.previewUrls[0]).toMatch(/^files\//)
-      const id = `mcp-${randomUUID()}`
+      const listed = await rpc('tools/list', {})
+      expect(listed.tools.map(tool => tool.name).sort()).toEqual(['get_entry', 'plugins', 'search', 'tag'])
+      const tag = `mcp-${randomUUID()}`
       try {
-        const saved = await tool('put_collection', { id, name: id, kind: 'album', entry_ids: [entry.id] })
+        const saved = await tool('tag', { entry_ids: [entry.id], tag, action: 'add' })
         expect(saved.isError).not.toBe(true)
-        const response = await request.get(`api/collections/${id}`)
+        const response = await request.get(`api/entry/${entry.id}`)
         expect(response.status()).toBe(200)
-        expect(await response.json()).toEqual(saved.structuredContent.data)
+        expect((await response.json()).tags).toContain(tag)
         const rejected = await tool('tag', { entry_ids: [entry.id], tag: 'invalid', action: 'erase' })
         expect(rejected.isError).toBe(true)
-        const deleted = await tool('delete_collection', { id })
-        expect(deleted.isError).not.toBe(true)
-        expect((await request.get(`api/collections/${id}`)).status()).toBe(404)
       } finally {
-        expect((await request.delete(`api/collections/${id}`)).status()).toBe(200)
+        const removed = await tool('tag', { entry_ids: [entry.id], tag, action: 'remove' })
+        expect(removed.isError).not.toBe(true)
       }
     })
   })

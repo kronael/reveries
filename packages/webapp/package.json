@@ -10,16 +10,14 @@
   "scripts": {
     "clean": "rimraf dist *.tsbuildinfo",
     "dev": "vite",
-    "prebuild": "pnpm run build:browser-deps",
     "build": "vite build",
-    "build:browser-deps": "pnpm --filter @home-gallery/types build:browser && pnpm --filter @home-gallery/logger build:browser && pnpm --filter @home-gallery/query build:browser && pnpm --filter @home-gallery/events build:browser && pnpm --filter @home-gallery/plugin build:browser",
     "build:schema": "pnpm run schema:to-type && pnpm run schema:merge",
     "schema:to-type": "dev-cli schema to-type",
     "schema:merge": "dev-cli schema merge",
     "serve": "vite preview",
-    "test": "esbuild src/plugin/faceQueryPlugin.test.js src/plugin/similarQueryPlugin.test.js src/init/useSearchFilter.test.js src/utils/format.test.js --bundle --platform=node --conditions=browser --format=esm --outdir=dist/tests --out-extension:.js=.mjs --entry-names=[name] && node --test dist/tests/*.test.mjs",
-    "test:components": "pnpm run build:browser-deps && vitest run --config vitest.config.ts --maxWorkers=1",
-    "typecheck": "pnpm run build:browser-deps && tsc -b tsconfig.app.json tsconfig.node.json && tsc -p tsconfig.test.json"
+    "test": "esbuild src/utils/format.test.js --bundle --platform=node --format=esm --outfile=dist/tests/format.test.mjs && node --test dist/tests/format.test.mjs src/test/remote-console.test.js",
+    "test:components": "vitest run --config vitest.config.ts --maxWorkers=1",
+    "typecheck": "tsc -b tsconfig.app.json tsconfig.node.json && tsc -p tsconfig.test.json"
   },
   "keywords": [
     "HomeGallery",
@@ -33,14 +31,7 @@
     "url": "https://github.com/xemle/home-gallery.git",
     "directory": "packages/webapp"
   },
-  "dependencies": {
-    "@home-gallery/events": "file:../events",
-    "@home-gallery/logger": "file:../logger",
-    "@home-gallery/plugin": "file:../plugin",
-    "@home-gallery/query": "file:../query",
-    "@home-gallery/types": "file:../types",
-    "swr": "2.5.1"
-  },
+  "dependencies": {},
   "reveries": {
     "config": {
       "schema": "webapp.schema.json",
