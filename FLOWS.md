@@ -1,147 +1,205 @@
 # Reveries user and operator flows
 
-These flows connect user actions to routes, durable writes, and failure states.
-Use [screens](SCREENS.md) for controls, [architecture](ARCHITECTURE.md) for
-boundaries, and [queries](QUERIES.md) for filters.
+The active planned V1 release follows [spec 4/5](specs/4/5-basic-browse-ui.md).
+The later advanced redesign follows [spec 4/4](specs/4/4-photo-browse-home.md).
+User tasks below are target contracts, not deployment claims. Operator flows
+retain their existing CLI/server boundary.
 
-## Open and browse a library
+## V1 release flows
 
-1. Open the gallery URL.
-2. Scroll the stream or open its date overview.
-3. Open a tile in the viewer.
-4. Use arrows or swipes to move through the query results.
-5. Choose Back to return to the list.
+Browse: Home category choice, vertical year section, horizontal group card,
+ordinary photo grid, then viewer. A category and group are two selections to
+reach photos. All photos opens `/photos?q=` directly. Real People/Trips need
+supplied tags; automatic grouping remains deferred.
 
-HTML supplies the matching first page. Scrolling loads adjacent server pages.
-A viewer link uses `around` to find its page and a separate entry request for
-full metadata. Returning to the stream restores the loaded item's row.
-Loading, empty results, and request errors have distinct visible states.
-Retry search repeats a failed request.
+Find: Home Search, one inline input, submit, photos beneath it, open a photo.
+Return restores query, draft and photo position. An empty submission opens All
+photos, not the Home root. Home from a photo shows category choices and bounded
+recent previews. Return on that Home restores the previous exact photo/query.
+Category, group, viewer and map have no global Search control.
 
-The URL keeps the query. Viewer annotation preference persists locally.
-Browsing writes no gallery files. See
-[page loading](packages/webapp/src/api/usePage.ts) and
-[viewer](packages/webapp/src/single/MediaView.tsx).
+Slide: native vertical year scrolling and horizontal group scrolling settle at
+discrete positions. Flings can pass intermediate stops. Viewport-step buttons
+and scrollbar jumps reach distant groups without one-card traversal. Vertical
+wheel over a rail moves years. Focus and history restoration preserve anchors,
+numeric offsets and pixel deltas. No GPU or animation is part of V1 movement.
 
-## Find media by date, tag, directory, or type
+Edit: Select photos, check loaded targets, Edit tags, Add/remove and Done. The
+editor owns one count and one exit. Failed exact events remain retryable across
+Home/panel changes. Browsing a group never activates selection.
 
-1. Focus desktop search or choose Search on a phone.
-2. Choose a tag, folder, year, place, or Videos suggestion.
-3. Open a result or submit another filter.
-4. Choose Back in the viewer to return to the result and its row.
+Inspect: normal photo/Details shows no raw detection output. Settings then Debug
+then Show annotations explicitly enables supported diagnostic boxes/rows.
+Turning it off immediately removes them and persists the explicit off choice.
+Default is off, legacy true preferences do not grant consent, and shared scope
+never expands into diagnostic or global navigation. Existing zoom, video,
+originals and ordinary copied-link behavior remain.
 
-Suggestions come from the server with counts and ready query strings.
-Folder chips use exact, case-sensitive paths; a parent directory does not
-include its children. Years and ordinary searches default to descending date
-order. Search works from ordinary stream, viewer, and map surfaces. It opens
-a new result list for exactly the text shown in the field. It does not append
-a hidden year, similar-image, or face context. Suggestions search the gallery
-within the server's user filter. Browsing a suggestion does not select photos.
-The search field or phone status strip shows the query.
+V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
+restoration, visibility, annotation opt-out and bounded memory. Focused-input and
+visual-viewport browser checks name their limits; physical OS keyboard behavior
+remains unverified without device access. Graphics, fullscreen-scroll details,
+TV help and slideshow acceptance belong only to the later target.
 
-From a viewer, submit a new query and open a result. Viewer Back returns to
-that new list. Browser Back from the new list returns to the starting viewer.
+## Later advanced user flows
 
-A syntax or unsupported comparison error appears as an alert. Some stored
-names cannot be expressed by the query grammar; those suggestions fail visibly.
-See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx) and
-[suggestion queries](go/cmd/reveries/suggest.go).
+These flows describe spec 4/4's mosaic and advanced interaction target. They do
+not expand V1 implementation scope.
 
-## Search by meaning
+### Browse a category in two selections
 
-1. Enter a phrase such as `sunset at beach`.
-2. Submit with Enter or Search.
-3. Add metadata filters when useful.
-4. Add `order by semantic desc` to order by similarity.
+1. Open Home and choose Years, Places, People, Trips or Albums when available.
+2. Scroll the vertical year sections and the horizontal group strip.
+3. Choose a group tile to open its exact scoped photos.
+4. Open a photo and move through that query.
+5. Choose Return to restore the photos, then Return to restore the year and rail.
 
-The search route turns bare text into a semantic term. Go requests a text
-embedding from the configured Python service and compares compatible vectors
-in its generation. It caches successful text embeddings. Image inference does
-not run per search. Missing inference or invalid vectors produce a visible
-error. A library without compatible vectors can return no matches.
+The category and group are the two tile selections that reach photos. Years
+contains All photos in each year plus real folders and ordinary tags. Places
+contains actual city groups. People and Trips appear only for supplied reserved
+tags. They do not imply automatic face grouping or trip detection. All photos
+on Home reaches the complete visible stream in one selection.
 
-The database API keeps bare text as flattened metadata search. Use an explicit
-semantic term there:
+A group tile contains only member photos in its mosaic. The count is the exact
+query total, including videos. A year's city or journey card opens only that
+year's subset. Exact folder albums exclude child folders. Overlapping tags do
+not inflate category counts. Cards retain group identity through paged rails.
+A 1201st album remains reachable; unpaged suggestion sampling is not browsing.
 
-```sh
-curl --fail --get \
-  --data-urlencode 'q=semantic:"sunset at beach"' \
-  http://127.0.0.1:49179/api/database.json
-```
+Vertical category travel settles at year-section starts or the clamped final
+position. Oversized sections permit interior rests without snapping back to
+their heading. Absolute focus/history jumps can skip intervening year stops. Horizontal travel settles at
+card starts. Touch momentum and wheel movement remain native. A vertical wheel
+over a strip still scrolls the page. Previous groups and Next groups move one
+viewport and preserve the year. No timer moves the person's position.
 
-Matching requires equal model, version, optional revision, and dimensions.
-Two absent revision fields match. Search does not write gallery files.
-See [search transforms](go/internal/server/search_query.go) and
-[semantic preparation](go/internal/server/semantic.go).
+### Find photos in the Home space
 
-## Find similar images or faces
+1. Open Home and activate the large Search icon.
+2. Enter a description or choose a tag, folder, date, place or video suggestion.
+3. Submit with Enter or Search to show matching photos below the input.
+4. Open a result, then Return to its search results and position.
+5. Choose Clear search to show Home categories while retaining the draft.
 
-1. Open the seed image.
-2. Choose Menu → Find similar photos for an image query.
-3. Use Details or an annotation's face action for a face query.
-4. Open a match or add a `?q=` filter.
+Search is a mode of Home. `/search/:term` represents its submitted results.
+Category, album, viewer and map surfaces contain no search field or icon.
+Typing changes the draft, not the heading of submitted results. Choosing a
+suggestion submits its complete server query. No hidden category context is
+added to Home search. The server interprets semantic text, structured filters
+and explicit ordering. Bare descriptions still default to date-descending
+results. Ranking by meaning requires the existing explicit score order.
 
-Go resolves the seed through the user's filter. Similar-image search compares
-compatible semantic vectors or paired legacy hashes. Face search compares
-matching descriptor models with their model-specific thresholds.
-Missing or hidden seeds yield no matches; unsupported face models fail visibly.
-The query creates no named-person record. See
-[media queries](go/internal/server/media_query.go) and
-[annotations](packages/webapp/src/single/MediaAnnotations.tsx).
+A failed search retains the input and reports its reason with Retry. No matches
+retains Edit search and Clear search. Search state is not stored in a catalogue
+cache or event log. Reload preserves the submitted URL query, not an unsent draft.
+New supported suggestion groups extend the existing server response and Home
+renderer. They do not create a global search toolbar or plugin framework.
 
-## Browse a place
+### Go Home without losing the previous view
 
-1. Choose Menu → Open map, or Details → Show on map in the viewer.
-2. Pan or zoom to the location.
-3. Open a marker or cluster.
-4. Choose a preview or a coordinate/date-range link.
+1. Open a photo from Home search or a category group.
+2. Activate Home to reach the category mosaic root.
+3. Activate Return on Home to restore the exact photo and its origin query.
+4. Activate Return from the photo to restore its photos and anchor.
 
-Map bounds and the active query go to the server. The map displays at most
-1,000 items and asks for a closer zoom when more results exist. The URL keeps
-`lat`, `lng`, and `zoom`. Empty results and query failures have visible states.
-Thin items omit zero coordinates. OpenStreetMap tile requests leave the gallery
-origin and have no gallery-specific retry screen.
-See [map](packages/webapp/src/map/Map.tsx) and
-[popups](packages/webapp/src/map/ClusterMarker.tsx).
+Home and Return have separate icons and destination labels. Home never silently
+opens retained search results. The search draft remains separate from the Home
+root. Search on Home restores the retained draft and can resume submitted results.
+Home excursions preserve vertical position, horizontal rail position and photo
+anchor. Return pops an in-app history entry rather than pushing a duplicate.
+Repeated Home and Return do not create a navigation loop.
 
-## Tag one image or a selection
+Browser Back and Forward follow those same meaningful entries. Scrolling,
+opening a panel and editing a draft do not add entries. Native history owns the
+navigation chain; a bounded map keeps at most 32 anchor snapshots. The map holds
+route/query, draft and position keys, not full pages or photographs. Restoring
+photos refetches around the anchor ID. Restoring groups pages around the group
+key. Missing anchors use the nearest valid position and preserve access filters.
+Direct deep links return to a named internal parent rather than leaving the site.
+A shared viewer provides no Home excursion or query-expanding Return.
 
-1. In the viewer, choose Menu → Edit tags. In the stream, choose Menu → Select photos.
-2. For a batch, select photos, review the count, and choose Edit tags.
-3. Enter a tag and choose Add. Enter and comma also commit; Recent chips add tags.
-4. Check the saved action and target count. A tag's remove control targets only photos that have it.
-5. Choose Done to exit. If a request fails, read its alert and choose Retry.
+### View photos and videos
 
-Each committed name sends one event with a fixed ID and target list. The server
-validates and appends it, projects the generation, and then sends SSE.
-A successful response clears the request chip and shows the saved action.
-SSE refreshes the stream and open entry. Manual tags persist in `events.db`; source files stay unchanged.
+1. Open a photo tile within its query.
+2. Use arrows, swipes or keyboard movement when adjacent results exist.
+3. Zoom or pan a photo, or use native video playback controls.
+4. Open Actions for Details, tags, similar photos, originals or Copy link.
+5. Choose Return to restore the query photos and viewed row.
 
-Shift-click selects a loaded range. Touch long press starts selection.
-Done and route changes clear selection. A page reset drops IDs absent from the new
-window. Pending and failed events remain in application memory across panel
-changes. Menu → Tag changes reopens those requests. Retry sends the exact same
-event; reloading the page discards pending request state. There is no offline
-write queue.
-See [tag panel](packages/webapp/src/panels/TagPanel.tsx),
-[tag writes](packages/webapp/src/panels/useTagWrites.ts), and
-[event acceptance](go/internal/events/accept.go).
+A one-result viewer has no movement arrows. Home remains a distinct action.
+Details prioritizes date, location, filenames, dimensions and available camera
+values. Show in all photos appears only for a limiting query. Source flags
+control originals. Copy link creates an ordinary single-photo URL with no new
+permission; the recipient needs gallery access.
 
-## Share or download an entry
+Up to four ready mosaic thumbnails unpack into real destination covers using
+a WebGL atlas and shaders. A single selected photo uses the same rectangle/crop
+identity. No pending image or destination request delays acknowledgement.
+The route, requests and focus commit immediately. A second action cancels the
+first effect. Unsupported graphics, missing decoded samples and reduced motion
+show the same usable DOM destination. No photo original is fetched for effects.
+No overlay can block a link, input or native video control.
 
-1. Open Menu in the viewer.
-2. Choose Copy link or an available original download.
-3. Use Show details for full source filenames and metadata.
+### Tag a selected group or one photo
 
-Copy link produces `/share/:id` under the configured base path. It grants no
-new permission or expiring token. The recipient needs server access. The share
-viewer shows Single photo and exposes no global search or links to other results.
-Its details, tags, and allowed original remain available. Clipboard success
-names the access requirement; failures appear as alerts. Original downloads
-require a downloadable source and an accessible file; failures return an HTTP error.
-See [viewer](packages/webapp/src/single/MediaView.tsx),
-[bootstrap](go/cmd/reveries/bootstrap.go), and
-[source route](go/cmd/reveries/sources.go).
+1. Choose Select photos in a photo stream, or Edit tags in a photo's Actions.
+2. Select loaded target photos when editing a group.
+3. Open Edit tags and check the target count and thumbnails.
+4. Type a tag and choose Add, or choose a recent tag.
+5. Read success or the error and exact Retry, then choose Done.
+
+Check circles, Shift-click and touch long press remain shortcuts into selection.
+Finding an album never enters selection. The editor shows one target count and
+one Done exit. The selection strip hides while the editor is open. Current
+tags have explicit remove actions; partial membership shows a fraction.
+Enter and comma remain Add shortcuts. Writes occur immediately, not on Done.
+A completed write names the tag and count. Only selected loaded IDs receive it.
+
+Pending and failed requests keep their fixed event ID and targets in memory
+across panel changes and Home excursions. Retry sends the same event. Reload
+discards pending state. SSE refreshes projected server results. There is no
+offline write queue. Home, Return and route changes clear selection. A failed
+write remains reachable through Edit tags or the contextual Tag changes action.
+A share edit targets only its visible entry and scoped tag suggestions.
+
+### Use useful People without showing diagnostics
+
+1. Choose People on Home when supplied person tags exist.
+2. Choose a named group in a year row to open that person's tagged photos.
+3. Use ordinary tag editing to correct that membership.
+
+A supplied `person/Anna` group reads Anna. The photos are the tag's real visible
+members. The gallery makes no identity or automatic face-matching claim.
+No raw age/gender estimate, confidence number or object-detection label appears
+in People, normal Details, category covers or photo overlays.
+
+### Inspect extraction in Debug detection
+
+1. Open Settings on Home and explicitly enable Debug detection.
+2. Return to a photo and inspect diagnostic Details and overlays.
+3. Disable Debug detection to return to normal photo presentation.
+
+Debug is off by default and resets on reload. The annotation feature flag
+suppresses it. The legacy overlay preference does not count as debug consent.
+The diagnostic view labels itself Debug detection. It owns raw model classes,
+confidence, estimates and existing face-search diagnostic actions. Graphics
+context failures appear here for diagnosis when navigation itself succeeds.
+Shared viewers expose no Settings or debug. The switch changes display only,
+not extraction, authentication or server visibility.
+
+### Browse a place on the map
+
+1. Choose a real place group, then open a photo with a known location.
+2. Use Details to Show on map when the map feature is enabled.
+3. Pan, zoom and open a marker or cluster.
+4. Choose a preview or View photos to return to the same scoped query.
+
+The existing map retains bounds, active query and its 1000-item display limit.
+The map asks for a closer zoom when more items exist. Home and Return stay
+separate from View photos. The map has no global search field. OpenStreetMap
+requests retain their external behavior. Missing location naming does not
+create a fake Places category. Offline names and personal-place derivation
+remain the separate Places draft.
 
 ## Operator flows
 

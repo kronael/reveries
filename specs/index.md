@@ -8,9 +8,11 @@
 | [3/3-semantic-search-quality.md](3/3-semantic-search-quality.md) | shipped | Embedding identity and retrieval quality |
 | [3/4-mcp-gallery-server.md](3/4-mcp-gallery-server.md) | shipped | Search, entry inspection, tags, and plugins |
 | [3/5-page-view-cache.md](3/5-page-view-cache.md) | planned | Saved pages, two view hooks, and partial background repair |
-| [4/1-screen-simplification.md](4/1-screen-simplification.md) | shipped | Global search, contextual Menu, and explicit tag tasks across stream and viewer |
+| [4/1-screen-simplification.md](4/1-screen-simplification.md) | shipped | Retained media and tag tasks; V1 governed by 4/5 and advanced target by 4/4 |
 | [4/2-server-owned-search.md](4/2-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
 | [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | shipped | Tags and exact directories replace collections; historical events remain readable |
+| [4/4-photo-browse-home.md](4/4-photo-browse-home.md) | planned | Later advanced mosaic/WebGL, fullscreen-scroll Details, TV/help and basic slideshow |
+| [4/5-basic-browse-ui.md](4/5-basic-browse-ui.md) | planned | V1 plain photos, paged year/person/trip rails, restored navigation and annotations off |
 | [5/1-journeys.md](5/1-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [5/2-places.md](5/2-places.md) | draft | Offline place names and configured personal places |
 | [5/3-slideshow.md](5/3-slideshow.md) | draft | Play any query with a server-computed time per photo |

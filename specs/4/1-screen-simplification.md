@@ -2,112 +2,88 @@
 status: shipped
 ---
 
-# Screen simplification
+# Media and editing screen contracts
 
-## Problem
+## Problem and governing surface
 
-The gallery's first purpose is to browse and view photos. Search and tagging
-need direct access without competing with the media. Independent bars, dialogs,
-and selection modes increase the number of controls a visitor must learn.
+Media viewing and tag edits need clear targets, a clear exit and predictable
+server-owned results. Shared panels and one editing mechanism keep those tasks
+small. Finding a group must not activate selection.
 
-One bar and one panel slot keep tools in a predictable place. Task ownership
-also matters: finding media must not activate selection, and tag changes need
-visible targets and a clear exit. [SCREENS.md](../../SCREENS.md) owns the screen
-reference and [DESIGN.md](../../DESIGN.md) owns visual values.
+[Spec 4/5](5-basic-browse-ui.md) governs the active planned V1 release.
+[Spec 4/4](4-photo-browse-home.md) is the later advanced contract for Home,
+category/year rails, search placement, navigation restoration, discrete scroll,
+WebGL transitions and debug visibility. Its target descriptions live in
+[SCREENS.md](../../SCREENS.md), [FLOWS.md](../../FLOWS.md) and
+[DESIGN.md](../../DESIGN.md). Those targets are not implementation evidence.
+This shipped spec owns the retained media, event and editing mechanisms below.
+V1 screen placement and annotation opt-out follow spec 4/5. Advanced
+placement, graphics and interactions follow spec 4/4 only for that later target.
 
-## Scope and choices
+## Retained media behavior
 
-The stream and viewer are the main surfaces. Desktop uses a 56 px top bar with
-one search input and Menu. Phone puts Search and Menu below the stream and
-Back, Search, and Menu above the viewer. The viewer has no bottom bar or query
-strip. Menu lists actions for the current surface, not a route catalogue.
+The stream renders server thin pages in justified rows. A photo opens in the
+current query. The viewer uses black behind contained media. Zoom, pan, native
+video controls, permitted originals and prefix-safe copied links remain useful
+photo tasks. Copy link grants no permission. Shared viewers keep one visible
+entry and no adjacent navigation or query-expanding destinations.
 
-Search, Edit tags, and viewer-only Details share a plain panel table and one
-slot. Desktop uses a 400 px side panel. Phone uses a half-height sheet with a
-handle that expands or closes by drag and expands or collapses by click.
-Input focus expands the sheet; expansion persists until collapse or exit.
-The sticky heading keeps Close or Done reachable while content scrolls.
+Fine pointers get movement arrows and chrome that fades after two idle seconds.
+Phone tap arrows and swipes provide movement when multiple results exist.
+One result has no arrows. Panels and keyboard focus keep chrome visible.
+Playback hides optional chrome; pause restores it. Hidden controls leave the
+focus order. Viewer shortcuts respect text input and feature limits.
+Detection display is gated by the active release's explicit debug consent.
+V1 defaults annotations off and persists only an explicit V1 choice.
 
-Search uses the bar's input on desktop and the sheet's input on phone. Tags,
-folders, years, places, and videos use server suggestions. Search from an
-ordinary viewer or map opens results through the same AppContext submit path.
-It submits visible text without hidden route context. Viewer Back returns to
-the result list that opened the photo. Browser Back from new results restores
-the starting viewer. Menu → Open map and View photos preserve the query.
-Shared viewers expose no global search or query-expanding links, so their
-single-photo scope stays intact. Their tag suggestions use the current ID.
+Details prioritizes useful date, location, files, dimensions and available
+camera values. Unknown and negative camera values stay hidden. Technical ID
+appears last. Feature flags suppress related actions. Server visibility remains
+the authorization boundary, not the presence of a button.
 
-Menu → Select photos, tile checks, Shift-click, and long press start selection
-without opening the editor. Edit tags opens the selected targets. Selection
-applies only to the loaded window. The editor contains thumbnails, target
-count, current tags, Add, recent tags, and write status. The stream bar hides
-while the editor is open because its count and exit live in the panel.
-Done and route changes clear selection. A completed page reset drops absent IDs. Selection
-is not stored across visits.
+## Retained editing behavior
 
-Add, Enter, or comma commits each distinct tag name immediately. Success names
-the action and target count. Pending and failed events remain in memory across
-panel changes. Menu → Tag changes reopens them. Retry keeps the event ID and
-targets. SSE supplies projected changes; the browser does not replay events.
-Tag and folder discovery belongs in Search and never enters selection.
+Select photos, tile checks, Shift-click and long press enter selection without
+opening the editor. Selection applies only to loaded IDs. Edit tags shows
+thumbnails, target count, current tags, Add, optional recent tags and write
+status. The stream selection strip hides while the editor owns its count and
+Done. Tag/folder discovery belongs to browsing, not the editor.
 
-The viewer uses black behind the photo. Menu owns Edit tags, Show details,
-Find similar photos, downloadable originals, and Copy link. Multiple originals
-expand in that menu. Details leads with date, files, location, dimensions, and
-available camera values; technical identity is last. Details owns the location
-link, chronology action, and face actions. Unknown and negative camera values
-stay hidden. Feature flags hide their related actions.
+Add, Enter and comma commit distinct names immediately. Done exits without a
+second save. Success names the action and target count. Pending and failed
+events stay in application memory across panels. Retry keeps the event ID and
+target list. SSE supplies projected changes. The browser does not replay events
+or keep an offline write queue. Reload discards pending state. A route change
+clears selection, not the exact request state.
 
-Fine pointers get arrows and chrome that fades after two idle seconds. Phone
-arrows provide tap navigation alongside swipes. Panels, menus, and keyboard
-focus keep chrome visible. A one-result viewer has no arrows.
-Tag editing holds the current viewer target.
-A media tap toggles chrome; hidden controls leave the focus order. Zoom,
-annotations, video controls, downloads, and prefix-safe links remain available.
-Copy link creates no new access permission. Shared viewers expose only their
-photo, Details, tag edits, permitted originals, and Copy link.
+The desktop editor/Details slot is 400 px wide. Phone uses a sheet with a handle,
+button alternative and sticky heading. Input focus can expand the sheet.
+Primary actions use 48 px targets and secondary controls 44 px. Reduced motion
+suppresses transitions. Source-window bounding and precise navigation anchors
+are governed by spec 4/5 for V1 and spec 4/4 for the later target, not inferred from DOM virtualization.
 
-The date pill appears during scroll and opens server month offsets. Other
-orders expose a position slider. Loading, empty results, and failures have
-explicit states. Primary controls use 48 px targets; secondary controls use
-44 px. Annotation rectangles and native video controls keep their image or
-browser geometry. Neutral, teal, and danger tokens apply across the app.
-Reduced-motion preference disables layout animations. Cache, sharing, phase 5,
-and htmx work remain outside this cut.
+## Evidence boundary
 
-## Acceptance
-
-The named Vitest browser project passes its mounted component checks. These
-cover global search, flags, panel geometry, Back to the viewed row, phone drag,
-selection, exact-event retries, shared scope, and retained media controls.
-The named unit project passes five checks. Typecheck, production build, and
-browser size gates pass. Measurements are recorded in
-[spec 4/2](2-server-owned-search.md#acceptance-and-gaps).
-
-Three native Playwright flows pass through the existing local harness. They
-cover authentication, prefixes, viewer search and Back, exact three-photo tag
-writes, source watching, video, SSE, and restart. Desktop and phone pixels from
-five captures were inspected. Reduced viewport checks keep Add and Done visible;
-a physical phone keyboard and WebKit remain unverified. No model or image gate
-is part of this screen-only verification.
+Existing mounted browser checks and native local flows cover retained editing,
+media, flags and share behavior. Their measurements belong to
+[spec 4/2](2-server-owned-search.md#acceptance-and-gaps). They do not establish
+acceptance of the planned Home hierarchy, restoration or graphics contract.
+The V1 target acceptance examples live in spec 4/5. Advanced graphics and
+interaction acceptance examples belong to spec 4/4.
 
 ## Code pointers
 
-- `packages/webapp/src/App.css` — tokens, targets, responsive layout, and motion.
-- `packages/webapp/index.html` — loader, initial colors, and safe-area viewport.
-- `packages/webapp/src/navbar/NavBar.tsx` — the shared bar and global search access.
-- `packages/webapp/src/navbar/Menu.tsx` — contextual actions.
-- `packages/webapp/src/navbar/SearchInput.tsx` — search focus and submission.
-- `packages/webapp/src/navbar/StatusStrip.tsx` — active query context.
-- `packages/webapp/src/panels/registry.ts` — panel ownership and feature flags.
-- `packages/webapp/src/panels/PanelSlot.tsx` — desktop panel and phone sheet.
-- `packages/webapp/src/panels/TagPanel.tsx` — explicit tag edits and targets.
-- `packages/webapp/src/panels/useTagWrites.ts` — per-event retries.
+- `packages/webapp/src/App.css` — shared tokens, media layout, panels and targets.
+- `packages/webapp/src/AppContext.tsx` — entry, selection and server-event state.
+- `packages/webapp/src/panels/PanelSlot.tsx` — editor and Details slot.
+- `packages/webapp/src/panels/TagPanel.tsx` — target ownership and immediate edits.
+- `packages/webapp/src/panels/useTagWrites.ts` — exact-event requests and retries.
 - `packages/webapp/src/list/List.tsx` — stream states and date overview.
-- `packages/webapp/src/list/FluentList.tsx` — selection and tile gestures.
-- `packages/webapp/src/single/MediaView.tsx` — viewer controls and navigation.
+- `packages/webapp/src/list/FluentList.tsx` — justified tiles and selection gestures.
+- `packages/webapp/src/single/MediaView.tsx` — retained viewer behavior.
+- `packages/webapp/src/single/Details.tsx` — useful metadata and diagnostic boundary.
 - `packages/webapp/src/gallery.browser.test.tsx` — shared interaction checks.
-- `packages/webapp/src/minimization.browser.test.tsx` — task and scope checks.
-- `packages/webapp/src/screens.browser.test.tsx` — responsive geometry and chrome.
+- `packages/webapp/src/minimization.browser.test.tsx` — target and scope checks.
+- `packages/webapp/src/screens.browser.test.tsx` — geometry and chrome checks.
 - `packages/webapp/src/single/media.browser.test.tsx` — viewer checks.
-- `tests/e2e/specs/local-flow.spec.js` — browser flows against the native server.
+- `tests/e2e/specs/local-flow.spec.js` — existing native browser-flow harness.

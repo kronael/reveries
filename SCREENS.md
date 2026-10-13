@@ -1,305 +1,238 @@
 # Reveries screens and states
 
-The React app renders server search pages, a media viewer, and one shared panel
-slot. [Visual design](DESIGN.md) defines its layout and tokens.
-[Flows](FLOWS.md) describes user tasks. These references describe source
-behavior, not a deployed gallery.
+[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active planned V1 release.
+[Spec 4/4](specs/4/4-photo-browse-home.md) governs the later advanced target.
+Neither description certifies deployed conformance. FLOWS owns tasks and
+DESIGN owns visible composition. The sections below keep the scopes separate.
 
-The [route parser](packages/webapp/src/routes.ts) and
-[route table](packages/webapp/src/AppRoutes.tsx) define the screens.
-[BrowserRouter](packages/webapp/src/Main.tsx) uses the document's base path.
-Paths below omit the deployment prefix.
+## V1 release screens
 
-## Route inventory
-
-| Route | Surface | Availability |
+| Surface | Plain composition | Actions |
 | --- | --- | --- |
-| `/` | Whole-library stream | Always registered |
-| `/search/:term` | Query results | Always registered |
-| `/years` | Stream with Search open on year suggestions | Requires the `date` page feature |
-| `/years/:year` | Year results with optional `?q=` | Requires the `date` page feature |
-| `/tags` | Stream with Search open on tag suggestions | Requires the `tag` page feature |
-| `/map` | Standalone map with optional `q`, `lat`, `lng`, and `zoom` | Requires the `map` page feature |
-| `/view/:id` | Viewer in the query supplied by `?q=` | Always registered |
-| `/share/:id` | Viewer scoped to one visible entry | Always registered |
-| `/similar/:id` | Similar-image results with optional `?q=` | Always registered |
-| `/faces/:id/:faceIndex` | Face results with optional `?q=` | Always registered |
-| Unmatched or disabled route | Redirect to `/` | History replacement |
+| Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, category choices, viewport-step rail buttons when needed |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Select photos when editable |
+| Home search `/search/:term` | One inline input above ordinary matching photos | Search, Clear search, Home and known Return |
+| Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
+| Settings | Debug section with Show annotations off by default | Explicit annotation opt-in/opt-out and Close |
 
-Videos is a `type:video` search. Search, Edit tags, and viewer-only Details are the
-registered panels. Places, Journeys, and Play belong to draft specs 5 and have
-no panel or tab. There is no collection, settings, upload, login, plugin-status,
-named-person, MCP-control, or administration screen.
+Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single 3:2 covers.
+Cards use 80 to 85 percent of available width with names/counts below the image.
+Desktop at 1440 by 900 has a 1200 px maximum column and 240 to 280 px card covers.
+Only designated strips scroll horizontally. A small library stays compact.
+V1 has no mosaic hero, shader/canvas, unpack effect or animation machinery.
 
-## Startup and navigation
+People and Trips need supplied person/journey tags. Missing groups stay absent.
+All queries, totals and covers remain server-owned and visibility-filtered.
+Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
+all date scopes. Empty search submits to that All photos stream, not Home.
+A copied group link retains its photo-list layout without an in-app marker.
 
-HTML supplies browser configuration, `searchPage`, and `searchQuery`.
-A matching query uses that page for the first render. Other queries request
-`/api/search.json`. The browser does not load the full catalogue or replay the
-event log. See [page loading](packages/webapp/src/api/usePage.ts).
+Home always reaches category choices and bounded recent previews. Return restores
+the prior view/query and photo/section/rail anchors, including numeric offsets
+and pixel deltas. Native Back/Forward own history. Saved metadata never contains
+full pages or images. Visible/focused row geometry survives photo-page eviction.
 
-The desktop bar contains the gallery title or viewer Back action, one search
-field, and Menu. The phone stream places Search and Menu at the bottom.
-The phone viewer places Back, Search, and Menu at the top. It has no bottom
-bar or query strip. Feature flags hide related controls.
+Native year/card snap uses mandatory alignment and normal stops. Flings may
+pass intermediate cards before settling. Rail buttons move by a viewport and
+settle at a reachable card boundary. Tall sections allow interior reading.
+Photo/search grids remain unsnapped. Touch, wheel, Tab and ordinary buttons work.
 
-Menu contains contextual actions, not a second route catalogue:
+Show annotations is under Settings then Debug. A fresh preference origin is off; legacy
+annotation preferences do not opt in. Explicit off persists through the existing
+preference module and clears overlays/raw rows immediately. Shared scope and
+annotation flags suppress debug. Useful People names remain normal tag labels.
+V1 retains the small Details panel/sheet and exact tag editor. It adds no
+fullscreen-scroll shrink, TV/help or slideshow. Acceptance and browser/device
+limits are listed in spec 4/5.
 
-| Surface | Actions in order |
-| --- | --- |
-| Stream | Select photos; Open map when enabled |
-| Map | View photos, with the current query |
-| Viewer | Edit tags; Show details; Find similar photos; Download original when available; Copy link |
-| Selection | Count, Edit tags, Select all loaded, Clear selection, Done in the bar; no Menu |
+## Later advanced screen target
 
-Search suggestions use the shared panel slot. Desktop focus stays in the bar's
-single input. Phone Search focuses the sheet's input. `/` opens Search unless
-a form field has focus or a selection task is active.
+The following compositions apply to spec 4/4, not the V1 release. Mosaic Home,
+real WebGL unpack, fullscreen-photo scroll-to-details, TV shortcut help and
+basic slideshow remain planned advanced requirements.
 
-A desktop panel occupies 400 px beside the media. A phone panel initially
-occupies half the content height. Drag its handle up to expand or down to close.
-The handle button expands or collapses it without dragging. Input focus expands the
-sheet until collapse or exit to keep controls reachable. Close dismisses Search or Details;
-Done closes Edit tags. At most one panel is open.
+### Screen map
 
-The stream's status strip names year, video, directory, similar-image, and face
-contexts. Similar and face contexts include the seed thumbnail when available.
-Desktop plain queries stay in the search field with a Clear search action;
-phone queries appear in the strip. Clear search returns to the whole stream.
-Selection replaces navigation with task controls. The stream bar hides while
-Edit tags owns the count and exit. See [navigation](packages/webapp/src/navbar/NavBar.tsx),
-[Menu](packages/webapp/src/navbar/Menu.tsx),
-[status strip](packages/webapp/src/navbar/StatusStrip.tsx), and
-[panel slot](packages/webapp/src/panels/PanelSlot.tsx).
-
-## Media stream
-
-[List](packages/webapp/src/list/List.tsx) arranges thin items in justified rows.
-[VirtualScroll](packages/webapp/src/list/VirtualScroll.tsx) renders nearby rows.
-Scrolling near a loaded edge requests the adjacent page. Returning from the
-viewer restores the last viewed item's row when it remains loaded.
-
-Tiles show the server's preview and optional placeholder color. Video badges
-format the numeric `seconds` value. Clicking a tile opens its viewer with the
-current query in the URL. Preview requests use `/files/<artifact>`.
-
-The date pill appears while scrolling and hides after one idle second.
-Opening its overview lists server month offsets for date-ordered results.
-Other orders use a photo-position slider. A jump resets the loaded window.
-
-Loading has a status message. Request failures show an alert and Retry search.
-An empty query result offers Clear search; an empty library offers Refresh.
-An image that cannot decode has no dedicated tile recovery action.
-
-### Selection
-
-Menu → Select photos starts a selection task without opening the editor.
-A tile check circle, Shift-click, or touch long press also starts selection.
-Tile clicks toggle targets only during this task. Browsing tags and folders
-keeps tile clicks in viewing mode. Edit tags opens the editor for the selection.
-Shift-click selects a range within the loaded window. Moving a touch cancels
-its pending long press.
-
-Select all loaded selects only the current window. Clear selection empties it.
-Selection lives in memory. Done, a route change, or another panel clears it.
-A completed page reset removes IDs absent from the new window. Selected tiles
-have a teal outline. The count and editor thumbnails identify the targets.
-See [tile interaction](packages/webapp/src/list/FluentList.tsx) and
-[selection state](packages/webapp/src/AppContext.tsx).
-
-## Search and suggestions
-
-Enter or Search submits the one search field. Search from the stream, viewer,
-year, similar, face, or map surface opens a new result list. It uses the text
-shown in the field, with no hidden route filter. Suggestions use an empty `q`
-for gallery-wide discovery within the server's user filter. Chips submit the
-server's exact query string. The browser does not quote names or parse queries.
-
-Search offers tags, folders, years, places, and videos. Tag and folder chips
-show covers and counts. Folder labels show the final segment and a folder glyph;
-the accessible name is the full path. A folder opens an exact `path:` query.
-The `tag`, `date`, `map`, and `video` flags govern these choices. Menu → Open map
-keeps the current query. Menu → View photos returns from the map to that query.
-
-Bare text uses semantic search on `/api/search.json` and `/api/suggest.json`.
-Structured terms such as `tag:holiday`, `year:2024`, and `type:video` filter
-metadata. All these lists default to descending date order. An explicit order
-can select semantic or similar scores. `/api/database.json` keeps bare text
-as metadata search. See [QUERIES.md](QUERIES.md).
-
-Go prepares semantic, similar-image, and face queries. Similar images require
-compatible embeddings or paired legacy hashes. Face search compares matching
-descriptor models with the model's distance threshold. Hidden or missing seeds
-yield no matches. An unsupported face seed model produces an error.
-These are resemblance queries, not named-person records.
-
-Syntax, unknown comparison, inference, and suggestion failures appear as
-alerts. Some stored names cannot be represented by the query grammar; their
-suggestion request fails visibly. Entry tag links report those errors per tag.
-See [search panel](packages/webapp/src/panels/SearchPanel.tsx) and
-[media queries](go/internal/server/media_query.go).
-
-## Edit tags panel
-
-Tag edits target selected loaded items or the open viewer entry. The panel
-shows target thumbnails and a count. Add, Enter, or comma commits each trimmed,
-distinct name as its own event. Recent chips also
-add a tag. Removing a displayed tag targets only selected entries that have
-that exact spelling. A partial tag shows its count among the selected items.
-
-Each request has a UUID and fixed target IDs. Sending chips show pending
-requests. A failed chip shows Retry and an alert. Retrying sends the same event,
-including its ID and targets. Pending and failed requests survive panel changes
-in application memory; reloading the page discards them. Successful responses
-clear the request chip and show the action and target count for the current
-targets. SSE refreshes the projected page and viewer entry.
-Done exits the task; writes do not wait for Done.
-Menu → Tag changes reopens pending or failed writes after leaving the task.
-
-Tag and folder discovery lives in Search. Directory groups are not stored tags
-and have no removal action. The editor contains only tag changes.
-
-Editing flags suppress mutation controls while permitted tag browsing remains
-available. See [TagPanel](packages/webapp/src/panels/TagPanel.tsx) and
-[request state](packages/webapp/src/panels/useTagWrites.ts).
-
-## Map and popups
-
-Menu → Open map and Details → Show on map reach the standalone
-[map](packages/webapp/src/map/Map.tsx). `lat`, `lng`, and `zoom` keep its view in
-the URL. Each move requests the current bounds and query from search, with a
-maximum of 1,000 items. A subset notice asks the user to zoom in when more
-results exist. Empty bounds show a no-location message; request errors show
-an alert. Thin items omit zero coordinates, so those entries have no marker.
-
-Leaflet uses OpenStreetMap raster tiles. Tile requests leave the gallery
-origin. There is no offline tile download or dedicated tile-failure screen.
-Individual markers show previews. Cluster popups show thumbnails and links to
-coordinate or date ranges. Those ranges can include entries beyond the exact
-cluster membership. See [markers](packages/webapp/src/map/EntryMarker.tsx) and
-[clusters](packages/webapp/src/map/ClusterMarker.tsx).
-
-## Image and video viewer
-
-[MediaView](packages/webapp/src/single/MediaView.tsx) uses `around` to load the
-page containing a linked ID. It separately fetches `/api/entry/{id}` for Details,
-files, tags, and annotations. The entry route omits vector payloads.
-Shared links show Single photo and constrain the page to one visible entry.
-They expose no global search, Back, adjacent navigation, or query-expanding
-links and shortcuts. Details, tags, permitted originals, and Copy link remain.
-Tag suggestions use `q=id:<entry>`. Missing entries and request failures have
-visible messages.
-
-Desktop arrows and keyboard movement navigate the query, fetching adjacent
-pages as needed. Phone arrows provide tap navigation; swipes are shortcuts.
-A one-result viewer has no navigation arrows.
-Back returns to the originating list or query URL. Search from a viewer opens
-results; a photo opened there returns to those results. Browser Back from the
-new results returns to the starting viewer. SSE refreshes around the current ID.
-
-Menu owns Edit tags, Show details, Find similar photos, allowed original
-downloads, and Copy link. Multiple originals expand within the same menu.
-Details owns Faces and objects, Show in all photos for filtered viewers,
-and Show on map.
-Feature flags govern related actions. Copy link uses `/share/:id`, preserves
-the deployment base, and reports success or clipboard errors. It creates no
-token or permission grant.
-
-On a fine pointer, chrome hides after two idle seconds. Mouse movement restores
-it. A media tap toggles chrome. Open panels, the menu, and keyboard focus keep
-controls visible. Hidden controls leave the focus order. Video playback hides
-chrome; pause restores it.
-
-### Image gestures
-
-[Image rendering](packages/webapp/src/single/MediaViewImage.tsx) starts with a
-small preview and requests a suitable larger image for the viewport and zoom.
-A permitted downloadable original can join the candidates. A failed larger
-request retains the current image. Adjacent previews are prefetched.
-
-| Gesture | Result |
-| --- | --- |
-| Swipe left/right at scale 1 | Next/previous entry |
-| Pinch | Zoom between 1 and 10 |
-| Drag while enlarged | Pan within image bounds |
-| Double tap/click | Zoom to 4, or reset above 1.5 |
-| Shift plus mouse wheel at scale 1 | Start wheel zoom |
-| Mouse wheel while enlarged | Adjust zoom between 1 and 5 |
-
-Swipes do not navigate while enlarged. Opening another entry resets zoom.
-[Zoomable](packages/webapp/src/single/Zoomable.tsx) changes only the display.
-
-### Video
-
-[Video rendering](packages/webapp/src/single/MediaViewVideo.tsx) selects a video
-preview and poster. Native controls provide playback, seeking, volume, and
-browser-dependent fullscreen. The paused overlay supports play and swipe.
-Native video interaction takes over during playback. Missing previews or
-unsupported codecs follow native media failure behavior.
-
-### Details and annotations
-
-[Details](packages/webapp/src/single/Details.tsx) leads with date, location,
-files, dimensions, video duration, tags, and available camera values. Empty
-location and camera sections and unknown or negative camera values stay hidden.
-Technical details holds identity and type at the end. Date and server-provided
-tag queries open searches in ordinary viewers. Download choices live in Menu.
-
-[Annotations](packages/webapp/src/single/MediaAnnotations.tsx) draw normalized
-face and object rectangles. Face actions open the matching face query.
-The Python SFace adapter omits age and gender because it does not measure them.
-Legacy face records can contain those fields.
-
-## Keyboard reference
-
-Viewer shortcuts are inactive while a panel is open or an interactive element
-has focus. Feature flags suppress their named actions.
-
-| Key | Action |
-| --- | --- |
-| Home / End | First / last query result |
-| Left, `j`, Backspace | Previous entry |
-| Right, `k`, Space | Next entry |
-| Ctrl with a movement key | Move by ten entries |
-| Ctrl+Shift with a movement key | Move by one hundred entries |
-| Escape | Back to the list |
-| `i` | Open Details |
-| `a` | Toggle annotations |
-| `s` | Similar photos |
-| `c` | Show current entry in all photos |
-| `t` | Toggle chrome |
-| `m` | Show on map |
-
-Movement clamps to query bounds. The `nav` flag disables movement, Back, and
-chronology actions. Flags control the UI; they do not authorize server access.
-
-## Persistence and recovery
-
-| State | Owner | Lifetime |
+| Route or state | Surface | Visible primary actions |
 | --- | --- | --- |
-| Query and viewer ID | URL | Copied links and reloads |
-| Loaded pages, selection, last viewed item | Application memory | Current page session |
-| Open panel and search input | Application memory | Current page session |
-| Pending or failed tag event | Application memory | Retained across panel changes |
-| Annotation preference | `gallery-single-view` local storage | Browser origin until cleared |
-| Accepted tags | Server event file | Replayed after reload and restart |
+| `/` | Photo-mosaic Home | Large Search, Settings, real category tiles, All photos |
+| Home Search opened | Inline input in Home content | One input, Search, suggestion tiles, Clear search |
+| `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home, known Return |
+| `/browse/:category` | Vertical years with horizontal group rails | Return, Home, real group tiles, strip arrows where needed |
+| `/photos?q=<query>` | Scoped group photos | Return, Home, Select photos when editable |
+| `/view/:id?q=<query>` | Photo or video viewer | Return, Home, contextual Actions, movement when possible |
+| `/similar/:id` and `/faces/:id/:index` | Existing query photos | Return, Home, no Search field |
+| `/map?q=<query>` | Existing map | Return, Home, map controls, View photos with query preserved |
+| `/share/:id` | Single visible photo | Restricted photo Actions, no Home/search/debug/adjacent movement |
 
-There is no browser catalogue cache, service worker, or offline write queue.
-Local preferences are not scoped to an authenticated user on a shared origin.
-See [application context](packages/webapp/src/AppContext.tsx) and
-[viewer preference](packages/webapp/src/store/single-view-store.ts).
+All paths respect the configured deployment prefix. Unknown or disabled
+category routes replace history with Home. Existing `/years` opens Years
+rails. `/tags` opens Albums rails. Existing copied year/group links retain their
+query semantics. Copied dated/undated `/photos` links retain their photo-list layout and query. Query URLs never imply extra access.
 
-## Reference screen captures
+### Home at desktop and phone widths
 
-The captures under [docs/images](docs/images) are visual reference material.
-They are not proof of the current layout, deployment, or release acceptance.
+Desktop at 1365 by 768 has a centered column, at most 1200 CSS px wide, with
+24 px outer padding. The title and large labelled Search icon sit in the
+content area. Settings stays quiet at the trailing edge. Up to six real
+category tiles form three columns with 16 px gaps. Category order is Years,
+Places, People, Trips, Albums, All photos. A category image uses a 16:9 mosaic of up to
+four visible member previews. A title and exact photo/video count follow it.
+There is no sidebar, bottom tab bar, persistent query field or route menu.
 
-| Capture | Viewport |
-| --- | --- |
-| [Desktop stream](docs/images/gallery-desktop.png) | 1440 × 900 |
-| [Viewer and details](docs/images/gallery-viewer.png) | 1440 × 900 |
-| [Mobile stream](docs/images/gallery-mobile.png) | 390 × 844 |
-| [Semantic search error](docs/images/gallery-search.png) | Desktop |
+Phone at 390 by 844 has 16 px outer padding, two columns and 12 px gaps. Category
+image footprints are square. Titles and counts fit beneath the image. The
+whole tile is one activation target. Home scrolls vertically. Search has a
+72 px target and a visible Search label. Settings has a 48 px target. A known
+Return-to-previous-view icon appears after a Home excursion from a deeper view.
+The Home root always shows categories, even after leaving a searched photo.
 
-Photos retain their individual credits and licenses in
-[credits.json](docs/images/credits.json).
+Zero-member or feature-disabled categories stay absent. Years needs valid date
+years. Places needs existing city groups. People needs supplied `person/` tags.
+Trips needs supplied `journey/` tags. Albums uses exact folders and ordinary
+tags. Counts are distinct entries, not summed overlapping groups. No tile
+claims automatic people identification, inferred trips or location naming.
+An empty library says No photos yet with Refresh. It has no decorative groups.
+
+### Category and horizontal rails
+
+Return and Home sit at the leading edge above the category heading. Their
+accessible names state the destinations. The heading retains a small mosaic
+identity from the selected Home tile. Vertically stacked year sections sort
+newest first. Eligible non-year categories append Without a date when needed.
+When dates are disabled, those categories use one All dates section.
+
+Each year contains one horizontal group strip. Years puts All photos in 2024
+first, followed by folders and ordinary tags. Albums contains those album
+groups. Places contains cities. People contains supplied named person groups.
+Trips contains supplied journeys. Each tile's query includes the displayed
+year and request scope. Titles never hide that a group is only a year's subset.
+A journey spanning years can appear twice with different scoped counts.
+
+Desktop covers are 240 by 160 CSS px with 16 px gaps. Phone covers are 156 by
+120 px with 12 px gaps. A partial next tile signals horizontal continuation.
+All photo fragments belong to the tile query. Folder/Tag captions distinguish
+album kinds. A folder's full path remains available to assistive technology.
+Long titles wrap to two visible lines. The complete name remains accessible.
+
+Scrolling travels smoothly and rests at discrete positions. Vertical snap is
+mandatory on whole year sections with start alignment and normal stops. Horizontal
+snap is mandatory at card starts. Oversized sections permit interior rests.
+Horizontal buttons move one viewport and settle at a reachable card boundary. Normal wheel motion remains vertical over a
+rail. Touch gestures use native scrolling. Tall sections remain reachable.
+No section or strip advances automatically. Photo-grid and search-result
+scrollers do not use mandatory year snap. Loading retains tile geometry.
+Paging reaches every real group, including those beyond 1000. Group payloads
+load only for visible and adjacent sections; offscreen rows retain anchors.
+
+### Group photos and Home search
+
+Group photos use the justified stream. A compact heading carries Return, Home,
+selected cover identity, group name and count. Select photos appears when edits
+are enabled. A tile opens its viewer inside the exact query. Photo paging has
+a bounded contiguous window. Return restores the anchor photo and pixel delta.
+There is no Search control in group photos, categories, viewer or map.
+
+Search expands inline on Home. One input and Search action sit above suggestions
+or results in the same content column. The hint reads Describe a photo, or
+choose a tag, folder or date. Enter or Search submits the current draft.
+Choosing a suggestion submits the server's complete query. Photos appear below
+the input on `/search/:term`, a Home search variant. During input edits, the
+submitted result heading remains distinct from the draft. A failed search
+shows the error and Retry. No matches shows Edit search and Clear search.
+
+Clear search returns to Home mosaics and retains the draft separately. Home
+from a searched photo also reaches mosaics. Return on that Home restores the
+photo, query and exact origin. Reopening Search restores its draft and allows
+resuming submitted results. Search and browsing never enable selection.
+Structured filters, semantic descriptions and explicit query order remain
+server-owned. Date-descending remains the default, not relevance ranking.
+
+### Viewer and contextual photo actions
+
+The viewer uses black behind a contained image. Return and Home stay separate.
+Actions lists only Edit tags, Details, Find similar photos, permitted originals
+and Copy link. It has no category catalogue or Search. Multiple originals expand
+inside the same Actions surface. Details owns the location link and useful
+metadata. Show in all photos appears only for a limiting query.
+
+Multi-result viewers have tap arrows, swipes and keyboard movement. One result
+has no arrows. Loading and failed movement keep the current target explicit.
+Zoom and pan keep their established semantics. Native video controls remain.
+Optional chrome fades after two idle seconds on a fine pointer. Panels and
+keyboard focus keep controls visible. Hidden chrome leaves the focus order.
+A media tap restores it. Playback hides optional chrome; pause restores it.
+
+Up to four ready mosaic cells visibly unpack and settle into matching covers
+between hierarchy levels using an actual WebGL atlas when supported. A single
+photo uses its own matching rectangle/crop transition. Route and controls
+respond immediately; pending images never delay ready cells. DOM content remains authoritative and actionable.
+Interrupted animation immediately yields the destination. Reduced motion,
+missing decoded previews or unsupported graphics use the same DOM task without
+spatial motion. Details on this effect belong in DESIGN and spec 4/4.
+
+### Selection and tag editor
+
+Select photos, tile check controls, Shift-click and long press enter selection.
+Selection shows one count, Edit tags and Done. Opening the editor hides that
+strip. The editor owns one count, thumbnails, Add tag and Add, current tags,
+optional Recent tags, write state and Done. Partial membership displays a
+fraction. It contains no All tags or folder navigation.
+
+Add, Enter and comma commit distinct names immediately. Sending names the
+pending tag. Success names the tag and target count. Failure exposes its reason
+and exact Retry. A retry keeps the event ID and target IDs. Done exits the task
+without implying another save. Home or Return clears selection, not pending
+requests. Reopening Edit tags or Tag changes exposes retained failed requests.
+Only selected loaded photos receive a bulk mutation. A share edit targets its
+single visible photo and scopes suggestions to that ID.
+
+### Settings and detection
+
+Home Settings opens a small panel with Debug detection off by default.
+The switch is a session opt-in. Reload resets it. A legacy annotation preference
+does not enable debug. The annotation feature flag overrides local consent.
+Debug detection gates both overlays and raw face/object rows. Diagnostic Details
+states Debug detection. Model labels, age/gender estimates, confidence and
+object classes appear only there. Normal Details contains none of those rows.
+People tiles use named supplied tags and have no dependency on debug overlays.
+
+Shared viewers expose neither Settings nor debug, Home, search, category links,
+face/similar destinations or adjacent navigation. A copied photo link grants
+no new access. Source flags still govern downloads. UI flags never substitute
+for server authorization.
+
+### Restoration, keyboard and failure states
+
+Native history owns Back/Forward. Return pops a known in-app entry. Home opens
+the root once; pressing Home on Home adds no entry. Closing panels, scrolling
+and editing drafts do not push history. Direct links use a named internal
+parent, not arbitrary external browser history. Reload keeps URL meaning but
+not exact positions or drafts. At most 32 keyed position snapshots remain in
+memory. Snapshots hold route/query, focus keys, stable anchors, numeric offsets and
+pixel deltas, not entries or pages. Eviction preserves visible/focused rows.
+
+Photo restoration uses server `around`. Rail restoration uses group identity.
+SSE refreshes visible counts and payloads around those anchors. A deleted anchor
+falls back to the nearest visible offset. Missing group members show an empty
+state. Independent failed rails offer Retry without disabling loaded rails.
+Sequence checks prevent stale results replacing a newer route.
+
+Tab follows the visual order. Offscreen focused cards scroll into view. Enter
+or Space activates buttons. Strip arrow buttons provide a non-drag path.
+`/` opens Search only on Home. Escape closes a panel first, then selection,
+then returns from the viewer. Existing viewer shortcuts stay inactive during
+text input and obey feature flags. Detection shortcuts require explicit debug.
+Focus returns to the origin tile when it still exists.
+
+### Verification scope
+
+Acceptance requires real desktop and phone captures, native browser flows,
+keyboard paths, paging, visibility and bounded state checks. Browser tests cover focused inputs and reduced visual-viewport height.
+Physical phone keyboard behavior remains an explicit unverified limit, not
+a separate approval gate. Real intermediate
+WebGL frames and context-loss tests distinguish graphics behavior from a CSS
+transition. [Spec 4/4](specs/4/4-photo-browse-home.md) lists exact examples.
+Reference captures under [docs/images](docs/images) are not acceptance evidence
+for this target. Their credits remain in [credits.json](docs/images/credits.json).

@@ -1,146 +1,276 @@
 # Reveries visual design
 
-Photos occupy the main surface. A single bar holds navigation and search.
-Search, Edit tags, and Details share one panel slot. The interface uses dark neutral
-surfaces, teal for actions and selection, and red for errors.
-Use [screens](SCREENS.md) for behavior and [flows](FLOWS.md) for tasks.
+[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active planned V1 release.
+[Spec 4/4](specs/4/4-photo-browse-home.md) retains the later advanced target.
+These descriptions do not certify source conformance or device accessibility.
+SCREENS owns composition and FLOWS owns tasks.
 
-[App.css](packages/webapp/src/App.css) owns tokens, layout, and component styles.
-[index.html](packages/webapp/index.html) supplies the loader and initial color
-fallbacks. Component classes and retained media utilities live under
-[src](packages/webapp/src). The source values below do not certify every device
-or the complete app's accessibility.
+## V1 release graphics
 
-## Color and type
+Use ordinary DOM images and CSS layout with the existing dark surfaces,
+system font and teal focus/selection treatment. A real group has one 3:2 cover,
+a plain name and a count below it. No text scrim, decorative depth, blur/glass,
+hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
+to V1. Loading reserves image geometry with a static neutral placeholder.
+
+Phone uses 16 px outer gutters and 12 px card gaps. Cards occupy 80 to 85 percent
+of available width, exposing the next card edge. Desktop uses 16 px gutters,
+a 1200 px maximum column, 240 to 280 px covers and 16 px gaps. Year headings
+have 24 px between sections. Do not pad a small library to look larger.
+Group cover/title is one target. Category choices are ordinary labelled buttons
+in a horizontal strip with a visible active underline/border and focus.
+
+Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
+with at least a 48 px target; it expands inline. Home/Return stay separate when
+needed. Useful photo actions remain one contextual Actions surface. There is no
+new floating toolbar or generic route menu. Opened photos use object-fit contain
+and native videos keep native controls. Details remains a plain panel/sheet.
+
+Year and card scrollers use native mandatory snap with normal stops. Travel can
+pass intermediate cards, then settle at a discrete reachable position. Buttons
+move about a viewport; scrollbar jumps remain available. V1 adds no smooth
+programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
+native and tall sections stay readable. Photo/search grids do not use year snap.
+
+Annotations default off. Settings then Debug then Show annotations gates boxes
+and raw confidence/model rows together. Off immediately removes both. Explicit
+V1 consent uses the existing preference module; legacy true does not opt in.
+Plain supplied People/Trips labels remain separate from diagnostic annotations.
+
+Budgets stay 3500 handwritten lines and 450000 shipped JavaScript bytes.
+Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
+partial next-card cues, no page-wide horizontal overflow and keyboard/touch
+paths. V1 has no WebGL/atlas/frame-interval acceptance. Its full acceptance
+contract is spec 4/5.
+
+## Later advanced visual target
+
+The following language includes planned mosaic unpack, genuine WebGL,
+fullscreen-scroll details, TV help and basic slideshow. It does not apply those
+requirements to V1. Shared neutral tokens remain useful in both scopes.
+
+### Color and type
+
+[App.css](packages/webapp/src/App.css) owns shared semantic tokens and styles.
+[index.html](packages/webapp/index.html) supplies initial color fallbacks.
+Use the same language across Home, rails, photos, viewer and editing.
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--bg` | `#0a0a0a` | Page background |
+| `--bg` | `#0a0a0a` | Main page |
 | `--viewer` | `#000` | Viewer and video badge |
-| `--surface` | `#171717` | Bar, panel, controls, map popups |
-| `--surface-2` | `#262626` | Hover fill and tile fallback |
-| `--line` | `#262626` | Borders |
+| `--surface` | `#171717` | Panels and controls |
+| `--surface-2` | `#262626` | Hover and empty photo geometry |
+| `--line` | `#262626` | Secondary separators |
 | `--ink` | `#f5f5f5` | Main text |
-| `--ink-2` | `#a3a3a3` | Secondary text and object annotations |
-| `--accent` | `#2dd4bf` | Links, focus, selection, face annotations |
-| `--danger` | `#ef4444` | Alerts and failed tag writes |
+| `--ink-2` | `#a3a3a3` | Secondary text |
+| `--accent` | `#2dd4bf` | Focus and selected state |
+| `--danger` | `#ef4444` | Named errors |
 
-The body uses 16 px `system-ui, sans-serif`. Panel headings use 20 px at weight
-600. Section headings use 16 px at weight 600. Labels, counts, map popup text,
-and chips use 14 px. The browser theme color matches `--bg`.
+Body text uses 16 px system-ui. Screen headings use 24 px at weight 600.
+Category and year headings use 20 px at weight 600. Tile titles use 16 px and
+counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
+Counts never encode magnitude through color or photograph size.
 
-Buttons have an 8 px radius, a 1 px border, and neutral fill. Hover uses
-`--surface-2`. Pressed choices use teal text and border. Disabled controls
-use half opacity. Keyboard focus has a 2 px teal outline.
-Chips and date pills have a 24 px radius. The app has no light theme.
+Text on photos requires a tested dark scrim. Plain text below a mosaic is the
+default because variable photo brightness must not decide legibility. If a
+category label moves onto its lower scrim, test the same ink against the actual
+lightest and darkest rendered backgrounds. Every active state has a text or
+shape channel as well as teal. Selection uses the outline and filled check
+circle. Debug status uses visible Debug detection text. Error text states the
+failure and Retry; red alone never carries the message.
 
-## Bar and panel
+Measured source-token pairs on `#171717` are main ink 16.44:1 and APCA Lc -100.3,
+secondary ink 7.11:1 and Lc -51.4, teal 9.63:1 and Lc -66.9, and error red
+4.76:1 and Lc -36.8. APCA is supplementary, not a WCAG certification. Secondary
+and error small text require a typography review against real pixels. Border
+contrast alone does not establish a usable control boundary.
+[WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
+and [use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
+define minimum and redundant-channel requirements.
 
-The responsive breakpoint is 768 CSS px. The bar is at least 56 px tall.
-Desktop places it above the content with one search field and a trailing Menu.
-Phone places Search and Menu below the stream with the safe-area inset.
-The phone viewer places Back, Search, and Menu above the media. Shared viewers
-show Single photo and Menu. Selection replaces navigation with task actions.
-The stream bar hides while Edit tags owns the count and exit.
+### Photo mosaic Home
 
-The desktop panel is 400 px wide and reduces the media area. The phone sheet
-starts at `50dvh` within the content area, with rounded upper corners.
-Its handle expands or closes it by drag and expands or collapses it by click.
-Input focus expands the sheet until collapse or exit. The heading and Close or
-Done action stay at the top while the panel scrolls. Desktop Search reuses the bar's input;
-phone Search uses one input in the sheet.
+The gallery opens on real photo categories, not a control bar. At desktop
+widths, a 1200 CSS px maximum content column uses 24 px outer padding, three
+columns and 16 px gaps. At phone widths below 768 CSS px, use 16 px outer
+padding, two columns and 12 px gaps. At 320 CSS px, all tiles and labels remain
+inside the viewport. No fixed bottom toolbar occupies Home.
 
-The stream status strip is 44 px tall. It shows a named query context and clear
-action. Desktop plain queries stay in the field with Clear search.
-Phone queries appear in the strip. The viewer has no query strip.
-A seed thumbnail is 44 px square.
-See [NavBar](packages/webapp/src/navbar/NavBar.tsx),
-[Menu](packages/webapp/src/navbar/Menu.tsx),
-[StatusStrip](packages/webapp/src/navbar/StatusStrip.tsx), and
-[PanelSlot](packages/webapp/src/panels/PanelSlot.tsx).
+The Search icon has a 72 px square target, a 32 px magnifier and visible Search
+label. It sits in the title/content area. Settings uses a quiet 48 px icon.
+No permanent input or navigation Menu competes with the category covers.
+Category order is Years, Places, People, Trips, Albums, All photos. Only real
+supported categories render. Empty categories do not consume layout cells.
 
-## Media stream
+Each category uses a 16:9 mosaic image footprint on desktop and a square one
+on phone, with up to four distinct member samples. Two samples split the footprint into two cells. Three use one
+half and two quarter cells. Four use four quarters. One sample fills it.
+The same rule applies to group mosaics. Empty preview data uses the neutral
+surface and a simple photo glyph. Do not fabricate a trip, face crop or stock
+cover. All photos uses actual visible library previews. Videos use still images,
+with a video badge when a group tile itself represents only videos.
 
-The [fluent layout](packages/webapp/src/list/fluent.ts) builds justified rows.
-Each row has one height and scales tile widths to fit. Images crop within
-their tiles. The last row keeps its target height. The stream has 4 px gaps on desktop and 2 px on phone.
+Title and exact count sit below the photo footprint. A whole tile is one link
+or button. Visible category borders and gaps make the tiles discrete. Hover
+changes the neutral control treatment, not the photograph scale. Focus uses
+a 2 px teal outline and never depends on a decorative shadow.
 
-| Layout | Minimum height | Maximum height | Portrait target |
-| --- | --- | --- | --- |
-| Desktop | 150 px | 260 px | 320 px |
-| Phone | 90 px | 150 px | 200 px |
+### Year sections and horizontal rails
 
-The minimum height is enforced. The other inputs guide row fitting.
-Tiles use `object-fit: cover`. Their placeholder is the server's `color`, with
-`--surface-2` as fallback. A video badge shows the play glyph and duration.
-Selected tiles have a 3 px inset teal outline.
+Category headings retain a small 64 by 48 px selected mosaic identity.
+Home and Return are separate 48 px controls with destination labels. Category
+content scrolls vertically through real years. Each heading names the year and
+exact category count. There is no year-detail page before the group tile.
 
-A check circle appears on hover, keyboard focus, selected tiles, or
-selection mode. Coarse pointers keep it hidden until selection is active.
-The date pill sits at the right edge and appears during scrolling. Its
-vertical overview lists server month offsets or a photo-position slider.
-See [List](packages/webapp/src/list/List.tsx) and
-[FluentList](packages/webapp/src/list/FluentList.tsx).
+Desktop group covers use 240 by 160 CSS px with 16 px gaps. Phone uses 156 by
+120 px with 12 px gaps. Card widths stay fixed inside a rail. A tile boundary stays visible even when
+neighboring covers share similar colors. The next partial
+card signals continuation. Phone shows about 12 to 18 percent of that next
+card when width permits. Desktop shows about 25 percent when width permits.
+These are cues, not reasons to stretch or clip the first real card.
 
-## Tags and search
+A phone section targets roughly 75 to 85 percent of available height only when
+its real content occupies that space. The next heading can remain visible.
+Short sections and one-year libraries gain no invented whitespace. Desktop
+can show several short sections. Tall headings and long labels remain readable.
+A folder has a Folder caption and glyph. An ordinary tag has a Tag caption.
+Counts stay outside uncertain image regions.
 
-Search suggestions use labelled chip groups with counts and small cover images.
-Folder chips show a folder glyph and final path segment. Their accessible name
-keeps the full path. Finding a group never activates selection.
+[Native scroll snap](https://drafts.csswg.org/css-scroll-snap-1/) gives smooth
+travel with discrete stops. Category containers use y mandatory snap on whole
+year sections, with
+start alignment and normal stops. A section taller than the viewport permits
+interior rests while its snap area covers the viewport. Entry and exit remain
+discrete. Absolute focus/history jumps can skip intervening stops. Horizontal
+rails use x mandatory snap, start-aligned cards and normal stops. Scroll padding protects headings beneath the navigation controls.
+Arrow buttons move one viewport and settle at a reachable card boundary.
+Native touch and wheel physics remain unchanged.
+Vertical wheel movement over a rail still moves the page. No wheel-axis mapping,
+custom gesture recognizer, autoplay strip or canvas scrolling is permitted.
+Programmatic smooth scrolling respects reduced motion. Focus can reveal every
+card and oversized section. Loading preserves cover geometry and the current
+section/card identity. Static placeholders do not shimmer.
 
-Edit tags shows up to eight 48 px target thumbnails, the full target count,
-current tags, an input with Add, recent tags, and write status. Partial tags
-show a fraction. Add, Enter, and comma commit a name; Done exits the task.
-Sending and Retry labels identify pending and failed writes. Errors use
-`--danger` with visible alert text. Success states name the tag and target count.
-See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx) and
-[TagPanel](packages/webapp/src/panels/TagPanel.tsx).
+### Photo streams and tasks
 
-## Viewer
+The stream retains justified rows and existing preview choice. Images use
+object-fit cover. Desktop gaps are 4 px and phone gaps 2 px. Desktop row fitting
+uses the existing 150 to 260 px height guidance and 320 px portrait target.
+Phone uses 90 to 150 px guidance and a 200 px portrait target.
 
-The viewer uses pure black. Images use `object-fit: contain`; zoom and pan
-apply a transform. Desktop previous and next buttons sit at the media edges.
-Phone previous and next buttons sit near the lower media edge. Swipes also
-navigate. A one-result viewer has no arrows. The phone viewer has one upper bar
-and no bottom bar or query strip.
-Menu stays at the trailing edge and uses the shared raised surface and radius.
+A group header contains Return, Home, a 64 by 48 px selected cover identity,
+group title and exact count. The media stays the main surface. Search is absent
+from category photos, viewer and map. Home search expands inline and puts its
+results below one input. Draft and submitted query remain visibly distinct.
 
-Chrome fades after two idle seconds on a fine pointer. Pointer movement or a
-media tap restores it. Panels, menus, and keyboard focus keep controls visible.
-Video playback hides chrome and pause restores it. Hidden chrome cannot take
-keyboard focus. The menu lists only actions for the current surface.
+Selection outlines tiles and shows one count, Edit tags and Done. Opening the
+editor hides that strip. The editor owns its thumbnails, count, Add and Done.
+Desktop editing/Details uses a 400 px side panel. Phone uses a sheet with a
+sticky heading. Input focus can expand it. Add and Done target reachability above the phone keyboard. Browser acceptance
+checks focused inputs and reduced visual-viewport height. Physical keyboard
+behavior remains unverified without device access. Sheet drag has an equivalent handle button.
+Success names the tag and target count. Sending and Retry name pending events.
+No tag browser lives inside the editor.
 
-Details uses the shared panel slot. Face rectangles use teal and object rectangles
-use secondary gray. Rectangle sizes follow image coordinates rather than a
-minimum control size. The video element supplies native playback controls.
-See [MediaView](packages/webapp/src/single/MediaView.tsx),
-[Details](packages/webapp/src/single/Details.tsx), and
-[annotations](packages/webapp/src/single/MediaAnnotations.tsx).
+### Actual WebGL photo and level transitions
 
-## Map, icons, and loader
+A real WebGL enhancement unpacks mosaic thumbnails into the next level.
+Up to four already-decoded visible photo cells separate from the selected tile
+and settle into exact matching destination covers/photos. Every cell keeps its
+real photo ID and crop. One temporary pointer-transparent, aria-hidden canvas
+uses an RGBA texture atlas and shaders. Destination headings, controls and
+accessible images remain in DOM. CSS-only transforms do not satisfy WebGL.
 
-Leaflet popups, attribution, and zoom controls use the neutral theme. Cluster
-counts use rounded surface pills. Preview thumbnails remain the map's primary
-visual targets. Tile imagery comes from OpenStreetMap.
+Route, request and destination controls commit in the activation task. The first
+available frame uses ready source cells. Warm one small context/program when
+Home covers are ready and motion is enabled, without an idle RAF or pre-uploaded
+photo catalogue. Early clicks do not wait for compilation. Missing decoded
+cells never hold the ready cells or destination actions. Only matched endpoint
+images animate; no match produces direct DOM reveal. Instant response does not
+mean zero animation duration or a timing guarantee across hardware.
 
-Navigation uses text glyphs with visible labels. Retained media and map
-components use Font Awesome where their source imports it. The loader logo is
-a house outline with a looped figure, drawn with `currentColor`. It is 128 px
-square. [Public assets](packages/webapp/public) include the favicon and touch
-icons. The HTML loader uses the same font and colors as the app.
+| Transition | Duration | Spatial behavior |
+| --- | --- | --- |
+| Mosaic level unpack | 200 ms | Up to four cells separate, then settle into matching destination covers/photos |
+| Reverse mosaic pack | 180 ms | Matching cells return to restored tile positions |
+| Photo to viewer | 240 ms | Selected photo resolves to destination bounds/crop |
+| Viewer Return | 180 ms | Same photo resolves into restored tile |
+| Previous or next photo | 160 ms | Texture crossfade with at most 20 CSS px directional travel |
+| Destination labels | 120 ms | Opacity only |
 
-## Targets and motion
+The first 40 ms of unpack gives at most 8 CSS px outward separation and 1.025
+scale. The remaining time settles exact endpoints. All cells start and settle
+together. Use cubic-bezier .2, .8, .2, 1 without stagger, bounce, spring, spin
+or endless zoom. Source cells use actual rectangles, not a full-interface
+screenshot or virtual camera. No new preview/original fetch delays activation.
+A second click cancels current RAF/resources and immediately selects its route.
+Resize, orientation change and backgrounding reveal the current destination DOM.
+The section/tile anchor remains authoritative. No queued effect changes levels
+later, and no unpack runs on each scroll tick.
 
-Primary bar controls, panel close actions, and empty-state actions have a
-48 px minimum height and width. Chips, secondary buttons, and map zoom controls
-use a 44 px minimum. Media tiles and annotation rectangles follow their image
-geometry. The panel's full-width handle is a button.
+Reduced motion disables spatial effects and smooth programmatic scrolling.
+Missing decoded images, unavailable WebGL, shader failure or context loss reveal
+the same usable DOM destination immediately. Canvas never owns navigation or
+receives focus. Context restoration permits a later effect but does not replay
+an interrupted one. Graphics failure appears only in Debug settings and logs,
+since normal gallery navigation still succeeds.
 
-Bar, viewer controls, and scrubber opacity change over 150 ms. Phone sheets
-enter and change height over 200 ms. Reduced-motion preference disables these
-transitions and animations. Image zoom transforms have no CSS transition.
+One warmed context and program use at most two textures. The current atlas is
+at most 1024 by 1024 RGBA pixels and holds at most four bounded cells. A small
+gutter and UV clamping prevent bleed. The optional adjacent-photo crossfade
+texture has at most a 1024 px long edge. Canvas ratio is at most 1.5 and its
+backbuffer at most 2000000 pixels. Known owned allocations stay within 24 MiB,
+computed from textures and buffer dimensions. Avoid depth/stencil and unneeded
+multisampling. This does not claim browser/driver overhead is measurable VRAM.
+Delete effect textures and buffers and cancel RAF at completion/interruption.
+A warm context/program can remain, but idle has zero textures, queued RAF or
+overlay. Do not upload originals or offscreen photos. Do not call GPU readback
+or blocking status queries every frame. [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
+support explicit deletion and bounded resource use. Exact limits are design
+choices that require runtime verification.
 
-Component and local browser checks cover desktop panels, phone sheet geometry,
-focus, dragging, idle chrome, and date offsets. The current acceptance evidence
-and size measurements live in [spec 4/2](specs/4/2-server-owned-search.md).
-Reference captures and their licenses are listed in [SCREENS.md](SCREENS.md#reference-screen-captures).
+### Viewer, metadata and diagnostics
+
+The viewer uses pure black and object-fit contain. Return and Home stay separate.
+One contextual Actions control provides photo tasks. Multi-result arrows sit
+at the media edges on desktop and near the lower edge on phone. One result has
+no arrows. Swipes and keyboard movement share the same query. Native video
+controls and existing zoom/pan remain usable beneath the optional canvas.
+
+Fine-pointer chrome fades after two idle seconds. Focus, open panels and
+Actions keep it visible. A media tap restores it. Hidden chrome leaves the focus
+order. Reduced motion disables those opacity transitions as well as spatial
+motion. Normal Details omits empty camera fields and negative sentinel values.
+It leads with useful date, location, files and dimensions. Technical ID is last.
+
+Settings belongs to Home and contains the Debug detection session switch,
+off by default. Raw object/face boxes, classes, model labels, confidence and
+age/gender estimates appear only after explicit consent and show Debug detection.
+Legacy annotation preference does not count as consent. Reload resets the switch.
+The annotation feature flag and shared scope suppress debug. People uses
+supplied named tags, not diagnostic face rectangles. Normal user-facing views
+contain no raw detection output.
+
+### Verification
+
+Real captures cover Home, rails, Home search, selected group, viewer and editor
+at desktop and phone widths. Measure text contrast against rendered images and
+scrims. Check keyboard/touch equivalence, discrete resting positions and focus.
+Reduced visual-viewport and keyboard-focus tests name their browser limits.
+Physical keyboard behavior remains unverified without device access. It does
+not create a separate approval gate.
+
+WebGL acceptance includes first/intermediate frames proving a real atlas, shader
+draw and up to four correctly mapped photo cells. Endpoints match within 2 CSS
+px and show no crop jump. Report observed response/draw timings on the named
+test environment. Hold destination requests and some decodes pending to prove
+ready cells and controls do not wait. Interrupt during lift with a second click.
+Force context loss mid-effect, disable WebGL, resize and enable reduced motion.
+Each case retains route, anchors and usable actions. Twenty open/close cycles
+leave zero effect textures and no idle RAF, with at most one context/canvas.
+Test instrumentation belongs in the existing browser projects and native
+Playwright flows, not an exposed product control or a new runner.
+Browser line/byte budgets remain 3500 and 450000. No shader, carousel or gesture
+dependency is justified by this contract. A budget miss is an explicit design
+constraint to resolve, not permission to silently substitute CSS for WebGL.
