@@ -607,7 +607,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         _service_process(vision).require_running()
         shutil.copyfile(storage / "plugin-services.json", vision_cache)
     assert vision.stop_result is not None
-    assert vision.stop_result.peak_rss_kib < 3 * 1024 * 1024
+    assert vision.stop_result.peak_rss_kib < 2 * 1024 * 1024
     vision_log = vision.stop_result.stdout + vision.stop_result.stderr
     assert vision_log.count('POST /extract?capability=objects HTTP/1.1" 200 OK') == 176
     assert vision_log.count('POST /extract?capability=faces HTTP/1.1" 200 OK') == 176
