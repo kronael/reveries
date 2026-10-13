@@ -109,6 +109,7 @@ function useGallery() {
     if (restored.current !== location.key) {
       restored.current = location.key
       focused.current = ''
+      restorePending.current = false
       restoring.current = !!position?.focus
       if (position) {
         searchDraft.current = position.draft
@@ -117,11 +118,6 @@ function useGallery() {
         lastViewed.current = position.photo
         if (!route.viewer && !route.category && (!route.home || route.query)) {
           restorePending.current = true
-          void windowPage.reset(position.offset, position.photo).then(() => {
-            if (restored.current !== location.key) return
-            restorePending.current = false
-            setRestoreRevision(value => value + 1)
-          })
         }
       }
     }
@@ -134,6 +130,15 @@ function useGallery() {
       }
     })
   }, [location.key, windowPage.revision])
+  // Restore after usePage installs the new query and page limit.
+  useEffect(() => {
+    if (!restorePending.current || !position) return
+    void windowPage.reset(position.offset, position.photo).then(() => {
+      if (restored.current !== location.key) return
+      restorePending.current = false
+      setRestoreRevision(value => value + 1)
+    })
+  }, [location.key])
   function restoreFocus() {
     if (route.category || restorePending.current || windowPage.loading || focused.current === location.key || !position?.focus) return
     let target = Array.from(document.querySelectorAll<HTMLElement>('[data-focus], [data-photo], [aria-label]'))

@@ -130,6 +130,58 @@ describe('responsive screens', () => {
     expect(anchors.some(id => Number(id.split('-')[1]) >= 400)).toBe(true)
   })
 
+  /** Home's six-item load cannot supersede restoration of a deep bounded stream. */
+  it.each([false, true])('returns from Home to a deep stream (different search: %s)', async changedQuery => {
+    await page.viewport(1000, 700)
+    seed(600)
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    window.__homeGallery!.searchPage!.total = 1000
+    const requests: URLSearchParams[] = []
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      const id = params.get('around') || ''
+      if (id) await delay(150)
+      const offset = id ? Math.floor(Number(id.split('-')[1]) / 200) * 200 : Number(params.get('offset'))
+      const limit = Number(params.get('limit')) || 200
+      return HttpResponse.json(searchPage(Array.from({length: limit}, (_, index) =>
+        item({id: `photo-${offset + index}`})), offset, 1000))
+    }))
+    renderGallery('/photos?q=tag%3Asummer')
+    const scroll = screen.getByLabelText('Photo stream')
+    act(() => { scroll.scrollTop = scroll.scrollHeight * .85; fireEvent.scroll(scroll) })
+    const card = Array.from(screen.getAllByRole('button', {name: /^Open /})).find(button => {
+      const box = button.getBoundingClientRect()
+      const viewport = scroll.getBoundingClientRect()
+      return box.top >= viewport.top && box.bottom <= viewport.bottom
+    })!
+    const name = card.getAttribute('aria-label')!
+    card.focus()
+    // Exercise navigation independently of pointer focus movement to retain the origin card.
+    act(() => { fireEvent.click(screen.getByRole('button', {name: 'Home'})) })
+    await screen.findByRole('heading', {name: 'Recent photos'})
+    if (changedQuery) {
+      await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+      await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
+      await userEvent.keyboard('{Enter}')
+      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
+      await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+      await screen.findByRole('heading', {name: 'Recent photos'})
+    }
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
+    await waitFor(() => {
+      const restored = screen.getByRole('button', {name})
+      const box = restored.getBoundingClientRect()
+      const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
+      expect(box.bottom).toBeLessThanOrEqual(viewport.bottom + 2)
+      expect(document.activeElement).toBe(restored)
+    })
+    expect(requests.some(params => params.get('q') === 'tag:summer' &&
+      Number(params.get('around')?.split('-')[1]) >= 400)).toBe(true)
+  })
+
   it('opens the standalone map from Menu and respects the map flag', async () => {
     seed()
     const first = renderGallery('/photos?q=tag%3Asummer')
