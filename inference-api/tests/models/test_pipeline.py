@@ -556,6 +556,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         _service_process(embeddings).require_running()
         shutil.copyfile(storage / "plugin-services.json", embeddings_cache)
     assert embeddings.stop_result is not None
+    assert embeddings.stop_result.peak_rss_kib < 2 * 1024 * 1024
     embeddings_log = embeddings.stop_result.stdout + embeddings.stop_result.stderr
     assert (
         embeddings_log.count(
@@ -639,6 +640,10 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
     )
     assert "created database" in commands["database_create"].stdout
     assert "with 176 entries" in commands["database_create"].stdout
+    for name, result in commands.items():
+        assert result.peak_rss_kib < 512 * 1024, (
+            f"{name} peak RSS exceeds 512 MiB: {result.peak_rss_kib} KiB"
+        )
 
     semantic, semantic_evidence = _artifact_documents(
         storage,
