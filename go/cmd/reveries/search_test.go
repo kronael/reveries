@@ -111,6 +111,11 @@ func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
 		{"00:00:01.000000000", 1},
 		{"01:02:03.500", 3723.5},
 		{"1:30", 90},
+		{"NaN", 0},
+		{"Inf", 0},
+		{"1e308:0", 0},
+		{"-1", 0},
+		{"1:bad", 0},
 	} {
 		gallery.generation.entries[0].Fields["duration"] = test.duration
 		item := thinItem(gallery.generation.entries[0])

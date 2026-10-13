@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -148,12 +149,15 @@ func thinItem(entry *query.Entry) searchItem {
 		if duration, ok := fields["duration"].(string); ok {
 			for _, part := range strings.Split(duration, ":") {
 				value, err := strconv.ParseFloat(part, 64)
-				if err != nil {
+				if err != nil || value < 0 {
 					seconds = 0
 					break
 				}
 				seconds = seconds*60 + value
 			}
+		}
+		if math.IsNaN(seconds) || math.IsInf(seconds, 0) {
+			seconds = 0
 		}
 		item.Seconds = &seconds
 	}
