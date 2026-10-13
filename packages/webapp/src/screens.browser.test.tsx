@@ -1,6 +1,6 @@
 /** Responsive tools preserve photo space, focus, query context, and visible position. */
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
 import { renderGallery, menuAction } from './test/gallery'
@@ -179,6 +179,97 @@ describe('responsive screens', () => {
     })
     expect(requests.some(params => params.get('q') === 'tag:summer' &&
       Number(params.get('around')?.split('-')[1]) >= 400)).toBe(true)
+  })
+
+  /** Direct disjoint searches restore the saved result page, relative position and card focus. */
+  it('returns from a disjoint search to the original deep result card', async () => {
+    await page.viewport(1000, 700)
+    seed(600)
+    window.__homeGallery!.searchQuery = 'tag:A'
+    window.__homeGallery!.searchPage = searchPage(Array.from({length: 600}, (_, index) =>
+      item({id: `a-${index}`})), 0, 1000)
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      const first = params.get('q') === 'tag:A'
+      const around = params.get('around') || ''
+      if (around) await delay(100)
+      const offset = around ? Math.floor(Number(around.split('-')[1]) / 200) * 200 : Number(params.get('offset'))
+      return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
+        item({id: `${first ? 'a' : 'b'}-${offset + index}`})), offset, first ? 1000 : 200))
+    }))
+    renderGallery('/search/tag%3AA')
+    const stream = screen.getByLabelText('Photo stream')
+    act(() => { stream.scrollTop = stream.scrollHeight * .85; fireEvent.scroll(stream) })
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'tag:B')
+    const card = screen.getAllByRole('button', {name: /^Open /}).find(button => {
+      const box = button.getBoundingClientRect()
+      const viewport = stream.getBoundingClientRect()
+      return box.top >= viewport.top && box.bottom <= viewport.bottom
+    })!
+    const name = card.getAttribute('aria-label')!
+    const delta = card.getBoundingClientRect().top - stream.getBoundingClientRect().top
+    card.focus()
+    act(() => { fireEvent.submit(document.querySelector('.search-form')!) })
+    await screen.findByRole('button', {name: /Open .* b-0$/})
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AB')
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AA')
+      const current = screen.getByRole('button', {name})
+      expect(Math.round(current.getBoundingClientRect().top - screen.getByLabelText('Photo stream').getBoundingClientRect().top))
+        .toBe(Math.round(delta))
+      expect(document.activeElement).toBe(current)
+    })
+  })
+
+  /** Deleting earlier photos during reload cannot replace a live visible ID with an empty numeric page. */
+  it('retains the visible scoped photo after earlier photos are deleted on reload', async () => {
+    await page.viewport(1000, 700)
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: 'tag:A', searchPage: searchPage(Array.from({length: 200}, (_, index) =>
+      item({id: `a-${800 + index}`})), 800, 1000)}
+    const requests: URLSearchParams[] = []
+    let deleted = false
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      const removed = deleted ? 500 : 0
+      const total = 1000 - removed
+      const id = params.get('around')
+      const rank = id ? Number(id.split('-')[1]) - removed : Number(params.get('offset'))
+      const offset = id ? Math.floor(rank / 200) * 200 : rank
+      await delay(100)
+      return HttpResponse.json(searchPage(Array.from({length: Math.max(0, Math.min(200, total - offset))}, (_, index) =>
+        item({id: `a-${removed + offset + index}`})), offset, total))
+    }))
+    renderGallery('/photos?q=tag%3AA')
+    const stream = screen.getByLabelText('Photo stream')
+    act(() => { stream.scrollTop = 250; fireEvent.scroll(stream) })
+    const card = screen.getAllByRole('button', {name: /^Open /}).find(button => {
+      const box = button.getBoundingClientRect()
+      const viewport = stream.getBoundingClientRect()
+      return box.top >= viewport.top && box.bottom <= viewport.bottom
+    })!
+    const name = card.getAttribute('aria-label')!
+    card.focus()
+    const delta = card.getBoundingClientRect().top - stream.getBoundingClientRect().top
+    deleted = true
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    await waitFor(() => {
+      expect(screen.getByRole('button', {name: /Browse dates: .* of 500$/})).toBeTruthy()
+      const current = screen.getByRole('button', {name})
+      expect(Math.round(current.getBoundingClientRect().top - stream.getBoundingClientRect().top)).toBe(Math.round(delta))
+      expect(document.activeElement).toBe(current)
+      expect(requests.some(params => params.get('q') === 'tag:A' && params.get('around')?.startsWith('a-8'))).toBe(true)
+    })
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3AA')
   })
 
   it('opens the standalone map from Menu and respects the map flag', async () => {

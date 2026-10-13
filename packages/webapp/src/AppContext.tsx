@@ -231,7 +231,8 @@ function useGallery() {
   const refreshWindow = useRef(() => {})
   refreshWindow.current = () => {
     if (route.category) save(true)
-    void windowPage.reset(windowPage.firstVisible.current, route.viewer ? route.id : '')
+    const visiblePhoto = windowPage.page.items[windowPage.firstVisible.current - windowPage.page.offset]?.id || ''
+    void windowPage.reset(windowPage.firstVisible.current, route.viewer ? route.id : visiblePhoto)
     setRefresh(value => value + 1)
   }
   useEffect(() => {

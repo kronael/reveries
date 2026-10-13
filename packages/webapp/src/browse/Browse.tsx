@@ -177,7 +177,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 }
 
 export function Browse() {
-  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh} = useAppContext()
+  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
@@ -237,7 +237,7 @@ export function Browse() {
       {panel === 'search' && <div className="inline-search"><SearchPanel /></div>}
       {route.query ? <><div className="search-caption"><h2>{route.query}</h2>
         {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
-      </div><List /></> : <div className="recent"><h2>Recent photos</h2>
+      </div><List key={locationKey} /></> : <div className="recent"><h2>Recent photos</h2>
         <div className="recent-photos">{page.items.slice(0, 6).map(item =>
           <button key={item.id} aria-label={`Open ${item.date} ${item.id}`}
             onClick={() => openItem(item.id)}><img alt=""
