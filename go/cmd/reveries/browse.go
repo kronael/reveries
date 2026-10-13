@@ -255,7 +255,14 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	if category == "home" && (params.Has("section") || params.Has("around") || params.Has("offset")) {
 		return browsePage{}, 400, errors.New("home browse is not paged")
 	}
-	categoryCounts := make(map[string]int)
+	categories := []browseRow{}
+	if category == "home" {
+		for _, row := range browseCategories {
+			if !gallery.browseDisabled(row.Key) {
+				categories = append(categories, row)
+			}
+		}
+	}
 	sections := make(map[string]*browseRow)
 	groups := make(map[string]*browseGroup)
 	countRows := make(map[*suggestion]*suggestion)
@@ -272,12 +279,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		seenIDs[metadata.item.ID] = true
 		if category == "home" {
 			page.Count++
-			for _, row := range browseCategories {
-				if gallery.browseDisabled(row.Key) {
-					continue
-				}
-				if browseEligible(metadata, row.Key, tagsEnabled) {
-					categoryCounts[row.Key]++
+			for index := range categories {
+				if browseEligible(metadata, categories[index].Key, tagsEnabled) {
+					categories[index].Count++
 				}
 			}
 			continue
@@ -357,11 +361,10 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	if category == "home" {
 		page.Level, page.Limit = "home", 0
 		page.Categories = []browseRow{}
-		for _, row := range browseCategories {
-			if categoryCounts[row.Key] == 0 {
+		for _, row := range categories {
+			if row.Count == 0 {
 				continue
 			}
-			row.Count = categoryCounts[row.Key]
 			if row.Key == "all" {
 				row.Query = browseQuery(scope, order)
 			}
