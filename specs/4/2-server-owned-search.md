@@ -136,6 +136,13 @@ remote-console asset. `scripts/webapp-size.sh` runs through `make right-webapp`
 and scans production TS/TSX and public scripts. Tests and generated schema
 types are outside the source-line count.
 
+The final root `make test` passes with all 16 Go race packages at default
+package concurrency, eight harness tests, 40 Node tests, 34 Python tests,
+and the migration check. Ten Python tests retain their expected-failure marks.
+The disk guard stops the final `make right` before execution: 791 MiB is free,
+below the owner's 800 MiB minimum. Earlier milestone analysis and browser size
+checks pass. No model or image gate runs in this acceptance step.
+
 The synthetic latency fixture has 100,000 entries, with embeddings and face
 descriptors on 10,000. Fifty requests per case through the real route tree
 produce these p95 results without race instrumentation on 2026-10-13:
