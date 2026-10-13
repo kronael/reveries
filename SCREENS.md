@@ -1,6 +1,6 @@
 # Reveries screens and states
 
-[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active planned V1 release.
+[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active V1 release contract.
 [Spec 4/4](specs/4/4-photo-browse-home.md) governs the later advanced target.
 Neither description certifies deployed conformance. FLOWS owns tasks and
 DESIGN owns visible composition. The sections below keep the scopes separate.
@@ -14,7 +14,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Select photos when editable |
 | Home search `/search/:term` | One inline input above ordinary matching photos | Search, Clear search, Home and known Return |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
-| Settings | Debug section with Show annotations off by default | Explicit annotation opt-in/opt-out and Close |
+| Settings | Enable animations and Debug → Show annotations, both off | Toggle either preference and Close |
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single 3:2 covers.
 Cards use 80 to 85 percent of available width with names/counts below the image.

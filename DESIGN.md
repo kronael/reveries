@@ -1,6 +1,6 @@
 # Reveries visual design
 
-[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active planned V1 release.
+[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active V1 release contract.
 [Spec 4/4](specs/4/4-photo-browse-home.md) retains the later advanced target.
 These descriptions do not certify source conformance or device accessibility.
 SCREENS owns composition and FLOWS owns tasks.
@@ -31,6 +31,10 @@ pass intermediate cards, then settle at a discrete reachable position. Buttons
 move about a viewport; scrollbar jumps remain available. V1 adds no smooth
 programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
 native and tall sections stay readable. Photo/search grids do not use year snap.
+
+Animations default off. Settings exposes Enable animations for retained fades
+and panel motion. The operating system’s reduced-motion preference overrides
+this switch.
 
 Annotations default off. Settings then Debug then Show annotations gates boxes
 and raw confidence/model rows together. Off immediately removes both. Explicit

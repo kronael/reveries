@@ -1,5 +1,5 @@
 ---
-status: planned
+status: partial
 ---
 
 # Basic browse UI for V1
@@ -288,8 +288,7 @@ New TV shortcuts, TV help and slideshow controls are not added to V1.
 ## V1 acceptance and budgets
 
 V1 stays within 3500 handwritten TS/TSX lines, 450000 shipped JavaScript bytes
-and the 512 MiB gallery runtime limit. The verified baseline has 3607 shipped
-JavaScript bytes of headroom. V1 reuses existing controls, page utilities and
+and the 512 MiB gallery runtime limit. V1 reuses existing controls, page utilities and
 preview selection; displaced toolbar/annotation paths provide measured savings.
 Build output must prove budget fit before release. A concrete budget miss is
 reported with its bytes and affected code; it does not silently relax the cap.
@@ -332,6 +331,12 @@ flows, without a new runner:
 10. V1 has no canvas/WebGL/atlas, transition RAF or new graphic dependency.
     Spec lint, typecheck, build, size checks and native browser flows pass on the
     implementation before source conformance or release readiness is claimed.
+
+## Release state
+
+The plain V1 source is implemented. Final restoration corrections and image
+verification remain in progress. Deployment and the annotated release tag are
+pending. Advanced spec 4/4 and the deferred specs retain their existing status.
 
 ## Code pointers
 

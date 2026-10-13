@@ -12,7 +12,7 @@
 | [4/2-server-owned-search.md](4/2-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
 | [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | shipped | Tags and exact directories replace collections; historical events remain readable |
 | [4/4-photo-browse-home.md](4/4-photo-browse-home.md) | planned | Later advanced mosaic/WebGL, fullscreen-scroll Details, TV/help and basic slideshow |
-| [4/5-basic-browse-ui.md](4/5-basic-browse-ui.md) | planned | V1 plain photos, paged year/person/trip rails, restored navigation and annotations off |
+| [4/5-basic-browse-ui.md](4/5-basic-browse-ui.md) | partial | V1 plain photos, paged year/person/trip rails, restored navigation and annotations off |
 | [5/1-journeys.md](5/1-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [5/2-places.md](5/2-places.md) | draft | Offline place names and configured personal places |
 | [5/3-slideshow.md](5/3-slideshow.md) | draft | Play any query with a server-computed time per photo |

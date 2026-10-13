@@ -1,6 +1,6 @@
 # Reveries user and operator flows
 
-The active planned V1 release follows [spec 4/5](specs/4/5-basic-browse-ui.md).
+The active V1 release contract follows [spec 4/5](specs/4/5-basic-browse-ui.md).
 The later advanced redesign follows [spec 4/4](specs/4/4-photo-browse-home.md).
 User tasks below are target contracts, not deployment claims. Operator flows
 retain their existing CLI/server boundary.
