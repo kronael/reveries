@@ -1,13 +1,8 @@
-# Credits https://blog.oddbit.com/post/2020-09-25-building-multi-architecture-im/
 ---
 name: 'build docker images'
 
 on:
-  push:
-    branches:
-      - master
-    tags:
-      - 'v*'
+  workflow_call:
 
 jobs:
   docker:

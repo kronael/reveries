@@ -1,4 +1,7 @@
-.PHONY: prepare build test test-contract test-pipeline test-harness test-all test-models test-model-pipeline test-components right right-webapp image clean e2e e2e-local smoke
+.PHONY: prepare prepare-browser prepare-models prepare-corpus build test \
+	test-contract test-pipeline test-harness test-all test-models \
+	test-model-pipeline test-components right right-webapp image clean \
+	e2e e2e-local smoke
 
 REVERIES_URL ?= http://127.0.0.1:49179
 PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
@@ -12,6 +15,16 @@ prepare:
 	$(MAKE) -C go prepare
 	pnpm install --frozen-lockfile
 	$(MAKE) -C inference-api prepare
+
+prepare-browser:
+	pnpm --filter @home-gallery/e2e-playwright exec \
+		playwright install --with-deps chromium
+
+prepare-models:
+	cd inference-api && uv run python download_models.py
+
+prepare-corpus:
+	python3 scripts/download-corpus.py
 
 build:
 	$(MAKE) -C go build

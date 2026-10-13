@@ -167,6 +167,20 @@ gates use 176 licensed photos and verify complete artifacts, model identity,
 and retrieval quality. Image tests enforce runtime memory limits and clean
 shutdown. `make smoke` checks a deployed gallery without changing its data.
 
+GitHub pull requests, branch pushes, and version tags run these checks
+automatically. The workflow runs real-model and image checks in sequence.
+Both image publishing workflows require all checks to pass.
+Publishing runs only on the default branch and version tags.
+Registry publishing needs `DOCKER_USERNAME` and `DOCKER_TOKEN` repository secrets.
+The workflow installs Chromium through `make prepare-browser`.
+`make prepare-models` downloads pinned model weights into `MODEL_DIR`.
+`CORPUS_DIR=/path/to/photos make prepare-corpus` downloads the licensed
+176-photo corpus and verifies every SHA256 against the checked-in manifest.
+The [manifest](inference-api/tests/models/corpus.json) retains source credits.
+Eight synthetic photos come from checked-in fixtures.
+Cached files must pass the same checks. Missing inputs and changed bytes fail
+the workflow.
+
 ## Project records
 
 - [specs/index.md](specs/index.md) lists the design records.

@@ -2,12 +2,7 @@
 name: 'build inference docker images'
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - inference-api/**
-      - .github/workflows/build-inference-image.yml
+  workflow_call:
 
 jobs:
   docker:
@@ -22,10 +17,8 @@ jobs:
           DOCKER_IMAGE=${{ secrets.DOCKER_USERNAME }}/${GITHUB_REPOSITORY#*/}-inference
           SHORTREF=${GITHUB_SHA::8}
 
-          # Use latest as default image tag
           TAGS="${DOCKER_IMAGE}:latest,${DOCKER_IMAGE}:${SHORTREF}"
 
-          # Set output parameters.
           echo tags=${TAGS} >> $GITHUB_OUTPUT
           echo docker_image=${DOCKER_IMAGE} >> $GITHUB_OUTPUT
 
