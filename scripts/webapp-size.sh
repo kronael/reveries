@@ -12,10 +12,10 @@ for source in "${sources[@]}"; do
   esac
 done
 lines=$(cat "${handwritten[@]}" | wc -l)
-bytes=$(find packages/webapp/dist/assets -maxdepth 1 -type f -name '*.js' -printf '%s\n' | awk '{sum += $1} END {print sum+0}')
+bytes=$(find packages/webapp/dist -type f -name '*.js' -printf '%s\n' | awk '{sum += $1} END {print sum+0}')
 printf 'Handwritten TS/TSX: %s / 3500 lines\nShipped JavaScript: %s / 450000 bytes\n' "$lines" "$bytes"
 (( lines <= 3500 && bytes > 0 && bytes <= 450000 )) || exit 1
-mapfile -d '' scan < <(find packages/webapp/src -type f \
+mapfile -d '' scan < <(find packages/webapp/src packages/webapp/public -type f \
   \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' ! -path '*/store/single-view-store.ts' -print0)
 if rg -n 'Worker|indexedDB|serviceWorker|localStorage' "${scan[@]}" packages/webapp/index.html; then
