@@ -1,17 +1,20 @@
 package query
 
 type entryMetadata struct {
-	date    string
-	year    float64
-	tags    []string
-	hasDate bool
-	hasTags bool
+	embedding *Embedding
+	faces     []Face
+	hash      Vector
+	date      string
+	year      float64
+	tags      []string
+	hasDate   bool
+	hasTags   bool
 }
 
 // PrepareEntry derives query fields for an immutable generation. The returned
 // wrapper shares Raw and Fields with entry; callers must not mutate them.
 func PrepareEntry(entry *Entry) *Entry {
-	metadata := &entryMetadata{}
+	metadata := &entryMetadata{embedding: embeddingOf(entry.Fields), faces: facesOf(entry.Fields), hash: hashOf(entry.Fields)}
 	metadata.date, metadata.hasDate = entry.Fields["date"].(string)
 	metadata.year, _ = DateField(metadata.date, "year")
 	tags, present := entryList(entry.Fields, "tags")

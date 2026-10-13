@@ -1990,3 +1990,17 @@ section or map link.
 - **Measured:** `packages/webapp/src/single/details.browser.test.tsx::"RV168: an entry on the equator keeps its map link"`
 - **Status:** open
 - **Fix:** spell `longitude`.
+
+## RV169 — Prefix suggestions can exceed the latency bound (2026-10-13, open)
+
+The 100,000-entry route fixture measures 56.799 ms p95 for
+`/api/suggest.json?text=tag0` against the 50 ms bound. Generation metadata
+is precomputed once. The request still filters, sorts, and counts entries.
+
+- **Severity:** medium
+- **Scope:** server search latency
+- **Affected:** prefix suggestions over large result lists
+- **Source:** `go/cmd/reveries/suggest.go`
+- **Measured:** `go/cmd/reveries/search_latency_test.go::TestSearchLatency/suggest-text`, `make -C go test-latency`, 2026-10-13
+- **Status:** open; the owner accepts recording this gap and continuing the redesign.
+- **Fix:** evaluate the page cache in spec 3/5; do not add more mechanism in spec 4/2.

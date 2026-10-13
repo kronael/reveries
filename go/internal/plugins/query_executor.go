@@ -198,7 +198,8 @@ func (executor *QueryExecutor) Execute(
 	ast := query.CloneAST(parsed)
 
 	proxy := &query.Context{
-		Plugin: queryContext.Plugin,
+		Entries: entries,
+		Plugin:  queryContext.Plugin,
 		Text: func(entry *query.Entry) (string, error) {
 			base, err := queryContext.Text(entry)
 			if err != nil {

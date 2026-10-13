@@ -10,17 +10,34 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 func TestSearchLatency(t *testing.T) {
 	if os.Getenv("REVERIES_LATENCY") != "1" {
-		t.Skip("set REVERIES_LATENCY=1 to measure the 100,000-entry routes")
+		t.Skip("set REVERIES_LATENCY=1 to measure the routes; RV169 pins prefix suggestion latency")
 	}
 	gallery := stateTestGallery(t, nil)
+	var calls atomic.Int32
+	stub := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		calls.Add(1)
+		vector := make([]float64, 768)
+		for dimension := range vector {
+			vector[dimension] = float64(dimension%17) / 16
+		}
+		writeJSON(writer, http.StatusOK, map[string]any{"model": "siglip", "version": "test", "data": vector})
+	}))
+	defer stub.Close()
+	executor, err := server.NewQueryExecutor(server.QuerySettings{APIServerURL: stub.URL, APIServerTimeout: time.Second}, gallery.logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.queries = executor
 	entries := make([]*query.Entry, 100000)
 	for index := range entries {
 		tags := make([]string, index%4)
@@ -77,9 +94,20 @@ func TestSearchLatency(t *testing.T) {
 		{"suggest", "/api/suggest.json"},
 		{"suggest-text", "/api/suggest.json?text=tag0"},
 		{"suggest-query", "/api/suggest.json?q=" + url.QueryEscape("tag:tag01")},
+		{"semantic", "/api/search.json?limit=200&q=semantic:test"},
+		{"similar", "/api/search.json?limit=200&q=similar:" + fmt.Sprintf("%040x", 1)},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
+			bound := 50 * time.Millisecond
+			if test.name == "semantic" || test.name == "similar" {
+				bound = 200 * time.Millisecond
+				warm := httptest.NewRecorder()
+				routes.ServeHTTP(warm, httptest.NewRequest(http.MethodGet, test.path, nil))
+				if warm.Code != http.StatusOK {
+					t.Fatalf("warm = %d %s", warm.Code, warm.Body)
+				}
+			}
 			samples := make([]time.Duration, 50)
 			for index := range samples {
 				request := httptest.NewRequest(http.MethodGet, test.path, nil)
@@ -97,9 +125,12 @@ func TestSearchLatency(t *testing.T) {
 			slices.Sort(samples)
 			p95 := samples[47]
 			t.Logf("p95: %s", p95)
-			if p95 > 50*time.Millisecond {
-				t.Errorf("p95 %s exceeds 50 ms", p95)
+			if p95 > bound {
+				t.Errorf("p95 %s exceeds %s", p95, bound)
 			}
 		})
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("embedding service calls = %d, want one warm request", calls.Load())
 	}
 }
