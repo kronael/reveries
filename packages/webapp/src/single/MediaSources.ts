@@ -11,5 +11,4 @@
 export type MediaSources = {
   downloadable?: boolean;
   indexName?: string;
-  [k: string]: unknown;
 }[];

@@ -11,34 +11,10 @@ importers:
       '@home-gallery/dev-tools':
         specifier: file:packages/dev-tools
         version: link:packages/dev-tools
-      '@home-gallery/events':
-        specifier: file:packages/events
-        version: link:packages/events
-      '@home-gallery/logger':
-        specifier: file:packages/logger
-        version: link:packages/logger
-      '@home-gallery/plugin':
-        specifier: file:packages/plugin
-        version: link:packages/plugin
-      '@home-gallery/query':
-        specifier: file:packages/query
-        version: link:packages/query
-      '@home-gallery/types':
-        specifier: file:packages/types
-        version: link:packages/types
       '@home-gallery/webapp':
         specifier: file:packages/webapp
         version: link:packages/webapp
     devDependencies:
-      '@fortawesome/fontawesome-svg-core':
-        specifier: ^7.0.0
-        version: 7.3.1
-      '@fortawesome/free-solid-svg-icons':
-        specifier: ^7.0.0
-        version: 7.3.1
-      '@fortawesome/react-fontawesome':
-        specifier: ^0.2.3
-        version: 0.2.6(@fortawesome/fontawesome-svg-core@7.3.1)(react@19.2.8)
       '@react-leaflet/core':
         specifier: ^3.0.0
         version: 3.0.0(leaflet@1.9.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -99,9 +75,6 @@ importers:
       react-dom:
         specifier: ^19.1.1
         version: 19.2.8(react@19.2.8)
-      react-hotkeys-hook:
-        specifier: ^5.1.0
-        version: 5.3.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react-leaflet:
         specifier: ^5.0.0
         version: 5.0.0(leaflet@1.9.4)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -126,15 +99,9 @@ importers:
       vite:
         specifier: ^7.1.2
         version: 7.3.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.0)(yaml@2.9.0)
-      vite-plugin-pwa:
-        specifier: ^1.0.2
-        version: 1.3.0(vite@7.3.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.0)(yaml@2.9.0))(workbox-build@7.4.1(@types/babel__core@7.20.5))(workbox-window@7.4.1)
       vitest:
         specifier: 5.0.3
         version: 5.0.3(@types/node@24.13.3)(@vitest/browser-playwright@5.0.3)(@vitest/ui@5.0.3)(msw@2.15.0(@types/node@24.13.3)(typescript@5.9.3))(vite@7.3.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.0)(yaml@2.9.0))
-      zustand:
-        specifier: ^5.0.7
-        version: 5.0.14(@types/react@19.2.18)(react@19.2.8)(use-sync-external-store@1.7.0(react@19.2.8))
 
   packages/dev-tools:
     dependencies:
@@ -152,56 +119,7 @@ importers:
         specifier: ^7.0.15
         version: 7.0.15
 
-  packages/events: {}
-
-  packages/logger: {}
-
-  packages/plugin:
-    dependencies:
-      '@home-gallery/logger':
-        specifier: file:../logger
-        version: link:../logger
-      '@home-gallery/query':
-        specifier: file:../query
-        version: link:../query
-      '@home-gallery/types':
-        specifier: file:../types
-        version: link:../types
-      yup:
-        specifier: ^1.4.0
-        version: 1.7.1
-
-  packages/query:
-    dependencies:
-      moo:
-        specifier: ^0.5.1
-        version: 0.5.3
-      nearley:
-        specifier: ^2.20.1
-        version: 2.20.1
-
-  packages/types: {}
-
-  packages/webapp:
-    dependencies:
-      '@home-gallery/events':
-        specifier: file:../events
-        version: link:../events
-      '@home-gallery/logger':
-        specifier: file:../logger
-        version: link:../logger
-      '@home-gallery/plugin':
-        specifier: file:../plugin
-        version: link:../plugin
-      '@home-gallery/query':
-        specifier: file:../query
-        version: link:../query
-      '@home-gallery/types':
-        specifier: file:../types
-        version: link:../types
-      swr:
-        specifier: 2.5.1
-        version: 2.5.1(react@19.2.8)
+  packages/webapp: {}
 
   tests/e2e:
     devDependencies:

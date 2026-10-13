@@ -1,42 +1,16 @@
-import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { useState } from 'react'
 
-export interface SingleViewStore {
-  lastId: string
-  lastIndex: number
-  showDetails: boolean
-  showAnnotations: boolean
-  showNavigation: boolean
-
-  setLastId(lastId: string): void
-  setLastIndex(lastIndex: number): void
-  setShowDetails(show: boolean): void
-  setShowAnnotations(show: boolean): void
-  setShowNavigation(show: boolean): void
+export function useSingleView() {
+  const [showAnnotations, setAnnotations] = useState(() => {
+    try {
+      return !!JSON.parse(localStorage.getItem('gallery-single-view') || '{}').state?.showAnnotations
+    } catch {
+      return false
+    }
+  })
+  function setShowAnnotations(show: boolean) {
+    setAnnotations(show)
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {showAnnotations: show}, version: 0}))
+  }
+  return {showAnnotations, setShowAnnotations}
 }
-
-const excludeStateProps = (excludeProps: string[] = []) => (state: any): any => Object.fromEntries(
-  Object.entries(state).filter(([key]) => !excludeProps.includes(key)))
-
-export const useSingleViewStore = create<
-  SingleViewStore,
-  [
-    ["zustand/persist", SingleViewStore]
-  ]
->(
-  persist((set) => ({
-  lastId: '',
-  lastIndex: -1,
-  showDetails: false,
-  showAnnotations: false,
-  showNavigation: true,
-
-  setLastId: (lastId: string) => set((state: SingleViewStore) => ({...state, lastId})),
-  setLastIndex: (lastIndex: number) => set((state: SingleViewStore) => ({...state, lastIndex})),
-  setShowDetails: (show: boolean) => set((state: SingleViewStore) => ({...state, showDetails: show})),
-  setShowAnnotations: (show: boolean) => set((state: SingleViewStore) => ({...state, showAnnotations: show})),
-  setShowNavigation: (show: boolean) => set((state: SingleViewStore) => ({...state, showNavigation: show})),
-}), {
-  name: 'gallery-single-view',
-  partialize: excludeStateProps(['lastId', 'lastIndex']),
-}))

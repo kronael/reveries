@@ -4,6 +4,16 @@ status: planned
 
 # Screen simplification
 
+## Delivery scope
+
+Milestone 2 connects the existing Search, Tag, and Info panels to server pages.
+Milestone 4 finishes their responsive layout and visual behavior. Places,
+Journeys, and Play panels are outside this change and belong to specs 5.
+The existing `/map` route remains a standalone map.
+
+Selection applies to the loaded result window. The action says "Select all
+loaded". A completed reset removes selected IDs absent from that window.
+
 ## Problem
 
 The gallery exists to see, browse, and stream photos. Search, tagging, and
@@ -297,7 +307,7 @@ its photos takes one tap on any tag chip or card. The panel has two zones.
 Top zone, Add tags. It renders when editing is enabled.
 
 - From the stream: "Select photos to tag" until the selection is nonempty.
-  Then "N selected", Select all, and Clear.
+  Then "N selected", Select all loaded, and Clear.
 - Chips show the tags the selected photos have. A chip with a partial count
   shows "beach 3/5". The viewer shows the current photo's tags.
 - The input is the chip input from `tag-input.tsx`. Enter or a comma commits

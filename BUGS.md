@@ -297,28 +297,6 @@ at the same time what a text query does when the inference service is down.
   needs no inference service. The MCP `search` tool takes the query text as it
   is; a semantic search writes `semantic:"<text>"` in it (`go/cmd/reveries/mcp.go`).
 
-## RV46 — Three browser query plugins are all named "default" (2026-09-28, open)
-
-`DefaultQueryPlugin`, `SimilarQueryPlugin` and `FaceQueryPlugin` each declare
-`name: 'default'`; only their query extensions carry distinct names. The browser
-loader pushes plugins without checking, so the collision is invisible today, but
-`pluginManager.disabled: ['default']` disables all three at once and the plugin
-name is the only handle a configuration has.
-
-It stops being invisible the moment any of them follows `SemanticQueryPlugin`
-into the server. `PluginLoader.addPlugin` throws `Duplicate plugin name default`
-on the second one, so registering two of these in the same
-`createPluginManager` call fails the plugin manager at startup. That is the
-obvious next step for a server-side query surface — spec 3/4's MCP tools need
-the same plugins the browser has.
-
-- **Severity:** medium
-- **Scope:** browser query plugins
-- **Affected:** disabling a plugin by name; any server-side registration of two of them
-- **Source:** packages/webapp/src/plugin/defaultQueryPlugin.ts:48, packages/webapp/src/plugin/similarQueryPlugin.ts:4, packages/webapp/src/plugin/faceQueryPlugin.ts:4
-- **Status:** open
-- **Fix:** name each plugin after what it is, as `semantic` already does.
-
 ## RV48 — The extraction boundary is named three different ways (2026-09-28, proposed)
 
 The same HTTP boundary is `extractor.apiServer` in configuration, "ML API" in
@@ -684,26 +662,6 @@ neither.
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/cmd/reveries/text_embed_test.go`.
 
-## RV88 — Face search uses the face-api threshold for SFace descriptors (2026-10-12, open)
-
-`faceQueryPlugin.ts` keeps faces with a Euclidean distance below 0.55 for
-every descriptor model. SFace descriptors from `inference-api/faces.py` are
-unit vectors, so 0.55 means a cosine similarity above 0.85; OpenCV's
-`face_detect.py` sample uses 1.128 (cosine 0.363) for the same person. On the
-deployed 176-photo corpus the 14 SFace faces have no pair from two entries
-closer than 1.111, so `/faces/:id/:faceIndex` returns the seed photo only.
-
-- **Severity:** medium
-- **Scope:** face search in the browser
-- **Affected:** every gallery extracted with the SFace faces service
-- **Source:** packages/webapp/src/plugin/faceQueryPlugin.ts `handleFaceCmp`
-- **Status:** open
-- **Fix:** a threshold per descriptor model, `face-api` 0.55 and SFace 1.128;
-  specs 4/2 and 5/4 put the table in the server face plugin.
-
-
-
-
 ## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
 
 `ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
@@ -958,55 +916,6 @@ local client can send it; the services bind 127.0.0.1.
 - **Fix:** shrink to about 1280 px on the long side before detection and scale
   the boxes and landmarks back.
 
-## RV101 — A `%` in a search blanks the whole app (2026-10-12, open)
-
-`list/Search.tsx` decodes a router param that is already decoded,
-`navbar/SearchInput.tsx` builds the URL without encoding, and there is no error
-boundary. Typing `100%` ends at `/search/100%` with an empty `#app` and
-`URIError: URI malformed`, and reloading the URL keeps it blank. Observed on
-the deployed gallery.
-
-- **Severity:** high
-- **Scope:** webapp search
-- **Affected:** every search term with a `%`
-- **Source:** `packages/webapp/src/list/Search.tsx`, `packages/webapp/src/navbar/SearchInput.tsx`
-- **Measured:** `packages/webapp/src/list/search-urls.browser.test.tsx::"RV101: searching for 100% does not crash the app"` (and the `50% off` case)
-- **Status:** open
-- **Fix:** encode the URL once in a helper, drop the second decode, and add a
-  top-level error boundary.
-
-## RV102 — `/view/:id` and `/share/:id` show nothing when the last saved search excludes the entry (2026-10-12, open)
-
-`MediaView.tsx` looks for the entry only in the filtered list, and
-`store/search-store.ts` persists the query. With `gallery-search` =
-`type:video` in local storage, a bookmarked image `/view/8d0728033e8a` shows no
-image, and its `/share/` page is empty. Observed on the deployed gallery.
-
-- **Severity:** high
-- **Scope:** webapp single view, share pages
-- **Affected:** every direct link opened after a search that does not match it
-- **Source:** `packages/webapp/src/single/MediaView.tsx`, `packages/webapp/src/store/search-store.ts`
-- **Measured:** `packages/webapp/src/single/media-view.browser.test.tsx::"RV102: /view/:id shows the entry even when the persisted query does not match it"`
-- **Status:** open
-- **Fix:** find `current` through `id2Entries`; use the filtered list only for
-  previous and next.
-
-## RV103 — Viewer hotkeys fire behind the open tag dialog (2026-10-12, open)
-
-`MediaView.tsx` keeps its hotkeys enabled while the dialog is open, and the
-"Most used tags" chips in `dialog/used-tags.tsx` are non-focusable spans.
-Clicking a chip moves focus to `<body>`; typing `c` then navigates to `/` and
-the edit is lost; `s`, `i`, Backspace and Esc also act.
-
-- **Severity:** high
-- **Scope:** webapp single view, tag dialog
-- **Affected:** every tag edit that starts from a suggested tag chip
-- **Source:** `packages/webapp/src/single/MediaView.tsx`, `packages/webapp/src/dialog/used-tags.tsx`
-- **Measured:** `packages/webapp/src/single/media-view.browser.test.tsx::"RV103: typing after clicking a suggested tag chip does not trigger viewer shortcuts"`
-- **Status:** open
-- **Fix:** `enabled: !dialogVisible` on the hotkeys, or trap focus in the
-  dialog.
-
 ## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
 
 `WithUser` names the user from the `Authorization` header before any check, a
@@ -1245,20 +1154,6 @@ CSS 404 and the page stays on "Reveries is loading". Without a prefix,
 - **Status:** open
 - **Fix:** `RelativeBase(request.URL.EscapedPath())`.
 
-## RV117 — Search terms and tags containing `/`, `#`, `?` or `&` are mangled or dropped (2026-10-12, open)
-
-`navbar/SearchInput.tsx`, `tags/Tags.tsx` and `map/Map.tsx` build
-`/search/${term}` without encoding. `a/b` redirects to `/`, `c#sharp` searches
-`c`, and `what?x=1` searches `what`. Observed on the deployed gallery.
-
-- **Severity:** medium
-- **Scope:** webapp search and tag links
-- **Affected:** every term or tag with a URL delimiter
-- **Source:** `packages/webapp/src/navbar/SearchInput.tsx`, `packages/webapp/src/tags/Tags.tsx`, `packages/webapp/src/map/Map.tsx`
-- **Measured:** `packages/webapp/src/list/search-urls.browser.test.tsx::"RV117: a term containing a slash stays a search"`, `::"RV117: a term containing # or ? is searched whole: …"`, `::"RV117: the Tags page can open a tag containing a slash"`
-- **Status:** open
-- **Fix:** one `searchUrl()` helper that encodes the segment.
-
 ## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
 
 `configureServerLogger` drops the whole writer when `logsInfo(level)` is
@@ -1340,106 +1235,6 @@ Docker's documentation, not from a run.
 - **Measured:** no test — config
 - **Status:** open
 - **Fix:** `mem_limit: 2g`, and `memswap_limit` equal to each `mem_limit`.
-
-## RV123 — The browser search box returns an empty result for embeddings from another model version (2026-10-12, open)
-
-The Go server fails such a query, as spec 3/3 decides. The browser
-`SemanticQueryPlugin` still skips the entries silently, and
-`semanticQueryPlugin.test.ts:86` pins the skip; QUERIES.md says it "keeps
-compatible entries". After a model revision change the search box shows "no
-results", the failure shape the server-side change removed. Whether the browser
-follows the server or the divergence is decided is the owner's call.
-
-- **Severity:** medium
-- **Scope:** browser semantic search
-- **Affected:** every gallery extracted with more than one model revision
-- **Source:** `packages/plugin/src/query/semanticQueryPlugin.ts` (the compatibility skip), `go/internal/server/semantic.go`
-- **Measured:** `packages/plugin/src/query/semanticQueryPlugin.test.ts::"RV123: fails a query when an entry stores another embedding space"` (tap `todo` on its two assertions, which run every time)
-- **Status:** open — needs sign-off
-- **Fix:** throw the same "Semantic search failed: entry … stores embedding …"
-  error in the browser, or record the divergence as decided.
-
-## RV124 — Tag text left in the input is saved without normalisation (2026-10-12, open)
-
-`dialog/tag-dialog.tsx` submits the pending input text as it is. `-removeTag`
-is saved as a literal tag named `-removeTag`, and `  holiday  ` keeps its
-spaces.
-
-- **Severity:** medium
-- **Scope:** webapp tag dialog
-- **Affected:** every tag typed without pressing Enter
-- **Source:** `packages/webapp/src/dialog/tag-dialog.tsx`
-- **Measured:** `packages/webapp/src/dialog/tag-dialog.browser.test.tsx::"RV124: the help example \"-removeTag\" saved with the button removes removeTag"`, `::"RV124: pending input is trimmed like a committed tag"`
-- **Status:** open
-- **Fix:** run pending input through the same normalisation as Enter.
-
-## RV125 — Pasting `a,b,c` makes the tags `a` and `b,c` (2026-10-12, open)
-
-`dialog/tag-input.tsx` splits the input at the first comma only.
-
-- **Severity:** medium
-- **Scope:** webapp tag dialog
-- **Affected:** every pasted tag list
-- **Source:** `packages/webapp/src/dialog/tag-input.tsx`
-- **Measured:** `packages/webapp/src/dialog/tag-dialog.browser.test.tsx::"RV125: pasting \"a,b,c\" creates three tags"`
-- **Status:** open
-- **Fix:** split on every comma.
-
-## RV126 — The single-photo tag dialog ignores the remove flag (2026-10-12, open)
-
-`single/Details.tsx` sends `-summer` as nothing and `-fresh` as `addTag
-fresh`.
-
-- **Severity:** medium
-- **Scope:** webapp single view
-- **Affected:** every tag removal typed in the single-photo dialog
-- **Source:** `packages/webapp/src/single/Details.tsx`
-- **Measured:** `packages/webapp/src/single/details.browser.test.tsx::"RV126: \"-summer\" removes summer when saved"`, `::"RV126: \"-fresh\" never adds a tag called fresh"`
-- **Status:** open
-- **Fix:** map the remove flag to `removeTag` as the multi dialog does.
-
-## RV127 — A search typed on Tags, Years or Map goes to the last list's route (2026-10-12, open)
-
-`navbar/SearchInput.tsx` reuses the query type the last list stored. Open
-`/years/2026`, go to Tags and search `car`: the app lands on
-`/years/2026?q=car`. Observed on the deployed gallery.
-
-- **Severity:** medium
-- **Scope:** webapp search
-- **Affected:** every search started from a page that sets no query
-- **Source:** `packages/webapp/src/navbar/SearchInput.tsx`
-- **Measured:** `packages/webapp/src/navbar/search-input.browser.test.tsx::"RV127: a search typed on the Tags page searches the whole library, whatever list was open before"`
-- **Status:** open
-- **Fix:** search the whole library from a page that sets no query.
-
-## RV128 — Face and object boxes lose `top` and `height` when the big preview loads first (2026-10-12, open)
-
-`single/MediaAnnotations.tsx` reads `naturalWidth` of the small preview before
-it is decoded. Observed on the deployed gallery in 2 of 3 loads.
-
-- **Severity:** medium
-- **Scope:** webapp annotations
-- **Affected:** every single view whose large preview arrives first
-- **Source:** `packages/webapp/src/single/MediaAnnotations.tsx`
-- **Measured:** `packages/webapp/src/single/media-annotations.browser.test.tsx::"RV128: boxes are placed from the loaded preview size when the large preview arrives first"`
-- **Status:** open
-- **Fix:** depend on the small image's `load` event.
-
-## RV129 — The service worker precaches the server-rendered `index.html` (2026-10-12, open)
-
-The `vite-plugin-pwa` setup in `packages/webapp/vite.config.ts` keeps the
-default workbox precache, which includes `index.html`, so the per-request
-`window.__homeGallery` state (disabled flags, user-filtered entries) goes stale
-on a home navigation. The precache is observed on the deployed gallery; the
-staleness follows from the mechanism and was not observed.
-
-- **Severity:** medium
-- **Scope:** webapp service worker
-- **Affected:** every gallery with per-user state in the index page
-- **Source:** `packages/webapp/vite.config.ts` (the `workbox` options)
-- **Measured:** `tests/e2e/specs/service-worker.spec.js::"RV129: a second navigation to the index page is not served by the service worker"` (Playwright `test.fixme`; seen failing once against a local gallery with the service worker registered by hand)
-- **Status:** open
-- **Fix:** exclude `index.html` from the precache, or serve it network-first.
 
 ## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
 
@@ -1768,19 +1563,6 @@ code.
 - **Status:** open
 - **Fix:** read the commit from `.cache/huggingface/download/*.metadata`.
 
-## RV153 — `/similar/<id>` throws a raw TypeError for an id after the last entry (2026-10-12, open)
-
-`utils/findAllEntriesByIdPrefix.ts` reads `entries[entries.length]` when the
-prefix sorts after every id.
-
-- **Severity:** low
-- **Scope:** webapp similar route
-- **Affected:** every id prefix that sorts after the last entry
-- **Source:** `packages/webapp/src/utils/findAllEntriesByIdPrefix.ts`
-- **Measured:** `packages/webapp/src/utils/findAllEntriesByIdPrefix.browser.test.tsx::"RV153: returns [] for an absent prefix sorting after every id: …"` (four prefixes and the one-entry case)
-- **Status:** open
-- **Fix:** bound the index.
-
 ## RV154 — Shutdown waits exactly Docker's 10 s grace period (2026-10-12, open)
 
 `shutdownTimeout` is 10 s, the same as Docker's default stop grace, and
@@ -1888,76 +1670,6 @@ probe the wrong port.
 - **Status:** open
 - **Fix:** derive both checks from the port the process is given.
 
-## RV162 — VirtualScroll renders no new rows when the window grows (2026-10-12, open)
-
-The visible range memo in `list/VirtualScroll.tsx` depends on `items` and
-`scrollTop` but not on the height, so a taller window renders no new rows
-until the user scrolls.
-
-- **Severity:** low
-- **Scope:** webapp list
-- **Affected:** every window resize
-- **Source:** `packages/webapp/src/list/VirtualScroll.tsx`
-- **Measured:** `packages/webapp/src/list/virtual-scroll.browser.test.tsx::"RV162: renders more rows after the window gets taller"`
-- **Status:** open
-- **Fix:** recompute the visible rows on resize.
-
-## RV163 — An SSE remove that arrives before `events.json` loads leaves the tag in place (2026-10-12, open)
-
-`applyEvents` applies events in the order they arrive and skips only ids it
-has applied, so a stream `removeTag` applied before the stored events are
-loaded is undone when the load applies the earlier `addTag`.
-
-- **Severity:** low
-- **Scope:** webapp event replay
-- **Affected:** every tag removed while another browser loads
-- **Source:** `packages/events/src/apply-events.ts` `applyEvents`, `packages/webapp/src/store/event-store.ts`
-- **Measured:** `packages/webapp/src/store/event-store.browser.test.tsx::"RV163: a remove pushed by the server before events.json loads still removes the tag"`
-- **Status:** open
-- **Fix:** order the replay by event date, or buffer stream events until the
-  load finishes.
-
-## RV164 — Shift-click is a no-op when the anchor is gone after a new search (2026-10-12, open)
-
-`store/edit-mode-store.ts` `toggleRange` finds no anchor in the new result
-list and selects nothing.
-
-- **Severity:** low
-- **Scope:** webapp edit mode
-- **Affected:** every range selection after a search
-- **Source:** `packages/webapp/src/store/edit-mode-store.ts`
-- **Measured:** `packages/webapp/src/store/edit-mode-store.browser.test.tsx::"RV164: a shift-click range works when the anchor is no longer in the result list"`
-- **Status:** open
-- **Fix:** select the clicked entry when the anchor is absent.
-
-## RV165 — The edit mode is persisted, so the app reopens in edit mode (2026-10-12, open)
-
-`store/edit-mode-store.ts` persists `viewMode`, so the next visit starts in
-edit mode.
-
-- **Severity:** low
-- **Scope:** webapp edit mode
-- **Affected:** every visit after an edit session
-- **Source:** `packages/webapp/src/store/edit-mode-store.ts`
-- **Measured:** `packages/webapp/src/store/edit-mode-store.browser.test.tsx::"RV165: the view mode is not persisted, so the app reopens in browse mode"`
-- **Status:** open
-- **Fix:** leave `viewMode` out of the persisted state.
-
-## RV166 — `/map?lat=abc&lng=16.6` blanks the app (2026-10-12, open)
-
-`map/FitBounds.ts` converts `lat` and `lng` with a unary plus and hands the
-result to `L.latLng`, which throws `Invalid LatLng object: (NaN, 16.6)`;
-nothing catches it, so the app blanks. With `lat` alone the view falls back
-to the entry bounds, so both parameters have to be present.
-
-- **Severity:** low
-- **Scope:** webapp map
-- **Affected:** every map URL with a malformed `lat` or `lng`
-- **Source:** `packages/webapp/src/map/FitBounds.ts`
-- **Measured:** `packages/webapp/src/map/map.browser.test.tsx::"RV166: /map?lat=abc&lng=16.6 does not blank the app"`
-- **Status:** open
-- **Fix:** validate the parameters and fall back to the default view.
-
 ## RV167 — Image and build provenance gaps (2026-10-12, open)
 
 `scripts/image.mk` labels the image with `git rev-parse HEAD` whatever the
@@ -1976,20 +1688,6 @@ spells `workpace-concurrency`, which pnpm ignores.
 - **Status:** open
 - **Fix:** label a dirty tree as dirty, pin the bases by digest and the apt
   packages by version, push `:latest` from tags only, spell the pnpm key.
-
-## RV168 — The details view hides the geo section for an entry at latitude 0 (2026-10-12, open)
-
-`single/Details.tsx` tests `entry.latitude || entry.longitute`. The misspelled
-key is always undefined, so an entry at latitude 0 with a longitude has no geo
-section or map link.
-
-- **Severity:** low
-- **Scope:** webapp single view
-- **Affected:** every entry on the equator
-- **Source:** `packages/webapp/src/single/Details.tsx` `hasGeo`
-- **Measured:** `packages/webapp/src/single/details.browser.test.tsx::"RV168: an entry on the equator keeps its map link"`
-- **Status:** open
-- **Fix:** spell `longitude`.
 
 ## RV169 — Prefix suggestions can exceed the latency bound (2026-10-13, open)
 

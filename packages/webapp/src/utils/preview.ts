@@ -1,31 +1,15 @@
 import { toAbsoluteUrl } from './toAbsoluteUrl'
 
-export const getPreviewSize = preview => {
-  const prefix = 'image-preview-'
-  const pos = preview.indexOf(prefix) + prefix.length
-  const end = preview.indexOf('.', pos)
-  if (end - pos < 1) {
-    return 0
-  }
-  return +preview.substring(pos, end)
+export const getPreviewSize = (preview: string) => Number(preview.match(/image-preview-(\d+)\./)?.[1] || 0)
+export const byPreviewSize = (a: string, b: string) => getPreviewSize(b) - getPreviewSize(a)
+
+export function getLowerPreviewUrl(previews: string[] = [], size: number) {
+  const preview = previews.filter(value => getPreviewSize(value) > 0 && getPreviewSize(value) <= size)
+    .sort(byPreviewSize)[0]
+  return preview ? toAbsoluteUrl(`files/${preview}`) : false
 }
 
-export const byPreviewSize = (a, b) => getPreviewSize(b) - getPreviewSize(a)
-
-export const getLowerPreviewUrl = (previews, size) => {
-  const preview = previews?.filter(preview => { const s = getPreviewSize(preview); return s > 0 && s <= size}).shift()
-  if (!preview) {
-    return false
-  }
-  return toAbsoluteUrl(`files/${preview}`)
+export function getHigherPreviewUrl(previews: string[] = [], size: number) {
+  const preview = previews.filter(value => getPreviewSize(value) >= size).sort(byPreviewSize).at(-1)
+  return preview ? toAbsoluteUrl(`files/${preview}`) : getLowerPreviewUrl(previews, size)
 }
-
-export const getHigherPreviewUrl = (previews, size) => {
-  const preview = previews?.filter(preview => getPreviewSize(preview) >= size).pop()
-  if (!preview) {
-    return getLowerPreviewUrl(previews, size)
-  }
-  return toAbsoluteUrl(`files/${preview}`)
-}
-
-export const getWidthFactor = (width, height) => width >= height ? 1 : height / (width || 1)

@@ -11,14 +11,18 @@ test('the index page carries the state the first render needs', async ({ page })
   const state = await page.evaluate(() => window.__homeGallery)
   expect(state, 'injected state').toBeTruthy()
   expect(state.title, 'title').toBeTruthy()
-  expect(Array.isArray(state.entries), 'entries').toBe(true)
+  expect(Array.isArray(state.searchPage.items), 'entries').toBe(true)
   expect(Array.isArray(state.disabled), 'disabled').toBe(true)
-  expect(state.pluginManager, 'pluginManager').toBeTruthy()
+  expect(state.searchQuery, 'searchQuery').toBe('')
+  expect(state.searchPage.limit).toBe(200)
+  expect(state.searchPage.items.length).toBeLessThanOrEqual(200)
 
   // The state must be real entries, not a placeholder, or the first screen is
   // empty until the database arrives.
-  if (state.entries.length) {
-    expect(state.entries[0].id).toMatch(/^[0-9a-f]{40}$/)
+  if (state.searchPage.items.length) {
+    expect(state.searchPage.items[0].id).toMatch(/^[0-9a-f]{40}$/)
+    expect(state.searchPage.items[0].files).toBeUndefined()
+    expect(state.searchPage.items[0].semanticEmbedding).toBeUndefined()
   }
 })
 
@@ -76,7 +80,7 @@ test('opening a photo shows a larger view of it', async ({ page }) => {
 
 test('the search box accepts a query and navigates', async ({ page }) => {
   await page.goto('./')
-  const search = page.getByRole('textbox', { name: 'Search media' })
+  const search = page.getByRole('textbox', { name: 'Search photos, tags, places' })
 
   await search.fill('beach')
   await search.press('Enter')

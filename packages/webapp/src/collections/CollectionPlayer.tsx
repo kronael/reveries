@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useEntryStore } from '../store/entry-store'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
-import type { Collection } from './api'
+import type { Item } from '../api/models'
 
 interface Props {
-  collection: Collection
+  items: Item[]
 }
 
-export function CollectionPlayer({collection}: Props) {
-  const byId = useEntryStore(state => state.id2Entries)
-  const entries = collection.entryIds.flatMap(id => byId[id] ? [byId[id]] : [])
+export function CollectionPlayer({items: entries}: Props) {
   const [position, setPosition] = useState(0)
   const [playing, setPlaying] = useState(false)
   const index = entries.length ? position % entries.length : 0
@@ -28,14 +25,14 @@ export function CollectionPlayer({collection}: Props) {
 
   const video = entry.previews?.find(path => path.includes('video-preview'))
   const preview = entry.previews?.find(path => path.includes('image-preview'))
-  const name = entry.files[0]?.filename || entry.shortId
+  const name = `Photo ${entry.date} ${entry.id}`
   return (
     <section aria-label="Collection player" className="space-y-4">
       <p role="status">{index + 1} of {entries.length}: {name}</p>
       {video ? <video key={entry.id} controls playsInline aria-label={name}
         src={toAbsoluteUrl(`files/${video}`)} />
         : preview && <img className="max-h-[70vh]" alt={name} src={toAbsoluteUrl(`files/${preview}`)} />}
-      <Link to={`/view/${entry.shortId}`}>Open media</Link>
+      <Link to={`/view/${entry.id}`}>Open media</Link>
       <button type="button" onClick={() => setPosition(current => (
         (current + entries.length - 1) % entries.length
       ))}>Previous</button>

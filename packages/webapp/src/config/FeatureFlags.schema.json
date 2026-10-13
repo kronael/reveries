@@ -6,24 +6,9 @@
   "default": [],
   "type": "array",
   "items": {
-    "anyOf": [
-      {
-        "description": "Flags for edition tags",
-        "enum": ["serverEvents", "events", "edit"]
-      },
-      {
-        "description": "Disable database loading and use embedded entries only",
-        "enum": ["database"]
-      },
-      {
-        "description": "Enable progressive web application support",
-        "enum": ["pwa"]
-      },
-      {
-        "description": "Recommended performance features. Disable them on local dev issues",
-        "enum": ["offlineDatabase", "worker"]
-      },
-      { "type": "string", "minLength": 0 }
+    "enum": [
+      "serverEvents",
+      "edit"
     ]
   }
 }

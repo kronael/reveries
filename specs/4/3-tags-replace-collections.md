@@ -16,6 +16,13 @@ Tags already express membership. The query language already expresses order
 through `order by`. The owner's direction: everything works on tags, presence
 in a directory is an implicit tag, and the order follows tags and queries.
 
+## Delivery order
+
+Milestone 2 removes the collection browser routes and editor because they
+import the stores retired by spec 4/2. The retained player accepts ordered
+items and keeps its playback test. Milestone 3 removes the Go, MCP, and event
+collection surfaces. The Play control and route remain in spec 5/3.
+
 ## Approach
 
 ### Membership is a tag, order is the query

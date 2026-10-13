@@ -1,97 +1,137 @@
-import React, { createContext, useContext, useState, useEffect, useMemo } from "react"
-import { SemanticQueryPlugin } from "@home-gallery/plugin"
-import { BrowserPluginManager } from "./plugin/browserPluginManager"
-import AppLoading from "./init/AppLoading"
-import { useAppConfig } from "./config/useAppConfig"
-import type { TGalleryConfig, TGalleryContext } from "@home-gallery/types/browser"
-import Logger from '@home-gallery/logger'
-import DefaultQueryPlugin from "./plugin/defaultQueryPlugin"
-import SimilarQueryPlugin from "./plugin/similarQueryPlugin"
-import FaceQueryPlugin from "./plugin/faceQueryPlugin"
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { entry, eventStream } from './api/api'
+import type { Entry } from './api/models'
+import { usePage } from './api/usePage'
+import { useAppConfig } from './config/useAppConfig'
+import { routeOf, searchPath, viewerPath } from './routes'
+import { useSingleView } from './store/single-view-store'
+import { useTagWrites } from './panels/useTagWrites'
 
-type TAppContext = {
-  pluginManager: BrowserPluginManager
-}
+type Panel = 'search' | 'tag' | 'info' | null
 
-type TAppLoadingState = {
-  isLoading: boolean
-  hasError: boolean
-  appContext: TAppContext
-}
-
-const AppContext = createContext<TAppContext>({} as TAppContext)
-
-export const AppContextProvider: React.FC<{children: React.ReactNode}> = ({children}) => {
-  const [state, setState] = useState<TAppLoadingState>({isLoading: true, hasError: false, appContext: {} as TAppContext})
+function useGallery() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
+  const windowPage = usePage(route.query, route.id, route.shared)
+  const [panel, setPanel] = useState<Panel>(route.name === 'tags' ? 'tag' : route.name === 'years' ? 'search' : null)
+  const [selected, setSelected] = useState(new Set<string>())
+  const anchor = useRef('')
+  const lastViewed = useRef('')
+  const [fullEntry, setFullEntry] = useState<Entry | null>(null)
+  const [entryError, setEntryError] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const [chrome, setChrome] = useState(true)
+  const [searchText, setSearchText] = useState(route.text)
+  useEffect(() => setSearchText(route.text), [route.text])
+  const preferences = useSingleView()
+  const tagWrites = useTagWrites()
+  const pageDisabled = config.pages?.disabled || []
+  const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
+  const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
+  const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
+  const selectMode = panel === 'tag' && editable && !route.viewer
 
   useEffect(() => {
-    const context: TGalleryContext = {
-      type: 'browserContext',
-      plugin: {
+    if (route.name === 'tags' && !disabled('tag')) setPanel('tag')
+    if (route.name === 'years' && !disabled('date')) setPanel('search')
+    if (!route.viewer && panel === 'info') setPanel(null)
+    setChrome(true)
+  }, [location.pathname])
 
-      }
+  useEffect(() => {
+    setFullEntry(null)
+    setEntryError('')
+    if (!route.id) return
+    const controller = new AbortController()
+    entry(route.id, controller.signal).then(setFullEntry).catch(error => {
+      if (error.name !== 'AbortError') setEntryError(error.message)
+    })
+    return () => controller.abort()
+  }, [route.id, refresh])
+
+  const refreshWindow = useRef(() => {})
+  refreshWindow.current = () => {
+    void windowPage.reset(windowPage.firstVisible.current, route.viewer ? route.id : '')
+    setRefresh(value => value + 1)
+  }
+  useEffect(() => {
+    if (!config.disabled?.includes('serverEvents'))
+      return eventStream(() => refreshWindow.current())
+  }, [config])
+
+  useEffect(() => {
+    if (windowPage.loading) return
+    const available = new Set(windowPage.page.items.map(item => item.id))
+    setSelected(previous => {
+      const next = new Set([...previous].filter(id => available.has(id)))
+      return next.size === previous.size ? previous : next
+    })
+  }, [windowPage.page.items, windowPage.loading])
+
+  function openPanel(next: Panel) {
+    const value = next === panel ? null : next
+    setPanel(value)
+    if (value !== 'tag') {
+      setSelected(new Set())
+      anchor.current = ''
     }
-
-    const loadManager = async () => {
-      const log = Logger('AppContext')
-      const pluginManager = new BrowserPluginManager(config as TGalleryConfig, context)
-      await pluginManager.addPlugin(DefaultQueryPlugin)
-      await pluginManager.addPlugin(SimilarQueryPlugin)
-      await pluginManager.addPlugin(FaceQueryPlugin)
-      await pluginManager.addPlugin(SemanticQueryPlugin)
-
-      pluginManager.loadPlugins()
-        .then((() => {
-          setState(prev => {
-            const extensions = pluginManager.getExtensions()
-            log.info(`All plugins with ${extensions.length} extensions are loaded`)
-            return {
-              ...prev,
-              isLoading: false,
-              appContext: {
-                pluginManager
-              }
-            }
-          })
-        }))
-        .catch(err => {
-          log.error(err, `Failed to load plugins: ${err}`)
-          setState(prev => ({...prev, isLoading: false, hasError: true}))
-        })
-    }
-
-    loadManager()
-  }, [])
-
-  if (state.isLoading || state.hasError) {
-    return (
-      <AppLoading state={state} />
-    )
+    setChrome(true)
   }
 
-  return (
-    <AppContext.Provider value={state.appContext}>
-      {children}
-    </AppContext.Provider>
-  )
+  function toggle(id: string, range = false) {
+    setPanel('tag')
+    setSelected(previous => {
+      const next = new Set(previous)
+      const items = windowPage.page.items
+      const start = items.findIndex(item => item.id === anchor.current)
+      const end = items.findIndex(item => item.id === id)
+      const ids = range && start >= 0 && end >= 0
+        ? items.slice(Math.min(start, end), Math.max(start, end) + 1).map(item => item.id) : [id]
+      const remove = previous.has(id)
+      ids.forEach(value => remove ? next.delete(value) : next.add(value))
+      return next
+    })
+    anchor.current = id
+  }
+
+  function submit(query: string, keepPanel = false) {
+    if (!keepPanel) openPanel(null)
+    navigate(searchPath(query))
+  }
+
+  function submitText(text: string) {
+    openPanel(null)
+    if (route.context) navigate(`${location.pathname}?${new URLSearchParams({q: text})}`)
+    else navigate(searchPath(text))
+  }
+
+  function openItem(id: string) {
+    lastViewed.current = id
+    navigate(viewerPath(id, route.query), {state: {returnTo: location.pathname + location.search}})
+  }
+
+  function back() {
+    navigate(location.state?.returnTo || searchPath(route.query))
+  }
+
+  return {...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel, selected, setSelected,
+    toggle, selectMode, editable, disabled, fullEntry: fullEntry?.id.startsWith(route.id) ? fullEntry : null,
+    entryError, refresh, chrome, setChrome, searchText, setSearchText,
+    lastViewed, submit, submitText, openItem, back}
 }
 
-export const useAppContext = () => {
-  const context = useContext(AppContext);
+const GalleryContext = createContext<ReturnType<typeof useGallery> | null>(null)
 
-  return context;
+export function AppContextProvider({children}: {children: ReactNode}) {
+  const gallery = useGallery()
+  return <GalleryContext.Provider value={gallery}>{children}</GalleryContext.Provider>
 }
 
-export const usePluginManager = () => {
-  const { pluginManager } = useContext(AppContext);
-
-  return pluginManager;
-}
-
-export const useLogger = (module: string) => {
-  const { pluginManager } = useContext(AppContext);
-
-  const log = useMemo(() => pluginManager.createLogger(module), [module, pluginManager])
-  return log;
+export function useAppContext() {
+  const context = useContext(GalleryContext)
+  if (!context) throw new Error('Gallery context is missing')
+  return context
 }

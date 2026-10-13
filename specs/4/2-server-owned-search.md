@@ -216,7 +216,7 @@ nothing.
 | `/similar/:id` with `?q=` | `similar:<id> <q>` |
 | `/faces/:id/:n` with `?q=` | `face:<id>.<n> <q>` |
 | Videos chip | `type:video` |
-| Places panel | `latitude in [s:n] longitude in [w:e] <q>` with `limit=2000`, again on every map move |
+| Standalone `/map` | `latitude in [s:n] longitude in [w:e] <q>` with `limit=1000`, again on every map move |
 | Tag card, directory card, year chip, place chip | the row's `query` |
 
 ### Suggestions
@@ -280,7 +280,9 @@ the viewport. `before()` prepends the previous page when the first row nears
 the viewport and `start` is above zero, and keeps the scroll position. The
 scrubber calls `reset` at a month offset. A deep link `/view/:id` calls
 `reset` with `around`. An SSE message, `userAction` or `databaseReloaded`,
-calls `reset` at the first visible item's offset. One mechanism serves a jump
+calls `reset` at the first visible item's offset in the stream. In the viewer,
+refresh uses `around` with the current ID, so deletions before it cannot lose
+the viewer position. One mechanism serves a jump
 and a refresh, which is why the refresh has no state of its own. The browser
 uses one `limit` for every request, so `around` pages align with scrolled
 pages.
@@ -372,8 +374,8 @@ the network.
 - An entry added between two page requests shifts offsets, so a tile can
   repeat or skip at one page boundary until the SSE message resets the
   window. Every change publishes that message.
-- The Places panel shows at most 2,000 markers per view. A wide view over a
-  large gallery shows a subset until the user zooms in. The panel says so when
+- The standalone map shows at most 1,000 markers per view. A wide view over a
+  large gallery shows a subset until the user zooms in. The map says so when
   `total` exceeds the item count.
 - Semantic search over 100,000 embeddings exceeds the 512 MiB gallery limit.
   This spec does not move that limit.

@@ -33,8 +33,8 @@ export const MediaViewImage = (props) => {
   return (
     <>
       <div className="relative w-full h-full">
-        <img ref={imgRef} aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
-        <img alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
+        <img aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
+        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
         {showAnnotations && <MediaAnnotations media={props.media} imgRef={imgRef} src={src} />}
       </div>
     </>
@@ -56,7 +56,7 @@ function getMediaPreviews(media, downloadableIndices: string[] = []) {
   }, [] as MediaPreview[])
 
   if (downloadableIndices.length) {
-    const file = media.files.find(file => file.type == 'image' && downloadableIndices.includes(file.index))
+    const file = media.files?.find(file => file.type == 'image' && downloadableIndices.includes(file.index))
     if (file) {
       const size = Math.max(media.height, media.width)
       const filename = file.filename.split('/').map(encodeURIComponent).join('/')

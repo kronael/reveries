@@ -1,69 +1,166 @@
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+/** Thin items render media while full entries supply details, actions, and downloads. */
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
-
-import { imageEntry } from '../test/fixtures'
-import { MediaNav } from './MediaNav'
+import { imageEntry, item, searchPage } from '../test/fixtures'
+import { worker } from '../test/server'
+import { renderGallery } from '../test/gallery'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
-import { Details } from './Details'
-import { SingleTagDialogProvider } from '../dialog/tag-dialog-provider'
+import { getHigherPreviewUrl, getLowerPreviewUrl } from '../utils/preview'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+
+function seedViewer() {
+  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+}
 
 describe('media elements', () => {
-  /** SFace descriptors omit measurements; legacy measurements remain visible. */
-  it('renders real face metadata without fabricated ages', () => {
-    const entry = imageEntry({faces: [
-      {gender: 'unknown', descriptorModel: 'opencv/face_recognition_sface@revision'},
-      {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
-      {gender: 'unknown', age: 0, descriptorModel: 'opencv/face_recognition_sface@revision'},
-    ]})
-    render(<SingleTagDialogProvider><Details entry={entry} dispatch={() => undefined} /></SingleTagDialogProvider>)
-    expect(screen.getAllByText('Face')).toHaveLength(2)
-    expect(screen.getByText('female (~22y)')).not.toBeNull()
-    expect(screen.queryByText(/unknown|~0y/)).toBeNull()
+  it.each(['/view/one', '/share/one'])('RV102: direct %s ignores a stored excluding query', async path => {
+    localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'tag:excluded'}}))
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
+    renderGallery(path)
+    expect(await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe(path)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  /** Share links retain the document base at the origin root and a public prefix. */
-  it.each(['/', '/reveries/'])('keeps share links under the document base %s', (path) => {
+  it('renders thin media with downloadable sources before full files arrive', () => {
+    window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
+    const view = render(<MediaViewImage media={item()} showAnnotations={false} zoomFactor={1} />)
+    expect(screen.getByRole('img', {name: 'Media image'})).toBeTruthy()
+    view.unmount()
+    const video = imageEntry({type: 'video',
+      files: [{index: 'Camera roll', filename: 'Trips/clip.mp4', size: 4096, type: 'video'}],
+      previews: ['image-preview-1024.jpg', 'video-preview-720.mp4']})
+    const {container} = render(<MediaViewVideo media={video} dispatch={() => {}} />)
+    expect(container.querySelector('video')?.getAttribute('aria-label')).toBe('Trips/clip.mp4')
+    expect(container.querySelector('video')?.hasAttribute('controls')).toBe(true)
+    expect(container.querySelector('source')?.src).toBe(toAbsoluteUrl('files/video-preview-720.mp4'))
+  })
+
+  it('chooses nearest previews independent of server ordering', () => {
+    const previews = ['image-preview-128.jpg', 'image-preview-512.jpg', 'image-preview-1920.jpg']
+    for (const input of [previews, [...previews].reverse()]) {
+      expect(getLowerPreviewUrl(input, 1000)).toBe(toAbsoluteUrl('files/image-preview-512.jpg'))
+      expect(getHigherPreviewUrl(input, 500)).toBe(toAbsoluteUrl('files/image-preview-512.jpg'))
+      expect(getHigherPreviewUrl(input, 3000)).toBe(toAbsoluteUrl('files/image-preview-1920.jpg'))
+    }
+  })
+
+  it('renders SFace without fabricated ages and uses server-ready tag links', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', faces: [
+      {gender: 'unknown', age: 0, descriptorModel: 'opencv/face_recognition_sface@revision'},
+      {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
+    ], tagQueries: [{name: 'summer trip', query: 'tag:"summer trip"'}, {name: 'unrepresentable', error: 'cannot quote tag'}]}))))
+    renderGallery('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
+    expect(await screen.findByText('Face')).toBeTruthy()
+    expect(screen.getByText('female (~22y)')).toBeTruthy()
+    expect(screen.queryByText(/unknown|~0y/)).toBeNull()
+    expect(screen.getByRole('alert').textContent).toContain('cannot quote tag')
+    await userEvent.click(screen.getByRole('button', {name: 'summer trip'}))
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3A%22summer%20trip%22')
+  })
+
+  it('RV126: the viewer removes a tag from its current photo only', async () => {
+    seedViewer()
+    let saved: unknown
+    worker.use(http.post('*/api/events', async ({request}) => {
+      saved = await request.json()
+      return new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Remove tag summer'}))
+    await waitFor(() => expect(saved).toMatchObject({targetIds: ['one'], actions: [{action: 'removeTag', value: 'summer'}]}))
+  })
+
+  it('RV168: shows zero latitude and longitude with a map action', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
+    const button = await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'})
+    await userEvent.click(button)
+    expect(screen.getByLabelText('Current URL').textContent).toContain('/map?lat=0&lng=0&zoom=14')
+  })
+
+  it('RV103: panel focus suppresses viewer navigation and closed panels restore it', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
+    const input = await screen.findByRole('combobox', {name: 'Add tag'})
+    await userEvent.fill(input, 'jks')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Close Tag'}))
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+  })
+
+  it('refreshes the viewer around its ID when earlier photos disappear', async () => {
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage(
+      Array.from({length: 200}, (_, index) => item({id: `photo-${200 + index}`})), 200, 500)}
+    const requests: URL[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const url = new URL(request.url)
+      requests.push(url)
+      const offset = url.searchParams.has('around') ? 200 : Number(url.searchParams.get('offset'))
+      return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
+        item({id: `photo-${offset + index + 2}`})), offset, 498))
+    }))
+    renderGallery('/view/photo-300')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0].searchParams.get('around')).toBe('photo-300')
+    await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-301'))
+  })
+
+  it('keyboard activation on the next control uses the page order', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    screen.getByRole('button', {name: 'Next photo'}).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+  })
+
+  it('keeps prefix-relative API, preview, download, and share URLs', async () => {
     const base = document.createElement('base')
     base.dataset.testBase = ''
-    base.href = window.location.origin + path
+    base.href = `${location.origin}/reveries/`
     document.head.append(base)
-    render(<SingleTagDialogProvider><Details entry={imageEntry()} dispatch={() => undefined} /></SingleTagDialogProvider>)
-    expect(screen.getByRole('link', {name: 'Share media'}).getAttribute('href'))
-      .toBe(window.location.origin + path + 'share/image-000000')
+    seedViewer()
+    window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
+    renderGallery('/view/one')
+    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
+    const link = await screen.findByRole('link', {name: 'Download Trips/Summer image.jpg'})
+    expect(link.getAttribute('href')).toBe(`${location.origin}/reveries/api/sources/Camera%20roll/Trips/Summer%20image.jpg`)
+    expect(getHigherPreviewUrl(item().previews, 100)).toBe(`${location.origin}/reveries/files/image-preview-128.jpg`)
+    expect(toAbsoluteUrl('share/one')).toBe(`${location.origin}/reveries/share/one`)
   })
 
-  /** Image and video controls expose names and use the configured media base. */
-  it('renders named image and video media with prefix-relative URLs', () => {
-    const image = imageEntry()
-    const imageView = render(<MediaViewImage media={image} showAnnotations={false} zoomFactor={1} />)
-    expect(screen.getByRole('img', {name: 'Trips/Summer image.jpg'})).not.toBeNull()
-    imageView.unmount()
-
-    const video = imageEntry({
-      type: 'video',
-      files: [{index: 'Camera roll', filename: 'Trips/clip.mp4', size: 4096, type: 'video'}],
-      previews: ['image-preview-1024.jpg', 'video-preview-720.mp4'],
-    })
-    const {container} = render(<MediaViewVideo media={video} dispatch={() => undefined} />)
-    const videoElement = container.querySelector('video')
-    const source = container.querySelector('source')
-    expect(videoElement?.getAttribute('aria-label')).toBe('Trips/clip.mp4')
-    expect(videoElement?.hasAttribute('controls')).toBe(true)
-    expect(new URL(source?.src || '').pathname).toContain('/files/video-preview-720.mp4')
-  })
-
-  /** Keyboard navigation invokes the same visible media actions as a pointer. */
-  it('exposes keyboard-operable media navigation controls', async () => {
-    const actions: string[] = []
-    const current = imageEntry({similarityHash: 'AAAA'})
-    render(<MediaNav current={current} prev={imageEntry({id: 'prev'})} next={imageEntry({id: 'next'})} listLocation={{pathname: '/'}} dispatch={({type}) => actions.push(type)} />)
-    const next = screen.getByRole('button', {name: 'Show next media'})
-    next.focus()
-    await userEvent.keyboard('{Enter}')
-    expect(actions).toContain('next')
-    expect(screen.getByRole('button', {name: 'Show similar images'})).not.toBeNull()
-    expect(screen.getByRole('button', {name: 'Show media details'})).not.toBeNull()
+  it('respects viewer feature flags for controls and hotkeys', async () => {
+    seedViewer()
+    window.__homeGallery!.pages = {disabled: ['map', 'tag'], mediaView: {disabled: ['nav', 'detail', 'similar', 'annotation']}}
+    renderGallery('/view/one')
+    expect(screen.queryByRole('button', {name: /Back/})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Next photo'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Info'})).toBeNull()
+    await userEvent.keyboard('{ArrowRight}isam')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
   })
 })

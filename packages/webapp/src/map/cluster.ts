@@ -1,4 +1,7 @@
-import type { Entry } from '../store/entry'
+import type { Item } from '../api/models'
+
+export type GeoItem = Item & {lat: number, lng: number}
+type Entry = GeoItem
 
 export class Cluster {
   entries: Entry[] = []
@@ -11,10 +14,10 @@ export class Cluster {
   constructor(entry: Entry, distance: number) {
     this.distance = distance
     this.entries.push(entry)
-    this.west = entry.longitude - distance
-    this.east = entry.longitude + distance
-    this.south = entry.latitude - distance
-    this.north = entry.latitude + distance
+    this.west = entry.lng - distance
+    this.east = entry.lng + distance
+    this.south = entry.lat - distance
+    this.north = entry.lat + distance
   }
 
   addEntry(entry: Entry) {
@@ -23,13 +26,13 @@ export class Cluster {
 
   get center(): [number, number] {
     const sum = this.entries
-      .reduce(([lat, lng], e) => ([lat + e.latitude, lng + e.longitude]), [0, 0])
+      .reduce(([lat, lng], e) => ([lat + e.lat, lng + e.lng]), [0, 0])
     return [sum[0] / this.entries.length, sum[1] / this.entries.length]
   }
 
   contains(entry: Entry) {
-    return this.west <= entry.longitude && entry.longitude < this.east &&
-      this.south <= entry.latitude && entry.latitude < this.north
+    return this.west <= entry.lng && entry.lng < this.east &&
+      this.south <= entry.lat && entry.lat < this.north
   }
 
   get length() {

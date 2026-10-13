@@ -4,5 +4,5 @@
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.test.tsbuildinfo",
     "types": ["vitest/globals"]
   },
-  "include": ["src/env.d.ts", "src/**/*.browser.test.tsx", "src/test/**/*.ts", "src/test/**/*.tsx"]
+  "include": ["src/env.d.ts", "src/styles.d.ts", "src/**/*.browser.test.tsx", "src/test/**/*.ts", "src/test/**/*.tsx"]
 }

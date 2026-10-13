@@ -7,7 +7,7 @@ import { EntryMarker } from './EntryMarker'
 
 import { getHigherPreviewUrl } from '../utils/preview'
 import { formatDate } from '../utils/format'
-import type { Entry } from '../store/entry'
+import type { GeoItem as Entry } from './cluster'
 import type { Cluster } from './cluster'
 
 const minFn = (a, b, fn) => fn(a) <= fn(b) ? a : b
@@ -58,9 +58,9 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
           <div className="flex flex-wrap w-64">
             {cluster.entries.slice(0, 16).map(entry => {
               return (
-                <a key={entry.shortId} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
-                  <img className="object-cover w-16 h-16 p-1 hover:cursor-pointer" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={entry.files[0]?.filename || 'Media preview'} />
-                </a>
+                <button key={entry.id} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
+                  <img className="object-cover w-16 h-16 p-1 hover:cursor-pointer" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
+                </button>
               )
             })}
           </div>
@@ -75,9 +75,9 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
 }
 
 const inBounds = (entry, bounds: L.LatLngBounds) => {
-  const {latitude, longitude} = entry
-  return bounds.getWest() <= longitude && longitude <= bounds.getEast() &&
-    bounds.getSouth() <= latitude && latitude <= bounds.getNorth()
+  const {lat, lng} = entry
+  return bounds.getWest() <= lng && lng <= bounds.getEast() &&
+    bounds.getSouth() <= lat && lat <= bounds.getNorth()
 }
 
 const MAX_BOUNDS = L.latLngBounds(L.latLng(-90, -180), L.latLng(90, 180))
@@ -132,7 +132,7 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
       })}
       {viewEntries.map(entry => {
         return (
-          <EntryMarker key={`entry-marker-${entry.shortId}`} entry={entry} dispatch={dispatch}/>
+          <EntryMarker key={`entry-marker-${entry.id}`} entry={entry} dispatch={dispatch}/>
         )
       })}
     </>

@@ -5,12 +5,11 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
-export type MediaViewDisableFlags = (("detail" | "map" | "similar" | "annotation" | "edit") | "nav")[];
+export type MediaViewDisableFlags = (("detail" | "map" | "similar" | "annotation" | "edit" | "tag") | "nav")[];
 
 /**
  * Customize single media view
  */
 export interface MediaViewPage {
   disabled?: MediaViewDisableFlags;
-  [k: string]: unknown;
 }

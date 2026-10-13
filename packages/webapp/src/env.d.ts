@@ -1,9 +1,9 @@
 import type { AppConfig } from './config/AppConfig'
-import type { Entry } from './store/entry'
+import type { Page } from './api/models'
 
 declare global {
   interface Window {
-    __homeGallery?: AppConfig & {entries?: Entry[]}
+    __homeGallery?: AppConfig & {searchPage?: Page, searchQuery?: string}
   }
 }
 

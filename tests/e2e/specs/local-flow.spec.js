@@ -12,8 +12,6 @@ const env = name => {
 const controlURL = env('LOCAL_CONTROL_URL')
 const prefixURL = env('PREFIX_REVERIES_URL')
 const authURL = env('AUTH_REVERIES_URL')
-const staticRootURL = env('STATIC_ROOT_URL')
-const staticNestedURL = env('STATIC_NESTED_URL')
 const sourceDir = env('LOCAL_SOURCE_DIR')
 const expected = JSON.parse(readFileSync(env('LOCAL_EXPECTED_FILE'), 'utf8'))
 const initial = new Map(expected.initial.map(entry => [entry.filename, entry]))
@@ -22,13 +20,13 @@ const watchPage = page => {
   const problems = []
   let expectedTextFailure = false
   page.on('console', message => {
-    const expectedFailure = message.text().includes('503 (Service Unavailable)') ||
-      message.text().includes('deterministic inference failure')
+    const expectedFailure = expectedTextFailure && (message.text().includes('400 (Bad Request)') ||
+      message.text().includes('deterministic inference failure'))
     if (message.type() === 'error' && !expectedFailure) problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', error => problems.push(`page: ${error}`))
   page.on('requestfailed', request => {
-    if (!request.url().endsWith('/api/events/stream')) {
+    if (!request.url().endsWith('/api/events/stream') && request.failure()?.errorText !== 'net::ERR_ABORTED') {
       problems.push(`request: ${request.url()} ${request.failure()?.errorText}`)
     }
   })
@@ -40,8 +38,8 @@ const watchPage = page => {
       problems.push(`api html: ${response.url()}`)
     }
     if (response.status() >= 400) {
-      const allowed = expectedTextFailure && response.status() === 503 &&
-        url.pathname.endsWith('/text-embed')
+      const allowed = expectedTextFailure && response.status() === 400 &&
+        (url.pathname.endsWith('/api/search.json') || url.pathname.endsWith('/api/suggest.json'))
       if (!allowed) problems.push(`response: ${response.status()} ${response.url()}`)
     }
   })
@@ -65,19 +63,31 @@ const entries = async request => {
 }
 
 const search = async (page, term, submit = 'enter') => {
-  const input = page.getByRole('textbox', { name: 'Search media' })
+  const input = page.getByRole('textbox', { name: 'Search photos, tags, places' })
   await expect(input).toBeVisible()
   await input.fill(term)
-  if (submit === 'button') await page.getByRole('button', { name: 'Search' }).click()
+  if (submit === 'button') await input.locator('..').getByRole('button', { name: 'Search', exact: true }).click()
   else await input.press('Enter')
 }
 
 const openDetails = async page => {
-  const edit = page.getByRole('button', { name: 'Edit tags' })
-  if (!(await edit.isVisible())) {
-    await page.getByRole('button', { name: 'Show media details' }).click()
+  if (!(await page.getByRole('complementary', { name: 'Info panel' }).isVisible())) {
+    await page.getByRole('button', { name: 'Info', exact: true }).click()
   }
-  await expect(edit).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Info panel' })).toBeVisible()
+}
+
+const photoById = (page, id) => page.getByRole('button', { name: new RegExp(`^Open .* ${id}$`) })
+const photo = (page, filename) => photoById(page, initial.get(filename)?.id || expected.added.id)
+
+const localContext = async (browser, options) => {
+  const context = await browser.newContext(options)
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (url.hostname === '127.0.0.1' || url.hostname === 'localhost') return route.continue()
+    return route.abort()
+  })
+  return context
 }
 
 const rpc = async (request, method, params) => {
@@ -108,61 +118,12 @@ const importSources = async control => {
   return result.output.trim()
 }
 
-test('fresh static exports preserve collection playback and deep links', async ({ browser }) => {
-  for (const baseURL of [staticRootURL, staticNestedURL]) {
-    const context = await browser.newContext({ baseURL })
-    const page = await context.newPage()
-    const watch = watchPage(page)
-    const requests = []
-    page.on('request', request => requests.push(request.url()))
-    await page.goto('./')
-    await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
-    await page.getByRole('button', { name: 'Collections' }).click()
-    await expect(page).toHaveURL(new URL('collections', baseURL).href)
-    await expect(page.getByRole('heading', { name: 'Collections' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Create collection' })).toBeDisabled()
-    await page.getByRole('link', { name: 'Exported highlights' }).click()
-    await expect(page).toHaveURL(new URL('collections/exported-highlights', baseURL).href)
-    await expect(page.getByRole('heading', { name: 'Exported highlights' })).toBeVisible()
-    await expect(page.getByText('This gallery is read-only. Collection changes are disabled.'))
-      .toBeVisible()
-    await expect(page.getByRole('button', { name: 'Edit collection' })).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Delete collection' })).toBeDisabled()
-    const members = page.getByRole('list', { name: 'Collection members' })
-      .getByRole('listitem')
-    await expect(members).toHaveText([
-      'fixture-video.webm',
-      'Missing media',
-      'golden-retriever.jpg',
-    ])
-    const player = page.getByRole('region', { name: 'Collection player' })
-    await expect(player.getByRole('status')).toHaveText('1 of 2: fixture-video.webm')
-    await player.getByRole('button', { name: 'Next' }).click()
-    await expect(player.getByRole('status')).toHaveText('2 of 2: golden-retriever.jpg')
-    await page.reload()
-    await expect(page.getByRole('heading', { name: 'Exported highlights' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Collection player' }).getByRole('status'))
-      .toHaveText('1 of 2: fixture-video.webm')
-    await page.getByRole('link', { name: 'Open media' }).click()
-    await expect(page).toHaveURL(new URL('view/b4527768d519', baseURL).href)
-    await expect(page.locator('video[aria-label="fixture-video.webm"]')).toBeVisible()
-    await page.goto('./')
-    await page.getByRole('button', { name: 'Open golden-retriever.jpg' }).click()
-    await expect(page).toHaveURL(new URL('view/1170e91d4691', baseURL).href)
-    await page.reload()
-    await expect(page.getByRole('img', { name: 'golden-retriever.jpg' })).toBeVisible()
-    expect(requests.filter(url => /^https?:/.test(url) && !url.startsWith(baseURL))).toEqual([])
-    assertClean(watch)
-    await context.close()
-  }
-})
-
 test('authenticated, prefixed, and mobile browsers expose the required search controls', async ({ browser }) => {
   const anonymous = await playwrightRequest.newContext({ baseURL: authURL })
   expect((await anonymous.get('api/database.json')).status()).toBe(401)
   await anonymous.dispose()
 
-  const auth = await browser.newContext({
+  const auth = await localContext(browser, {
     baseURL: authURL,
     httpCredentials: {
       username: env('AUTH_REVERIES_USER'),
@@ -174,11 +135,11 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const authWatch = watchPage(authPage)
   await authPage.goto('./')
   await expect(authPage.getByRole('button', { name: /^Open / })).toHaveCount(3)
-  await expect(authPage.getByRole('textbox', { name: 'Search media' })).toBeVisible()
+  await expect(authPage.getByRole('textbox', { name: 'Search photos, tags, places' })).toBeVisible()
   assertClean(authWatch)
   await auth.close()
 
-  const prefixed = await browser.newContext({
+  const prefixed = await localContext(browser, {
     baseURL: prefixURL,
     viewport: { width: 1365, height: 768 },
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -189,23 +150,15 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   prefixPage.on('request', request => prefixRequests.push(request.url()))
   await prefixPage.goto('./')
   await search(prefixPage, 'filename:city-night.jpg')
-  await expect(prefixPage.getByRole('button', { name: 'Open city-night.jpg' })).toBeVisible()
-  await prefixPage.getByRole('button', { name: 'Open city-night.jpg' }).click()
-  await prefixPage.getByRole('button', { name: 'Show media details' }).click()
+  await expect(photo(prefixPage, 'city-night.jpg')).toBeVisible()
+  await photo(prefixPage, 'city-night.jpg').click()
+  await openDetails(prefixPage)
   const selectedId = new URL(prefixPage.url()).pathname.split('/').at(-1)
-  expect(selectedId).toMatch(/^[0-9a-f]{12}$/)
+  expect(selectedId).toMatch(/^[0-9a-f]{40}$/)
   const sharedURL = `${prefixURL}share/${selectedId}`
-  const share = prefixPage.getByRole('link', { name: 'Share media' })
-  await expect(share).toHaveAttribute('href', sharedURL)
-  await share.click()
+  await prefixPage.getByRole('button', { name: 'More', exact: true }).click()
+  await prefixPage.getByRole('button', { name: 'Copy link' }).click()
   await expect.poll(() => prefixPage.evaluate(() => navigator.clipboard.readText())).toBe(sharedURL)
-  await prefixPage.evaluate(async baseURL => {
-    await navigator.serviceWorker.register(new URL('sw.js', baseURL), {
-      scope: new URL('.', baseURL).pathname,
-    })
-    await navigator.serviceWorker.ready
-  }, prefixURL)
-  await expect.poll(() => prefixPage.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
   await prefixPage.goto(sharedURL)
   await prefixPage.reload()
   await expect(prefixPage.getByRole('img', { name: 'city-night.jpg' })).toBeVisible()
@@ -213,7 +166,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   assertClean(prefixWatch)
   await prefixed.close()
 
-  const mobile = await browser.newContext({
+  const mobile = await localContext(browser, {
     baseURL: prefixURL,
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -222,18 +175,18 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const mobilePage = await mobile.newPage()
   const mobileWatch = watchPage(mobilePage)
   await mobilePage.goto('./')
-  await mobilePage.getByRole('button', { name: 'Search' }).click()
-  const mobileInput = mobilePage.getByRole('textbox', { name: 'Search media' })
+  const mobileInput = mobilePage.getByRole('textbox', { name: 'Search photos, tags, places' })
+  await mobileInput.focus()
   await expect(mobileInput).toBeFocused()
   await search(mobilePage, 'filename:golden-retriever.jpg', 'button')
-  await expect(mobilePage.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+  await expect(photo(mobilePage, 'golden-retriever.jpg')).toBeVisible()
   assertClean(mobileWatch)
   await mobile.close()
 })
 
 /** Source add, change, and removal update the mounted browser through the real server watcher. */
 test('server source watching imports every change and reloads the open browser', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: env('LOCAL_WATCH_URL') })
+  const context = await localContext(browser, { baseURL: env('LOCAL_WATCH_URL') })
   const page = await context.newPage()
   const watch = watchPage(page)
   const source = env('LOCAL_WATCH_SOURCE_DIR')
@@ -241,10 +194,10 @@ test('server source watching imports every change and reloads the open browser',
   await page.goto('./')
   expect((await stream).status()).toBe(200)
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+  await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
 
   copyFileSync(env('LOCAL_CITY_FIXTURE'), path.join(source, 'city-night.jpg'))
-  const city = page.getByRole('img', { name: 'city-night.jpg' })
+  const city = photo(page, 'city-night.jpg').locator('img')
   await expect(city).toHaveAttribute(
     'src', new RegExp(initial.get('city-night.jpg').id.slice(4)),
     { timeout: 25_000 },
@@ -252,12 +205,12 @@ test('server source watching imports every change and reloads the open browser',
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(2)
 
   copyFileSync(env('LOCAL_MOUNTAIN_FIXTURE'), path.join(source, 'city-night.jpg'))
-  await expect(city).toHaveAttribute(
+  await expect(photoById(page, expected.changed.id).locator('img')).toHaveAttribute(
     'src', new RegExp(expected.changed.id.slice(4)), { timeout: 25_000 },
   )
 
   unlinkSync(path.join(source, 'golden-retriever.jpg'))
-  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' }))
+  await expect(photo(page, 'golden-retriever.jpg'))
     .toHaveCount(0, { timeout: 25_000 })
   expect((await entries(context.request)).map(entry => entry.id)).toEqual([expected.changed.id])
   assertClean(watch)
@@ -284,7 +237,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
     expect(entry.semanticEmbedding.data).toHaveLength(expected.dimensions)
   }
 
-  const context = await browser.newContext({ baseURL })
+  const context = await localContext(browser, { baseURL })
   const page = await context.newPage()
   const second = await context.newPage()
   const pageWatch = watchPage(page)
@@ -292,14 +245,14 @@ test('fresh import survives writes and restart, then reloads every incremental s
   await Promise.all([page.goto('./'), second.goto('./')])
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(3)
 
-  const dogButton = page.getByRole('button', { name: 'Open golden-retriever.jpg' })
+  const dogButton = photo(page, 'golden-retriever.jpg')
   await dogButton.focus()
   await expect(dogButton).toBeFocused()
   await dogButton.press('Enter')
-  await expect(page).toHaveURL(new RegExp(`/view/${initial.get('golden-retriever.jpg').shortId}$`))
+  await expect(page).toHaveURL(new RegExp(`/view/${initial.get('golden-retriever.jpg').id}$`))
   await expect(page.getByRole('img', { name: 'golden-retriever.jpg' })).toBeVisible()
   await openDetails(page)
-  const download = page.getByTitle('Download original file golden-retriever.jpg')
+  const download = page.getByRole('link', { name: 'Download golden-retriever.jpg', exact: true })
   const downloadURL = await download.getAttribute('href')
   expect(downloadURL).toContain('sources/source/golden-retriever.jpg')
   const source = await request.get(downloadURL)
@@ -309,7 +262,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
   expect(createHash('sha1').update(await canonicalSource.body()).digest('hex')).toBe(
     initial.get('golden-retriever.jpg').id,
   )
-  const shareURL = await page.getByRole('link', { name: 'Share media' }).getAttribute('href')
+  const shareURL = new URL(`share/${initial.get('golden-retriever.jpg').id}`, baseURL).href
   const shared = await context.newPage()
   const sharedWatch = watchPage(shared)
   await shared.goto(shareURL)
@@ -324,35 +277,31 @@ test('fresh import survives writes and restart, then reloads every incremental s
   const videoSource = video.locator('source')
   await expect(videoSource).toHaveAttribute('src', /video-preview-720\.mp4$/)
   await openDetails(page)
-  await expect(page.getByTitle('Download original file fixture-video.webm')).toBeVisible()
-  await expect(page.getByText('00:01, 320x180', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download fixture-video.webm', exact: true })).toBeVisible()
+  await expect(page.getByText('Duration 00:01', { exact: true })).toBeVisible()
   await expect(page.getByText(/NaN/)).toHaveCount(0)
 
   await page.goto('./')
   await search(page, 'filename:golden-retriever.jpg')
-  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+  await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Open / })).toHaveCount(1)
   await page.goto('./')
-  const embedded = page.waitForResponse(response =>
-    response.request().method() === 'POST' && response.url().endsWith('/text-embed'))
+  const searched = page.waitForResponse(response =>
+    new URL(response.url()).pathname.endsWith('/api/search.json') &&
+    new URL(response.url()).searchParams.get('q') === 'dog')
   await search(page, 'dog', 'button')
-  const embeddingResponse = await embedded
-  expect(embeddingResponse.status()).toBe(200)
-  expect(await embeddingResponse.json()).toEqual({
-    model: expected.model,
-    version: expected.version,
-    revision: expected.revision,
-    data: [1, 0, 0, 0],
-  })
-  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+  const semanticResponse = await searched
+  expect(semanticResponse.status()).toBe(200)
+  expect((await semanticResponse.json()).items.map(item => item.id)).toContain(initial.get('golden-retriever.jpg').id)
+  await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
 
   pageWatch.expectTextFailure(true)
   await search(page, 'broken', 'button')
   await expect(page.getByRole('alert')).toContainText('deterministic inference failure')
-  pageWatch.expectTextFailure(false)
   await search(page, 'dog', 'button')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Open golden-retriever.jpg' })).toBeVisible()
+  await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
+  pageWatch.expectTextFailure(false)
 
   const stream = second.waitForResponse(response => response.url().endsWith('/api/events/stream'))
   await Promise.all([
@@ -361,9 +310,10 @@ test('fresh import survives writes and restart, then reloads every incremental s
   ])
   expect((await stream).status()).toBe(200)
   await Promise.all([openDetails(page), openDetails(second)])
-  await page.getByRole('button', { name: 'Edit tags' }).click()
-  await page.getByRole('textbox', { name: 'Tags' }).fill('s22-shared')
-  await page.getByRole('button', { name: 'Save Tags' }).click()
+  await page.getByRole('button', { name: 'Tag', exact: true }).click()
+  const tagInput = page.getByRole('combobox', { name: 'Add tag' })
+  await tagInput.fill('s22-shared')
+  await tagInput.press('Enter')
   await expect(second.getByRole('button', { name: 's22-shared', exact: true })).toBeVisible()
 
   await rpc(request, 'initialize', {
@@ -378,35 +328,6 @@ test('fresh import survives writes and restart, then reloads every incremental s
   })
   expect(mcpTag.isError).not.toBe(true)
   await expect(second.getByRole('button', { name: 's22-mcp', exact: true })).toBeVisible()
-  const mcpCollection = await tool(request, 'put_collection', {
-    id: 's22-mcp-collection',
-    name: 'S22 MCP collection',
-    kind: 'album',
-    entry_ids: [
-      initial.get('golden-retriever.jpg').id,
-      initial.get('fixture-video.webm').id,
-    ],
-  })
-  expect(mcpCollection.isError).not.toBe(true)
-  await second.goto('collections')
-  await expect(second.getByRole('link', { name: 'S22 MCP collection' })).toBeVisible()
-
-  await page.goto('collections/new')
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('S22 UI collection')
-  await page.getByRole('combobox', { name: 'Kind', exact: true }).selectOption('slideshow')
-  await page.getByRole('checkbox', { name: 'golden-retriever.jpg', exact: true }).check()
-  await page.getByRole('checkbox', { name: 'fixture-video.webm', exact: true }).check()
-  await page.getByRole('button', { name: 'Move item 2 up' }).click()
-  await page.getByRole('button', { name: 'Save collection' }).click()
-  await expect(page.getByRole('region', { name: 'Collection player' }).getByRole('status'))
-    .toHaveText('1 of 2: fixture-video.webm')
-  await page.getByRole('button', { name: 'Edit collection' }).click()
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('S22 UI collection edited')
-  await page.getByRole('button', { name: 'Save collection' }).click()
-  await expect(page.getByRole('heading', { name: 'S22 UI collection edited' })).toBeVisible()
-  await page.getByRole('button', { name: 'Delete collection' }).click()
-  await expect(page.getByRole('link', { name: 'S22 UI collection edited' })).toHaveCount(0)
-
   await context.close()
 
   const control = await playwrightRequest.newContext({ baseURL: controlURL })
@@ -417,30 +338,28 @@ test('fresh import survives writes and restart, then reloads every incremental s
   expect(restart.previous).toBe(before.pid)
   expect(restart.pid).not.toBe(before.pid)
 
-  const restoredContext = await browser.newContext({ baseURL: prefixURL, viewport: { width: 1365, height: 768 } })
+  const restoredContext = await localContext(browser, { baseURL: prefixURL, viewport: { width: 1365, height: 768 } })
   const restored = await restoredContext.newPage()
   const restoredWatch = watchPage(restored)
   await restored.goto(`view/${initial.get('golden-retriever.jpg').id}`)
   await openDetails(restored)
   await expect(restored.getByRole('button', { name: 's22-shared', exact: true })).toBeVisible()
   await expect(restored.getByRole('button', { name: 's22-mcp', exact: true })).toBeVisible()
-  await restored.goto('collections')
-  await expect(restored.getByRole('link', { name: 'S22 MCP collection' })).toBeVisible()
 
   await restored.goto('./')
   copyFileSync(env('LOCAL_BEACH_FIXTURE'), path.join(sourceDir, expected.added.filename))
   expect(await importSources(control)).toBe('imported 1 files, extracted 1, database 4 entries')
-  await expect(restored.getByRole('button', { name: 'Open beach-sunset.jpg' })).toBeVisible()
+  await expect(photo(restored, 'beach-sunset.jpg')).toBeVisible()
 
-  const cityImage = restored.getByRole('img', { name: 'city-night.jpg' })
+  const cityImage = photo(restored, 'city-night.jpg').locator('img')
   await expect(cityImage).toHaveAttribute('src', new RegExp(initial.get('city-night.jpg').id.slice(4)))
   copyFileSync(env('LOCAL_MOUNTAIN_FIXTURE'), path.join(sourceDir, expected.changed.filename))
   expect(await importSources(control)).toBe('imported 1 files, extracted 1, database 4 entries')
-  await expect(cityImage).toHaveAttribute('src', new RegExp(expected.changed.id.slice(4)))
+  await expect(photoById(restored, expected.changed.id).locator('img')).toHaveAttribute('src', new RegExp(expected.changed.id.slice(4)))
 
   unlinkSync(path.join(sourceDir, 'golden-retriever.jpg'))
   expect(await importSources(control)).toBe('imported 1 files, extracted 0, database 3 entries')
-  await expect(restored.getByRole('button', { name: 'Open golden-retriever.jpg' })).toHaveCount(0)
+  await expect(photo(restored, 'golden-retriever.jpg')).toHaveCount(0)
   const final = await entries(request)
   expect(final.map(entry => entry.id).sort()).toEqual([
     initial.get('fixture-video.webm').id,

@@ -1,82 +1,41 @@
-import * as React from "react";
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from 'react-router-dom'
+import { useEffect, useState, type RefObject } from 'react'
+import type { Entry, Face } from '../api/models'
+import { useClientRect } from '../utils/useClientRect'
+import { faceLabel } from './face-label'
 
-import { useClientRect } from '../utils/useClientRect';
-import { faceLabel } from './face-label';
-
-export function MediaAnnotations({media, imgRef, src}: {media: any, imgRef: React.RefObject<HTMLImageElement | null>, src: string}) {
-  const navigate = useNavigate();
-  const imgRect = useClientRect(imgRef);
-
-  const [faceRects, setFaceRects] = useState([]);
-  const [objectRects, setObjectRects] = useState([]);
-
-  const faces = media.faces || []
-  const objects = media.objects || [];
-  const shortId = media.shortId;
-
+export function MediaAnnotations({media, imgRef, src}: {
+  media: Entry, imgRef: RefObject<HTMLImageElement | null>, src?: string,
+}) {
+  const rect = useClientRect(imgRef)
+  const navigate = useNavigate()
+  const [natural, setNatural] = useState({width: media.width, height: media.height})
   useEffect(() => {
-    const e = imgRef.current;
-    if (!e || !imgRect) {
-      return;
+    const image = imgRef.current
+    if (!image) return
+    const update = () => {
+      if (image.naturalWidth && image.naturalHeight)
+        setNatural({width: image.naturalWidth, height: image.naturalHeight})
     }
-
-    let { x, y, width, height } = imgRect;
-    const { naturalWidth, naturalHeight } = e
-    const rectRatio = width / height
-    const naturalRatio = naturalWidth / naturalHeight
-
-    if (rectRatio > naturalRatio) {
-      const scale = height / naturalHeight
-      const fixedWidth = scale * naturalWidth
-      x += (width - fixedWidth) / 2
-      width = fixedWidth
-    } else {
-      const scale = width / naturalWidth
-      const fixedHeight = scale * naturalHeight
-      y += (height - fixedHeight) / 2
-      height = fixedHeight
-    }
-
-    setFaceRects((faces || []).map((face, i) => {
-      const style: React.CSSProperties = {
-        top: `${(y + face.y * height).toFixed()}px`,
-        left: `${(x + face.x * width).toFixed()}px`,
-        width: `${(face.width * width).toFixed()}px`,
-        height: `${(face.height * height).toFixed()}px`,
-      }
-      return (
-        <div key={i} className='absolute flex items-start border border-pink-700 rounded group hover:bg-pink-900/15 hover:cursor-pointer' style={style} onClick={() => selectFace(shortId, i)}>
-          <span className="px-2 text-pink-700 rounded-br group-hover:bg-pink-700 group-hover:text-gray-200">{faceLabel(face)}</span>
-        </div>
-      );
-    }))
-
-    setObjectRects((objects || []).map((object, i) => {
-      const style: React.CSSProperties = {
-        top: `${(y + object.y * height).toFixed()}px`,
-        left: `${(x + object.x * width).toFixed()}px`,
-        width: `${(object.width * width).toFixed()}px`,
-        height: `${(object.height * height).toFixed()}px`,
-      }
-      return (
-        <div key={i} className='absolute flex items-start border border-green-700 rounded group hover:bg-green-900/15' style={style}>
-          <span className="px-2 text-green-700 rounded-br group-hover:bg-green-700 group-hover:text-gray-200">{object.class}</span>
-        </div>
-      );
-    }))
-  }, [imgRef, imgRect, src])
-
-  function selectFace(shortId, faceNo) {
-    console.log(`Search for face ${faceNo} of ${shortId}`);
-    navigate(`/faces/${shortId}/${faceNo}`);
-  }
-
-  return (
-    <>
-      {faceRects}
-      {objectRects}
-    </>
-  )
+    update()
+    image.addEventListener('load', update)
+    return () => image.removeEventListener('load', update)
+  }, [imgRef, src])
+  if (!rect || !natural.width || !natural.height) return null
+  const scale = Math.min(rect.width / natural.width, rect.height / natural.height)
+  const width = natural.width * scale
+  const height = natural.height * scale
+  const style = (box: Face) => ({
+    top: (rect.height - height) / 2 + (box.y || 0) * height,
+    left: (rect.width - width) / 2 + (box.x || 0) * width,
+    width: (box.width || 0) * width, height: (box.height || 0) * height,
+  })
+  return <div className="annotations">
+    {media.faces?.map((face, index) => <button key={index} className="annotation"
+      style={style(face)} onClick={() => navigate(`/faces/${media.id}/${index}`)}>
+      {faceLabel(face)}
+    </button>)}
+    {media.objects?.map((object, index) => <span key={index} className="annotation"
+      style={style(object)}>{object.class}</span>)}
+  </div>
 }

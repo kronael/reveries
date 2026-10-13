@@ -1,190 +1,128 @@
-import { useState, useEffect } from "react";
-import {
-  useParams,
-  useLocation,
-  useNavigate
-} from "react-router-dom";
-import Hammer from 'hammerjs';
-import { useHotkeys } from 'react-hotkeys-hook';
-import Logger from '@home-gallery/logger'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import Hammer from 'hammerjs'
+import { useAppContext } from '../AppContext'
+import { viewerPath } from '../routes'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { Zoomable } from './Zoomable'
+import { MediaViewImage } from './MediaViewImage'
+import { MediaViewVideo } from './MediaViewVideo'
+import { sourceUrl } from './Details'
 
-import { useAppConfig } from "../config/useAppConfig";
-import { useEntryStore } from "../store/entry-store";
-import { useSearchStore } from "../store/search-store";
-import { useSingleViewStore } from "../store/single-view-store";
-import useListLocation from '../utils/useListLocation';
+export function MediaView() {
+  const app = useAppContext()
+  const {page, route, loading, error, disabled, fullEntry, entryError, reset, more, before,
+    firstVisible, lastViewed, chrome, setChrome, showAnnotations, setShowAnnotations} = app
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [zoom, setZoom] = useState(1)
+  const [menu, setMenu] = useState(false)
+  const [actionError, setActionError] = useState('')
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const index = page.items.findIndex(item => item.id.startsWith(route.id))
+  const item = page.items[index]
+  const media = fullEntry || item
 
-import { MediaNav } from './MediaNav';
-import { MediaViewUnknownType } from './MediaViewUnknownType';
-import { MediaViewImage } from './MediaViewImage';
-import { MediaViewVideo } from './MediaViewVideo';
-import { Details } from './Details';
-import { Zoomable } from "./Zoomable";
-import { classNames } from '../utils/class-names'
-import { SingleTagDialogProvider } from "../dialog/tag-dialog-provider";
-import { useMediaViewHotkeys } from "./useMediaViewHotkeys";
-import { MediaViewDisableFlags } from "./MediaViewPage";
-
-const log = Logger('MediaView')
-
-const findEntryIndex = (location, entries, id) => {
-  if (location.state?.index && entries[location.state.index]?.id.startsWith(id)) {
-    return location.state.index;
-  }
-  for (let i = 0; i < entries.length; i++) {
-    if (entries[i].id.startsWith(id)) {
-      return i;
+  useEffect(() => {
+    if (index < 0) void reset(0, route.id)
+    setZoom(1)
+  }, [route.id])
+  useEffect(() => {
+    if (item) {
+      lastViewed.current = item.id
+      firstVisible.current = page.offset + index
     }
-  }
-  return -1;
-}
+  }, [item, index, page.offset])
 
-const encodeUrl = (url: string) => url.replace(/[\/]/g, char => encodeURIComponent(char))
-
-export const MediaView = () => {
-  const appConfig = useAppConfig();
-  const disableFlags = appConfig.pages?.mediaView?.disabled || [] as MediaViewDisableFlags
-  let { id } = useParams();
-  let location = useLocation();
-  const navigate = useNavigate();
-  const listLocation = useListLocation();
-  const entries = useEntryStore(state => state.entries);
-  const lastIndex = useSingleViewStore(state => state.lastIndex);
-  const showDetails = useSingleViewStore(state => state.showDetails);
-  const showAnnotations = useSingleViewStore(state => state.showAnnotations);
-  const showNavigation = useSingleViewStore(state => state.showNavigation);
-  const setLastId = useSingleViewStore(state => state.setLastId);
-  const setLastIndex = useSingleViewStore(state => state.setLastIndex);
-  const search = useSearchStore(state => state.search);
-  const setShowDetails = useSingleViewStore(actions => actions.setShowDetails);
-  const setShowAnnotations = useSingleViewStore(actions => actions.setShowAnnotations);
-  const setShowNavigation = useSingleViewStore(actions => actions.setShowNavigation);
-
-  const [hideNavigation, setHideNavigation] = useState(false)
-  const [zoomFactor, setZoomFactor] = useState(1)
-
-  const [hotkeys, hotkeyToAction] = useMediaViewHotkeys();
-
-  let index = findEntryIndex(location, entries, id);
-
-  const current = entries[index];
-  const prev = entries[index - 1];
-  const next = entries[index + 1];
-
-  const isImage = current && (current.type === 'image' || current.type === 'rawImage');
-  const isVideo = current && (current.type === 'video')
-  const isUnknown = !current || (['image', 'rawImage', 'video'].indexOf(current.type) < 0)
-
-  const key = current ? current.id : (Math.random() * 100000).toFixed(0);
-
-  useEffect(() => { id && setLastId(id) }, [id])
-  useEffect(() => { index >= 0 && setLastIndex(index) }, [index])
-
-  const viewEntry = (index: number) => {
-    const { shortId } = entries[index]
-    navigate(`/view/${shortId}`, {state: {index, listLocation}, replace: true});
+  async function move(position: number) {
+    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
+    const target = Math.max(0, Math.min(page.total - 1, position))
+    let next = page
+    if (target >= page.offset + page.items.length)
+      next = (target === page.offset + page.items.length ? await more() : await reset(Math.floor(target / 200) * 200)) || page
+    else if (target < page.offset)
+      next = (target === page.offset - 1 ? await before() : await reset(Math.floor(target / 200) * 200)) || page
+    const result = next.items[target - next.offset]
+    if (result) navigate(viewerPath(result.id, route.query), {replace: true, state: location.state})
   }
 
-  const dispatch = (action: any) => {
-    const { type } = action
-    let prevNextMatch = type.match(/(prev|next)(-(\d+))?/)
-    if (type === 'index') {
-      const i = Math.min(entries.length - 1, Math.max(0, action.index))
-      viewEntry(i)
-    } else if (prevNextMatch && entries.length) {
-      const offset = prevNextMatch[3] ? +prevNextMatch[3] : 1
-      const negate = prevNextMatch[1] == 'prev' ? -1 : 1
-      const i = Math.min(entries.length - 1, Math.max(0, index + (negate * offset)))
-      viewEntry(i)
-    } else if (type === 'similar' && (current?.semanticEmbedding || current?.similarityHash) && !disableFlags.includes('similar')) {
-      navigate(`/similar/${current.shortId}`);
-    } else if (type === 'toggleDetails' && !disableFlags.includes('detail')) {
-      setShowDetails(!showDetails);
-    } else if (type === 'toggleAnnotations' && !disableFlags.includes('annotation')) {
-      setShowAnnotations(!showAnnotations);
-    } else if (type === 'toggleNavigation') {
-      setShowNavigation(!showNavigation);
-    } else if (type == 'first' && entries.length) {
-      viewEntry(0)
-    } else if (type == 'last' && entries.length) {
-      viewEntry(entries.length - 1)
-    } else if (type == 'list') {
-      navigate(`${listLocation.pathname}${listLocation.search ? encodeUrl(listLocation.search) : ''}`, {state: {id: current?.id}});
-    } else if (type == 'chronology') {
-      search({type: 'none'});
-      navigate('/');
-    } else if (type == 'play') {
-      setHideNavigation(true);
-    } else if (type == 'pause') {
-      setHideNavigation(false);
-    } else if (type == 'search') {
-      navigate(`/search/${encodeUrl(action.query)}`);
-    } else if (type == 'map' && current?.latitude && current?.longitude && !disableFlags.includes('map')) {
-      navigate(`/map?lat=${current.latitude.toFixed(5)}&lng=${current.longitude.toFixed(5)}&zoom=14`, {state: {listLocation}})
+  function showMap() {
+    if (disabled('map')) return
+    const lat = fullEntry?.latitude ?? item?.lat
+    const lng = fullEntry?.longitude ?? item?.lng
+    const params = new URLSearchParams({q: route.query})
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      params.set('lat', String(lat)); params.set('lng', String(lng)); params.set('zoom', '14')
     }
+    navigate(`/map?${params}`)
   }
 
-  const onSwipe = (ev) => {
-    if (ev.direction === Hammer.DIRECTION_LEFT) {
-      dispatch({type: 'next'})
-    } else if (ev.direction === Hammer.DIRECTION_RIGHT) {
-      dispatch({type: 'prev'})
+  function dispatch({type}: {type: string}) {
+    if (type === 'next' || type === 'prev') void move(page.offset + index + (type === 'next' ? 1 : -1))
+    if (type === 'play') setChrome(false)
+    if (type === 'pause') setChrome(true)
+  }
+
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (app.panel) return
+      if ((event.target as HTMLElement).closest('input, textarea, select, button, a, video, [contenteditable="true"]')) return
+      const key = event.key.toLowerCase()
+      const step = event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
+      if (!disabled('nav')) {
+        if (['arrowleft', 'j', 'backspace'].includes(key)) void move(page.offset + index - step)
+        else if (['arrowright', 'k', ' '].includes(key)) void move(page.offset + index + step)
+        else if (key === 'home') void move(0)
+        else if (key === 'end') void move(page.total - 1)
+        else if (key === 'escape') app.back()
+        else if (key === 'c') navigate(viewerPath(route.id, ''), {state: {returnTo: '/'}})
+      }
+      if (key === 'i' && !disabled('detail')) app.openPanel('info')
+      if (key === 'a' && !disabled('annotation')) setShowAnnotations(!showAnnotations)
+      if (key === 's' && !disabled('similar')) navigate(`/similar/${route.id}`)
+      if (key === 't') setChrome(!chrome)
+      if (key === 'm') showMap()
+      if (['arrowleft', 'arrowright', 'j', 'k', ' ', 'backspace', 'home', 'end', 'escape', 'i', 'a', 's', 't', 'm', 'c'].includes(key)) event.preventDefault()
     }
-  }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
 
-  useHotkeys(hotkeys, (ev, handler) => {
-    const handlerKey = (handler.ctrl ? 'ctrl+' : '') + (handler.shift ? 'shift+' : '') + (handler.alt ? 'alt+' : '') + (handler.keys || []).join('+')
-    const action = hotkeyToAction[handlerKey]
-
-    if (!action) {
-      log.warn(`Hotkey action of ${handlerKey} not found`)
-      return
-    }
-
-    dispatch({type: action})
-    ev.preventDefault()
-  }, [index, showDetails, showAnnotations, showNavigation])
-
-  const mediaVanishes = index < 0 && lastIndex >= 0 && entries.length > 0
-  if (mediaVanishes) {
-    dispatch({type: 'index', index: lastIndex})
-  }
-  const listBecomesEmpty = entries.length == 0 && lastIndex >= 0
-  if (listBecomesEmpty) {
-    dispatch({type: 'list'})
-  }
-
-  console.log('Media object', current);
-
-  return (
-    <>
-      <SingleTagDialogProvider>
-        <div className="flex flex-col w-screen md:flex-row h-dvh">
-          <div className={classNames('w-full', {'h-1/2 flex-shrink-0 md:flex-shrink md:h-full': showDetails, 'h-full': !showDetails})}>
-            <div className="relative w-full h-full overflow-hidden">
-              {!hideNavigation && showNavigation &&
-                <MediaNav current={current} prev={prev} next={next} listLocation={listLocation} dispatch={dispatch} />
-              }
-              {isImage &&
-                <Zoomable key={key} childWidth={current.width} childHeight={current.height} onSwipe={onSwipe} onZoom={setZoomFactor}>
-                  <MediaViewImage key={key} media={current} next={next} prev={prev} showAnnotations={showAnnotations} zoomFactor={zoomFactor}/>
-                </Zoomable>
-              }
-              {isVideo &&
-                <MediaViewVideo key={key} media={current} next={next} prev={prev} dispatch={dispatch}/>
-              }
-              {isUnknown &&
-                <MediaViewUnknownType key={key} media={current} next={next} prev={prev}/>
-              }
-            </div>
-          </div>
-          { showDetails &&
-            <div className="md:w-90">
-              <Details entry={current} dispatch={dispatch} />
-            </div>
-          }
-        </div>
-      </SingleTagDialogProvider>
-    </>
-  )
+  return <main className="viewer" onPointerMove={event => {
+    if (event.pointerType !== 'mouse') return
+    setChrome(true)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => setChrome(false), 2000)
+  }}>
+    {(error || entryError || actionError) && <p role="alert">{error || entryError || actionError}</p>}
+    {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
+    {media && <div className="viewer-media" onClick={event => { if (!((event.target as HTMLElement).closest('button, video'))) setChrome(!chrome) }}>
+      {media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
+        <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
+          onSwipe={event => dispatch({type: event.direction === Hammer.DIRECTION_LEFT ? 'next' : 'prev'})}>
+          <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
+            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation')} />
+        </Zoomable>}
+    </div>}
+    <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
+      {!disabled('nav') && !route.shared && <>
+        <button className="previous" aria-label="Previous photo" disabled={loading || !!error || index < 0 || page.offset + index <= 0}
+          onClick={() => dispatch({type: 'prev'})}>‹</button>
+        <button className="next" aria-label="Next photo" disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
+          onClick={() => dispatch({type: 'next'})}>›</button>
+      </>}
+      <button className="more-button" aria-expanded={menu} onClick={() => setMenu(!menu)}>More</button>
+      {menu && <div className="more-menu">
+        {!disabled('similar') && <button onClick={() => navigate(`/similar/${route.id}`)}>Similar photos</button>}
+        {!disabled('annotation') && <button onClick={() => setShowAnnotations(!showAnnotations)}>Faces and objects</button>}
+        <button onClick={() => navigator.clipboard.writeText(toAbsoluteUrl(`share/${route.id}`))
+          .catch(reason => setActionError(reason.message))}>Copy link</button>
+        {fullEntry?.files.filter(file => app.config.sources?.some(source => source.downloadable && source.indexName === file.index))
+          .map(file => <a key={file.filename} href={sourceUrl(file.index, file.filename)} download>Download original {file.filename}</a>)}
+        {!disabled('nav') && <button onClick={() => navigate(viewerPath(route.id, ''), {state: {returnTo: '/'}})}>Show in all photos</button>}
+        {!disabled('map') && <button onClick={showMap}>Show on map</button>}
+      </div>}
+    </div>
+  </main>
 }
