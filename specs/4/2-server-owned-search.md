@@ -154,30 +154,16 @@ browsing, semantic search, share links and latency checks before and after
 restart. A repeated Ansible apply changes nothing.
 
 The synthetic latency fixture has 100,000 entries, with embeddings and face
-descriptors on 10,000. Fifty requests per case through the real route tree
-produce these p95 results without race instrumentation on 2026-10-13:
-
-| Request | Measured p95 | Bound |
-| --- | --- | --- |
-| Empty search | 54.019 ms | 50 ms |
-| Tag search | 45.490 ms | 50 ms |
-| Year search | 20.148 ms | 50 ms |
-| Around search | 81.139 ms | 50 ms |
-| Suggestions | 104.754 ms | 50 ms |
-| Suggestions with text | 88.892 ms | 50 ms |
-| Suggestions with query | 37.891 ms | 50 ms |
-| Warm semantic search | 99.881 ms | 200 ms |
-| Similar search | 205.577 ms | 200 ms |
-
-Four cases pass. Five cases exceed their bounds, recorded as RV169 under
-the owner's instruction to continue without more optimization. The stub
-embedding service receives one warm request. Live Go heap is 366.4 MiB.
+descriptors on 10,000. Fifty requests per case run through the real route tree
+without race instrumentation. [RV169 in BUGS.md](../../BUGS.md#rv169--large-gallery-requests-can-exceed-the-latency-bound-2026-10-13-open)
+owns the dated p95 and memory measurements. Five search or suggestion cases
+exceed their bounds. All three browse cases and the peak resident-memory check
+pass. The owner accepts recording the latency gap and continuing without more
+optimization.
 
 The gallery image and synthetic gate set Go's standard `GOMEMLIMIT` to
 400 MiB, leaving room within the 512 MiB container limit for runtime overhead.
-The Linux fixture's automatic RSS check measures 449.8 MiB at this budget;
-without the budget the same fixture peaks at 768.4 MiB. The memory budget
-adds no query cache or application mechanism.
+The memory budget adds no query cache or application mechanism.
 
 `make -C go test-latency` runs the Linux latency and peak resident-memory gate.
 `make test-all` includes it; normal tests skip it. The deployed 176-photo smoke

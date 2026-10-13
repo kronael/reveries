@@ -1586,18 +1586,35 @@ spells `workpace-concurrency`, which pnpm ignores.
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
-The 100,000-entry route fixture measures 56.799 ms p95 for
-`/api/suggest.json?text=tag0` against the 50 ms bound. Generation metadata
-is precomputed once. The request still filters, sorts, and counts entries.
-With the 400 MiB Go memory budget, the final automatic RSS check measures
-449.8 MiB. Empty search takes 54.019 ms p95, around search takes 81.139 ms,
-suggestions take 104.754 ms, and prefix suggestions take 88.892 ms. Each
-exceeds 50 ms. Similar search takes 205.577 ms against its 200 ms bound.
+The 100,000-entry route fixture exceeds the 50 ms bound in five cases.
+Generation metadata is precomputed once. Requests still filter, sort, and count
+entries. Fifty requests per case through the real route tree produce these p95
+results without race instrumentation on 2026-10-13:
+
+| Request | Measured p95 | Bound |
+| --- | --- | --- |
+| Empty search | 79.227768 ms | 50 ms |
+| Tag search | 53.154022 ms | 50 ms |
+| Year search | 29.691401 ms | 50 ms |
+| Around search | 101.837308 ms | 50 ms |
+| Suggestions | 150.009401 ms | 50 ms |
+| Suggestions with text | 126.323850 ms | 50 ms |
+| Suggestions with query | 32.937176 ms | 50 ms |
+| Warm semantic search | 67.983672 ms | 200 ms |
+| Similar search | 188.489524 ms | 200 ms |
+| Browse Home | 150.365472 ms | 200 ms |
+| Browse sections | 136.041535 ms | 200 ms |
+| Browse groups | 153.874724 ms | 200 ms |
+
+All three browse cases pass their 200 ms bound. With `GOMEMLIMIT=400MiB`,
+the fixture measures 369.9 MiB live Go heap and 473.8 MiB peak RSS.
+Peak RSS passes the 512 MiB bound. These synthetic measurements do not
+establish production latency or a cache guarantee.
 
 - **Severity:** medium
 - **Scope:** server search latency
 - **Affected:** search and suggestions over large result lists
 - **Source:** `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go`
-- **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`, `make -C go test-latency`, 2026-10-13
+- **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`, `make test-all` through `make -C go test-latency`, 2026-10-13. Local log: `/tmp/reveries-v1-final-test-all.log`.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
-- **Fix:** evaluate the page cache in spec 3/5; do not add more mechanism in spec 4/2.
+- **Fix:** evaluate the page cache in spec 3/5 under owner approval. Keep the existing bounds. Spec 4/2 adds no further query mechanism.
