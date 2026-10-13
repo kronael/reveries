@@ -71,15 +71,16 @@ function useGallery() {
       .filter(node => !node.classList.contains('group-rail')).concat(railsNear)
     for (const node of nodes) scroll[node.dataset.position!] =
       node.classList.contains('group-rail') || node.classList.contains('categories') ? node.scrollLeft : node.scrollTop
+    const active = document.activeElement as HTMLElement | null
     const rails: Position['rails'] = {}
     railsNear.forEach(node => {
       const left = node.getBoundingClientRect().left
-      const card = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
-        .find(card => card.getBoundingClientRect().right > left)
+      const card = [active?.closest<HTMLElement>('[data-group]'),
+        ...node.querySelectorAll<HTMLElement>('[data-group]')].find(card => card?.closest('.group-rail') === node &&
+          card.getBoundingClientRect().right > left && card.getBoundingClientRect().left < node.getBoundingClientRect().right)
       if (card) rails[node.dataset.position!] = {key: card.dataset.group!,
         offset: Number(card.dataset.offset), delta: card.getBoundingClientRect().left - left}
     })
-    const active = document.activeElement as HTMLElement | null
     const sections = document.querySelector<HTMLElement>('.year-sections')
     const firstSection = active?.closest<HTMLElement>('[data-section]') || sections && Array.from(sections.querySelectorAll<HTMLElement>('[data-section]'))
       .find(node => node.getBoundingClientRect().bottom > sections.getBoundingClientRect().top)
@@ -130,7 +131,6 @@ function useGallery() {
       }
     })
   }, [location.key, windowPage.revision])
-  // Restore after usePage installs the new query and page limit.
   useEffect(() => {
     if (!restorePending.current || !position) return
     void windowPage.reset(position.offset, position.photo).then(() => {
@@ -230,6 +230,7 @@ function useGallery() {
 
   const refreshWindow = useRef(() => {})
   refreshWindow.current = () => {
+    if (route.category) save(true)
     void windowPage.reset(windowPage.firstVisible.current, route.viewer ? route.id : '')
     setRefresh(value => value + 1)
   }

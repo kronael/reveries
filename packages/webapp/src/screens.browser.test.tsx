@@ -157,7 +157,6 @@ describe('responsive screens', () => {
     })!
     const name = card.getAttribute('aria-label')!
     card.focus()
-    // Exercise navigation independently of pointer focus movement to retain the origin card.
     act(() => { fireEvent.click(screen.getByRole('button', {name: 'Home'})) })
     await screen.findByRole('heading', {name: 'Recent photos'})
     if (changedQuery) {

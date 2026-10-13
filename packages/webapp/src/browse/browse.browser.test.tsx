@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { renderGallery } from '../test/gallery'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
@@ -235,6 +235,88 @@ describe('basic browse', () => {
       expect(requests.some(params => params.get('section') === '2015' && !params.has('around'))).toBe(true)
     }
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  /** Reload retains focused groups and reordered years; the new first group clamps at the rail edge. */
+  it.each([[false, false], [true, false], [false, true]])('retains scoped browse anchors on reload (year reordered: %s, second visible group: %s)', async (moveYear, second) => {
+    await page.viewport(1000, 700)
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {}
+    let moved = false
+    const requests: URLSearchParams[] = []
+    const year = moveYear ? '1944' : '2024'
+    const stable = `tag:${year}:80`
+    worker.use(http.get('*/api/suggest.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      const base = {scope: 'tag:visible', category: 'albums', offset: 0, limit: 48,
+        count: 200, categories: [], sections: [], groups: []}
+      if (params.get('browse') === 'home') return HttpResponse.json({...base, level: 'home',
+        categories: [{key: 'albums', title: 'Albums', count: 200, query: ''}]})
+      if (moved) await delay(100)
+      if (!params.has('section')) {
+        const years = Array.from({length: 100}, (_, index) => String(2024 - index))
+        if (moved && moveYear) { years.splice(80, 1); years.unshift(year) }
+        const rank = params.has('around') ? years.indexOf(params.get('around')!) : Number(params.get('offset'))
+        const offset = Math.max(0, rank)
+        return HttpResponse.json({...base, offset, level: 'sections', total: 100,
+          sections: years.slice(offset, offset + 48).map(key => ({key, title: key,
+            count: moved ? 203 : 200, query: `tag:visible year:${key}`}))})
+      }
+      const section = params.get('section')!
+      const ids = Array.from({length: 200}, (_, index) => index)
+      if (moved && section === year) { ids.splice(80, 1); ids.unshift(80) }
+      const rank = params.has('around') ? ids.findIndex(id => `tag:${section}:${id}` === params.get('around')) : Number(params.get('offset'))
+      const offset = Math.max(0, rank)
+      return HttpResponse.json({...base, offset, level: 'groups', total: 200,
+        groups: ids.slice(offset, offset + 48).map(id => ({key: `tag:${section}:${id}`, kind: 'tag',
+          title: `Group ${section} ${id}`, count: moved && id === 80 ? 9 : 7,
+          query: `tag:visible year:${section} tag:album${id}`, covers: [item({id: `cover-${id}`,
+            previews: [moved ? 'image-preview-1920.jpg' : 'image-preview-1024.jpg']})]}))})
+    }))
+    renderGallery('/browse/albums?q=tag%3Avisible')
+    if (moveYear) {
+      await userEvent.click(await screen.findByRole('button', {name: 'Next years'}))
+      await screen.findByRole('heading', {name: year})
+      const scroll = document.querySelector<HTMLElement>('.year-sections')!
+      const section = document.querySelector<HTMLElement>(`[data-section="${year}"]`)!
+      act(() => { scroll.scrollTop += section.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+        fireEvent.scroll(scroll) })
+    }
+    const rail = await screen.findByLabelText(`${year} groups`)
+    await screen.findByRole('link', {name: new RegExp(`Group ${year} 0 `)})
+    act(() => { rail.scrollLeft = (second ? 79 : 80) * 276; fireEvent.scroll(rail) })
+    const card = await screen.findByRole('link', {name: new RegExp(`Group ${year} 80 `)})
+    card.focus({preventScroll: true})
+    const before = card.getBoundingClientRect()
+    moved = true
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    if (moveYear) await waitFor(() => {
+      expect(requests.some(params => !params.has('section') && params.get('around') === year)).toBe(true)
+      expect(document.querySelector<HTMLElement>('.year-sections')?.dataset.offset).toBe('0')
+    }, {timeout: 3000})
+    await waitFor(() => {
+      const current = screen.getByRole('link', {name: new RegExp(`Group ${year} 80 Tag · 9`)})
+      expect(document.activeElement).toBe(current)
+      expect(Math.round(current.getBoundingClientRect().left)).toBe(Math.round(second ? rail.getBoundingClientRect().left : before.left))
+      expect(Math.round(current.getBoundingClientRect().top)).toBe(Math.round(before.top))
+      expect(current.closest('.year-section')?.querySelector('.rail-heading span')?.textContent)
+        .toBe('203 photos and videos')
+      expect(current.getAttribute('href')).toBe(`/photos?q=tag%3Avisible+year%3A${year}+tag%3Aalbum80`)
+      expect(current.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
+    }, {timeout: 3000})
+    expect(requests.some(params => params.get('section') === year && params.get('around') === stable)).toBe(true)
+    if (moveYear) expect(requests.some(params => !params.has('section') && params.get('around') === year)).toBe(true)
+    expect(requests.filter(params => params.get('browse') !== 'home').every(params =>
+      params.get('q') === 'tag:visible' && params.get('limit') === '48')).toBe(true)
+    expect(document.querySelectorAll('[data-group]').length).toBeLessThanOrEqual(8 * 48)
+    expect(requests.length).toBeLessThan(40)
   })
 
   /** A delayed page follows the latest native scroll position rather than the request's start. */

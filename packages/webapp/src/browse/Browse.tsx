@@ -69,7 +69,7 @@ function Categories({rows}: {rows: BrowseRow[]}) {
 }
 
 function Rail({section, active, restoreFocus}: {section: BrowseRow, active: boolean, restoreFocus: boolean}) {
-  const {route, go, position, finishRestore, disabled} = useAppContext()
+  const {route, go, position, finishRestore, disabled, refresh} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
   const [offset, setOffset] = useState(() => {
@@ -82,6 +82,8 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   const step = useRef(276)
   const [layout, setLayout] = useState({step: 276, overflow: false})
   const restored = useRef(false)
+  const lastRefresh = useRef(refresh)
+  if (lastRefresh.current !== refresh) { restored.current = false; lastRefresh.current = refresh }
   const pendingLeft = useRef<number | null>(null)
   const {data, error, retry} = useBrowse(route.category, section.key, offset, active,
     !restored.current ? position?.rails[key]?.key || '' : '')
@@ -153,7 +155,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
           setOffset(next)
         }
       }}>
-      <div className="rail-space" style={{width: (data?.offset || offset) * layout.step}} />
+      <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map(group => {
         const cover = group.covers[0]
         const src = cover && getHigherPreviewUrl(cover.previews, 512)
@@ -175,10 +177,12 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 }
 
 export function Browse() {
-  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode} = useAppContext()
+  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh} = useAppContext()
   const home = useBrowse('home')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
+  const lastRefresh = useRef(refresh)
+  if (lastRefresh.current !== refresh) { sectionRestored.current = false; lastRefresh.current = refresh }
   const sections = useBrowse(route.category, '', offset, !route.home,
     !sectionRestored.current ? position?.section || '' : '')
   const ref = useRef<HTMLDivElement>(null)
