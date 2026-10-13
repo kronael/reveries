@@ -83,13 +83,13 @@ For a non-ML installation, leave `extractor.apiServer.url` empty and run the
 native image directly:
 
 ```sh
-docker run --rm --network host \
+docker run --rm --init --memory 512m --network host \
   --user "$(id -u):$(id -g)" \
   --volume "$REVERIES_DATA:/srv/data/reveries_dev" \
   --env REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
   reveries:local run import
 
-docker run -d --name reveries --network host \
+docker run -d --name reveries --init --memory 512m --network host \
   --user "$(id -u):$(id -g)" \
   --volume "$REVERIES_DATA:/srv/data/reveries_dev" \
   --env REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
