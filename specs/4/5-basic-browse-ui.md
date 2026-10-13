@@ -10,6 +10,9 @@ V1 prioritizes usable mobile browsing with plain photos and clear controls.
 The gallery opens with horizontal category choices. A choice opens vertical
 year sections containing horizontal group cards. A group opens its photos.
 Annotations are off by default and can be disabled from Settings.
+Animations also default off. Settings exposes a plain Enable animations
+switch for retained control fades and panel motion. The operating system's
+reduced-motion setting overrides it. This switch adds no graphics engine.
 
 This is the active release contract for the V1 sections of
 [SCREENS.md](../../SCREENS.md), [FLOWS.md](../../FLOWS.md) and
