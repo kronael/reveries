@@ -334,8 +334,8 @@ flows, without a new runner:
 
 ## Release state
 
-The plain V1 source is implemented. Final restoration corrections and image
-verification remain in progress. Deployment and the annotated release tag are
+The plain V1 source passes its browser, native flow, type, build and size checks.
+Image verification remains pending. Deployment and the annotated release tag are
 pending. Advanced spec 4/4 and the deferred specs retain their existing status.
 
 ## Code pointers

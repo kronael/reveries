@@ -1,6 +1,6 @@
 [project]
 name = "reveries-inference-api"
-version = "0.1.0"
+version = "0.1.1"
 description = "Local inference service for Reveries"
 license = "GPL-3.0-only"
 license-files = ["LICENSE", "NOTICE", "licenses/*.txt"]

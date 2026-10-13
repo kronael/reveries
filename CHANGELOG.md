@@ -1,12 +1,78 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.1] — 20261013
 
-- Document every browser route, user task, and operator workflow in the product references.
-- Define supported query syntax and the Go/Node runtime differences.
-- Document source builds, absolute host paths, inference setup, and separate browser-test prerequisites.
-- Add desktop/mobile screen captures and an architecture diagram with mobile overviews.
-- Distribute Reveries under GPL-3.0-only and retain HomeGallery's full MIT notice and Sebastian Felis (xemle) attribution.
+> Reveries v0.1.1 — native pipeline and plain browsing
+>
+> Browse real year, person, and trip groups, search from Home, and run the photo pipeline with the native Go CLI.
+>
+> • Native import and serving cover indexing, extraction, database, plugins, and local search.
+> • Server pages keep search and group browsing out of a full browser catalogue.
+> • Plain category rails preserve Home, Return, and photo positions; annotations default off.
+> • Vitest and GitHub workflows check the browser, runtime images, and inference services.
+> • Runtime limits are 512 MiB for the gallery and 2 GiB for each inference profile.
+>
+> Full notes: CHANGELOG.md
+
+### Added
+
+- Product references cover browser routes, tasks, queries, source builds, inference setup and
+  operator workflows.
+- Licensed desktop/mobile reference captures and an architecture diagram accompany the product
+  references.
+- Native Go CLI and service run index → extract → database → server, with HTTP inference and
+  plugins.
+- Server-paged search, suggestions, individual entries, durable tags, and four MCP tools support the
+  browser.
+- V1 shows supported year, person, trip, place, and album groups through vertical sections and
+  horizontal rails.
+- People and Trips use supplied person/journey tags. Automatic grouping remains deferred.
+- Home search and separate Home/Return actions preserve query drafts, photo anchors, and rail
+  positions.
+- Annotations and retained animations default off; Settings provides both switches. V1 uses plain
+  photos and has no WebGL.
+
+### Changed
+
+- Vitest browser projects and GitHub verification workflows cover component and native browser
+  behavior.
+- Runtime limits are 512 MiB for the gallery and 2 GiB per inference profile, with a 400 MiB Go heap
+  target.
+- Reveries uses GPL-3.0-only and retains the full HomeGallery MIT notice and Sebastian Felis (xemle)
+  <sebastian@silef.de> attribution.
+- **Breaking:** use the `reveries` executable and `reveries.config.yml` or `.json`. Rename
+  `GALLERY_*` variables to `REVERIES_*`, including `REVERIES_CONFIG` and `REVERIES_CONFIG_DIR`.
+- **Breaking:** full-catalogue browser bootstrap, tree routes, static export, and collection
+  routes/writes are retired.
+- The closed schema rejects `server.api.tree` and `pluginManager.disabled`. Remove the retired
+  offline deployment flag.
+- Historical collection event JSON remains readable. Tags and exact directories supply supported
+  grouping.
+- HomeGallery persisted formats and `@home-gallery/webapp` remain supported. CLI compatibility
+  version stays `1.20.0`.
+
+### Operator note
+
+- **Critical open risks:** RV89 permits spoofed forwarded-IP authentication bypass. RV92 permits
+  unsupported queries to match every entry, including destructive operations and access filters.
+- RV107 can corrupt imports when sources share an index. RV120 ignores configured source lifecycle
+  flags, and RV121 permits duplicate importers.
+- RV122 leaves swap uncapped. RV169 retains five search/suggestion latency failures. See BUGS.md for
+  these and other open defects.
+- Final 100,000-entry browse cases and peak RSS pass their existing bounds. BUGS.md RV169 owns the
+  measurements.
+
+### Verification
+
+- Final source passes 92 mounted browser tests, four headed Chromium/native flows, types and build.
+  It uses 2756 handwritten lines and 442126 JavaScript bytes; independent review closes all V1
+  holds.
+- Real vision, SigLIP and the fresh 176-photo native pipeline pass; each inference profile stays
+  below 2 GiB. Go vet/staticcheck/govulncheck and Python analysis pass.
+- Required make test-all stops on the five accepted RV169 latency failures; no assertion is
+  weakened.
+- The annotated tag requires image verification and deployment/restart checks. Component versions
+  are webapp 1.0.1 and inference 0.1.1.
 
 ## [v0.1.0] — 20261002
 
