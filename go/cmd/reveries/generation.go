@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,11 @@ type entryMetadata struct {
 	directories []*suggestion
 	year        *suggestion
 	place       *suggestion
+	browseYear  string
+	hasTagAlbum bool
+	hasPerson   bool
+	hasJourney  bool
+	hasStill    bool
 }
 
 func newGeneration(
@@ -37,6 +43,8 @@ func newGeneration(
 		generation.entries[index] = entry
 		metadata := &entryMetadata{item: thinItem(entry)}
 		item := &metadata.item
+		metadata.browseYear = browseSection(metadata)
+		metadata.hasStill = slices.ContainsFunc(item.Previews, browseStill)
 		if len(item.Date) >= 7 {
 			metadata.month = item.Date[:7]
 		}
@@ -44,7 +52,11 @@ func newGeneration(
 			metadata.cover = item.Previews[0]
 		}
 		for _, name := range item.Tags {
-			metadata.tags = append(metadata.tags, prepareSuggestion(tags, name, "tag:"))
+			row := prepareSuggestion(tags, name, "tag:")
+			metadata.tags = append(metadata.tags, row)
+			metadata.hasTagAlbum = metadata.hasTagAlbum || row.browseKind == "tag"
+			metadata.hasPerson = metadata.hasPerson || row.browseKind == "person"
+			metadata.hasJourney = metadata.hasJourney || row.browseKind == "journey"
 		}
 		files, _ := entry.Fields["files"].([]any)
 		seen := map[string]bool{}
@@ -86,6 +98,8 @@ func prepareSuggestion(rows map[string]*suggestion, name, key string) *suggestio
 	} else {
 		row.Query, row.queryError = suggestionQuery(key, name)
 	}
+	kind, identity, title := browseIdentity(row)
+	row.browseKind, row.browseKey, row.browseTitle = kind, kind+":"+identity, title
 	rows[name] = row
 	return row
 }

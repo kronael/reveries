@@ -11,17 +11,20 @@ import (
 )
 
 type suggestion struct {
-	Name       string `json:"name,omitempty"`
-	Path       string `json:"path,omitempty"`
-	Year       int    `json:"year,omitempty"`
-	Count      int    `json:"count"`
-	Cover      string `json:"cover,omitempty"`
-	Query      string `json:"query"`
-	date       string
-	name       string
-	lower      string
-	basename   string
-	queryError error
+	Name        string `json:"name,omitempty"`
+	Path        string `json:"path,omitempty"`
+	Year        int    `json:"year,omitempty"`
+	Count       int    `json:"count"`
+	Cover       string `json:"cover,omitempty"`
+	Query       string `json:"query"`
+	date        string
+	name        string
+	lower       string
+	basename    string
+	queryError  error
+	browseKind  string
+	browseKey   string
+	browseTitle string
 }
 
 type suggestions struct {

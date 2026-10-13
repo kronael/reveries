@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
 func browseTestGallery(t *testing.T) *Gallery {
@@ -212,6 +214,53 @@ func TestBrowseOrderedUnicodeScopeKeepsPredicateAndOrdering(t *testing.T) {
 		}
 		if !strings.HasSuffix(composed, order) || !strings.Contains(composed, "(year:2024)") {
 			t.Fatal(composed)
+		}
+	}
+}
+
+func TestBrowsePreparedYearFactsMatchExecutorNumericDates(t *testing.T) {
+	entries := []json.RawMessage{}
+	for index, date := range []string{"2024-01-01", "2e03-rest", "1e03-rest", "1e04-rest", "bad", "", "0000", "9999-12-01"} {
+		entries = append(entries, json.RawMessage(fmt.Sprintf(`{"id":"%040x","date":%q,"tags":["album"]}`, index+1, date)))
+	}
+	gallery := stateTestGallery(t, entries)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
+	if len(page.Sections) != 5 || page.Sections[0].Key != "9999" || page.Sections[len(page.Sections)-1].Count != 4 {
+		t.Fatalf("numeric date sections = %+v", page)
+	}
+	for _, section := range page.Sections {
+		searchResponse(t, gallery, "/api/suggest.json?browse=albums&section="+section.Key, &page)
+		var photos searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(page.Groups[0].Query), &photos)
+		if photos.Total != page.Count || page.Groups[0].Count != page.Count {
+			t.Fatalf("section %s = %+v; query returned %d", section.Key, page, photos.Total)
+		}
+	}
+}
+
+func TestBrowseGenerationFactsRebuildForAcceptedPersonTagsAndRestart(t *testing.T) {
+	gallery := searchTestGallery(t)
+	before := gallery.snapshot()
+	accepted, err := gallery.acceptEvent(events.Event{Type: "userAction", ID: "browse-person",
+		TargetIDs: []string{searchFirstID}, Actions: []events.Action{{Action: "addTag", Value: "person/Anna"}}})
+	if err != nil || !accepted {
+		t.Fatalf("accept = %v, %v", accepted, err)
+	}
+	for _, metadata := range before.metadata {
+		if metadata.hasPerson {
+			t.Fatal("accepted tag changed the old generation")
+		}
+	}
+	restarted, err := loadGallery(stateTestConfig(t, gallery.DatabaseFile, gallery.EventsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, current := range []*Gallery{gallery, restarted} {
+		var page browsePage
+		searchResponse(t, current, "/api/suggest.json?browse=people&section=2026", &page)
+		if page.Count != 1 || len(page.Groups) != 1 || page.Groups[0].Key != "person:person/anna" {
+			t.Fatalf("projected person = %+v", page)
 		}
 	}
 }

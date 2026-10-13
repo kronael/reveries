@@ -111,6 +111,7 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-sections", "/api/suggest.json?browse=years"},
 		{"browse-groups", "/api/suggest.json?browse=years&section=2024"},
 	}
+	semanticMeasured := false
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			bound := 50 * time.Millisecond
@@ -118,6 +119,9 @@ func TestSearchLatency(t *testing.T) {
 				bound = 200 * time.Millisecond
 			}
 			if test.name == "semantic" || test.name == "similar" {
+				if test.name == "semantic" {
+					semanticMeasured = true
+				}
 				bound = 200 * time.Millisecond
 				warm := httptest.NewRecorder()
 				routes.ServeHTTP(warm, httptest.NewRequest(http.MethodGet, test.path, nil))
@@ -147,7 +151,7 @@ func TestSearchLatency(t *testing.T) {
 			}
 		})
 	}
-	if calls.Load() != 1 {
+	if semanticMeasured && calls.Load() != 1 {
 		t.Fatalf("embedding service calls = %d, want one warm request", calls.Load())
 	}
 }

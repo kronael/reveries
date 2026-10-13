@@ -31,8 +31,10 @@ type browseGroup struct {
 	browseRow
 	Kind     string        `json:"kind"`
 	Covers   []browseCover `json:"covers"`
-	date     string
 	identity string
+	member   *entryMetadata
+	template *suggestion
+	last     *entryMetadata
 }
 
 type browsePage struct {
@@ -112,27 +114,22 @@ func browseTag(name string) (kind, title string) {
 	return "tag", name
 }
 
-func (gallery *Gallery) browseTemplates(metadata *entryMetadata, category string) []*suggestion {
-	rows := []*suggestion{}
-	if category == "places" {
-		if metadata.place != nil {
-			rows = append(rows, metadata.place)
-		}
-		return rows
+func browseEligible(metadata *entryMetadata, category string, tags bool) bool {
+	switch category {
+	case "years":
+		return metadata.browseYear != "undated"
+	case "all":
+		return true
+	case "albums":
+		return len(metadata.directories) > 0 || tags && metadata.hasTagAlbum
+	case "people":
+		return tags && metadata.hasPerson
+	case "trips":
+		return tags && metadata.hasJourney
+	case "places":
+		return metadata.place != nil
 	}
-	if category == "years" || category == "albums" {
-		rows = append(rows, metadata.directories...)
-	}
-	if !gallery.browseFlag("tag") {
-		for _, row := range metadata.tags {
-			kind, _ := browseTag(row.Name)
-			if (category == "years" || category == "albums") && kind == "tag" ||
-				category == "people" && kind == "person" || category == "trips" && kind == "journey" {
-				rows = append(rows, row)
-			}
-		}
-	}
-	return rows
+	return false
 }
 
 func browseIdentity(row *suggestion) (kind, identity, title string) {
@@ -149,8 +146,7 @@ func browseIdentity(row *suggestion) (kind, identity, title string) {
 func browseCoverOf(item searchItem) []browseCover {
 	previews := []string{}
 	for _, preview := range item.Previews {
-		size := previewSize(preview)
-		if strings.Contains(preview, "-image-preview-") && size > 0 && size < int(^uint(0)>>1) && strings.HasSuffix(strings.ToLower(preview), ".jpg") {
+		if browseStill(preview) {
 			previews = append(previews, preview)
 		}
 	}
@@ -158,6 +154,14 @@ func browseCoverOf(item searchItem) []browseCover {
 		return []browseCover{}
 	}
 	return []browseCover{{ID: item.ID, Type: item.Type, Width: item.Width, Height: item.Height, Previews: previews}}
+}
+
+func browseStill(preview string) bool {
+	if !strings.Contains(preview, "-image-preview-") || !strings.HasSuffix(strings.ToLower(preview), ".jpg") {
+		return false
+	}
+	size := previewSize(preview)
+	return size > 0 && size < int(^uint(0)>>1)
 }
 
 func browseScope(scope string) (string, string, error) {
@@ -255,8 +259,11 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	sections := make(map[string]*browseRow)
 	groups := make(map[string]*browseGroup)
 	countRows := make(map[*suggestion]*suggestion)
-	groupTemplates := make(map[string]*suggestion)
-	seenIDs := make(map[string]bool)
+	seenIDs := make(map[string]bool, len(entries))
+	tagsEnabled := !gallery.browseFlag("tag")
+	datesEnabled := !gallery.browseFlag("date")
+	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: "All photos"}
+	templates := []*suggestion{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
 		if seenIDs[metadata.item.ID] {
@@ -269,25 +276,17 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 				if gallery.browseDisabled(row.Key) {
 					continue
 				}
-				eligible := row.Key == "all" || len(gallery.browseTemplates(metadata, row.Key)) > 0
-				if row.Key == "years" {
-					eligible = browseSection(metadata) != "undated"
-				}
-				if eligible {
+				if browseEligible(metadata, row.Key, tagsEnabled) {
 					categoryCounts[row.Key]++
 				}
 			}
 			continue
 		}
-		templates := gallery.browseTemplates(metadata, category)
-		sectionKey := browseSection(metadata)
-		if category == "years" && sectionKey == "undated" {
+		if !browseEligible(metadata, category, tagsEnabled) {
 			continue
 		}
-		if category != "years" && category != "all" && len(templates) == 0 {
-			continue
-		}
-		if gallery.browseFlag("date") {
+		sectionKey := metadata.browseYear
+		if !datesEnabled {
 			sectionKey = "all"
 		}
 		if page.Level == "groups" && sectionKey != section {
@@ -310,41 +309,48 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			row.Count++
 			continue
 		}
+		templates = templates[:0]
 		if category == "years" || category == "all" {
-			templates = append([]*suggestion{{Name: "All photos", name: "All photos"}}, templates...)
+			templates = append(templates, all)
 		}
-		seen := make(map[string]bool)
+		if category == "places" {
+			templates = append(templates, metadata.place)
+		}
+		if category == "years" || category == "albums" {
+			templates = append(templates, metadata.directories...)
+		}
+		if tagsEnabled {
+			for _, row := range metadata.tags {
+				if (category == "years" || category == "albums") && row.browseKind == "tag" ||
+					category == "people" && row.browseKind == "person" || category == "trips" && row.browseKind == "journey" {
+					templates = append(templates, row)
+				}
+			}
+		}
 		for _, template := range templates {
-			kind, identity, title := browseIdentity(template)
-			if template.Query == "" && template.Name == "All photos" {
-				kind, identity, title = "all", section, "All photos"
-			}
-			key := kind + ":" + identity
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
+			key := template.browseKey
 			if template.queryError != nil {
 				return browsePage{}, 500, template.queryError
 			}
 			row := groups[key]
 			if row == nil {
-				row = &browseGroup{browseRow: browseRow{Key: key, Title: title,
-					Query: browseQuery(scope, order, browseSectionQuery(section), template.Query)}, Kind: kind,
-					Covers: []browseCover{}, identity: template.name}
+				row = &browseGroup{browseRow: browseRow{Key: key, Title: template.browseTitle,
+					Query: browseQuery(scope, order, browseSectionQuery(section), template.Query)}, Kind: template.browseKind,
+					Covers: []browseCover{}, identity: template.name, template: template}
 				groups[key] = row
-				groupTemplates[key] = template
 			}
-			addSuggestion(countRows, groupTemplates[key], metadata)
-			row.Count = countRows[groupTemplates[key]].Count
+			if row.last != metadata {
+				addSuggestion(countRows, row.template, metadata)
+				row.Count = countRows[row.template].Count
+				row.last = metadata
+			}
 			if template.name < row.identity {
-				row.identity, row.Title = template.name, title
+				row.identity, row.Title = template.name, template.browseTitle
 				row.Query = browseQuery(scope, order, browseSectionQuery(section), template.Query)
 			}
-			covers := browseCoverOf(metadata.item)
-			if len(covers) > 0 && (len(row.Covers) == 0 || metadata.item.Date > row.date ||
-				metadata.item.Date == row.date && metadata.item.ID < row.Covers[0].ID) {
-				row.Covers, row.date = covers, metadata.item.Date
+			if metadata.hasStill && (row.member == nil || metadata.item.Date > row.member.item.Date ||
+				metadata.item.Date == row.member.item.Date && metadata.item.ID < row.member.item.ID) {
+				row.member = metadata
 			}
 		}
 	}
@@ -408,6 +414,11 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		page.Sections = rows[start:end]
 	} else {
 		page.Groups = page.Groups[start:end]
+		for index := range page.Groups {
+			if member := page.Groups[index].member; member != nil {
+				page.Groups[index].Covers = browseCoverOf(member.item)
+			}
+		}
 	}
 	return page, 200, nil
 }
