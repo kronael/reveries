@@ -446,9 +446,9 @@ func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request)
 }
 
 func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http.Request) {
-	header, loaded := gallery.snapshot()
+	generation := gallery.snapshot()
 
-	if header == nil {
+	if generation == nil || generation.header == nil {
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
@@ -456,7 +456,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	text, display, err := server.QueryText(request.URL.Query()["q"])
 	var selected []*query.Entry
 	if err == nil {
-		selected, err = gallery.query(request, loaded, text)
+		selected, err = gallery.query(request, generation.entries, text)
 	}
 	if err != nil {
 		gallery.logf("Failed to filter database with query '%s': %s",
@@ -478,7 +478,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		entries = server.SliceEntries(entries, page)
 	}
 
-	body := server.DatabaseResponseBody(header, entries, page, paginated)
+	body := server.DatabaseResponseBody(generation.header, entries, page, paginated)
 	rendered, err := json.Marshal(body)
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render the database")

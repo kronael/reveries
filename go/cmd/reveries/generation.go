@@ -1,0 +1,91 @@
+package main
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/query"
+)
+
+type entryMetadata struct {
+	item        searchItem
+	month       string
+	cover       string
+	tags        []*suggestion
+	directories []*suggestion
+	year        *suggestion
+	place       *suggestion
+}
+
+func newGeneration(
+	header *common.JSObject, base, entries []*query.Entry,
+	source []events.Event, collections []events.Collection,
+) *galleryGeneration {
+	generation := &galleryGeneration{
+		header: header, baseEntries: base, collections: collections,
+		entries: make([]*query.Entry, len(entries)), events: source,
+		metadata: make(map[*query.Entry]*entryMetadata, len(entries)),
+	}
+	tags := map[string]*suggestion{}
+	directories := map[string]*suggestion{}
+	years := map[string]*suggestion{}
+	places := map[string]*suggestion{}
+	for index, original := range entries {
+		entry := query.PrepareEntry(original)
+		generation.entries[index] = entry
+		metadata := &entryMetadata{item: thinItem(entry)}
+		item := &metadata.item
+		if len(item.Date) >= 7 {
+			metadata.month = item.Date[:7]
+		}
+		if len(item.Previews) > 0 {
+			metadata.cover = item.Previews[0]
+		}
+		for _, name := range item.Tags {
+			metadata.tags = append(metadata.tags, prepareSuggestion(tags, name, "tag:"))
+		}
+		files, _ := entry.Fields["files"].([]any)
+		seen := map[string]bool{}
+		for _, value := range files {
+			file, _ := value.(map[string]any)
+			path := query.Dirname(stringValue(file["filename"], ""))
+			if path != "" && !seen[path] {
+				metadata.directories = append(metadata.directories,
+					prepareSuggestion(directories, path, "path:"))
+				seen[path] = true
+			}
+		}
+		if len(item.Date) >= 4 {
+			metadata.year = prepareSuggestion(years, item.Date[:4], "year:")
+		}
+		if place := stringValue(entry.Fields["city"], ""); place != "" {
+			metadata.place = prepareSuggestion(places, place, "city:")
+		}
+		generation.metadata[entry] = metadata
+	}
+	return generation
+}
+
+func prepareSuggestion(rows map[string]*suggestion, name, key string) *suggestion {
+	if row := rows[name]; row != nil {
+		return row
+	}
+	row := &suggestion{Name: name, name: name, lower: strings.ToLower(name)}
+	switch key {
+	case "path:":
+		row.Path, row.Name = name, ""
+		row.basename = strings.ToLower(query.Basename(name))
+	case "year:":
+		row.Year, _ = strconv.Atoi(name)
+		row.Name = ""
+	}
+	if key == "year:" {
+		row.Query = key + name
+	} else {
+		row.Query, row.queryError = suggestionQuery(key, name)
+	}
+	rows[name] = row
+	return row
+}

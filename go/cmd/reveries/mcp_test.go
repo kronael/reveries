@@ -161,7 +161,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	}
 	server := httptest.NewServer(gallery.routes())
 	defer server.Close()
-	_, entries := gallery.snapshot()
+	entries := gallery.snapshot().entries
 	id, _ := entries[0].Fields["id"].(string)
 	collection := map[string]any{"id": "mcp-album", "name": "Album", "kind": "slideshow", "entry_ids": []string{id}}
 	saved := mcpTool(t, server, "", "", "put_collection", collection)
@@ -222,7 +222,7 @@ func TestMCPMutationsPersistThroughREST(t *testing.T) {
 	if len(restarted.collections()) != 1 || restarted.collections()[0].ID != "mcp-album" {
 		t.Fatalf("restarted=%+v", restarted.collections())
 	}
-	_, projected := restarted.snapshot()
+	projected := restarted.snapshot().entries
 	if !bytes.Contains(projected[0].Raw, []byte("mcp-tag")) {
 		t.Fatal("restart lost accepted tag")
 	}

@@ -72,22 +72,22 @@ func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, erro
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
-	header, entries := gallery.snapshot()
-	if header == nil {
+	generation := gallery.snapshot()
+	if generation == nil || generation.header == nil {
 		return page, http.StatusServiceUnavailable, errors.New("database is not loaded")
 	}
-	result, err := gallery.executeQuery(request, entries, text, true)
+	result, err := gallery.executeQuery(request, generation.entries, text, true)
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
-	entries = result.Entries
+	entries := result.Entries
 	page.Total = len(entries)
 	if values, found := params["around"]; found {
 		if len(values) != 1 || !server.IsShareID(values[0]) {
 			return page, http.StatusBadRequest, errors.New("invalid around id")
 		}
 		index := slices.IndexFunc(entries, func(entry *query.Entry) bool {
-			return strings.HasPrefix(stringValue(entry.Fields["id"], ""), values[0])
+			return strings.HasPrefix(generation.metadata[entry].item.ID, values[0])
 		})
 		if index < 0 {
 			return page, http.StatusNotFound, errors.New("entry not found")
@@ -100,11 +100,10 @@ func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, erro
 		if key != nil && key.Type == "orderKey" && key.Value == "date" {
 			months := []searchMonth{}
 			for index, entry := range entries {
-				date := stringValue(entry.Fields["date"], "")
-				if len(date) < 7 {
+				month := generation.metadata[entry].month
+				if month == "" {
 					continue
 				}
-				month := date[:7]
 				if len(months) == 0 || months[len(months)-1].Month != month {
 					months = append(months, searchMonth{month, index})
 				}
@@ -115,7 +114,7 @@ func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, erro
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
 	for _, entry := range entries[start:end] {
-		page.Items = append(page.Items, thinItem(entry))
+		page.Items = append(page.Items, generation.metadata[entry].item)
 	}
 	return page, http.StatusOK, nil
 }
@@ -193,12 +192,12 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusNotFound, "entry not found")
 		return
 	}
-	header, entries := gallery.snapshot()
-	if header == nil {
+	generation := gallery.snapshot()
+	if generation == nil || generation.header == nil {
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
-	entries, err := gallery.query(request, entries, "id:"+id)
+	entries, err := gallery.query(request, generation.entries, "id:"+id)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
 		return

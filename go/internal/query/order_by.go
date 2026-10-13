@@ -172,8 +172,8 @@ func sortDate(direction any, fallback func(*Entry, *Entry) float64) func(*Entry,
 		value = -1
 	}
 	return func(left, right *Entry) float64 {
-		a, aText := left.Fields["date"].(string)
-		b, bText := right.Fields["date"].(string)
+		a, aText := left.date()
+		b, bText := right.date()
 		if !aText || !bText || a == "" || b == "" {
 			return fallback(left, right)
 		}

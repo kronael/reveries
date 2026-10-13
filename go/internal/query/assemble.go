@@ -150,7 +150,19 @@ func assembleCompare(node *Node, context *Context) error {
 		)
 		return err
 	}
+	rightTag := ToLower(text)
+	rightYear := jsNumber(text)
 	node.Filter = func(entry *Entry) (bool, error) {
+		if entry.metadata != nil {
+			switch {
+			case kind == CompareTag:
+				return CompareTextList(entry.metadata.tags, node.Operation,
+					rightTag, entry.metadata.hasTags), nil
+			case kind == CompareDateField && node.Key == "year":
+				return CompareNumbers(entry.metadata.year, node.Operation,
+					rightYear), nil
+			}
+		}
 		return compareEntry(entry.Fields, node.Key, node.Operation, text, kind), nil
 	}
 	return nil

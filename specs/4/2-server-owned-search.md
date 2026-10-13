@@ -7,24 +7,27 @@ status: partial
 ## Implementation status
 
 The three JSON routes and search-only query transforms are implemented.
-The browser still uses the database and event routes. Implementation stops
-at the failed latency gate; no page cache or metadata index is implemented.
+The browser still uses the database and event routes. Each loaded generation
+contains immutable query, thin-item, and suggestion metadata. Reloads derive
+that metadata before swapping the generation under the existing RW lock.
+Requests retain one generation through query execution and projection.
+There is no page cache or query-result cache.
 
-The 100,000-entry fixture uses 301.3 MiB of live Go heap. Fifty requests per
+The 100,000-entry fixture uses 349.1 MiB of live Go heap. Fifty requests per
 case through the real route tree give these p95 values without race
-instrumentation on 2026-10-12:
+instrumentation on 2026-10-13:
 
 | Request | Measured p95 | Bound |
 | --- | --- | --- |
-| Empty search | 141.038 ms | 50 ms |
-| Tag search | 105.097 ms | 50 ms |
-| Year search | 156.427 ms | 50 ms |
-| Around search | 155.282 ms | 50 ms |
-| Suggestions | 362.891 ms | 50 ms |
-| Suggestions with text | 272.932 ms | 50 ms |
-| Suggestions with query | 105.963 ms | 50 ms |
+| Empty search | 20.448 ms | 50 ms |
+| Tag search | 13.747 ms | 50 ms |
+| Year search | 6.659 ms | 50 ms |
+| Around search | 23.173 ms | 50 ms |
+| Suggestions | 37.618 ms | 50 ms |
+| Suggestions with text | 33.764 ms | 50 ms |
+| Suggestions with query | 15.579 ms | 50 ms |
 
-`make -C go test-latency` reproduces this failing gate. The root
+`make -C go test-latency` runs this gate. The root
 `make test-all` invokes it. Normal tests skip it. The fixture covers the
 seven requests above; semantic and similar measurements remain absent.
 The heap measurement does not prove peak resident memory under 512 MiB.
@@ -55,6 +58,14 @@ The owner approved every item below on 2026-10-12.
   HTTP and config surface.
 - Spec 3/1, QUERIES.md, and ARCHITECTURE.md describe the browser as a
   renderer of the three routes.
+
+On 2026-10-13 the owner approved deriving Go metadata once per gallery
+generation. Entries, event projections, and derived fields form one immutable
+snapshot. Database and event reloads build the complete snapshot before
+publication. No separate cache layer or SQLite store is approved. Queries and
+user filters still run per request through the shared executor. If plain
+precomputation misses the latency bound, record the measurements as an RV and
+continue the redesign without further optimization in this step.
 
 ## Problem
 
@@ -213,10 +224,12 @@ nothing.
   rules of the search route. A row with no match leaves out. The person view
   of spec 5/4 reads a person's journeys this way.
 - Counts cover the user's visible entries and are computed per request in one
-  pass. No cache, no precomputation: the latency gate bounds the pass.
+  pass. Names, query strings, paths, previews, and dates derive once per
+  generation. The latency gate bounds the request pass.
 - `cover` is the smallest preview of the newest entry in the group.
-- `recent` is the last ten distinct `addTag` values in the events file, newest
-  first. The Tag panel's Recent chips read it.
+- `recent` is the last ten distinct `addTag` values in the generation's events,
+  newest first, with exact targets visible to the request. The Tag panel's
+  Recent chips read it.
 - Directories are the implicit tags of spec 4/3. Their `query` uses the
   existing `path` field.
 

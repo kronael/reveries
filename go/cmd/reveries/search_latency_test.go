@@ -59,8 +59,8 @@ func TestSearchLatency(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	gallery.generation.entries = entries
-	gallery.generation.baseEntries = entries
+	gallery.generation = newGeneration(gallery.generation.header, entries,
+		entries, nil, nil)
 	runtime.GC()
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
