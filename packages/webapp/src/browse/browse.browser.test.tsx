@@ -154,14 +154,18 @@ describe('basic browse', () => {
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       requests.push(params)
-      const base = {offset: 0, limit: 48, scope: '', category: 'years', count: 12}
+      const base = {offset: 0, limit: 48, scope: '', category: 'years', count: 100,
+        categories: [], sections: [], groups: []}
       if (params.get('browse') === 'home') return HttpResponse.json({...base, level: 'home',
         categories: [{key: 'years', title: 'Years', count: 12, query: ''}]})
-      if (!params.has('section')) return HttpResponse.json({...base, level: 'sections', total: 12,
-        sections: Array.from({length: 12}, (_, index) => ({key: String(2024 - index),
-          title: String(2024 - index), count: 1, query: `year:${2024 - index}`}))})
-      const year = params.get('section')!
       if (removed && params.has('around')) return new HttpResponse('deleted anchor', {status: 404})
+      if (!params.has('section')) {
+        const offset = Number(params.get('offset'))
+        return HttpResponse.json({...base, offset, level: 'sections', total: 100,
+          sections: Array.from({length: 48}, (_, index) => ({key: String(2024 - offset - index),
+            title: String(2024 - offset - index), count: 1, query: `year:${2024 - offset - index}`}))})
+      }
+      const year = params.get('section')!
       return HttpResponse.json({...base, level: 'groups', total: 1, groups: [{
         key: `tag:${year}:${removed ? 'replacement' : 'original'}`, kind: 'tag',
         title: `Album ${year}${removed ? ' replacement' : ''}`, count: 1,
@@ -178,6 +182,9 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     expect(await screen.findByRole('link', {name: /Album 2015 replacement/})).toBeTruthy()
     expect(requests.some(params => params.get('around') === '2015')).toBe(true)
+    expect(requests.some(params => params.get('browse') === 'years' && !params.has('section') &&
+      params.get('offset') === '9' && !params.has('around'))).toBe(true)
+    expect(requests.some(params => !params.has('section') && params.get('offset') === '52')).toBe(false)
     expect(requests.some(params => params.get('around') === 'tag:2015:original')).toBe(true)
     expect(requests.some(params => params.get('section') === '2015' && !params.has('around'))).toBe(true)
     expect(screen.queryByRole('alert')).toBeNull()
@@ -193,7 +200,7 @@ describe('basic browse', () => {
       if (!params.has('section')) return HttpResponse.json({sections:
         [{key: '2024', title: '2024', count: 1201, query: 'year:2024'}], total: 1})
       const offset = Number(params.get('offset'))
-      offsets.push(offset)
+      if (params.get('browse') === 'albums') offsets.push(offset)
       return HttpResponse.json({offset, total: 1201, groups: Array.from({length: Math.min(48, 1201 - offset)},
         (_, index) => ({key: `tag:${offset + index}`, kind: 'tag', title: `Album ${offset + index}`,
           count: 1, query: `year:2024 tag:${offset + index}`, covers: [item()]}))})
@@ -203,7 +210,7 @@ describe('basic browse', () => {
     const rail = screen.getByLabelText('2024 groups')
     act(() => { rail.scrollLeft = rail.scrollWidth - rail.clientWidth; fireEvent.scroll(rail) })
     expect(await screen.findByRole('link', {name: /Album 1200 /})).toBeTruthy()
-    expect(offsets.length).toBeLessThan(4)
+    expect(offsets.length, JSON.stringify(offsets)).toBeLessThan(4)
     expect(document.querySelectorAll('.group-card').length).toBeLessThanOrEqual(48)
   })
 })

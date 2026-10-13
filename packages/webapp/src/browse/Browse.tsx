@@ -41,7 +41,7 @@ function useBrowse(category: string, section = '', offset = 0, enabled = true, a
       .catch(reason => {
         if (reason.status !== 404 || !around) throw reason
         return load(category, section, offset, '', controller.signal, query)
-          .then(data => data.total && !(data.groups || data.sections || []).length
+          .then(data => data.total && !(section ? data.groups : data.sections)?.length
             ? load(category, section, Math.max(0, data.total - 48), '', controller.signal, query) : data)
       }).then(data => { if (!controller.signal.aborted) setData(data) })
       .catch(reason => { if (reason.name !== 'AbortError') setError(reason.message) })
