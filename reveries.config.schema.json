@@ -717,22 +717,7 @@
         "api": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {
-            "tree": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "monthGroupSize": {
-                  "type": "number",
-                  "default": 4
-                },
-                "ignoreRecentYears": {
-                  "type": "number",
-                  "default": 4
-                }
-              }
-            }
-          }
+          "properties": {}
         },
         "remoteConsoleToken": {
           "description": "Enables the remote browser console of the webapp when set.\n\nThe token is required by the debug API and the webapp console injection",

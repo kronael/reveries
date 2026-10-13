@@ -150,9 +150,7 @@ func SharePath(escapedPath string) (kind, id string) {
 	return kind, id
 }
 
-// ShareWebappState disables what a shared page must not offer: the database,
-// the events and editing, plus the pages and the media view features that need
-// them. Each list gains the entries after the ones it already holds.
+// ShareWebappState disables editing, event streams and gallery navigation.
 func ShareWebappState(state *common.JSObject) *common.JSObject {
 	pages := objectProperty(state, "pages")
 	mediaView := objectProperty(pages, "mediaView")
@@ -166,7 +164,7 @@ func ShareWebappState(state *common.JSObject) *common.JSObject {
 	pages = withProperty(pages, "mediaView", mediaView)
 
 	state = withProperty(state, "disabled", appendDisabled(
-		state, "database", "serverEvents", "events", "edit", "pwa",
+		state, "serverEvents", "edit",
 	))
 	return withProperty(state, "pages", pages)
 }

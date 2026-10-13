@@ -509,49 +509,6 @@ func AllCommands() []Command {
 			},
 			Subcommands: []Command{
 				{
-					Names:    []string{"static", "$0"},
-					Describe: "Create a static website export",
-					Options: []Option{
-						{
-							Name:     "storage",
-							Aliases:  []string{"s"},
-							Describe: "Storage directory",
-						},
-						{
-							Name:     "output",
-							Aliases:  []string{"o"},
-							Describe: "Output directory of export",
-						},
-						{
-							Name:     "file",
-							Aliases:  []string{"f"},
-							Describe: "Archive filename of export. Must end with .zip or .tar.gz",
-						},
-						{
-							Name:     "keep",
-							Aliases:  []string{"k"},
-							Describe: "Keep outputdirectory on archives",
-						},
-						{
-							Name:     "query",
-							Aliases:  []string{"q"},
-							Describe: "Search query for matching entries",
-						},
-						{
-							Name:      "base-path",
-							Aliases:   []string{"b", "prefix"},
-							AliasList: true,
-							Default:   "/",
-							Describe:  "Base path of static page. e.g. \"/gallery\"",
-						},
-						{
-							Name:     "edit",
-							Default:  false,
-							Describe: "Enable edit menu",
-						},
-					},
-				},
-				{
 					Names:    []string{"meta"},
 					Describe: "Export meta data to xmp sidecar files",
 					Options: []Option{

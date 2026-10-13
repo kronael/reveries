@@ -1,4 +1,4 @@
-// Package export implements local metadata and standalone gallery exports.
+// Package export writes local metadata sidecars.
 package export
 
 import (

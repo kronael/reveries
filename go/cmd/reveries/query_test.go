@@ -207,9 +207,7 @@ type indexState struct {
 			Disabled []string `json:"disabled"`
 		} `json:"mediaView"`
 	} `json:"pages"`
-	Entries []struct {
-		ID string `json:"id"`
-	} `json:"entries"`
+	SearchPage searchPage `json:"searchPage"`
 }
 
 func readIndexState(t *testing.T, page string) indexState {
@@ -230,7 +228,7 @@ func readIndexState(t *testing.T, page string) indexState {
 func indexEntryIDs(t *testing.T, page string) []string {
 	t.Helper()
 	ids := []string{}
-	for _, entry := range readIndexState(t, page).Entries {
+	for _, entry := range readIndexState(t, page).SearchPage.Items {
 		ids = append(ids, entry.ID)
 	}
 	return ids
@@ -303,14 +301,14 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 	}
 }
 
-func TestAViewPageCarriesOnlyItsEntryAndItsMetaTags(t *testing.T) {
+func TestAViewPageCarriesItsWindowAndItsMetaTags(t *testing.T) {
 	routes := newRoutes(t, "")
 	all := readDatabaseBody(t, databaseCall("", nil).serve(routes))
 	id := all.Data[0].ID[:7]
 
 	for _, path := range []string{"/view/" + id, "/view/" + id + "/more", "/VIEW/" + id} {
 		page := call{path: path, peer: loopback}.serve(routes).Body.String()
-		if got := indexEntryIDs(t, page); len(got) != 1 || got[0] != all.Data[0].ID {
+		if got := indexEntryIDs(t, page); len(got) != len(all.Data) || !contains(got, all.Data[0].ID) {
 			t.Errorf("%s: entries %v, want %s", path, got, all.Data[0].ID)
 		}
 		if !strings.Contains(page, `<meta property="og:title" content="`) {
@@ -361,7 +359,7 @@ func TestASharePageDisablesWhatItCannotServe(t *testing.T) {
 	id := all.Data[0].ID[:7]
 
 	state := readIndexState(t, call{path: "/share/" + id, peer: loopback}.serve(routes).Body.String())
-	for _, name := range []string{"database", "serverEvents", "events", "edit", "pwa"} {
+	for _, name := range []string{"serverEvents", "edit"} {
 		if !contains(state.Disabled, name) {
 			t.Errorf("disabled %v lacks %s", state.Disabled, name)
 		}
@@ -405,7 +403,7 @@ func TestAShareNeverRevealsAHiddenEntry(t *testing.T) {
 	}
 
 	owner := call{path: "/view/" + id, peer: loopback, headers: basicHeader("owner:owner")}.serve(routes)
-	if got := indexEntryIDs(t, owner.Body.String()); len(got) != 1 {
+	if got := indexEntryIDs(t, owner.Body.String()); !contains(got, boats.Data[0].ID) {
 		t.Errorf("the owner's view page holds %v", got)
 	}
 }

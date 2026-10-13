@@ -222,8 +222,6 @@ watch_port=$(free_port)
 control_port=$(free_port)
 inference_port=$(free_port)
 prefix_port=$(free_port)
-static_root_port=$(free_port)
-static_nested_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
 bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
@@ -281,21 +279,6 @@ start control node tests/e2e/local-control.mjs \
   "$control_port" "$gallery_url" "$REVERIES_BIN" "$work/reveries.config.yml" "$work/gallery.log"
 wait_for control "http://127.0.0.1:$control_port/health"
 
-if ! collection_status=$(bounded "$short_timeout" curl --silent --show-error \
-  --output "$work/collection-event-response.json" --write-out '%{http_code}' \
-  --header 'Content-Type: application/json' \
-  --data-binary "@$fixture/static-collection-event.json" "${gallery_url}api/events")
-then
-  echo "Failed: static collection event request failed"
-  exit 1
-fi
-if [[ "$collection_status" != 201 ]]
-then
-  echo "Failed: static collection event returned $collection_status"
-  bounded "$short_timeout" sed -n '1,120p' "$work/collection-event-response.json"
-  exit 1
-fi
-
 start auth "$REVERIES_BIN" serve --config "$work/auth/reveries.config.yml" \
   --no-import-sources --no-watch-sources
 wait_for auth "http://127.0.0.1:$auth_port/health"
@@ -304,23 +287,6 @@ prefix=reveries
 start prefix node tests/e2e/prefix-proxy.mjs \
   "$prefix_port" "$prefix" "http://127.0.0.1:$gallery_port"
 wait_for prefix "http://127.0.0.1:$prefix_port/$prefix/health"
-
-if ! bounded 2m "$REVERIES_BIN" export static --config "$work/reveries.config.yml" \
-  --output "$work/static-root" --base-path / >"$work/export-root.log" 2>&1
-then
-  echo "Failed: root static export failed"
-  exit 1
-fi
-if ! bounded 2m "$REVERIES_BIN" export static --config "$work/reveries.config.yml" \
-  --output "$work/static-nested" --base-path /gallery/ >"$work/export-nested.log" 2>&1
-then
-  echo "Failed: nested static export failed"
-  exit 1
-fi
-start static-root node tests/e2e/static-server.mjs "$static_root_port" "$work/static-root"
-start static-nested node tests/e2e/static-server.mjs "$static_nested_port" "$work/static-nested" gallery
-wait_for static-root "http://127.0.0.1:$static_root_port/"
-wait_for static-nested "http://127.0.0.1:$static_nested_port/gallery/"
 
 start watch "$REVERIES_BIN" serve --config "$work/watch/reveries.config.yml"
 wait_for watch "http://127.0.0.1:$watch_port/ready"
@@ -342,8 +308,6 @@ export LOCAL_BEACH_FIXTURE="$PWD/tests/fixtures/gallery/storage/67/84/\
 274f53a6c8e20461ea2077cddda4dae3e916-image-preview-800.jpg"
 export LOCAL_MOUNTAIN_FIXTURE="$PWD/tests/fixtures/gallery/storage/40/3e/\
 b372e8727ba9a6b3509f54721a20a900dea6-image-preview-800.jpg"
-export STATIC_ROOT_URL="http://127.0.0.1:$static_root_port/"
-export STATIC_NESTED_URL="http://127.0.0.1:$static_nested_port/gallery/"
 export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 

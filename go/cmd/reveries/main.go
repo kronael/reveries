@@ -158,12 +158,6 @@ func loadConfiguredGallery(
 	}
 
 	downloadableSources := config.downloadableSources()
-	browserPlugins := []string{}
-	if config.Webapp != nil && config.Webapp.PluginManager != nil {
-		browserPlugins = append(
-			browserPlugins, config.Webapp.PluginManager.Plugins...,
-		)
-	}
 	gallery := &Gallery{
 		DatabaseFile: databaseFile,
 		EventsFile:   eventsFile,
@@ -182,7 +176,7 @@ func loadConfiguredGallery(
 		plugins:    registry,
 		debugToken: debugToken,
 		webapp: server.StaticWebappState(
-			config.Webapp.object(), downloadableSources, browserPlugins,
+			config.Webapp.object(), downloadableSources,
 		),
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
@@ -530,9 +524,6 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/api/database.json", methods(
 		http.HandlerFunc(gallery.handleDatabase), http.MethodGet, http.MethodHead,
 	))
-	protected.Handle("/api/database/tree/{hash}", methods(
-		http.HandlerFunc(gallery.handleTree), http.MethodGet, http.MethodHead,
-	))
 	protected.Handle("/api/events.json", methods(
 		http.HandlerFunc(gallery.handleEvents), http.MethodGet, http.MethodHead,
 	))
@@ -645,7 +636,6 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	username, _ := server.RequestUser(request.Context())
 	generation := gallery.snapshot()
 	if generation == nil || generation.header == nil {
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
@@ -663,17 +653,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		writeError(writer, status, server.ErrorChain(err))
 		return
 	}
-	entries := []any{}
-	if share.shared {
-		for _, entry := range share.entries {
-			entries = append(entries, generation.metadata[entry].item)
-		}
-	} else {
-		for _, item := range bootstrap.Items {
-			entries = append(entries, item)
-		}
-	}
-	state := server.RequestWebappState(gallery.webapp, username, entries)
+	state := &common.JSObject{Properties: append([]common.Property{}, gallery.webapp.Properties...)}
 	state.Properties = append(state.Properties,
 		common.Property{Name: "searchPage", Value: bootstrap},
 		common.Property{Name: "searchQuery", Value: bootstrapQuery})
@@ -689,7 +669,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 
 	basePath := gallery.basePath
 	if basePath == "/" {
-		basePath = server.RelativeBase(request.URL.Path)
+		basePath = server.RelativeBase(request.URL.EscapedPath())
 	}
 	page := server.InjectWebapp(string(html), server.WebappState{
 		BasePath:            basePath,

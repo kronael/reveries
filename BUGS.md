@@ -115,23 +115,6 @@ removing it changes what every paginated client receives.
 - **Status:** open
 - **Fix:**
 
-## RV21 — The first entries cache can never be hit (2026-08-02, open)
-
-The database context caches the entries a share page renders under a key built
-as `firstEntries:${username}:${count}` plus `Date.now()`. The moment is part of
-the key, so no two calls ever share one: the lookup always misses, the whole
-database is filtered again on every request, and the cache only grows. The Go
-port reproduces the key and pins its uniqueness with a test. Removing the
-timestamp makes the cache work, which is a behaviour change on a hot path and
-needs sign off.
-
-- **Severity:** medium
-- **Scope:** server database context
-- **Affected:** every share page render
-- **Source:** `go/internal/server/database_route.go` (the `firstEntries:` key)
-- **Status:** open
-- **Fix:**
-
 ## RV22 — A non list tags value crashes a tag query (2026-08-02, open)
 
 The list filter tests `v.tags?.length` and then calls `v.tags.find(...)`. A
@@ -1137,23 +1120,6 @@ Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
 - **Fix:** a semaphore sized to the adapter's concurrency, acquired before
   decode, or a much lower `MAX_PIXELS`.
 
-## RV116 — The relative base is computed from the decoded path (2026-10-12, open)
-
-`handleWebapp` calls `RelativeBase(request.URL.Path)`, and `RelativeBase`
-counts the slashes of the decoded path, while the webapp produces `%2F` from
-folder crumbs (`MediaView.tsx`). Under a prefix, `…/reveries/search/a%2Fb`
-gets `<base href="../../">`, which resolves to `https://krons.cx/`; the JS and
-CSS 404 and the page stays on "Reveries is loading". Without a prefix,
-`/view/a%2Fb%2Fc` gets `../../../`. Observed on the deployed gallery.
-
-- **Severity:** medium
-- **Scope:** index page under a prefix
-- **Affected:** every reload of a URL that carries `%2F`
-- **Source:** `go/cmd/reveries/main.go` `handleWebapp`, `go/internal/server/webapp.go` `RelativeBase`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestTheBaseFollowsTheEscapedPath`
-- **Status:** open
-- **Fix:** `RelativeBase(request.URL.EscapedPath())`.
-
 ## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
 
 `configureServerLogger` drops the whole writer when `logsInfo(level)` is
@@ -1579,20 +1545,6 @@ killed.
 - **Status:** open
 - **Fix:** a shutdown timeout shorter than the grace period, or a configured
   grace.
-
-## RV155 — Tree settings the route refuses load fine, then every tree request is a 500 (2026-10-12, open)
-
-`handleTree` refuses `monthGroupSize` outside 1–12 or fractional and
-`ignoreRecentYears` outside 0–9999 with a 500 on every request, while the
-schema declares them as bare numbers and `readGalleryConfig` accepts them.
-
-- **Severity:** low
-- **Scope:** server configuration, `/api/database/tree`
-- **Affected:** every configuration with such a value
-- **Source:** `go/cmd/reveries/tree.go` `handleTree`, `go/cmd/reveries/config.go` `readGalleryConfig`
-- **Measured:** `go/cmd/reveries/config_test.go::TestReadGalleryConfigRejectsTreeValuesTheTreeRouteRefuses`
-- **Status:** open
-- **Fix:** validate the values in the config read.
 
 ## RV156 — `!=` on a missing numeric field: Go matches nothing, the browser matches (2026-10-12, open)
 

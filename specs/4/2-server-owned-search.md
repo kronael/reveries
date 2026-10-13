@@ -8,7 +8,7 @@ status: partial
 
 The three JSON routes, search-only query transforms, compiled similar and
 face plugins, thin HTML bootstrap, and MCP entry integration are implemented.
-The browser still uses the database and event routes. Each loaded generation
+The browser renders the search, suggestion and entry routes. Each loaded generation
 contains immutable query, thin-item, and suggestion metadata. Reloads derive
 that metadata before swapping the generation under the existing RW lock.
 Requests retain one generation through query execution and projection.
@@ -37,8 +37,9 @@ and remain open as RV169; the owner authorizes the redesign to continue.
 The stub embedding service receives one warm request.
 The heap measurement does not prove peak resident memory under 512 MiB.
 
-Remaining work: browser migration, size gate, tree and static export removal,
-and deployed smoke measurements. Directory queries inherit
+The browser size gate passes at 2210 handwritten lines and 449154 JavaScript
+bytes. Tree routes, static export and duplicate bootstrap entries are removed.
+Remaining work includes deployed smoke measurements. Directory queries inherit
 the path case defect recorded as RV93. Suggestions return a visible error
 when the query grammar cannot represent a stored name without changing it.
 No claim of complete route compatibility applies to those gaps.
@@ -170,7 +171,7 @@ its query. `/view/:id?q=...` carries that query's page around the addressed
 entry. `/share/:id` carries only its one visible entry or an empty page.
 Other paths carry the page for their `q` parameter, empty by default. The
 browser must fetch when its route query differs from `searchQuery`.
-The `entries` key contains thin items during the browser handoff.
+The bootstrap omits `entries` and browser plugin configuration.
 
 ### Query rules on the search route
 
@@ -300,8 +301,12 @@ right-webapp` after the build and fails over budget:
 | Measure | Budget | Today |
 | --- | --- | --- |
 | Hand-written lines: `packages/webapp/src/**/*.ts` and `*.tsx`, without `*.test.*`, `src/test/`, and the generated schema types | 3,500 | 8,112 in the webapp, 2,380 in the packages |
-| Shipped JavaScript: bytes of `packages/webapp/dist/assets/*.js` | 450 KB | 747 KB |
+| Shipped JavaScript: bytes of `packages/webapp/dist/**/*.js` | 450 KB | 747 KB |
 | Matches of `Worker`, `indexedDB`, `serviceWorker`, and `localStorage` outside `single-view-store.ts` | 0 | 4 modules |
+
+The optional `public/remote-console.js` is a plain script loaded by the server.
+Its bytes count toward the shipped JavaScript budget and its source is scanned
+for banned APIs. The line cap measures TS/TSX only.
 
 React, `react-dom`, `react-router-dom`, and Leaflet are about 380 KB of the
 budget. The gallery's own code is the rest.

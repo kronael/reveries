@@ -9,7 +9,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata or a static gallery\n  fetch       Fetch and merge a remote gallery\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  fetch       Fetch and merge a remote gallery\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
         "stderr": ""
       }
     },
@@ -253,30 +253,6 @@
       "contract": "product",
       "expected": {"exit": 0, "stdout": "exported 1 of 1 metadata sidecars\n", "stderr": ""},
       "effects": [{"path": "{{SOURCE}}/one.jpg.xmp", "state": "file", "contains": "contract-tag"}]
-    },
-    {
-      "id": "export-default",
-      "argv": ["export", "--database", "{{FIXTURES}}/gallery/database.db", "--events", "{{EVENTS}}", "--storage", "{{FIXTURES}}/gallery/storage", "--output", "{{EXPORT_DIR}}"],
-      "owner": "S14",
-      "source": "go/cmd/reveries/cli_maintenance.go",
-      "contract": "product",
-      "expected": {"exit": 0, "stdout": "exported 16 entries to {{EXPORT_DIR}}\n", "stderr": ""},
-      "effects": [
-        {"path": "{{EXPORT_DIR}}/index.html", "state": "file", "contains": "window.__homeGallery"},
-        {"path": "{{EXPORT_DIR}}/api/database.json", "state": "file", "minBytes": 1}
-      ]
-    },
-    {
-      "id": "export-static",
-      "argv": ["export", "static", "--database", "{{FIXTURES}}/gallery/database.db", "--events", "{{EVENTS}}", "--storage", "{{FIXTURES}}/gallery/storage", "--output", "{{EXPORT_DIR}}"],
-      "owner": "S14",
-      "source": "go/cmd/reveries/cli_maintenance.go",
-      "contract": "product",
-      "expected": {"exit": 0, "stdout": "exported 16 entries to {{EXPORT_DIR}}\n", "stderr": ""},
-      "effects": [
-        {"path": "{{EXPORT_DIR}}/index.html", "state": "file", "contains": "window.__homeGallery"},
-        {"path": "{{EXPORT_DIR}}/api/database.json", "state": "file", "minBytes": 1}
-      ]
     },
     {
       "id": "fetch",

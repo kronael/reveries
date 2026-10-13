@@ -24,11 +24,29 @@ func readBootstrap(t *testing.T, gallery *Gallery, path string) bootstrapState {
 	if !found {
 		t.Fatal("missing bootstrap state")
 	}
+	var fields map[string]json.RawMessage
+	if err := json.NewDecoder(strings.NewReader(state)).Decode(&fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"entries", "pluginManager"} {
+		if _, found := fields[name]; found {
+			t.Fatalf("bootstrap contains retired field %s", name)
+		}
+	}
 	var result bootstrapState
 	if err := json.NewDecoder(strings.NewReader(state)).Decode(&result); err != nil {
 		t.Fatal(err)
 	}
 	return result
+}
+
+func TestRetiredTreeRouteReturnsNotFound(t *testing.T) {
+	gallery := searchTestGallery(t)
+	for _, path := range []string{"/api/database/tree/root.json", "/api/database/tree/aaaaaaaaaaaa"} {
+		if response := searchResponse(t, gallery, path, nil); response.Code != http.StatusNotFound {
+			t.Fatalf("%s = %d %s", path, response.Code, response.Body)
+		}
+	}
 }
 
 func TestBootstrapMatchesSearchPageAndViewQuery(t *testing.T) {

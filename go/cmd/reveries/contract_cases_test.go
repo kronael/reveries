@@ -67,7 +67,6 @@ func prepareCommandContract(
 		"{{DATABASE}}":     filepath.Join(root, "database.db"),
 		"{{EMPTY_WEBAPP}}": emptyWebapp,
 		"{{EVENTS}}":       filepath.Join(root, "events.db"),
-		"{{EXPORT_DIR}}":   filepath.Join(root, "export"),
 		"{{FIXTURES}}":     fixturesRoot,
 		"{{INDEX}}":        filepath.Join(root, "photos.idx"),
 		"{{JOURNAL}}":      filepath.Join(root, "photos.idx.contract.journal"),
@@ -142,11 +141,6 @@ func prepareCommandContract(
 		writeContractPipelineConfig(t, values)
 	case "export-meta":
 		prepareContractMetaExport(t, values)
-	case "export-default", "export-static":
-		prepared.environment = append(
-			prepared.environment,
-			"REVERIES_WEBAPP_DIR="+values["{{WEBAPP}}"],
-		)
 	case "fetch":
 		prepared.verify = prepareContractFetchPeer(t, values)
 	case "cast":

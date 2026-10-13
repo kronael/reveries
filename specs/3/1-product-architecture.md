@@ -39,11 +39,11 @@ The supported surface contains these command families and aliases:
 - `index`, `index create`, `index update`, `index stats`, and
   `index journal apply|remove`;
 - `extract`, `database [create]`, `database remove`, and `storage purge`;
-- `export [static]`, `export meta`, `fetch`, and `cast`;
+- `export meta`, `fetch`, and `cast`;
 - `plugin [list|ls] [plugins]`, `plugin create`, and `interactive`.
 
-`tests/fixtures/contracts/commands.json` is the executable inventory. All 36 rows
-assert the exact exit status of the built executable; 33 assert exact output
+`tests/fixtures/contracts/commands.json` is the executable inventory. All 34 rows
+assert the exact exit status of the built executable; 31 assert exact output
 and three (`cast`, `interactive`, `default-interactive`) assert substrings.
 The three server rows assert the failed start of a gallery without a webapp
 index. Command fixtures also verify persisted side effects and actual protocol

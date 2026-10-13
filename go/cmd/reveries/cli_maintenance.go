@@ -1,54 +1,12 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"path/filepath"
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	galleryexport "github.com/reveries-gallery/reveries/go/internal/export"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
-
-func runExportStaticCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	databaseFile := stringValue(invocation.values["database"], "")
-	eventsFile := stringValue(invocation.values["events"], "")
-	storageDir := stringValue(invocation.values["storage"], "")
-	if databaseFile == "" || eventsFile == "" || storageDir == "" {
-		configFile, err := commandConfigFile(invocation, runtime, true)
-		if err != nil {
-			return err
-		}
-		config, err := readGalleryConfig(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		databaseFile = firstNonempty(databaseFile, config.Database.File)
-		eventsFile = firstNonempty(eventsFile, config.Events.File)
-		storageDir = firstNonempty(storageDir, config.Storage.Dir)
-	}
-	outputDir := stringValue(invocation.values["output"], "")
-	if outputDir == "" {
-		outputDir = filepath.Join(runtime.workingDir, "reveries-export")
-	}
-	webappDir, err := resolveWebappDir(runtime.env["REVERIES_WEBAPP_DIR"])
-	if err != nil {
-		return err
-	}
-	result, err := galleryexport.ExportStatic(ctx, galleryexport.StaticOptions{
-		DatabaseFile: databaseFile, EventsFile: eventsFile,
-		StorageDir: storageDir, WebappDir: webappDir,
-		OutputDir: outputDir, ArchiveFile: stringValue(invocation.values["file"], ""),
-		BasePath: stringValue(invocation.values["basePath"], "/"),
-		Query:    stringValue(invocation.values["query"], ""),
-		Edit:     boolValue(invocation.values["edit"], false), KeepDir: boolValue(invocation.values["keep"], false),
-	})
-	if err != nil {
-		return &cliExitError{Code: 1, Err: err}
-	}
-	_, err = fmt.Fprintf(runtime.out, "exported %d entries to %s%s\n", result.Entries, result.Directory, result.Archive)
-	return err
-}
 
 func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {
 	storageDir := stringValue(invocation.values["storage"], "")

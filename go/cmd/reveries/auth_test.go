@@ -163,19 +163,6 @@ func TestAGalleryWithoutUsersStaysOpen(t *testing.T) {
 	}
 }
 
-func TestIndexStateNamesAUserAndDisablesPWA(t *testing.T) {
-	routes := newRoutes(t, withUsers)
-
-	named := call{path: "/", peer: remote, headers: basicHeader("alice:secret")}.serve(routes)
-	if !strings.Contains(named.Body.String(), `"disabled":["pwa"]`) {
-		t.Errorf("a named user's page lacks pwa: %s", named.Body.String())
-	}
-	anonymous := call{path: "/", peer: loopback}.serve(routes)
-	if strings.Contains(anonymous.Body.String(), "pwa") {
-		t.Errorf("an anonymous page carries pwa: %s", anonymous.Body.String())
-	}
-}
-
 func TestIndexPageResolvesEveryUrlAgainstThePage(t *testing.T) {
 	routes := newRoutes(t, "server: {remoteConsoleToken: t}\n")
 	absolute := regexp.MustCompile(rootAbsolute)
@@ -304,14 +291,13 @@ func TestAForeignHostIsRefused(t *testing.T) {
 	}
 }
 
-// RelativeBase counts the segments of the decoded path, so a one-segment id
-// that carries encoded slashes gets a base that climbs above the prefix.
 func TestTheBaseFollowsTheEscapedPath(t *testing.T) {
-	t.Skip("RV116: RelativeBase counts the segments of the decoded path")
-	body := call{path: "/view/a%2Fb%2Fc", peer: loopback}.serve(newRoutes(t, "")).Body.String()
-	if !strings.Contains(body, `<base href="../">`) {
-		base := regexp.MustCompile(`<base href="[^"]*">`).FindString(body)
-		t.Errorf("a one-segment id with encoded slashes gets base %s", base)
+	routes := newRoutes(t, "")
+	for _, path := range []string{"/view/a%2Fb%2Fc", "/search/a%2Fb"} {
+		response := call{path: path, peer: loopback}.serve(routes)
+		if response.Code != 200 || !strings.Contains(response.Body.String(), `<base href="../">`) {
+			t.Errorf("%s = %d %s", path, response.Code, response.Body)
+		}
 	}
 }
 

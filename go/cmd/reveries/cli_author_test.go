@@ -20,7 +20,6 @@ func TestContractS13ToS17CommandInventory(t *testing.T) {
 		{name: "database remove", args: []string{"database", "remove", "--query", "tag:keep", "--dry-run"}, path: "database remove", want: map[string]any{"query": "tag:keep", "dryRun": true}},
 		{name: "storage purge", args: []string{"storage", "purge", "--dry-run"}, path: "storage purge", want: map[string]any{"dryRun": true}},
 		{name: "export metadata", args: []string{"export", "meta", "--dry-run", "--changes-after", "2026-01-02T03:04:05Z"}, path: "export meta", want: map[string]any{"dryRun": true, "changesAfter": "2026-01-02T03:04:05Z"}},
-		{name: "export static", args: []string{"export", "static", "--base-path", "/gallery/", "--file", "site.zip", "--keep"}, path: "export static", want: map[string]any{"basePath": "/gallery/", "file": "site.zip", "keep": true}},
 		{name: "fetch", args: []string{"fetch", "--url", "https://gallery", "--download-all", "--force-download", "--delete", "--watch"}, path: "fetch", want: map[string]any{"serverUrl": "https://gallery", "downloadAll": true, "forceDownload": true, "delete": true, "watch": true}},
 		{name: "cast", args: []string{"cast", "--url", "https://gallery", "--shuffle", "--reverse", "--no-proxy", "--max-preview-size", "1280"}, path: "cast", want: map[string]any{"serverUrl": "https://gallery", "random": true, "reverse": true, "proxy": false, "maxPreviewSize": float64(1280)}},
 		{name: "interactive", args: []string{"interactive", "--config", "gallery.yml"}, path: "interactive", want: map[string]any{"config": "gallery.yml"}},
@@ -52,7 +51,7 @@ func TestInteractiveRequiresTTYAndMapsProductionCommands(t *testing.T) {
 		t.Fatalf("error=%v", err)
 	}
 	wants := map[string]string{
-		"1": "run init", "2": "run import", "3": "server", "4": "export static",
+		"1": "run init", "2": "run import", "3": "server",
 		"5": "config", "6": "extract --concurrent 1 --skip 0 --limit 0 --print-entry",
 		"7": "database create", "8": "plugin list",
 	}
@@ -61,6 +60,17 @@ func TestInteractiveRequiresTTYAndMapsProductionCommands(t *testing.T) {
 		if !ok || strings.Join(args, " ") != want {
 			t.Errorf("choice %s=%v,%v", choice, args, ok)
 		}
+	}
+}
+
+func TestRetiredStaticExportCommandsAreUnavailable(t *testing.T) {
+	for _, args := range [][]string{{"export", "static"}, {"export"}} {
+		if err := runCLI(context.Background(), args, testCLIRuntime(t)); err == nil {
+			t.Fatalf("%v succeeded", args)
+		}
+	}
+	if _, found := interactiveCommand("4"); found {
+		t.Fatal("interactive menu retains static export")
 	}
 }
 
@@ -93,14 +103,6 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	webappDir := filepath.Join(runtime.workingDir, "webapp")
-	if err := os.Mkdir(webappDir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(webappDir, "index.html"), []byte(`<base href="./"><script>window.__homeGallery={}</script>`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	runtime.env["REVERIES_WEBAPP_DIR"] = webappDir
 	serverCalled := false
 	runtime.serve = func(serverLaunch) error {
 		serverCalled = true
@@ -113,7 +115,6 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 		"5",
 		"6",
 		"7",
-		"4",
 		"3",
 		"q",
 	}, "\n") + "\n")
@@ -124,7 +125,7 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	}
 	for _, want := range []string{
 		"initialized configuration", "imported 0 files", "expanded configuration",
-		"extracted 0 entries", "database unchanged with 0 entries", "exported 0 entries",
+		"extracted 0 entries", "database unchanged with 0 entries",
 	} {
 		if !strings.Contains(output.String(), want) {
 			t.Errorf("output omits %q:\n%s", want, output.String())
@@ -133,11 +134,8 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	if !serverCalled {
 		t.Fatal("server selection did not dispatch the native server action")
 	}
-	if count := strings.Count(output.String(), "1 init"); count != 8 {
+	if count := strings.Count(output.String(), "1 init"); count != 7 {
 		t.Fatalf("menu rendered %d times, want once per action plus quit", count)
-	}
-	if _, err := os.Stat(filepath.Join(runtime.workingDir, "reveries-export", "index.html")); err != nil {
-		t.Fatalf("static export was not published: %v", err)
 	}
 }
 
