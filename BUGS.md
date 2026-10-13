@@ -1585,16 +1585,19 @@ spells `workpace-concurrency`, which pnpm ignores.
 - **Fix:** label a dirty tree as dirty, pin the bases by digest and the apt
   packages by version, push `:latest` from tags only, spell the pnpm key.
 
-## RV169 — Prefix suggestions can exceed the latency bound (2026-10-13, open)
+## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
 The 100,000-entry route fixture measures 56.799 ms p95 for
 `/api/suggest.json?text=tag0` against the 50 ms bound. Generation metadata
 is precomputed once. The request still filters, sorts, and counts entries.
+With the 400 MiB Go memory budget, peak RSS stays at 450.7 MiB, while
+around search takes 57.150 ms p95, suggestions take 82.258 ms, and prefix
+suggestions take 62.255 ms. Each exceeds the same 50 ms bound.
 
 - **Severity:** medium
 - **Scope:** server search latency
-- **Affected:** prefix suggestions over large result lists
-- **Source:** `go/cmd/reveries/suggest.go`
-- **Measured:** `go/cmd/reveries/search_latency_test.go::TestSearchLatency/suggest-text`, `make -C go test-latency`, 2026-10-13
+- **Affected:** search and suggestions over large result lists
+- **Source:** `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go`
+- **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`, `make -C go test-latency`, 2026-10-13
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
 - **Fix:** evaluate the page cache in spec 3/5; do not add more mechanism in spec 4/2.

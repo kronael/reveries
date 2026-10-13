@@ -21,7 +21,10 @@ test-contract:
 		-run '^TestContract'
 
 test-latency:
-	REVERIES_LATENCY=1 $(GO) test -count=1 -run TestSearchLatency -v ./cmd/reveries
+	@test "$$($(GO) env GOOS)" = linux || \
+		{ echo "The latency and resident-memory gate requires Linux"; exit 1; }
+	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
+		-run TestSearchLatency -v ./cmd/reveries
 
 test-all: test test-latency
 

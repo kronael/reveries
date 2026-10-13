@@ -161,16 +161,24 @@ produce these p95 results without race instrumentation on 2026-10-13:
 
 Eight cases pass. Prefix suggestions exceed 50 ms, recorded as RV169 under
 the owner's instruction to continue without more optimization. The stub
-embedding service receives one warm request. Live Go heap is 366.4 MiB;
-that measurement does not prove peak resident memory below 512 MiB.
+embedding service receives one warm request. Live Go heap is 366.4 MiB.
 
-`make -C go test-latency` runs the synthetic gate. `make test-all` includes it;
+The gallery image and synthetic gate set Go's standard `GOMEMLIMIT` to
+400 MiB, leaving room within the 512 MiB container limit for runtime overhead.
+The same test process peaks at 450.7 MiB resident memory with this budget;
+without the budget it peaks at 768.4 MiB. At the bounded budget, around search
+takes 57.150 ms p95, suggestions take 82.258 ms, and prefix suggestions take
+62.255 ms. These latency failures remain in RV169 under the same continue
+instruction. The memory budget adds no query cache or application mechanism.
+
+`make -C go test-latency` runs the Linux latency and peak resident-memory gate.
+`make test-all` includes it;
 normal tests skip it. The deployed 176-photo smoke gate remains unmeasured for
 this change. Its search and suggestion bound is 250 ms p95 over twenty requests
 each, including the network. Model and image release gates are separate
 requirements and are not established by local browser checks.
 
-Status remains partial for RV169, unmeasured peak RSS and deployed smoke, and
+Status remains partial for RV169, unmeasured deployed smoke, and
 stored names that the grammar cannot represent. Offset pages can shift across
 generations until SSE refreshes the window. A page request is internally
 consistent; multiple requests do not pin one generation.
@@ -190,6 +198,6 @@ consistent; multiple requests do not pin one generation.
 - `go/cmd/reveries/mcp.go` — vector-free entry projection and MCP adapter.
 - `packages/webapp/src/api/usePage.ts` — browser window and request ordering.
 - `packages/webapp/src/AppContext.tsx` — SSE, viewer entry, and selection.
-- `go/cmd/reveries/search_latency_test.go` — synthetic latency fixture.
+- `go/cmd/reveries/search_latency_linux_test.go` — synthetic latency and RSS fixture.
 - `packages/webapp/src/api/page.browser.test.tsx` — paging checks.
 - `tests/e2e/specs/smoke.spec.js` — deployed latency checks.

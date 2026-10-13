@@ -197,7 +197,7 @@ filter as every tile.
 - Two persons who look alike share one group. Naming it tags both; the user
   removes the tag from the wrong photos, and the group keeps the name.
 - Grouping costs one comparison per face and seed. Random descriptors are the
-  worst case, because every face is a seed: `search_latency_test.go` of
+  worst case, because every face is a seed: `search_latency_linux_test.go` of
   spec 4/2 gains one check that groups its 10,000 synthetic faces in under
   5 s. The
   load runs on the refresh path while the old generation serves requests.

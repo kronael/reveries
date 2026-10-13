@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -22,6 +23,16 @@ func TestSearchLatency(t *testing.T) {
 	if os.Getenv("REVERIES_LATENCY") != "1" {
 		t.Skip("set REVERIES_LATENCY=1 to measure the routes; RV169 pins prefix suggestion latency")
 	}
+	t.Cleanup(func() {
+		var usage syscall.Rusage
+		if err := syscall.Getrusage(syscall.RUSAGE_SELF, &usage); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("peak resident memory: %.1f MiB", float64(usage.Maxrss)/1024)
+		if usage.Maxrss > 512*1024 {
+			t.Errorf("peak resident memory exceeds 512 MiB: %d KiB", usage.Maxrss)
+		}
+	})
 	gallery := stateTestGallery(t, nil)
 	var calls atomic.Int32
 	stub := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {

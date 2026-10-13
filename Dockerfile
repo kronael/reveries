@@ -59,7 +59,8 @@ ARG SOURCE_COMMIT=unknown
 LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
-ENV REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+ENV GOMEMLIMIT=400MiB \
+    REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
     REVERIES_WEBAPP_DIR=/app/public \
     HOME=/srv/data/reveries_dev
 
