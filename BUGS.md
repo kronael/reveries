@@ -1145,21 +1145,20 @@ current index was created …`.
 - **Fix:** an advisory lock, or `--no-import-sources` for the service in
   INSTALL.md.
 
-## RV122 — The inference services get 3 GiB, not 2 GiB, and no limit caps swap (2026-10-12, open)
+## RV122 — Compose services do not cap swap (2026-10-12, open)
 
-`docker-compose.yml` sets `mem_limit: 3g` on both inference services, while
-`scripts/image-test.sh` checks the profiles with `--memory 2g` and CLAUDE.md
-states the 2 GiB limit. No service sets `memswap_limit`, and Docker lets a
+`docker-compose.yml` sets `mem_limit: 2g` on both inference services.
+No service sets `memswap_limit`, and Docker lets a
 container with only `memory` set use as much swap again; this part comes from
 Docker's documentation, not from a run.
 
 - **Severity:** medium
 - **Scope:** compose memory limits
 - **Affected:** both inference services
-- **Source:** `docker-compose.yml` (`mem_limit` of `inference-embeddings` and `inference-vision`)
+- **Source:** `docker-compose.yml` (service memory limits)
 - **Measured:** no test — config
 - **Status:** open
-- **Fix:** `mem_limit: 2g`, and `memswap_limit` equal to each `mem_limit`.
+- **Fix:** set `memswap_limit` equal to each `mem_limit`.
 
 ## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
 
