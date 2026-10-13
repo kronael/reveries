@@ -49,27 +49,6 @@ func (gallery *Gallery) executeQuery(
 	return result, nil
 }
 
-// firstEntries reports the entries the index page carries, as the requesting
-// user sees them. A failing query yields none, so the page still renders.
-func (gallery *Gallery) firstEntries(
-	request *http.Request, entries []*query.Entry,
-) []any {
-	first := server.FirstEntries(
-		entries, initialEntryCount,
-		func(all []*query.Entry) ([]*query.Entry, error) {
-			selected, err := gallery.query(request, all, "")
-			if err != nil {
-				gallery.logf(
-					"Failed to query database for first entries. "+
-						"Return empty list: %s", server.ErrorChain(err),
-				)
-			}
-			return selected, err
-		},
-	)
-	return rawEntries(first)
-}
-
 func rawEntries(entries []*query.Entry) []any {
 	raws := make([]any, len(entries))
 	for index, entry := range entries {
@@ -83,7 +62,7 @@ type sharedPage struct {
 	// shared is false for a path that addresses no entry; the page then
 	// carries the first entries.
 	shared          bool
-	entries         []any
+	entries         []*query.Entry
 	metaTags        string
 	disableFeatures bool
 }
@@ -100,7 +79,7 @@ func (gallery *Gallery) sharePage(
 	}
 	page := sharedPage{
 		shared:          true,
-		entries:         []any{},
+		entries:         []*query.Entry{},
 		disableFeatures: kind == "share",
 	}
 	if !server.IsShareID(id) {
@@ -114,7 +93,7 @@ func (gallery *Gallery) sharePage(
 	if len(found) == 0 {
 		return page, nil
 	}
-	page.entries = rawEntries(found[:1])
+	page.entries = found[:1]
 	page.metaTags = server.SocialMetaTags(
 		server.MetaEntryOf(found[0].Fields), gallery.metaRequest(request),
 	)

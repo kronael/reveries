@@ -57,6 +57,10 @@ func pageParameter(params url.Values, key string, fallback, minimum, maximum int
 }
 
 func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, error) {
+	return gallery.searchGenerationPage(request, gallery.snapshot())
+}
+
+func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *galleryGeneration) (searchPage, int, error) {
 	page := searchPage{Items: []searchItem{}}
 	params := request.URL.Query()
 	var err error
@@ -72,7 +76,6 @@ func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, erro
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
-	generation := gallery.snapshot()
 	if generation == nil || generation.header == nil {
 		return page, http.StatusServiceUnavailable, errors.New("database is not loaded")
 	}
@@ -211,5 +214,29 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusInternalServerError, "Could not render entry")
 		return
 	}
-	writeSearchJSON(writer, request, entry)
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(entry, &fields); err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render entry")
+		return
+	}
+	tags := []tagQuery{}
+	for _, tag := range generation.metadata[entries[0]].tags {
+		row := tagQuery{Name: tag.Name, Query: tag.Query}
+		if tag.queryError != nil {
+			row.Error = tag.queryError.Error()
+		}
+		tags = append(tags, row)
+	}
+	fields["tagQueries"], err = json.Marshal(tags)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not render tag queries")
+		return
+	}
+	writeSearchJSON(writer, request, fields)
+}
+
+type tagQuery struct {
+	Name  string `json:"name"`
+	Query string `json:"query,omitempty"`
+	Error string `json:"error,omitempty"`
 }

@@ -6,35 +6,39 @@ status: partial
 
 ## Implementation status
 
-The three JSON routes and search-only query transforms are implemented.
+The three JSON routes, search-only query transforms, compiled similar and
+face plugins, thin HTML bootstrap, and MCP entry integration are implemented.
 The browser still uses the database and event routes. Each loaded generation
 contains immutable query, thin-item, and suggestion metadata. Reloads derive
 that metadata before swapping the generation under the existing RW lock.
 Requests retain one generation through query execution and projection.
 There is no page cache or query-result cache.
 
-The 100,000-entry fixture uses 349.1 MiB of live Go heap. Fifty requests per
+The 100,000-entry fixture uses 366.4 MiB of live Go heap. Fifty requests per
 case through the real route tree give these p95 values without race
 instrumentation on 2026-10-13:
 
 | Request | Measured p95 | Bound |
 | --- | --- | --- |
-| Empty search | 20.448 ms | 50 ms |
-| Tag search | 13.747 ms | 50 ms |
-| Year search | 6.659 ms | 50 ms |
-| Around search | 23.173 ms | 50 ms |
-| Suggestions | 37.618 ms | 50 ms |
-| Suggestions with text | 33.764 ms | 50 ms |
-| Suggestions with query | 15.579 ms | 50 ms |
+| Empty search | 32.876 ms | 50 ms |
+| Tag search | 17.328 ms | 50 ms |
+| Year search | 5.037 ms | 50 ms |
+| Around search | 27.220 ms | 50 ms |
+| Suggestions | 43.028 ms | 50 ms |
+| Suggestions with text | 56.799 ms | 50 ms |
+| Suggestions with query | 17.293 ms | 50 ms |
+| Warm semantic search | 27.815 ms | 200 ms |
+| Similar search | 111.787 ms | 200 ms |
 
 `make -C go test-latency` runs this gate. The root
 `make test-all` invokes it. Normal tests skip it. The fixture covers the
-seven requests above; semantic and similar measurements remain absent.
+nine requests above. Eight cases pass. Prefix suggestions exceed 50 ms
+and remain open as RV169; the owner authorizes the redesign to continue.
+The stub embedding service receives one warm request.
 The heap measurement does not prove peak resident memory under 512 MiB.
 
-Remaining work: compiled similar and face plugins, first-page HTML injection,
-MCP entry-route integration, browser migration, size gate, tree and static
-export removal, and deployed smoke measurements. Directory queries inherit
+Remaining work: browser migration, size gate, tree and static export removal,
+and deployed smoke measurements. Directory queries inherit
 the path case defect recorded as RV93. Suggestions return a visible error
 when the query grammar cannot represent a stored name without changing it.
 No claim of complete route compatibility applies to those gaps.
@@ -160,8 +164,13 @@ an explicit `order by date`. Each row is the first offset of a month. The
 scrubber reads its labels and its jump targets from it. Other orders omit the
 field and the scrubber shows position only.
 
-The index HTML carries the first search page for `q=` as thin items, so the
-stream renders with no request.
+The index HTML carries `window.__homeGallery.searchPage` and `searchQuery`.
+The page has the route's shape with limit 200, and `searchQuery` identifies
+its query. `/view/:id?q=...` carries that query's page around the addressed
+entry. `/share/:id` carries only its one visible entry or an empty page.
+Other paths carry the page for their `q` parameter, empty by default. The
+browser must fetch when its route query differs from `searchQuery`.
+The `entries` key contains thin items during the browser handoff.
 
 ### Query rules on the search route
 
@@ -176,12 +185,19 @@ The syntax is [QUERIES.md](../../QUERIES.md). Two transform rules apply on
 Two compiled query plugins register in `NewQueryExecutor` for every route,
 beside the semantic plugin. `similar:<id prefix>` keeps entries with
 similarity 0.5 or more, the browser's threshold, on embeddings in the same
-space, or on paired legacy `similarityHash` values. `face:<id
+space, or on paired legacy `similarityHash` values. Embedding model, version,
+optional revision, and dimensions must match. Both absent revisions match.
+`face:<id
 prefix>.<index>` keeps faces with an equal `descriptorModel` and a distance
 below that model's threshold: 0.55 for `face-api`, the browser's value, and
 1.128 for `opencv/face_recognition_sface`, OpenCV's published value, keyed
 without the `@` revision. A seed with another model is HTTP 400 (spec 5/4).
-The seed comes from the loaded generation by id prefix. The MCP `search`
+The seed comes from the request's generation by id prefix through the same
+executor and user filter. Hidden and missing seeds both yield no matches.
+Configured user filters cannot contain similar or face seeds because seed
+visibility cannot depend on another seed lookup. Configuration fails visibly.
+Parsed vectors and their norms belong to the immutable generation. Scores
+exist only within the request. The MCP `search`
 tool gains the two keys without a change of its own.
 
 A parse error or an unknown key is HTTP 400, as the native executor already
@@ -241,6 +257,10 @@ entry through the vector-free projection the MCP `get_entry` tool uses
 (`mcpEntry`). The tool reads this route in process. The viewer requests it
 when it opens; the Info panel, the annotations, and the download links render
 from it. The media itself renders from the item's `previews`.
+
+The entry route adds `tagQueries` rows with `name` and `query`, preserving
+the stored `tags`. If the grammar cannot represent a tag, its row has an
+`error` and omits `query`; the full entry remains readable.
 
 ### The browser
 
@@ -366,8 +386,10 @@ the network.
 
 - `go/cmd/reveries/main.go` — the route tree and `handleDatabase`, the paging
   reference the search route mirrors.
-- `go/cmd/reveries/query.go` — `gallery.query` and `firstEntries`: the one
-  executor call both routes use, and the injected first page.
+- `go/cmd/reveries/query.go` — `gallery.query`, the shared executor call.
+- `go/cmd/reveries/bootstrap.go` — the injected first search page.
+- `go/internal/query/vectors.go` — generation vector metadata and cosine scores.
+- `go/internal/server/media_query.go` — similar and face plugins with filtered seeds.
 - `go/internal/server/query_executor.go` — plugin composition; the similar
   and face plugins register here.
 - `go/internal/server/semantic.go` — the semantic plugin and its embedding

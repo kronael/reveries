@@ -28,8 +28,6 @@ import (
 
 const shutdownTimeout = 10 * time.Second
 
-const initialEntryCount = 50
-
 type sourceLaunch struct {
 	Import       bool
 	Watch        bool
@@ -648,19 +646,37 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	}
 
 	username, _ := server.RequestUser(request.Context())
-	loaded := gallery.loadedEntries()
-	share, err := gallery.sharePage(request, loaded)
+	generation := gallery.snapshot()
+	if generation == nil || generation.header == nil {
+		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
+		return
+	}
+	share, err := gallery.sharePage(request, generation.entries)
 	if err != nil {
 		gallery.logf("Failed to query the shared entry: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to query the shared entry. Please see server logs for details")
 		return
 	}
-	entries := share.entries
-	if !share.shared {
-		entries = gallery.firstEntries(request, loaded)
+	bootstrap, bootstrapQuery, status, err := gallery.bootstrapPage(request, generation, share)
+	if err != nil {
+		writeError(writer, status, server.ErrorChain(err))
+		return
+	}
+	entries := []any{}
+	if share.shared {
+		for _, entry := range share.entries {
+			entries = append(entries, generation.metadata[entry].item)
+		}
+	} else {
+		for _, item := range bootstrap.Items {
+			entries = append(entries, item)
+		}
 	}
 	state := server.RequestWebappState(gallery.webapp, username, entries)
+	state.Properties = append(state.Properties,
+		common.Property{Name: "searchPage", Value: bootstrap},
+		common.Property{Name: "searchQuery", Value: bootstrapQuery})
 	if share.disableFeatures {
 		state = server.ShareWebappState(state)
 	}

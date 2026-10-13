@@ -122,6 +122,9 @@ func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 			if err := json.Unmarshal(inspected.StructuredContent.Data, &metadata); err != nil {
 				t.Fatal(err)
 			}
+			if _, found := metadata["tagQueries"]; !found {
+				t.Fatal("MCP get_entry did not use the entry route projection")
+			}
 			var embedding map[string]json.RawMessage
 			if err := json.Unmarshal(metadata["semanticEmbedding"], &embedding); err != nil {
 				t.Fatal(err)

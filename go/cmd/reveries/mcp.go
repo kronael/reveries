@@ -130,20 +130,7 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 				if !mcpEntryID.MatchString(input.ID) {
 					return nil, errors.New("invalid entry id")
 				}
-				result, err := read(ctx, "/api/database.json?q=id:"+input.ID)
-				if err != nil {
-					return nil, err
-				}
-				var database struct {
-					Data []json.RawMessage `json:"data"`
-				}
-				if err := json.Unmarshal(result, &database); err != nil {
-					return nil, err
-				}
-				if len(database.Data) != 1 {
-					return nil, errors.New("entry not found")
-				}
-				return mcpEntry(database.Data[0])
+				return read(ctx, "/api/entry/"+input.ID)
 			})
 		addMCPTool(instance, "tag", "Durably add or remove one tag from gallery entries.",
 			func(ctx context.Context, input mcpTagInput) (json.RawMessage, error) {
