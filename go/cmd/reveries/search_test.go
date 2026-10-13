@@ -102,10 +102,21 @@ func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
 		}
 	}
 	gallery.generation.entries[0].Fields["type"] = "video"
-	gallery.generation.entries[0].Fields["duration"] = float64(12.5)
-	item := thinItem(gallery.generation.entries[0])
-	if item.Seconds == nil || *item.Seconds != 12.5 {
-		t.Fatalf("numeric seconds = %v", item.Seconds)
+	for _, test := range []struct {
+		duration any
+		seconds  float64
+	}{
+		{float64(12.5), 12.5},
+		{"12.5", 12.5},
+		{"00:00:01.000000000", 1},
+		{"01:02:03.500", 3723.5},
+		{"1:30", 90},
+	} {
+		gallery.generation.entries[0].Fields["duration"] = test.duration
+		item := thinItem(gallery.generation.entries[0])
+		if item.Seconds == nil || *item.Seconds != test.seconds {
+			t.Fatalf("duration %v: seconds = %v", test.duration, item.Seconds)
+		}
 	}
 }
 
