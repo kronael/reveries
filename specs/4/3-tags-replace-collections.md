@@ -1,8 +1,20 @@
 ---
-status: planned
+status: shipped
 ---
 
 # Tags replace collections
+
+## Implementation status
+
+Tags and exact source directories supply grouping. The browser uses server-ready
+queries and directory cards; its ordered-items player remains for spec 5/3.
+Collection REST routes and MCP tools, typed actions and generation projection
+are removed. MCP exposes search, get_entry, tag and plugins.
+
+Historical event bytes remain readable and unchanged on append. Collection-only
+events do not mark a photo with a colliding ID. Mixed records still replay valid
+tag actions after unknown object values. New collection writes return 400.
+The fixture is `go/internal/events/testdata/historical-events.ndjson`.
 
 ## Problem
 
@@ -65,9 +77,10 @@ in `tags`, and not removable.
 stays compatible.
 
 - Reading: `Action.Value` decodes a string. Any other JSON value leaves it
-  empty and `apply.go` skips the action, as it skips every action it does
-  not know. A log that holds collection events reads and starts the server. A
-  fixture test in `go/internal/events` holds such a log.
+  empty. The decoder continues through subsequent actions. `apply.go` skips
+  unknown actions and collection-only records; valid tag actions in mixed
+  records still apply. Raw event JSON is preserved on read and append.
+  A fixture test proves that a log with collection events starts the server.
 - Writing: `Validate` has two actions, `addTag` and `removeTag`. A new
   `putCollection` or `deleteCollection` is an unknown action and `POST
   api/events` answers 400.
@@ -103,8 +116,8 @@ its collection filter.
 Tests: `tests/e2e/specs/collections.spec.js`; the collection half of
 `tests/e2e/specs/mcp.spec.js`.
 
-Docs follow when the status moves: the collection sections of
-`ARCHITECTURE.md`, `README.md`, `SCREENS.md`, and `DESIGN.md`.
+Milestone 5 updates the collection sections of `ARCHITECTURE.md`, `README.md`,
+`SCREENS.md`, and `DESIGN.md`.
 
 ## Risks
 
@@ -124,13 +137,14 @@ Docs follow when the status moves: the collection sections of
   write boundary.
 - `go/internal/events/apply.go` — skips an action it does not know; the read
   tolerance.
-- `go/internal/events/collections.go` — the type and projection that go.
+- `go/internal/events/history_test.go` — raw event and tag replay coverage.
+- `go/cmd/reveries/history_test.go` — startup, reload and retired route coverage.
 - `go/internal/query/cmp_table.go`, `go/internal/query/filter_utils.go` —
   `path` and `Dirname`, the directory tag's query and derivation.
 - `go/cmd/reveries/mcp.go` — the tool list.
 - `packages/webapp/src/collections/CollectionPlayer.tsx` — the surface spec
   5/3 moves and turns into the slideshow.
-- `packages/webapp/src/tags/Tags.tsx` — the Tag panel grid that shows
+- `packages/webapp/src/panels/TagPanel.tsx` — the Tag panel grid that shows
   directory cards.
 - `specs/4/2-server-owned-search.md` — the `directories` and `recent`
   suggestion rows.

@@ -111,7 +111,6 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 		},
 		{"files are gated", call{path: "/files/" + previewPath, peer: remote}, 401},
 		{"plugins are gated", call{path: "/api/plugins.json", peer: remote}, 401},
-		{"collections are gated", call{path: "/api/collections.json", peer: remote}, 401},
 		{"the events stream is gated", call{path: "/api/events.json", peer: remote}, 401},
 		{"the index page is gated", call{path: "/", peer: remote}, 401},
 		{"a view page is gated", call{path: "/view/abc", peer: remote}, 401},
@@ -216,7 +215,7 @@ func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
 
 // CORS answers every origin with `*` and approves every preflight before auth,
 // and the REST routes have no cross-origin check, so a page on another site
-// can read the database and change collections or tags from a whitelisted
+// can read the database and change tags from a whitelisted
 // browser.
 func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 	t.Skip("RV91: CORS allows every origin and the REST routes have no cross-origin check")
@@ -233,10 +232,7 @@ func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 		routes.ServeHTTP(recorder, request)
 		return recorder
 	}
-	if got := serve(http.MethodPut, "/api/collections/x", "application/json",
-		`{"id":"x","name":"n","kind":"album","entryIds":[]}`).Code; got != http.StatusForbidden {
-		t.Errorf("cross-site PUT collection: status %d, want 403", got)
-	}
+
 	if got := serve(http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
 		`{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],`+
 			`"actions":[{"action":"addTag","value":"x"}]}`).Code; got != http.StatusForbidden {

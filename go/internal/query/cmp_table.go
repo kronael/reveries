@@ -244,18 +244,18 @@ func compareFileField(
 		var text string
 		switch field {
 		case "index":
-			text = ToLower(object["index"])
+			text, _ = object["index"].(string)
 		case "filename":
-			text = ToLower(object["filename"])
+			text, _ = object["filename"].(string)
 		case "dirname":
 			name, _ := object["filename"].(string)
-			text = ToLower(Dirname(name))
+			text = Dirname(name)
 		case "basename":
 			name, _ := object["filename"].(string)
-			text = ToLower(Basename(name))
+			text = Basename(name)
 		case "ext":
 			name, _ := object["filename"].(string)
-			text = ToLower(Extension(name))
+			text = Extension(name)
 		}
 		if lower {
 			text = ToLower(text)

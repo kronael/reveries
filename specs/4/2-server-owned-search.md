@@ -39,8 +39,8 @@ The heap measurement does not prove peak resident memory under 512 MiB.
 
 The browser size gate passes at 2210 handwritten lines and 449154 JavaScript
 bytes. Tree routes, static export and duplicate bootstrap entries are removed.
-Remaining work includes deployed smoke measurements. Directory queries inherit
-the path case defect recorded as RV93. Suggestions return a visible error
+Remaining work includes deployed smoke measurements. Directory queries compare
+exact paths with case preserved. Suggestions return a visible error
 when the query grammar cannot represent a stored name without changing it.
 No claim of complete route compatibility applies to those gaps.
 

@@ -2,12 +2,7 @@ package query
 
 import "testing"
 
-// compareFileField lowercases the entry's index and filename for `=` and
-// `!=` while the value stays as typed, so an uppercase letter never matches
-// and `!=` then matches everything; QUERIES.md says equality is
-// case-sensitive and the browser compares the raw value.
 func TestCompareEntryFileFieldsKeepTheirCase(t *testing.T) {
-	t.Skip("RV93: compareFileField lowercases the entry value for = and !=")
 	entry := map[string]any{
 		"id": "abcdef0123456789", "type": "image",
 		"files": []any{map[string]any{

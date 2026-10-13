@@ -251,3 +251,45 @@ func TestSuggestionQueriesPreservePunctuation(t *testing.T) {
 		t.Fatal("unrepresentable name must fail visibly")
 	}
 }
+
+func TestDirectorySuggestionQueriesPreserveCaseAndExactMembership(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","files":[{"filename":"Vacation/Sunset.JPG"}]}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","files":[{"filename":"vacation/Sunset.JPG"}]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","files":[{"filename":"Vacation/day/Sunset.JPG"}]}`),
+	})
+	var body suggestions
+	searchResponse(t, gallery, "/api/suggest.json", &body)
+	expected := map[string]string{"Vacation": searchFirstID, "vacation": searchSecondID, "Vacation/day": searchThirdID}
+	if len(body.Directories) != len(expected) {
+		t.Fatalf("directories = %+v", body.Directories)
+	}
+	for _, directory := range body.Directories {
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(directory.Query), &page)
+		if directory.Count != 1 || page.Total != 1 ||
+			page.Items[0].ID != expected[directory.Path] || len(page.Items[0].Tags) != 0 {
+			t.Fatalf("directory %+v returned %+v", directory, page)
+		}
+	}
+	filterSearchGallery(t, gallery, "not path:Vacation")
+	searchResponse(t, gallery, "/api/suggest.json", &body)
+	if len(body.Directories) != 2 {
+		t.Fatalf("filtered directories = %+v", body.Directories)
+	}
+	for _, directory := range body.Directories {
+		if directory.Path == "Vacation" {
+			t.Fatalf("hidden directory = %+v", directory)
+		}
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(directory.Query), &page)
+		if page.Total != 1 || page.Items[0].ID != expected[directory.Path] {
+			t.Fatalf("filtered page = %+v", page)
+		}
+	}
+	var hidden searchPage
+	searchResponse(t, gallery, "/api/search.json?q=path:Vacation", &hidden)
+	if hidden.Total != 0 {
+		t.Fatalf("hidden page = %+v", hidden)
+	}
+}

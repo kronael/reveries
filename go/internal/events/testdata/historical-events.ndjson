@@ -1,0 +1,5 @@
+{"type":"home-gallery/events@1.0","created":"2026-01-01T00:00:00.000Z"}
+{"type":"userAction","id":"collection-put","targetIds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"actions":[{"action":"putCollection","value":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","name":"Old album","kind":"album","entryIds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}}]}
+{"type":"userAction","id":"collection-delete","targetIds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"actions":[{"action":"deleteCollection","value":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+{"type":"userAction","id":"mixed","targetIds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"actions":[{"action":"addTag","value":"before"},{"action":"putCollection","value":{"arbitrary":"historical"}},{"action":"unknown","value":{"nested":[1,true]}},{"action":"addTag","value":"after"}]}
+{"type":"userAction","id":"unknown","targetIds":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"actions":[{"action":"unknown","value":[1,2]}]}

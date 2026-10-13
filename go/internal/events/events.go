@@ -3,9 +3,8 @@ package events
 const HeaderType = "home-gallery/events@1.0"
 
 type Action struct {
-	Action     string      `json:"action"`
-	Value      string      `json:"value"`
-	Collection *Collection `json:"-"`
+	Action string `json:"action"`
+	Value  string `json:"value"`
 }
 
 type Event struct {

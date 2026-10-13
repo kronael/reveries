@@ -29,13 +29,6 @@ type mcpTagInput struct {
 	Tag      string   `json:"tag"`
 	Action   string   `json:"action"`
 }
-type mcpCollectionInput struct {
-	ID       string   `json:"id"`
-	Name     string   `json:"name"`
-	Kind     string   `json:"kind"`
-	EntryIDs []string `json:"entry_ids"`
-}
-
 type mcpResponse struct {
 	header http.Header
 	status int
@@ -151,25 +144,6 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 				event := events.Event{Type: "userAction", ID: rand.Text(), TargetIDs: input.EntryIDs,
 					Actions: []events.Action{{Action: action, Value: input.Tag}}}
 				return mcpREST(ctx, original, routes, http.MethodPost, "/api/events", event)
-			})
-		addMCPTool(instance, "put_collection", "Durably replace an album or slideshow and its ordered members.",
-			func(ctx context.Context, input mcpCollectionInput) (json.RawMessage, error) {
-				collection := events.Collection{ID: input.ID, Name: input.Name, Kind: input.Kind, EntryIDs: input.EntryIDs}
-				return mcpREST(ctx, original, routes, http.MethodPut,
-					"/api/collections/"+url.PathEscape(input.ID), collection)
-			})
-		addMCPTool(instance, "delete_collection", "Durably delete one collection.",
-			func(ctx context.Context, input mcpIDInput) (json.RawMessage, error) {
-				return mcpREST(ctx, original, routes, http.MethodDelete,
-					"/api/collections/"+url.PathEscape(input.ID), nil)
-			})
-		addMCPTool(instance, "list_collections", "List collections in saved order.",
-			func(ctx context.Context, _ struct{}) (json.RawMessage, error) {
-				return read(ctx, "/api/collections.json")
-			})
-		addMCPTool(instance, "get_collection", "Read one collection and its ordered member IDs.",
-			func(ctx context.Context, input mcpIDInput) (json.RawMessage, error) {
-				return read(ctx, "/api/collections/"+url.PathEscape(input.ID))
 			})
 		addMCPTool(instance, "plugins", "Read compiled and HTTP service plugin status.",
 			func(ctx context.Context, _ struct{}) (json.RawMessage, error) {

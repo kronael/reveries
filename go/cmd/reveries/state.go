@@ -15,7 +15,6 @@ type galleryGeneration struct {
 	header      *common.JSObject
 	baseEntries []*query.Entry
 	entries     []*query.Entry
-	collections []events.Collection
 	metadata    map[*query.Entry]*entryMetadata
 	events      []events.Event
 }
@@ -46,12 +45,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setEventsError(err)
 		return err
 	}
-	collections, err := events.ProjectCollections(source)
-	if err != nil {
-		gallery.setEventsError(err)
-		return err
-	}
-	generation := newGeneration(header, baseEntries, entries, source, collections)
+	generation := newGeneration(header, baseEntries, entries, source)
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
 	gallery.databaseError = nil
@@ -79,13 +73,8 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		gallery.setEventsError(err)
 		return err
 	}
-	collections, err := events.ProjectCollections(source)
-	if err != nil {
-		gallery.setEventsError(err)
-		return err
-	}
 	updated := newGeneration(generation.header, generation.baseEntries,
-		entries, source, collections)
+		entries, source)
 	gallery.stateMutex.Lock()
 	gallery.generation = updated
 	gallery.eventsError = nil

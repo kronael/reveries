@@ -21,10 +21,10 @@ type entryMetadata struct {
 
 func newGeneration(
 	header *common.JSObject, base, entries []*query.Entry,
-	source []events.Event, collections []events.Collection,
+	source []events.Event,
 ) *galleryGeneration {
 	generation := &galleryGeneration{
-		header: header, baseEntries: base, collections: collections,
+		header: header, baseEntries: base,
 		entries: make([]*query.Entry, len(entries)), events: source,
 		metadata: make(map[*query.Entry]*entryMetadata, len(entries)),
 	}

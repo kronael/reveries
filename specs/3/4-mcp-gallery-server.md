@@ -7,10 +7,10 @@ status: shipped
 ## Problem
 
 The gallery needs an agent control surface for search, entry inspection, tags,
-collections, and plugin status. A separate MCP process would duplicate HTTP
+and plugin status. A separate MCP process would duplicate HTTP
 client behavior, authentication setup, error mapping, and mutation wiring.
 
-The event log already owns tag and collection mutations. The query engine and
+The event log already owns tag mutations. The query engine and
 route handlers already own reads. MCP must adapt those owners instead of
 creating another state path.
 
@@ -32,24 +32,14 @@ MCP exposes tools only. It does not expose MCP resources in this scope.
 - `search(query)` returns selected entries in deterministic order.
 - `get_entry(id)` returns one entry or a not-found error.
 - `tag(entry_ids, tag, action)` accepts only `add` or `remove`.
-- `put_collection(id, name, kind, entry_ids)` replaces one album or slideshow.
-- `delete_collection(id)` writes a collection tombstone.
-- `list_collections()` returns the collections in saved order, each with its
-  ordered entry IDs.
-- `get_collection(id)` returns one collection and its ordered entry IDs.
 - `plugins()` returns compiled and service plugin status.
 
 Tool results include useful metadata and relative preview URLs. Vector payloads
 are omitted. Semantic search uses the same prepared query path as REST.
 
-## Collections and mutation
+## Mutation
 
-Collections use the existing event log. `putCollection` stores a complete
-`{id, name, kind, entryIds}` value. `deleteCollection` stores a tombstone.
-The event projector supplies the REST route, React view, and MCP tools from one
-ordered state.
-
-Tag and collection tools validate their complete request before append. A
+Tag tools validate their complete request before append. A
 successful tool result follows durable append and projection update. Unknown
 actions fail before persistence.
 

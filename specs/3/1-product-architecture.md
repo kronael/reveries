@@ -76,7 +76,7 @@ The HTTP routes work at `/` and behind a proxy that strips `/reveries/`.
 Generated browser URLs stay relative. API routes return their declared data or
 an API error. They do not return the index HTML for an unknown API route.
 
-Basic authentication protects browser, REST, file, event, collection, and MCP
+Basic authentication protects browser, REST, file, event, and MCP
 routes through one middleware. Static assets and the `/health` and `/ready`
 probes are open. OAuth and tag or path access control are deferred. Query filters limit views but do not form an access boundary. RV83
 tracks file access that is wider than a filtered database view.

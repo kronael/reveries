@@ -192,15 +192,7 @@ func cloneActions(values []Action) []Action {
 	if values == nil {
 		return nil
 	}
-	result := append(make([]Action, 0, len(values)), values...)
-	for index, action := range result {
-		if action.Collection != nil {
-			collection := *action.Collection
-			collection.EntryIDs = cloneStrings(collection.EntryIDs)
-			result[index].Collection = &collection
-		}
-	}
-	return result
+	return append(make([]Action, 0, len(values)), values...)
 }
 
 func decodeValueProperty(value *jsonValue, name string, target any) {

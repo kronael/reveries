@@ -739,28 +739,6 @@ fail closed on the server; these node types stayed open.
 - **Fix:** both handlers return an error for every node type no plugin
   serves.
 
-## RV93 — Go lowercases the file fields on `=` and `!=` (2026-10-12, open)
-
-`compareFileField` lowercases the entry's `index`, `filename`, dirname and
-basename for every operator while the query value stays as typed. The browser
-(`packages/query/src/query/cmp-filter.js`) compares the raw value, and
-QUERIES.md says equality is case-sensitive. A value with an uppercase letter
-never matches, including the documented example `file:vacation/sunset.JPG`,
-and `!=` and `not` then match everything. Observed on a synthetic database:
-`file:Vacation/Sunset.JPG` JS 1, Go 0; `index:Photos` JS 1, Go 0;
-`file != Vacation/Sunset.JPG` JS 5, Go 6. A guest with
-`filter: "not path:Vacation"` still sees `Vacation/Sunset.JPG`, and
-`database remove --query 'not index:Photos'` removes 6 of 6 where JS selects 5.
-
-- **Severity:** high
-- **Scope:** query matching, `index`, `file`, `path`, `filename`
-- **Affected:** every equality on a file field with an uppercase letter, and every `!=` or `not` around one
-- **Source:** `go/internal/query/cmp_table.go` `compareFileField`
-- **Measured:** `go/internal/query/cmp_table_test.go::TestCompareEntryFileFieldsKeepTheirCase`
-- **Status:** open
-- **Fix:** compare the raw values for `=` and `!=`; lowercase only for `~`
-  and `ext`.
-
 ## RV94 — `server --user` and `--ip-whitelist-rule` always fail (2026-10-12, open)
 
 `splitPairs` returns `common.JSObject` values, and the schema validator rejects
@@ -1258,21 +1236,6 @@ credentials … Block client with ip 1.2.3.4 …` followed by a second line.
 - **Measured:** `go/internal/server/auth_test.go::TestAUserNameCannotForgeALogLine`
 - **Status:** open
 - **Fix:** log with `%q`.
-
-## RV134 — A wrong method on the collection routes answers 404 instead of 405 (2026-10-12, open)
-
-`registerCollections` registers method-scoped patterns, so another method
-falls through to the `/api/` catch-all and gets "Unknown API route"; every
-other route answers a JSON 405.
-
-- **Severity:** low
-- **Scope:** Go server, `/api/collections*`
-- **Affected:** every client that probes the collection routes with another method
-- **Source:** `go/cmd/reveries/collections.go` `registerCollections`
-- **Measured:** `go/cmd/reveries/collections_test.go::TestCollectionRoutesAnswer405ForAnotherMethod`
-- **Status:** open
-- **Fix:** register the paths through `methods()`, or add method-less
-  patterns that answer 405.
 
 ## RV135 — The path-cleaning redirect drops the prefix (2026-10-12, open)
 
