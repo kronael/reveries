@@ -1,7 +1,7 @@
 # Reveries visual design
 
 Photos occupy the main surface. A single bar holds navigation and search.
-Search, Tag, and Info share one panel slot. The interface uses dark neutral
+Search, Edit tags, and Details share one panel slot. The interface uses dark neutral
 surfaces, teal for actions and selection, and red for errors.
 Use [screens](SCREENS.md) for behavior and [flows](FLOWS.md) for tasks.
 
@@ -30,26 +30,32 @@ The body uses 16 px `system-ui, sans-serif`. Panel headings use 20 px at weight
 and chips use 14 px. The browser theme color matches `--bg`.
 
 Buttons have an 8 px radius, a 1 px border, and neutral fill. Hover uses
-`--surface-2`. Pressed panel tabs use teal text and border. Disabled controls
+`--surface-2`. Pressed choices use teal text and border. Disabled controls
 use half opacity. Keyboard focus has a 2 px teal outline.
 Chips and date pills have a 24 px radius. The app has no light theme.
 
 ## Bar and panel
 
-The responsive breakpoint is 768 CSS px. The bar is 56 px tall. Desktop places
-it above the content. Phone places it at the bottom and adds the safe-area
-inset. Search and Tag use visible labels. Info appears only in the viewer.
-The desktop search field fills the remaining width.
+The responsive breakpoint is 768 CSS px. The bar is at least 56 px tall.
+Desktop places it above the content with one search field and a trailing Menu.
+Phone places Search and Menu below the stream with the safe-area inset.
+The phone viewer places Back, Search, and Menu above the media. Shared viewers
+show Single photo and Menu. Selection replaces navigation with task actions.
+The stream bar hides while Edit tags owns the count and exit.
 
-The desktop panel is 400 px wide and reduces the media area. The phone panel
-is a sheet over the media, initially `50dvh`, with rounded upper corners.
+The desktop panel is 400 px wide and reduces the media area. The phone sheet
+starts at `50dvh` within the content area, with rounded upper corners.
 Its handle expands or closes it by drag and expands or collapses it by click.
-An expanded viewer sheet keeps space for the top controls.
-Search suggestions use this same slot at both widths.
+Input focus expands the sheet until collapse or exit. The heading and Close or
+Done action stay at the top while the panel scrolls. Desktop Search reuses the bar's input;
+phone Search uses one input in the sheet.
 
-The status strip is 44 px tall and sits next to the bar on the content side.
-It shows query and selection chips. A seed thumbnail is 44 px square.
+The stream status strip is 44 px tall. It shows a named query context and clear
+action. Desktop plain queries stay in the field with Clear search.
+Phone queries appear in the strip. The viewer has no query strip.
+A seed thumbnail is 44 px square.
 See [NavBar](packages/webapp/src/navbar/NavBar.tsx),
+[Menu](packages/webapp/src/navbar/Menu.tsx),
 [StatusStrip](packages/webapp/src/navbar/StatusStrip.tsx), and
 [PanelSlot](packages/webapp/src/panels/PanelSlot.tsx).
 
@@ -69,7 +75,7 @@ Tiles use `object-fit: cover`. Their placeholder is the server's `color`, with
 `--surface-2` as fallback. A video badge shows the play glyph and duration.
 Selected tiles have a 3 px inset teal outline.
 
-A check circle appears on hover, keyboard focus, selected tiles, or Tag
+A check circle appears on hover, keyboard focus, selected tiles, or
 selection mode. Coarse pointers keep it hidden until selection is active.
 The date pill sits at the right edge and appears during scrolling. Its
 vertical overview lists server month offsets or a photo-position slider.
@@ -78,14 +84,15 @@ See [List](packages/webapp/src/list/List.tsx) and
 
 ## Tags and search
 
-Search suggestions use labelled chip groups. Tag cards have square covers,
-names, and counts. The desktop grid has two columns; phone columns have a
-120 px minimum. Directory cards show a folder glyph and final path segment.
-Their accessible name keeps the full path.
+Search suggestions use labelled chip groups with counts and small cover images.
+Folder chips show a folder glyph and final path segment. Their accessible name
+keeps the full path. Finding a group never activates selection.
 
-Tag operations show Sending or Retry chips. Alerts and failed requests use
-`--danger`. Tags applied to part of a selection show a fraction. The panel
-has no Save footer: Enter or comma commits the name.
+Edit tags shows up to eight 48 px target thumbnails, the full target count,
+current tags, an input with Add, recent tags, and write status. Partial tags
+show a fraction. Add, Enter, and comma commit a name; Done exits the task.
+Sending and Retry labels identify pending and failed writes. Errors use
+`--danger` with visible alert text. Success states name the tag and target count.
 See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx) and
 [TagPanel](packages/webapp/src/panels/TagPanel.tsx).
 
@@ -93,16 +100,17 @@ See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx) and
 
 The viewer uses pure black. Images use `object-fit: contain`; zoom and pan
 apply a transform. Desktop previous and next buttons sit at the media edges.
-Coarse pointers hide those buttons and use swipes. More stays at the upper
-right. On phone, Back and Info occupy the upper edge while Search and Tag
-remain in the bottom bar.
+Phone previous and next buttons sit near the lower media edge. Swipes also
+navigate. A one-result viewer has no arrows. The phone viewer has one upper bar
+and no bottom bar or query strip.
+Menu stays at the trailing edge and uses the shared raised surface and radius.
 
 Chrome fades after two idle seconds on a fine pointer. Pointer movement or a
 media tap restores it. Panels, menus, and keyboard focus keep controls visible.
 Video playback hides chrome and pause restores it. Hidden chrome cannot take
-keyboard focus. The More menu uses the shared raised surface and radius.
+keyboard focus. The menu lists only actions for the current surface.
 
-Info uses the shared panel slot. Face rectangles use teal and object rectangles
+Details uses the shared panel slot. Face rectangles use teal and object rectangles
 use secondary gray. Rectangle sizes follow image coordinates rather than a
 minimum control size. The video element supplies native playback controls.
 See [MediaView](packages/webapp/src/single/MediaView.tsx),

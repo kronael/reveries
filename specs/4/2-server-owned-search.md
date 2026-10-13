@@ -67,7 +67,7 @@ in `tagQueries`, so the entry stays readable. Stored tags are unchanged.
 
 HTML injects `searchPage` and `searchQuery` for the first render. A view page
 uses `around`; a share page contains only its visible entry. The full entry
-request supplies Info, annotations, and download metadata. It does not supply
+request supplies Details, annotations, and download metadata. It does not supply
 embedding arrays, similarity hashes, or face descriptors.
 
 ## Query semantics
@@ -91,8 +91,12 @@ request. Parse errors and unknown comparisons return HTTP 400.
 [QUERIES.md](../../QUERIES.md) records syntax and remaining unsupported-expression
 limits.
 
-The browser joins route context before entered text so a trailing order clause
-stays last. Suggestion chips use the server's query string without quoting it.
+The browser submits visible search text through one AppContext function from
+ordinary gallery surfaces, including the viewer and map. It opens a new result
+list without adding hidden route context. Suggestions use an empty `q` within
+the server's user filter. Shared viewers expose no global search; their tag
+suggestions use an explicit entry-ID scope. Chips use the server's query string
+without quoting it.
 The standalone map submits current bounds and the active query with
 `limit=1000`. It names the subset when the total exceeds its displayed items.
 
@@ -120,18 +124,18 @@ packages or URL-configured services.
 ## Acceptance and gaps
 
 Checks on 2026-10-13 passed all 16 Go race packages with serial package
-execution, Go analysis, 52 browser component tests in eight files, and three
+execution, Go analysis, 62 browser component tests in nine files, and three
 local browser flows. The flows cover auth, prefixes, phone controls, source
 watching, tags, video durations, and restart. Desktop and phone screenshots
 were inspected. Browser typecheck, build, and size checks pass:
 
 | Measure | Result | Budget |
 | --- | --- | --- |
-| Handwritten TS/TSX lines | 2,324 | 3,500 |
-| All shipped JavaScript bytes | 444,617 | 450,000 |
+| Handwritten TS/TSX lines | 2,399 | 3,500 |
+| All shipped JavaScript bytes | 446,393 | 450,000 |
 | Banned browser APIs outside the preference module | 0 | 0 |
 
-JavaScript bytes include 443,065 main-bundle bytes and the 1,552-byte optional
+JavaScript bytes include 444,841 main-bundle bytes and the 1,552-byte optional
 remote-console asset. `scripts/webapp-size.sh` runs through `make right-webapp`
 and scans production TS/TSX and public scripts. Tests and generated schema
 types are outside the source-line count.
@@ -140,7 +144,7 @@ The final root fast checks pass all 16 Go race packages with serial package
 execution, eight harness tests, 35 developer-tool tests, five Vitest unit
 tests, 34 Python tests, and migration. Ten Python tests retain their
 expected-failure marks. Full Go analysis, browser types and build, and Python
-types pass. Vitest also passes all 52 browser tests; three local flows pass.
+types pass. The browser checks and local flows pass as recorded above.
 
 Both pinned real-model adapter gates pass. A fresh native pipeline passes
 all 176 semantic, object and face artifact sets and a 176-entry database.

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
-import { renderGallery } from '../test/gallery'
+import { renderGallery, menuAction } from '../test/gallery'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
 import { getHigherPreviewUrl, getLowerPreviewUrl } from '../utils/preview'
@@ -56,7 +56,7 @@ describe('media elements', () => {
       {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
     ], tagQueries: [{name: 'summer trip', query: 'tag:"summer trip"'}, {name: 'unrepresentable', error: 'cannot quote tag'}]}))))
     renderGallery('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
+    await menuAction('Show details')
     expect(await screen.findByText('Face')).toBeTruthy()
     expect(screen.getByText('female (~22y)')).toBeTruthy()
     expect(screen.queryByText(/unknown|~0y/)).toBeNull()
@@ -74,7 +74,7 @@ describe('media elements', () => {
       return new HttpResponse(null, {status: 204})
     }))
     renderGallery('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    await menuAction('Edit tags')
     await userEvent.click(await screen.findByRole('button', {name: 'Remove tag summer'}))
     await waitFor(() => expect(saved).toMatchObject({targetIds: ['one'], actions: [{action: 'removeTag', value: 'summer'}]}))
   })
@@ -82,7 +82,7 @@ describe('media elements', () => {
   it('RV168: shows zero latitude and longitude with a map action', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
+    await menuAction('Show details')
     const button = await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'})
     await userEvent.click(button)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
@@ -92,14 +92,14 @@ describe('media elements', () => {
   it('RV103: panel focus suppresses viewer navigation and closed panels restore it', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Tag'}))
+    await menuAction('Edit tags')
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
     const input = await screen.findByRole('combobox', {name: 'Add tag'})
     await userEvent.fill(input, 'jks')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Close Tag'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
@@ -148,8 +148,9 @@ describe('media elements', () => {
     seedViewer()
     window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
     renderGallery('/view/one')
-    await userEvent.click(screen.getByRole('button', {name: 'Info'}))
-    const link = await screen.findByRole('link', {name: 'Download Trips/Summer image.jpg'})
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Menu'}))
+    const link = await screen.findByRole('link', {name: 'Download original'})
     expect(link.getAttribute('href')).toBe(`${location.origin}/reveries/api/sources/Camera%20roll/Trips/Summer%20image.jpg`)
     expect(getHigherPreviewUrl(item().previews, 100)).toBe(`${location.origin}/reveries/files/image-preview-128.jpg`)
     expect(toAbsoluteUrl('share/one')).toBe(`${location.origin}/reveries/share/one`)
@@ -161,7 +162,11 @@ describe('media elements', () => {
     renderGallery('/view/one')
     expect(screen.queryByRole('button', {name: /Back/})).toBeNull()
     expect(screen.queryByRole('button', {name: 'Next photo'})).toBeNull()
-    expect(screen.queryByRole('button', {name: 'Info'})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Menu'}))
+    for (const name of ['Show details', 'Edit tags', 'Find similar photos'])
+      expect(screen.queryByRole('button', {name})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Menu'}))
+    ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}isam')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
   })

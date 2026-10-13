@@ -23,8 +23,9 @@ does not match `2024/holiday/day1`. Directories are not persisted in `tags` or
 the event log, and a tag action cannot remove their membership.
 
 The suggestion route supplies directory counts, covers, and ready queries.
-Search shows a Directories group. Tag shows directory cards after tag cards,
-with a folder glyph, final path segment, count, and full-path accessible name.
+Search shows Tags and Folders groups with covers and counts. Folder chips use
+a folder glyph, final path segment, and full-path accessible name. Edit tags
+contains mutations; browsing tags and folders keeps photos in viewing mode.
 Server visibility filters apply to counts, covers, and the resulting query.
 The suggestion limit and prefix filter bound large directory lists.
 
@@ -64,5 +65,6 @@ libraries readable without a collection projection or data migration.
 - `go/cmd/reveries/search_test.go` — case and visibility checks.
 - `go/internal/query/cmp_table.go` — exact file-field comparisons.
 - `go/cmd/reveries/mcp.go` — the four tools.
-- `packages/webapp/src/panels/TagPanel.tsx` — tags and directory cards.
+- `packages/webapp/src/panels/SearchPanel.tsx` — tag and folder discovery.
+- `packages/webapp/src/panels/TagPanel.tsx` — explicit tag edits.
 - `packages/webapp/src/collections/CollectionPlayer.tsx` — ordered playback module.

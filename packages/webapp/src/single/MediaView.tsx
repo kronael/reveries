@@ -3,11 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import Hammer from 'hammerjs'
 import { useAppContext } from '../AppContext'
 import { viewerPath } from '../routes'
-import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
-import { sourceUrl } from './Details'
 
 export function MediaView() {
   const app = useAppContext()
@@ -16,8 +14,7 @@ export function MediaView() {
   const navigate = useNavigate()
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
-  const [menu, setMenu] = useState(false)
-  const [actionError, setActionError] = useState('')
+  const {menu} = app
   const playing = useRef(false)
   const index = page.items.findIndex(item => item.id.startsWith(route.id))
   const item = page.items[index]
@@ -36,7 +33,7 @@ export function MediaView() {
   }, [item, index, page.offset])
 
   async function move(position: number) {
-    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
+    if (app.panel === 'tag' || menu || disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
     const target = Math.max(0, Math.min(page.total - 1, position))
     let next = page
     if (target >= page.offset + page.items.length)
@@ -49,7 +46,7 @@ export function MediaView() {
   }
 
   function showMap() {
-    if (disabled('map')) return
+    if (disabled('map') || route.shared) return
     const lat = fullEntry?.latitude ?? item?.lat
     const lng = fullEntry?.longitude ?? item?.lng
     const params = new URLSearchParams({q: route.query})
@@ -69,13 +66,13 @@ export function MediaView() {
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (app.panel) return
+      if (app.panel || menu) return
       const editing = (event.target as HTMLElement)
         .closest('input, textarea, select, button, a, video, [contenteditable="true"]')
       if (editing) return
       const key = event.key.toLowerCase()
       const step = event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
-      if (!disabled('nav')) {
+      if (!disabled('nav') && !route.shared) {
         if (['arrowleft', 'j', 'backspace'].includes(key)) void move(page.offset + index - step)
         else if (['arrowright', 'k', ' '].includes(key)) void move(page.offset + index + step)
         else if (key === 'home') void move(0)
@@ -84,8 +81,8 @@ export function MediaView() {
         else if (key === 'c') navigate(viewerPath(route.id, ''), {state: {returnTo: '/'}})
       }
       if (key === 'i' && !disabled('detail')) app.openPanel('info')
-      if (key === 'a' && !disabled('annotation')) setShowAnnotations(!showAnnotations)
-      if (key === 's' && !disabled('similar')) navigate(`/similar/${route.id}`)
+      if (key === 'a' && !disabled('annotation') && !route.shared) setShowAnnotations(!showAnnotations)
+      if (key === 's' && !disabled('similar') && !route.shared) navigate(`/similar/${route.id}`)
       if (key === 't') setChrome(!chrome)
       if (key === 'm') showMap()
       if (['arrowleft', 'arrowright', 'j', 'k', ' ', 'backspace', 'home', 'end', 'escape',
@@ -111,7 +108,7 @@ export function MediaView() {
   }, [route.id, app.panel, menu])
 
   return <main className="viewer">
-    {(error || entryError || actionError) && <p role="alert">{error || entryError || actionError}</p>}
+    {(error || entryError) && <p role="alert">{error || entryError}</p>}
     {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
     {media && <div className="viewer-media" onClick={event => {
       if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, video')) setChrome(!chrome)
@@ -120,33 +117,18 @@ export function MediaView() {
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={event => dispatch({type: event.direction === Hammer.DIRECTION_LEFT ? 'next' : 'prev'})}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
-            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation')} />
+            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
         </Zoomable>}
     </div>}
     <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
-      {!disabled('nav') && !route.shared && <>
+      {!disabled('nav') && !route.shared && page.total > 1 && <>
         <button className="previous" aria-label="Previous photo"
-          disabled={loading || !!error || index < 0 || page.offset + index <= 0}
+          disabled={app.panel === 'tag' || menu || loading || !!error || index < 0 || page.offset + index <= 0}
           onClick={() => dispatch({type: 'prev'})}>‹</button>
         <button className="next" aria-label="Next photo"
-          disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
+          disabled={app.panel === 'tag' || menu || loading || !!error || index < 0 || page.offset + index >= page.total - 1}
           onClick={() => dispatch({type: 'next'})}>›</button>
       </>}
-      <button className="more-button" aria-expanded={menu} onClick={() => setMenu(!menu)}>More</button>
-      {menu && <div className="more-menu">
-        {!disabled('similar') && <button onClick={() => navigate(`/similar/${route.id}`)}>Similar photos</button>}
-        {!disabled('annotation') && <button onClick={() => setShowAnnotations(!showAnnotations)}>
-          Faces and objects</button>}
-        <button onClick={() => navigator.clipboard.writeText(toAbsoluteUrl(`share/${route.id}`))
-          .catch(reason => setActionError(reason.message))}>Copy link</button>
-        {fullEntry?.files?.filter(file => app.config.sources?.some(source =>
-          source.downloadable && source.indexName === file.index))
-          .map(file => <a key={file.filename} href={sourceUrl(file.index, file.filename)} download>
-            Download original {file.filename}</a>)}
-        {!disabled('nav') && <button onClick={() => navigate(viewerPath(route.id, ''), {state: {returnTo: '/'}})}>
-          Show in all photos</button>}
-        {!disabled('map') && <button onClick={showMap}>Show on map</button>}
-      </div>}
     </div>
   </main>
 }

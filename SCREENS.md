@@ -18,7 +18,7 @@ Paths below omit the deployment prefix.
 | `/search/:term` | Query results | Always registered |
 | `/years` | Stream with Search open on year suggestions | Requires the `date` page feature |
 | `/years/:year` | Year results with optional `?q=` | Requires the `date` page feature |
-| `/tags` | Stream with Tag open | Requires the `tag` page feature |
+| `/tags` | Stream with Search open on tag suggestions | Requires the `tag` page feature |
 | `/map` | Standalone map with optional `q`, `lat`, `lng`, and `zoom` | Requires the `map` page feature |
 | `/view/:id` | Viewer in the query supplied by `?q=` | Always registered |
 | `/share/:id` | Viewer scoped to one visible entry | Always registered |
@@ -26,7 +26,7 @@ Paths below omit the deployment prefix.
 | `/faces/:id/:faceIndex` | Face results with optional `?q=` | Always registered |
 | Unmatched or disabled route | Redirect to `/` | History replacement |
 
-Videos is a `type:video` search. Search, Tag, and viewer-only Info are the
+Videos is a `type:video` search. Search, Edit tags, and viewer-only Details are the
 registered panels. Places, Journeys, and Play belong to draft specs 5 and have
 no panel or tab. There is no collection, settings, upload, login, plugin-status,
 named-person, MCP-control, or administration screen.
@@ -38,24 +38,37 @@ A matching query uses that page for the first render. Other queries request
 `/api/search.json`. The browser does not load the full catalogue or replay the
 event log. See [page loading](packages/webapp/src/api/usePage.ts).
 
-The desktop bar contains the gallery title or viewer Back action, a search
-field, and available panel tabs. The phone bar contains labelled Search and
-Tag tabs. Viewer Back, Info, and More remain near the top of the phone screen.
-Feature flags can hide the related controls.
+The desktop bar contains the gallery title or viewer Back action, one search
+field, and Menu. The phone stream places Search and Menu at the bottom.
+The phone viewer places Back, Search, and Menu at the top. It has no bottom
+bar or query strip. Feature flags hide related controls.
 
-Search suggestions use the shared panel slot on both widths. Desktop focus
-stays in the bar field. The phone Search tab focuses the sheet field. `/`
-focuses desktop search or opens phone search unless a form field has focus.
+Menu contains contextual actions, not a second route catalogue:
 
-A desktop panel occupies 400 px beside the media. A phone panel overlays the
-lower half of the viewport. Drag its handle up to expand or down to close.
-The handle button expands or collapses it with the keyboard. Close dismisses
-the panel. At most one panel is open.
+| Surface | Actions in order |
+| --- | --- |
+| Stream | Select photos; Open map when enabled |
+| Map | View photos, with the current query |
+| Viewer | Edit tags; Show details; Find similar photos; Download original when available; Copy link |
+| Selection | Count, Edit tags, Select all loaded, Clear selection, Done in the bar; no Menu |
 
-A status strip shows the active query and selection count with separate clear
-actions. Year, video, directory, similar-image, and face contexts have readable
-labels. Similar and face contexts include the seed thumbnail when available.
-See [navigation](packages/webapp/src/navbar/NavBar.tsx),
+Search suggestions use the shared panel slot. Desktop focus stays in the bar's
+single input. Phone Search focuses the sheet's input. `/` opens Search unless
+a form field has focus or a selection task is active.
+
+A desktop panel occupies 400 px beside the media. A phone panel initially
+occupies half the content height. Drag its handle up to expand or down to close.
+The handle button expands or collapses it without dragging. Input focus expands the
+sheet until collapse or exit to keep controls reachable. Close dismisses Search or Details;
+Done closes Edit tags. At most one panel is open.
+
+The stream's status strip names year, video, directory, similar-image, and face
+contexts. Similar and face contexts include the seed thumbnail when available.
+Desktop plain queries stay in the search field with a Clear search action;
+phone queries appear in the strip. Clear search returns to the whole stream.
+Selection replaces navigation with task controls. The stream bar hides while
+Edit tags owns the count and exit. See [navigation](packages/webapp/src/navbar/NavBar.tsx),
+[Menu](packages/webapp/src/navbar/Menu.tsx),
 [status strip](packages/webapp/src/navbar/StatusStrip.tsx), and
 [panel slot](packages/webapp/src/panels/PanelSlot.tsx).
 
@@ -80,26 +93,33 @@ An image that cannot decode has no dedicated tile recovery action.
 
 ### Selection
 
-A tile check circle, Shift-click, or touch long press opens Tag and selects
-photos. With Tag open, tile clicks toggle selection. Shift-click selects a
-range within the loaded window. Moving a touch cancels its pending long press.
+Menu → Select photos starts a selection task without opening the editor.
+A tile check circle, Shift-click, or touch long press also starts selection.
+Tile clicks toggle targets only during this task. Browsing tags and folders
+keeps tile clicks in viewing mode. Edit tags opens the editor for the selection.
+Shift-click selects a range within the loaded window. Moving a touch cancels
+its pending long press.
 
 Select all loaded selects only the current window. Clear selection empties it.
-Selection lives in memory. Closing Tag or switching to another panel clears
-it. A completed page reset removes IDs absent from the new window.
-Selected tiles have a teal outline. The count states the tag targets.
+Selection lives in memory. Done, a route change, or another panel clears it.
+A completed page reset removes IDs absent from the new window. Selected tiles
+have a teal outline. The count and editor thumbnails identify the targets.
 See [tile interaction](packages/webapp/src/list/FluentList.tsx) and
 [selection state](packages/webapp/src/AppContext.tsx).
 
 ## Search and suggestions
 
-Enter submits the search field. Text on year, similar, and face routes keeps
-the route context through `?q=`. Suggestion chips submit the exact query string
-from the server. The browser does not quote stored names or parse queries.
+Enter or Search submits the one search field. Search from the stream, viewer,
+year, similar, face, or map surface opens a new result list. It uses the text
+shown in the field, with no hidden route filter. Suggestions use an empty `q`
+for gallery-wide discovery within the server's user filter. Chips submit the
+server's exact query string. The browser does not quote names or parse queries.
 
-Search offers tag, directory, year, place, and video suggestions. All tags
-opens Tag. Open map navigates to the standalone map with the current query.
-The `tag`, `date`, `map`, and `video` page flags govern those choices.
+Search offers tags, folders, years, places, and videos. Tag and folder chips
+show covers and counts. Folder labels show the final segment and a folder glyph;
+the accessible name is the full path. A folder opens an exact `path:` query.
+The `tag`, `date`, `map`, and `video` flags govern these choices. Menu → Open map
+keeps the current query. Menu → View photos returns from the map to that query.
 
 Bare text uses semantic search on `/api/search.json` and `/api/suggest.json`.
 Structured terms such as `tag:holiday`, `year:2024`, and `type:video` filter
@@ -119,10 +139,11 @@ suggestion request fails visibly. Entry tag links report those errors per tag.
 See [search panel](packages/webapp/src/panels/SearchPanel.tsx) and
 [media queries](go/internal/server/media_query.go).
 
-## Tag panel
+## Edit tags panel
 
-Tag edits target selected loaded items or the open viewer entry. Enter or
-comma commits each trimmed, distinct name as its own event. Recent chips also
+Tag edits target selected loaded items or the open viewer entry. The panel
+shows target thumbnails and a count. Add, Enter, or comma commits each trimmed,
+distinct name as its own event. Recent chips also
 add a tag. Removing a displayed tag targets only selected entries that have
 that exact spelling. A partial tag shows its count among the selected items.
 
@@ -130,12 +151,13 @@ Each request has a UUID and fixed target IDs. Sending chips show pending
 requests. A failed chip shows Retry and an alert. Retrying sends the same event,
 including its ID and targets. Pending and failed requests survive panel changes
 in application memory; reloading the page discards them. Successful responses
-clear the request chip. SSE refreshes the projected page and viewer entry.
+clear the request chip and show the action and target count for the current
+targets. SSE refreshes the projected page and viewer entry.
+Done exits the task; writes do not wait for Done.
+Menu → Tag changes reopens pending or failed writes after leaving the task.
 
-All tags shows cover cards and counts from the server. Directory cards follow
-tag cards and show the final path segment, a folder glyph, and the count.
-Their accessible name is the full path. A card opens an exact, case-sensitive
-`path:` query. Directory groups are not stored tags and have no removal action.
+Tag and folder discovery lives in Search. Directory groups are not stored tags
+and have no removal action. The editor contains only tag changes.
 
 Editing flags suppress mutation controls while permitted tag browsing remains
 available. See [TagPanel](packages/webapp/src/panels/TagPanel.tsx) and
@@ -143,7 +165,7 @@ available. See [TagPanel](packages/webapp/src/panels/TagPanel.tsx) and
 
 ## Map and popups
 
-Search → Open map and viewer Show on map reach the standalone
+Menu → Open map and Details → Show on map reach the standalone
 [map](packages/webapp/src/map/Map.tsx). `lat`, `lng`, and `zoom` keep its view in
 the URL. Each move requests the current bounds and query from search, with a
 maximum of 1,000 items. A subset notice asks the user to zoom in when more
@@ -160,19 +182,28 @@ cluster membership. See [markers](packages/webapp/src/map/EntryMarker.tsx) and
 ## Image and video viewer
 
 [MediaView](packages/webapp/src/single/MediaView.tsx) uses `around` to load the
-page containing a linked ID. It separately fetches `/api/entry/{id}` for Info,
+page containing a linked ID. It separately fetches `/api/entry/{id}` for Details,
 files, tags, and annotations. The entry route omits vector payloads.
-Shared links constrain the page to one visible entry and disable next/previous
-navigation. Missing entries and request failures have visible messages.
+Shared links show Single photo and constrain the page to one visible entry.
+They expose no global search, Back, adjacent navigation, or query-expanding
+links and shortcuts. Details, tags, permitted originals, and Copy link remain.
+Tag suggestions use `q=id:<entry>`. Missing entries and request failures have
+visible messages.
 
 Desktop arrows and keyboard movement navigate the query, fetching adjacent
-pages as needed. Coarse pointers use swipes. Back returns to the originating
-list or the query URL. SSE refreshes around the current viewer ID.
+pages as needed. Phone arrows provide tap navigation; swipes are shortcuts.
+A one-result viewer has no navigation arrows.
+Back returns to the originating list or query URL. Search from a viewer opens
+results; a photo opened there returns to those results. Browser Back from the
+new results returns to the starting viewer. SSE refreshes around the current ID.
 
-More offers Similar photos, Faces and objects, Copy link, allowed original
-downloads, Show in all photos, and Show on map. Feature flags govern related
-actions. Copy link uses `/share/:id`, preserves the deployment base, and reports
-clipboard errors. It creates no token or permission grant.
+Menu owns Edit tags, Show details, Find similar photos, allowed original
+downloads, and Copy link. Multiple originals expand within the same menu.
+Details owns Faces and objects, Show in all photos for filtered viewers,
+and Show on map.
+Feature flags govern related actions. Copy link uses `/share/:id`, preserves
+the deployment base, and reports success or clipboard errors. It creates no
+token or permission grant.
 
 On a fine pointer, chrome hides after two idle seconds. Mouse movement restores
 it. A media tap toggles chrome. Open panels, the menu, and keyboard focus keep
@@ -206,13 +237,13 @@ browser-dependent fullscreen. The paused overlay supports play and swipe.
 Native video interaction takes over during playback. Missing previews or
 unsupported codecs follow native media failure behavior.
 
-### Info and annotations
+### Details and annotations
 
-[Info](packages/webapp/src/single/Details.tsx) shows identity, type, dimensions,
-date, files, video duration, tags, and available location, camera, object, and
-face metadata. Date chips and server-provided tag queries open searches.
-Download links require a source marked downloadable by server configuration.
-Missing camera values can leave sparse labels.
+[Details](packages/webapp/src/single/Details.tsx) leads with date, location,
+files, dimensions, video duration, tags, and available camera values. Empty
+location and camera sections and unknown or negative camera values stay hidden.
+Technical details holds identity and type at the end. Date and server-provided
+tag queries open searches in ordinary viewers. Download choices live in Menu.
 
 [Annotations](packages/webapp/src/single/MediaAnnotations.tsx) draw normalized
 face and object rectangles. Face actions open the matching face query.
@@ -232,7 +263,7 @@ has focus. Feature flags suppress their named actions.
 | Ctrl with a movement key | Move by ten entries |
 | Ctrl+Shift with a movement key | Move by one hundred entries |
 | Escape | Back to the list |
-| `i` | Open Info |
+| `i` | Open Details |
 | `a` | Toggle annotations |
 | `s` | Similar photos |
 | `c` | Show current entry in all photos |

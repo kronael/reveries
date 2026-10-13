@@ -26,20 +26,25 @@ Browsing writes no gallery files. See
 ## Find media by date, tag, directory, or type
 
 1. Focus desktop search or choose Search on a phone.
-2. Choose a suggestion, Videos, or All tags.
-3. Open a tag or directory cover card when using Tag.
-4. Open a result or submit another filter.
+2. Choose a tag, folder, year, place, or Videos suggestion.
+3. Open a result or submit another filter.
+4. Choose Back in the viewer to return to the result and its row.
 
 Suggestions come from the server with counts and ready query strings.
-Directory cards use exact, case-sensitive paths; a parent directory does not
+Folder chips use exact, case-sensitive paths; a parent directory does not
 include its children. Years and ordinary searches default to descending date
-order. Search on a year, similar-image, or face route keeps that context.
-The status strip shows the active filter and a clear action.
+order. Search works from ordinary stream, viewer, and map surfaces. It opens
+a new result list for exactly the text shown in the field. It does not append
+a hidden year, similar-image, or face context. Suggestions search the gallery
+within the server's user filter. Browsing a suggestion does not select photos.
+The search field or phone status strip shows the query.
+
+From a viewer, submit a new query and open a result. Viewer Back returns to
+that new list. Browser Back from the new list returns to the starting viewer.
 
 A syntax or unsupported comparison error appears as an alert. Some stored
 names cannot be expressed by the query grammar; those suggestions fail visibly.
-See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx),
-[TagPanel](packages/webapp/src/panels/TagPanel.tsx), and
+See [SearchPanel](packages/webapp/src/panels/SearchPanel.tsx) and
 [suggestion queries](go/cmd/reveries/suggest.go).
 
 ## Search by meaning
@@ -72,8 +77,8 @@ See [search transforms](go/internal/server/search_query.go) and
 ## Find similar images or faces
 
 1. Open the seed image.
-2. Choose More → Similar photos for an image query.
-3. Use Info or an annotation's face action for a face query.
+2. Choose Menu → Find similar photos for an image query.
+3. Use Details or an annotation's face action for a face query.
 4. Open a match or add a `?q=` filter.
 
 Go resolves the seed through the user's filter. Similar-image search compares
@@ -86,7 +91,7 @@ The query creates no named-person record. See
 
 ## Browse a place
 
-1. Choose Search → Open map, or Show on map in the viewer.
+1. Choose Menu → Open map, or Details → Show on map in the viewer.
 2. Pan or zoom to the location.
 3. Open a marker or cluster.
 4. Choose a preview or a coordinate/date-range link.
@@ -101,37 +106,39 @@ See [map](packages/webapp/src/map/Map.tsx) and
 
 ## Tag one image or a selection
 
-1. Open Tag in the viewer, or select stream tiles with their check circles.
-2. Review the selection count. Select all loaded covers only loaded items.
-3. Enter a tag and press Enter or comma, or choose a Recent chip.
-4. Use a tag's remove control to remove it from selected entries that have it.
-5. If a request fails, read its alert and choose its Retry chip.
+1. In the viewer, choose Menu → Edit tags. In the stream, choose Menu → Select photos.
+2. For a batch, select photos, review the count, and choose Edit tags.
+3. Enter a tag and choose Add. Enter and comma also commit; Recent chips add tags.
+4. Check the saved action and target count. A tag's remove control targets only photos that have it.
+5. Choose Done to exit. If a request fails, read its alert and choose Retry.
 
 Each committed name sends one event with a fixed ID and target list. The server
 validates and appends it, projects the generation, and then sends SSE.
-A successful response clears the request chip. SSE refreshes the stream and
-open entry. Manual tags persist in `events.db`; source files stay unchanged.
+A successful response clears the request chip and shows the saved action.
+SSE refreshes the stream and open entry. Manual tags persist in `events.db`; source files stay unchanged.
 
 Shift-click selects a loaded range. Touch long press starts selection.
-Closing Tag clears selection. A page reset drops IDs absent from the new
+Done and route changes clear selection. A page reset drops IDs absent from the new
 window. Pending and failed events remain in application memory across panel
-changes. Retry sends the exact same event; reloading the page discards pending
-request state. There is no offline write queue.
+changes. Menu → Tag changes reopens those requests. Retry sends the exact same
+event; reloading the page discards pending request state. There is no offline
+write queue.
 See [tag panel](packages/webapp/src/panels/TagPanel.tsx),
 [tag writes](packages/webapp/src/panels/useTagWrites.ts), and
 [event acceptance](go/internal/events/accept.go).
 
 ## Share or download an entry
 
-1. Open More in the viewer.
+1. Open Menu in the viewer.
 2. Choose Copy link or an available original download.
-3. Use Info for the full source filenames and metadata.
+3. Use Show details for full source filenames and metadata.
 
 Copy link produces `/share/:id` under the configured base path. It grants no
 new permission or expiring token. The recipient needs server access. The share
-viewer shows one visible entry and no adjacent-entry navigation. Clipboard
-failures appear as alerts. Original downloads require a downloadable source
-and an accessible file; failures return an HTTP error.
+viewer shows Single photo and exposes no global search or links to other results.
+Its details, tags, and allowed original remain available. Clipboard success
+names the access requirement; failures appear as alerts. Original downloads
+require a downloadable source and an accessible file; failures return an HTTP error.
 See [viewer](packages/webapp/src/single/MediaView.tsx),
 [bootstrap](go/cmd/reveries/bootstrap.go), and
 [source route](go/cmd/reveries/sources.go).

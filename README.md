@@ -1,9 +1,11 @@
 # Reveries
 
-Reveries is a self-hosted photo and video gallery derived from
-[HomeGallery](https://github.com/xemle/home-gallery). It keeps HomeGallery's
-file-based data formats and React browser while providing a native Go backend
-and CLI plus local SigLIP text-to-image search.
+Reveries is a self-hosted photo and video gallery. Browse your library,
+find photos with descriptions or filters, and add tags for later retrieval.
+
+Reveries derives from [HomeGallery](https://github.com/xemle/home-gallery).
+It keeps HomeGallery's file-based data formats and React browser. A native Go
+backend and CLI serve the gallery with local SigLIP text-to-image search.
 
 See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 [screens and states](SCREENS.md), [visual design](DESIGN.md), and the

@@ -10,7 +10,9 @@ export function PanelSlot() {
   const item = availablePanels.find(item => item.id === panel)
   if (!item) return null
   const Component = item.component
-  return <aside aria-label={`${item.label} panel`} className={`panel ${expanded ? 'expanded' : ''}`}>
+  return <aside onFocusCapture={event => {
+    if ((event.target as HTMLElement).matches('input, textarea, select')) setExpanded(true)
+  }} aria-label={`${item.label} panel`} className={`panel ${expanded ? 'expanded' : ''}`}>
     <button className="sheet-handle" aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
       aria-expanded={expanded} onClick={() => { if (!dragged.current) setExpanded(!expanded); dragged.current = false }}
       onPointerDown={event => {
@@ -26,7 +28,8 @@ export function PanelSlot() {
         else setExpanded(true)
       }}><span /></button>
     <div className="panel-heading"><h2>{item.label}</h2>
-      <button aria-label={`Close ${item.label}`} onClick={() => openPanel(null)}>×</button></div>
+      <button aria-label={panel === 'tag' ? 'Done' : `Close ${item.label}`} onClick={() => openPanel(null)}>
+        {panel === 'tag' ? 'Done' : '×'}</button></div>
     <Component />
   </aside>
 }

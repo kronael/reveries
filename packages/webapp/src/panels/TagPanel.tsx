@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { v4 as uuid } from 'uuid'
-import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { getHigherPreviewUrl } from '../utils/preview'
 import { useSuggestions } from './useSuggestions'
 
 export function TagPanel() {
-  const {page, selected, setSelected, route, fullEntry, editable, submit, tagWrites: chips, sendTag} = useAppContext()
+  const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved} = useAppContext()
   const {data, error} = useSuggestions('', 1000)
   const [text, setText] = useState('')
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
   const names = new Set(targets.flatMap(item => item.tags || []))
+  const savedHere = saved && saved.targetIds.every(id =>
+    targets.some(item => item.id === id))
 
   function commit(value: string, remove = false) {
     const name = value.trim()
@@ -25,45 +27,36 @@ export function TagPanel() {
   }
 
   return <>
-    {editable && <section>
-      <p>{targets.length ? `${targets.length} selected` : 'Select photos to tag'}</p>
-      {!route.viewer && <div className="chips">
-        <button onClick={() => setSelected(new Set(page.items.map(item => item.id)))}>Select all loaded</button>
-        <button onClick={() => setSelected(new Set())}>Clear selection</button>
-      </div>}
-      <div className="chips">{[...names].map(name => {
-        const count = targets.filter(item => item.tags?.includes(name)).length
-        return <span key={name}>{name} {count < targets.length && `${count}/${targets.length}`}
-          <button aria-label={`Remove tag ${name}`} onClick={() => commit(name, true)}>×</button>
-        </span>
-      })}</div>
-      <form onSubmit={event => { event.preventDefault(); commitText(text) }}>
-        <input aria-label="Add tag" placeholder="Add tag" value={text} disabled={!targets.length}
-          list="tag-suggestions" onChange={event => {
-            const value = event.target.value
-            if (value.includes(',')) commitText(value)
-            else setText(value)
-          }} />
-        <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
-      </form>
-      <div className="chips">{chips.map(chip => <button key={chip.event.id}
-        disabled={chip.sending} className={chip.error ? 'failed' : ''}
+    <p>{route.viewer ? 'This photo' : `${targets.length} selected photos`}</p>
+    <div className="tag-targets" aria-label="Tag targets">{targets.slice(0, 8).map(item =>
+      <img key={item.id} src={getHigherPreviewUrl(item.previews, 80) || undefined} alt={item.date} />)}</div>
+    <form className="tag-input" onSubmit={event => { event.preventDefault(); commitText(text) }}>
+      <input aria-label="Add tag" placeholder="Add tag" value={text} disabled={!targets.length}
+        list="tag-suggestions" onChange={event => {
+          const value = event.target.value
+          if (value.includes(',')) commitText(value)
+          else setText(value)
+        }} />
+      <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
+      <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
+    </form>
+    {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
+      ? 'added to' : 'removed from'} {saved.targetIds.length} photos.</p>}
+    <div className="chips">{chips.map(chip => <div key={chip.event.id}>
+      <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
         onClick={() => void sendTag(chip.event)}>
         {chip.error ? 'Retry' : 'Sending'} {chip.event.actions[0].value}
-      </button>)}</div>
-      {chips.filter(chip => chip.error).map(chip => <p key={chip.event.id} role="alert">{chip.error}</p>)}
-      <h3>Recent</h3><div className="chips">{data?.recent.map(name =>
-        <button key={name} disabled={!targets.length} onClick={() => commit(name)}>{name}</button>)}</div>
-    </section>}
-    <section><h3>All tags</h3>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p role="status">Loading tags…</p>}
-      {data && !data.tags.length && !data.directories.length && <p>No tags yet. Select photos and type a tag.</p>}
-      <div className="tag-cards">{[...(data?.tags || []), ...(data?.directories || [])].map(row =>
-        <button key={row.query} aria-label={row.path || row.name} onClick={() => submit(row.query, true)}>
-          {row.cover && <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}
-          <span>{row.path ? `▱ ${row.path.split('/').pop()}` : row.name}</span> <small>{row.count}</small>
-        </button>)}</div>
-    </section>
+      </button><small> {chip.event.targetIds.length} photos</small>
+      {chip.error && <p role="alert">{chip.error}</p>}
+    </div>)}</div>
+    {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {
+      const count = targets.filter(item => item.tags?.includes(name)).length
+      return <span key={name}>{name} {count < targets.length && `${count}/${targets.length}`}
+        <button aria-label={`Remove tag ${name}`} onClick={() => commit(name, true)}>×</button>
+      </span>
+    })}</div></section>}
+    {error && <p role="alert">{error}</p>}
+    {!!data?.recent.length && <section><h3>Recent tags</h3><div className="chips">{data.recent.map(name =>
+      <button key={name} disabled={!targets.length} onClick={() => commit(name)}>{name}</button>)}</div></section>}
   </>
 }

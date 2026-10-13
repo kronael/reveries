@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
-import { renderGallery } from './test/gallery'
+import { renderGallery, menuAction } from './test/gallery'
 import { imageEntry, item, searchPage } from './test/fixtures'
 import { worker } from './test/server'
 
@@ -26,66 +26,93 @@ describe('responsive screens', () => {
     expect(panel.getBoundingClientRect().width).toBe(400)
     expect(document.querySelector('.gallery-bar')!.getBoundingClientRect().height).toBe(56)
     expect(document.querySelector('.stream')!.getBoundingClientRect().width).toBe(800)
-    await page.getByRole('button', {name: 'Tag', exact: true}).click()
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    await menuAction('Select photos')
     expect(screen.queryByRole('complementary', {name: 'Search panel'})).toBeNull()
-    expect(screen.getByRole('complementary', {name: 'Tag panel'})).toBeTruthy()
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.getByText('0 selected')).toBeTruthy()
   })
 
-  it('puts the phone bar at the bottom and expands then closes the sheet through pointer dragging', async () => {
+  it('keeps phone viewer tools above the photo and supports sheet drag and keyboard-size viewports', async () => {
     await page.viewport(390, 844)
     seed()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     const height = document.querySelector('.viewer')!.getBoundingClientRect().height
-    await userEvent.click(screen.getByRole('button', {name: /^Tag$/}))
-    const panel = screen.getByRole('complementary', {name: 'Tag panel'})
-    expect(Math.round(panel.getBoundingClientRect().height)).toBe(422)
+    expect(document.querySelector('.gallery-bar')!.getBoundingClientRect().top).toBe(0)
+    expect(document.querySelector('.status-strip')).toBeNull()
+    await menuAction('Edit tags')
+    const panel = screen.getByRole('complementary', {name: 'Edit tags panel'})
+    await waitFor(() => expect(Math.round(panel.getBoundingClientRect().height)).toBe(422))
     expect(document.querySelector('.viewer')!.getBoundingClientRect().height).toBe(height)
-    expect(document.querySelector('.gallery-bar')!.getBoundingClientRect().bottom).toBe(844)
     await userEvent.dragAndDrop(screen.getByRole('button', {name: 'Expand panel'}),
       screen.getByRole('button', {name: /Back/}))
     await waitFor(() => expect(panel.getBoundingClientRect().height).toBeGreaterThan(700))
-    await userEvent.dragAndDrop(screen.getByRole('button', {name: 'Collapse panel'}),
-      screen.getByRole('button', {name: /^Tag$/}))
-    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+    await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
+    await page.viewport(390, 430)
+    for (const name of ['Add', 'Done']) {
+      const box = screen.getByRole('button', {name}).getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(56)
+      expect(box.bottom).toBeLessThanOrEqual(430)
+    }
+    await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     await userEvent.click(screen.getByRole('button', {name: /^Search$/}))
-    expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search suggestions'}))
+    expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
   })
 
-  it('opens the standalone map from Search and respects the map flag', async () => {
+  it('returns to the viewed row and its query after browsing a photo', async () => {
+    seed(100)
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    renderGallery('/search/tag%3Asummer')
+    const scroll = screen.getByLabelText('Photo stream')
+    act(() => { scroll.scrollTop = 1600; fireEvent.scroll(scroll) })
+    const tile = await screen.findByRole('button', {name: /Open .* photo-20$/})
+    await userEvent.click(tile)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: /Back/}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
+    await waitFor(() => expect(screen.getByLabelText('Photo stream').scrollTop).toBeGreaterThan(0))
+    const restored = screen.getByRole('button', {name: /Open .* photo-20$/}).getBoundingClientRect()
+    const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
+    expect(restored.top).toBeGreaterThanOrEqual(viewport.top)
+    expect(restored.bottom).toBeLessThanOrEqual(viewport.bottom)
+  })
+
+  it('opens the standalone map from Menu and respects the map flag', async () => {
     seed()
-    const first = renderGallery()
-    await userEvent.click(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
-    await userEvent.click(await screen.findByRole('button', {name: 'Open map'}))
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?q='))
+    const first = renderGallery('/search/tag%3Asummer')
+    await menuAction('Open map')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?q=tag%3Asummer'))
+    await menuAction('View photos')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
     first.unmount()
     seed()
     window.__homeGallery!.pages = {disabled: ['map']}
     renderGallery('/years')
-    await screen.findByRole('button', {name: '2024 1'})
+    await screen.findByRole('button', {name: '2024'})
     expect(screen.queryByRole('button', {name: 'Open map'})).toBeNull()
   })
 
-  it('renders More after a fileless entry arrives', async () => {
+  it('renders Menu after a fileless entry arrives', async () => {
     seed()
     worker.use(http.get('*/api/entry/:id', () =>
       HttpResponse.json(imageEntry({id: 'photo-0', files: undefined, description: 'Fileless entry loaded'}))))
     renderGallery('/view/photo-0')
-    await userEvent.click(screen.getByRole('button', {name: /^Info$/}))
+    await menuAction('Show details')
     await screen.findByText('Fileless entry loaded')
-    await userEvent.click(screen.getByRole('button', {name: /^More$/}))
+    await userEvent.click(screen.getByRole('button', {name: /^Menu$/}))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: /Download original/})).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it.each([1, '00:00:01.000000000'])('renders video Info for stored duration %s', async duration => {
+  it.each([1, '00:00:01.000000000'])('renders video Details for stored duration %s', async duration => {
     seed()
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({
       id: 'photo-0', type: 'video', duration, previews: ['video-preview-720.mp4'],
     }))))
     renderGallery('/view/photo-0')
-    await page.getByRole('button', {name: 'Info', exact: true}).click()
+    await menuAction('Show details')
     expect(await screen.findByText('Duration 00:01')).toBeTruthy()
   })
 
@@ -98,11 +125,11 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
     act(() => fireEvent.play(document.querySelector('video')!))
-    expect(screen.queryByRole('button', {name: /^More$/})).toBeNull()
+    expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull()
     await userEvent.keyboard('{ArrowRight}')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await waitFor(() => expect(screen.getByRole('button', {name: /^More$/})).toBeTruthy())
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^More$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Menu$/})).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull(), {timeout: 3000})
   })
 
   it('fades idle viewer chrome, removes its focus targets, and restores it by keyboard', async () => {
@@ -111,10 +138,13 @@ describe('responsive screens', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-1'))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^More$/})).toBeNull(), {timeout: 3000})
-    await userEvent.keyboard('t')
-    await waitFor(() => expect(screen.getByRole('button', {name: /^More$/})).toBeTruthy())
-    await userEvent.click(screen.getByRole('button', {name: /^More$/}))
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Menu$/})).toBeNull(), {timeout: 3000})
+    await userEvent.keyboard('/')
+    await waitFor(() => expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Search photos, tags, places'})))
+    await userEvent.click(screen.getByRole('button', {name: 'Close Search'}))
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Menu$/})).toBeTruthy())
+    await userEvent.click(screen.getByRole('button', {name: /^Menu$/}))
     await new Promise(resolve => setTimeout(resolve, 2100))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
   })

@@ -8,11 +8,12 @@ import { routeOf, searchPath, viewerPath } from './routes'
 import { useSingleView } from './store/single-view-store'
 import { useTagWrites } from './panels/useTagWrites'
 import { panels } from './panels/registry'
+import useBodyDimensions from './utils/useBodyDimensions'
 
 type Panel = typeof panels[number]['id'] | null
 
 function routePanel(name: string) {
-  return name === 'search' ? null : panels.find(item => item.routes.some(route => route === name))?.id || null
+  return name === 'tags' || name === 'years' ? 'search' : null
 }
 
 function useGallery() {
@@ -20,9 +21,12 @@ function useGallery() {
   const navigate = useNavigate()
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
+  const phone = useBodyDimensions().width < 768
   const windowPage = usePage(route.query, route.id, route.shared)
   const [panel, setPanel] = useState<Panel>(routePanel(route.name))
   const [selected, setSelected] = useState(new Set<string>())
+  const [selectMode, setSelectMode] = useState(false)
+  const [menu, setMenu] = useState(false)
   const anchor = useRef('')
   const lastViewed = useRef('')
   const [fullEntry, setFullEntry] = useState<Entry | null>(null)
@@ -37,16 +41,24 @@ function useGallery() {
   const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
-  const availablePanels = panels.filter(item => !disabled(item.id) && !disabled(item.flag) &&
-    (route.viewer ? item.viewer : !item.viewerOnly))
-  const selectMode = !!availablePanels.find(item => item.id === panel)?.select && editable && !route.viewer
+  const canSearch = !disabled('search') && !route.shared
+  const availablePanels = panels.filter(item => !disabled(item.flag) &&
+    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) &&
+    (!item.viewerOnly || route.viewer))
 
   useEffect(() => {
     const owner = routePanel(route.name)
     if (owner && availablePanels.some(item => item.id === owner)) setPanel(owner)
     else if (!availablePanels.some(item => item.id === panel)) setPanel(null)
+    if (selectMode) {
+      setSelected(new Set())
+      setSelectMode(false)
+      anchor.current = ''
+      setPanel(null)
+    }
+    setMenu(false)
     setChrome(true)
-  }, [location.pathname])
+  }, [location.pathname, location.search])
 
   useEffect(() => {
     setFullEntry(null)
@@ -80,17 +92,20 @@ function useGallery() {
   }, [windowPage.page.items, windowPage.loading])
 
   function openPanel(next: Panel) {
+    if (next && !availablePanels.some(item => item.id === next)) return
     const value = next === panel ? null : next
     setPanel(value)
-    if (!panels.find(item => item.id === value)?.select) {
+    setMenu(false)
+    if (value !== 'tag') {
       setSelected(new Set())
+      setSelectMode(false)
       anchor.current = ''
     }
     setChrome(true)
   }
 
   function toggle(id: string, range = false) {
-    setPanel('tag')
+    if (!selectMode) startSelection()
     setSelected(previous => {
       const next = new Set(previous)
       const items = windowPage.page.items
@@ -105,15 +120,17 @@ function useGallery() {
     anchor.current = id
   }
 
-  function submit(query: string, keepPanel = false) {
-    if (!keepPanel) openPanel(null)
+  function submit(query: string) {
+    if (route.shared) return
+    openPanel(null)
     navigate(searchPath(query))
   }
 
-  function submitText(text: string) {
-    openPanel(null)
-    if (route.context) navigate(`${location.pathname}?${new URLSearchParams({q: text})}`)
-    else navigate(searchPath(text))
+  function startSelection() {
+    if (!editable || route.viewer) return
+    setPanel(null)
+    setMenu(false)
+    setSelectMode(true)
   }
 
   function openItem(id: string) {
@@ -122,15 +139,16 @@ function useGallery() {
   }
 
   function back() {
+    if (route.shared) return
     navigate(location.state?.returnTo || searchPath(route.query))
   }
 
-  return {availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
+  return {phone, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
-    toggle, selectMode, editable, disabled,
+    toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
     entryError, refresh, chrome, setChrome, searchText, setSearchText,
-    lastViewed, submit, submitText, openItem, back}
+    lastViewed, submit, openItem, back}
 }
 
 const GalleryContext = createContext<ReturnType<typeof useGallery> | null>(null)
