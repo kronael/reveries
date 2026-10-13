@@ -35,7 +35,11 @@ type suggestions struct {
 
 func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.Request) {
 	params := request.URL.Query()
-	limit, err := pageParameter(params, "limit", 12, 1, 1000)
+	maximum := 1000
+	if params.Has("browse") {
+		maximum = 48
+	}
+	limit, err := pageParameter(params, "limit", 12, 1, maximum)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, err.Error())
 		return
@@ -56,6 +60,15 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		return
 	}
 	entries := result.Entries
+	if params.Has("browse") {
+		body, status, err := gallery.browse(request, generation, entries, text, limit)
+		if err != nil {
+			writeError(writer, status, err.Error())
+			return
+		}
+		writeSearchJSON(writer, request, body)
+		return
+	}
 	prefix := strings.ToLower(params.Get("text"))
 	tags := map[*suggestion]*suggestion{}
 	directories := map[*suggestion]*suggestion{}

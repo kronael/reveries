@@ -1,0 +1,217 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func browseTestGallery(t *testing.T) *Gallery {
+	t.Helper()
+	return stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"video","date":"2024-06-01","tags":["Summer","summer","person/Anna","journey/holiday/Coast","experience/Swim","person/","journey/holiday/"],"city":"Coast","files":[{"filename":"Trips/photo.jpg"},{"filename":"Trips/photo.raw"}],"previews":["a-image-preview-800.jpg","a-image-preview-128.jpg","a-video-preview.mp4"],"width":800,"height":600}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2024-06-01","tags":["summer","person/anna","journey/holiday/coast"],"city":"coast","files":[{"filename":"trips/photo.jpg"}],"previews":["b-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2025-01-01","tags":["person/Anna","journey/holiday/Coast"],"files":[{"filename":"Trips/later.jpg"}]}`),
+		json.RawMessage(`{"id":"dddddddddddddddddddddddddddddddddddddddd","type":"image","date":"broken","tags":["Summer"],"city":"Coast","previews":["d-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","type":"image","date":"","tags":[]}`),
+	})
+}
+
+func TestBrowseHomeCountsDistinctVisibleMembersAndRealCategories(t *testing.T) {
+	gallery := browseTestGallery(t)
+	var home browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=home", &home)
+	if home.Level != "home" || home.Count != 5 || len(home.Categories) != 6 {
+		t.Fatalf("home = %+v", home)
+	}
+	want := []int{3, 3, 3, 4, 3, 5}
+	for index, row := range home.Categories {
+		if row.Key != browseCategories[index].Key || row.Count != want[index] {
+			t.Fatalf("category = %+v", row)
+		}
+	}
+	filterSearchGallery(t, gallery, "tag:summer")
+	searchResponse(t, gallery, "/api/suggest.json?browse=home&q=year:2024", &home)
+	if home.Count != 2 || home.Categories[len(home.Categories)-1].Count != 2 {
+		t.Fatalf("filtered home = %+v", home)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(home.Categories[len(home.Categories)-1].Query), &photos)
+	if photos.Total != 2 {
+		t.Fatalf("home all query = %+v", photos)
+	}
+}
+
+func TestBrowseGroupsKeepCompleteQueriesCaseAndStillCovers(t *testing.T) {
+	gallery := browseTestGallery(t)
+	for _, category := range []string{"years", "people", "trips", "albums", "places"} {
+		var page browsePage
+		path := "/api/suggest.json?browse=" + category + "&section=2024&q=" + url.QueryEscape("(tag:summer or id:"+searchThirdID+") order by date asc")
+		searchResponse(t, gallery, path, &page)
+		if page.Count != 2 || page.Total != len(page.Groups) {
+			t.Fatalf("%s = %+v", category, page)
+		}
+		for _, group := range page.Groups {
+			var photos searchPage
+			searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(group.Query), &photos)
+			if photos.Total != group.Count {
+				t.Fatalf("%s count=%d query=%q returned=%d", group.Key, group.Count, group.Query, photos.Total)
+			}
+			if len(group.Covers) != 1 || !slices.ContainsFunc(photos.Items, func(item searchItem) bool { return item.ID == group.Covers[0].ID }) {
+				t.Fatalf("cover outside query: %+v", group)
+			}
+			for _, preview := range group.Covers[0].Previews {
+				if !strings.Contains(preview, "-image-preview-") || strings.HasSuffix(preview, ".mp4") {
+					t.Fatal(preview)
+				}
+			}
+			if (group.Key == "tag:summer" || group.Kind == "person" || group.Kind == "journey" || group.Kind == "city") &&
+				(group.Count != 2 || group.Covers[0].ID != searchFirstID) {
+				t.Fatalf("merged/tied cover = %+v", group)
+			}
+			if group.Key == "tag:summer" && group.Title != "Summer" {
+				t.Fatalf("display spelling = %+v", group)
+			}
+			if group.Covers[0].ID == searchFirstID && !slices.Equal(group.Covers[0].Previews, []string{"a-image-preview-128.jpg", "a-image-preview-800.jpg"}) {
+				t.Fatalf("preview order = %+v", group)
+			}
+		}
+		if category == "albums" {
+			keys := []string{}
+			for _, group := range page.Groups {
+				keys = append(keys, group.Key)
+			}
+			if !slices.Contains(keys, "folder:Trips") || !slices.Contains(keys, "folder:trips") || !slices.Contains(keys, "tag:person/") ||
+				slices.Contains(keys, "tag:person/anna") {
+				t.Fatalf("album identity = %v", keys)
+			}
+		}
+	}
+}
+
+func TestBrowseSectionsKeepUndatedAndCrossYearMembership(t *testing.T) {
+	gallery := browseTestGallery(t)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
+	if len(page.Sections) != 3 || page.Sections[0].Key != "2025" || page.Sections[1].Key != "2024" ||
+		page.Sections[2].Key != "undated" || page.Count != 4 {
+		t.Fatalf("sections = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=undated", &page)
+	if page.Count != 1 || len(page.Groups) != 1 {
+		t.Fatalf("undated = %+v", page)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(page.Groups[0].Query), &photos)
+	if photos.Total != 1 || photos.Items[0].Date != "broken" {
+		t.Fatalf("undated query = %+v", photos)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=trips&section=2025", &page)
+	if page.Count != 1 || page.Groups[0].Count != 1 || len(page.Groups[0].Covers) != 0 {
+		t.Fatalf("trip without previews = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=years", &page)
+	if page.Count != 3 || len(page.Sections) != 2 {
+		t.Fatalf("dated years = %+v", page)
+	}
+}
+
+func TestBrowseUserFilterRemovesHiddenCountsCoversAndAnchors(t *testing.T) {
+	gallery := browseTestGallery(t)
+	filterSearchGallery(t, gallery, "id:"+searchSecondID)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024", &page)
+	if page.Count != 1 || len(page.Groups) != 2 {
+		t.Fatalf("visible groups = %+v", page)
+	}
+	for _, group := range page.Groups {
+		if group.Count != 1 || len(group.Covers) != 1 || group.Covers[0].ID != searchSecondID {
+			t.Fatalf("hidden member leak = %+v", group)
+		}
+	}
+	if response := searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024&around=folder:Trips", nil); response.Code != http.StatusNotFound {
+		t.Fatalf("hidden anchor = %d", response.Code)
+	}
+}
+
+func TestBrowsePagesReachAllGroupsAndRestoreStableAnchors(t *testing.T) {
+	entries := []json.RawMessage{}
+	for index := 0; index < 1201; index++ {
+		entries = append(entries, json.RawMessage(fmt.Sprintf(`{"id":"%040x","date":"2024-01-01","tags":["album%04d"]}`, index+1, index)))
+	}
+	gallery := stateTestGallery(t, entries)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024&limit=48&offset=1200", &page)
+	if page.Count != 1201 || page.Total != 1201 || page.Offset != 1200 || len(page.Groups) != 1 || page.Groups[0].Key != "tag:album1200" {
+		t.Fatalf("last page = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024&limit=48&around=tag:album1200", &page)
+	if page.Offset != 1200 || len(page.Groups) != 1 {
+		t.Fatalf("around = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024&offset=9999", &page)
+	if len(page.Groups) != 0 || page.Total != 1201 {
+		t.Fatalf("past end = %+v", page)
+	}
+	var body map[string]any
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2023", &body)
+	if body["offset"] != float64(0) || body["total"] != float64(0) || len(body["groups"].([]any)) != 0 {
+		t.Fatalf("empty wire = %#v", body)
+	}
+}
+
+func TestBrowseFlagsNeverBroadenDisabledCategories(t *testing.T) {
+	gallery := browseTestGallery(t)
+	gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{"date", "tag", "map"}}}
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=home", &page)
+	if len(page.Categories) != 2 || page.Categories[0].Key != "albums" || page.Categories[0].Count != 3 {
+		t.Fatalf("flags = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
+	if len(page.Sections) != 1 || page.Sections[0].Key != "all" {
+		t.Fatalf("all dates = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=all", &page)
+	if len(page.Groups) != 2 || page.Groups[0].Kind != "folder" || page.Count != 3 {
+		t.Fatalf("folder-only = %+v", page)
+	}
+	for _, category := range []string{"years", "people", "trips", "places"} {
+		if response := searchResponse(t, gallery, "/api/suggest.json?browse="+category, nil); response.Code != http.StatusBadRequest {
+			t.Fatalf("%s=%d", category, response.Code)
+		}
+	}
+	gallery.config.Webapp = nil
+	for _, suffix := range []string{"browse=no", "browse=albums&browse=places", "browse=albums&limit=49", "browse=albums&offset=-1",
+		"browse=albums&section=garbage", "browse=years&section=undated", "browse=home&section=2024", "browse=home&offset=1"} {
+		if response := searchResponse(t, gallery, "/api/suggest.json?"+suffix, nil); response.Code != http.StatusBadRequest {
+			t.Fatalf("%s=%d", suffix, response.Code)
+		}
+	}
+	for _, suffix := range []string{"browse=albums&around=1900", "browse=albums&section=2024&around=tag:hidden"} {
+		if response := searchResponse(t, gallery, "/api/suggest.json?"+suffix, nil); response.Code != http.StatusNotFound {
+			t.Fatalf("%s=%d", suffix, response.Code)
+		}
+	}
+}
+
+func TestBrowseOrderedUnicodeScopeKeepsPredicateAndOrdering(t *testing.T) {
+	for _, text := range []string{`tag:"café 😀" order by date asc`, "tag:\"line\nword\" order by date desc",
+		`tag:"order by and/or" order by date desc`, `order by date asc`} {
+		scope, order, err := browseScope(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		composed := browseQuery(scope, order, "year:2024", "tag:summer")
+		if _, _, err := browseScope(composed); err != nil {
+			t.Fatalf("%q: %v", composed, err)
+		}
+		if !strings.HasSuffix(composed, order) || !strings.Contains(composed, "(year:2024)") {
+			t.Fatal(composed)
+		}
+	}
+}

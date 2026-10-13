@@ -107,10 +107,16 @@ func TestSearchLatency(t *testing.T) {
 		{"suggest-query", "/api/suggest.json?q=" + url.QueryEscape("tag:tag01")},
 		{"semantic", "/api/search.json?limit=200&q=semantic:test"},
 		{"similar", "/api/search.json?limit=200&q=similar:" + fmt.Sprintf("%040x", 1)},
+		{"browse-home", "/api/suggest.json?browse=home"},
+		{"browse-sections", "/api/suggest.json?browse=years"},
+		{"browse-groups", "/api/suggest.json?browse=years&section=2024"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			bound := 50 * time.Millisecond
+			if strings.HasPrefix(test.name, "browse-") {
+				bound = 200 * time.Millisecond
+			}
 			if test.name == "semantic" || test.name == "similar" {
 				bound = 200 * time.Millisecond
 				warm := httptest.NewRecorder()
