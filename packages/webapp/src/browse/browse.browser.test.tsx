@@ -31,6 +31,41 @@ describe('basic browse', () => {
     await waitFor(() => expect(document.activeElement).toBe(restored))
   })
 
+  /** Home reloads newest previews without anchoring a removed previous Recent photo. */
+  it('refreshes Home with the newest six and no saved photo anchor', async () => {
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage(Array.from({length: 6}, (_, index) =>
+      item({id: `old-${index}`})), 0, 12)}
+    const requests: URLSearchParams[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      if (params.has('around')) return new HttpResponse('previous photo removed', {status: 404})
+      return HttpResponse.json(searchPage(Array.from({length: 6}, (_, index) =>
+        item({id: `new-${index}`, previews: ['image-preview-1920.jpg']})), 0, 12))
+    }))
+    renderGallery('/')
+    expect(screen.getAllByRole('button', {name: /^Open .* old-/})).toHaveLength(6)
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    await screen.findByRole('button', {name: /^Open .* new-0$/})
+    const newest = screen.getAllByRole('button', {name: /^Open .* new-/})
+    expect(newest).toHaveLength(6)
+    for (const button of newest) expect(button.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
+    expect(screen.queryByRole('button', {name: /^Open .* old-/})).toBeNull()
+    expect(requests).toHaveLength(1)
+    expect(requests[0].get('q')).toBe('')
+    expect(requests[0].get('offset')).toBe('0')
+    expect(requests[0].get('limit')).toBe('6')
+    expect(requests[0].has('around')).toBe(false)
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   /** Unknown and disabled category links replace the current entry with Home. */
   it.each(['/browse/unknown', '/browse', '/browse/years'])('returns unsupported category %s to Home', async path => {
     window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}}
