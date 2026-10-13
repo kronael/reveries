@@ -9,7 +9,7 @@
 | [3/4-mcp-gallery-server.md](3/4-mcp-gallery-server.md) | shipped | Search, entry inspection, tags, and plugins |
 | [3/5-page-view-cache.md](3/5-page-view-cache.md) | planned | Saved pages, two view hooks, and partial background repair |
 | [4/1-screen-simplification.md](4/1-screen-simplification.md) | shipped | Shared Search, Tag, and Info panels with responsive stream and viewer |
-| [4/2-server-owned-search.md](4/2-server-owned-search.md) | partial | Server queries and React pages; RV169, deployed smoke, and stored-name grammar gaps |
+| [4/2-server-owned-search.md](4/2-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
 | [4/3-tags-replace-collections.md](4/3-tags-replace-collections.md) | shipped | Tags and exact directories replace collections; historical events remain readable |
 | [5/1-journeys.md](5/1-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [5/2-places.md](5/2-places.md) | draft | Offline place names and configured personal places |

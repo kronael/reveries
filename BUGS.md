@@ -1590,9 +1590,10 @@ spells `workpace-concurrency`, which pnpm ignores.
 The 100,000-entry route fixture measures 56.799 ms p95 for
 `/api/suggest.json?text=tag0` against the 50 ms bound. Generation metadata
 is precomputed once. The request still filters, sorts, and counts entries.
-With the 400 MiB Go memory budget, peak RSS stays at 450.7 MiB, while
-around search takes 57.150 ms p95, suggestions take 82.258 ms, and prefix
-suggestions take 62.255 ms. Each exceeds the same 50 ms bound.
+With the 400 MiB Go memory budget, the final automatic RSS check measures
+449.8 MiB. Empty search takes 54.019 ms p95, around search takes 81.139 ms,
+suggestions take 104.754 ms, and prefix suggestions take 88.892 ms. Each
+exceeds 50 ms. Similar search takes 205.577 ms against its 200 ms bound.
 
 - **Severity:** medium
 - **Scope:** server search latency

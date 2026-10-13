@@ -136,12 +136,18 @@ remote-console asset. `scripts/webapp-size.sh` runs through `make right-webapp`
 and scans production TS/TSX and public scripts. Tests and generated schema
 types are outside the source-line count.
 
-The final root `make test` passes with all 16 Go race packages at default
-package concurrency, eight harness tests, 40 Node tests, 34 Python tests,
-and the migration check. Ten Python tests retain their expected-failure marks.
-The disk guard stops the final `make right` before execution: 791 MiB is free,
-below the owner's 800 MiB minimum. Earlier milestone analysis and browser size
-checks pass. No model or image gate runs in this acceptance step.
+The final root fast checks pass all 16 Go race packages with serial package
+execution, eight harness tests, 35 developer-tool tests, five Vitest unit
+tests, 34 Python tests, and migration. Ten Python tests retain their
+expected-failure marks. Full Go analysis, browser types and build, and Python
+types pass. Vitest also passes all 52 browser tests; three local flows pass.
+
+Both pinned real-model adapter gates pass. A fresh native pipeline passes
+all 176 semantic, object and face artifact sets and a 176-entry database.
+Both final images pass their runtime contracts. The deployed gallery contains
+all 176 entries, exposes the four supported MCP tools, and passes public
+browsing, semantic search, share links and latency checks before and after
+restart. A repeated Ansible apply changes nothing.
 
 The synthetic latency fixture has 100,000 entries, with embeddings and face
 descriptors on 10,000. Fifty requests per case through the real route tree
@@ -149,37 +155,36 @@ produce these p95 results without race instrumentation on 2026-10-13:
 
 | Request | Measured p95 | Bound |
 | --- | --- | --- |
-| Empty search | 32.876 ms | 50 ms |
-| Tag search | 17.328 ms | 50 ms |
-| Year search | 5.037 ms | 50 ms |
-| Around search | 27.220 ms | 50 ms |
-| Suggestions | 43.028 ms | 50 ms |
-| Suggestions with text | 56.799 ms | 50 ms |
-| Suggestions with query | 17.293 ms | 50 ms |
-| Warm semantic search | 27.815 ms | 200 ms |
-| Similar search | 111.787 ms | 200 ms |
+| Empty search | 54.019 ms | 50 ms |
+| Tag search | 45.490 ms | 50 ms |
+| Year search | 20.148 ms | 50 ms |
+| Around search | 81.139 ms | 50 ms |
+| Suggestions | 104.754 ms | 50 ms |
+| Suggestions with text | 88.892 ms | 50 ms |
+| Suggestions with query | 37.891 ms | 50 ms |
+| Warm semantic search | 99.881 ms | 200 ms |
+| Similar search | 205.577 ms | 200 ms |
 
-Eight cases pass. Prefix suggestions exceed 50 ms, recorded as RV169 under
+Four cases pass. Five cases exceed their bounds, recorded as RV169 under
 the owner's instruction to continue without more optimization. The stub
 embedding service receives one warm request. Live Go heap is 366.4 MiB.
 
 The gallery image and synthetic gate set Go's standard `GOMEMLIMIT` to
 400 MiB, leaving room within the 512 MiB container limit for runtime overhead.
-The same test process peaks at 450.7 MiB resident memory with this budget;
-without the budget it peaks at 768.4 MiB. At the bounded budget, around search
-takes 57.150 ms p95, suggestions take 82.258 ms, and prefix suggestions take
-62.255 ms. These latency failures remain in RV169 under the same continue
-instruction. The memory budget adds no query cache or application mechanism.
+The Linux fixture's automatic RSS check measures 449.8 MiB at this budget;
+without the budget the same fixture peaks at 768.4 MiB. The memory budget
+adds no query cache or application mechanism.
 
 `make -C go test-latency` runs the Linux latency and peak resident-memory gate.
-`make test-all` includes it;
-normal tests skip it. The deployed 176-photo smoke gate remains unmeasured for
-this change. Its search and suggestion bound is 250 ms p95 over twenty requests
-each, including the network. Model and image release gates are separate
-requirements and are not established by local browser checks.
+`make test-all` includes it; normal tests skip it. The deployed 176-photo smoke
+gate passes search and suggestions at 250 ms p95 over twenty requests each,
+including the network, before and after restart. Model and image release gates
+also pass independently of local browser checks. The complete `make test-all`
+command remains red at RV169; the remaining gates ran independently with no
+weaker assertions.
 
-Status remains partial for RV169, unmeasured deployed smoke, and
-stored names that the grammar cannot represent. Offset pages can shift across
+Status remains partial for RV169 and stored names that the grammar cannot
+represent. Offset pages can shift across
 generations until SSE refreshes the window. A page request is internally
 consistent; multiple requests do not pin one generation.
 
