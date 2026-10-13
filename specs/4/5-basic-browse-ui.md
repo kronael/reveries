@@ -258,7 +258,8 @@ is 768 group rows and four concurrent browse requests. Offscreen rails retain
 anchors only. Photos retain at most three 200-item pages, not every appended
 page. Eviction preserves visible and focused row geometry and the saved anchor
 delta. Do not evict a page containing the visible/focused row to satisfy the
-limit. Refetch/reset around the anchor when another page cannot fit safely.
+limit. If another page cannot fit safely, retain the current bounded window.
+Explicit position jumps reset around the requested anchor.
 DOM virtualization alone does not satisfy this bound. Historical view
 snapshots retain no row payloads. Original files and vectors are never fetched
 for browse covers.
