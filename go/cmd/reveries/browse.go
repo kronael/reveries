@@ -108,7 +108,8 @@ func browseTag(name string) (kind, title string) {
 		}
 		return "tag", name
 	}
-	if strings.HasPrefix(lower, "experience/") {
+	if strings.HasPrefix(lower, "experience/") &&
+		strings.TrimSpace(name[len("experience/"):]) != "" {
 		return "", ""
 	}
 	return "tag", name

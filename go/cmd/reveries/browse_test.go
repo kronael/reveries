@@ -103,6 +103,14 @@ func TestBrowseSectionsKeepUndatedAndCrossYearMembership(t *testing.T) {
 		page.Sections[2].Key != "undated" || page.Count != 4 {
 		t.Fatalf("sections = %+v", page)
 	}
+	for offset, key := range []string{"2025", "2024", "undated"} {
+		searchResponse(t, gallery,
+			"/api/suggest.json?browse=albums&limit=1&around="+key, &page)
+		if page.Offset != offset || page.Total != 3 || page.Count != 4 ||
+			len(page.Sections) != 1 || page.Sections[0].Key != key {
+			t.Fatalf("section anchor %s = %+v", key, page)
+		}
+	}
 	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=undated", &page)
 	if page.Count != 1 || len(page.Groups) != 1 {
 		t.Fatalf("undated = %+v", page)
@@ -163,6 +171,25 @@ func TestBrowsePagesReachAllGroupsAndRestoreStableAnchors(t *testing.T) {
 	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2023", &body)
 	if body["offset"] != float64(0) || body["total"] != float64(0) || len(body["groups"].([]any)) != 0 {
 		t.Fatalf("empty wire = %#v", body)
+	}
+	accepted, err := gallery.acceptEvent(events.Event{
+		Type: "userAction", ID: "rerank-browse", TargetIDs: []string{fmt.Sprintf("%040x", 1)},
+		Actions: []events.Action{{Action: "addTag", Value: "album1200"}},
+	})
+	if err != nil || !accepted {
+		t.Fatalf("accept = %v, %v", accepted, err)
+	}
+	searchResponse(t, gallery,
+		"/api/suggest.json?browse=albums&section=2024&limit=48&around=tag:album1200", &page)
+	if page.Offset != 0 || page.Total != 1201 || len(page.Groups) != 48 ||
+		page.Groups[0].Key != "tag:album1200" || page.Groups[0].Count != 2 {
+		t.Fatalf("reranked anchor = %+v", page)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+
+		url.QueryEscape(page.Groups[0].Query), &photos)
+	if photos.Total != 2 {
+		t.Fatalf("reranked group query = %+v", photos)
 	}
 }
 
@@ -262,5 +289,103 @@ func TestBrowseGenerationFactsRebuildForAcceptedPersonTagsAndRestart(t *testing.
 		if page.Count != 1 || len(page.Groups) != 1 || page.Groups[0].Key != "person:person/anna" {
 			t.Fatalf("projected person = %+v", page)
 		}
+	}
+}
+
+func TestBrowseIncompleteExperienceTagsRemainAlbums(t *testing.T) {
+	for _, name := range []string{"experience/", "EXPERIENCE/   "} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := json.Marshal(map[string]any{
+				"id": searchFirstID, "date": "2024-01-01",
+				"tags": []string{name, "experience/Swim"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			gallery := stateTestGallery(t, []json.RawMessage{raw})
+			var page browsePage
+			searchResponse(t, gallery,
+				"/api/suggest.json?browse=albums&section=2024", &page)
+			if page.Count != 1 || len(page.Groups) != 1 {
+				t.Fatalf("incomplete experience album = %+v", page)
+			}
+			group := page.Groups[0]
+			if group.Kind != "tag" || group.Title != name || group.Count != 1 {
+				t.Fatalf("incomplete experience group = %+v", group)
+			}
+			var photos searchPage
+			searchResponse(t, gallery, "/api/search.json?q="+
+				url.QueryEscape(group.Query), &photos)
+			if photos.Total != 1 || photos.Items[0].ID != searchFirstID {
+				t.Fatalf("incomplete experience query = %+v", photos)
+			}
+		})
+	}
+}
+
+func TestBrowseWireKeepsPlainPagesAndThinCovers(t *testing.T) {
+	gallery := browseTestGallery(t)
+	for _, test := range []struct{ params, level, rows string }{
+		{"home", "home", "categories"},
+		{"albums", "sections", "sections"},
+		{"albums&section=2024", "groups", "groups"},
+	} {
+		var body map[string]json.RawMessage
+		searchResponse(t, gallery, "/api/suggest.json?browse="+test.params, &body)
+		if len(body) != 10 || string(body["level"]) != `"`+test.level+`"` {
+			t.Fatalf("plain page = %s", body)
+		}
+		for _, key := range []string{"categories", "sections", "groups"} {
+			var rows []map[string]json.RawMessage
+			if err := json.Unmarshal(body[key], &rows); err != nil {
+				t.Fatal(err)
+			}
+			if rows == nil || (key == test.rows) != (len(rows) > 0) {
+				t.Fatalf("%s rows = %s", key, body[key])
+			}
+			if key != "groups" {
+				continue
+			}
+			for _, row := range rows {
+				if len(row) != 6 {
+					t.Fatalf("group fields = %s", row)
+				}
+				var covers []map[string]json.RawMessage
+				if err := json.Unmarshal(row["covers"], &covers); err != nil {
+					t.Fatal(err)
+				}
+				if covers == nil || len(covers) > 1 {
+					t.Fatalf("covers = %s", row["covers"])
+				}
+				for _, cover := range covers {
+					if len(cover) != 5 {
+						t.Fatalf("cover fields = %s", cover)
+					}
+					for _, field := range []string{"id", "type", "width", "height", "previews"} {
+						if _, found := cover[field]; !found {
+							t.Fatalf("missing cover field %s: %s", field, cover)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestBrowseUnrepresentableNamesFailWithoutPartialGroups(t *testing.T) {
+	raw, err := json.Marshal(map[string]any{
+		"id": searchFirstID, "date": "2024-01-01",
+		"tags": []string{"visible", `Anna's "summer trip"`},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery := stateTestGallery(t, []json.RawMessage{raw})
+	response := searchResponse(t, gallery,
+		"/api/suggest.json?browse=albums&section=2024", nil)
+	if response.Code != http.StatusInternalServerError ||
+		!strings.Contains(response.Body.String(), "cannot represent suggestion") ||
+		strings.Contains(response.Body.String(), `"groups"`) {
+		t.Fatalf("unrepresentable group = %d %s", response.Code, response.Body)
 	}
 }

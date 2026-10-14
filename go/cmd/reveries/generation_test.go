@@ -108,7 +108,12 @@ func (plugin *waitingGenerationQuery) PrepareQuery(ctx context.Context, _ *query
 }
 
 func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
-	for _, path := range []string{"/api/search.json", "/api/suggest.json"} {
+	for _, path := range []string{
+		"/api/search.json", "/api/suggest.json",
+		"/api/suggest.json?browse=home&q=tag:beach",
+		"/api/suggest.json?browse=albums&q=tag:beach",
+		"/api/suggest.json?browse=albums&section=2026&q=tag:beach",
+	} {
 		t.Run(path, func(t *testing.T) {
 			gallery := searchTestGallery(t)
 			filterSearchGallery(t, gallery, "tag:visible")
@@ -132,7 +137,8 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 			if response.Code != http.StatusOK {
 				t.Fatalf("request = %d %s", response.Code, response.Body)
 			}
-			if path == "/api/search.json" {
+			switch path {
+			case "/api/search.json":
 				var page searchPage
 				if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
 					t.Fatal(err)
@@ -140,13 +146,49 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 				if page.Total != 2 || len(page.Items) != 2 {
 					t.Fatalf("old page = %+v", page)
 				}
-			} else {
+			case "/api/suggest.json":
 				var body suggestions
 				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 					t.Fatal(err)
 				}
 				if len(body.Tags) != 2 || body.Tags[0].Name != "beach" || body.Tags[0].Count != 2 {
 					t.Fatalf("old suggestions = %+v", body)
+				}
+			default:
+				var body browsePage
+				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if body.Scope != "tag:beach" {
+					t.Fatalf("browse scope = %+v", body)
+				}
+				switch body.Level {
+				case "home":
+					if body.Count != 2 || len(body.Categories) != 4 {
+						t.Fatalf("old home = %+v", body)
+					}
+				case "sections":
+					if body.Count != 2 || len(body.Sections) != 2 ||
+						body.Sections[0].Key != "2026" || body.Sections[1].Key != "2025" {
+						t.Fatalf("old sections = %+v", body)
+					}
+				case "groups":
+					if body.Count != 1 || len(body.Groups) != 3 {
+						t.Fatalf("old groups = %+v", body)
+					}
+					for _, group := range body.Groups {
+						if group.Count != 1 || len(group.Covers) != 1 ||
+							group.Covers[0].ID != searchFirstID {
+							t.Fatalf("old group cover = %+v", group)
+						}
+					}
+				default:
+					t.Fatalf("browse level = %+v", body)
+				}
+				searchResponse(t, gallery, path, &body)
+				if body.Count != 0 || body.Total != 0 || len(body.Categories) != 0 ||
+					len(body.Sections) != 0 || len(body.Groups) != 0 {
+					t.Fatalf("new browse = %+v", body)
 				}
 			}
 			var page searchPage
