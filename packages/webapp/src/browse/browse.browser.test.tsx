@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
 import { renderGallery } from '../test/gallery'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
+
+afterEach(async () => { await page.viewport(1000, 700) })
 
 /** Bounded Home and plain rails preserve exact group queries on small screens. */
 describe('basic browse', () => {
@@ -29,6 +31,43 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     const restored = await screen.findByRole('link', {name: /Summer/})
     await waitFor(() => expect(document.activeElement).toBe(restored))
+  })
+
+  /** Doubled text in tall year sections permits an interior position and direct exit to the next year. */
+  it('reads enlarged year sections and reaches the next year', async () => {
+    await page.viewport(390, 300)
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({level: 'home',
+        categories: [{key: 'years', title: 'Years', count: 2, query: ''}]})
+      const year = params.get('section')
+      return HttpResponse.json({offset: 0, total: year ? 1 : 2,
+        sections: year ? [] : ['2024', '2023'].map(key => ({key, title: key,
+          count: 1, query: `year:${key}`})), groups: year ? [{key: `tag:${year}:summer`,
+          kind: 'tag', title: 'Summer photographs from the mountains and the coast',
+          count: 1, query: `year:${year} tag:summer`, covers: [item()]}] : []})
+    }))
+    renderGallery('/browse/years')
+    await screen.findAllByRole('link', {name: /Summer photographs/})
+    const years = document.querySelector<HTMLElement>('.year-sections')!
+    const first = years.querySelector<HTMLElement>('[data-section="2024"]')!
+    const second = years.querySelector<HTMLElement>('[data-section="2023"]')!
+    const fonts = Array.from(years.querySelectorAll<HTMLElement>('h2, strong, small, .rail-heading span'))
+      .map(text => ({text, size: parseFloat(getComputedStyle(text).fontSize)}))
+    act(() => fonts.forEach(({text, size}) => { text.style.fontSize = `${size * 2}px` }))
+    for (const {text, size} of fonts) expect(parseFloat(getComputedStyle(text).fontSize)).toBe(size * 2)
+    expect(first.getBoundingClientRect().height).toBeGreaterThan(years.clientHeight + 80)
+    act(() => { years.scrollTop = 80; fireEvent.scroll(years) })
+    await waitFor(() => {
+      expect(years.scrollTop).toBeGreaterThan(2)
+      expect(first.getBoundingClientRect().bottom).toBeGreaterThan(years.getBoundingClientRect().bottom)
+    })
+    act(() => { years.scrollTop += second.getBoundingClientRect().top - years.getBoundingClientRect().top;
+      fireEvent.scroll(years) })
+    await waitFor(() => expect(Math.abs(second.getBoundingClientRect().top - years.getBoundingClientRect().top))
+      .toBeLessThanOrEqual(2))
+    expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(years.getBoundingClientRect().top + 2)
   })
 
   /** Home reloads newest previews without anchoring a removed previous Recent photo. */
@@ -115,6 +154,25 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/one?q=tag%3Asummer'))
+  })
+
+  /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */
+  it('reopens submitted Home search with the keyboard shortcut', async () => {
+    renderGallery('/search/tag%3Asummer')
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await screen.findByRole('heading', {name: 'Recent photos'})
+    await userEvent.keyboard('/')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/search/tag%3Asummer'))
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    expect(document.activeElement).toBe(input)
+    expect(input.value).toBe('unfinished summer draft')
+    expect(screen.getByRole('heading', {name: 'tag:summer'})).toBeTruthy()
+    expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
+    expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
   })
 
   /** Each history entry restores its submitted query and its separate unfinished draft. */
@@ -386,8 +444,9 @@ describe('basic browse', () => {
     expect(offsets.filter(offset => offset > 0)).toHaveLength(1)
   })
 
-  /** A scrollbar jump requests a bounded page near the final group, not the catalogue. */
+  /** A distant scrollbar jump stays bounded and preserves the last group across narrow and wide layouts. */
   it('pages a distant group without loading all preceding cards', async () => {
+    await page.viewport(320, 844)
     const offsets: number[] = []
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
@@ -405,8 +464,35 @@ describe('basic browse', () => {
     await screen.findByRole('link', {name: /Album 0 /})
     const rail = screen.getByLabelText('2024 groups')
     act(() => { rail.scrollLeft = rail.scrollWidth - rail.clientWidth; fireEvent.scroll(rail) })
-    expect(await screen.findByRole('link', {name: /Album 1200 /})).toBeTruthy()
+    const last = await screen.findByRole('link', {name: /Album 1200 /})
+    await waitFor(() => {
+      expect(last.getBoundingClientRect().left).toBeGreaterThanOrEqual(rail.getBoundingClientRect().left - 2)
+      expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(rail.getBoundingClientRect().right + 2)
+    })
     expect(offsets.length, JSON.stringify(offsets)).toBeLessThan(4)
     expect(document.querySelectorAll('.group-card').length).toBeLessThanOrEqual(48)
+    for (const width of [390, 320]) {
+      await page.viewport(width, 844)
+      await waitFor(() => {
+        const current = screen.getByRole('link', {name: /Album 1200 /})
+        const bounds = current.getBoundingClientRect()
+        const first = rail.querySelector<HTMLElement>('[data-group]')!
+        const space = rail.querySelector<HTMLElement>('.rail-space')!
+        const tail = rail.lastElementChild!.getBoundingClientRect()
+        const stride = parseFloat(space.style.width) / Number(first.dataset.offset)
+        expect(window.innerWidth).toBe(width)
+        expect(Math.abs(bounds.width - (width - 32) * .82)).toBeLessThanOrEqual(1)
+        expect(Number(first.dataset.offset)).toBeGreaterThan(1000)
+        expect(Math.abs(stride - (bounds.width + 12))).toBeLessThanOrEqual(1)
+        expect(Math.abs(space.getBoundingClientRect().width - parseFloat(space.style.width)))
+          .toBeLessThanOrEqual(2)
+        expect(Math.abs(rail.scrollWidth -
+          (tail.right - rail.getBoundingClientRect().left + rail.scrollLeft))).toBeLessThanOrEqual(2)
+        expect(Math.abs(rail.scrollWidth - rail.clientWidth - rail.scrollLeft)).toBeLessThanOrEqual(2)
+        expect(bounds.left).toBeGreaterThanOrEqual(rail.getBoundingClientRect().left - 2)
+        expect(bounds.right).toBeLessThanOrEqual(rail.getBoundingClientRect().right + 2)
+        expect(document.querySelectorAll('.group-card').length).toBeLessThanOrEqual(48)
+      })
+    }
   })
 })

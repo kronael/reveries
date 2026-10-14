@@ -80,6 +80,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   })
   const total = useRef(0)
   const step = useRef(276)
+  const measured = useRef({width: 0, index: 0})
   const [layout, setLayout] = useState({step: 276, overflow: false})
   const restored = useRef(false)
   const lastRefresh = useRef(refresh)
@@ -95,10 +96,14 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
       const card = node.querySelector<HTMLElement>('.group-card')
       if (!card) return
       const prior = step.current
-      const index = Math.round(node.scrollLeft / prior)
+      const resized = measured.current.width !== node.clientWidth
+      const index = resized ? measured.current.index :
+        Math.round(node.scrollLeft / prior)
       step.current = card.getBoundingClientRect().width +
         (window.innerWidth < 768 ? 12 : 16)
-      if (prior !== step.current) node.scrollLeft = index * step.current
+      if (prior === step.current && resized) node.scrollLeft = index * step.current
+      measured.current.width = node.clientWidth
+      measured.current.index = index
       const overflow = node.scrollWidth > node.clientWidth + 2
       setLayout(previous => previous.step === step.current && previous.overflow === overflow
         ? previous : {step: step.current, overflow})
@@ -132,6 +137,11 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
     }
     return () => observer.disconnect()
   }, [data])
+  useLayoutEffect(() => {
+    const node = ref.current!
+    node.scrollLeft = measured.current.index * layout.step
+    if (pendingLeft.current != null) pendingLeft.current = node.scrollLeft
+  }, [layout.step])
   function shift(direction: number) {
     const node = ref.current!
     const cards = Math.max(1, Math.floor(node.clientWidth / step.current))
@@ -141,12 +151,14 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   return <>
     <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
       <span>{section.count} photos and videos</span>
-      {layout.overflow && <><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
-      <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></>}
+      {layout.overflow && <div className="rail-buttons"><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
+      <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
       onScroll={event => {
+        if (event.currentTarget.clientWidth !== measured.current.width || layout.step !== step.current) return
+        measured.current.index = Math.round(event.currentTarget.scrollLeft / step.current)
         if (pendingLeft.current != null) { pendingLeft.current = event.currentTarget.scrollLeft; return }
         const next = Math.max(0, Math.floor(event.currentTarget.scrollLeft / step.current) - 2)
         if (next < offset || next >= offset + 40) {

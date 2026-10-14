@@ -188,6 +188,7 @@ small { font-size: 14px; }
 .rail-heading { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rail-heading h2 { margin-right: auto; }
 .rail-heading span { color: var(--ink-2); font-size: 14px; }
+.rail-buttons { display: flex; gap: 8px; flex-shrink: 0; }
 .group-rail { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; }
 .group-card { width: 260px; flex: 0 0 260px; color: var(--ink); text-decoration: none;
   scroll-snap-align: start; scroll-snap-stop: normal; }

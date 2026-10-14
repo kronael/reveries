@@ -155,6 +155,83 @@ test('plain browse rails and native media gestures use real previews', async ({b
     await expect(page).toHaveURL(/\/photos\?q=/)
     await expect(page.getByRole('button', {name: /^Open /}).first()).toBeVisible()
   }
+  await page.setViewportSize({width: 390, height: 844})
+  await page.goto(`view/${initial.get('golden-retriever.jpg').id}`)
+  await menuAction(page, 'Edit tags')
+  for (const tag of ['e2e-rail-first', 'e2e-rail-second']) {
+    await page.getByRole('combobox', {name: 'Add tag'}).fill(tag)
+    await page.getByRole('button', {name: 'Add', exact: true}).click()
+    await expect(page.getByRole('button', {name: tag, exact: true})).toBeVisible()
+  }
+  await expect.poll(async () => (await entries(context.request))
+    .find(entry => entry.id === initial.get('golden-retriever.jpg').id).tags)
+    .toEqual(expect.arrayContaining(['e2e-rail-first', 'e2e-rail-second']))
+  await page.goto('browse/years')
+  const rail = page.locator('.group-rail').first()
+  await expect(rail.locator('.group-card')).toHaveCount(3)
+  await page.getByRole('button', {name: /^Next groups in /}).first().click()
+  await page.getByRole('button', {name: /^Next groups in /}).first().click()
+  await expect.poll(() => rail.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+  await expect.poll(() => rail.evaluate(node => {
+    const max = node.scrollWidth - node.clientWidth
+    const left = node.getBoundingClientRect().left
+    const stops = [0, max, ...Array.from(node.querySelectorAll('.group-card'), card =>
+      Math.min(max, card.getBoundingClientRect().left - left + node.scrollLeft))]
+    return Math.min(...stops.map(stop => Math.abs(node.scrollLeft - stop)))
+  })).toBeLessThanOrEqual(2)
+  const selected = rail.locator('.group-card').last()
+  const selectedQuery = await selected.getAttribute('href')
+  await expect.poll(() => selected.evaluate(card => {
+    const rail = card.closest('.group-rail').getBoundingClientRect()
+    const box = card.getBoundingClientRect()
+    return box.left >= rail.left - 2 && box.right <= rail.right + 2
+  })).toBe(true)
+  for (const width of [320, 390, 320]) {
+    await page.setViewportSize({width, height: 844})
+    await expect(selected).toHaveAttribute('href', selectedQuery)
+    await expect.poll(() => selected.evaluate(card => {
+      const rail = card.closest('.group-rail').getBoundingClientRect()
+      const box = card.getBoundingClientRect()
+      return box.left >= rail.left - 2 && box.right <= rail.right + 2
+    })).toBe(true)
+  }
+  await expect.poll(() => selected.locator('img').evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+  await page.screenshot({path: '/tmp/reveries-v1-refined-rail-320.png'})
+  const fonts = await page.locator('.year-sections').evaluate(node => {
+    return Array.from(node.querySelectorAll('h2, strong, small, .rail-heading span'), text => {
+      const before = parseFloat(getComputedStyle(text).fontSize)
+      text.style.fontSize = `${before * 2}px`
+      return {before, after: parseFloat(getComputedStyle(text).fontSize)}
+    })
+  })
+  expect(fonts.length).toBeGreaterThan(0)
+  for (const font of fonts) expect(font.after).toBe(font.before * 2)
+  await page.setViewportSize({width: 320, height: 300})
+  const years = page.locator('.year-sections')
+  await expect.poll(() => years.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(160)
+  const horizontal = await rail.evaluate(node => node.scrollLeft)
+  const bounds = await years.boundingBox()
+  const railBounds = await rail.boundingBox()
+  const top = Math.max(bounds.y, railBounds.y)
+  const bottom = Math.min(bounds.y + bounds.height, railBounds.y + railBounds.height)
+  expect(bottom - top).toBeGreaterThan(2)
+  await page.mouse.move(bounds.x + bounds.width / 2, (top + bottom) / 2)
+  await page.mouse.wheel(0, 80)
+  await expect.poll(() => years.evaluate(node => node.scrollTop)).toBeGreaterThan(2)
+  expect(await years.evaluate(node => node.scrollTop < node.scrollHeight - node.clientHeight - 2)).toBe(true)
+  expect(await rail.evaluate(node => node.scrollLeft)).toBe(horizontal)
+  await page.mouse.wheel(0, 1000)
+  await expect.poll(() => years.evaluate(node => Math.abs(node.scrollHeight - node.clientHeight - node.scrollTop)))
+    .toBeLessThanOrEqual(2)
+  await page.setViewportSize({width: 320, height: 844})
+  await page.goto(`view/${initial.get('golden-retriever.jpg').id}`)
+  await menuAction(page, 'Edit tags')
+  for (const tag of ['e2e-rail-first', 'e2e-rail-second'])
+    await page.getByRole('button', {name: `Remove tag ${tag}`, exact: true}).click()
+  await expect.poll(async () => (await entries(context.request))
+    .find(entry => entry.id === initial.get('golden-retriever.jpg').id).tags
+    .filter(tag => ['e2e-rail-first', 'e2e-rail-second'].includes(tag)))
+    .toEqual([])
   await page.goto(`view/${initial.get('city-night.jpg').id}`)
   const zoom = page.locator('.zoomable-image')
   await expect(page.getByRole('img', {name: 'city-night.jpg'})).toBeVisible()
@@ -201,6 +278,7 @@ test('plain browse rails and native media gestures use real previews', async ({b
   await context.close()
 })
 
+/** Authenticated and prefixed phone views retain search, editing, downloads and photo scope. */
 test('authenticated, prefixed, and mobile browsers expose the required search controls', async ({ browser }) => {
   const anonymous = await playwrightRequest.newContext({ baseURL: authURL })
   expect((await anonymous.get('api/database.json')).status()).toBe(401)
@@ -357,6 +435,7 @@ test('server source watching imports every change and reloads the open browser',
   await context.close()
 })
 
+/** Imported media and tag writes survive restart and retain incremental source updates. */
 test('fresh import survives writes and restart, then reloads every incremental source change', async ({ browser, request, baseURL }) => {
   const imported = await entries(request)
   expect(imported.map(entry => ({

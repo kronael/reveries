@@ -18,12 +18,12 @@ export function NavBar() {
       if (event.key !== '/' || !canSearch || selectMode || (event.target as HTMLElement)
         .closest('input, textarea, select, [contenteditable="true"]')) return
       event.preventDefault()
-      if (panel !== 'search') openPanel('search')
+      if (panel !== 'search') searchHome()
       else document.querySelector<HTMLInputElement>('.search-form input')?.focus()
     }
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
-  }, [panel, canSearch, selectMode, menu])
+  }, [panel, canSearch, selectMode, menu, searchHome])
   if (selectMode && panel === 'tag') return null
   return <header className={`gallery-bar ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
     {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
