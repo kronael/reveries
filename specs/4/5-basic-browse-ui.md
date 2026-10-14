@@ -1,5 +1,5 @@
 ---
-status: partial
+status: shipped
 ---
 
 # Basic browse UI for V1
@@ -334,9 +334,10 @@ flows, without a new runner:
 
 ## Release state
 
-The plain V1 source passes its browser, native flow, type, build and size checks.
-Image verification remains pending. Deployment and the annotated release tag are
-pending. Advanced spec 4/4 and the deferred specs retain their existing status.
+Plain V1 passes its browser, native flow, build, size and image checks.
+The public gallery passes smoke checks before and after restart. Runtime images
+identify source commit `3f43cac`; the release also includes the Home Search
+smoke-flow correction. Advanced spec 4/4 and deferred specs retain their status.
 
 ## Code pointers
 
