@@ -1,6 +1,6 @@
 # Changelog
 
-## [v0.1.1] — 20261013
+## [v0.1.1] — 20261014
 
 > Reveries v0.1.1 — native pipeline and plain browsing
 >
@@ -71,8 +71,10 @@
   below 2 GiB. Go vet/staticcheck/govulncheck and Python analysis pass.
 - Required make test-all stops on the five accepted RV169 latency failures; no assertion is
   weakened.
-- The annotated tag requires image verification and deployment/restart checks. Component versions
-  are webapp 1.0.1 and inference 0.1.1.
+- Images built from `3f43cac` pass gallery and both inference-profile contracts. Deployment uses
+  exact image IDs; a repeat apply changes nothing. Public smoke passes before and after restart.
+- The release includes the Home Search smoke-flow correction. Runtime build inputs match `3f43cac`.
+  Component versions are webapp 1.0.1 and inference 0.1.1.
 
 ## [v0.1.0] — 20261002
 
