@@ -1586,28 +1586,28 @@ spells `workpace-concurrency`, which pnpm ignores.
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
-The 100,000-entry route fixture exceeds the 50 ms bound in five cases.
+The 100,000-entry route fixture exceeds the 50 ms bound in three cases.
 Generation metadata is precomputed once. Requests still filter, sort, and count
 entries. Fifty requests per case through the real route tree produce these p95
-results without race instrumentation on 2026-10-13:
+results without race instrumentation on 2026-10-14:
 
 | Request | Measured p95 | Bound |
 | --- | --- | --- |
-| Empty search | 79.227768 ms | 50 ms |
-| Tag search | 53.154022 ms | 50 ms |
-| Year search | 29.691401 ms | 50 ms |
-| Around search | 101.837308 ms | 50 ms |
-| Suggestions | 150.009401 ms | 50 ms |
-| Suggestions with text | 126.323850 ms | 50 ms |
-| Suggestions with query | 32.937176 ms | 50 ms |
-| Warm semantic search | 67.983672 ms | 200 ms |
-| Similar search | 188.489524 ms | 200 ms |
-| Browse Home | 150.365472 ms | 200 ms |
-| Browse sections | 136.041535 ms | 200 ms |
-| Browse groups | 153.874724 ms | 200 ms |
+| Empty search | 45.91368 ms | 50 ms |
+| Tag search | 29.244163 ms | 50 ms |
+| Year search | 18.511008 ms | 50 ms |
+| Around search | 55.630108 ms | 50 ms |
+| Suggestions | 82.085744 ms | 50 ms |
+| Suggestions with text | 70.979296 ms | 50 ms |
+| Suggestions with query | 34.66853 ms | 50 ms |
+| Warm semantic search | 60.346449 ms | 200 ms |
+| Similar search | 156.101944 ms | 200 ms |
+| Browse Home | 70.989434 ms | 200 ms |
+| Browse sections | 99.605232 ms | 200 ms |
+| Browse groups | 94.082913 ms | 200 ms |
 
 All three browse cases pass their 200 ms bound. With `GOMEMLIMIT=400MiB`,
-the fixture measures 369.9 MiB live Go heap and 473.8 MiB peak RSS.
+the fixture measures 369.9 MiB live Go heap and 476.0 MiB peak RSS.
 Peak RSS passes the 512 MiB bound. These synthetic measurements do not
 establish production latency or a cache guarantee.
 
@@ -1615,6 +1615,8 @@ establish production latency or a cache guarantee.
 - **Scope:** server search latency
 - **Affected:** search and suggestions over large result lists
 - **Source:** `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go`
-- **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`, `make test-all` through `make -C go test-latency`, 2026-10-13. Local log: `/tmp/reveries-v1-final-test-all.log`.
+- **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`,
+  `make -C go test-latency` at source `51d33c8`, 2026-10-14.
+  Local log: `/tmp/reveries-v1-refine-latency.log`.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
 - **Fix:** evaluate the page cache in spec 3/5 under owner approval. Keep the existing bounds. Spec 4/2 adds no further query mechanism.
