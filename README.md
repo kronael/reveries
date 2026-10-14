@@ -173,7 +173,11 @@ GitHub pull requests, branch pushes, and version tags run these checks
 automatically. The workflow runs real-model and image checks in sequence.
 Both image publishing workflows require all checks to pass.
 Publishing runs only on the default branch and version tags.
-Registry publishing needs `DOCKER_USERNAME` and `DOCKER_TOKEN` repository secrets.
+The images publish to `ghcr.io/kronael/reveries` and
+`ghcr.io/kronael/reveries-inference`. Publish jobs grant `contents: read` and
+`packages: write`. They authenticate with `github.actor` and the automatic
+[`GITHUB_TOKEN`](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images#publishing-images-to-github-packages).
+The build job keeps `contents: read`.
 The workflow installs Chromium through `make prepare-browser`.
 `make prepare-models` downloads pinned model weights into `MODEL_DIR`.
 `CORPUS_DIR=/path/to/photos make prepare-corpus` downloads the licensed
