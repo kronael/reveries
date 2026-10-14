@@ -73,7 +73,7 @@ test-all:
 right:
 	$(MAKE) -C go right
 	$(MAKE) right-webapp
-	$(MAKE) -C inference-api right
+	$(MAKE) -C inference-api check right
 
 e2e:
 	cd tests/e2e && test -x "$(PLAYWRIGHT_BIN)" || { echo "Failed: Playwright is absent at $(PLAYWRIGHT_BIN)"; exit 1; }

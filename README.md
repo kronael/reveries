@@ -59,7 +59,7 @@ make right
 
 `make test` runs independent harness, race-enabled Go, browser utility,
 model-free inference, and migration tests. The root targets also cover strict
-Go, Python, and React checks, component tests, and three disposable whole flows.
+Go, Python, and React checks, component tests, and disposable whole flows.
 `make test-all` adds the build, server latency, component, whole-flow,
 real-model, and pipeline checks. The measured RV169 latency gap remains open
 in [spec 4/2](specs/4/2-server-owned-search.md#acceptance-and-gaps). Those checks need more time, memory, media tools, and browser
@@ -164,7 +164,7 @@ See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
 contracts.
 
 Required checks cover Go packages under the race detector, model-free Python
-tests, mounted component tests, and three disposable whole flows. Real-model
+tests, mounted component tests, and disposable whole flows. Real-model
 gates use 176 licensed photos and verify complete artifacts, model identity,
 and retrieval quality. Image tests enforce runtime memory limits and clean
 shutdown. `make smoke` checks a deployed gallery without changing its data.
