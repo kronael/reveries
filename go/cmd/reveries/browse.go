@@ -33,7 +33,6 @@ type browseGroup struct {
 	Covers   []browseCover `json:"covers"`
 	identity string
 	member   *entryMetadata
-	template *suggestion
 	last     *entryMetadata
 }
 
@@ -266,7 +265,6 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	}
 	sections := make(map[string]*browseRow)
 	groups := make(map[string]*browseGroup)
-	countRows := make(map[*suggestion]*suggestion)
 	seenIDs := make(map[string]bool, len(entries))
 	tagsEnabled := !gallery.browseFlag("tag")
 	datesEnabled := !gallery.browseFlag("date")
@@ -341,12 +339,11 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			if row == nil {
 				row = &browseGroup{browseRow: browseRow{Key: key, Title: template.browseTitle,
 					Query: browseQuery(scope, order, browseSectionQuery(section), template.Query)}, Kind: template.browseKind,
-					Covers: []browseCover{}, identity: template.name, template: template}
+					Covers: []browseCover{}, identity: template.name}
 				groups[key] = row
 			}
 			if row.last != metadata {
-				addSuggestion(countRows, row.template, metadata)
-				row.Count = countRows[row.template].Count
+				row.Count++
 				row.last = metadata
 			}
 			if template.name < row.identity {
