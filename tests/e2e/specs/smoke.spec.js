@@ -42,6 +42,7 @@ test('the deployed gallery serves searchable media through its configured path',
 
   await page.goto('./')
   await expect(page.getByRole('button', { name: /^Open / }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
   const input = page.getByRole('textbox', { name: 'Search photos, tags, places' })
   await expect(input).toBeVisible()
   await input.fill('dog')
