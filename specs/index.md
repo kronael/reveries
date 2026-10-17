@@ -17,7 +17,7 @@
 | [1/9-places.md](1/9-places.md) | draft | Offline place names and configured personal places |
 | [1/10-journeys.md](1/10-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
 | [1/11-people.md](1/11-people.md) | draft | Persons as tags on library face groups, with their journeys |
-| [1/12-comments.md](1/12-comments.md) | draft | Comments as events on one photo, read and written in Details, dictated through a Whisper profile |
+| [1/12-comments.md](1/12-comments.md) | draft | Comments as events on one photo, read and written in Details, dictated through a Whisper sub-app |
 
 ## Graphics
 
