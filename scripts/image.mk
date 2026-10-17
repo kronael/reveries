@@ -24,7 +24,7 @@ image-check:
 	$(DOCKER_IMAGE_COMMAND) compose --file docker-compose.yml \
 		--profile extraction config >/dev/null
 	$(DOCKER_IMAGE_COMMAND) compose --dry-run --file docker-compose.yml \
-		build reveries inference-embeddings
+		build reveries inference
 
 image-reveries:
 	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \

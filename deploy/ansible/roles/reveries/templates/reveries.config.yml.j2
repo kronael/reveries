@@ -23,13 +23,13 @@ server:
 
 extractor:
   apiServer:
-    url: "http://127.0.0.1:{{ reveries_embeddings_port }}"
+    url: "http://127.0.0.1:{{ reveries_inference_port }}/embeddings"
     timeout: 30
     concurrent: 1
 
 pluginManager:
   plugins:
-    - url: "http://127.0.0.1:{{ reveries_vision_port }}"
+    - url: "http://127.0.0.1:{{ reveries_inference_port }}/vision"
 
 logger:
   - type: console

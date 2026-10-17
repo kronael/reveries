@@ -153,7 +153,7 @@ run_inference() {
   local oom_killed
   local restart_count
   containers+=("$name")
-  docker_timed run --detach --name "$name" --init --memory 2g \
+  docker_timed run --detach --name "$name" --init --memory 3g \
     --network none \
     --volume "$INFERENCE_CORPUS_DIR:/work/corpus:ro" \
     --volume "$PWD/inference-api/tests/models/corpus.json:/work/corpus.json:ro" \
