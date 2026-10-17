@@ -18,3 +18,6 @@
 | [5/3-slideshow.md](5/3-slideshow.md) | draft | Play any query with a server-computed time per photo |
 | [5/4-people.md](5/4-people.md) | draft | Persons as tags on library face groups, with their journeys |
 | [6/1-html-fragments.md](6/1-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
+| [6/2-user-access.md](6/2-user-access.md) | draft | The user filter is the permission; users in one file, a server-HTML admin page, six defects fixed |
+| [6/3-facebook-sign-in.md](6/3-facebook-sign-in.md) | draft | Facebook OAuth sessions beside Basic auth; the matched email is the user |
+| [6/4-zip-export.md](6/4-zip-export.md) | draft | Any query result streams as one zip under the requesting user's filter |
