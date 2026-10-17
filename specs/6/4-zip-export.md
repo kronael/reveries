@@ -11,10 +11,12 @@ query result lets the requesting user download.
 
 The viewer downloads one original at a time from a downloadable source
 (`go/cmd/reveries/sources.go:10-50`, `packages/webapp/src/navbar/Menu.tsx:44`).
-The owner wants a section, a year, a trip, a folder or a search as one zip.
-A section is a query (spec 4/5, "complete ready `query`";
-`go/cmd/reveries/suggest.go:19`), and what a user may see is their filter
-([spec 6/2](2-user-access.md)); the archive is what remains.
+The owner wants a section, a year, a trip, a folder or a search as one zip,
+and wants to share that zip by link the way a photo is shared. A section is
+a query (spec 4/5, "complete ready `query`"; `go/cmd/reveries/suggest.go:19`),
+what a user may see is their filter ([spec 6/2](2-user-access.md)), and a
+share is a query with an audience ([spec 6/5](5-share-links.md)); the
+archive is what remains.
 
 The repository has no archive code. The `zip` identifiers in
 `go/internal/server/http_middleware.go:55` are compress/gzip response
@@ -47,6 +49,7 @@ queried entry.
 | Request | Behavior |
 | --- | --- |
 | `GET /api/zip?q=<query>&name=<file name>` | Runs `q` through the request's filter as `/api/search.json` does, decides every member, then streams application/zip as `attachment; filename="<name>.zip"`. `name` is optional, kept to `[A-Za-z0-9 ._-]`, default `photos` |
+| `GET /share/{token}/api/zip` | The same under a share link: the share's effective query of spec 6/5 applies as on every route under the prefix, and `q` is optional, defaulting to the share's query |
 
 Before the first byte every member is stated and stat-ed: an empty result is
 404, and a file the catalogue names that the disk lacks is 500 naming the
@@ -66,8 +69,10 @@ that exists.
 
 ## Browser (proposed)
 
-Download zip joins the Actions of a `/photos?q=` list as a plain
-`<a href="api/zip?q=..." download>`; the viewer keeps Download original. It is
+Download zip joins the Actions of a `/photos?q=` list and of a section share
+page as a plain `<a href="api/zip?q=..." download>`; the viewer keeps
+Download original. A zip is shared by sharing its query: the share link of
+spec 6/5 on a section carries Download zip, so there is no second share. It is
 a few hundred bytes of the 450,000-byte budget at 446,393
 (`specs/4/2-server-owned-search.md:135`), measured by `scripts/webapp-size.sh`.
 
@@ -86,7 +91,8 @@ the same exposure `/files/` has today.
 1. A zip of a query over a downloadable source and a non-downloadable one
    holds originals for the first and previews for the second, in query order,
    with the stated paths, and `unzip -t` passes.
-2. A filtered user's zip holds no hidden entry.
+2. A filtered user's zip holds no hidden entry; the same query under a share
+   prefix holds only the share's entries.
 3. A catalogued file missing on disk is 500 naming the entry before any byte;
    an entry with no original and no preview is absent without error.
 4. A result past 65,535 members or 4 GiB opens with `unzip` and Go's reader,
@@ -112,3 +118,4 @@ the same exposure `/files/` has today.
   keeps a member inside its root.
 - `packages/webapp/src/navbar/Menu.tsx` — Download original; Download zip sits
   beside it.
+- `specs/6/5-share-links.md` — the prefix the shared zip serves under.

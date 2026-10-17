@@ -79,39 +79,20 @@ an API error. They do not return the index HTML for an unknown API route.
 
 Basic authentication protects browser, REST, file, event, and MCP
 routes through one middleware. Static assets and the `/health` and `/ready`
-probes are open. OAuth and tag or path access control are deferred. Query
-filters constrain entry queries, suggestions, and similarity seeds. They do
-not authorize individual files or tag writes. RV83 tracks that wider access.
+probes are open. Facebook sign-in is [spec 6/3](../6/3-facebook-sign-in.md).
+Query filters constrain entry queries, suggestions, and similarity seeds;
+making them the access boundary for files and tag writes, with RV83's fix,
+is [spec 6/2](../6/2-user-access.md).
 
 ### Share links
 
-Status: planned. Current `/share/:id` links require ordinary server access.
-The bearer-link contract below is not implemented. A bearer link gives one
-person temporary access to one entry without a gallery account. A recipient can keep any file they download, so a
-link controls only future access.
-
-- A link is `share/<token>` under the gallery base path. The token is 32
-  random bytes in unpadded base64url (RFC 4648 §5), an opaque bearer value.
-  It carries no claims, so there is no signing key and no parsing surface.
-- The server stores the SHA-256 hash of each token, never the token itself.
-  The record holds the hash, the entry ID, the issuing user, the creation
-  time, and the expiry time. A stolen record cannot recreate a link.
-- Records live in `shares.jsonl` beside the events file. Each line is one JSON
-  object. A revocation appends a line with the same hash. The server reads the
-  file at startup and keeps the active set in memory. Gallery event, database,
-  and storage formats do not change.
-- An authenticated user creates a link with `POST api/shares` (entry ID and a
-  lifetime of at most 30 days, default 7 days). `GET api/shares` lists the
-  user's active links, and `DELETE api/shares/<hash>` revokes one.
-- A valid token opens the existing share viewer for that entry. It also
-  authorizes that entry's previews and original under the same token prefix,
-  and nothing else. Basic authentication does not apply under the token
-  prefix. All other routes keep the same authentication.
-- An unknown, expired, or revoked token returns 404, with no detail. Expired
-  records stay in the file until a storage purge removes them.
-
-A signed token such as a JWT was rejected. It needs key storage and rotation,
-and it cannot revoke one link without a server-side list anyway.
+The contract is [spec 6/5](../6/5-share-links.md), a draft: a short, stable
+bearer token on a query, a photo or a section, with an optional list of
+named users, kept in clear in `shares.jsonl` beside the events file and
+served under `/share/<token>/` with the creator's filter. A recipient can
+keep any file they download, so a link controls only future access. A signed
+token such as a JWT was rejected: it needs key storage and rotation, and it
+cannot revoke one link without a server-side list anyway.
 
 ## Plugins and MCP
 

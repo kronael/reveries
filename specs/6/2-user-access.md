@@ -40,9 +40,12 @@ Three decisions.
 permission and no second model. A photo is visible to a user when it matches
 the user's filter; a user without a filter sees everything; a request the IP
 rules let through without credentials is `anonymous` and sees what
-`server.auth.public.filter` says, everything without one
-(`go/internal/server/user_filter.go:34-44`). The grammar carries every case
-the owner named:
+`server.auth.public.filter` says, and nothing without one:
+`go/internal/server/user_filter.go:34-44` gives the anonymous user the public
+filter, and without one it gets a filter that matches no entry. With users
+configured, nothing is public by default. A gallery with no users has no
+gate and stays open, which is HomeGallery's single-user mode and the e2e
+open instances. The grammar carries every case the owner named:
 
 | Access to | Filter |
 | --- | --- |
@@ -59,8 +62,10 @@ an exact subtree names the folders. The grammar gains nothing.
 
 **Users live in one file the server owns.** `server.auth.usersFile` names a
 YAML list in the shape of the `server.auth.users[]` items
-(`schema/server.schema.json:62`) with two more optional keys: `admin`, a
-boolean, and `email`, which [spec 6/3](3-facebook-sign-in.md) reads. The path
+(`schema/server.schema.json:62`) with six more optional keys: `admin`, a
+boolean; `facebook`, `invite` and `invited`, which
+[spec 6/3](3-facebook-sign-in.md) owns; `name` and `picture`, which
+[spec 6/6](6-account-page.md) owns. The path
 resolves as `events.file` does. The server reads the file at startup and
 writes it whole on every admin edit; while it runs it is the only writer, so
 a hand edit happens at rest and a comment does not survive a save. Inline
@@ -72,9 +77,14 @@ it holds comments, environment references and command-line overlays
 a database: there are five to fifty users.
 
 `admin: true` says who opens the admin page. The first admin is written by
-hand. A password typed on the admin page is stored as `{SHA256-salted}`, the
-scheme `parsePassword` reads (`go/internal/server/auth.go:94-113`); a user
-needs a password or an `email`.
+hand. The gallery manages its passwords: one typed on the admin page, or on
+the account page of spec 6/6, is stored as `{SHA256-salted}`, the scheme
+`parsePassword` reads (`go/internal/server/auth.go:94-113`), with no
+configuration edit and no restart. A user signs in with the password, with
+the Facebook account, or with either when both are set; both reach the same
+user and the same filter, and Basic auth stays a login of the gallery. A
+user with no password, no Facebook id and no pending invite cannot sign in,
+and the user's row says so.
 
 **The admin page is server HTML.** `/admin/` sits under the gate with the API
 routes; a request whose verified user is not an admin is 403. It is rendered
@@ -83,9 +93,12 @@ only, no script: zero bytes of the webapp's 450,000-byte budget, which stands
 at 446,393 (`specs/4/2-server-owned-search.md:135`). The owner's later server
 HTML of [spec 6/1](1-html-fragments.md) renders the same way.
 
-The page has two tables. Users: name, filter, admin, email and the count of
-entries the filter shows; a form per row changes filter, admin, email and
-password, one form adds a user, one button deletes a user. With inline
+The page has two tables. Users: username, display name (spec 6/6), filter,
+admin, the Facebook state of spec 6/3 (none, invited with the invite link
+shown, or linked) and the count
+of entries the filter shows; a form per row changes filter, admin and
+password, Invite and Unlink buttons change the Facebook state, one form adds
+a user, one button deletes a user. With inline
 `server.auth.users` the forms are absent and one sentence says users live in
 the configuration file. Who sees what: a row per source, per directory and
 per tag, a column per user and one for `anonymous`, and in each cell the
@@ -102,10 +115,13 @@ read back into checkboxes either.
 | Item | Behavior |
 | --- | --- |
 | `server.auth.usersFile` | The YAML list of users; exclusive with `server.auth.users`; resolved as `events.file` is |
-| `admin`, `email` on a user | Optional; `admin` opens `/admin/`, `email` is the Facebook identity of spec 6/3 |
+| `admin`, `facebook`, `invite`, `invited`, `name`, `picture` on a user | Optional; `admin` opens `/admin/`; `facebook`, `invite` and `invited` are the Facebook link and the pending invite of spec 6/3; `name` and `picture` are the account page of spec 6/6 |
+| `server.auth.trustedProxies` | IPv4 networks whose `X-Forwarded-For` is believed; the client is then the rightmost address not in the list. Default none: the peer address is the client |
+| `server.publicUrl` | Its host and the bind address are the only `Host` values the server answers; any other is 421 |
 | `GET /admin/` | The two tables; 403 for a verified user who is not an admin |
-| `POST /admin/users` | Adds or replaces one user from `username`, `filter`, `admin`, `email` and an optional `password`; a failed check is 400 naming it |
+| `POST /admin/users` | Adds or replaces one user from `username`, `filter`, `admin` and an optional `password`; a failed check is 400 naming it |
 | `POST /admin/users/{name}/delete` | Removes the user |
+| `POST /admin/users/{name}/invite`, `POST /admin/users/{name}/unlink` | The invite and the unlink of spec 6/3 |
 
 ## An edit takes effect at once (proposed)
 
@@ -144,7 +160,7 @@ its RV number (`go/cmd/reveries/auth_test.go:203`); the fix removes the skip.
 | RV92 | a filter such as `tag in (x)` shows that user every entry | both `HandleError` paths (`go/internal/server/query_context.go:72-86`) return an error for every node type nothing serves |
 | RV104 | a name in an unchecked Basic header escapes the public filter and any filter | the request carries a username only after `Matches` or a session accepts it |
 | RV83 | a hidden entry's previews, originals, tags and tag history are reachable by hash, filename or id | below |
-| RV89 | a spoofed `X-Forwarded-For` passes the IP rules | trust the header only from `server.auth.trustedProxies`, then take the rightmost address not in that list; without the key the peer address is the client |
+| RV89 | a spoofed `X-Forwarded-For` passes the IP rules | `ClientIP` believes the header only from a peer in `server.auth.trustedProxies` and takes the rightmost address not in that list; without the key the peer address is the client |
 | RV91 | a page on another site reads the database and posts tags with cached Basic credentials | drop `Access-Control-Allow-Origin: *` and the preflight, wrap the protected routes in `http.NewCrossOriginProtection` as `/mcp` is (`go/cmd/reveries/mcp.go:158`), require `Content-Type: application/json` on `/api/events` |
 | RV94 | `reveries server --user owner:pw` cannot start | `splitPairs` returns `map[string]any` |
 
@@ -166,14 +182,15 @@ RV106, a request whose `Host` is neither the host of `server.publicUrl` nor
 the bind address is 421; RV130, `Cache-Control: private` on `/files` and
 `/api/sources` when auth is configured (`go/cmd/reveries/main.go:502-504`,
 `go/cmd/reveries/sources.go:48`); RV132, `strings.Cut` on the first colon.
-RV89, RV91 and RV106 are marked needs sign-off in BUGS.md; the fixes above are
-the recommendation, and the owner's answer may change a line in this table.
+RV89, RV91 and RV106 are marked needs sign-off in BUGS.md; the owner decided
+them on 2026-10-17 as this table and the configuration table state.
 
 ## What changes for an existing deployment
 
-Nothing until `server.auth.usersFile` is set or a user is configured. A
-gallery with inline users keeps working; its admin page is read-only. A
-gallery behind a proxy that relied on `X-Forwarded-For` to allow a network
+Nothing for a gallery without users. A gallery with inline users keeps
+working and its admin page is read-only; where its IP rules let an address
+through without credentials, that address sees nothing until
+`server.auth.public.filter` names what it may see. A gallery behind a proxy that relied on `X-Forwarded-For` to allow a network
 without passwords names the proxy in `trustedProxies` or sets `deny: all`.
 `ARCHITECTURE.md:155-170` describes the filters as not an access-control
 list; that paragraph changes with the code.
@@ -194,8 +211,14 @@ list; that paragraph changes with the code.
 5. A configuration with three sources and one user per index shows each user
    only its source and the admin everything; a tag event written in one
    former gallery's file applies after the files are concatenated.
-6. The six skipped tests in `go/cmd/reveries/auth_test.go` run and pass.
+6. The six skipped tests in `go/cmd/reveries/auth_test.go` run and pass. A
+   remote peer sending `X-Forwarded-For: 127.0.0.1` is 401 without
+   `trustedProxies`; with the peer listed, the rightmost address not in the
+   list is the client. A request with a foreign `Host` is 421.
 7. `reveries server --user owner:pw` starts and the user can log in.
+8. With users and no public filter, a whitelisted request without
+   credentials gets zero entries; with a public filter it gets what the
+   filter names.
 
 ## Unverified
 
@@ -217,7 +240,7 @@ list; that paragraph changes with the code.
 - `go/internal/server/query_context.go` — `HandleError`; RV92 lands here.
 - `go/internal/server/query_executor.go` — the startup check a save reuses.
 - `go/cmd/reveries/config.go` — `authConfig`, `userConfig`, `validateAuth`;
-  `usersFile`, `admin` and the password-or-email rule.
+  `usersFile`, `admin` and the relaxed password rule.
 - `schema/server.schema.json` — the `server.auth` keys derive from here.
 - `go/cmd/reveries/main.go` — `routes()`, `handleFiles`; the per-request gate
   and `/admin/`.
