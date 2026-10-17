@@ -1128,18 +1128,18 @@ current index was created …`.
 
 ## RV122 — Compose services do not cap swap (2026-10-12, open)
 
-`docker-compose.yml` sets `mem_limit: 2g` on both inference services.
+`docker-compose.yml` sets `mem_limit: 3g` on the `inference` service.
 No service sets `memswap_limit`, and Docker lets a
 container with only `memory` set use as much swap again; this part comes from
 Docker's documentation, not from a run.
 
 - **Severity:** medium
 - **Scope:** compose memory limits
-- **Affected:** both inference services
+- **Affected:** the inference service
 - **Source:** `docker-compose.yml` (service memory limits)
 - **Measured:** no test — config
 - **Status:** open
-- **Fix:** set `memswap_limit` equal to each `mem_limit`.
+- **Fix:** set `memswap_limit` equal to `mem_limit`.
 
 ## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
 
@@ -1608,7 +1608,7 @@ establish production latency or a cache guarantee.
 and YuNet with SFace (`faces.py`) through about 500 lines of FastAPI adapters,
 and spec 1/12 adds Whisper. Stock model servers (Triton, TorchServe, BentoML,
 Infinity) serve several models from one configured server. Whether one of them
-runs all four models, on CPU, inside the 2 GiB budget, with less to maintain
+runs all four models, on CPU, inside the 3 GiB limit, with less to maintain
 than the adapters, is not checked.
 
 - **Status:** owner decision; investigate before phase 1 ships. The owner keeps

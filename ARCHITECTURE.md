@@ -15,20 +15,24 @@ complement this reference.
 | Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, fetch, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/main.go) |
 | Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
 | React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
-| Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application profiles](inference-api/main.py), [service definitions](inference-api/services.py) |
+| Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application](inference-api/main.py), [service definitions](inference-api/services.py) |
 
 Node and pnpm build and test the React application.
 They are not product runtime processes. The [runtime image](Dockerfile) contains
 the Go executable, built browser files, native media tools, schemas, examples,
 and license notices.
 
-The Python codebase produces two deployment profiles. `embeddings_app` loads
-SigLIP. `vision_app` loads the object and face adapters. The
-[Compose file](docker-compose.yml) starts them as separate processes so the
-gallery can keep text search available without loading the vision models.
+The Python codebase builds one app (`main:app`) that mounts sub-apps by name.
+The `embeddings` sub-app, at `/embeddings`, loads SigLIP. The `vision`
+sub-app, at `/vision`, loads the object and face adapters. The
+[Compose file](docker-compose.yml) starts one `inference` service on port 49180.
+`INFERENCE_APPS` lists the sub-apps to mount (default `embeddings,vision`). A
+sub-app that is not listed is not mounted and its prefix answers 404, and its
+models are not loaded. The root serves `/health` and `/ready`. Each sub-app
+also serves its own `/health`, `/ready`, and plugin routes below its prefix.
 Adapters load at application start. One lock per adapter protects model state
 while worker threads keep the event loop free, so `/health` stays responsive.
-A route outside a profile's capabilities returns 503 `capability_not_served`.
+A route outside a sub-app's capabilities returns 503 `capability_not_served`.
 
 ## Serving generations
 
@@ -349,7 +353,7 @@ required skip.
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
 [local flow cases](tests/e2e/specs/local-flow.spec.js), and
 [image targets](scripts/image.mk). Runtime image checks enforce 512 MiB for
-the gallery and 2 GiB for each inference profile. The
+the gallery and 3 GiB for the inference app. The
 [Ansible role](deploy/ansible/README.md) manages the development deployment.
 
 ## Architectural decisions
@@ -369,8 +373,8 @@ runtime.
 ### Model work stays behind HTTP
 
 Python owns the model libraries and weights. The HTTP boundary keeps those
-dependencies out of the gallery process and lets embeddings and vision use
-different memory profiles.
+dependencies out of the gallery process. A deployment mounts only the
+sub-apps it names, so it loads only their models.
 
 ### Extensions stay explicit
 

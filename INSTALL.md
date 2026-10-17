@@ -16,7 +16,7 @@ docker compose version
 ## Build
 
 The root `Dockerfile` is the only Reveries runtime definition.
-`inference-api/Dockerfile` builds the inference services.
+`inference-api/Dockerfile` builds the inference image.
 
 ```sh
 make image
@@ -50,7 +50,7 @@ events:
   file: /srv/data/reveries_dev/events.db
 extractor:
   apiServer:
-    url: http://127.0.0.1:49180
+    url: http://127.0.0.1:49180/embeddings
 server:
   host: 127.0.0.1
   port: 49179
@@ -63,13 +63,13 @@ webapp:
 
 ## Import and run
 
-The checked-in `docker-compose.yml` uses host networking. Start embeddings and
-the gallery, then run an import with the extraction profile:
+The checked-in `docker-compose.yml` uses host networking. Start the inference
+service and the gallery, then run an import with the extraction profile:
 
 ```sh
 export REVERIES_UID=$(id -u)
 export REVERIES_GID=$(id -g)
-docker compose up -d inference-embeddings reveries
+docker compose up -d inference reveries
 docker compose --profile extraction run --rm extract
 ```
 
