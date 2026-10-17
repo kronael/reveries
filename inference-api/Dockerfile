@@ -64,4 +64,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
     "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['PORT'], timeout=3)"]
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["main:embeddings_app", "--host", "127.0.0.1", "--port", "49180"]
+CMD ["main:app", "--host", "127.0.0.1", "--port", "49180"]
