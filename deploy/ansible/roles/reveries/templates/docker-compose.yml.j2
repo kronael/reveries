@@ -1,6 +1,6 @@
 ---
 services:
-  inference-embeddings:
+  inference:
     image: "{{ reveries_inference_image_id }}"
     pull_policy: never
     labels:
@@ -10,13 +10,13 @@ services:
     init: true
     network_mode: host
     command:
-      - main:embeddings_app
+      - main:app
       - --host
       - 127.0.0.1
       - --port
-      - "{{ reveries_embeddings_port }}"
+      - "{{ reveries_inference_port }}"
     environment:
-      PORT: "{{ reveries_embeddings_port }}"
+      PORT: "{{ reveries_inference_port }}"
     healthcheck:
       test:
         - CMD
@@ -25,40 +25,7 @@ services:
         - >-
           import urllib.request;
           urllib.request.urlopen(
-          'http://127.0.0.1:{{ reveries_embeddings_port }}/ready', timeout=3)
-      interval: 30s
-      timeout: 5s
-      start_period: 180s
-      retries: 3
-    mem_limit: "{{ reveries_inference_memory }}"
-    restart: unless-stopped
-
-  inference-vision:
-    image: "{{ reveries_inference_image_id }}"
-    pull_policy: never
-    labels:
-      cx.krons.reveries.expected-image-id: "{{ reveries_inference_image_id }}"
-      cx.krons.reveries.expected-source: >-
-        {{ reveries_inference_source_commit }}
-    init: true
-    network_mode: host
-    command:
-      - main:vision_app
-      - --host
-      - 127.0.0.1
-      - --port
-      - "{{ reveries_vision_port }}"
-    environment:
-      PORT: "{{ reveries_vision_port }}"
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - >-
-          import urllib.request;
-          urllib.request.urlopen(
-          'http://127.0.0.1:{{ reveries_vision_port }}/ready', timeout=3)
+          'http://127.0.0.1:{{ reveries_inference_port }}/ready', timeout=3)
       interval: 30s
       timeout: 5s
       start_period: 180s
@@ -74,9 +41,7 @@ services:
       cx.krons.reveries.expected-source: "{{ reveries_source_commit }}"
     init: true
     depends_on:
-      inference-embeddings:
-        condition: service_healthy
-      inference-vision:
+      inference:
         condition: service_healthy
     network_mode: host
     command:

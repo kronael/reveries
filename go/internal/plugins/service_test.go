@@ -86,6 +86,39 @@ func TestServiceRegistryLoadsProbesExtractsAndCaches(t *testing.T) {
 	}
 }
 
+func TestServiceRegistryLoadsAndExtractsBelowABasePath(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/vision/plugin.json":
+			writePluginJSON(t, writer, descriptor("vision"))
+		case "/vision/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{"type": "object"})
+		case "/vision/ready":
+			writePluginJSON(t, writer, map[string]any{"ready": true})
+		case "/vision/extract":
+			writePluginJSON(t, writer, map[string]any{"score": 0.75})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer server.Close()
+	registry, err := LoadServices(context.Background(), []string{server.URL + "/vision/"}, ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, found := registry.Service("vision")
+	if !found {
+		t.Fatalf("vision service is absent: %+v", registry.Status())
+	}
+	if _, err := service.Extract(context.Background(), "objects", []byte("jpeg")); err != nil {
+		t.Fatal(err)
+	}
+	status := registry.Status()
+	if len(status) != 1 || status[0].URL != server.URL+"/vision" {
+		t.Fatalf("status = %+v", status)
+	}
+}
+
 func TestServiceRegistryReportsNeverSeenAndRejectsHostileDescriptors(t *testing.T) {
 	registry, err := LoadServices(context.Background(), []string{"http://127.0.0.1:1"}, ServiceOptions{
 		Timeout: 20 * time.Millisecond,

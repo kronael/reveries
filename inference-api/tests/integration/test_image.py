@@ -1,11 +1,10 @@
-"""Pinned offline image profiles serve real normalized inference results."""
+"""The pinned offline inference image serves real normalized results."""
 
 import hashlib
 import io
 import json
 import math
 import os
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -45,13 +44,20 @@ def get_json(
     return document
 
 
-def wait_ready() -> None:
+def seconds_since_container_start() -> float:
+    """Age of PID 1, the container's init process, from /proc."""
+    stat = Path("/proc/1/stat").read_text()
+    started = int(stat.rsplit(")", 1)[1].split()[19]) / os.sysconf("SC_CLK_TCK")
+    return float(Path("/proc/uptime").read_text().split()[0]) - started
+
+
+def wait_ready() -> float:
     timeout = int(os.environ.get("IMAGE_TEST_TIMEOUT_SECONDS", "120"))
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             assert get_json("/ready") == {"ready": "OK"}
-            return
+            return seconds_since_container_start()
         except (AssertionError, OSError, urllib.error.URLError):
             time.sleep(0.5)
     raise AssertionError("readiness timed out")
@@ -66,7 +72,7 @@ def verify_asset(path: Path, revision: str, filename: str, checksum: str) -> Non
     assert actual == checksum, f"wrong model checksum below {path}"
 
 
-def verify_runtime_assets(profile: str) -> None:
+def verify_runtime_assets() -> None:
     assert os.geteuid() != 0
     assert os.environ["HF_HUB_OFFLINE"] == "1"
     assert os.environ["TRANSFORMERS_OFFLINE"] == "1"
@@ -74,15 +80,12 @@ def verify_runtime_assets(profile: str) -> None:
     assert Path("LICENSE").stat().st_size > 0
     assert Path("licenses/models-Apache-2.0.txt").stat().st_size > 0
     assert Path("licenses/yunet-MIT.txt").stat().st_size > 0
-    if profile == "embeddings":
-        verify_asset(
-            Path("/models/siglip"),
-            SIGLIP_REVISION,
-            "model.safetensors",
-            "f0cee7c815135c44a515eff72ab3040499744920442bc25567cd04efc93f8f65",
-        )
-        assert SIGLIP_REVISION in notice
-        return
+    verify_asset(
+        Path("/models/siglip"),
+        SIGLIP_REVISION,
+        "model.safetensors",
+        "f0cee7c815135c44a515eff72ab3040499744920442bc25567cd04efc93f8f65",
+    )
     verify_asset(
         Path("/models/objects"),
         OBJECT_REVISION,
@@ -101,7 +104,12 @@ def verify_runtime_assets(profile: str) -> None:
         "face_recognition_sface_2021dec.onnx",
         "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
     )
-    for revision in OBJECT_REVISION, FACE_DETECTOR_REVISION, FACE_RECOGNIZER_REVISION:
+    for revision in (
+        SIGLIP_REVISION,
+        OBJECT_REVISION,
+        FACE_DETECTOR_REVISION,
+        FACE_RECOGNIZER_REVISION,
+    ):
         assert revision in notice
 
 
@@ -159,7 +167,7 @@ def assert_vector(vector: object, dimensions: int) -> None:
 
 
 def verify_embeddings(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
-    descriptor = get_json("/plugin.json")
+    descriptor = get_json("/embeddings/plugin.json")
     assert descriptor["name"] == "inferenceEmbeddings"
     assert descriptor["version"] == "1.0.0"
     assert descriptor["apiVersion"] == "1.0"
@@ -172,7 +180,7 @@ def verify_embeddings(corpus: Path, manifest: dict[str, Any]) -> dict[str, objec
     name = manifest["positive_object"]
     body = load_photo(corpus, manifest, name)
     document = get_json(
-        "/extract?capability=semanticEmbeddings",
+        "/embeddings/extract?capability=semanticEmbeddings",
         body,
         "image/jpeg",
     )
@@ -182,16 +190,16 @@ def verify_embeddings(corpus: Path, manifest: dict[str, Any]) -> dict[str, objec
     assert document["version"] == identity
     assert_vector(document["data"], 768)
     text = json.dumps({"text": " cat "}).encode()
-    prepared = get_json("/text-embed", text, "application/json")
+    prepared = get_json("/embeddings/text-embed", text, "application/json")
     assert prepared["text"] == "cat"
     assert prepared["model"] == "siglip"
     assert prepared["version"] == identity
     assert_vector(prepared["data"], 768)
-    return {"profile": "embeddings", "image": name, "dimensions": 768}
+    return {"image": name, "dimensions": 768}
 
 
 def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
-    descriptor = get_json("/plugin.json")
+    descriptor = get_json("/vision/plugin.json")
     assert descriptor["name"] == "inferenceVision"
     assert descriptor["version"] == "1.0.0"
     assert descriptor["apiVersion"] == "1.0"
@@ -204,7 +212,7 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
     ]
     cat_name = manifest["positive_object"]
     cat = load_photo(corpus, manifest, cat_name)
-    objects = get_json("/extract?capability=objects", cat, "image/jpeg")
+    objects = get_json("/vision/extract?capability=objects", cat, "image/jpeg")
     assert objects["srcSha1sum"] == hashlib.sha1(cat).hexdigest()
     assert objects["model"] == "cocossd"
     assert objects["version"] == "mobilenet_v2"
@@ -218,14 +226,14 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
     assert cats, "the pinned object model did not find the known cat"
     empty = get_empty_photo()
     empty_objects = get_json(
-        "/extract?capability=objects",
+        "/vision/extract?capability=objects",
         empty,
         "image/jpeg",
     )
     assert empty_objects["data"] == []
     face_name = manifest["positive_face"]
     face = load_photo(corpus, manifest, face_name, manifest["face_crop"])
-    faces = get_json("/extract?capability=faces", face, "image/jpeg")
+    faces = get_json("/vision/extract?capability=faces", face, "image/jpeg")
     assert faces["srcSha1sum"] == hashlib.sha1(face).hexdigest()
     runtime_model = f"{FACE_DETECTOR_MODEL}+{FACE_RECOGNIZER_MODEL}"
     runtime_version = f"{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}"
@@ -243,13 +251,12 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
         assert_vector(item["descriptor"], 128)
         assert not demographics.intersection(item)
     empty_faces = get_json(
-        "/extract?capability=faces",
+        "/vision/extract?capability=faces",
         empty,
         "image/jpeg",
     )
     assert empty_faces["data"] == []
     return {
-        "profile": "vision",
         "cat": cat_name,
         "cat_score": max(item["score"] for item in cats),
         "face": face_name,
@@ -259,16 +266,17 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
 
 
 def main() -> None:
-    assert len(sys.argv) == 2
-    profile = sys.argv[1]
-    assert profile in {"embeddings", "vision"}
-    verify_runtime_assets(profile)
+    verify_runtime_assets()
     corpus, manifest = load_manifest()
-    wait_ready()
-    if profile == "embeddings":
-        result = verify_embeddings(corpus, manifest)
-    else:
-        result = verify_vision(corpus, manifest)
+    ready_seconds = wait_ready()
+    assert get_json("/health")["health"] == "OK"
+    assert get_json("/embeddings/ready") == {"ready": "OK"}
+    assert get_json("/vision/ready") == {"ready": "OK"}
+    result = {
+        "ready_seconds": round(ready_seconds, 1),
+        "embeddings": verify_embeddings(corpus, manifest),
+        "vision": verify_vision(corpus, manifest),
+    }
     print(json.dumps(result, sort_keys=True), flush=True)
 
 

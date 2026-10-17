@@ -54,8 +54,8 @@ footer { border-top: 1px solid #526176; margin-top: 3rem; padding-top: 1rem; col
 <header>
 <h1>Reveries architecture</h1>
 <p>A native Go executable owns the gallery pipeline, CLI, server, persistence,
-and MCP endpoint. React owns the browser. One Python codebase supplies separate
-embeddings and vision service profiles.</p>
+and MCP endpoint. React owns the browser. One Python app mounts the
+embeddings and vision sub-apps.</p>
 <p class="scope">Node and pnpm build and test the retained browser packages.
 They are not a product runtime.</p>
 <p><a href="../ARCHITECTURE.md">Full architecture reference</a>,
@@ -82,7 +82,7 @@ services over HTTP.</p>
 <div class="diagram" tabindex="0" role="region" aria-label="Native catalogue pipeline. Scroll horizontally on narrow screens.">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 430" role="img" aria-labelledby="pipeline-title pipeline-desc">
 <title id="pipeline-title">Native catalogue pipeline</title>
-<desc id="pipeline-desc">Source media enters the Go index, extract, and database pipeline. Extraction uses the embeddings profile, the vision profile, or declared HTTP plugin services. The pipeline writes HomeGallery-compatible instance files.</desc>
+<desc id="pipeline-desc">Source media enters the Go index, extract, and database pipeline. Extraction uses the embeddings sub-app, the vision sub-app, or declared HTTP plugin services. The pipeline writes HomeGallery-compatible instance files.</desc>
 <defs><marker id="arrow-a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#bdcbd9"/></marker></defs>
 <path d="M230 120 H330" fill="none" stroke="#bdcbd9" stroke-width="2" marker-end="url(#arrow-a)"/>
 <path d="M770 120 H870" fill="none" stroke="#bdcbd9" stroke-width="2" marker-end="url(#arrow-a)"/>
@@ -92,17 +92,17 @@ services over HTTP.</p>
 <g class="python"><rect x="30" y="65" width="200" height="110" rx="6" class="node-fill"/><text x="48" y="98" class="node-title">Source media</text><text x="48" y="128" class="node-detail">Photos, RAW, videos</text></g>
 <g class="go"><rect x="330" y="55" width="440" height="135" rx="6" class="node-fill"/><text x="348" y="88" class="node-title">Go pipeline and CLI</text><text x="348" y="118" class="node-detail">index → extract → database</text><text x="348" y="146" class="node-detail">startup import and source watch use the same path</text></g>
 <g class="data"><rect x="870" y="65" width="200" height="110" rx="6" class="node-fill"/><text x="888" y="98" class="node-title">Instance files</text><text x="888" y="128" class="node-detail">Compatible formats</text><text x="888" y="154" class="node-detail">Stable hashes and omission</text></g>
-<g class="python"><rect x="280" y="290" width="250" height="100" rx="6" class="node-fill"/><text x="298" y="323" class="node-title">Embeddings profile</text><text x="298" y="352" class="node-detail">SigLIP image and text</text></g>
-<g class="python"><rect x="570" y="290" width="250" height="100" rx="6" class="node-fill"/><text x="588" y="323" class="node-title">Vision profile</text><text x="588" y="352" class="node-detail">Objects and SFace</text></g>
+<g class="python"><rect x="280" y="290" width="250" height="100" rx="6" class="node-fill"/><text x="298" y="323" class="node-title">Embeddings sub-app</text><text x="298" y="352" class="node-detail">SigLIP image and text</text></g>
+<g class="python"><rect x="570" y="290" width="250" height="100" rx="6" class="node-fill"/><text x="588" y="323" class="node-title">Vision sub-app</text><text x="588" y="352" class="node-detail">Objects and SFace</text></g>
 </svg>
 </div>
-<figcaption>The Python profiles come from one FastAPI codebase. Compiled Go
+<figcaption>The Python sub-apps run in one FastAPI process. Compiled Go
 extractors run in process. Service plugins are configured by base URL and
 declare their contract through <code>GET /plugin.json</code>.</figcaption>
 </figure>
 <p>Sources: <a href="../go/cmd/reveries/cli_import.go">native import command</a>,
 <a href="../go/internal/pipeline/import.go">pipeline</a>,
-<a href="../inference-api/services.py">Python profiles</a>, and
+<a href="../inference-api/services.py">Python services</a>, and
 <a href="../go/internal/plugins/service.go">HTTP plugins</a>.</p>
 </section>
 

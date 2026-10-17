@@ -145,33 +145,30 @@ stop_server() {
   docker_timed container stop --time 15 "$name" >/dev/null
 }
 
-run_inference_profile() {
-  local profile=$1
-  local app=$2
-  local name="${name_prefix}-inference-${profile}"
+run_inference() {
+  local name="${name_prefix}-inference"
   local exit_code
   local memory_usage
   local network_mode
   local oom_killed
   local restart_count
   containers+=("$name")
-  docker_timed run --detach --name "$name" --init --memory 2g \
+  docker_timed run --detach --name "$name" --init --memory 3g \
     --network none \
     --volume "$INFERENCE_CORPUS_DIR:/work/corpus:ro" \
     --volume "$PWD/inference-api/tests/models/corpus.json:/work/corpus.json:ro" \
     --volume "$PWD/inference-api/tests/integration/test_image.py:/work/test_image.py:ro" \
-    "$INFERENCE_IMAGE" "main:${app}" --host 127.0.0.1 --port 49180 >/dev/null
+    "$INFERENCE_IMAGE" main:app --host 127.0.0.1 --port 49180 >/dev/null
   network_mode=$(docker_cmd container inspect \
     --format '{{.HostConfig.NetworkMode}}' "$name")
   if [[ "$network_mode" != none ]]
   then
-    printf 'Failed: %s profile network mode is %q\n' \
-      "$profile" "$network_mode" >&2
+    printf 'Failed: inference network mode is %q\n' "$network_mode" >&2
     return 1
   fi
   if ! docker_timed exec \
     --env IMAGE_TEST_TIMEOUT_SECONDS="$IMAGE_TEST_TIMEOUT_SECONDS" \
-    "$name" python /work/test_image.py "$profile"
+    "$name" python /work/test_image.py
   then
     docker_cmd container logs "$name" >&2
     return 1
@@ -184,24 +181,22 @@ print((peak if peak.exists() else current).read_text().strip())
 ')
   if [[ ! "$memory_usage" =~ ^[0-9]+$ ]]
   then
-    printf 'Failed: %s profile memory evidence is %q\n' \
-      "$profile" "$memory_usage" >&2
+    printf 'Failed: inference memory evidence is %q\n' "$memory_usage" >&2
     return 1
   fi
-  printf 'inference %s profile memory reading: %s bytes\n' \
-    "$profile" "$memory_usage"
+  printf 'inference memory reading: %s bytes\n' "$memory_usage"
   docker_timed container stop --time 15 "$name" >/dev/null
   exit_code=$(docker_cmd container inspect --format '{{.State.ExitCode}}' "$name")
   oom_killed=$(docker_cmd container inspect --format '{{.State.OOMKilled}}' "$name")
   restart_count=$(docker_cmd container inspect --format '{{.RestartCount}}' "$name")
   if [[ "$exit_code" != 0 || "$oom_killed" != false || "$restart_count" != 0 ]]
   then
-    printf 'Failed: %s profile exit=%s oom=%s restarts=%s\n' \
-      "$profile" "$exit_code" "$oom_killed" "$restart_count" >&2
+    printf 'Failed: inference exit=%s oom=%s restarts=%s\n' \
+      "$exit_code" "$oom_killed" "$restart_count" >&2
     docker_cmd container logs "$name" >&2
     return 1
   fi
-  printf 'inference %s profile stopped cleanly\n' "$profile"
+  printf 'inference stopped cleanly\n'
 }
 
 docker_cmd image inspect "$REVERIES_IMAGE" >/dev/null
@@ -417,7 +412,6 @@ grep --fixed-strings '"id":"image-test-event"' \
 
 printf 'reveries image contract passed for %s\n' "$REVERIES_IMAGE"
 
-run_inference_profile embeddings embeddings_app
-run_inference_profile vision vision_app
+run_inference
 
 printf 'inference image contracts passed for %s\n' "$INFERENCE_IMAGE"

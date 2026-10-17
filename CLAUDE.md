@@ -10,8 +10,8 @@ browser-facing `@home-gallery/webapp` package ID.
 - Node 22.23.2 and pnpm 10.14.0 are build and test tools, not a product runtime.
   The webapp owns its API types and uses the server query routes.
 - `inference-api`: Python 3.13 FastAPI inference services managed with
-  uv/`pyproject.toml`. One codebase, two deployables: embeddings, and objects
-  plus faces.
+  uv/`pyproject.toml`. One FastAPI app mounts the `embeddings` sub-app at
+  `/embeddings` and the `vision` (objects plus faces) sub-app at `/vision`.
 - `go`: native gallery backend and CLI.
 - `specs`: accepted component contracts and migration gates.
 
@@ -48,8 +48,8 @@ make right
 
 The fast inference suite excludes real model adapters. `make test-all` and
 `make image-test` are required before release. Run model and image gates
-sequentially. Runtime checks limit the gallery to 512 MiB and each inference
-profile to 2 GiB.
+sequentially. Runtime checks limit the gallery to 512 MiB and the inference
+app to 3 GiB.
 
 `reveries.config.schema.json` is generated from `schema/base.schema.json`, the
 other `schema/*.schema.json` fragments, and `packages/webapp/webapp.schema.json`.

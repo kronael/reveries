@@ -4,7 +4,7 @@ SigLIP semantic embeddings supplement the existing MobileNet similarity data.
 The migration does not delete legacy metadata: visual-similarity queries keep
 working while new image/text vectors are generated.
 
-Start the local embeddings service on port 49180, then inspect the configured storage:
+Start the local inference service on port 49180, then inspect the configured storage:
 
 ```sh
 ./scripts/migrate-to-siglip.sh
@@ -15,10 +15,10 @@ the first argument or set `GALLERY_STORAGE` when the gallery uses another
 location. The script reports existing legacy and SigLIP records and prints the
 exact extraction and database commands; it does not mutate files.
 
-Run the printed commands only after `/ready` succeeds:
+Run the printed commands only after `/embeddings/ready` succeeds:
 
 ```sh
-curl --fail http://127.0.0.1:49180/ready
+curl --fail http://127.0.0.1:49180/embeddings/ready
 reveries extract --storage /path/to/storage
 reveries database create --storage /path/to/storage
 ```

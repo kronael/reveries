@@ -244,7 +244,7 @@ class UvicornService:
         self.url = f"http://127.0.0.1:{port}"
         return self
 
-    def wait_ready(self, timeout: float) -> dict[str, object]:
+    def wait_ready(self, timeout: float) -> None:
         if self.process is None:
             raise ProcessFailed(f"service {self.name} did not start")
         deadline = time.monotonic() + timeout
@@ -263,11 +263,7 @@ class UvicornService:
                 ready = read_json(f"{self.url}/ready", min(2.0, remaining))
                 if ready != {"ready": "OK"}:
                     raise ProcessFailed(f"service {self.name} returned {ready}")
-                descriptor = read_json(
-                    f"{self.url}/plugin.json",
-                    min(2.0, remaining),
-                )
-                return descriptor
+                return
             except (OSError, ValueError, urllib.error.URLError) as exc:
                 last_error = str(exc)
                 time.sleep(min(0.1, max(0.0, deadline - time.monotonic())))

@@ -1,5 +1,5 @@
 services:
-  inference-embeddings:
+  inference:
     build:
       context: ./inference-api
       args:
@@ -7,7 +7,7 @@ services:
     image: "${INFERENCE_IMAGE:-reveries-inference:local}"
     init: true
     network_mode: host
-    command: ["main:embeddings_app", "--host", "127.0.0.1", "--port", "49180"]
+    command: ["main:app", "--host", "127.0.0.1", "--port", "49180"]
     environment:
       PORT: "49180"
     healthcheck:
@@ -20,33 +20,8 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 3
-    mem_limit: 2g
+    mem_limit: 3g
     restart: unless-stopped
-
-  inference-vision:
-    profiles: ["extraction"]
-    build:
-      context: ./inference-api
-      args:
-        SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
-    image: "${INFERENCE_IMAGE:-reveries-inference:local}"
-    init: true
-    network_mode: host
-    command: ["main:vision_app", "--host", "127.0.0.1", "--port", "49181"]
-    environment:
-      PORT: "49181"
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:49181/ready', timeout=3)"
-      interval: 30s
-      timeout: 5s
-      start_period: 60s
-      retries: 3
-    mem_limit: 2g
-    restart: "no"
 
   reveries:
     build:
@@ -57,7 +32,7 @@ services:
     image: "${REVERIES_IMAGE:-reveries:local}"
     init: true
     depends_on:
-      inference-embeddings:
+      inference:
         condition: service_healthy
     network_mode: host
     environment:
@@ -85,9 +60,7 @@ services:
     image: "${REVERIES_IMAGE:-reveries:local}"
     init: true
     depends_on:
-      inference-embeddings:
-        condition: service_healthy
-      inference-vision:
+      inference:
         condition: service_healthy
     network_mode: host
     command: ["run", "import"]

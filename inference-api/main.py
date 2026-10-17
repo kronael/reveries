@@ -1,6 +1,6 @@
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
 
 from fastapi import FastAPI, Request
@@ -9,8 +9,8 @@ from fastapi.responses import JSONResponse
 
 from config import Settings, get_settings
 from contract import build_contract_router
-from routes import ApiError, Models, router
-from services import EMBEDDINGS_SERVICE, VISION_SERVICE, Adapter, Service
+from routes import ApiError, Models, health, router
+from services import SERVICES, Adapter, Service
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +56,11 @@ def create_app(
         app.include_router(
             build_contract_router(service.name, service.version, service.capabilities)
         )
+    add_error_handlers(app)
+    return app
 
+
+def add_error_handlers(app: FastAPI) -> None:
     async def handle_api_error(
         _: Request,
         exc: ApiError,
@@ -98,9 +102,45 @@ def create_app(
     app.exception_handler(ApiError)(handle_api_error)
     app.exception_handler(RequestValidationError)(handle_validation_error)
     app.exception_handler(Exception)(handle_internal_error)
+
+
+def create_inference_app(sub_apps: dict[str, FastAPI]) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with AsyncExitStack() as stack:
+            for sub_app in sub_apps.values():
+                lifespan = sub_app.router.lifespan_context(sub_app)
+                await stack.enter_async_context(lifespan)
+            yield
+
+    async def ready() -> dict[str, str]:
+        if not all(hasattr(sub.state, "models") for sub in sub_apps.values()):
+            raise ApiError(503, "not_ready", "Models are not loaded")
+        return {"ready": "OK"}
+
+    app = FastAPI(title="Reveries inference", lifespan=lifespan)
+    app.get("/health")(health)
+    app.get("/ready")(ready)
+    for name, sub_app in sub_apps.items():
+        app.mount(f"/{name}", sub_app)
+    add_error_handlers(app)
     return app
 
 
-app = create_app()
-embeddings_app = create_app(service=EMBEDDINGS_SERVICE)
-vision_app = create_app(service=VISION_SERVICE)
+def build_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    unknown = [name for name in settings.apps if name not in SERVICES]
+    if unknown:
+        raise ValueError(f"unknown INFERENCE_APPS names: {', '.join(unknown)}")
+    if not settings.apps:
+        raise ValueError("INFERENCE_APPS names no sub-app")
+    return create_inference_app(
+        {
+            name: create_app(settings, service=service)
+            for name, service in SERVICES.items()
+            if name in settings.apps
+        }
+    )
+
+
+app = build_app()

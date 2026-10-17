@@ -19,8 +19,8 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 - `packages/webapp` is the React 19 and Vite frontend. It renders server
   pages through the `@home-gallery/webapp` package.
 - `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
-  object detection, and face descriptors. It produces separate embeddings and
-  vision processes from one codebase.
+  object detection, and face descriptors. One process mounts the embeddings
+  and vision sub-apps.
 - `tests/e2e` contains independent HTTP, browser, and whole-flow tests.
 
 Go runs queries against one immutable gallery generation and returns thin
@@ -94,7 +94,7 @@ events:
   file: /srv/data/reveries_dev/events.db
 extractor:
   apiServer:
-    url: http://127.0.0.1:49180
+    url: http://127.0.0.1:49180/embeddings
 server:
   host: 127.0.0.1
   port: 49179
@@ -118,7 +118,7 @@ the established contracts.
 ## Containers
 
 The root `Dockerfile` defines the native runtime image.
-`inference-api/Dockerfile` builds both inference deployables:
+`inference-api/Dockerfile` builds the inference image:
 
 ```sh
 make image
@@ -127,16 +127,17 @@ make image
 The default image names are `reveries:local` and
 `reveries-inference:local`. The checked-in Compose file uses host networking,
 stores data at `/srv/data/reveries_dev`, exposes Reveries on
-`127.0.0.1:49179`, embeddings on `127.0.0.1:49180`, and vision on
-`127.0.0.1:49181`.
+`127.0.0.1:49179`, and the one inference service on `127.0.0.1:49180`. The
+service serves embeddings at `/embeddings` and vision at `/vision`, and is
+limited to 3 GiB.
 
 ```sh
 REVERIES_DATA=/srv/data/reveries_dev docker compose up -d \
-  inference-embeddings reveries
+  inference reveries
 docker compose --profile extraction run --rm extract
 ```
 
-The inference services are optional. Without them, gallery browsing and the
+The inference service is optional. Without it, gallery browsing and the
 native pipeline still work, while ML-backed features are unavailable.
 The [Ansible role](deploy/ansible/README.md) manages the development instance
 through `reveries_dev.service` and its Compose configuration.

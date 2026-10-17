@@ -23,7 +23,7 @@ unknown action survives read and append byte for byte
 photo's description and its tags (`packages/webapp/src/single/Details.tsx:40`,
 `packages/webapp/src/single/Details.tsx:45`) and the Tag panel writes events
 (`packages/webapp/src/panels/TagPanel.tsx:16-22`). Model work sits behind
-HTTP in two Python profiles (`inference-api/main.py:105-106`), and the
+HTTP in one Python app that mounts sub-apps (`inference-api/main.py`), and the
 server already forwards one browser request to a model service
 (`go/internal/server/text_embed.go:59`, `go/cmd/reveries/main.go:511`).
 
@@ -85,12 +85,13 @@ many photos from a list; a comment is one form the person is looking at. A
 separate Comments panel would add a panel id, a menu entry and a label for
 the same slot.
 
-**Dictation is a third inference profile, reached through the gallery.**
+**Dictation is a third inference sub-app, reached through the gallery.**
 Python owns the models (ARCHITECTURE.md, Model work stays behind HTTP), so
-Whisper joins `inference-api` as `speech_app` beside `embeddings_app` and
-`vision_app`, and the gallery is configured with its base URL alone,
-`server.speech.url`, as the embeddings service is with
-`extractor.apiServer.url`. The browser never reaches the service: it posts the
+Whisper joins `inference-api` as the `speech` sub-app at `/speech`, beside
+`embeddings` and `vision`. It is off unless `INFERENCE_APPS` lists it; the
+default is `embeddings,vision`. The gallery is configured with its base URL
+alone, `server.speech.url` (`http://127.0.0.1:49180/speech`), as the embeddings
+service is with `extractor.apiServer.url`. The browser never reaches the service: it posts the
 recording to `POST /api/speech` inside the gate, and the server forwards it
 with the proxy of `go/internal/server/text_embed.go:96`. The service is not
 a plugin: it declares no extraction capability, so the gallery never fetches
@@ -100,10 +101,13 @@ by revision like the other weights (`inference-api/config.py`,
 `inference-api/download_models.py`). The openai/whisper README's table gives
 `small` ~2 GB of GPU memory and ~4x the speed of `large` on an A100, `base`
 74 M at ~1 GB and ~7x, `medium` 769 M at ~5 GB and ~2x; in float32 the
-`small` weights are 244 M × 4 bytes ≈ 0.98 GB, which leaves room under the
-2 GiB profile limit for the runtime, and `medium` does not fit. CPU memory
-and CPU speed are unverified below; the image test's memory reading is the
-gate. No model touches the text after Whisper: the person edits it in the
+`small` weights are 244 M × 4 bytes ≈ 0.98 GB. The one inference process is
+limited to 3 GiB, and the real-model pipeline gate measures a 2.53 GiB peak
+with `embeddings` and `vision`, so `small` does not fit beside them (an
+inference from that sum, unverified). Enabling `speech` raises `mem_limit`
+above 3g; the new value is unverified, and the image test's memory reading
+with `speech` enabled is the gate. `medium` does not fit either. CPU memory
+and CPU speed are unverified below. No model touches the text after Whisper: the person edits it in the
 field before Save. The owner's "local trivial model" is deferred.
 
 ## The event (proposed)
@@ -175,17 +179,17 @@ The bundle stands at 446,393 of 450,000 bytes
 API call are about 2 KB minified, unverified until built; the size check
 (`scripts/webapp-size.sh:14-16`) is the gate.
 
-## The speech profile (proposed)
+## The speech sub-app (proposed)
 
 | Item | Behavior |
 | --- | --- |
-| `speech_app` | `create_app(service=SPEECH_SERVICE)` beside the two apps of `inference-api/main.py:105-106`; `Adapter.SPEECH` and `SPEECH_SERVICE` with no capabilities in `inference-api/services.py:28-95` |
+| `speech` sub-app | A `"speech": SPEECH_SERVICE` entry in `SERVICES`, so `build_app` mounts it at `/speech` when `INFERENCE_APPS` lists it; `Adapter.SPEECH` and `SPEECH_SERVICE` with no capabilities in `inference-api/services.py:27-96` |
 | A new `speech.py` in `inference-api/` | `Speech.load(settings)` builds the transformers automatic-speech-recognition pipeline from the `speech` directory under `MODEL_DIR`, one lock, `model_name = "whisper"`, `version = "<model>@<revision>"`; `transcribe(audio, language)` |
-| `POST /transcribe` | Content type `audio/*`, else 415; body at most `MAX_BYTES` (`inference-api/config.py:50`), else 413; answers `{"model","version","created","language","text"}`; on the other profiles 503 `capability_not_served` through `require_adapter` (`inference-api/routes.py:70`) |
+| `POST /speech/transcribe` | Content type `audio/*`, else 415; body at most `MAX_BYTES` (`inference-api/config.py:56`), else 413; answers `{"model","version","created","language","text"}`; on the other sub-apps, for example `/embeddings/transcribe`, 503 `capability_not_served` through `require_adapter` (`inference-api/routes.py:70`) |
 | `SPEECH_MODEL`, `SPEECH_REVISION`, `SPEECH_LANGUAGE` | `openai/whisper-small`, its pinned revision, and the language code the model is told; empty means the model detects it |
 | `ffmpeg` | Joins the runtime apt line (`inference-api/Dockerfile:27`): the pipeline decodes a browser recording, WebM/Opus or MP4/AAC, with the `ffmpeg` binary |
-| `docker-compose.yml` | `inference-speech` on port 49182 under a `speech` profile, `mem_limit: 2g`, `restart: unless-stopped`; a gallery without `server.speech.url` does not start it |
-| Image test | `run_inference_profile speech` (`scripts/image-test.sh:148-205`) and one clip in `inference-api/tests/integration/test_image.py`; the `memory.peak` reading is the 2 GiB evidence |
+| `docker-compose.yml` and the Ansible role | The one `inference` service on port 49180 keeps its default apps. A deployment that wants dictation adds `speech` to `INFERENCE_APPS` (`reveries_inference_apps` in the role) and raises `mem_limit` above 3g (`reveries_inference_memory`); the value is unverified. A gallery without `server.speech.url` never calls `/speech` |
+| Image test | `run_inference` (`scripts/image-test.sh:148-196`) with `INFERENCE_APPS=embeddings,vision,speech` and the raised memory limit, and one clip in `inference-api/tests/integration/test_image.py`; the `memory.peak` reading is the evidence for the raised limit |
 
 Tests: `inference-api/tests/test_api.py` gains a fake speech adapter and the
 415, 413, 503 and 200 cases; a new `test_speech.py` under
@@ -206,7 +210,7 @@ contain; `make test-models` runs it in sequence with the other model gates.
 | Details shows and writes | One slot, one key, no new panel | `packages/webapp/src/gallery.browser.test.tsx`: Save posts one event with the text; a failure keeps the text |
 | Dictate fills the field, never saves | The owner edits before saving; the recorder is a typing aid | same test: a transcript lands in the field and no event is sent |
 | `POST /api/speech` forwards through the gate | The service has no auth of its own and stays on a private address | `go/cmd/reveries/text_embed_test.go` shape: 503 without a URL, 502 on an unreachable service, the body and content type pass through |
-| `speech_app` is a profile, not a plugin | It serves the browser, not extraction; `/plugin.json` has nothing to declare | `inference-api/tests/test_api.py`: `/transcribe` on the embeddings app is 503 `capability_not_served` |
+| `speech` is a sub-app, not a plugin | It serves the browser, not extraction; `/speech/plugin.json` has nothing to declare | `inference-api/tests/test_api.py`: `/transcribe` on the embeddings sub-app is 503 `capability_not_served` |
 
 ## Deferred
 
@@ -225,14 +229,14 @@ contain; `make test-models` runs it in sequence with the other model gates.
 A comment line is about 200 bytes plus the text. The events file is read
 whole at startup and after every accepted event, as now; the projection adds
 one pass over comment events per generation. A recording is at most 2 MiB
-in flight and nothing at rest. The speech profile holds its weights for as
-long as it runs.
+in flight and nothing at rest. The `speech` sub-app holds its weights for as
+long as it is mounted.
 
 ## What changes for an existing deployment
 
 Nothing without `server.speech.url`: comments work typed, the Dictate
-button is absent. A deployment that wants dictation starts the `speech`
-compose profile and sets the URL. HomeGallery tools reading the same events
+button is absent. A deployment that wants dictation adds `speech` to
+`INFERENCE_APPS`, raises the memory limit, and sets the URL. HomeGallery tools reading the same events
 file apply its tags and skip the comment lines.
 
 ## Acceptance
@@ -247,14 +251,14 @@ file apply its tags and skip the comment lines.
 3. The author's `removeComment` drops the comment from the entry route and
    `/api/entry/{id}` shows `own` only to the author; another user's is 403;
    the file keeps both lines; `export meta` output does not change.
-4. With the speech profile up and configured, a recording posted to
+4. With the `speech` sub-app mounted and configured, a recording posted to
    `/api/speech` returns text that lands in the field unsaved; without
    `server.speech.url` the button is absent and the route is 503; with the
    service down the route is 502 and the alert shows it.
-5. In `make image-test` the speech profile stays under 2 GiB and transcribes
-   the Czech and the English clip with their expected words; the other two
-   profiles answer 503 on `/transcribe`; `make test` passes with the fake
-   adapter.
+5. In `make image-test` with `speech` enabled the container stays under its
+   raised memory limit and transcribes the Czech and the English clip with
+   their expected words; the other two sub-apps answer 503 on `/transcribe`;
+   `make test` passes with the fake adapter.
 6. Under `/share/{token}/` the entry route carries no `comments` and the
    page shows no comment and no field.
 7. The size check of spec 1/7 passes.
@@ -262,8 +266,10 @@ file apply its tags and skip the comment lines.
 ## Unverified
 
 - Resident memory of `openai/whisper-small` in float32 under torch 2.8 CPU
-  and transformers 4.55 inside 2 GiB; the weights alone are about 0.98 GB.
-  Probe: the `memory.peak` reading of `scripts/image-test.sh:179-192`. If it
+  and transformers 4.55 beside `embeddings` and `vision`; the weights alone
+  are about 0.98 GB, and `embeddings` plus `vision` peak at 2.53 GiB. Probe:
+  the `memory.peak` reading of `scripts/image-test.sh:176-187` with `speech`
+  enabled. If it
   fails, `SPEECH_MODEL=openai/whisper-base` is the configured fallback.
 - Transcription time of a 30 second clip with `OMP_NUM_THREADS=2`
   (`inference-api/Dockerfile:46`) on the owner's host. Probe: the duration
@@ -302,6 +308,6 @@ file apply its tags and skip the comment lines.
 - `inference-api/main.py`, `inference-api/services.py`,
   `inference-api/routes.py`, `inference-api/config.py`,
   `inference-api/download_models.py`, `inference-api/Dockerfile`,
-  `docker-compose.yml`, `scripts/image-test.sh` — the speech profile.
+  `docker-compose.yml`, `scripts/image-test.sh` — the speech sub-app.
 - `tests/e2e/specs/events.spec.js` — the durable tag flow a comment flow
   extends.

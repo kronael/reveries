@@ -517,3 +517,16 @@ func TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime(t *testing.T) {
 		t.Errorf("text-embed with a zero timeout: %d %s", recorder.Code, recorder.Body.String())
 	}
 }
+
+func TestTextEmbedURLJoinsTheRouteToTheBase(t *testing.T) {
+	for base, want := range map[string]string{
+		"":                       "",
+		"http://h:1":             "http://h:1/text-embed",
+		"http://h:1/":            "http://h:1/text-embed",
+		"http://h:1/embeddings/": "http://h:1/embeddings/text-embed",
+	} {
+		if got := TextEmbedURL(base); got != want {
+			t.Errorf("TextEmbedURL(%q) = %q, want %q", base, got, want)
+		}
+	}
+}

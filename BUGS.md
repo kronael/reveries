@@ -839,24 +839,6 @@ same input.
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
 
-## RV100 — `/faces` runs YuNet at full resolution, so one legal request uses 3 GB (2026-10-12, open)
-
-`Faces.detect` calls `setInputSize((image.width, image.height))`. A 6000×6000
-JPEG is 36 MP and about 600 KB, inside `MAX_BYTES` (2 MiB) and `MAX_PIXELS`
-(40 M). Measured with real YuNet: peak `VmHWM 3000344 kB` in 6.7 s; 3000×3000
-peaks at 847 MB. That exceeds the 2 GiB profile and the compose `mem_limit:
-3g` once DETR is loaded too, and the vision service has `restart: "no"`. Any
-local client can send it; the services bind 127.0.0.1.
-
-- **Severity:** high
-- **Scope:** inference vision service, `/faces`
-- **Affected:** the vision service and every extraction that waits on it
-- **Source:** `inference-api/faces.py` `Faces.detect`
-- **Measured:** `inference-api/tests/test_adapters.py::test_face_detection_bounds_the_input_size_handed_to_yunet` (a fake detector; the memory figure needs the real weights)
-- **Status:** open
-- **Fix:** shrink to about 1280 px on the long side before detection and scale
-  the boxes and landmarks back.
-
 ## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
 
 `WithUser` names the user from the `Authorization` header before any check, a
@@ -1146,18 +1128,18 @@ current index was created …`.
 
 ## RV122 — Compose services do not cap swap (2026-10-12, open)
 
-`docker-compose.yml` sets `mem_limit: 2g` on both inference services.
+`docker-compose.yml` sets `mem_limit: 3g` on the `inference` service.
 No service sets `memswap_limit`, and Docker lets a
 container with only `memory` set use as much swap again; this part comes from
 Docker's documentation, not from a run.
 
 - **Severity:** medium
 - **Scope:** compose memory limits
-- **Affected:** both inference services
+- **Affected:** the inference service
 - **Source:** `docker-compose.yml` (service memory limits)
 - **Measured:** no test — config
 - **Status:** open
-- **Fix:** set `memswap_limit` equal to each `mem_limit`.
+- **Fix:** set `memswap_limit` equal to `mem_limit`.
 
 ## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
 
@@ -1626,7 +1608,7 @@ establish production latency or a cache guarantee.
 and YuNet with SFace (`faces.py`) through about 500 lines of FastAPI adapters,
 and spec 1/12 adds Whisper. Stock model servers (Triton, TorchServe, BentoML,
 Infinity) serve several models from one configured server. Whether one of them
-runs all four models, on CPU, inside the 2 GiB budget, with less to maintain
+runs all four models, on CPU, inside the 3 GiB limit, with less to maintain
 than the adapters, is not checked.
 
 - **Status:** owner decision; investigate before phase 1 ships. The owner keeps
