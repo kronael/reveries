@@ -18,6 +18,12 @@ class Settings:
     port: int
     max_bytes: int
     max_pixels: int
+    apps: tuple[str, ...]
+
+
+def get_apps(value: str) -> tuple[str, ...]:
+    names = (name.strip() for name in value.split(","))
+    return tuple(name for name in names if name)
 
 
 def get_settings() -> Settings:
@@ -49,4 +55,5 @@ def get_settings() -> Settings:
         port=int(os.environ.get("PORT", "3001")),
         max_bytes=int(os.environ.get("MAX_BYTES", str(2 * 1024 * 1024))),
         max_pixels=int(os.environ.get("MAX_PIXELS", "40000000")),
+        apps=get_apps(os.environ.get("INFERENCE_APPS", "embeddings,vision")),
     )

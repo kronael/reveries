@@ -19,6 +19,7 @@ def get_settings() -> Settings:
         port=3001,
         max_bytes=1024,
         max_pixels=1024,
+        apps=("embeddings", "vision"),
     )
 
 

@@ -1,9 +1,8 @@
-"""The two inference services and what each declares to the gallery.
+"""The inference services and what each declares to the gallery.
 
-Embeddings and vision are separate deployables because they load different
-weights. A gallery that only wants semantic search never pays for the object
-and face models, each service answers `/ready` for its own weights, and losing
-one leaves the other serving.
+One process serves them all. Each service is a sub-app mounted under its name
+(`/embeddings`, `/vision`), `INFERENCE_APPS` chooses which are mounted, and a
+sub-app loads only its own weights. Each answers `/ready` for its own weights.
 
 Every capability writes the storage suffix the gallery already uses for that
 data, so a conforming service replaces the hard-coded extractor path without
@@ -93,3 +92,5 @@ VISION_SERVICE = Service(
     adapters=(Adapter.OBJECTS, Adapter.FACES),
     capabilities=(OBJECT_DETECTION, FACE_DETECTION),
 )
+
+SERVICES = {"embeddings": EMBEDDINGS_SERVICE, "vision": VISION_SERVICE}
