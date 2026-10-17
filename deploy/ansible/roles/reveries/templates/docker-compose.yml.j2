@@ -17,7 +17,6 @@ services:
       - "{{ reveries_inference_port }}"
     environment:
       PORT: "{{ reveries_inference_port }}"
-      INFERENCE_APPS: "{{ reveries_inference_apps }}"
     healthcheck:
       test:
         - CMD

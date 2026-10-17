@@ -11,8 +11,8 @@ The role starts two host-network services. The container proxy reaches
 Reveries on host port `49179`, bound to `0.0.0.0`. One inference container
 binds `127.0.0.1:49180` and serves the embeddings sub-app at `/embeddings` and
 the vision sub-app at `/vision`. The server imports sources on start and
-watches for changes, so both sub-apps must stay online: `INFERENCE_APPS`
-(`reveries_inference_apps`) keeps its default `embeddings,vision`. The
+watches for changes, so both sub-apps must stay online: the app default
+`INFERENCE_APPS=embeddings,vision` applies. The
 container is limited to 3 GiB (`reveries_inference_memory`).
 
 Both images require their full immutable IDs and the same source commit.

@@ -15,6 +15,5 @@ reveries_inference_source_commit: ""
 
 reveries_port: 49179
 reveries_inference_port: 49180
-reveries_inference_apps: embeddings,vision
 reveries_memory: 512m
 reveries_inference_memory: 3g

@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from config import Settings, get_settings
 from contract import build_contract_router
 from routes import ApiError, Models, health, router
-from services import EMBEDDINGS_SERVICE, SERVICES, VISION_SERVICE, Adapter, Service
+from services import SERVICES, Adapter, Service
 
 log = logging.getLogger(__name__)
 
@@ -144,5 +144,3 @@ def build_app(settings: Settings | None = None) -> FastAPI:
 
 
 app = build_app()
-embeddings_app = create_app(service=EMBEDDINGS_SERVICE)
-vision_app = create_app(service=VISION_SERVICE)
