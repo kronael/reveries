@@ -1638,3 +1638,17 @@ than the adapters, is not checked.
 - **Fix:** a short evaluation per server: model support (SigLIP image and text,
   the detector, YuNet and SFace, Whisper), CPU memory measured with the real
   weights, image size, and the code it removes.
+
+## RV171 — A wall-clock bound in the CLI plugin timeout test fails under load (2026-10-17, open)
+
+`go/cmd/reveries/cli_plugin_test.go:158` fails the `server` case of
+`TestCLIConfiguredServiceTimeoutAppliesToImportAndServer` when one run takes
+400 ms or more. One full `make -C go test` run measured 544.597538 ms while
+other Go runs shared the host; the same test passed with `-race -count=3`
+alone and in a clean full rerun.
+
+- **Measured:** `go/cmd/reveries/cli_plugin_test.go::TestCLIConfiguredServiceTimeoutAppliesToImportAndServer`,
+  `make -C go test`, 2026-10-17.
+- **Status:** open (record only).
+- **Fix:** assert the configured timeout from the error the run returns, or
+  bound the run by the test context alone, instead of a fixed wall-clock limit.
