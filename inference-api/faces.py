@@ -12,6 +12,9 @@ from config import Settings
 type ImageArray = npt.NDArray[np.uint8]
 type FaceArray = npt.NDArray[np.float32]
 
+# YuNet memory grows with the input area; 1280 px keeps a request near 0.5 GB.
+MAX_DETECT_SIDE = 1280
+
 
 class Faces:
     model_name = "face-api"
@@ -66,11 +69,18 @@ class Faces:
         with self._lock:
             rgb = np.asarray(image, dtype=np.uint8)
             bgr = cast(ImageArray, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
-            self.detector.setInputSize((image.width, image.height))
-            _, detected = self.detector.detect(bgr)
+            scale = min(1.0, MAX_DETECT_SIDE / max(image.size))
+            small = bgr
+            if scale < 1.0:
+                size = (round(image.width * scale), round(image.height * scale))
+                small = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
+            self.detector.setInputSize((small.shape[1], small.shape[0]))
+            _, detected = self.detector.detect(small)
             faces = cast(FaceArray | None, detected)
             if faces is None:
                 return []
+            # box, landmarks back to the original pixels; the score stays
+            faces[:, :-1] /= scale
             return [self._map_face(bgr, face) for face in faces]
 
     def _map_face(

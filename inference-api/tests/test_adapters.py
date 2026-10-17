@@ -1,5 +1,6 @@
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 from unittest.mock import Mock, call
 
 import cv2
@@ -217,11 +218,6 @@ def test_face_load_keeps_every_yunet_candidate_for_nms(
     assert options.get("top_k", 5000) >= 5000
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV100: Faces.detect runs YuNet at the full image size, so a "
-    "6000x6000 JPEG peaks near 3 GB of memory",
-)
 def test_face_detection_bounds_the_input_size_handed_to_yunet() -> None:
     detector = Mock()
     detector.detect.return_value = (1, None)
@@ -238,3 +234,36 @@ def test_face_detection_bounds_the_input_size_handed_to_yunet() -> None:
 
     (size,) = detector.setInputSize.call_args.args
     assert max(size) <= 2048
+
+
+def test_face_detection_scales_a_large_image_result_back_to_its_pixels() -> None:
+    face = np.array(
+        [[10, 20, 30, 40, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0.9]],
+        dtype=np.float32,
+    )
+    detector = Mock()
+    detector.detect.return_value = (1, face)
+    recognizer = Mock()
+    recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
+    recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
+    adapter = Faces(
+        detector,
+        recognizer,
+        "yunet-sface",
+        "detector+recognizer",
+        "detector-revision+recognizer-revision",
+        "recognizer@revision",
+    )
+
+    result = adapter.detect(Image.new("RGB", (2560, 1280)))
+
+    detector.setInputSize.assert_called_once_with((1280, 640))
+    assert detector.detect.call_args.args[0].shape == (640, 1280, 3)
+    assert recognizer.alignCrop.call_args.args[0].shape == (1280, 2560, 3)
+    assert result[0]["alignedRect"] == {
+        "box": {"x": 20.0, "y": 40.0, "width": 60.0, "height": 80.0},
+        "score": pytest.approx(0.9),
+    }
+    landmarks = cast(dict[str, list[dict[str, float]]], result[0]["landmarks"])
+    assert landmarks["positions"][0] == {"x": 2.0, "y": 4.0}
+    assert landmarks["positions"][4] == {"x": 18.0, "y": 20.0}

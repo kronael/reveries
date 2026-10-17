@@ -839,24 +839,6 @@ same input.
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
 
-## RV100 — `/faces` runs YuNet at full resolution, so one legal request uses 3 GB (2026-10-12, open)
-
-`Faces.detect` calls `setInputSize((image.width, image.height))`. A 6000×6000
-JPEG is 36 MP and about 600 KB, inside `MAX_BYTES` (2 MiB) and `MAX_PIXELS`
-(40 M). Measured with real YuNet: peak `VmHWM 3000344 kB` in 6.7 s; 3000×3000
-peaks at 847 MB. That exceeds the 2 GiB profile and the compose `mem_limit:
-3g` once DETR is loaded too, and the vision service has `restart: "no"`. Any
-local client can send it; the services bind 127.0.0.1.
-
-- **Severity:** high
-- **Scope:** inference vision service, `/faces`
-- **Affected:** the vision service and every extraction that waits on it
-- **Source:** `inference-api/faces.py` `Faces.detect`
-- **Measured:** `inference-api/tests/test_adapters.py::test_face_detection_bounds_the_input_size_handed_to_yunet` (a fake detector; the memory figure needs the real weights)
-- **Status:** open
-- **Fix:** shrink to about 1280 px on the long side before detection and scale
-  the boxes and landmarks back.
-
 ## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
 
 `WithUser` names the user from the `Authorization` header before any check, a
