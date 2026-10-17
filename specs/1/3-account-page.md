@@ -12,17 +12,17 @@ picture, a password change and the way out.
 The owner: "the person should have their settings page with some picture and
 name, and be allowed to change the password", and the gallery itself manages
 Basic passwords. Passwords live hashed in the users file and the admin sets
-them ([spec 6/2](2-user-access.md)); a user has no page of their own, no
+them ([spec 1/1](1-user-access.md)); a user has no page of their own, no
 route says who is signed in, and signing out of a Facebook session
-([spec 6/3](3-facebook-sign-in.md)) needs a form somewhere.
+([spec 1/2](2-facebook-sign-in.md)) needs a form somewhere.
 
 ## Approach
 
 `GET /auth/` is one server-rendered page inside the gate, in the shape of
 the admin page: the username, the display name field, the picture, the
 password form, whether the account is linked to Facebook, Sign out, which
-posts to `/auth/logout` of spec 6/3, and for an admin the link to `/admin/`.
-A save writes the users file through the save of spec 6/2, validation, write
+posts to `/auth/logout` of spec 1/2, and for an admin the link to `/admin/`.
+A save writes the users file through the save of spec 1/1, validation, write
 and swap, so a changed password holds on the next request without a restart.
 Two keys on the user carry it: `name`, free text, and `picture`, an entry id.
 
@@ -30,7 +30,7 @@ Two keys on the user carry it: `name`, free text, and `picture`, an entry id.
 the page shows that entry's 128 px preview, the smallest the extractor
 writes (`go/internal/extractor/pipeline.go:236`), by its storage name
 (`go/internal/storage/storage_path.go:16-20`) under `/files/`, which the gate
-and the user's filter already cover (spec 6/2, RV83). An upload needs
+and the user's filter already cover (spec 1/1, RV83). An upload needs
 multipart parsing, a size cap, type sniffing, a directory beside the users
 file, a serving route and its cache header, for a 64 px square; a chosen
 photo needs one field. The one caveat: an entry the user's filter later hides
@@ -62,7 +62,7 @@ credential is held by the browser, and the server cannot end it.
 The Settings menu of the webapp (`packages/webapp/src/navbar/Menu.tsx:32`)
 gains one link, Account, to `auth/`; the viewer's Actions gain Use as my
 picture, a link to `auth/?picture=<id>`. Two links, a few hundred bytes of
-the 450,000-byte budget at 446,393 (`specs/4/2-server-owned-search.md:135`).
+the 450,000-byte budget at 446,393 (`specs/1/7-server-owned-search.md:135`).
 
 ## Acceptance
 
@@ -88,5 +88,5 @@ the 450,000-byte budget at 446,393 (`specs/4/2-server-owned-search.md:135`).
   renders by.
 - `packages/webapp/src/navbar/Menu.tsx` — the Settings menu and the viewer's
   Actions.
-- `specs/6/2-user-access.md` — the users file and its save.
-- `specs/6/3-facebook-sign-in.md` — the session and the logout.
+- `specs/1/1-user-access.md` — the users file and its save.
+- `specs/1/2-facebook-sign-in.md` — the session and the logout.

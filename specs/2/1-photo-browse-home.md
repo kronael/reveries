@@ -17,11 +17,12 @@ same photo space. Search state survives a visit to a photo or another category.
 
 This planned contract owns the later advanced target sections in
 [SCREENS.md](../../SCREENS.md), [FLOWS.md](../../FLOWS.md) and
-[DESIGN.md](../../DESIGN.md). [Spec 4/5](5-basic-browse-ui.md) governs the active V1 release with plain photos
-and layout. The advanced graphics and interaction requirements here do not gate
-V1. Source conformance and acceptance are separate.
-[Spec 4/1](1-screen-simplification.md) owns the retained media and editing
-contracts. This contract owns home, category organization, navigation, search
+[DESIGN.md](../../DESIGN.md). Their V1 sections govern the active V1 release
+with plain photos and layout. The advanced graphics and interaction
+requirements here do not gate V1. Source conformance and acceptance are
+separate. The retained media and editing behavior in
+[SCREENS.md](../../SCREENS.md) and [ARCHITECTURE.md](../../ARCHITECTURE.md)
+stays. This contract owns home, category organization, navigation, search
 placement and detection visibility when those contracts differ.
 
 ## Design basis and scope
@@ -37,8 +38,8 @@ labels below are design judgments for Reveries, not findings from a user study.
 
 [Apple's Trips](https://support.apple.com/guide/iphone/find-your-travel-photos-and-videos-iph7cce5d7a2/26/ios/26)
 illustrates a useful travel grouping. Reveries does not infer trips in this
-contract. [Journeys](../5/1-journeys.md), [Places](../5/2-places.md) and
-[People](../5/4-people.md) retain draft status. Their automatic derivation,
+contract. [Journeys](../1/10-journeys.md), [Places](../1/9-places.md) and
+[People](../1/11-people.md) retain draft status. Their automatic derivation,
 face grouping, geographic naming and proposed panels are not activated.
 
 The first pass uses existing dates, city metadata, source folders and tags.
@@ -47,7 +48,7 @@ People requires supplied `person/<name>` tags. Trips requires supplied
 The detailed derivation question is outside this contract. Approving automatic
 grouping requires a separate scope decision and amendments to those drafts.
 No page cache, new share scheme, htmx surface or collection model belongs here.
-Basic user-triggered slideshow is part of this later target. The phase-5
+Basic user-triggered slideshow is part of this later target. The phase-1
 server-computed adaptive slideshow remains a separate draft.
 
 ## Hierarchy and group meaning
@@ -268,7 +269,7 @@ browse projection on `/api/suggest.json` resolves these limits. It reuses the
 existing generation metadata, visibility executor and group aggregation.
 It adds no grouping engine, inference call, result cache or browser catalogue.
 
-Requests without `browse` retain the suggestion contract of spec 4/2.
+Requests without `browse` retain the suggestion contract of spec 1/7.
 Requests with `browse` return a `browse` object with exactly one requested
 level. Unknown categories, incompatible parameters and invalid group anchors
 return a visible 400. Feature-disabled categories are rejected, not expanded
@@ -493,7 +494,7 @@ loads at most four browse requests concurrently and never requests the full
 catalogue, descriptors or all historical pages. The retained 100000-entry
 latency gate records browse projection p95 at a target of 200 ms for each
 level. A miss blocks an unqualified performance claim; it does not authorize a
-cache or weaker assertion. RV169 and spec 4/2's separate latency gaps stay named.
+cache or weaker assertion. RV169 and spec 1/7's separate latency gaps stay named.
 
 Acceptance examples cover real responses and actual rendered output:
 

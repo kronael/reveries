@@ -38,7 +38,7 @@ unranked, indistinguishable from a working search (`BUGS.md` RV35,
 And nothing in the repository has ever loaded real SigLIP weights in a test —
 `ml-api/tests/integration/test_adapters.py` mocks the model and processor
 entirely (RV34). The claim "semantic search works real well," which the
-owner made a product condition on (`specs/3/3-semantic-search-quality.md`),
+owner made a product condition on (the quality gate in `ARCHITECTURE.md`),
 has never been observed, only reviewed as code.
 
 **Face recognition.** Immich uses InsightFace's `buffalo_l` model with DBSCAN
@@ -71,7 +71,7 @@ of this; it indexes files already on a filesystem. This is a scope
 difference the project may not want to close (see §6), but it is a capability
 gap, not a nuance.
 
-**Agent control (MCP).** This is the sharpest one. `specs/3/4-mcp-gallery-server.md`
+**Agent control (MCP).** This is the sharpest one. The MCP design
 proposes a new `mcp-gallery` process with five tool categories (search,
 get_entry, tag, collections) — currently `status: proposed`, zero lines of
 code. Searching for prior art turns up **multiple existing, working MCP
@@ -107,7 +107,7 @@ the project's own structure *produces*:
   not start at all: `gallery.js:14` imports `@home-gallery/logger` as its
   first statement, and root `package.json` omitted both `logger` and `types`
   from its workspace dependency list — `node gallery.js --help` failed with
-  `ERR_MODULE_NOT_FOUND` (`specs/3/1-product-architecture.md`, RV31/fixed
+  `ERR_MODULE_NOT_FOUND` (RV31, fixed in
   256af8a). The thing being preserved as ground truth for a Go port was not
   itself a working program. Freezing-for-parity and shipping-a-working-tool
   turned out to be different goals, and the project pursued the first while
@@ -120,16 +120,16 @@ the project's own structure *produces*:
   same module. Two runtimes needing independent registration of the same
   logic is exactly the failure class the browser/server split invites, and it
   is the specific bug blocking both "works well" and "agent-controllable."
-- **The config schema disagrees with its own defaults.** `specs/3/1` records
-  that `gallery.config.schema.json` documents API concurrency 30 while
-  `expand-defaults.js` defaults to 5 — two generated representations of one
+- **The config schema disagrees with its own defaults.** The product architecture spec of
+  2026-08-05 recorded that `gallery.config.schema.json` documents API
+  concurrency 30 while `expand-defaults.js` defaults to 5 — two generated representations of one
   fact, drifted apart, in a codebase whose own CLAUDE.md rule is "no
   duplication — amend the original." This is the same violation-of-its-own-
   rule pattern as any project accumulating parallel copies of one concept;
   here it's config defaults instead of a database table, but the mechanism
   (two sources of truth, one drifts) is identical.
 - **Two runtimes writing the same files, on purpose, as a transition plan.**
-  `specs/3/1`'s "interim topology" has Go take the read/tag surface while
+  The "interim topology" of that spec has Go take the read/tag surface while
   Node keeps performing index/extract/database-build against the *same*
   on-disk files, justified as "safe because Go only reads (plus one write
   path)." That's a real, load-bearing assumption about two independent
@@ -191,7 +191,7 @@ whether the rewrite itself is the right priority.
 
 **The fail-closed audit is not cosmetic.** 37 recorded, specific defects in
 `BUGS.md`, several with concrete fixes already shipped (RV1–RV5, RV36), and
-a design spec (`specs/3/1`) that explicitly commits to failing loud on
+a design (fail closed, `ARCHITECTURE.md`) that explicitly commits to failing loud on
 config, event, and database-write errors instead of silently degrading. Most
 hobby forks do not audit themselves this hard against their own rules.
 
@@ -206,7 +206,7 @@ decides to.
 
 **The MCP design, if it ships, is structurally deeper than a wrapper.**
 Reveries' proposal treats collections as a second projection over the
-existing append-only event log (`specs/3/4`), not a bolt-on schema next to
+existing append-only event log, not a bolt-on schema next to
 someone else's REST API. That's a more integrated design than "call an
 external tool against whatever the app already exposes" — genuinely a
 better foundation, even though (§1) it is not a foundation anyone is waiting
@@ -226,7 +226,7 @@ understand and control" framing.
    keep it regardless of what happens to the Go rewrite's priority; it is the
    one piece of this project that would be expensive to reproduce elsewhere
    and cheap to lose here.
-2. **The fail-closed persistence contract** (`specs/3/1`) — config
+2. **The fail-closed persistence contract** (`ARCHITECTURE.md`) — config
    validation, atomic event appends, non-zero exit on real failure. Ship it
    in Node first, as already planned; it fixes real, dated defects (RV31,
    RV32, RV37) independent of Go.
@@ -240,7 +240,7 @@ understand and control" framing.
 **Verdict: not useless — misallocated.** The engineering that exists is
 disciplined; the priority order is backwards. Prove RV34/RV35 first — make
 semantic search reachable outside the browser and measure whether it's
-actually good, per `specs/3/3`'s own evidence gate — before spending another
+actually good, per the evidence gate in `ARCHITECTURE.md` — before spending another
 hour on the Go port, because a faithfully-ported binary that reproduces an
 unverified, browser-only, five-year-stale-model feature does not compete
 with anything. If the audience is genuinely "one household's archive," say

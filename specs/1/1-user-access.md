@@ -50,7 +50,7 @@ open instances. The grammar carries every case the owner named:
 | Access to | Filter |
 | --- | --- |
 | a tag | `tag:family` |
-| one folder, exact as spec 4/3 defines it | `path = "2024/holiday"` |
+| one folder, exact and case-sensitive, as ARCHITECTURE.md defines it | `path = "2024/holiday"` |
 | a folder with its subfolders | `path = holiday or path ~ holiday/` |
 | one former gallery | `index = family` |
 | two of them | `index = family or index = club` |
@@ -64,8 +64,8 @@ an exact subtree names the folders. The grammar gains nothing.
 YAML list in the shape of the `server.auth.users[]` items
 (`schema/server.schema.json:62`) with six more optional keys: `admin`, a
 boolean; `facebook`, `invite` and `invited`, which
-[spec 6/3](3-facebook-sign-in.md) owns; `name` and `picture`, which
-[spec 6/6](6-account-page.md) owns. The path
+[spec 1/2](2-facebook-sign-in.md) owns; `name` and `picture`, which
+[spec 1/3](3-account-page.md) owns. The path
 resolves as `events.file` does. The server reads the file at startup and
 writes it whole on every admin edit; while it runs it is the only writer, so
 a hand edit happens at rest and a comment does not survive a save. Inline
@@ -78,7 +78,7 @@ a database: there are five to fifty users.
 
 `admin: true` says who opens the admin page. The first admin is written by
 hand. The gallery manages its passwords: one typed on the admin page, or on
-the account page of spec 6/6, is stored as `{SHA256-salted}`, the scheme
+the account page of spec 1/3, is stored as `{SHA256-salted}`, the scheme
 `parsePassword` reads (`go/internal/server/auth.go:94-113`), with no
 configuration edit and no restart. A user signs in with the password, with
 the Facebook account, or with either when both are set; both reach the same
@@ -90,11 +90,11 @@ and the user's row says so.
 routes; a request whose verified user is not an admin is 403. It is rendered
 with Go's html/template package beside `go/internal/server/webapp.go`, forms
 only, no script: zero bytes of the webapp's 450,000-byte budget, which stands
-at 446,393 (`specs/4/2-server-owned-search.md:135`). The owner's later server
-HTML of [spec 6/1](1-html-fragments.md) renders the same way.
+at 446,393 (`specs/1/7-server-owned-search.md:135`). The owner's later server
+HTML of [spec 2/2](../2/2-html-fragments.md) renders the same way.
 
-The page has two tables. Users: username, display name (spec 6/6), filter,
-admin, the Facebook state of spec 6/3 (none, invited with the invite link
+The page has two tables. Users: username, display name (spec 1/3), filter,
+admin, the Facebook state of spec 1/2 (none, invited with the invite link
 shown, or linked) and the count
 of entries the filter shows; a form per row changes filter, admin and
 password, Invite and Unlink buttons change the Facebook state, one form adds
@@ -115,13 +115,13 @@ read back into checkboxes either.
 | Item | Behavior |
 | --- | --- |
 | `server.auth.usersFile` | The YAML list of users; exclusive with `server.auth.users`; resolved as `events.file` is |
-| `admin`, `facebook`, `invite`, `invited`, `name`, `picture` on a user | Optional; `admin` opens `/admin/`; `facebook`, `invite` and `invited` are the Facebook link and the pending invite of spec 6/3; `name` and `picture` are the account page of spec 6/6 |
+| `admin`, `facebook`, `invite`, `invited`, `name`, `picture` on a user | Optional; `admin` opens `/admin/`; `facebook`, `invite` and `invited` are the Facebook link and the pending invite of spec 1/2; `name` and `picture` are the account page of spec 1/3 |
 | `server.auth.trustedProxies` | IPv4 networks whose `X-Forwarded-For` is believed; the client is then the rightmost address not in the list. Default none: the peer address is the client |
 | `server.publicUrl` | Its host and the bind address are the only `Host` values the server answers; any other is 421 |
 | `GET /admin/` | The two tables; 403 for a verified user who is not an admin |
 | `POST /admin/users` | Adds or replaces one user from `username`, `filter`, `admin` and an optional `password`; a failed check is 400 naming it |
 | `POST /admin/users/{name}/delete` | Removes the user |
-| `POST /admin/users/{name}/invite`, `POST /admin/users/{name}/unlink` | The invite and the unlink of spec 6/3 |
+| `POST /admin/users/{name}/invite`, `POST /admin/users/{name}/unlink` | The invite and the unlink of spec 1/2 |
 
 ## An edit takes effect at once (proposed)
 
@@ -136,7 +136,7 @@ executor from the list, and swaps them under `stateMutex`
 (`go/cmd/reveries/state.go:49-53`). The gate and `executeQuery`
 (`go/cmd/reveries/query.go:43`) read the current pair per request. A removed
 user is 401 on their next request, a changed filter applies to their next
-query, and a session of spec 6/3 carries the username only, so it follows.
+query, and a session of spec 1/2 carries the username only, so it follows.
 
 ## Folding three galleries
 

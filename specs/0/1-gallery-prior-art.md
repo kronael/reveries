@@ -34,14 +34,14 @@ Four threads run through it, and each one landed somewhere:
   the Immich comparison favours Reveries (USELESS.md §1, §5).
 - **The plugin system.** The three extension types documented below —
   extractor, database mapper, query — are what the semantic search plugin was
-  built on. Spec 3/2 supersedes the in-process model with plugins as separate
-  HTTP services.
+  built on. Reveries runs plugins as separate HTTP services (ARCHITECTURE.md,
+  Extension model).
 - **The parity effort estimate.** "CLIP integration, 2-3 weeks" became
-  `inference-api/` (spec 1/1), a standalone Python service rather than the forked
+  `inference-api/`, a standalone Python service rather than the forked
   `api-server` sketched here, and SigLIP rather than CLIP. Face clustering and
   OCR were never built.
 - **Captions and narrative.** The design in the last section is the earliest
-  form of what spec 3/3 defers. It is parked, not rejected.
+  form of the captioning ARCHITECTURE.md leaves out. It is parked, not rejected.
 
 USELESS.md is the counter-case to this document: the same three projects,
 re-measured a week into the fork, arguing the choice is worth revisiting.

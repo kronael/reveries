@@ -326,8 +326,7 @@ is now committed.
 `GET /api/plugins.json` reports every registered plugin, each service's live
 `/ready` result, the entry fields each capability writes, and every configured
 URL that failed to register. Nothing in the webapp renders it, so the
-demonstration that spec 3/2 describes is visible only to someone with `curl` or
-the CLI.
+status is visible only to someone with `curl` or the CLI.
 
 A read-only panel listing plugin, kind, state and contributed fields is the
 whole ask; it needs a route, a navbar entry and translations, which is more than
@@ -347,8 +346,8 @@ contract work.
 retries with the rest. A plugin whose dependency is missing therefore
 disappears: nothing it registered is present, no command fails, and the
 extraction or database stage it owned simply does not run. This is the silent
-skip that spec 3/2 forbids for plugin services, still in force for the
-dependency check that precedes registration.
+skip that ARCHITECTURE.md (Extension model) forbids for plugin services, still
+in force for the dependency check that precedes registration.
 
 It is not fixed here because the blast radius is every plugin with a
 `requires` entry, not just services.
@@ -867,9 +866,9 @@ the query (`go/cmd/reveries/query.go`) uses that name. With no users and a
 anyone:x` sees everything; with users, a whitelisted client that names an
 unfiltered user with a wrong password escapes the public filter and any user
 filter. Observed: anonymous sees 1 entry, the fake name 16. The TypeScript
-server (`auth/index.js`) behaves the same, and specs/3/1 says filters "do not
-form an access boundary", while the schema example (`year >= 2024
-tag:public`) presents the filter as a restriction.
+server (`auth/index.js`) behaves the same, and ARCHITECTURE.md says query
+filters "are not tag or source-path access-control lists", while the schema
+example (`year >= 2024 tag:public`) presents the filter as a restriction.
 
 - **Severity:** medium
 - **Scope:** Go server, per-user filters
@@ -1049,8 +1048,8 @@ run on real faces; the only face corpus is under `/srv/data`.
 ## RV114 — JPEG decode blocks the inference event loop (2026-10-12, open)
 
 `read_image` runs `Image.open` and `convert("RGB")` synchronously inside the
-async handler, against spec 1/1 ("worker threads keep the event loop
-available"). Observed with real uvicorn and a fake model: while one 39.6 MP
+async handler, against ARCHITECTURE.md ("worker threads keep the event loop
+free"). Observed with real uvicorn and a fake model: while one 39.6 MP
 request is handled, `/health` takes up to 1.004 s; N queued large requests
 stall `/health` and `/ready` for about N seconds, and the Docker healthcheck
 times out at 5 s.
@@ -1619,4 +1618,4 @@ establish production latency or a cache guarantee.
   `make -C go test-latency` at source `51d33c8`, 2026-10-14.
   Local log: `/tmp/reveries-v1-refine-latency.log`.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
-- **Fix:** evaluate the page cache in spec 3/5 under owner approval. Keep the existing bounds. Spec 4/2 adds no further query mechanism.
+- **Fix:** evaluate the page cache in spec 1/6 under owner approval. Keep the existing bounds. Spec 1/7 adds no further query mechanism.

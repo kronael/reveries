@@ -1,7 +1,7 @@
 # Reveries screens and states
 
-[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active V1 release contract.
-[Spec 4/4](specs/4/4-photo-browse-home.md) governs the later advanced target.
+The V1 sections of this file are the active release contract.
+[Spec 2/1](specs/2/1-photo-browse-home.md) governs the later advanced target.
 Neither description certifies deployed conformance. FLOWS owns tasks and
 DESIGN owns visible composition. The sections below keep the scopes separate.
 
@@ -44,11 +44,11 @@ preference module and clears overlays/raw rows immediately. Shared scope and
 annotation flags suppress debug. Useful People names remain normal tag labels.
 V1 retains the small Details panel/sheet and exact tag editor. It adds no
 fullscreen-scroll shrink, TV/help or slideshow. Acceptance and browser/device
-limits are listed in spec 4/5.
+limits are listed in DESIGN.md.
 
 ## Later advanced screen target
 
-The following compositions apply to spec 4/4, not the V1 release. Mosaic Home,
+The following compositions apply to spec 2/1, not the V1 release. Mosaic Home,
 real WebGL unpack, fullscreen-photo scroll-to-details, TV shortcut help and
 basic slideshow remain planned advanced requirements.
 
@@ -170,7 +170,7 @@ photo uses its own matching rectangle/crop transition. Route and controls
 respond immediately; pending images never delay ready cells. DOM content remains authoritative and actionable.
 Interrupted animation immediately yields the destination. Reduced motion,
 missing decoded previews or unsupported graphics use the same DOM task without
-spatial motion. Details on this effect belong in DESIGN and spec 4/4.
+spatial motion. Details on this effect belong in DESIGN and spec 2/1.
 
 ### Selection and tag editor
 
@@ -233,6 +233,6 @@ keyboard paths, paging, visibility and bounded state checks. Browser tests cover
 Physical phone keyboard behavior remains an explicit unverified limit, not
 a separate approval gate. Real intermediate
 WebGL frames and context-loss tests distinguish graphics behavior from a CSS
-transition. [Spec 4/4](specs/4/4-photo-browse-home.md) lists exact examples.
+transition. [Spec 2/1](specs/2/1-photo-browse-home.md) lists exact examples.
 Reference captures under [docs/images](docs/images) are not acceptance evidence
 for this target. Their credits remain in [credits.json](docs/images/credits.json).

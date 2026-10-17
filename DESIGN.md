@@ -1,7 +1,7 @@
 # Reveries visual design
 
-[Spec 4/5](specs/4/5-basic-browse-ui.md) governs the active V1 release contract.
-[Spec 4/4](specs/4/4-photo-browse-home.md) retains the later advanced target.
+The V1 sections of this file are the active release contract.
+[Spec 2/1](specs/2/1-photo-browse-home.md) retains the later advanced target.
 These descriptions do not certify source conformance or device accessibility.
 SCREENS owns composition and FLOWS owns tasks.
 
@@ -44,8 +44,7 @@ Plain supplied People/Trips labels remain separate from diagnostic annotations.
 Budgets stay 3500 handwritten lines and 450000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
 partial next-card cues, no page-wide horizontal overflow and keyboard/touch
-paths. V1 has no WebGL/atlas/frame-interval acceptance. Its full acceptance
-contract is spec 4/5.
+paths. V1 has no WebGL/atlas/frame-interval acceptance.
 
 ## Later advanced visual target
 

@@ -26,8 +26,8 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 Go runs queries against one immutable gallery generation and returns thin
 search pages, suggestions, and individual entries. React renders those results
 and refreshes its loaded window after server events. There is no page or
-query-result cache. The planned [SQLite view cache](specs/3/5-page-view-cache.md)
-is separate future work. [Spec 4/2](specs/4/2-server-owned-search.md) records the
+query-result cache. The planned [SQLite view cache](specs/1/6-page-view-cache.md)
+is separate future work. [Spec 1/7](specs/1/7-server-owned-search.md) records the
 current serving contract, measurements, and remaining acceptance gaps.
 
 Node is required to build and test the browser. It is not part of the product
@@ -62,7 +62,7 @@ model-free inference, and migration tests. The root targets also cover strict
 Go, Python, and React checks, component tests, and disposable whole flows.
 `make test-all` adds the build, server latency, component, whole-flow,
 real-model, and pipeline checks. The measured RV169 latency gap remains open
-in [spec 4/2](specs/4/2-server-owned-search.md#acceptance-and-gaps). Those checks need more time, memory, media tools, and browser
+in [spec 1/7](specs/1/7-server-owned-search.md#acceptance-and-gaps). Those checks need more time, memory, media tools, and browser
 dependencies than the fast suite.
 
 The root `reveries.config.schema.json` is generated. Its sources are

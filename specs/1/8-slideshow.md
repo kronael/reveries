@@ -8,7 +8,7 @@ status: draft
 
 A gallery on a television or a tablet on the shelf should play photos. The
 ordered-items player advances every five seconds. Tags and queries define
-grouping and order in spec 4/3; the player has no gallery route. Any list a visitor can see should play: the
+grouping and order (ARCHITECTURE.md, Events and tags); the player has no gallery route. Any list a visitor can see should play: the
 whole stream, a search, a tag, a year, a journey.
 
 Five seconds for every photo is wrong in both directions. A burst of eight
@@ -27,7 +27,7 @@ shows each preview for that many seconds and knows nothing about why.
 
 ```text
 Play ──► /play?q=<query>
-              │ GET /api/search.json?q=<query>&offset=…&limit=…  (spec 4/2)
+              │ GET /api/search.json?q=<query>&offset=…&limit=…  (spec 1/7)
               ▼
          items in query order, each with `seconds`
               │
@@ -90,10 +90,10 @@ show, as the owner asked; nothing hides and nothing toggles.
 
 | Decision | Why | Test |
 | --- | --- | --- |
-| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 4/2. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
+| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 1/7. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
 | The player shows the last, largest entry of the item's `previews` | The item already carries it; no second projection | `slideshow.browser.test.tsx` beside the player: the largest preview renders |
 | The player sends the same `q` and `limit` as the stream and fetches the next page when three items remain; a short last page wraps to offset 0 | One query string, built once by the stream. No rewrite, no second parser | same test: the next page loads before the end and the list wraps |
-| Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the proposed fifth control on a phone using the bar of spec 4/1 | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
+| Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the proposed fifth control on a phone using the proposed phone bar | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
 | `/play?q=<query>` is a full-screen `#000` surface with the bar at the top, the preview, the caption and details under it, a timer per item, and four Actions: Pause or Play, Previous, Next, Open | `CollectionPlayer.tsx` is this surface with a fixed timer. It moves to `packages/webapp/src/slideshow/` with a list as input | same test: with fake timers a 1 s item yields to the next after 1 s and a 10 s item after 10 s |
 | The caption and details come from `GET /api/entry/{id}` per item, not from the search item | The field is on the entry; the search item stays thin | component test: the slide shows `description`, date and place from the entry response, and no caption line for an entry without one |
 | A video shows its poster for its `seconds` | Playing video needs audio policy and controls; a poster keeps one code path | component test: a video item renders the poster |
@@ -159,11 +159,11 @@ that the proposed feature or its checks are implemented.
   rendering the slide reuses.
 - `packages/webapp/src/api/api.ts` — the entry fetch the slide calls per
   item.
-- `specs/4/1-screen-simplification.md` — the shared bar and viewer rules.
-- `specs/4/2-server-owned-search.md` — the search route, its item, its
+- `SCREENS.md` — the V1 screens and viewer rules.
+- `specs/1/7-server-owned-search.md` — the search route, its item, its
   paging, and the `q` the stream builds.
-- `specs/4/3-tags-replace-collections.md` — the collection player this spec
-  takes over.
+- `ARCHITECTURE.md` — the ordered-items player this spec takes over (Events
+  and tags).
 - `go/cmd/reveries/http_routes_test.go`,
   `packages/webapp/src/gallery.browser.test.tsx` — the tests named
   above.

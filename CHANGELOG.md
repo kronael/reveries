@@ -100,7 +100,7 @@
   API: embeddings, and objects plus faces, as two separate services.
 - Plugin services: `pluginManager.plugins: [{url}]`, discovery through
   `GET /plugin.json`, per-plugin failure manifests, `GET /api/plugins.json` and
-  `gallery plugin list`. Spec: `specs/3/2-plugins-as-microservices.md`.
+  `gallery plugin list`.
 - Nondestructive migration to SigLIP that keeps legacy embeddings
   (`scripts/migrate-to-siglip.sh`).
 

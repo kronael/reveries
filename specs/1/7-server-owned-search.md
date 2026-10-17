@@ -25,7 +25,7 @@ retains that generation through execution and projection.
 Queries and user filters run per request through the shared executor. There
 is no separate page cache, query-result cache, or SQLite store in this scope.
 The semantic client keeps its text-embedding cache. The answer cache of
-[spec 3/5](../3/5-page-view-cache.md) is separate work.
+[spec 1/6](6-page-view-cache.md) is separate work.
 The owner's bound permits plain generation preparation; a missed latency gate
 is recorded without adding another optimization mechanism.
 
@@ -112,7 +112,7 @@ There is no browser catalogue, query engine, plugin manager, event replay,
 worker, IndexedDB, service worker, or offline mode. Local storage keeps only
 `gallery-single-view`. The package ID is `@home-gallery/webapp`.
 Tag writes use the event API and exact-event retries. SSE supplies projected
-results. [Spec 4/1](1-screen-simplification.md) owns interaction details.
+results. [SCREENS.md](../../SCREENS.md) owns interaction details.
 
 The server supplies database JSON for external consumers, metadata export,
 fetch, and local serving. Browsing needs the server search routes; static

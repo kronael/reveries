@@ -11,7 +11,7 @@ more than the user who made it may see.
 ## Problem
 
 Visibility has one mechanism, the user filter of
-[spec 6/2](2-user-access.md), and with users configured nothing is public
+[spec 1/1](1-user-access.md), and with users configured nothing is public
 without it. A share link today is `/share/<entry id>` (`SharePath`,
 `go/internal/server/social_meta_tags.go:137`; `IsShareID`,
 `go/internal/server/social_meta_tags.go:16`) and carries no permission: the
@@ -21,10 +21,7 @@ page runs `id:<id>` through the requesting user's filter
 
 The owner wants a stable short link per photo, nothing public by default, a
 share that anyone with the link can open or only named people, and the same
-for a section's zip ([spec 6/4](4-zip-export.md)). Spec 3/1 plans a 32-byte
-hashed token with a 30-day life
-(`specs/3/1-product-architecture.md:86-113`); stable, short and named
-contradict it, and this spec owns the contract.
+for a section's zip ([spec 1/5](5-zip-export.md)).
 
 ## Approach
 
@@ -35,8 +32,8 @@ username that made it and a list of usernames that is empty for anyone with
 the link. A photo share's query is `id:<full 40-character id>`: the id
 comparison is a prefix match (`go/internal/query/cmp_table.go:144-145`) and a
 full id is exact. A section share's query is the complete query the browse
-projection hands the browser (`go/cmd/reveries/suggest.go:19`; spec 4/5,
-"complete ready `query`"). One shape serves both, the executor that runs it
+projection hands the browser (`go/cmd/reveries/suggest.go:19`; ARCHITECTURE.md,
+Query paths). One shape serves both, the executor that runs it
 exists, and a 10,000-photo section is one line. A query is live: photos that
 match later join a section share; a photo share cannot grow. The effective
 query is the share's query AND the creator's current filter, so a link shows
@@ -45,10 +42,10 @@ takes their links with them.
 
 **The named people are gallery users.** A share with usernames opens for a
 request whose verified user is in the list, signed in with a password or
-through Facebook ([spec 6/3](3-facebook-sign-in.md)); a request without a
-user gets the sign-in page of spec 6/3 with `return` set to the link, and a
+through Facebook ([spec 1/2](2-facebook-sign-in.md)); a request without a
+user gets the sign-in page of spec 1/2 with `return` set to the link, and a
 signed-in user outside the list gets 403. The audience is usernames, not
-addresses: the people the owner names are users of spec 6/2, bound by an
+addresses: the people the owner names are users of spec 1/1, bound by an
 invite, and Facebook hands the gallery no address. A share with an empty list
 is the bearer link, and the token is the whole secret.
 
@@ -61,7 +58,10 @@ and a hash cannot give it back; the file sits beside `database.db`, which a
 reader of the file already has. Making the same share twice, same creator,
 query and users, returns the same link, so a photo has one link until it is
 revoked. That is what stable means: a link lives until revoked, with no
-expiry.
+expiry. A recipient can keep any file they download, so a link controls
+only future access. A signed token such as a JWT is rejected: it needs key
+storage and rotation, and it cannot revoke one link without a server-side list
+anyway.
 
 ## The record (proposed)
 
@@ -96,18 +96,18 @@ and only the index page, `/api/search.json`, `/api/entry/{id}`, `/files/`,
 accepts further segments after the id
 (`go/internal/server/social_meta_tags.go:138`), so the shape exists.
 
-The page of a photo share keeps the V1 contract of spec 4/5: one visible
+The page of a photo share keeps the V1 contract of ARCHITECTURE.md (Browser state): one visible
 entry, the disabled set of `ShareWebappState`
 (`go/internal/server/social_meta_tags.go:154`), the social meta tags, no Home,
 search, adjacent movement or query-expanding link. A section share renders
 the photo list and viewer of `/photos` under the prefix with the same
 disabled set except `nav`, because moving between the shared photos is the
-point of sharing a section, and its Actions hold Download zip (spec 6/4);
+point of sharing a section, and its Actions hold Download zip (spec 1/5);
 movement stays inside the share's query.
 
 Why server HTML and no JSON route: the share page is three forms, the admin
-and account pages of specs 6/2 and 6/6 render the same way, and the webapp
-stands at 446,393 of 450,000 bytes (`specs/4/2-server-owned-search.md:135`).
+and account pages of specs 1/1 and 1/3 render the same way, and the webapp
+stands at 446,393 of 450,000 bytes (`specs/1/7-server-owned-search.md:135`).
 An MCP share tool is the case that would force a JSON route; nobody asked
 for one.
 
@@ -123,7 +123,7 @@ few hundred bytes.
 Resolving a share page is one query over the generation, as the share page
 runs today (`go/cmd/reveries/query.go:89`): a prefix compare per entry for
 `id:`; a section costs what its browse rail costs, and the cache of
-[spec 3/5](../3/5-page-view-cache.md) keys on the token. The record is about
+[spec 1/6](6-page-view-cache.md) keys on the token. The record is about
 150 bytes per share.
 
 ## What changes for an existing deployment
@@ -132,7 +132,6 @@ runs today (`go/cmd/reveries/query.go:89`): a prefix compare per entry for
   nothing, so nobody loses access, but a link saved in a chat is dead, and
   Share makes the new one. The smoke flow opens one
   (`tests/e2e/specs/smoke.spec.js:56`) and changes with the route.
-- Spec 3/1, Share links, points here.
 
 ## Acceptance
 
@@ -176,6 +175,5 @@ runs today (`go/cmd/reveries/query.go:89`): a prefix compare per entry for
 - `go/cmd/reveries/events.go`, `go/internal/events/accept.go` — the
   append-under-lock shape the record copies.
 - `packages/webapp/src/navbar/Menu.tsx` — Copy link; Share takes its place.
-- `specs/3/1-product-architecture.md` — the section that points here.
-- `specs/4/5-basic-browse-ui.md` — the V1 share scope kept for photo shares.
-- `specs/6/4-zip-export.md` — the zip under the prefix.
+- `ARCHITECTURE.md` — the V1 share scope kept for photo shares (Browser state).
+- `specs/1/5-zip-export.md` — the zip under the prefix.

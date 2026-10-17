@@ -52,7 +52,7 @@ ID", unique to this app
 address, no picture, nothing else of the account is read or stored.
 
 The identity is a binding the admin starts. An invite link, made on the admin
-page of [spec 6/2](2-user-access.md) for one user, opens the Facebook flow;
+page of [spec 1/1](1-user-access.md) for one user, opens the Facebook flow;
 the id that comes back is written on that user as `facebook`, and from then
 on an account with that id is that user, so the user's filter applies through
 `UserFilter` unchanged. The alternative, matching an address, reads data the
@@ -105,7 +105,7 @@ a bearer link is a copy left in a chat.
 
 Unlink deletes `facebook`, `invite` and `invited`; it is the cancel of a
 pending invite and the removal of a linked account, and it signs that user's
-sessions out through the per-request lookup of spec 6/2. Invite is offered
+sessions out through the per-request lookup of spec 1/1. Invite is offered
 while the user has no `facebook`; invited again, a user gets a new token and
 the old link is 400. One id binds to one user: a callback whose id already
 sits on another user is 400 and binds nothing. Why the users file and not
@@ -120,12 +120,12 @@ already owns that file.
 character, because Strict Mode "requires an exact match from your Valid OAuth
 redirect URIs list" and Enforce HTTPS is on for every app created since March
 2018 (https://developers.facebook.com/docs/facebook-login/security). The host
-of `publicUrl` is also the host RV106 allows (spec 6/2).
+of `publicUrl` is also the host RV106 allows (spec 1/1).
 
 `server.auth.users[]` and the users file carry the optional `facebook`,
 `invite` and `invited` of a user. `validateAuth` requires a password today
 (`go/cmd/reveries/config.go:355-359`); a user without one is allowed, and
-spec 6/2 says what the admin page shows for a user nobody can sign in as.
+spec 1/1 says what the admin page shows for a user nobody can sign in as.
 
 ## Sign-in flow (proposed)
 
@@ -133,7 +133,7 @@ spec 6/2 says what the admin page shows for a user nobody can sign in as.
 | --- | --- |
 | `GET /auth/facebook?return=<path>&invite=<token>` | With `invite`, finds the user whose unexpired `invite` equals the token, else 400. Sets a ten-minute `reveries_state` cookie holding 16 random bytes, the return path and the invited username, then redirects to `https://www.facebook.com/<version>/dialog/oauth` with `client_id`, `redirect_uri` and `state`, and no `scope` |
 | `GET /auth/facebook/callback?code=&state=` | Compares `state` with the cookie; gets `https://graph.facebook.com/<version>/oauth/access_token` with `client_id`, `redirect_uri`, `client_secret` and `code`; gets `/<version>/me?fields=id` with the token and `appsecret_proof`. With an invited username in the cookie: binds the id to that user if the invite is still valid and the id is bound nowhere else, writing the users file. Then finds the user by `facebook`, creates the session and redirects to the return path; an id with no user gets the no-user page. Any failure is 400 with one plain sentence and no session |
-| `GET /auth/` | The account page of [spec 6/6](6-account-page.md); it shows whether the account is linked to Facebook and carries the Sign out form |
+| `GET /auth/` | The account page of [spec 1/3](3-account-page.md); it shows whether the account is linked to Facebook and carries the Sign out form |
 | `POST /auth/logout` | Deletes the session, clears the cookie, redirects to the base path |
 
 `<version>` is one constant in the code, `v25.0` in Meta's manual-flow
@@ -153,13 +153,13 @@ The gate exists when `server.auth` names users or a users file; `NewAuth`
 returns nil without users (`go/internal/server/auth.go:62-67`). Its order per
 request: the IP rules, then the session cookie, then the Basic header. The
 username reaches the request only from a verified source, which is RV104's fix
-in spec 6/2; a session names its user and the user is looked up per request,
+in spec 1/1; a session names its user and the user is looked up per request,
 so a user deleted or unlinked on the admin page is 401 on the next request.
 
 `/auth/facebook` and its callback mount beside `/health`, outside the gate;
 `/auth/` and the logout are inside it. `/auth` joins `reservedHTTPPath`
 (`go/cmd/reveries/middleware.go:54-63`) so the webapp never serves it. The
-`state` cookie, `SameSite=Lax` and the cross-origin protection of spec 6/2
+`state` cookie, `SameSite=Lax` and the cross-origin protection of spec 1/1
 cover the forms.
 
 ## The Facebook app
@@ -190,7 +190,7 @@ Server side: one outbound HTTPS request pair per sign-in, to
 ## What changes for an existing deployment
 
 Nothing until `server.auth.facebook` is set. The live gallery has no
-`server.auth`; it gains users through spec 6/2 first. The e2e auth instance
+`server.auth`; it gains users through spec 1/1 first. The e2e auth instance
 (`tests/e2e/run-local.sh:282`) keeps its Basic users and gains a loopback
 Facebook double for the flow test.
 

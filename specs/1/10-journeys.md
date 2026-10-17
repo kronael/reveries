@@ -17,7 +17,7 @@ Google Photos and Apple Photos group such photos into trips, name them by
 place and month, type them by scene, and show who was there. Reveries keeps
 photos private, so the same grouping must run on the host with the data the
 host already has. This draft proposes a Journeys panel and fourth phone tab
-using the shared slot in [spec 4/1](../4/1-screen-simplification.md).
+using the shared panel slot in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 ## Prior art
 
@@ -27,7 +27,7 @@ using the shared slot in [spec 4/1](../4/1-screen-simplification.md).
 | Title from place and month | Google Photos, Apple Photos | "Lisbon June 2024" |
 | A user sets the home address | Google Photos memory settings | A configured place named `Home` wins over inference |
 | Themed trip memories by scene | Apple Photos Memories | A fixed list of six scene types, scored against the photos |
-| Faces on the trip card | Apple Photos, Google Photos | Up to three faces per journey, each a link to the person or the face group of [People](4-people.md) |
+| Faces on the trip card | Apple Photos, Google Photos | Up to three faces per journey, each a link to the person or the face group of [People](11-people.md) |
 | Everything is a label the user can edit | PhotoPrism labels | A journey is a tag; a correction is a tag edit |
 
 ## Approach
@@ -64,14 +64,14 @@ database + events file + journey-prompts.json + config places
 | --- | --- | --- |
 | Journey tags are derived `addTag` events that the server applies before the events file at load. They stay in memory and are never written to a file | `events.Apply` already projects tags from events, and every route reads the projected generation. A user `removeTag` applies after the derived event, so it wins. `export meta` reads the events file, so derived tags never reach XMP sidecars | `go/cmd/reveries/state_test.go`: a generation carries journey tags; a `removeTag` event for one photo wins; `export meta` writes no journey tag |
 | Derivation runs once per database generation, before events | Tag edits reproject events on every accept; detection reads only dates, coordinates, and embeddings, which events never change | `go/cmd/reveries/state_test.go`: an accepted tag event reuses the derived entries |
-| Home is a configured place named `Home` ([Places](2-places.md)); without one, the 0.05° cell with the most distinct shooting days | Distinct days, not photo counts: a two-week trip has many photos but few days; home has years of days. A moved house gets a second `Home` in config | `go/internal/server` unit test: 30 days near A and 5 days near B infers A; a `Home` place overrides |
+| Home is a configured place named `Home` ([Places](9-places.md)); without one, the 0.05° cell with the most distinct shooting days | Distinct days, not photo counts: a two-week trip has many photos but few days; home has years of days. A moved house gets a second `Home` in config | `go/internal/server` unit test: 30 days near A and 5 days near B infers A; a `Home` place overrides |
 | Away means more than 30 km from every home point; no coordinates means unknown | Daily life stays within 30 km. Below it the map covers "around home". Unknown photos join a journey by date only | unit test: a 20 km photo is home, a 40 km photo is away |
 | A journey is a maximal run of away photos in date order with gaps of at most 72 h and no home photo between two of them, with at least 3 away photos | The user can predict a plain gap rule and fix the rare miss with one tag edit. Density clustering cannot be predicted and cannot be fixed by hand | unit test: a home photo splits; a 4-day gap splits; a 2-photo stray is dropped |
 | Members are every entry dated inside the span, including entries without coordinates | A camera without GPS still took part in the trip | unit test: an unlocated photo inside the span gets the tag |
 | Title is `<Place> <Month Year>`. Place is the `city` shared by at least half of the located members, else `state`, else `country`, else absent. A span over two months reads `June to July 2024` | Reads like the products users know. Address fields already exist on every geocoded entry | unit test: 60 % Lisbon gives `Lisbon June 2024`; a split gives `Portugal June 2024`; no address gives `June 2024` |
 | Type is one of `beach`, `city`, `mountains`, `snow`, `countryside`, `celebration`, or `trip`: the prompt with the highest mean cosine similarity over members with a compatible embedding, when that mean is at least 0.05 and leads the runner-up by 0.01; otherwise `trip` | Six prompts and one dot product per photo. The 0.05 floor is the semantic plugin's own cutoff, so the same corpus tunes both | unit test with unit vectors; `inference-api/tests/models/test_pipeline.py`: the corpus photos labeled relevant to its beach query type as `beach` |
 | Prompt vectors come from `journey-prompts.json` under the storage directory, written by extraction once per model identity | The server must not call inference at startup (RV85). Extraction already talks to the embeddings service, and a storage-level file has precedent in `extraction-failures.ndjson` | `go/internal/extractor/pipeline_test.go`: the file is written once, rewritten on a new model identity, absent without the embeddings capability |
-| People are the face groups of [People](4-people.md) with the most entries among the journey's members, at least 2 each, at most three | One grouping for the library, built once per generation with the face search's thresholds. A named group shows the name, so the card says who was there | `go/cmd/reveries/http_routes_test.go`: a journey lists its three largest groups, a group with one entry in it is left out, and a named group carries its name |
+| People are the face groups of [People](11-people.md) with the most entries among the journey's members, at least 2 each, at most three | One grouping for the library, built once per generation with the face search's thresholds. A named group shows the name, so the card says who was there | `go/cmd/reveries/http_routes_test.go`: a journey lists its three largest groups, a group with one entry in it is left out, and a named group carries its name |
 | Cover is the member with the highest score for the chosen type prompt; `trip` uses the first member | The score exists already; the most typical photo is the best cover | unit test: the top-scoring member is the cover |
 | The tag reads `journey/<type>/<title>` | One string carries both facts. `tag ~ "journey/beach/"` lists every beach journey with the existing contains operator | `go/internal/query` parser test: the tag value parses quoted |
 | Inside a journey, members in date order split into experiences at a gap over 3 h, a jump over 2 km between located photos, or a pause over 30 min whose two photos have a SigLIP similarity below 0.3 | The journey rule with smaller numbers, plus one scene cut. The scene cut needs a pause so a burst of a child and the sea in one afternoon stays together; 0.3 is well under the 0.5 the similar-photo search calls "similar" | the experiences table test in `go/internal/server`: a 3 h gap splits; a 2 km jump splits; a 40 min pause at similarity 0.2 splits; a 10 min pause at 0.2 does not; equal photos never split |
@@ -82,13 +82,13 @@ database + events file + journey-prompts.json + config places
 
 ### Journey list
 
-`GET /api/suggest.json` of spec 4/2 carries one more list, `journeys`, newest
+`GET /api/suggest.json` of spec 1/7 carries one more list, `journeys`, newest
 first. Each row is `{tag, query, type, title, start, end, count, cover,
 people, experiences}`. `query` is the ready `tag:"…"` string the browser
 submits, as every suggestion row carries one. `start` and `end` are the dates
 of the first and last member, `count` is the number of entries that carry the
 tag after events, `cover` is a relative preview URL, and `people` holds up to
-three people rows of [People](4-people.md), with the name when the group has
+three people rows of [People](11-people.md), with the name when the group has
 one. The counts and the pictures cover the user's visible entries only. `experiences` holds
 `{tag, query, type, start, end, count, cover}` rows in date order, grouped
 from the `experience/` tags of the journey's members, so a user-made
@@ -99,7 +99,7 @@ The `tags` rows leave out tags with the `journey/` and `experience/`
 prefixes, because the Journeys panel lists them. The browser has no
 journey-specific line.
 
-MCP gains no tool (spec 4/3). An agent finds journeys with `search` and
+MCP gains no tool (ARCHITECTURE.md, In-process MCP). An agent finds journeys with `search` and
 `tag ~ "journey/"`; every returned entry carries its tags.
 
 ### Journeys panel
@@ -117,9 +117,9 @@ The Journeys panel is a registry entry from the screen simplification: id
   then shows the journey's header row and its experience cards: cover, type,
   date, and count, in date order. A Back row returns to the journey list.
 - A tap on an experience card submits its `query`.
-- A tap on a face opens the person view of spec 5/4, or the group view when
+- A tap on a face opens the person view of spec 1/11, or the group view when
   the group has no name.
-- Spec 5/4 puts a People row above the cards.
+- Spec 1/11 puts a People row above the cards.
 - In the viewer the panel shows the card whose tag the current item carries,
   and the card of its experience, or "No journey".
 - Empty: "No journeys yet. Journeys need photos with a location."
@@ -155,7 +155,7 @@ gallery process.
   and dismiss.
 - Experiences outside a journey. Days at home are not split.
 - Journeys for a library without GPS data.
-- Captions, highlights, music, or a generated slideshow. Play (spec 5/3)
+- Captions, highlights, music, or a generated slideshow. Play (spec 1/8)
   plays any journey in date order.
 - Configurable thresholds. The rules are constants.
 - A `journey:` query key. `tag:` is the key.
@@ -208,10 +208,10 @@ that the proposed feature or its checks are implemented.
 - `packages/webapp/src/panels/TagPanel.tsx` — the cover card grid the Journeys
   panel copies.
 - `packages/webapp/src/panels/registry.ts` — the registry for a proposed panel.
-- `specs/4/1-screen-simplification.md` — the shared slot contract.
+- `ARCHITECTURE.md` — the shared panel slot (Browser state).
 - `go/cmd/reveries/suggest.go` — the suggestion route to extend with journey
   rows and the draft tag exclusions.
-- `specs/4/3-tags-replace-collections.md` — the MCP tool list, which this
-  spec leaves unchanged.
+- `ARCHITECTURE.md` — the MCP tool list (In-process MCP), which this spec
+  leaves unchanged.
 - `go/cmd/reveries/state_test.go`, `go/internal/extractor/pipeline_test.go`,
   `inference-api/tests/models/test_pipeline.py` — the tests named above.

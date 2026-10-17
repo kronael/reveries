@@ -6,14 +6,14 @@ status: draft
 
 ## Problem
 
-The browser renders JSON from the three routes in spec 4/2. It ships
+The browser renders JSON from the three routes in spec 1/7. It ships
 React, `react-dom`, `react-router-dom`, and a JSON-to-DOM layer inside a
 3,500-line, 450 KB budget. The owner's direction: after the features of
-phase 5, the browser renders mostly non-reactive server HTML with htmx.
+phase 1, the browser renders mostly non-reactive server HTML with htmx.
 
 ## Approach
 
-The server renders HTML fragments from the same three projections spec 4/2
+The server renders HTML fragments from the same three projections spec 1/7
 defines: the search page, the suggestions, and the entry. The JSON routes stay
 for MCP and API clients. Each fragment route is a sibling of its JSON route and
 renders the same data with Go `html/template` beside
@@ -37,7 +37,7 @@ The hand-written script keeps the viewer gestures and the map bounds of the
 Places panel only: swipe, pinch, pan, double tap, wheel zoom, the video
 overlay, the keyboard shortcuts, and the bounds query on a map move. Its
 bound is 500 lines of plain JavaScript and 16 KB minified, with no bundler.
-htmx is one pinned file of about 48 KB. `webapp-size.sh` of spec 4/2
+htmx is one pinned file of about 48 KB. `webapp-size.sh` of spec 1/7
 measures the script and fails over the bound.
 
 The owner approved this direction on 2026-10-12. Execution remains outside the
@@ -46,7 +46,7 @@ required by `CLAUDE.md` until that separate work begins.
 
 ## Code pointers
 
-- `specs/4/2-server-owned-search.md` — the contract the fragments render.
+- `specs/1/7-server-owned-search.md` — the contract the fragments render.
 - `go/internal/server/webapp.go` — the index HTML; template rendering lives
   beside it.
 - `packages/webapp/src/single/Zoomable.tsx`,

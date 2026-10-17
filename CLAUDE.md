@@ -34,7 +34,7 @@ that needs clever code is the wrong design: cut scope before adding mechanism.
   order; do not use runtime `.so` loading.
 - A plugin service is configured by its base URL alone and declares the rest in
   its own `GET /plugin.json`; plugins declare field paths, they never ship a
-  mapper module (`specs/3/2`).
+  mapper module (`ARCHITECTURE.md`, Extension model).
 
 ## Commands
 
