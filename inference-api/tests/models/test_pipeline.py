@@ -18,6 +18,7 @@ from tests.pipeline_harness import (
     ProcessResult,
     UvicornService,
     merge_service_catalogs,
+    read_json,
     run_process,
     running_service,
 )
@@ -242,7 +243,7 @@ def _native_retrieval_metrics(
     storage: Path,
     sha1_by_name: dict[str, str],
     manifest: dict,
-    service: UvicornService,
+    embeddings_url: str,
     settings: Settings,
 ) -> dict[str, object]:
     documents, _ = _artifact_documents(
@@ -254,7 +255,7 @@ def _native_retrieval_metrics(
     rows = []
     for item in manifest["queries"]:
         request = urllib.request.Request(
-            f"{service.url}/text-embed",
+            f"{embeddings_url}/text-embed",
             data=json.dumps({"text": item["query"]}).encode(),
             headers={"Content-Type": "application/json"},
         )
@@ -495,21 +496,30 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
     cleanup_timeout = _seconds("PIPELINE_CLEANUP_TIMEOUT_SECONDS", 45)
     commands: dict[str, ProcessResult] = {}
 
-    embeddings = UvicornService(
-        "embeddings",
-        "main:embeddings_app",
+    inference = UvicornService(
+        "inference",
+        "main:app",
         python,
         service_env,
         logs,
     )
     embeddings_config = tmp_path / "embeddings.config.json"
     embeddings_cache = tmp_path / "plugin-services-embeddings.json"
-    with running_service(embeddings, cleanup_timeout):
-        descriptor = embeddings.wait_ready(ready_timeout)
+    vision_config = tmp_path / "vision.config.json"
+    vision_cache = tmp_path / "plugin-services-vision.json"
+    with running_service(inference, cleanup_timeout):
+        inference.wait_ready(ready_timeout)
+        embeddings_url = f"{inference.url}/embeddings"
+        vision_url = f"{inference.url}/vision"
         _assert_descriptor(
-            descriptor,
+            read_json(f"{embeddings_url}/plugin.json", 2.0),
             "inferenceEmbeddings",
             {"semanticEmbeddings": "semantic-embeddings.json"},
+        )
+        _assert_descriptor(
+            read_json(f"{vision_url}/plugin.json", 2.0),
+            "inferenceVision",
+            {"objects": "objects.json", "faces": "faces.json"},
         )
         _write_config(
             embeddings_config,
@@ -517,7 +527,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             index,
             storage,
             database,
-            [embeddings.url],
+            [embeddings_url],
         )
         commands["embeddings_import"] = run_process(
             [str(gallery), "run", "import", "--config", str(embeddings_config)],
@@ -525,7 +535,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             logs,
             "embeddings-import",
             embeddings_timeout,
-            watched=(_service_process(embeddings),),
+            watched=(_service_process(inference),),
         )
         indexed = json.loads(gzip.decompress(index.read_bytes()))["data"]
         indexed_files = {
@@ -550,44 +560,18 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             storage,
             sha1_by_name,
             manifest,
-            embeddings,
+            embeddings_url,
             settings,
         )
-        _service_process(embeddings).require_running()
+        _service_process(inference).require_running()
         shutil.copyfile(storage / "plugin-services.json", embeddings_cache)
-    assert embeddings.stop_result is not None
-    assert embeddings.stop_result.peak_rss_kib < 2 * 1024 * 1024
-    embeddings_log = embeddings.stop_result.stdout + embeddings.stop_result.stderr
-    assert (
-        embeddings_log.count(
-            'POST /extract?capability=semanticEmbeddings HTTP/1.1" 200 OK'
-        )
-        == 176
-    )
-
-    vision = UvicornService(
-        "vision",
-        "main:vision_app",
-        python,
-        service_env,
-        logs,
-    )
-    vision_config = tmp_path / "vision.config.json"
-    vision_cache = tmp_path / "plugin-services-vision.json"
-    with running_service(vision, cleanup_timeout):
-        descriptor = vision.wait_ready(ready_timeout)
-        _assert_descriptor(
-            descriptor,
-            "inferenceVision",
-            {"objects": "objects.json", "faces": "faces.json"},
-        )
         _write_config(
             vision_config,
             photos,
             index,
             storage,
             database,
-            [vision.url],
+            [vision_url],
         )
         commands["vision_extract"] = run_process(
             [
@@ -602,16 +586,29 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             logs,
             "vision-extract",
             vision_timeout,
-            watched=(_service_process(vision),),
+            watched=(_service_process(inference),),
         )
         assert "extracted 176 entries" in commands["vision_extract"].stdout
-        _service_process(vision).require_running()
+        _service_process(inference).require_running()
         shutil.copyfile(storage / "plugin-services.json", vision_cache)
-    assert vision.stop_result is not None
-    assert vision.stop_result.peak_rss_kib < 2 * 1024 * 1024
-    vision_log = vision.stop_result.stdout + vision.stop_result.stderr
-    assert vision_log.count('POST /extract?capability=objects HTTP/1.1" 200 OK') == 176
-    assert vision_log.count('POST /extract?capability=faces HTTP/1.1" 200 OK') == 176
+    assert inference.stop_result is not None
+    # One process holds the embeddings, object and face models.
+    assert inference.stop_result.peak_rss_kib < 3 * 1024 * 1024
+    inference_log = inference.stop_result.stdout + inference.stop_result.stderr
+    assert (
+        inference_log.count(
+            'POST /embeddings/extract?capability=semanticEmbeddings HTTP/1.1" 200 OK'
+        )
+        == 176
+    )
+    assert (
+        inference_log.count('POST /vision/extract?capability=objects HTTP/1.1" 200 OK')
+        == 176
+    )
+    assert (
+        inference_log.count('POST /vision/extract?capability=faces HTTP/1.1" 200 OK')
+        == 176
+    )
 
     merged = merge_service_catalogs(
         [embeddings_cache, vision_cache],
@@ -629,7 +626,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         index,
         storage,
         database,
-        [embeddings.url, vision.url],
+        [embeddings_url, vision_url],
     )
     commands["database_create"] = run_process(
         [str(gallery), "database", "create", "--config", str(final_config)],
@@ -695,21 +692,12 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         "native_retrieval_quality": quality,
         "failure_manifest_bytes": failure_manifest.stat().st_size,
         "services": {
-            "embeddings": {
-                "starts": _service_process(embeddings).starts,
+            "inference": {
+                "starts": _service_process(inference).starts,
                 **_process_evidence(
-                    embeddings.stop_result,
-                    logs / "embeddings.stdout.log",
-                    logs / "embeddings.stderr.log",
-                    tmp_path,
-                ),
-            },
-            "vision": {
-                "starts": _service_process(vision).starts,
-                **_process_evidence(
-                    vision.stop_result,
-                    logs / "vision.stdout.log",
-                    logs / "vision.stderr.log",
+                    inference.stop_result,
+                    logs / "inference.stdout.log",
+                    logs / "inference.stderr.log",
                     tmp_path,
                 ),
             },
