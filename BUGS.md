@@ -1619,3 +1619,22 @@ establish production latency or a cache guarantee.
   Local log: `/tmp/reveries-v1-refine-latency.log`.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
 - **Fix:** evaluate the page cache in spec 1/6 under owner approval. Keep the existing bounds. Spec 1/7 adds no further query mechanism.
+
+## RV170 — Inference runs on a custom service where a stock model server may do (2026-10-17, open)
+
+`inference-api` serves SigLIP (`siglip.py`), object detection (`objects.py`)
+and YuNet with SFace (`faces.py`) through about 500 lines of FastAPI adapters,
+and spec 1/12 adds Whisper. Stock model servers (Triton, TorchServe, BentoML,
+Infinity) serve several models from one configured server. Whether one of them
+runs all four models, on CPU, inside the 2 GiB budget, with less to maintain
+than the adapters, is not checked.
+
+- **Status:** owner decision; investigate before phase 1 ships. The owner keeps
+  the custom service for now and makes it one app with mounted sub-apps.
+- **Options:** (a) keep the custom service; (b) move the models to one stock
+  server and keep only thin Go-side clients; (c) mix, stock server for SigLIP
+  and Whisper, custom code for faces.
+- **Default if nothing is decided:** (a).
+- **Fix:** a short evaluation per server: model support (SigLIP image and text,
+  the detector, YuNet and SFace, Whisper), CPU memory measured with the real
+  weights, image size, and the code it removes.
