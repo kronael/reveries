@@ -117,6 +117,33 @@
     - "{{ reveries_data_dir }}/config"
     - "{{ reveries_data_dir }}/storage"
 
+- name: Inspect the users file
+  ansible.builtin.stat:
+    path: "{{ reveries_data_dir }}/config/users.yml"
+  register: reveries_users_file
+
+- name: Require the first admin when the users file is absent
+  ansible.builtin.assert:
+    that:
+      - reveries_users_file.stat.exists or reveries_admin_password_hash != ""
+    fail_msg: >-
+      Set reveries_admin_password_hash for the first admin; the server owns
+      users.yml once it exists.
+    quiet: true
+
+- name: Install the first admin
+  ansible.builtin.copy:
+    dest: "{{ reveries_data_dir }}/config/users.yml"
+    content: >-
+      {{ [{'username': reveries_admin_username,
+           'password': reveries_admin_password_hash,
+           'admin': true}] | to_nice_yaml }}
+    owner: "{{ reveries_owner }}"
+    group: "{{ reveries_group }}"
+    mode: "0600"
+    force: false
+  notify: Restart Reveries
+
 - name: Install the Reveries configuration
   ansible.builtin.template:
     src: reveries.config.yml.j2

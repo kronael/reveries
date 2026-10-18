@@ -18,8 +18,23 @@ server:
   port: {{ reveries_port }}
   openBrowser: false
   basePath: /
+  publicUrl: "{{ reveries_public_url }}"
   importSources: true
   watchSources: true
+  auth:
+    usersFile: "{{ reveries_data_dir }}/config/users.yml"
+    rules:
+      - deny: all
+{% if reveries_google_client_id and reveries_google_client_secret %}
+    google:
+      clientId: "{{ reveries_google_client_id }}"
+      clientSecret: "{{ reveries_google_client_secret }}"
+{% endif %}
+{% if reveries_facebook_client_id and reveries_facebook_client_secret %}
+    facebook:
+      clientId: "{{ reveries_facebook_client_id }}"
+      clientSecret: "{{ reveries_facebook_client_secret }}"
+{% endif %}
 
 extractor:
   apiServer:

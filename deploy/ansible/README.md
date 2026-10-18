@@ -62,10 +62,36 @@ sudo docker compose -f /srv/data/reveries_dev/docker-compose.yml config
 sudo docker inspect reveries_dev-reveries-1 reveries_dev-inference-1
 ```
 
+The gallery requires sign-in: `server.auth.rules` is `deny: all`, and the
+users live in `/srv/data/reveries_dev/config/users.yml`, which the server owns
+and rewrites from its admin page. The role writes that file only when it is
+absent, with one admin named by `reveries_admin_username` (default `admin`).
+The first apply needs the admin's salted hash; later applies leave the file
+alone:
+
+```sh
+export REVERIES_ADMIN_HASH="$(node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" '<password>')"
+```
+
+Add `-e "reveries_admin_password_hash=$REVERIES_ADMIN_HASH"` to both applies.
+Google and Facebook sign-in appear when `reveries_google_client_id` and
+`reveries_google_client_secret` (or the `facebook` pair) are set; register
+`https://krons.cx/reveries/auth/<provider>/callback` with the provider.
+
 Run the S23b live gates only after both applies succeed:
 
 ```sh
+export REVERIES_USER=admin REVERIES_PASSWORD='<password>'
 make smoke REVERIES_URL=https://krons.cx/reveries/ EXPECT_ML=1
 sudo systemctl restart reveries_dev.service
 make smoke REVERIES_URL=https://krons.cx/reveries/ EXPECT_ML=1
+```
+
+Without credentials the gallery answers 401, also to a forged
+`X-Forwarded-For: 127.0.0.1`:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://krons.cx/reveries/api/database.json
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 127.0.0.1' \
+  https://krons.cx/reveries/api/database.json
 ```
