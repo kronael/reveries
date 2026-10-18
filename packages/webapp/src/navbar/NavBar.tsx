@@ -4,6 +4,7 @@ import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
+import { formatDate } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, back, panel, openPanel, disabled, chrome,
@@ -27,13 +28,16 @@ export function NavBar({children}: {children?: ReactNode}) {
     return () => window.removeEventListener('keydown', keydown)
   }, [panel, canSearch, selectMode, menu, searchHome])
   if (selectMode && panel === 'tag') return null
-  return <header className={`gallery-bar ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
+  const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
+  const caption = index < 0 ? '' : `${formatDate(config.format?.date || '%d.%m.%Y', page.items[index].date)} · ` +
+    `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
+  return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
     {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
       {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" onClick={back}><Icon name="back" /></button>}
       {(!route.home || route.query) && <button className="icon" aria-label="Home" onClick={home}><Icon name="home" /></button>}
     </>}
-    {!selectMode && <span className="page-title">{route.shared ? 'Single photo' : route.home ? config.title : title ||
-      (route.category ? '' : route.viewer ? '' : 'Photos')}</span>}
+    {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{route.shared ? 'Single photo' :
+      route.viewer ? caption : route.home ? config.title : title || (route.category ? '' : 'Photos')}</span>}
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>
       <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>

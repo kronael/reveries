@@ -9,7 +9,7 @@ SCREENS owns composition and FLOWS owns tasks.
 
 Use ordinary DOM images and CSS layout with the existing dark surfaces,
 system font and teal focus/selection treatment. A real group has one 3:2 cover,
-a plain name and a count below it. No text scrim, decorative depth, blur/glass,
+a plain name and a count below it. No cover text scrim, decorative depth, blur/glass,
 hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
 to V1. Loading reserves image geometry with a static neutral placeholder.
 
@@ -264,8 +264,11 @@ choices that require runtime verification.
 ### Viewer, metadata and diagnostics
 
 The viewer uses pure black and object-fit contain. Return and Home stay separate.
-One contextual Actions control provides photo tasks. Multi-result arrows sit
-at the media edges on desktop and near the lower edge on phone. One result has
+One contextual Actions control provides photo tasks. The bar overlays the
+photo on a top scrim, black at 70 percent fading out below the bar, with the
+date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
+48 px translucent black circle at the media's vertical centre, shown with the
+chrome on a fine pointer and absent on touch. One result has
 no arrows. Swipes and keyboard movement share the same query. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 

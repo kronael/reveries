@@ -133,6 +133,35 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-301'))
   })
 
+  it('overlays the bar so hiding it does not move the photo', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    const photo = await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    const shown = photo.getBoundingClientRect()
+    expect(document.querySelector('.viewer-media')!.getBoundingClientRect().top).toBe(0)
+    await userEvent.keyboard('t')
+    await waitFor(() => expect(document.querySelector('.gallery-bar.chrome-hidden')).toBeTruthy())
+    expect(photo.getBoundingClientRect().toJSON()).toEqual(shown.toJSON())
+  })
+
+  it('shows the date and the position in the query', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})], 0, 1500)}
+    renderGallery('/view/one')
+    expect(await screen.findByText('01.06.2024 · 1 of 1,500')).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
+    expect(await screen.findByText('01.06.2024 · 2 of 1,500')).toBeTruthy()
+  })
+
+  it.each(['Show details', 'Edit tags'])('moves to the next photo while %s is open', async action => {
+    seedViewer()
+    renderGallery('/view/one')
+    await menuAction(action)
+    await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    expect(screen.getByRole('complementary')).toBeTruthy()
+  })
+
   it('keyboard activation on the next control uses the page order', async () => {
     seedViewer()
     renderGallery('/view/one')

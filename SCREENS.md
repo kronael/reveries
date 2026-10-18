@@ -162,7 +162,12 @@ and Copy link. It has no category catalogue or Search. Multiple originals expand
 inside the same Actions surface. Details owns the location link and useful
 metadata. Show in all photos appears only for a limiting query.
 
-Multi-result viewers have tap arrows, swipes and keyboard movement. One result
+The bar overlays the photo on a dark top scrim and names the date and the
+position in the query, "12 of 340"; hiding it never moves the photo. An open
+panel keeps the photo between the bar and the panel; on phone the photo
+re-centres above the sheet. Multi-result viewers have arrows on a fine pointer,
+swipes and keyboard movement. Arrows and swipes keep working while Details or
+Edit tags is open, and the editor follows the current photo. One result
 has no arrows. Loading and failed movement keep the current target explicit.
 Zoom and pan keep their established semantics. Native video controls remain.
 Optional chrome fades after two idle seconds on a fine pointer. Panels and
