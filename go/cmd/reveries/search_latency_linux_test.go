@@ -48,7 +48,7 @@ func TestSearchLatency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gallery.queries = executor
+	gallery.accessState.queries = executor
 	entries := make([]*query.Entry, 100000)
 	for index := range entries {
 		tags := make([]string, index%4)

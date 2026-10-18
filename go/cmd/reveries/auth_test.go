@@ -21,9 +21,21 @@ const previewPath = "e0/d3/f29e3a46b99eb0bf9370fb23137067470512-image-preview-32
 
 const rootAbsolute = `(href|src)="/`
 
-// newRoutes loads the fixture gallery with the given server section and
-// returns its handler tree.
 func newRoutes(t *testing.T, serverYAML string) http.Handler {
+	t.Helper()
+	return newGallery(t, serverYAML).routes()
+}
+
+func newGallery(t *testing.T, serverYAML string) *Gallery {
+	t.Helper()
+	gallery, err := loadGallery(newGalleryConfig(t, serverYAML))
+	if err != nil {
+		t.Fatalf("loadGallery: %v", err)
+	}
+	return gallery
+}
+
+func newGalleryConfig(t *testing.T, serverYAML string) string {
 	t.Helper()
 	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
 	if err != nil {
@@ -40,15 +52,10 @@ func newRoutes(t *testing.T, serverYAML string) http.Handler {
 	}
 	t.Setenv("REVERIES_WEBAPP_DIR", web)
 
-	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+	return writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
 		"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
 		serverYAML)
-	gallery, err := loadGallery(config)
-	if err != nil {
-		t.Fatalf("loadGallery: %v", err)
-	}
-	return gallery.routes()
 }
 
 type call struct {

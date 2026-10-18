@@ -125,11 +125,46 @@
                         "examples": [
                           "year >= 2019 not tag:private"
                         ]
+                      },
+                      "admin": {
+                        "description": "The user may open the admin page",
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "description": "Display name of the user",
+                        "type": "string"
+                      },
+                      "picture": {
+                        "description": "Id of the gallery entry shown as the user's picture",
+                        "type": "string"
+                      },
+                      "google": {
+                        "description": "Google account id the user signs in with",
+                        "type": "string"
+                      },
+                      "facebook": {
+                        "description": "Facebook account id the user signs in with",
+                        "type": "string"
+                      },
+                      "invite": {
+                        "description": "Pending sign-in invite token, written by the server",
+                        "type": "string"
+                      },
+                      "invited": {
+                        "description": "RFC 3339 time the invite was made, written by the server",
+                        "type": "string"
                       }
                     }
                   }
                 ]
               }
+            },
+            "usersFile": {
+              "description": "YAML list of users, in the shape of users[] items, that the server reads at start and rewrites on every user edit. Exclusive with users. The file has to exist and name at least one admin. Resolved like events.file.",
+              "type": "string",
+              "examples": [
+                "{configDir}/users.yml"
+              ]
             },
             "rules": {
               "description": "Rules when the request need authentication\nFirst matching rule wins.\n\nFor public gallery use\nrules:\n  - allow: localhost\n  - deny: all",

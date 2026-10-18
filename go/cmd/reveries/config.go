@@ -52,6 +52,8 @@ type authConfig struct {
 	Users  []userConfig      `json:"users"`
 	Rules  []ruleConfig      `json:"rules"`
 
+	UsersFile string `json:"usersFile"`
+
 	TrustedProxies []string `json:"trustedProxies"`
 }
 
@@ -60,9 +62,16 @@ type publicAuthConfig struct {
 }
 
 type userConfig struct {
-	Username string  `json:"username"`
-	Password string  `json:"password"`
-	Filter   *string `json:"filter"`
+	Username string  `json:"username" yaml:"username"`
+	Password string  `json:"password" yaml:"password,omitempty"`
+	Filter   *string `json:"filter" yaml:"filter,omitempty"`
+	Admin    bool    `json:"admin" yaml:"admin,omitempty"`
+	Name     string  `json:"name" yaml:"name,omitempty"`
+	Picture  string  `json:"picture" yaml:"picture,omitempty"`
+	Google   string  `json:"google" yaml:"google,omitempty"`
+	Facebook string  `json:"facebook" yaml:"facebook,omitempty"`
+	Invite   string  `json:"invite" yaml:"invite,omitempty"`
+	Invited  string  `json:"invited" yaml:"invited,omitempty"`
 }
 
 type ruleConfig struct {
@@ -363,14 +372,17 @@ func (config *galleryConfig) validateAuth() error {
 			)
 		}
 	}
-	if len(auth.Users) == 0 {
+	if len(auth.Users) > 0 && auth.UsersFile != "" {
+		return errors.New(
+			"server.auth.users and server.auth.usersFile are both set: use one",
+		)
+	}
+	if len(auth.Users) == 0 && auth.UsersFile == "" {
 		return nil
 	}
 	for index, user := range auth.Users {
-		if user.Username == "" || user.Password == "" {
-			return fmt.Errorf(
-				"server.auth.users[%d] needs a username and a password", index,
-			)
+		if user.Username == "" {
+			return fmt.Errorf("server.auth.users[%d] needs a username", index)
 		}
 	}
 	for index, rule := range auth.Rules {
@@ -397,18 +409,28 @@ func (config *galleryConfig) apiServer() (string, time.Duration) {
 	return url, timeout
 }
 
-func (config *galleryConfig) authUsers() []server.User {
-	auth := config.Server.Auth
-	if auth == nil {
-		return nil
-	}
-	users := make([]server.User, len(auth.Users))
-	for index, user := range auth.Users {
+func serverUsers(configured []userConfig) []server.User {
+	users := make([]server.User, len(configured))
+	for index, user := range configured {
 		users[index] = server.User{
 			Username: user.Username, Password: user.Password, Filter: user.Filter,
 		}
 	}
 	return users
+}
+
+func (config *galleryConfig) inlineUsers() []userConfig {
+	if config.Server.Auth == nil {
+		return nil
+	}
+	return config.Server.Auth.Users
+}
+
+func (config *galleryConfig) usersFile() string {
+	if config.Server.Auth == nil {
+		return ""
+	}
+	return config.Server.Auth.UsersFile
 }
 
 func (config *galleryConfig) publicFilter() *string {

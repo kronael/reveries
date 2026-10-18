@@ -323,9 +323,10 @@ func getEvents(gallery *Gallery) *httptest.ResponseRecorder {
 
 func newEventTestGallery(filename string) *Gallery {
 	return &Gallery{
-		EventsFile: filename,
-		streams:    newEventStreams(),
-		generation: &galleryGeneration{header: &common.JSObject{}},
+		EventsFile:  filename,
+		accessState: &access{},
+		streams:     newEventStreams(),
+		generation:  &galleryGeneration{header: &common.JSObject{}},
 	}
 }
 

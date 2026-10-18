@@ -65,17 +65,12 @@ type Gallery struct {
 
 	config *galleryConfig
 	logger *log.Logger
-	auth   *server.Auth
-	// gated is true when a user filter can hide an entry: the gallery has
-	// users or a public filter. An open gallery shows every id, known or not.
-	gated bool
 
 	trusted []server.WhitelistRule
 
 	sources    []server.DownloadableSource
 	debugToken string
 
-	queries *plugins.QueryExecutor
 	plugins *plugins.ExtensionRegistry
 
 	webapp              *common.JSObject
@@ -85,7 +80,9 @@ type Gallery struct {
 	streams *eventStreams
 
 	refreshMutex  sync.Mutex
+	usersMutex    sync.Mutex
 	stateMutex    sync.RWMutex
+	accessState   *access
 	generation    *galleryGeneration
 	databaseError error
 	eventsError   error
@@ -145,15 +142,7 @@ func loadConfiguredGallery(
 		return nil, err
 	}
 	trusted := server.CompileTrusted(config.trustedProxies())
-	auth := server.NewAuth(config.authUsers(), config.authRules(), trusted, logger)
-	apiServerURL, apiServerTimeout := config.apiServer()
-	queries, err := server.NewQueryExecutor(server.QuerySettings{
-		Registry:         registry,
-		Users:            config.authUsers(),
-		PublicFilter:     config.publicFilter(),
-		APIServerURL:     apiServerURL,
-		APIServerTimeout: apiServerTimeout,
-	}, logger.Printf)
+	users, saved, err := loadUsers(config)
 	if err != nil {
 		return nil, err
 	}
@@ -176,10 +165,7 @@ func loadConfiguredGallery(
 		CertFile:   config.Server.Cert,
 		config:     config,
 		logger:     logger,
-		auth:       auth,
-		gated:      auth != nil || config.publicFilter() != nil,
 		trusted:    trusted,
-		queries:    queries,
 		sources:    downloadableSources,
 		plugins:    registry,
 		debugToken: debugToken,
@@ -189,6 +175,10 @@ func loadConfiguredGallery(
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
+	}
+	gallery.accessState, err = gallery.newAccess(users, saved)
+	if err != nil {
+		return nil, err
 	}
 	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -500,7 +490,7 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
-	if gallery.gated {
+	if gallery.accessFor(request).gated {
 		id := storageEntryID(name)
 		shown, err := gallery.visibility(request, gallery.snapshot(), []string{id})
 		if err != nil {
@@ -520,7 +510,7 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
 	writer.Header().Set(
-		"Cache-Control", gallery.cacheScope()+", max-age=172800, immutable",
+		"Cache-Control", gallery.cacheScope(request)+", max-age=172800, immutable",
 	)
 	server.ServeOpenFile(writer, request, handle, info)
 }
@@ -538,8 +528,8 @@ func storageEntryID(name string) string {
 	return first + second + prefix
 }
 
-func (gallery *Gallery) cacheScope() string {
-	if gallery.auth != nil {
+func (gallery *Gallery) cacheScope(request *http.Request) string {
+	if gallery.accessFor(request).auth != nil {
 		return "private"
 	}
 	return "public"
@@ -628,7 +618,7 @@ func (gallery *Gallery) routes() http.Handler {
 		_ = crossOrigin.AddTrustedOrigin(origin)
 	}
 	application := gallery.staticAssets(
-		gallery.auth.Middleware(crossOrigin.Handler(protected)),
+		gallery.gate(crossOrigin.Handler(protected)),
 	)
 	outer.Handle("/", server.Compression(application))
 	prefix := server.RouterPrefix(gallery.config.Server.Prefix)

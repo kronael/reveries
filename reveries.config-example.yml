@@ -6,3 +6,8 @@ extractor:
 
 webapp:
   title: Reveries
+
+# Users the server manages: a YAML list with an admin, rewritten on every edit.
+# server:
+#   auth:
+#     usersFile: '{configDir}/users.yml'

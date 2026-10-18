@@ -1,0 +1,312 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+)
+
+const (
+	rootUsers = "- username: root\n  password: '{PLAIN}rootpw'\n  admin: true\n"
+	bobUsers  = "- username: bob\n  password: '{PLAIN}bobpw'\n  filter: id:e268dbb03b\n"
+)
+
+func newUsersGallery(t *testing.T, users string) (*Gallery, string) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery := newGallery(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+	return gallery, file
+}
+
+func visibleCount(routes http.Handler, userinfo string) (status, entries int) {
+	recorder := call{
+		path: "/api/database.json", peer: remote, headers: basicHeader(userinfo),
+	}.serve(routes)
+	var body struct{ Data []json.RawMessage }
+	if recorder.Code == http.StatusOK {
+		_ = json.Unmarshal(recorder.Body.Bytes(), &body)
+	}
+	return recorder.Code, len(body.Data)
+}
+
+func addUser(user userConfig) func([]userConfig) ([]userConfig, error) {
+	return func(users []userConfig) ([]userConfig, error) {
+		return append(users, user), nil
+	}
+}
+
+func text(value string) *string { return &value }
+
+func TestUsersFileHoldsEveryPasswordSchemeAndRoundTrips(t *testing.T) {
+	users := []userConfig{
+		{Username: "root", Password: "{PLAIN}secret", Admin: true},
+		{Username: "sha", Password: "{SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g="},
+		{
+			Username: "salted", Filter: text("tag:family"), Name: "Sal",
+			Password: "{SHA256-salted}FkcbhhcHYW0DdE9u.P9Ik9MG8ldtO0fzGB+RV186vi8PZMomsya5OWC0AEiA=",
+		},
+		{Username: "provider", Google: "1234567890", Facebook: "42", Picture: "abc"},
+		{Username: "invited", Invite: "token", Invited: "2026-10-18T10:00:00Z"},
+	}
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := writeUsersFile(file, users); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readUsersFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, users) {
+		t.Errorf("read back %+v, want %+v", got, users)
+	}
+}
+
+func TestAUsersFileNamesItsUsersAndThePasswordsStillMatch(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	if status, entries := visibleCount(routes, "root:rootpw"); status != 200 || entries != 16 {
+		t.Errorf("root: status %d, %d entries, want 200 and 16", status, entries)
+	}
+	if status, entries := visibleCount(routes, "bob:bobpw"); status != 200 || entries != 1 {
+		t.Errorf("bob: status %d, %d entries, want 200 and 1", status, entries)
+	}
+	if status, _ := visibleCount(routes, "bob:wrong"); status != 401 {
+		t.Errorf("wrong password: status %d, want 401", status)
+	}
+	if !gallery.access().gated {
+		t.Error("a gallery with users is not gated")
+	}
+}
+
+func TestAMissingUsersFileIsAStartupError(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "gone.yml")
+	config := newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+	_, err := loadGallery(config)
+	if err == nil || !strings.Contains(err.Error(), "server.auth.usersFile") {
+		t.Errorf("err = %v, want one naming server.auth.usersFile", err)
+	}
+}
+
+func TestAUsersFileWithNoAdminOrNoUserIsAStartupError(t *testing.T) {
+	for label, users := range map[string]string{
+		"no admin":  bobUsers,
+		"no user":   "",
+		"anonymous": "- username: anonymous\n  password: x\n  admin: true\n",
+	} {
+		file := filepath.Join(t.TempDir(), "users.yml")
+		if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		config := newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+		if _, err := loadGallery(config); err == nil {
+			t.Errorf("%s: the gallery started", label)
+		}
+	}
+}
+
+func TestAUsersFileRefusesAKeyNobodyReads(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "users.yml")
+	unknown := rootUsers + "  nickname: r\n"
+	if err := os.WriteFile(file, []byte(unknown), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readUsersFile(file); err == nil {
+		t.Error("an unknown key was accepted")
+	}
+}
+
+func TestASaveTakesEffectOnTheNextRequestWithoutARestart(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+
+	carol := userConfig{Username: "carol", Password: "{PLAIN}carolpw", Filter: text("id:403eb372e8")}
+	if status, _ := visibleCount(routes, "carol:carolpw"); status != 401 {
+		t.Fatalf("carol before her save: status %d, want 401", status)
+	}
+	if err := gallery.editUsers(addUser(carol)); err != nil {
+		t.Fatal(err)
+	}
+	if status, entries := visibleCount(routes, "carol:carolpw"); status != 200 || entries != 1 {
+		t.Errorf("carol after: status %d, %d entries, want 200 and 1", status, entries)
+	}
+
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		users[1].Filter = text("id:4fe24e1a25")
+		return users, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := call{
+		path: "/api/database.json", peer: remote, headers: basicHeader("bob:bobpw"),
+	}.serve(routes)
+	if !strings.Contains(recorder.Body.String(), "4fe24e1a25") ||
+		strings.Contains(recorder.Body.String(), "e268dbb03b") {
+		t.Errorf("bob's changed filter did not apply: %.200s", recorder.Body)
+	}
+
+	err = gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		return users[:1], nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := visibleCount(routes, "bob:bobpw"); status != 401 {
+		t.Errorf("removed bob: status %d, want 401", status)
+	}
+	if status, _ := visibleCount(routes, "carol:carolpw"); status != 401 {
+		t.Errorf("removed carol: status %d, want 401", status)
+	}
+}
+
+func TestASaveWritesAPasswordTheGateAccepts(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers)
+	routes := gallery.routes()
+	hashed := server.HashPassword("typed on the admin page")
+	err := gallery.editUsers(addUser(userConfig{Username: "dana", Password: hashed}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := visibleCount(routes, "dana:typed on the admin page"); status != 200 {
+		t.Errorf("dana: status %d, want 200", status)
+	}
+	if status, _ := visibleCount(routes, "dana:other"); status != 401 {
+		t.Errorf("dana with another password: status %d, want 401", status)
+	}
+	users, err := readUsersFile(file)
+	if err != nil || len(users) != 2 || users[1].Password != hashed {
+		t.Errorf("file holds %+v, %v", users, err)
+	}
+}
+
+func TestARefusedSaveChangesNeitherTheFileNorTheState(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := gallery.access()
+
+	for label, edit := range map[string]func([]userConfig) ([]userConfig, error){
+		"no admin": func(users []userConfig) ([]userConfig, error) {
+			users[0].Admin = false
+			return users, nil
+		},
+		"no user":             func([]userConfig) ([]userConfig, error) { return nil, nil },
+		"a space in the name": addUser(userConfig{Username: "a b", Password: "x"}),
+		"a colon in the name": addUser(userConfig{Username: "a:b", Password: "x"}),
+		"an empty name":       addUser(userConfig{Password: "x"}),
+		"too long a name": addUser(userConfig{
+			Username: strings.Repeat("a", 65), Password: "x",
+		}),
+		"anonymous":    addUser(userConfig{Username: "anonymous", Password: "x"}),
+		"a name twice": addUser(userConfig{Username: "bob", Password: "x"}),
+		"a filter nothing serves": addUser(userConfig{
+			Username: "eve", Password: "x", Filter: text("tag in (x)"),
+		}),
+		"a filter that does not parse": addUser(userConfig{
+			Username: "eve", Password: "x", Filter: text("tag:("),
+		}),
+		"the edit's own error": func([]userConfig) ([]userConfig, error) {
+			return nil, fmt.Errorf("refused")
+		},
+	} {
+		if err := gallery.editUsers(edit); err == nil {
+			t.Errorf("%s: the save was accepted", label)
+		}
+		after, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(before, after) {
+			t.Errorf("%s: the file changed:\n%s", label, after)
+		}
+		if gallery.access() != state {
+			t.Errorf("%s: the access state was swapped", label)
+		}
+	}
+	if status, entries := visibleCount(routes, "bob:bobpw"); status != 200 || entries != 1 {
+		t.Errorf("bob after the refusals: status %d, %d entries", status, entries)
+	}
+	entries, err := os.ReadDir(filepath.Dir(file))
+	if err != nil || len(entries) != 1 {
+		t.Errorf("directory holds %v, %v: a temporary file stayed", entries, err)
+	}
+}
+
+func TestInlineUsersCannotBeSaved(t *testing.T) {
+	gallery := newGallery(t, withUsers)
+	err := gallery.editUsers(addUser(userConfig{Username: "x", Admin: true}))
+	if err == nil || !strings.Contains(err.Error(), "server.auth.usersFile") {
+		t.Errorf("err = %v, want one naming server.auth.usersFile", err)
+	}
+	if status, _ := visibleCount(gallery.routes(), "alice:secret"); status != 200 {
+		t.Errorf("inline user: status %d, want 200", status)
+	}
+}
+
+func TestConcurrentSavesLeaveAFileThatParses(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers)
+	const writers = 20
+	var group sync.WaitGroup
+	for index := range writers {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			user := userConfig{Username: fmt.Sprintf("u%02d", index), Password: "x"}
+			if err := gallery.editUsers(addUser(user)); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	group.Wait()
+	users, err := readUsersFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateUsers(users); err != nil || len(users) != writers+1 {
+		t.Errorf("%d users after %d saves, %v", len(users), writers, err)
+	}
+	if got := len(gallery.access().users); got != writers+1 {
+		t.Errorf("state holds %d users, want %d", got, writers+1)
+	}
+}
+
+func TestARequestKeepsTheAccessItWasAdmittedUnder(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	var shown []*query.Entry
+	handler := gallery.gate(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+			return users[:1], nil
+		})
+		if err != nil {
+			t.Error(err)
+		}
+		shown, err = gallery.query(request, gallery.loadedEntries(), "")
+		if err != nil {
+			t.Error(err)
+		}
+	}))
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.RemoteAddr = remote
+	request.Header.Set("Authorization", basicHeader("bob:bobpw")["Authorization"])
+	handler.ServeHTTP(httptest.NewRecorder(), request)
+	if len(shown) != 1 {
+		t.Errorf("a removed user's request in flight saw %d entries, want 1", len(shown))
+	}
+}

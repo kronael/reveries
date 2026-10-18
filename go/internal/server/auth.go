@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha1" //nolint:gosec // Stored password scheme of the gallery config.
 	"crypto/sha256"
 	"crypto/subtle"
@@ -94,6 +95,15 @@ func NewAuth(
 	}
 	logger.Printf("set basic auth for users: %s", strings.Join(names, ", "))
 	return auth
+}
+
+// HashPassword stores a password as {SHA256-salted}, the scheme parsePassword
+// reads. The salt is ASCII, so it survives the base64 and UTF-8 decoding.
+func HashPassword(secret string) string {
+	salt := rand.Text()
+	sum := sha256.Sum256([]byte(salt + secret))
+	return saltedPrefix + base64.StdEncoding.EncodeToString([]byte(salt)) + "." +
+		base64.StdEncoding.EncodeToString(sum[:])
 }
 
 func parsePassword(stored string) password {
@@ -247,42 +257,55 @@ func admitted(request *http.Request, username string, ignoreAuth bool) *http.Req
 	return request.WithContext(context.WithValue(ctx, ignoreAuthKey, ignoreAuth))
 }
 
-// Middleware names a user only when the Basic credentials match. Otherwise it
-// lets a request from a whitelisted address through as the anonymous user and
-// answers 401 with a Basic challenge to every other. A malformed Authorization
-// header is a 500. On a nil Auth it returns next unchanged.
+// Allow decides one request. It names a user only when the Basic credentials
+// match; otherwise it lets a request from a whitelisted address through as the
+// anonymous user and answers 401 with a Basic challenge to every other. A
+// malformed Authorization header is a 500. It returns the request to serve and
+// true, or false after answering. On a nil Auth it returns the request as is.
+func (auth *Auth) Allow(
+	writer http.ResponseWriter, request *http.Request,
+) (*http.Request, bool) {
+	if auth == nil {
+		return request, true
+	}
+	username, secret, err := Credentials(request.Header.Get("Authorization"))
+	if err != nil {
+		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
+		return nil, false
+	}
+	if auth.Matches(username, secret) {
+		return admitted(request, username, false), true
+	}
+
+	forwardedFor := request.Header.Values("X-Forwarded-For")
+	clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
+	if IsWhitelistIP(auth.rules, clientIP) {
+		return admitted(request, "", true), true
+	}
+	if username != "" {
+		auth.log.Printf(
+			"invalid credentials for user %q. Block client with ip %q. "+
+				"Request authentication",
+			username, clientIP,
+		)
+	}
+
+	writer.Header().Set("WWW-Authenticate", authRealm)
+	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+	writer.WriteHeader(http.StatusUnauthorized)
+	_, _ = writer.Write([]byte("Authentication required"))
+	return nil, false
+}
+
+// Middleware serves next for the requests Allow lets through. On a nil Auth it
+// returns next unchanged.
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	if auth == nil {
 		return next
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		username, secret, err := Credentials(request.Header.Get("Authorization"))
-		if err != nil {
-			http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
-			return
+		if allowed, ok := auth.Allow(writer, request); ok {
+			next.ServeHTTP(writer, allowed)
 		}
-		if auth.Matches(username, secret) {
-			next.ServeHTTP(writer, admitted(request, username, false))
-			return
-		}
-
-		forwardedFor := request.Header.Values("X-Forwarded-For")
-		clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
-		if IsWhitelistIP(auth.rules, clientIP) {
-			next.ServeHTTP(writer, admitted(request, "", true))
-			return
-		}
-		if username != "" {
-			auth.log.Printf(
-				"invalid credentials for user %q. Block client with ip %q. "+
-					"Request authentication",
-				username, clientIP,
-			)
-		}
-
-		writer.Header().Set("WWW-Authenticate", authRealm)
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		writer.WriteHeader(http.StatusUnauthorized)
-		_, _ = writer.Write([]byte("Authentication required"))
 	})
 }

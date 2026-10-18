@@ -93,7 +93,7 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 		return
 	}
 
-	if gallery.gated {
+	if gallery.accessFor(request).gated {
 		var ids []string
 		for _, event := range database.Data {
 			ids = append(ids, event.TargetIDs...)

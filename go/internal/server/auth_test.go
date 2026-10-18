@@ -57,6 +57,26 @@ func TestPasswordSchemesMatchTheirStoredForms(t *testing.T) {
 	}
 }
 
+func TestAHashedPasswordIsReadBackAndSaltedPerCall(t *testing.T) {
+	secrets := []string{"pw", "päss wörd", "with.dot:colon", "{PLAIN}x"}
+	for _, secret := range secrets {
+		first, second := HashPassword(secret), HashPassword(secret)
+		if first == second {
+			t.Errorf("%q hashed twice to %q", secret, first)
+		}
+		if !strings.HasPrefix(first, "{SHA256-salted}") {
+			t.Errorf("%q hashed to %q", secret, first)
+		}
+		auth := NewAuth([]User{
+			{Username: "a", Password: first}, {Username: "none"},
+		}, nil, nil, discardLog())
+		if !auth.Matches("a", secret) || auth.Matches("a", secret+"x") ||
+			auth.Matches("a", "") || auth.Matches("none", secret) {
+			t.Errorf("%q: the stored form %q does not match as it should", secret, first)
+		}
+	}
+}
+
 func TestTheLastUserOfAMultiplyNamedUserWins(t *testing.T) {
 	auth := NewAuth([]User{
 		{Username: "a", Password: "one"},

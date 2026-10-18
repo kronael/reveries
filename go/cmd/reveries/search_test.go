@@ -49,7 +49,7 @@ func filterSearchGallery(t *testing.T, gallery *Gallery, filter string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gallery.queries = executor
+	gallery.accessState.queries = executor
 }
 
 func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {

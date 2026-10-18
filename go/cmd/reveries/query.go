@@ -37,7 +37,7 @@ func (gallery *Gallery) executeQuery(
 
 	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
 	queryContext.Plugin["search"] = search
-	result, err := gallery.queries.Execute(
+	result, err := gallery.accessFor(request).queries.Execute(
 		request.Context(), entries, text, queryContext,
 	)
 	if err != nil {
@@ -52,7 +52,7 @@ func (gallery *Gallery) executeQuery(
 func (gallery *Gallery) visibility(
 	request *http.Request, generation *galleryGeneration, ids []string,
 ) (func(id string) bool, error) {
-	if !gallery.gated {
+	if !gallery.accessFor(request).gated {
 		return func(string) bool { return true }, nil
 	}
 	if generation == nil {

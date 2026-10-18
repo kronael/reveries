@@ -209,6 +209,7 @@ var sourceKeys = []string{"dir", "index", "excludeIfPresent", "excludeFromFile"}
 // pathKeys are the nested file locations resolved after the sources.
 var pathKeys = []string{
 	"storage.dir", "database.file", "events.file", "server.key", "server.cert",
+	"server.auth.usersFile",
 }
 
 // ResolveConfig expands every configuration value that may carry a reference,
