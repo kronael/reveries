@@ -94,7 +94,7 @@ const openDetails = async page => {
   await expect(page.getByRole('complementary', { name: 'Details panel' })).toBeVisible()
 }
 
-const photoById = (page, id) => page.getByRole('button', { name: new RegExp(`^Open .* ${id}$`) })
+const photoById = (page, id) => page.locator(`[data-photo="${id}"] > button[aria-label^="Open "]`)
 const photo = (page, filename) => photoById(page, initial.get(filename)?.id || expected.added.id)
 
 const localContext = async (browser, options) => {
