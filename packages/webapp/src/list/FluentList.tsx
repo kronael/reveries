@@ -2,9 +2,16 @@ import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { humanizeDuration } from '../utils/format'
+import { formatDay, humanizeDuration } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
 import type { IFluentRow } from './fluent'
+
+export function tileName(item: Item) {
+  const date = formatDay(item.date)
+  const tag = item.tags?.[0]
+  return `Open ${item.type === 'video' ? 'video' : 'photo'}${date ? ` from ${date}` : ''}` +
+    (tag ? `, tagged ${tag}` : '')
+}
 
 function Cell({item, width, height}: {item: Item, width: number, height: number}) {
   const {selected, selectMode, editable, toggle, openItem} = useAppContext()
@@ -14,7 +21,7 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
     data-photo={item.id} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
-    <button aria-label={`Open ${item.date} ${item.id}`} aria-pressed={selectMode ? selected.has(item.id) : undefined}
+    <button aria-label={tileName(item)} aria-pressed={selectMode ? selected.has(item.id) : undefined}
       onPointerDown={event => {
         pressed.current = false
         if (event.pointerType === 'touch' && editable)

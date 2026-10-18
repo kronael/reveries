@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
-import { renderGallery, menuAction } from './test/gallery'
+import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import { imageEntry, item, searchPage, suggested } from './test/fixtures'
 import { worker } from './test/server'
 import type { TagEvent } from './api/models'
@@ -38,14 +38,14 @@ describe('minimal gallery tasks', () => {
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
     await userEvent.click(screen.getByRole('button', {name: 'Add'}))
     if (delayed) await screen.findByRole('button', {name: 'Sending holiday'})
-    else await screen.findByText('holiday added to 1 photos.')
+    else await screen.findByText('holiday added to 1 photo.')
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
     await menuAction('Edit tags')
     finish()
     await waitFor(() => expect(screen.queryByRole('button', {name: 'Sending holiday'})).toBeNull())
-    expect(screen.queryByText('holiday added to 1 photos.')).toBeNull()
+    expect(screen.queryByText('holiday added to 1 photo.')).toBeNull()
   })
 
   /** One-result viewers omit navigation controls and redundant context actions. */
@@ -76,7 +76,7 @@ describe('minimal gallery tasks', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'boat')
     await userEvent.keyboard('{Enter}')
-    await userEvent.click(await screen.findByRole('button', {name: /Open .* result/}))
+    await userEvent.click(await findTile('result'))
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/boat'))
     expect(queries).toContain('boat')
@@ -96,7 +96,7 @@ describe('minimal gallery tasks', () => {
     renderGallery('/photos?q=')
     await menuAction('Select photos')
     for (const id of ['one', 'two', 'three'])
-      await userEvent.click(screen.getByRole('button', {name: new RegExp(`^Open .* ${id}$`)}))
+      await userEvent.click(tile(id)!)
     expect(screen.queryByRole('complementary')).toBeNull()
     expect(screen.getByText('3 selected')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -107,7 +107,7 @@ describe('minimal gallery tasks', () => {
     expect(events).toHaveLength(1)
     expect(events[0].targetIds).toEqual(['one', 'two', 'three'])
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
-    await userEvent.click(screen.getByRole('button', {name: /Open .* two/}))
+    await userEvent.click(tile('two')!)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 

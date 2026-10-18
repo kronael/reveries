@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { worker } from './test/server'
 import { item, searchPage, suggested } from './test/fixtures'
-import { renderGallery, menuAction } from './test/gallery'
+import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import type { TagEvent } from './api/models'
 
 function seed() {
@@ -99,7 +99,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(events).toHaveLength(4))
     expect(events[3].targetIds).toEqual(['one'])
     expect(events[3].actions).toEqual([{action: 'removeTag', value: 'summer'}])
-    expect(await screen.findByText('summer removed from 1 photos.')).toBeTruthy()
+    expect(await screen.findByText('summer removed from 1 photo.')).toBeTruthy()
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
   })
 
@@ -210,9 +210,9 @@ describe('gallery routes', () => {
       return HttpResponse.json(searchPage([item({id: 'after'})]))
     }))
     const {unmount} = renderGallery('/photos?q=')
-    expect(screen.getByRole('button', {name: /Open .* before/})).toBeTruthy()
+    expect(tile('before')).toBeTruthy()
     act(() => Source.instances[0].onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
-    expect(await screen.findByRole('button', {name: /Open .* after/})).toBeTruthy()
+    expect(await findTile('after')).toBeTruthy()
     expect(offsets).toEqual(['0'])
     unmount()
     expect(Source.instances[0].close).toHaveBeenCalledOnce()
@@ -222,7 +222,7 @@ describe('gallery routes', () => {
     seed()
     window.__homeGallery!.disabled = ['edit', 'serverEvents']
     renderGallery('/photos?q=')
-    expect(await screen.findByRole('button', {name: /Open .* one/})).toBeTruthy()
+    expect(await findTile('one')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 

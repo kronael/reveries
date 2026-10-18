@@ -103,6 +103,13 @@ Category and year headings use 20 px at weight 600. Tile titles use 16 px and
 counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
 Counts never encode magnitude through color or photograph size.
 
+Counts take the plural rule: "1 photo", "203 photos". Dates follow the
+reader's locale: the day ("4 Oct 2026") in the viewer bar, slideshow and tile
+names, the weekday, day and time in Details, where the date is a text link to
+that day's photos. A configured `format` keeps its pattern. Sizes put a space
+before the unit, "457.8 KB". Details names a file without its folder and keeps
+the full path in the title.
+
 Text on photos requires a tested dark scrim. Plain text below a mosaic is the
 default because variable photo brightness must not decide legibility. If a
 category label moves onto its lower scrim, test the same ink against the actual

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
-import { renderGallery } from '../test/gallery'
+import { findTile, renderGallery, tile, tiles } from '../test/gallery'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
@@ -90,13 +90,13 @@ describe('basic browse', () => {
         item({id: `new-${index}`, previews: ['image-preview-1920.jpg']})), 0, 12))
     }))
     renderGallery('/')
-    expect(screen.getAllByRole('button', {name: /^Open .* old-/})).toHaveLength(6)
+    expect(tiles('old-')).toHaveLength(6)
     act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
-    await screen.findByRole('button', {name: /^Open .* new-0$/})
-    const newest = screen.getAllByRole('button', {name: /^Open .* new-/})
+    await findTile('new-0')
+    const newest = tiles('new-')
     expect(newest).toHaveLength(6)
     for (const button of newest) expect(button.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
-    expect(screen.queryByRole('button', {name: /^Open .* old-/})).toBeNull()
+    expect(tiles('old-')).toHaveLength(0)
     expect(requests).toHaveLength(1)
     expect(requests[0].get('q')).toBe('')
     expect(requests[0].get('offset')).toBe('0')
@@ -147,13 +147,25 @@ describe('basic browse', () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
       searchPage: searchPage([item({id: 'one'})])}
     renderGallery('/photos?q=tag%3Asummer')
-    await userEvent.click(screen.getByRole('button', {name: /Open .* one/}))
+    await userEvent.click(tile('one')!)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     expect(await screen.findByRole('heading', {name: 'Recent photos'})).toBeTruthy()
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/one?q=tag%3Asummer'))
+  })
+
+  /** A direct group link names its group, and tiles name their date and first tag. */
+  it('names a direct group link and its tiles', async () => {
+    const query = '(year:2024) (path:"Trips/Summer")'
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: query,
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})])}
+    renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+    const chip = await screen.findByText('Year 2024 · Folder Trips/Summer')
+    expect(chip.getAttribute('title')).toBe(query)
+    expect(tile('one')!.getAttribute('aria-label')).toBe('Open photo from 1 Jun 2024, tagged summer')
+    expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 Jun 2024')
   })
 
   /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */
@@ -214,13 +226,13 @@ describe('basic browse', () => {
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
       new URL(request.url).searchParams.get('q') === 'tag:summer' ? matches : matches.concat(item({id: 'other'}))))))
     renderGallery('/search/tag%3Asummer')
-    await screen.findByRole('button', {name: /Open .* one/})
+    await findTile('one')
     await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
     for (const id of ['one', 'two', 'three'])
-      await userEvent.click(screen.getByRole('button', {name: new RegExp(`^Open .* ${id}$`)}))
+      await userEvent.click(tile(id)!)
     expect(screen.getByText('3 selected')).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
-    expect(screen.queryByRole('button', {name: /Open .* other/})).toBeNull()
+    expect(tile('other')).toBeNull()
   })
 
   /** Phone Clear search keeps the draft and Escape closes the current task first. */
@@ -400,7 +412,7 @@ describe('basic browse', () => {
       expect(Math.round(current.getBoundingClientRect().left)).toBe(Math.round(second ? rail.getBoundingClientRect().left : before.left))
       expect(Math.round(current.getBoundingClientRect().top)).toBe(Math.round(before.top))
       expect(current.closest('.year-section')?.querySelector('.rail-heading span')?.textContent)
-        .toBe('203 photos and videos')
+        .toBe('203 photos')
       expect(current.getAttribute('href')).toBe(`/photos?q=tag%3Avisible+year%3A${year}+tag%3Aalbum80`)
       expect(current.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
     }, {timeout: 3000})

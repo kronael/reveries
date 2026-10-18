@@ -1,5 +1,6 @@
+import { Link } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
-import { formatDate, humanizeBytes, humanizeDuration } from '../utils/format'
+import { formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { faceLabel } from './face-label'
 import { photosPath, viewerPath } from '../routes'
@@ -16,7 +17,8 @@ export function Details() {
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
   const [year, month, day] = entry.date.slice(0, 10).split('-')
-  const date = `${formatDate(config.format?.date || '%d.%m.%Y', entry.date)} ${formatDate(config.format?.time || '%H:%M:%S', entry.date)}`
+  const date = formatDayTime(entry.date, config.format)
+  const dayPath = photosPath(`year:${year} month:${month} day:${day}`)
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
   const camera = [entry.make, entry.model].filter(value => value && !/^unknown$/i.test(value))
   const exposure = [entry.iso && entry.iso > 0 ? `ISO ${entry.iso}` : '',
@@ -25,7 +27,7 @@ export function Details() {
     entry.focalLength && entry.focalLength > 0 ? `Focal length ${entry.focalLength}` : ''].filter(Boolean)
   return <div className="details">
     {!disabled('date') && !route.shared
-      ? <button onClick={() => go(photosPath(`year:${year} month:${month} day:${day}`))}>{date}</button>
+      ? <Link to={dayPath} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</Link>
       : <p>{date}</p>}
     {!disabled('nav') && !route.shared && route.query && <button onClick={() => {
       openPanel(null)
@@ -39,7 +41,8 @@ export function Details() {
     }}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
     {entry.description && <p>{entry.description}</p>}
     {!!entry.files?.length && <section><h3>Files</h3>{entry.files.map(file =>
-      <p key={`${file.index}:${file.filename}`}>{file.filename} · {humanizeBytes(file.size)}</p>)}</section>}
+      <p key={`${file.index}:${file.filename}`} title={file.filename}>
+        {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
     <p>{entry.width} × {entry.height}</p>
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>

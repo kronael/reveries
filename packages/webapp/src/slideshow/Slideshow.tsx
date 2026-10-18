@@ -4,7 +4,7 @@ import { entry } from '../api/api'
 import type { Entry } from '../api/models'
 import { NavBar } from '../navbar/NavBar'
 import { viewerPath } from '../routes'
-import { formatDate } from '../utils/format'
+import { formatDay } from '../utils/format'
 import { getLowerPreviewUrl } from '../utils/preview'
 
 export function Slideshow() {
@@ -65,7 +65,7 @@ export function Slideshow() {
 
   const shown = fullEntry?.id === item?.id ? fullEntry : null
   const camera = [shown?.make, shown?.model].filter(value => value && !/^unknown$/i.test(value))
-  const details = [item && formatDate(config.format?.date || '%d.%m.%Y', item.date),
+  const details = [item && formatDay(item.date, config.format?.date),
     shown?.road, shown?.city, shown?.country, camera.join(' ')].filter(Boolean).join(' · ')
   return <>
     <NavBar>

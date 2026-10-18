@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
-import { renderGallery, menuAction } from './test/gallery'
+import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import { imageEntry, item, searchPage } from './test/fixtures'
 import { worker } from './test/server'
 
@@ -65,8 +65,7 @@ describe('responsive screens', () => {
     renderGallery('/search/tag%3Asummer')
     const scroll = screen.getByLabelText('Photo stream')
     act(() => { scroll.scrollTop = 1600; fireEvent.scroll(scroll) })
-    const tile = await screen.findByRole('button', {name: /Open .* photo-20$/})
-    await userEvent.click(tile)
+    await userEvent.click(await findTile('photo-20'))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     const viewer = screen.getByLabelText('Current URL').textContent
     await menuAction('Find similar photos')
@@ -81,7 +80,7 @@ describe('responsive screens', () => {
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
     await waitFor(() => expect(screen.getByLabelText('Photo stream').scrollTop).toBeGreaterThan(0))
-    const restored = screen.getByRole('button', {name: /Open .* photo-20$/}).getBoundingClientRect()
+    const restored = tile('photo-20')!.getBoundingClientRect()
     const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
     expect(restored.top).toBeGreaterThanOrEqual(viewport.top)
     expect(restored.bottom).toBeLessThanOrEqual(viewport.bottom)
@@ -111,7 +110,7 @@ describe('responsive screens', () => {
       const view = scroll.getBoundingClientRect()
       return box.top >= view.top && box.bottom <= view.bottom
     })!
-    const name = button.getAttribute('aria-label')!
+    const id = button.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     await userEvent.click(button)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     ;(document.activeElement as HTMLElement)?.blur()
@@ -120,7 +119,7 @@ describe('responsive screens', () => {
       .toBe('/view/photo-799?q=tag%3Asummer'))
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => {
-      const restored = screen.getByRole('button', {name})
+      const restored = tile(id)!
       const box = restored.getBoundingClientRect()
       const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
       expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
@@ -155,7 +154,7 @@ describe('responsive screens', () => {
       const viewport = scroll.getBoundingClientRect()
       return box.top >= viewport.top && box.bottom <= viewport.bottom
     })!
-    const name = card.getAttribute('aria-label')!
+    const id = card.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     card.focus()
     act(() => { fireEvent.click(screen.getByRole('button', {name: 'Home'})) })
     await screen.findByRole('heading', {name: 'Recent photos'})
@@ -170,7 +169,7 @@ describe('responsive screens', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Return'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
     await waitFor(() => {
-      const restored = screen.getByRole('button', {name})
+      const restored = tile(id)!
       const box = restored.getBoundingClientRect()
       const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
       expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
@@ -207,16 +206,16 @@ describe('responsive screens', () => {
       const viewport = stream.getBoundingClientRect()
       return box.top >= viewport.top && box.bottom <= viewport.bottom
     })!
-    const name = card.getAttribute('aria-label')!
+    const id = card.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     const delta = card.getBoundingClientRect().top - stream.getBoundingClientRect().top
     card.focus()
     act(() => { fireEvent.submit(document.querySelector('.search-form')!) })
-    await screen.findByRole('button', {name: /Open .* b-0$/})
+    await findTile('b-0')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AB')
     await userEvent.click(screen.getByRole('button', {name: 'Return'}))
     await waitFor(() => {
       expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AA')
-      const current = screen.getByRole('button', {name})
+      const current = tile(id)!
       expect(Math.round(current.getBoundingClientRect().top - screen.getByLabelText('Photo stream').getBoundingClientRect().top))
         .toBe(Math.round(delta))
       expect(document.activeElement).toBe(current)
@@ -257,14 +256,14 @@ describe('responsive screens', () => {
       const viewport = stream.getBoundingClientRect()
       return box.top >= viewport.top && box.bottom <= viewport.bottom
     })!
-    const name = card.getAttribute('aria-label')!
+    const id = card.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     card.focus()
     const delta = card.getBoundingClientRect().top - stream.getBoundingClientRect().top
     deleted = true
     act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
     await waitFor(() => {
       expect(screen.getByRole('button', {name: /Browse dates: .* of 500$/})).toBeTruthy()
-      const current = screen.getByRole('button', {name})
+      const current = tile(id)!
       expect(Math.round(current.getBoundingClientRect().top - stream.getBoundingClientRect().top)).toBe(Math.round(delta))
       expect(document.activeElement).toBe(current)
       expect(requests.some(params => params.get('q') === 'tag:A' && params.get('around')?.startsWith('a-8'))).toBe(true)

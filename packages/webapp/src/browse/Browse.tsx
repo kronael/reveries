@@ -7,7 +7,8 @@ import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
 import { List } from '../list/List'
-import { humanizeDuration } from '../utils/format'
+import { tileName } from '../list/FluentList'
+import { humanizeDuration, plural } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 
 let running = 0
@@ -151,7 +152,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   }
   return <>
     <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
-      <span>{section.count} photos and videos</span>
+      <span>{plural(section.count, 'photo')}</span>
       {layout.overflow && <div className="rail-buttons"><button className="icon"
         aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
       <button className="icon" aria-label={`Next groups in ${section.title}`}
@@ -179,7 +180,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
           <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
-            {group.count} photos and videos</small>
+            {plural(group.count, 'photo')}</small>
         </Link>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
@@ -254,7 +255,7 @@ export function Browse() {
         {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} /></> : <div className="recent">{search}<h2>Recent photos</h2>
         <div className="recent-photos">{page.items.slice(0, 6).map(item =>
-          <button key={item.id} aria-label={`Open ${item.date} ${item.id}`}
+          <button key={item.id} data-photo={item.id} aria-label={tileName(item)}
             onClick={() => openItem(item.id)}><img alt=""
               src={getHigherPreviewUrl(item.previews, 512) || undefined} />
             {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}</button>)}</div>

@@ -135,8 +135,11 @@ load only for visible and adjacent sections; offscreen rows retain anchors.
 
 Group photos use the justified stream. A compact heading carries Return, Home,
 selected cover identity, group name and count. Select photos appears when edits
-are enabled. A tile opens its viewer inside the exact query. Photo paging has
-a bounded contiguous window. Return restores the anchor photo and pixel delta.
+are enabled. The filter chip names a group query by its terms, "Year 2026 ·
+Folder cars", and keeps the query text in its title; any other query shows as
+typed. A tile is named "Open photo from 4 Oct 2026, tagged summer", and opens
+its viewer inside the exact query. Photo paging has a bounded contiguous
+window. Return restores the anchor photo and pixel delta.
 There is no Search control in group photos, categories, viewer or map.
 
 Search expands inline on Home. One input and Search action sit above suggestions
