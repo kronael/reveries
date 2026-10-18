@@ -228,8 +228,8 @@ return plausible results outside that scope. Decision D5 requires a hard
 error for an unsupported comparison.
 
 Go serves browser search, suggestions, and database queries. A `cmp` no table
-or plugin serves, or a `keyValue` no rule rewrites, returns HTTP 400. Other
-unsupported node types retain the separate RV92 gap.
+or plugin serves, a `keyValue` no rule rewrites, or a list, exists or count
+expression nothing serves, returns HTTP 400.
 
 - **Severity:** high
 - **Scope:** query API
@@ -645,29 +645,6 @@ request from any client the gate lets through kills the server. The MCP
 - **Fix:** cap the query length and the Earley states per column and answer
   400 "query too complex"; the root fix makes `Terms`, `_` and `__`
   unambiguous.
-
-## RV92 — An unsupported list or function expression matches every entry where it deletes or controls access (2026-10-12, open)
-
-`Filter`'s `HandleError` and `NewQueryContext` return `(false, nil)` for every
-node type except `cmp` and `keyValue`, and `query/assemble.go` has already set
-the node's filter to match all; the server one only logs `Query error occured:
-…`. The startup check in `NewQueryExecutor` therefore passes. So `tag in (x)`
-(only `tags` supports lists), `exists(tag)` and `count(face) > 0` match every
-entry: `database remove --query 'tag in (holiday)'` empties the database
-(`entries 6 -> 0`), exits 0 and prints no warning; a user filter or
-`auth.public.filter` written this way shows that user every entry (`guest sees
-6`, expected 1, with `Query error occured: Unknown inList compare mapping.
-key=tag is unknown` in the log). RV40's decision D5 made `cmp` and `keyValue`
-fail closed on the server; these node types stayed open.
-
-- **Severity:** high
-- **Scope:** `database remove`, per-user filters
-- **Affected:** every list, exists or count expression no plugin serves
-- **Source:** `go/internal/database/filter.go` `Filter`, `go/internal/server/query_context.go` `NewQueryContext`
-- **Measured:** `go/internal/database/filter_test.go::TestFilterFailsOnAnExpressionItCannotServe`, `go/internal/server/user_filter_test.go::TestNewQueryExecutorRefusesAFilterWithAnExpressionNothingServes`
-- **Status:** open
-- **Fix:** both handlers return an error for every node type no plugin
-  serves.
 
 ## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
 

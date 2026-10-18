@@ -179,8 +179,9 @@ func (err *QueryError) Unwrap() error {
 // Execute selects the entries that satisfy text, in the order text asks for.
 // entries is not modified.
 //
-// A comparison nothing serves ends the query with the *query.UnknownKeyError
-// that queryContext.HandleError returned for it; every other failure is a
+// A comparison or expression nothing serves ends the query with the
+// *query.UnknownKeyError or *query.UnservedExpressionError that
+// queryContext.HandleError returned for it; every other failure is a
 // *QueryError.
 func (executor *QueryExecutor) Execute(
 	ctx context.Context,
@@ -229,7 +230,8 @@ func (executor *QueryExecutor) Execute(
 
 	if err := query.Assemble(ast, proxy); err != nil {
 		var unknown *query.UnknownKeyError
-		if errors.As(err, &unknown) {
+		var unserved *query.UnservedExpressionError
+		if errors.As(err, &unknown) || errors.As(err, &unserved) {
 			return nil, err
 		}
 		return nil, &QueryError{

@@ -130,6 +130,11 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 				"Unknown cmp mapping. key=year, op==",
 		},
 		{
+			"q=tag+in+%28x%29",
+			"Failed to filter database with query 'tag in (x)': Error: " +
+				"Unknown inList compare mapping. key=tag is unknown",
+		},
+		{
 			"q=a&q=b",
 			"Failed to filter database with query 'a,b': Error: " +
 				"Failed to parse query 'a,b': TypeError: text?.trim is not a function",
@@ -276,6 +281,8 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 	}{
 		{"bogus:x", []string{`"agent"`, "Unknown cmp mapping. key=bogus, op=:"}},
 		{"year:abc", []string{`"agent"`, "Unknown cmp mapping. key=year"}},
+		{"tag in (x)", []string{`"agent"`, "Unknown inList compare mapping. key=tag"}},
+		{"exists(tag)", []string{`"agent"`, "Unknown exists mapping. key=tag"}},
 		{"(", []string{`"agent"`, "does not parse"}},
 		{"order by date", []string{`"agent"`, "no filter expression"}},
 	}
