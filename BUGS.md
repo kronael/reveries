@@ -1384,7 +1384,7 @@ establish production latency or a cache guarantee.
 - **Affected:** search and suggestions over large result lists
 - **Source:** `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go`
 - **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`,
-  `make -C go test-latency` at source `51d33c8`, 2026-10-14.
+  `make -C go test-latency` at source `51d33c8e6665911401d8303a93e8772653089853`, 2026-10-14.
   Local log: `/tmp/reveries-v1-refine-latency.log`.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
 - **Fix:** evaluate the page cache in spec 2/4 under owner approval. Keep the existing bounds. Spec 2/5 adds no further query mechanism.

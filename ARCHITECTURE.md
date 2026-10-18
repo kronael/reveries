@@ -231,8 +231,8 @@ through a session cookie. See [the gate](go/internal/server/auth.go),
   then `deny all`. `deny: all` challenges every client.
 - A request from an allowed address without credentials is anonymous and is
   never challenged, so it does not reach the sign-in page by a 401 (RV174).
-- The 401 keeps the `WWW-Authenticate: Basic` header, so Basic clients,
-  `curl -u`, `fetch`, `cast` and MCP work as before. Its body is the sign-in
+- The 401 carries the `WWW-Authenticate: Basic` header, so Basic clients,
+  `curl -u`, `fetch`, `cast` and MCP sign in with Basic credentials. Its body is the sign-in
   page: one Continue with Google or Facebook link per configured provider, and
   Sign in with a password, a link to the requested path that raises the
   browser's Basic dialog. `GET /auth/sign-in` renders the same page with 200

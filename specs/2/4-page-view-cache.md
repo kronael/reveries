@@ -12,7 +12,7 @@ costs a lookup and no scan.
 
 RV169 in [BUGS.md](../../BUGS.md): at 100,000 entries three cases miss the
 50 ms p95 bound, Around search at 55.6 ms, Suggestions at 82.1 ms and
-Suggestions with text at 71.0 ms, measured 2026-10-14 at `51d33c8` by
+Suggestions with text at 71.0 ms, measured 2026-10-14 at `51d33c8e6665911401d8303a93e8772653089853` by
 `go/cmd/reveries/search_latency_linux_test.go:22` over fifty requests per
 case. Every request filters, sorts, counts and pages the generation again
 (`go/cmd/reveries/query.go:25-50`, `go/cmd/reveries/suggest.go:86-101`),

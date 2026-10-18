@@ -29,7 +29,7 @@ server already forwards one browser request to a model service
 
 Nothing holds a comment, and nothing hears: a search of `go/`,
 `packages/webapp/src` and `inference-api/*.py` for `comment`, `whisper`,
-`speech`, `getUserMedia` and `MediaRecorder` finds no code at 12ab890.
+`speech`, `getUserMedia` and `MediaRecorder` finds no code at 12ab8904a4cd5cf9936ecfe733f6f2df26533bde.
 
 ## Approach
 
