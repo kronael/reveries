@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { v4 as uuid } from 'uuid'
 import { getHigherPreviewUrl } from '../utils/preview'
+import { plural } from '../utils/format'
 import { useSuggestions } from './useSuggestions'
 
 export function TagPanel() {
@@ -27,7 +28,7 @@ export function TagPanel() {
   }
 
   return <>
-    <p>{route.viewer ? 'This photo' : `${targets.length} selected photos`}</p>
+    <p>{route.viewer ? 'This photo' : `${plural(targets.length, 'photo')} selected`}</p>
     <div className="tag-targets" aria-label="Tag targets">{targets.slice(0, 8).map(item =>
       <img key={item.id} src={getHigherPreviewUrl(item.previews, 80) || undefined} alt={item.date} />)}</div>
     <form className="tag-input" onSubmit={event => { event.preventDefault(); commitText(text) }}>
@@ -41,14 +42,16 @@ export function TagPanel() {
       <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
     </form>
     {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
-      ? 'added to' : 'removed from'} {saved.targetIds.length} photos.</p>}
+      ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     <div className="chips">{chips.map(chip => <div key={chip.event.id}>
       <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
         onClick={() => void sendTag(chip.event)}>
         {chip.error ? 'Retry' : 'Sending'} {chip.event.actions[0].value}
-      </button><small> {chip.event.targetIds.length} photos</small>
+      </button><small> {plural(chip.event.targetIds.length, 'photo')}</small>
       {chip.error && <p role="alert">{chip.error}</p>}
     </div>)}</div>
+    {!names.size && !!targets.length &&
+      <p>No tags on {targets.length === 1 ? 'this photo' : 'these photos'} yet.</p>}
     {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {
       const count = targets.filter(item => item.tags?.includes(name)).length
       return <span key={name}>{name} {count < targets.length && `${count}/${targets.length}`}

@@ -2,9 +2,16 @@ import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { humanizeDuration } from '../utils/format'
+import { formatDay, humanizeDuration } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
 import type { IFluentRow } from './fluent'
+
+function tileName(item: Item) {
+  const date = formatDay(item.date)
+  const tag = item.tags?.[0]
+  return `Open ${item.type === 'video' ? 'video' : 'photo'}${date ? ` from ${date}` : ''}` +
+    (tag ? `, tagged ${tag}` : '')
+}
 
 function Cell({item, width, height}: {item: Item, width: number, height: number}) {
   const {selected, selectMode, editable, toggle, openItem} = useAppContext()
@@ -14,7 +21,7 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
     data-photo={item.id} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
-    <button aria-label={`Open ${item.date} ${item.id}`} aria-pressed={selectMode ? selected.has(item.id) : undefined}
+    <button aria-label={tileName(item)} aria-pressed={selectMode ? selected.has(item.id) : undefined}
       onPointerDown={event => {
         pressed.current = false
         if (event.pointerType === 'touch' && editable)
@@ -31,16 +38,17 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
     </button>
     {editable && <button className="select-tile" aria-label={`Select ${item.id}`}
       aria-pressed={selected.has(item.id)} onClick={event => toggle(item.id, event.shiftKey)}>
-      {selected.has(item.id) ? '●' : '○'}
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" /><path d="m7 12 3.5 3.5L17 9" /></svg>
     </button>}
   </div>
 }
 
-export function FluentList({rows, onVisible, onScroll}: {
-  rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void,
+export function FluentList({rows, onVisible, onScroll, onWidth}: {
+  rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto, restoreFocus} = useAppContext()
-  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
+  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)
     restoreFocus()

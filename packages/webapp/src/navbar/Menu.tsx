@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { sourceUrl } from '../single/Details'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { Icon } from './Icon'
 
-export function Menu() {
+export function Menu({children}: {children?: ReactNode}) {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
     go, startSelection, tagWrites, menu, setMenu, showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
@@ -29,9 +30,10 @@ export function Menu() {
     } catch (reason) { setError((reason as Error).message) }
   }
   return <div className="menu" ref={ref}>
-    <button aria-expanded={menu} onClick={() => setMenu(!menu)}>{route.home ? 'Settings' : 'Actions'}</button>
+    <button className="icon" aria-label={route.home ? 'Settings' : 'Actions'} aria-expanded={menu}
+      onClick={() => setMenu(!menu)}><Icon name={route.home ? 'settings' : 'more'} /></button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {route.home ? <><label><input type="checkbox" checked={!reduceMotion}
+      {children || (route.home ? <><label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
@@ -54,7 +56,7 @@ export function Menu() {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
         }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>}
-      </>}
+      </>)}
     </div>}
   </div>
 }

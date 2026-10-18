@@ -9,10 +9,11 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Settings, Years/People/Trips/Albums/Places when real, All photos |
-| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, category choices, viewport-step rail buttons when needed |
-| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Select photos when editable |
-| Home search `/search/:term` | One inline input above ordinary matching photos | Search, Clear search, Home and known Return |
+| Home `/` | Labelled category strip, then the whole photo stream under "Recent photos" and its count | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
+| Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
 | Settings | Enable animations and Debug → Show annotations, both off | Toggle either preference and Close |
 
@@ -28,7 +29,7 @@ Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
 
-Home always reaches category choices and bounded recent previews. Return restores
+Home always reaches category choices and the photo stream. Return restores
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.
@@ -43,8 +44,12 @@ annotation preferences do not opt in. Explicit off persists through the existing
 preference module and clears overlays/raw rows immediately. Shared scope and
 annotation flags suppress debug. Useful People names remain normal tag labels.
 V1 retains the small Details panel/sheet and exact tag editor. It adds no
-fullscreen-scroll shrink, TV/help or slideshow. Acceptance and browser/device
+fullscreen-scroll shrink or TV/help. Acceptance and browser/device
 limits are listed in DESIGN.md.
+
+The slideshow plays the list the bar belongs to. Each photo stays for the
+search item's `play` seconds; a video shows its poster. The next page loads
+when three photos remain, and the show starts over after the last photo.
 
 ## Later advanced screen target
 
@@ -130,8 +135,11 @@ load only for visible and adjacent sections; offscreen rows retain anchors.
 
 Group photos use the justified stream. A compact heading carries Return, Home,
 selected cover identity, group name and count. Select photos appears when edits
-are enabled. A tile opens its viewer inside the exact query. Photo paging has
-a bounded contiguous window. Return restores the anchor photo and pixel delta.
+are enabled. The filter chip names a group query by its terms, "Year 2026 ·
+Folder cars", and keeps the query text in its title; any other query shows as
+typed. A tile is named "Open photo from 4 Oct 2026, tagged summer", and opens
+its viewer inside the exact query. Photo paging has a bounded contiguous
+window. Return restores the anchor photo and pixel delta.
 There is no Search control in group photos, categories, viewer or map.
 
 Search expands inline on Home. One input and Search action sit above suggestions
@@ -157,7 +165,12 @@ and Copy link. It has no category catalogue or Search. Multiple originals expand
 inside the same Actions surface. Details owns the location link and useful
 metadata. Show in all photos appears only for a limiting query.
 
-Multi-result viewers have tap arrows, swipes and keyboard movement. One result
+The bar overlays the photo on a dark top scrim and names the date and the
+position in the query, "12 of 340"; hiding it never moves the photo. An open
+panel keeps the photo between the bar and the panel; on phone the photo
+re-centres above the sheet. Multi-result viewers have arrows on a fine pointer,
+swipes and keyboard movement. Arrows and swipes keep working while Details or
+Edit tags is open, and the editor follows the current photo. One result
 has no arrows. Loading and failed movement keep the current target explicit.
 Zoom and pan keep their established semantics. Native video controls remain.
 Optional chrome fades after two idle seconds on a fine pointer. Panels and

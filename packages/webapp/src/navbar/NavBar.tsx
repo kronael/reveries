@@ -1,11 +1,14 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useAppContext } from '../AppContext'
+import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
+import { Icon } from './Icon'
+import { formatDay } from '../utils/format'
 
-export function NavBar() {
+export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, back, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious} = useAppContext()
+    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious, go} = useAppContext()
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (menu || panel || selectMode)) {
@@ -25,14 +28,16 @@ export function NavBar() {
     return () => window.removeEventListener('keydown', keydown)
   }, [panel, canSearch, selectMode, menu, searchHome])
   if (selectMode && panel === 'tag') return null
-  return <header className={`gallery-bar ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
+  const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
+  const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
+    `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
+  return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
     {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
-      {(!route.home || hasPrevious) && <button className="home-mark" aria-label="Return" onClick={back}>←<span> Return</span></button>}
-      {(!route.home || route.query) && <button onClick={home}>Home</button>}
+      {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" onClick={back}><Icon name="back" /></button>}
+      {(!route.home || route.query) && <button className="icon" aria-label="Home" onClick={home}><Icon name="home" /></button>}
     </>}
-    {!selectMode && <span className="page-title">{route.shared ? '' : route.home ? config.title : title ||
-      (route.category ? '' : route.viewer ? '' : 'Photos')}</span>}
-    {route.shared && <span>Single photo</span>}
+    {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{route.shared ? 'Single photo' :
+      route.viewer ? caption : route.home ? config.title : title || (route.category ? '' : 'Photos')}</span>}
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>
       <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>
@@ -40,13 +45,12 @@ export function NavBar() {
       {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
-      {canSearch && <button className="search-toggle" aria-label="Search"
-        aria-expanded={panel === 'search'} onClick={searchHome}><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="m15 15 5 5" stroke="currentColor" strokeWidth="2" />
-        </svg></button>}
-      {!route.category && <Menu />}
+      {canSearch && !route.query && <button className="icon" aria-label="Search"
+        aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
+      {!route.viewer && !['map', 'play'].includes(route.name) && <button className="icon" aria-label="Play slideshow"
+        onClick={() => go(playPath(route.query), title)}><Icon name="play" /></button>}
+      {!route.category && <Menu>{children}</Menu>}
     </>}
-    {!route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
+    {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
   </header>
 }

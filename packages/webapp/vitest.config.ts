@@ -30,7 +30,7 @@ export default defineConfig({
             headless: true,
             viewport: {width: 1000, height: 700},
             instances: [{browser: 'chromium'}],
-            provider: playwright(),
+            provider: playwright({contextOptions: {locale: 'en-GB', timezoneId: 'UTC'}}),
           },
           fileParallelism: false,
           hookTimeout: 10_000,

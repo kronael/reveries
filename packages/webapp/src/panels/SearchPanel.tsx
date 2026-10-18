@@ -1,32 +1,44 @@
+import { Link } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
 import { useSuggestions } from './useSuggestions'
-import { SearchInput } from '../navbar/SearchInput'
+import { searchPath } from '../routes'
+import { plural } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Suggestion } from '../api/models'
 
 export function SearchPanel() {
   const {submit, disabled, searchText} = useAppContext()
   const {data, error} = useSuggestions(searchText, 12)
-  function rows(label: string, items: Suggestion[]) {
-    if (!items.length) return null
-    return <section><h3>{label}</h3><div className="chips">{items.map(row =>
-      <button key={row.query} onClick={() => submit(row.query)} title={row.path}
-        aria-label={row.path || row.name || String(row.year)}>
-        {row.cover && <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}
-        {row.path ? `▱ ${row.path.split('/').pop()}` : row.name || row.year} <small>{row.count}</small>
-      </button>)}</div></section>
+  function chip(row: Suggestion, label: string) {
+    return <button key={row.query} aria-label={label} onClick={() => submit(row.query)}>
+      {label} <small>{row.count}</small></button>
   }
+  function rows(label: string, items: Suggestion[]) {
+    const shown = items.filter(row => row.count > 0)
+    if (!shown.length) return null
+    return <section><h3>{label}</h3><div className="chips">
+      {shown.map(row => chip(row, row.name || String(row.year)))}</div></section>
+  }
+  const folders = data?.directories.filter(row => row.count > 0) || []
   return <>
-    <SearchInput focus />
     <p>Describe a photo, or choose a tag, folder or date.</p>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading suggestions…</p>}
     {data && <>
       {!disabled('tag') && rows('Tags', data.tags)}
-      {rows('Folders', data.directories)}
+      {folders.length > 0 && <section><h3>Folders</h3><div className="group-rail suggestion-rail">
+        {folders.map(row => <Link key={row.query} className="group-card" to={searchPath(row.query)}
+          aria-label={row.path} title={row.path}
+          onClick={event => { event.preventDefault(); submit(row.query) }}>
+          <div className="group-cover">{row.cover &&
+            <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}</div>
+          <strong>{row.path!.split('/').pop()}</strong>
+          <small>{plural(row.count, 'photo')}</small>
+        </Link>)}</div></section>}
       {!disabled('date') && rows('Years', data.years)}
       {!disabled('map') && rows('Places', data.places)}
-      {!disabled('video') && <button onClick={() => submit(data.videos.query)}>Videos {data.videos.count}</button>}
+      {!disabled('video') && data.videos.count > 0 &&
+        <div className="chips">{chip(data.videos, 'Videos')}</div>}
     </>}
   </>
 }

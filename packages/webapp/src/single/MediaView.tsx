@@ -5,6 +5,7 @@ import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
+import { Icon } from '../navbar/Icon'
 
 export function MediaView() {
   const app = useAppContext()
@@ -32,7 +33,7 @@ export function MediaView() {
   }, [item, index, page.offset])
 
   async function move(position: number) {
-    if (app.panel === 'tag' || menu || disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
+    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
     const target = Math.max(0, Math.min(page.total - 1, position))
     let next = page
     if (target >= page.offset + page.items.length)
@@ -120,12 +121,12 @@ export function MediaView() {
     </div>}
     <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
       {!disabled('nav') && !route.shared && page.total > 1 && <>
-        <button className="previous" aria-label="Previous photo"
-          disabled={app.panel === 'tag' || menu || loading || !!error || index < 0 || page.offset + index <= 0}
-          onClick={() => dispatch({type: 'prev'})}>‹</button>
-        <button className="next" aria-label="Next photo"
-          disabled={app.panel === 'tag' || menu || loading || !!error || index < 0 || page.offset + index >= page.total - 1}
-          onClick={() => dispatch({type: 'next'})}>›</button>
+        <button className="icon previous" aria-label="Previous photo"
+          disabled={loading || !!error || index < 0 || page.offset + index <= 0}
+          onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
+        <button className="icon next" aria-label="Next photo"
+          disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
+          onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
       </>}
     </div>
   </main>

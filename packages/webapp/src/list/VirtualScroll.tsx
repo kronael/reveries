@@ -9,9 +9,10 @@ function visible(items: Row[], top: number, height: number) {
   return {start, end}
 }
 
-export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, initial = {id: '', delta: 0}, pending = false}: {
+export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, onWidth, initial = {id: '', delta: 0}, pending = false}: {
   items: T[], children: (row: T) => ReactNode,
-  onVisible: (first: number, last: number) => void, onScroll?: () => void, initial?: {id: string, delta: number}, pending?: boolean,
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
+  initial?: {id: string, delta: number}, pending?: boolean,
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef(initial)
@@ -20,6 +21,20 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
   const {start, end} = visible(items, view.top, view.height)
   const callback = useRef(onVisible)
   callback.current = onVisible
+  const widthCallback = useRef(onWidth)
+  widthCallback.current = onWidth
+
+  useLayoutEffect(() => {
+    const element = ref.current!
+    const report = () => {
+      const style = getComputedStyle(element)
+      widthCallback.current?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+    }
+    report()
+    const observer = new ResizeObserver(report)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   useLayoutEffect(() => {
     const element = ref.current!

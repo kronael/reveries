@@ -3,6 +3,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { AppContextProvider } from '../AppContext'
 import { AppRoutes } from '../AppRoutes'
 import { userEvent } from 'vitest/browser'
+import { vi } from 'vitest'
 
 function Location() {
   const location = useLocation()
@@ -14,6 +15,20 @@ export function renderGallery(path = '/') {
     <AppContextProvider><AppRoutes /><Location /></AppContextProvider>
   </MemoryRouter>)
 }
+
+const tileSelector = (match: string) =>
+  `button[data-photo${match}], [data-photo${match}] > button[aria-label^="Open "]`
+
+export const tile = (id: string) => document.querySelector<HTMLButtonElement>(tileSelector(`="${id}"`))
+
+export const tiles = (prefix: string) =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>(tileSelector(`^="${prefix}"`)))
+
+export const findTile = (id: string) => vi.waitFor(() => {
+  const button = tile(id)
+  if (!button) throw new Error(`No tile ${id}`)
+  return button
+})
 
 export async function menuAction(name: string) {
   await userEvent.click(screen.getByRole('button', {name: 'Actions'}))

@@ -34,7 +34,7 @@ function useGallery() {
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768
-  const windowPage = usePage(route.query, route.id, route.shared, route.home && !route.query ? 6 : 200)
+  const windowPage = usePage(route.query, route.id, route.shared)
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
@@ -117,9 +117,7 @@ function useGallery() {
         submittedSearch.current = position.submitted
         setSearchText(position.draft)
         lastViewed.current = position.photo
-        if (!route.viewer && !route.category && (!route.home || route.query)) {
-          restorePending.current = true
-        }
+        if (!route.viewer && !route.category) restorePending.current = true
       }
     }
     document.querySelectorAll<HTMLElement>('[data-position]').forEach(node => {
@@ -231,9 +229,8 @@ function useGallery() {
   const refreshWindow = useRef(() => {})
   refreshWindow.current = () => {
     if (route.category) save(true)
-    const recent = route.home && !route.query
     const visiblePhoto = windowPage.page.items[windowPage.firstVisible.current - windowPage.page.offset]?.id || ''
-    void windowPage.reset(recent ? 0 : windowPage.firstVisible.current, recent ? '' : route.viewer ? route.id : visiblePhoto)
+    void windowPage.reset(windowPage.firstVisible.current, route.viewer ? route.id : visiblePhoto)
     setRefresh(value => value + 1)
   }
   useEffect(() => {
@@ -307,7 +304,7 @@ function useGallery() {
     else navigate(location.state?.returnTo || (route.viewer ? photosPath(route.query) : '/'), {replace: true})
   }
 
-  return {restoreFocus, restoringPhoto: !!position && !route.viewer && !route.category && (!route.home || !!route.query) &&
+  return {restoreFocus, restoringPhoto: !!position && !route.viewer && !route.category &&
     (restored.current !== location.key || restorePending.current), phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,

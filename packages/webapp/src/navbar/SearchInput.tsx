@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 
-export function SearchInput({focus = false}: {focus?: boolean}) {
+export function SearchInput() {
   const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home} = useAppContext()
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -9,11 +9,11 @@ export function SearchInput({focus = false}: {focus?: boolean}) {
   }, [panel])
   return <form className="search-form" onSubmit={event => {
     event.preventDefault()
-    submit(text)
     ref.current?.blur()
+    submit(text)
   }}>
-    <input ref={ref} autoFocus={focus} aria-label="Search photos, tags, places" value={text}
-      placeholder="Search photos, tags, places" onFocus={() => { if (panel !== 'search') openPanel('search') }}
+    <input ref={ref} aria-label="Search photos, tags, places" value={text}
+      placeholder="Search" onFocus={() => { if (panel !== 'search') openPanel('search') }}
       onChange={event => setText(event.target.value)} />
     <button type="submit">Search</button>
     {!route.context && <button type="button" aria-label="Clear search"

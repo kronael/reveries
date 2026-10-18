@@ -2,10 +2,10 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { worker } from './test/server'
 import { item, searchPage, suggested } from './test/fixtures'
-import { renderGallery, menuAction } from './test/gallery'
+import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import type { TagEvent } from './api/models'
 
 function seed() {
@@ -22,7 +22,6 @@ describe('gallery routes', () => {
     }))
     renderGallery(`/search/${encodeURIComponent(term)}`)
     await waitFor(() => expect(queries).toEqual([term]))
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe(term)
   })
 
@@ -99,8 +98,22 @@ describe('gallery routes', () => {
     await waitFor(() => expect(events).toHaveLength(4))
     expect(events[3].targetIds).toEqual(['one'])
     expect(events[3].actions).toEqual([{action: 'removeTag', value: 'summer'}])
-    expect(await screen.findByText('summer removed from 1 photos.')).toBeTruthy()
+    expect(await screen.findByText('summer removed from 1 photo.')).toBeTruthy()
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
+  })
+
+  /** The editor names an untagged target and Done is its primary action. */
+  it('shows an empty tag state and a primary Done', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    expect(screen.getByText('No tags on this photo yet.')).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Done'}).className).toBe('primary')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    expect(await screen.findByRole('heading', {name: 'Current tags'})).toBeTruthy()
+    expect(screen.queryByText(/^No tags on/)).toBeNull()
   })
 
   it('retries a failed tag chip with its exact event ID and targets', async () => {
@@ -210,9 +223,9 @@ describe('gallery routes', () => {
       return HttpResponse.json(searchPage([item({id: 'after'})]))
     }))
     const {unmount} = renderGallery('/photos?q=')
-    expect(screen.getByRole('button', {name: /Open .* before/})).toBeTruthy()
+    expect(tile('before')).toBeTruthy()
     act(() => Source.instances[0].onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
-    expect(await screen.findByRole('button', {name: /Open .* after/})).toBeTruthy()
+    expect(await findTile('after')).toBeTruthy()
     expect(offsets).toEqual(['0'])
     unmount()
     expect(Source.instances[0].close).toHaveBeenCalledOnce()
@@ -222,7 +235,33 @@ describe('gallery routes', () => {
     seed()
     window.__homeGallery!.disabled = ['edit', 'serverEvents']
     renderGallery('/photos?q=')
-    expect(await screen.findByRole('button', {name: /Open .* one/})).toBeTruthy()
+    expect(await findTile('one')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
+  })
+
+  it.each([['/', ''], ['/search/beach', 'beach'], ['/photos?q=tag%3Asummer', 'tag:summer'],
+    ['/photos?q=year%3A2024', 'year:2024']])('plays the list on %s', async (path, query) => {
+    seed()
+    renderGallery(path)
+    await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
+    expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
+    expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
+  })
+
+  it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {
+    await page.viewport(width, height)
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage(Array.from({length: 30}, (_, index) => item({id: `photo-${index}`})))}
+    renderGallery('/photos?q=')
+    const stream = await screen.findByLabelText('Photo stream')
+    await screen.findAllByRole('button', {name: /^Open /})
+    const style = getComputedStyle(stream)
+    const right = stream.getBoundingClientRect().left + stream.clientWidth - parseFloat(style.paddingRight)
+    expect(right - stream.getBoundingClientRect().left - parseFloat(style.paddingLeft)).toBeLessThanOrEqual(1200)
+    for (const tile of document.querySelectorAll('.tile'))
+      expect(tile.getBoundingClientRect().right).toBeLessThanOrEqual(right + 1)
+    expect(stream.scrollWidth).toBeLessThanOrEqual(stream.clientWidth)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+    await page.viewport(1000, 700)
   })
 })

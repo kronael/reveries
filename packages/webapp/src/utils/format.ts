@@ -1,3 +1,5 @@
+import type { FormatUtils } from './FormatUtils'
+
 export const humanizeDuration = (duration: number | string) => {
   const parts = typeof duration === 'string' ? duration.split(':') : []
   if (parts.length > 3 || parts.some(part => !/^\d+(?:\.\d+)?$/.test(part))) {
@@ -51,12 +53,44 @@ export const formatDate = (format, date) => {
   })
 }
 
-export const humanizeBytes = bytes => {
-  const units = ['', 'KB', 'MB', 'GB', 'TB']
+export const humanizeBytes = (bytes: number) => {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
   let unitIndex = 0
   while (bytes > 786 && unitIndex < units.length - 1) {
     unitIndex++
     bytes /= 1024
   }
-  return `${bytes.toFixed(1)}${units[unitIndex]}`
+  return `${bytes.toLocaleString(undefined, {maximumFractionDigits: 1})} ${units[unitIndex]}`
+}
+
+const englishPlural = new Intl.PluralRules('en')
+
+export const plural = (count: number, noun: string) =>
+  `${count.toLocaleString()} ${englishPlural.select(count) === 'one' ? noun : `${noun}s`}`
+
+const dayFormat = new Intl.DateTimeFormat(undefined,
+  {day: 'numeric', month: 'short', year: 'numeric'})
+const dayTimeFormat = new Intl.DateTimeFormat(undefined, {weekday: 'short',
+  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})
+
+export function formatDay(date: string, format = '') {
+  if (format) return formatDate(format, date)
+  return date ? dayFormat.format(new Date(date)) : ''
+}
+
+export function formatDayTime(date: string, format: FormatUtils = {}) {
+  if (format.date || format.time) return `${formatDate(format.date || '%d.%m.%Y', date)} ` +
+    formatDate(format.time || '%H:%M:%S', date)
+  return date ? dayTimeFormat.format(new Date(date)) : ''
+}
+
+const queryTerm = /^\(?(year|path|tag) ?[:=] ?(["']?)([^()]+)\2\)?$/
+const termNames: Record<string, string> = {year: 'Year', path: 'Folder', tag: 'Tag'}
+
+export function queryLabel(query: string) {
+  const labels = query.split(') (').map(term => {
+    const [, key, , value] = term.match(queryTerm) || []
+    return key ? `${termNames[key]} ${value}` : ''
+  })
+  return labels.every(Boolean) ? labels.join(' · ') : query
 }

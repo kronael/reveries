@@ -9,7 +9,7 @@ SCREENS owns composition and FLOWS owns tasks.
 
 Use ordinary DOM images and CSS layout with the existing dark surfaces,
 system font and teal focus/selection treatment. A real group has one 3:2 cover,
-a plain name and a count below it. No text scrim, decorative depth, blur/glass,
+a plain name and a count below it. No cover text scrim, decorative depth, blur/glass,
 hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
 to V1. Loading reserves image geometry with a static neutral placeholder.
 
@@ -23,12 +23,40 @@ in a horizontal strip with a visible active underline/border and focus.
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
 with at least a 48 px target; it expands inline. Home/Return stay separate when
 needed. Useful photo actions remain one contextual Actions surface. There is no
-new floating toolbar or generic route menu. Opened photos use object-fit contain
+new floating toolbar or generic route menu.
+
+Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
+`--surface-2` on hover and while their menu is open, and the teal focus ring.
+Each names itself through `aria-label`: a back chevron is Return, a house is
+Home, a magnifier is Search, a gear is Settings, three dots are Actions. Every
+screen orders them Return, Home, title, Search, Settings or Actions; the title
+takes the free width, so Settings or Actions sits at the right edge on desktop
+and phone alike. Menu items are full-width, left-aligned 48 px rows in `--ink`,
+Download original included. The category strip uses the same ghost buttons:
+the current category in `--ink` with a 3 px teal underline, the others in
+`--ink-2`. Rail arrows are ghost chevrons, shown only on a fine pointer and
+only when the rail overflows. The one filled style, `.primary`, is teal with
+`--bg` text and marks the primary action of a panel; other buttons keep the
+bordered `--surface` box.
+
+Stream tiles and group covers share `--tile-radius`. Hovering a
+stream tile darkens its top-left corner and shows the selection ring; a
+selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details remains a plain panel/sheet.
+
+Search suggestions are one-line chips, the name and then the count in
+`--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
+cover, name and count, in a horizontal rail. A suggestion with a zero count is
+not shown. The input's placeholder is Search. On search results the input stays
+above the photos, the query heading carries the count, and the bar has no
+magnifier; a click outside the input and suggestions closes them. Select photos
+appears only when there are results, and no match offers Edit search.
 
 Year and card scrollers use native mandatory snap with normal stops. Travel can
 pass intermediate cards, then settle at a discrete reachable position. Buttons
-move about a viewport; scrollbar jumps remain available. V1 adds no smooth
+move about a viewport on a fine pointer and swipes move rails on touch, so rails
+hide their native scrollbar and keep 8 px under the captions. The folder
+suggestion rail has no arrows and keeps a thin scrollbar on a fine pointer. V1 adds no smooth
 programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
 native and tall sections stay readable. Photo/search grids do not use year snap.
 
@@ -69,11 +97,28 @@ Use the same language across Home, rails, photos, viewer and editing.
 | `--ink-2` | `#a3a3a3` | Secondary text |
 | `--accent` | `#2dd4bf` | Focus and selected state |
 | `--danger` | `#ef4444` | Named errors |
+| `--space-1` to `--space-5` | `4`, `8`, `16`, `24`, `32` px | Spacing scale for gaps and padding |
+| `--content` | `1200px` | Content width of every screen's column, the photo stream included |
+| `--gutter` | `max(16px, (100cqw - 1200px) / 2)` | Inline padding that centres the column inside its screen |
+| `--tile-radius` | `4px` | Corner radius of photo tiles and group covers |
+
+`:root` sets `color-scheme: dark`, so native scrollbars and form controls
+render dark. Each screen has one vertical scroller that spans the screen and
+carries the gutter; the photo stream lays its rows out to that scroller's
+content width. One exception: search suggestions opened above results scroll
+on their own past 45 percent of the screen height, 60 percent on phone.
 
 Body text uses 16 px system-ui. Screen headings use 24 px at weight 600.
 Category and year headings use 20 px at weight 600. Tile titles use 16 px and
 counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
 Counts never encode magnitude through color or photograph size.
+
+Counts take the plural rule: "1 photo", "203 photos". Dates follow the
+reader's locale: the day ("4 Oct 2026") in the viewer bar, slideshow and tile
+names, the weekday, day and time in Details, where the date is a text link to
+that day's photos. A configured `format` keeps its pattern. Sizes put a space
+before the unit, "457.8 KB". Details names a file without its folder and keeps
+the full path in the title.
 
 Text on photos requires a tested dark scrim. Plain text below a mosaic is the
 default because variable photo brightness must not decide legibility. If a
@@ -236,8 +281,11 @@ choices that require runtime verification.
 ### Viewer, metadata and diagnostics
 
 The viewer uses pure black and object-fit contain. Return and Home stay separate.
-One contextual Actions control provides photo tasks. Multi-result arrows sit
-at the media edges on desktop and near the lower edge on phone. One result has
+One contextual Actions control provides photo tasks. The bar overlays the
+photo on a top scrim, black at 70 percent fading out below the bar, with the
+date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
+48 px translucent black circle at the media's vertical centre, shown with the
+chrome on a fine pointer and absent on touch. One result has
 no arrows. Swipes and keyboard movement share the same query. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 

@@ -6,8 +6,10 @@ import type { BrowsePage, BrowseRow } from '../api/models'
 import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
+import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
-import { humanizeDuration } from '../utils/format'
+import { plural } from '../utils/format'
+import { Icon } from '../navbar/Icon'
 
 let running = 0
 const queue: (() => void)[] = []
@@ -150,9 +152,11 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   }
   return <>
     <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
-      <span>{section.count} photos and videos</span>
-      {layout.overflow && <div className="rail-buttons"><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
-      <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></div>}
+      <span>{plural(section.count, 'photo')}</span>
+      {layout.overflow && <div className="rail-buttons"><button className="icon"
+        aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
+      <button className="icon" aria-label={`Next groups in ${section.title}`}
+        onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
@@ -176,7 +180,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
           <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
-            {group.count} photos and videos</small>
+            {plural(group.count, 'photo')}</small>
         </Link>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
@@ -189,7 +193,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 }
 
 export function Browse() {
-  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
+  const {route, panel, openPanel, page, position, disabled, loading, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
@@ -243,22 +247,18 @@ export function Browse() {
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
       (position?.sectionOffset || 0) - sections.data.offset))]
-  return <main className={`browse ${route.home ? 'browse-home' : ''}`}>
+  const suggestions = panel === 'search' && <SearchPanel />
+  return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
+    if (panel === 'search' && !(event.target as Element).closest('.inline-search')) openPanel(null)
+  }}>
     <Categories rows={categories} />
     {route.home ? <>
-      {panel === 'search' && <div className="inline-search"><SearchPanel /></div>}
-      {route.query ? <><div className="search-caption"><h2>{route.query}</h2>
-        {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
-      </div><List key={locationKey} /></> : <div className="recent"><h2>Recent photos</h2>
-        <div className="recent-photos">{page.items.slice(0, 6).map(item =>
-          <button key={item.id} aria-label={`Open ${item.date} ${item.id}`}
-            onClick={() => openItem(item.id)}><img alt=""
-              src={getHigherPreviewUrl(item.previews, 512) || undefined} />
-            {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}</button>)}</div>
-        {error && <p role="alert">{error}</p>}
-        {loading && <p role="status">Loading photos…</p>}
-        {!loading && !page.total && <p>No photos yet <button onClick={() => void reset()}>Refresh</button></p>}
-      </div>}
+      {(route.query || suggestions) && <div className="inline-search"><SearchInput />{suggestions}</div>}
+      <div className="search-caption"><h2>{route.query || 'Recent photos'}</h2>
+        {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
+        {editable && !selectMode && page.total > 0 && route.query &&
+          <button onClick={startSelection}>Select photos</button>}
+      </div><List key={locationKey} />
     </> : <div className="year-sections" ref={ref} data-position="sections" data-offset={offset}>
       {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
       {sections.error && <p role="alert">{sections.error}

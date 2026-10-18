@@ -14,13 +14,13 @@ supplied tags; automatic grouping remains deferred.
 
 Find: Home Search, one inline input, submit, photos beneath it, open a photo.
 Return restores query, draft and photo position. An empty submission opens All
-photos, not the Home root. Home from a photo shows category choices and bounded
-recent previews. Return on that Home restores the previous exact photo/query.
+photos, not the Home root. Home from a photo shows category choices and the
+photo stream. Return on that Home restores the previous exact photo/query.
 Category, group, viewer and map have no global Search control.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at
 discrete positions. Flings can pass intermediate stops. Viewport-step buttons
-and scrollbar jumps reach distant groups without one-card traversal. Vertical
+on a fine pointer reach distant groups without one-card traversal. Vertical
 wheel over a rail moves years. Focus and history restoration preserve anchors,
 numeric offsets and pixel deltas. No GPU or animation is part of V1 movement.
 
@@ -38,8 +38,8 @@ originals and ordinary copied-link behavior remain.
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior
-remains unverified without device access. Graphics, fullscreen-scroll details,
-TV help and slideshow acceptance belong only to the later target.
+remains unverified without device access. Graphics, fullscreen-scroll details
+and TV help acceptance belong only to the later target.
 
 ## Later advanced user flows
 
