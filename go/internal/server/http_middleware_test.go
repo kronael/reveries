@@ -9,25 +9,61 @@ import (
 	"testing"
 )
 
-func TestCORSAnswersPreflightBeforeTheHandler(t *testing.T) {
-	called := false
-	handler := CORS(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-		called = true
-	}))
-	request := httptest.NewRequest(http.MethodOptions, "/api/database.json", nil)
-	request.Header.Set("Origin", "https://example.test")
-	request.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
+func TestAllowedHostsPassesThePublicHostLocalhostAndIPLiterals(t *testing.T) {
+	handler := AllowedHosts("https://krons.cx/reveries/", http.HandlerFunc(
+		func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(http.StatusNoContent)
+		}))
+	for host, want := range map[string]int{
+		"krons.cx":                 http.StatusNoContent,
+		"KRONS.cx:443":             http.StatusNoContent,
+		"localhost":                http.StatusNoContent,
+		"localhost:3000":           http.StatusNoContent,
+		"127.0.0.1:49179":          http.StatusNoContent,
+		"[::1]:3000":               http.StatusNoContent,
+		"[::1]":                    http.StatusNoContent,
+		"192.168.1.20":             http.StatusNoContent,
+		"rebind.evil.example":      http.StatusMisdirectedRequest,
+		"rebind.evil.example:3000": http.StatusMisdirectedRequest,
+		"krons.cx.evil.example":    http.StatusMisdirectedRequest,
+		"":                         http.StatusMisdirectedRequest,
+	} {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.Host = host
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != want {
+			t.Errorf("Host %q: status %d, want %d", host, response.Code, want)
+		}
+	}
+}
+
+func TestAllowedHostsWithoutAPublicURLStillRefusesNames(t *testing.T) {
+	handler := AllowedHosts("", http.NotFoundHandler())
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Host = "krons.cx"
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusMisdirectedRequest {
+		t.Errorf("status %d, want 421", response.Code)
+	}
+}
 
-	if response.Code != http.StatusNoContent || called {
-		t.Fatalf("status = %d, called = %v", response.Code, called)
+func TestPublicOrigin(t *testing.T) {
+	for url, want := range map[string]string{
+		"":                           "",
+		"https://krons.cx/reveries/": "https://krons.cx",
+		"http://localhost:3000":      "http://localhost:3000",
+	} {
+		got, err := PublicOrigin(url)
+		if err != nil || got != want {
+			t.Errorf("PublicOrigin(%q) = %q, %v; want %q", url, got, err, want)
+		}
 	}
-	if got := response.Header().Get("Access-Control-Allow-Origin"); got != "*" {
-		t.Errorf("allow origin = %q", got)
-	}
-	if got := response.Header().Get("Access-Control-Allow-Headers"); got != "Authorization, Content-Type" {
-		t.Errorf("allow headers = %q", got)
+	for _, url := range []string{"krons.cx/reveries", "ftp://krons.cx", "https://"} {
+		if got, err := PublicOrigin(url); err == nil {
+			t.Errorf("PublicOrigin(%q) = %q, want an error", url, got)
+		}
 	}
 }
 

@@ -45,6 +45,6 @@ func (gallery *Gallery) handleSources(
 	}
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
-	writer.Header().Set("Cache-Control", "public, max-age=7200")
+	writer.Header().Set("Cache-Control", gallery.cacheScope()+", max-age=7200")
 	server.ServeOpenFile(writer, request, handle, info)
 }

@@ -250,7 +250,20 @@ func TestHTTPRejectsTraversalSymlinksMethodsAndUnknownAPIs(t *testing.T) {
 	}
 }
 
-func TestHTTPCORSAndCompression(t *testing.T) {
+func TestHTTPSourceFilesAreNotSharedCacheableWithUsers(t *testing.T) {
+	gallery := newHTTPTestGallery(t,
+		"server:\n  auth:\n    users: [{username: a, password: '{PLAIN}b'}]\n")
+	server := startHTTPTestGallery(t, gallery)
+	status, header, _ := httpCall(
+		t, server.Client(), http.MethodGet, server.URL+"/api/sources/photos/photo.jpg", "",
+		basicHeader("a:b"),
+	)
+	if status != http.StatusOK || header.Get("Cache-Control") != "private, max-age=7200" {
+		t.Fatalf("source file = %d %v", status, header)
+	}
+}
+
+func TestHTTPPreflightIsGatedAndCompressionFollowsAccept(t *testing.T) {
 	gallery := newHTTPTestGallery(t,
 		"server:\n  auth:\n    users: [{username: a, password: '{PLAIN}b'}]\n"+
 			"    rules: [{type: deny, value: all}]\n",
@@ -265,8 +278,7 @@ func TestHTTPCORSAndCompression(t *testing.T) {
 			"Access-Control-Request-Headers": "Authorization, Content-Type",
 		},
 	)
-	if status != http.StatusNoContent || header.Get("Access-Control-Allow-Origin") != "*" ||
-		header.Get("WWW-Authenticate") != "" {
+	if status != http.StatusUnauthorized || header.Get("Access-Control-Allow-Origin") != "" {
 		t.Fatalf("preflight = %d, headers = %v", status, header)
 	}
 
@@ -277,7 +289,7 @@ func TestHTTPCORSAndCompression(t *testing.T) {
 		t, client, http.MethodGet, server.URL+"/api/database.json", "", auth,
 	)
 	if status != http.StatusOK || header.Get("Content-Encoding") != "gzip" ||
-		header.Get("Access-Control-Allow-Origin") != "*" {
+		header.Get("Access-Control-Allow-Origin") != "" {
 		t.Fatalf("gzip response = %d, headers = %v", status, header)
 	}
 	reader, err := gzip.NewReader(strings.NewReader(string(body)))

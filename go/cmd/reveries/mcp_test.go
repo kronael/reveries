@@ -248,7 +248,7 @@ func TestMCPEntryOmitsEveryVectorPayload(t *testing.T) {
 
 // Public proxy hosts work while cross-origin MCP writes and oversized bodies fail.
 func TestMCPHTTPBoundaries(t *testing.T) {
-	gallery := newHTTPTestGallery(t, "")
+	gallery := newHTTPTestGallery(t, "server:\n  publicUrl: https://gallery.example.test/\n")
 	server := startHTTPTestGallery(t, gallery)
 	for _, test := range []struct {
 		method, body, origin string

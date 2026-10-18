@@ -504,9 +504,16 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
 	writer.Header().Set(
-		"Cache-Control", "public, max-age=172800, immutable",
+		"Cache-Control", gallery.cacheScope()+", max-age=172800, immutable",
 	)
 	server.ServeOpenFile(writer, request, handle, info)
+}
+
+func (gallery *Gallery) cacheScope() string {
+	if gallery.auth != nil {
+		return "private"
+	}
+	return "public"
 }
 
 func (gallery *Gallery) routes() http.Handler {
@@ -584,10 +591,21 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/ready", methods(
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
-	application := gallery.staticAssets(gallery.auth.Middleware(protected))
-	outer.Handle("/", server.CORS(server.Compression(application)))
+	crossOrigin := http.NewCrossOriginProtection()
+	// validated at load
+	origin, _ := server.PublicOrigin(gallery.config.Server.PublicURL)
+	if origin != "" {
+		// well formed by PublicOrigin
+		_ = crossOrigin.AddTrustedOrigin(origin)
+	}
+	application := gallery.staticAssets(
+		gallery.auth.Middleware(crossOrigin.Handler(protected)),
+	)
+	outer.Handle("/", server.Compression(application))
 	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
-	return rejectUnsafePath(mountPrefix(prefix, outer))
+	return server.AllowedHosts(
+		gallery.config.Server.PublicURL, rejectUnsafePath(mountPrefix(prefix, outer)),
+	)
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {

@@ -125,7 +125,7 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+				gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil))
 			}()
 			<-plugin.started
 			mustReplaceDatabase(t, gallery.DatabaseFile, nil)

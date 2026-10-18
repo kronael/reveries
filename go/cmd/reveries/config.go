@@ -328,6 +328,10 @@ func (config *galleryConfig) validate() error {
 		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
 	}
 
+	if _, err := server.PublicOrigin(config.Server.PublicURL); err != nil {
+		return fmt.Errorf("server.publicUrl: %w", err)
+	}
+
 	if err := config.validateAuth(); err != nil {
 		return err
 	}

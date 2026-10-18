@@ -124,14 +124,14 @@ func TestSearchLatency(t *testing.T) {
 				}
 				bound = 200 * time.Millisecond
 				warm := httptest.NewRecorder()
-				routes.ServeHTTP(warm, httptest.NewRequest(http.MethodGet, test.path, nil))
+				routes.ServeHTTP(warm, httptest.NewRequest(http.MethodGet, "http://localhost"+test.path, nil))
 				if warm.Code != http.StatusOK {
 					t.Fatalf("warm = %d %s", warm.Code, warm.Body)
 				}
 			}
 			samples := make([]time.Duration, 50)
 			for index := range samples {
-				request := httptest.NewRequest(http.MethodGet, test.path, nil)
+				request := httptest.NewRequest(http.MethodGet, "http://localhost"+test.path, nil)
 				response := httptest.NewRecorder()
 				start := time.Now()
 				routes.ServeHTTP(response, request)

@@ -646,32 +646,6 @@ request from any client the gate lets through kills the server. The MCP
   400 "query too complex"; the root fix makes `Terms`, `_` and `__`
   unambiguous.
 
-## RV91 — CORS allows every origin and the changing routes have no cross-site check (2026-10-12, open)
-
-`server.CORS` sets `Access-Control-Allow-Origin: *` and answers every preflight
-with every method and any requested header before auth runs. The REST routes
-under `protected` have no cross-origin protection, while `/mcp` has
-`http.NewCrossOriginProtection`, and `handlePushEvent` does not check the
-Content-Type. A page on another site, opened in a browser on a whitelisted
-address (loopback by default) or against an open gallery, reads the whole
-database (ACAO `*`, no credentials needed) and posts tag events as a simple
-`text/plain` request.
-Observed: the preflight answers 204 with `GET,HEAD,PUT,PATCH,POST,DELETE`; a
-cross-site `text/plain` POST to
-`/api/events` gets 201; a cross-site GET of the database gets 200 with ACAO
-`*`. Whether browsers attach cached Basic credentials to these requests was not
-checked. Which origins to allow, if any, is the owner's decision.
-
-- **Severity:** high
-- **Scope:** Go server, every REST route
-- **Affected:** events and the database of a whitelisted or open gallery
-- **Source:** `go/internal/server/http_middleware.go` `CORS`, `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/events.go` `handlePushEvent`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestACrossSiteRequestCannotReadOrMutate`
-- **Status:** open — needs sign-off
-- **Fix:** wrap `protected` in `http.NewCrossOriginProtection()`, drop ACAO
-  `*` or limit it to configured origins, and require `application/json` on
-  `/api/events`.
-
 ## RV92 — An unsupported list or function expression matches every entry where it deletes or controls access (2026-10-12, open)
 
 `Filter`'s `HandleError` and `NewQueryContext` return `(false, nil)` for every
@@ -694,21 +668,6 @@ fail closed on the server; these node types stayed open.
 - **Status:** open
 - **Fix:** both handlers return an error for every node type no plugin
   serves.
-
-## RV94 — `server --user` and `--ip-whitelist-rule` always fail (2026-10-12, open)
-
-`splitPairs` returns `common.JSObject` values, and the schema validator rejects
-them: `reveries server --user owner:pw` fails with `at '/server/auth/users/0':
-invalid jsonType common.JSObject`. An exported `REVERIES_USER=owner:pw`, as
-`tests/e2e/README.md` shows, stops `reveries server` from starting.
-
-- **Severity:** high
-- **Scope:** CLI server options
-- **Affected:** `--user`, `--ip-whitelist-rule`, `REVERIES_USER`
-- **Source:** `go/internal/cli/map_config.go` `splitPairs`, `go/cmd/reveries/config.go` `validateGallerySchema`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestCLIServerUserAndRuleFlagsReachThePreparedLaunch`
-- **Status:** open
-- **Fix:** return `map[string]any`.
 
 ## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
 
@@ -834,23 +793,6 @@ does the same was not checked.
 - **Fix:** serve only files that belong to an indexed entry the user can see,
   with `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
   sandbox` or `Content-Disposition: attachment`.
-
-## RV106 — No Host check, so DNS rebinding reaches a loopback gallery (2026-10-12, open)
-
-Nothing in `routes()` checks the `Host` header, and `/mcp` sets
-`DisableLocalhostProtection: true`. A rebinding page reaches a gallery on
-127.0.0.1 as same-origin and inherits the loopback whitelist, MCP included.
-Observed: `Host: rebind.evil.example` from loopback answers 200 with 16
-entries. The allowed-host list (from `publicUrl`, the bind address or a config
-list) is a new config surface, which is the owner's decision.
-
-- **Severity:** medium
-- **Scope:** Go server, every route
-- **Affected:** every gallery that relies on the loopback whitelist
-- **Source:** `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/mcp.go` (`DisableLocalhostProtection`)
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAForeignHostIsRefused`
-- **Status:** open — needs sign-off
-- **Fix:** refuse a host outside the allowed list with 421 or 403.
 
 ## RV107 — `run import` skips config validation; two sources with one index name publish a corrupt database (2026-10-12, open)
 
@@ -1094,21 +1036,6 @@ Docker's documentation, not from a run.
 - **Measured:** no test — config
 - **Status:** open
 - **Fix:** set `memswap_limit` equal to `mem_limit`.
-
-## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
-
-`handleFiles` and the sources route send `public`, which lets a shared cache
-(front proxy or CDN) store a response to a request that carried
-`Authorization` and serve it to unauthenticated clients. Observed: `/files`
-answers `public, max-age=172800, immutable`.
-
-- **Severity:** low
-- **Scope:** Go server, `/files`, `/api/sources`
-- **Affected:** every gallery with users behind a shared cache
-- **Source:** `go/cmd/reveries/main.go` `handleFiles`, `go/cmd/reveries/sources.go`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAuthenticatedMediaIsNotPubliclyCacheable`
-- **Status:** open
-- **Fix:** `private` whenever auth is configured.
 
 ## RV131 — The unauthenticated `/ready` probe reveals absolute paths and parse errors (2026-10-12, open)
 

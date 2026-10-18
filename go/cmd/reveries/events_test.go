@@ -308,6 +308,7 @@ func TestConcurrentPushPublishesInDurableOrder(t *testing.T) {
 
 func pushEvent(gallery *Gallery, body string) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, "/api/events", bytes.NewBufferString(body))
+	request.Header.Set("Content-Type", "application/json")
 	response := httptest.NewRecorder()
 	gallery.handlePushEvent(response, request)
 	return response

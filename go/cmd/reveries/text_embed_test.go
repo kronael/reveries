@@ -66,7 +66,7 @@ func apiServer(url, timeout string) string {
 func postEmbed(
 	routes http.Handler, contentType, body string,
 ) *httptest.ResponseRecorder {
-	request := httptest.NewRequest(http.MethodPost, "/text-embed", strings.NewReader(body))
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/text-embed", strings.NewReader(body))
 	request.RemoteAddr = loopback
 	if contentType != "" {
 		request.Header.Set("Content-Type", contentType)
@@ -215,7 +215,7 @@ func TestTextEmbedIsBehindAuthentication(t *testing.T) {
 	service := newUpstream(t, 200, embedding)
 	routes := newRoutes(t, filteredUsers+apiServer(service.URL, "5"))
 
-	request := httptest.NewRequest(http.MethodPost, "/text-embed", strings.NewReader(`{}`))
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/text-embed", strings.NewReader(`{}`))
 	request.RemoteAddr = remote
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
@@ -229,7 +229,7 @@ func TestTextEmbedReadsAnEmptyJSONBodyAsAnObject(t *testing.T) {
 	service := newUpstream(t, 200, embedding)
 	routes := newRoutes(t, apiServer(service.URL, "5"))
 
-	request := httptest.NewRequest(http.MethodPost, "/text-embed", nil)
+	request := httptest.NewRequest(http.MethodPost, "http://localhost/text-embed", nil)
 	request.RemoteAddr = loopback
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Content-Length", "0")

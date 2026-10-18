@@ -341,13 +341,13 @@ func TestAShareAddressesTheForwardedHost(t *testing.T) {
 	id := all.Data[0].ID[:7]
 
 	request := httptest.NewRequest("GET", "/view/"+id, nil)
-	request.Host = "photos.example"
+	request.Host = "192.0.2.7:8443"
 	request.RemoteAddr = loopback
 	request.Header.Set("X-Forwarded-Proto", "https, http")
 	recorder := httptest.NewRecorder()
 	routes.ServeHTTP(recorder, request)
 
-	want := `<meta property="og:url" content="https://photos.example/share/` + id + `"/>`
+	want := `<meta property="og:url" content="https://192.0.2.7:8443/share/` + id + `"/>`
 	if !strings.Contains(recorder.Body.String(), want) {
 		t.Errorf("page lacks %s: %s", want, recorder.Body)
 	}

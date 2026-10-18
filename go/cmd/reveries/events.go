@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"os"
 	"strings"
@@ -97,6 +98,12 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, _ *http.Request
 }
 
 func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *http.Request) {
+	mediaType, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	if mediaType != "application/json" {
+		writeError(writer, http.StatusUnsupportedMediaType,
+			"Event must be application/json")
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(
 		writer, request.Body, maxEventRequestBytes,
 	))

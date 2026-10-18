@@ -60,6 +60,7 @@ type call struct {
 func (c call) serve(handler http.Handler) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodGet, c.path, nil)
 	request.RemoteAddr = c.peer
+	request.Host = "localhost:3000"
 	for name, value := range c.headers {
 		request.Header.Set(name, value)
 	}
@@ -211,33 +212,93 @@ func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
 	}
 }
 
-// CORS answers every origin with `*` and approves every preflight before auth,
-// and the REST routes have no cross-origin check, so a page on another site
-// can read the database and change tags from a whitelisted
-// browser.
-func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
-	t.Skip("RV91: CORS allows every origin and the REST routes have no cross-origin check")
-	routes := newRoutes(t, withUsers)
-	serve := func(method, path, contentType, body string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(method, path, strings.NewReader(body))
-		request.RemoteAddr = loopback
-		request.Header.Set("Origin", "https://evil.example")
-		request.Header.Set("Sec-Fetch-Site", "cross-site")
-		if contentType != "" {
-			request.Header.Set("Content-Type", contentType)
-		}
-		recorder := httptest.NewRecorder()
-		routes.ServeHTTP(recorder, request)
-		return recorder
-	}
+const tagEvent = `{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],` +
+	`"actions":[{"action":"addTag","value":"x"}]}`
 
-	if got := serve(http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
-		`{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],`+
-			`"actions":[{"action":"addTag","value":"x"}]}`).Code; got != http.StatusForbidden {
+func serveBrowser(
+	routes http.Handler, method, path, contentType, body string, headers map[string]string,
+) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.RemoteAddr = loopback
+	request.Host = "localhost:3000"
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
+	for name, value := range headers {
+		if name == "Host" {
+			request.Host = value
+			continue
+		}
+		request.Header.Set(name, value)
+	}
+	recorder := httptest.NewRecorder()
+	routes.ServeHTTP(recorder, request)
+	return recorder
+}
+
+var crossSite = map[string]string{
+	"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site",
+}
+
+func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
+		tagEvent, crossSite).Code
+	if got != http.StatusForbidden {
 		t.Errorf("cross-site text/plain POST event: status %d, want 403", got)
 	}
-	if got := serve(http.MethodGet, "/api/database.json", "", "").Header().Get("Access-Control-Allow-Origin"); got == "*" {
-		t.Errorf("database answers a foreign origin with Access-Control-Allow-Origin %q", got)
+	got = serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, crossSite).Code
+	if got != http.StatusForbidden {
+		t.Errorf("cross-site JSON POST event: status %d, want 403", got)
+	}
+	for _, path := range []string{"/api/database.json", "/files/" + previewPath} {
+		header := serveBrowser(routes, http.MethodGet, path, "", "", crossSite).Header()
+		if got := header.Get("Access-Control-Allow-Origin"); got != "" {
+			t.Errorf("%s answers a foreign origin with Access-Control-Allow-Origin %q", path, got)
+		}
+	}
+	preflight := serveBrowser(routes, http.MethodOptions, "/api/database.json", "", "",
+		map[string]string{
+			"Origin": "https://evil.example", "Access-Control-Request-Method": "POST",
+			"Access-Control-Request-Headers": "Authorization, Content-Type",
+		})
+	if preflight.Code == http.StatusNoContent ||
+		preflight.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("preflight = %d, headers = %v", preflight.Code, preflight.Header())
+	}
+}
+
+func TestASameOriginEventMustBeJSON(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+	sameOrigin := map[string]string{
+		"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-origin",
+	}
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, sameOrigin).Code
+	if got != http.StatusCreated {
+		t.Errorf("same-origin JSON POST event: status %d, want 201", got)
+	}
+	got = serveBrowser(routes, http.MethodPost, "/api/events", "text/plain",
+		strings.Replace(tagEvent, `"e1"`, `"e2"`, 1), sameOrigin).Code
+	if got != http.StatusUnsupportedMediaType {
+		t.Errorf("same-origin text/plain POST event: status %d, want 415", got)
+	}
+}
+
+func TestThePublicOriginMayWrite(t *testing.T) {
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	headers := map[string]string{"Origin": "https://krons.cx"}
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, headers).Code
+	if got != http.StatusCreated {
+		t.Errorf("POST with the public origin: status %d, want 201", got)
+	}
+	got = serveBrowser(newRoutes(t, withUsers), http.MethodPost, "/api/events",
+		"application/json", tagEvent, headers).Code
+	if got != http.StatusForbidden {
+		t.Errorf("POST with an origin no publicUrl names: status %d, want 403", got)
 	}
 }
 
@@ -269,17 +330,30 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 	}
 }
 
-// Nothing checks the Host header, so a DNS-rebinding page reaches a gallery
-// on the loopback address as same-origin and inherits the whitelist.
 func TestAForeignHostIsRefused(t *testing.T) {
-	t.Skip("RV106: nothing checks the Host header")
-	routes := newRoutes(t, withUsers)
-	request := httptest.NewRequest(http.MethodGet, "http://rebind.evil.example:3000/api/database.json", nil)
-	request.RemoteAddr = loopback
-	recorder := httptest.NewRecorder()
-	routes.ServeHTTP(recorder, request)
-	if recorder.Code == http.StatusOK {
-		t.Errorf("Host rebind.evil.example from loopback: status 200, want a refusal")
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	for _, path := range []string{"/", "/api/database.json", "/mcp", "/health"} {
+		recorder := serveBrowser(routes, http.MethodGet, path, "", "",
+			map[string]string{"Host": "rebind.evil.example:3000"})
+		if recorder.Code != http.StatusMisdirectedRequest {
+			t.Errorf("Host rebind.evil.example %s: status %d, want 421", path, recorder.Code)
+		}
+	}
+}
+
+func TestTheGalleryAnswersItsOwnHosts(t *testing.T) {
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	for _, host := range []string{"krons.cx", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
+		for _, path := range []string{"/", "/api/database.json", "/health"} {
+			request := httptest.NewRequest(http.MethodGet, path, nil)
+			request.RemoteAddr = loopback
+			request.Host = host
+			recorder := httptest.NewRecorder()
+			routes.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Errorf("Host %s %s: status %d, want 200", host, path, recorder.Code)
+			}
+		}
 	}
 }
 
@@ -293,15 +367,16 @@ func TestTheBaseFollowsTheEscapedPath(t *testing.T) {
 	}
 }
 
-// Files and sources are sent with Cache-Control public, which lets a shared
-// cache store a response to a request that carried Authorization.
 func TestAuthenticatedMediaIsNotPubliclyCacheable(t *testing.T) {
-	t.Skip("RV130: files are sent with Cache-Control public")
 	recorder := call{
 		path: "/files/" + previewPath, peer: remote, headers: basicHeader("alice:secret"),
 	}.serve(newRoutes(t, withUsers))
-	if cache := recorder.Header().Get("Cache-Control"); strings.Contains(cache, "public") {
+	if cache := recorder.Header().Get("Cache-Control"); !strings.HasPrefix(cache, "private,") {
 		t.Errorf("Cache-Control %q lets a shared cache store an authenticated photo", cache)
+	}
+	recorder = call{path: "/files/" + previewPath, peer: remote}.serve(newRoutes(t, ""))
+	if cache := recorder.Header().Get("Cache-Control"); !strings.HasPrefix(cache, "public,") {
+		t.Errorf("Cache-Control %q without users, want public", cache)
 	}
 }
 

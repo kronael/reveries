@@ -364,10 +364,7 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 	}
 }
 
-// splitPairs returns common.JSObject values, which the schema validator
-// rejects, so `server --user` and `--ip-whitelist-rule` never start a server.
 func TestCLIServerUserAndRuleFlagsReachThePreparedLaunch(t *testing.T) {
-	t.Skip("RV94: splitPairs returns common.JSObject, which the schema validator rejects")
 	runtime := testCLIRuntime(t)
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	if err := os.WriteFile(configFile, []byte("extractor: {apiServer: {url: ''}}\n"), 0o644); err != nil {
