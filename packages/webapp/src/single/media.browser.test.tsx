@@ -153,6 +153,16 @@ describe('media elements', () => {
     expect(await screen.findByText('1 Jun 2024 · 2 of 1,500')).toBeTruthy()
   })
 
+  it('shows a malformed date as written in the bar and in Details', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one', date: 'not-a-date'})])}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', date: 'not-a-date'}))))
+    renderGallery('/view/one')
+    expect(await screen.findByText('not-a-date · 1 of 1')).toBeTruthy()
+    await menuAction('Show details')
+    expect(await screen.findByRole('link', {name: 'not-a-date'})).toBeTruthy()
+  })
+
   it.each([
     [undefined, 'Sat, 1 Jun 2024, 12:00'],
     [{date: '%d.%m.%Y', time: '%H:%M'}, '01.06.2024 12:00'],
