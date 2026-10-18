@@ -24,8 +24,15 @@ server:
   openBrowser: false
   importSources: false
   watchSources: false
+  publicUrl: https://127.0.0.1:__AUTH_PORT__/
   auth:
     usersFile: ./users.yml
+    google:
+      clientId: e2e-google-id
+      clientSecret: e2e-google-secret
+    facebook:
+      clientId: e2e-facebook-id
+      clientSecret: e2e-facebook-secret
     rules:
       - type: deny
         value: all

@@ -1,0 +1,173 @@
+import { test, expect, request as playwrightRequest } from '@playwright/test'
+
+const url = process.env.AUTH_REVERIES_URL
+const authBase = url && (url.endsWith('/') ? url : `${url}/`)
+const authOrigin = url && new URL(url).origin
+const owner = {
+  username: process.env.AUTH_REVERIES_USER,
+  password: process.env.AUTH_REVERIES_PASSWORD,
+}
+
+const views = {
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  desktop: { viewport: { width: 1440, height: 900 } },
+}
+
+const pageFits = async page => {
+  const widths = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    window: window.innerWidth,
+  }))
+  expect(widths.page).toBeLessThanOrEqual(widths.window)
+}
+
+const smallTargets = (page, selector) => page.locator(selector).evaluateAll(nodes =>
+  nodes
+    .map(node => node.getBoundingClientRect())
+    .filter(box => box.width < 48 || box.height < 48)
+    .map(box => `${box.width}x${box.height}`))
+
+const controls = 'button, input:not([type=checkbox]):not([type=hidden])'
+
+const press = (locator, device) => (device.hasTouch ? locator.tap() : locator.click())
+
+test.describe('sign-in, admin, account and slideshow', () => {
+  test.skip(!url, 'AUTH_REVERIES_URL is not set')
+
+  test.beforeEach(async ({ context }) => {
+    await context.route('**/*', route => {
+      const { hostname } = new URL(route.request().url())
+      return hostname === '127.0.0.1' ? route.continue() : route.abort()
+    })
+  })
+
+  for (const [view, device] of Object.entries(views)) {
+    test.describe(view, () => {
+      test.use(device)
+
+      test.describe('without credentials', () => {
+        test.use({ baseURL: authBase })
+
+        test('the sign-in page offers the providers and a password', async ({ page }) => {
+          await page.goto('auth/sign-in')
+
+          await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+          for (const name of ['Continue with Google', 'Continue with Facebook', 'Sign in with a password']) {
+            await expect(page.getByRole('link', { name })).toBeVisible()
+          }
+          await pageFits(page)
+          expect(await smallTargets(page, 'a.button')).toEqual([])
+        })
+
+        test('a request without credentials is answered with the sign-in page', async ({ page }) => {
+          const response = await page.goto('./')
+
+          expect(response.status()).toBe(401)
+          await expect(page.getByRole('link', { name: 'Sign in with a password' })).toBeVisible()
+          await pageFits(page)
+        })
+      })
+
+      test.describe('as the owner', () => {
+        test.use({ baseURL: authBase, httpCredentials: { ...owner, send: 'always' } })
+
+        test('the admin page adds a user and scrolls its table inside a wrapper', async ({ page }) => {
+          const username = `guest-${view}`
+          await page.goto('admin/')
+          const form = page.locator('form', { has: page.getByRole('button', { name: 'Add user' }) })
+          await form.getByLabel('Username').fill(username)
+          await form.getByLabel('Filter').fill('index = source')
+          await form.getByLabel('Password').fill('guest-e2e')
+          await form.getByRole('button', { name: 'Add user' }).click()
+
+          await expect(page.getByRole('heading', { name: username })).toBeVisible()
+          await expect(page.getByRole('heading', { name: username }).locator('..'))
+            .toContainText(/Sees [1-9]\d* photos?\./)
+          await pageFits(page)
+          expect(await smallTargets(page, controls)).toEqual([])
+          const wrapper = await page.locator('.scroll').evaluate(node => node.scrollWidth > node.clientWidth)
+          expect(wrapper).toBe(view === 'phone')
+        })
+
+        test('the account page saves a name and the viewer sets the picture', async ({ page }) => {
+          await page.goto('./')
+          await page.getByRole('button', { name: 'Settings' }).click()
+          await page.getByRole('link', { name: 'Account' }).click()
+          await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible()
+          await pageFits(page)
+          expect(await smallTargets(page, controls)).toEqual([])
+
+          await page.getByLabel('Name', { exact: true }).fill(`Owner ${view}`)
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect(page.getByText(`Owner ${view}`, { exact: true })).toBeVisible()
+
+          await page.goto('./')
+          const tile = page.locator('[data-photo]').first()
+          const id = await tile.getAttribute('data-photo')
+          await tile.getByRole('button', { name: /^Open / }).click()
+          await page.getByRole('button', { name: 'Actions' }).click()
+          await page.getByRole('link', { name: 'Use as my picture' }).click()
+          await expect(page.getByLabel(/^Picture/)).toHaveValue(id)
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect(page.getByRole('img', { name: 'Your picture' })).toBeVisible()
+
+          await page.goto('./')
+          const avatar = page.getByRole('button', { name: 'Settings' }).locator('img.avatar')
+          await expect(avatar).toBeVisible()
+          await expect.poll(() => avatar.evaluate(image => image.naturalWidth)).toBeGreaterThan(0)
+        })
+      })
+
+      test('the slideshow keeps its bar and answers Pause, Next and Escape', async ({ page }) => {
+        await page.goto('./')
+        await press(page.getByRole('button', { name: 'Play slideshow' }), device)
+
+        const bar = page.locator('.gallery-bar')
+        const slide = page.locator('main.slideshow img')
+        await expect(slide).toBeVisible()
+        await expect(bar).toBeVisible()
+        await pageFits(page)
+        await press(page.getByRole('button', { name: 'Actions' }), device)
+        expect(await smallTargets(page, '.gallery-bar button')).toEqual([])
+
+        await press(page.getByRole('button', { name: 'Pause' }), device)
+        await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+        const first = await slide.getAttribute('alt')
+        await press(page.getByRole('button', { name: 'Next' }), device)
+        await expect(slide).not.toHaveAttribute('alt', first)
+        await expect(bar).toHaveJSProperty('offsetTop', 0)
+        await expect(bar).toBeVisible()
+
+        await press(slide, device)
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('button', { name: 'Play slideshow' })).toBeVisible()
+      })
+    })
+  }
+
+  test.describe('a form on another local port', () => {
+    test.use({ httpCredentials: { ...owner, origin: authOrigin, send: 'always' } })
+
+    test('cannot change a user', async ({ page }) => {
+      const target = `${authBase}admin/users`
+      await page.goto('health')
+      const response = page.waitForResponse(target)
+      await page.evaluate(action => {
+        const form = document.createElement('form')
+        form.method = 'post'
+        form.action = action
+        form.innerHTML = '<input name="username" value="mallory">'
+        document.body.append(form)
+        form.submit()
+      }, target)
+
+      expect((await response).status()).toBe(403)
+      const owned = await playwrightRequest.newContext({
+        baseURL: authBase,
+        httpCredentials: { ...owner, send: 'always' },
+      })
+      expect(await (await owned.get('admin/')).text()).not.toContain('mallory')
+      await owned.dispose()
+    })
+  })
+})

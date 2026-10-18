@@ -10,7 +10,7 @@ Run every target from the repository root.
 | Target | Runs | Against |
 |---|---|---|
 | `make e2e` | the selected `E2E_SPECS`, or the checked-in 16-photo feature suite when empty | the server at `REVERIES_URL` |
-| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, and the admin page of `admin.spec.js` | disposable services on 127.0.0.1 |
+| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js` and `phone.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
 
@@ -40,7 +40,7 @@ dependencies are absent.
 | `EXPECT_ML` | `1` turns "no embeddings" in `ml.spec.js` from a skip into a failure. |
 | `FORBID_SKIPS` | `1` makes any skipped test fail the aggregate. The required local and smoke targets set it. |
 | `REVERIES_USER`, `REVERIES_PASSWORD` | HTTP basic credentials, sent with every request when `REVERIES_USER` is set. |
-| `AUTH_REVERIES_URL` | Gallery configured with users and `deny all` for `auth.spec.js`. Without it the specs skip. |
+| `AUTH_REVERIES_URL` | Gallery configured with users and `deny all` for `auth.spec.js`, `admin.spec.js` and `phone.spec.js`. Without it the specs skip. |
 | `AUTH_REVERIES_USER`, `AUTH_REVERIES_PASSWORD` | A user of that gallery; the index page is loaded as this user. |
 | `AUTH_AGENT_USER`, `AUTH_AGENT_PASSWORD` | A second user of that gallery. |
 | `PREFIX_REVERIES_URL` | Address of the gallery behind a prefix-stripping proxy, with the prefix, for `prefix.spec.js`. Without it the specs skip. |
@@ -83,7 +83,11 @@ mobile controls, and visible inference failure/recovery.
 The local auth config has two
 users and `rules: [{type: deny, value: all}]`. Its credentials are for the
 tests only: `owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` /
-`agent-e2e` (`{SHA}`).
+`agent-e2e` (`{SHA}`). It sets an `https` `publicUrl` and fake Google and
+Facebook client ids so the sign-in buttons render; no spec clicks one, and
+`phone.spec.js` aborts any request to a host other than 127.0.0.1. That spec
+runs sign-in, admin, account and slideshow at 390 px with touch and at 1440 px,
+and posts a form from the open gallery's port to the admin route.
 `tests/e2e/prefix-proxy.mjs <port> <prefix> <target-url>` is the proxy: it
 forwards `/<prefix>/...` to the target with the prefix removed, leaves
 `Location` headers untouched and answers 404 for any path outside the prefix.
