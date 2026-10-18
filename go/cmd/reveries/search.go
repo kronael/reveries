@@ -25,6 +25,7 @@ type searchItem struct {
 	Color    string   `json:"color,omitempty"`
 	Tags     []string `json:"tags,omitempty"`
 	Seconds  *float64 `json:"seconds,omitempty"`
+	Play     int      `json:"play"`
 	Lat      float64  `json:"lat,omitempty"`
 	Lng      float64  `json:"lng,omitempty"`
 }
@@ -117,10 +118,44 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	}
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
-	for _, entry := range entries[start:end] {
-		page.Items = append(page.Items, generation.metadata[entry].item)
+	for index := start; index < end; index++ {
+		var previous *query.Entry
+		if index > 0 {
+			previous = entries[index-1]
+		}
+		item := generation.metadata[entries[index]].item
+		item.Play = playSeconds(entries[index], previous)
+		page.Items = append(page.Items, item)
 	}
 	return page, http.StatusOK, nil
+}
+
+func playSeconds(entry, previous *query.Entry) int {
+	seconds := 4
+	isFavorite := func(tag string) bool { return strings.EqualFold(tag, "favorite") }
+	if slices.ContainsFunc(stringValues(entry.Fields["tags"]), isFavorite) {
+		seconds += 4
+	}
+	if len(entry.Faces()) > 0 {
+		seconds += 2
+	}
+	if isDuplicate(entry, previous) {
+		seconds -= 3
+	}
+	return seconds
+}
+
+func isDuplicate(entry, previous *query.Entry) bool {
+	if previous == nil {
+		return false
+	}
+	current, before := entry.Embedding(), previous.Embedding()
+	if current == nil || before == nil || current.Model != before.Model ||
+		current.Version != before.Version || current.Revision != before.Revision ||
+		len(current.Vector.Data) != len(before.Vector.Data) {
+		return false
+	}
+	return query.CosineSimilarity(current.Vector, before.Vector) >= 0.9
 }
 
 func thinItem(entry *query.Entry) searchItem {

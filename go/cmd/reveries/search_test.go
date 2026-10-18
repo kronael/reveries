@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
@@ -307,5 +309,117 @@ func TestDirectorySuggestionQueriesPreserveCaseAndExactMembership(t *testing.T) 
 	searchResponse(t, gallery, "/api/search.json?q=path:Vacation", &hidden)
 	if hidden.Total != 0 {
 		t.Fatalf("hidden page = %+v", hidden)
+	}
+}
+
+var (
+	playBase    = []float64{1, 0, 0, 0}
+	playNear    = []float64{0.8999, math.Sqrt(1 - 0.8999*0.8999), 0, 0}
+	playSimilar = []float64{9, 3, 3, 1}
+)
+
+func playEntry(t *testing.T, fields map[string]any, version, revision string, data []float64) *query.Entry {
+	t.Helper()
+	fields["semanticEmbedding"] = map[string]any{
+		"model": "siglip", "version": version, "revision": revision,
+		"dimensions": len(data), "data": data,
+	}
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := query.DecodeEntry(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entry
+}
+
+func TestPlaySecondsFollowsTheEightRowsAndTheThreshold(t *testing.T) {
+	for _, test := range []struct {
+		favorite, faces, duplicate bool
+		play                       int
+	}{
+		{false, false, false, 4},
+		{false, true, false, 6},
+		{true, false, false, 8},
+		{true, true, false, 10},
+		{false, false, true, 1},
+		{false, true, true, 3},
+		{true, false, true, 5},
+		{true, true, true, 7},
+	} {
+		fields := map[string]any{"tags": []string{"Beach"}}
+		if test.favorite {
+			fields["tags"] = []string{"Beach", "FAVORITE"}
+		}
+		if test.faces {
+			fields["faces"] = []any{map[string]any{"descriptor": []float64{1}}}
+		}
+		data := playNear
+		if test.duplicate {
+			data = playSimilar
+		}
+		previous := playEntry(t, map[string]any{}, "v1", "r1", playBase)
+		entry := playEntry(t, fields, "v1", "r1", data)
+		if play := playSeconds(entry, previous); play != test.play {
+			t.Fatalf("%+v: play = %d", test, play)
+		}
+	}
+}
+
+func TestPlaySecondsNeverCallsMismatchedEmbeddingsDuplicates(t *testing.T) {
+	previous := playEntry(t, map[string]any{}, "v1", "r1", playBase)
+	for name, entry := range map[string]*query.Entry{
+		"first item":   playEntry(t, map[string]any{}, "v1", "r1", playSimilar),
+		"version":      playEntry(t, map[string]any{}, "v2", "r1", playSimilar),
+		"revision":     playEntry(t, map[string]any{}, "v1", "r2", playSimilar),
+		"dimensions":   playEntry(t, map[string]any{}, "v1", "r1", []float64{9, 3, 3}),
+		"no embedding": mustDecodePlayEntry(t, `{}`),
+		"other model":  mustDecodePlayEntry(t, `{"semanticEmbedding":{"model":"clip","version":"v1","revision":"r1","dimensions":4,"data":[9,3,3,1]}}`),
+	} {
+		before := previous
+		if name == "first item" {
+			before = nil
+		}
+		if play := playSeconds(entry, before); play != 4 {
+			t.Fatalf("%s: play = %d", name, play)
+		}
+	}
+}
+
+func mustDecodePlayEntry(t *testing.T, raw string) *query.Entry {
+	t.Helper()
+	entry, err := query.DecodeEntry(json.RawMessage(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entry
+}
+
+func TestSearchItemsCarryPlayAcrossPageBoundaries(t *testing.T) {
+	embedding := func(data string) string {
+		return `"semanticEmbedding":{"model":"siglip","version":"v1","revision":"r1","dimensions":4,"data":` + data + `}`
+	}
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"video","date":"2026-03-01T00:00:00Z","duration":"1:30",` + embedding("[1,0,0,0]") + `}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-02-01T00:00:00Z",` + embedding("[9,3,3,1]") + `}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z"}`),
+	})
+	var all, second searchPage
+	searchResponse(t, gallery, "/api/search.json", &all)
+	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &second)
+	plays := []int{all.Items[0].Play, all.Items[1].Play, all.Items[2].Play}
+	if plays[0] != 4 || plays[1] != 1 || plays[2] != 4 {
+		t.Fatalf("plays = %v", plays)
+	}
+	if len(second.Items) != 1 || second.Items[0].ID != searchSecondID || second.Items[0].Play != 1 {
+		t.Fatalf("second page = %+v", second)
+	}
+	if seconds := all.Items[0].Seconds; seconds == nil || *seconds != 90 {
+		t.Fatalf("video seconds = %v", seconds)
+	}
+	if all.Items[1].Seconds != nil {
+		t.Fatalf("image seconds = %v", all.Items[1].Seconds)
 	}
 }
