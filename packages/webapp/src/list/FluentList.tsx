@@ -36,11 +36,11 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
   </div>
 }
 
-export function FluentList({rows, onVisible, onScroll}: {
-  rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void,
+export function FluentList({rows, onVisible, onScroll, onWidth}: {
+  rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto, restoreFocus} = useAppContext()
-  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
+  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)
     restoreFocus()

@@ -2,7 +2,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { worker } from './test/server'
 import { item, searchPage, suggested } from './test/fixtures'
 import { renderGallery, menuAction } from './test/gallery'
@@ -224,5 +224,22 @@ describe('gallery routes', () => {
     renderGallery('/photos?q=')
     expect(await screen.findByRole('button', {name: /Open .* one/})).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
+  })
+
+  it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {
+    await page.viewport(width, height)
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage(Array.from({length: 30}, (_, index) => item({id: `photo-${index}`})))}
+    renderGallery('/photos?q=')
+    const stream = await screen.findByLabelText('Photo stream')
+    await screen.findAllByRole('button', {name: /^Open /})
+    const style = getComputedStyle(stream)
+    const right = stream.getBoundingClientRect().left + stream.clientWidth - parseFloat(style.paddingRight)
+    expect(right - stream.getBoundingClientRect().left - parseFloat(style.paddingLeft)).toBeLessThanOrEqual(1200)
+    for (const tile of document.querySelectorAll('.tile'))
+      expect(tile.getBoundingClientRect().right).toBeLessThanOrEqual(right + 1)
+    expect(stream.scrollWidth).toBeLessThanOrEqual(stream.clientWidth)
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+    await page.viewport(1000, 700)
   })
 })

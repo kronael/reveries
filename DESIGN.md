@@ -69,6 +69,15 @@ Use the same language across Home, rails, photos, viewer and editing.
 | `--ink-2` | `#a3a3a3` | Secondary text |
 | `--accent` | `#2dd4bf` | Focus and selected state |
 | `--danger` | `#ef4444` | Named errors |
+| `--space-1` to `--space-5` | `4`, `8`, `16`, `24`, `32` px | Spacing scale for gaps and padding |
+| `--content` | `1200px` | Content width of every screen's column, the photo stream included |
+| `--gutter` | `max(16px, (100cqw - 1200px) / 2)` | Inline padding that centres the column inside its screen |
+
+`:root` sets `color-scheme: dark`, so native scrollbars and form controls
+render dark. Each screen has one vertical scroller that spans the screen and
+carries the gutter; the photo stream lays its rows out to that scroller's
+content width. One exception: search suggestions opened above results scroll
+on their own past 45 percent of the screen height, 60 percent on phone.
 
 Body text uses 16 px system-ui. Screen headings use 24 px at weight 600.
 Category and year headings use 20 px at weight 600. Tile titles use 16 px and

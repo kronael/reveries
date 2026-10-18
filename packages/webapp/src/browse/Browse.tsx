@@ -243,13 +243,13 @@ export function Browse() {
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
       (position?.sectionOffset || 0) - sections.data.offset))]
+  const search = panel === 'search' && <div className="inline-search"><SearchPanel /></div>
   return <main className={`browse ${route.home ? 'browse-home' : ''}`}>
     <Categories rows={categories} />
     {route.home ? <>
-      {panel === 'search' && <div className="inline-search"><SearchPanel /></div>}
-      {route.query ? <><div className="search-caption"><h2>{route.query}</h2>
+      {route.query ? <>{search}<div className="search-caption"><h2>{route.query}</h2>
         {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
-      </div><List key={locationKey} /></> : <div className="recent"><h2>Recent photos</h2>
+      </div><List key={locationKey} /></> : <div className="recent">{search}<h2>Recent photos</h2>
         <div className="recent-photos">{page.items.slice(0, 6).map(item =>
           <button key={item.id} aria-label={`Open ${item.date} ${item.id}`}
             onClick={() => openItem(item.id)}><img alt=""
