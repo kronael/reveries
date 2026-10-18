@@ -1,5 +1,5 @@
 ---
-status: draft
+status: planned
 ---
 
 # Slideshow
@@ -27,7 +27,7 @@ shows each preview for that many seconds and knows nothing about why.
 
 ```text
 Play ──► /play?q=<query>
-              │ GET /api/search.json?q=<query>&offset=…&limit=…  (spec 1/7)
+              │ GET /api/search.json?q=<query>&offset=…&limit=…  (spec 2/5)
               ▼
          items in query order, each with `seconds`
               │
@@ -90,7 +90,7 @@ show, as the owner asked; nothing hides and nothing toggles.
 
 | Decision | Why | Test |
 | --- | --- | --- |
-| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 1/7. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
+| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 2/5. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
 | The player shows the last, largest entry of the item's `previews` | The item already carries it; no second projection | `slideshow.browser.test.tsx` beside the player: the largest preview renders |
 | The player sends the same `q` and `limit` as the stream and fetches the next page when three items remain; a short last page wraps to offset 0 | One query string, built once by the stream. No rewrite, no second parser | same test: the next page loads before the end and the list wraps |
 | Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the proposed fifth control on a phone using the proposed phone bar | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
@@ -160,7 +160,7 @@ that the proposed feature or its checks are implemented.
 - `packages/webapp/src/api/api.ts` — the entry fetch the slide calls per
   item.
 - `SCREENS.md` — the V1 screens and viewer rules.
-- `specs/1/7-server-owned-search.md` — the search route, its item, its
+- `specs/2/5-server-owned-search.md` — the search route, its item, its
   paging, and the `q` the stream builds.
 - `ARCHITECTURE.md` — the ordered-items player this spec takes over (Events
   and tags).

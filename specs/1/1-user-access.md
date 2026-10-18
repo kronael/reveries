@@ -1,5 +1,5 @@
 ---
-status: draft
+status: planned
 ---
 
 # User access
@@ -64,7 +64,7 @@ an exact subtree names the folders. The grammar gains nothing.
 YAML list in the shape of the `server.auth.users[]` items
 (`schema/server.schema.json:62`) with six more optional keys: `admin`, a
 boolean; `facebook`, `invite` and `invited`, which
-[spec 1/2](2-facebook-sign-in.md) owns; `name` and `picture`, which
+[spec 1/2](2-sign-in.md) owns; `name` and `picture`, which
 [spec 1/3](3-account-page.md) owns. The path
 resolves as `events.file` does. The server reads the file at startup and
 writes it whole on every admin edit; while it runs it is the only writer, so
@@ -90,8 +90,8 @@ and the user's row says so.
 routes; a request whose verified user is not an admin is 403. It is rendered
 with Go's html/template package beside `go/internal/server/webapp.go`, forms
 only, no script: zero bytes of the webapp's 450,000-byte budget, which stands
-at 446,393 (`specs/1/7-server-owned-search.md:135`). The owner's later server
-HTML of [spec 2/2](../2/2-html-fragments.md) renders the same way.
+at 446,393 (`specs/2/5-server-owned-search.md:135`). The owner's later server
+HTML of [spec 4/2](../4/2-html-fragments.md) renders the same way.
 
 The page has two tables. Users: username, display name (spec 1/3), filter,
 admin, the Facebook state of spec 1/2 (none, invited with the invite link

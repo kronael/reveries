@@ -1,7 +1,7 @@
 # Reveries user and operator flows
 
 The V1 sections of this file are the active release contract.
-The later advanced redesign follows [spec 2/1](specs/2/1-photo-browse-home.md).
+The later advanced redesign follows [spec 4/1](specs/4/1-photo-browse-home.md).
 User tasks below are target contracts, not deployment claims. Operator flows
 retain their existing CLI/server boundary.
 
@@ -43,7 +43,7 @@ TV help and slideshow acceptance belong only to the later target.
 
 ## Later advanced user flows
 
-These flows describe spec 2/1's mosaic and advanced interaction target. They do
+These flows describe spec 4/1's mosaic and advanced interaction target. They do
 not expand V1 implementation scope.
 
 ### Browse a category in two selections
@@ -355,4 +355,4 @@ use 176 licensed photos and require complete artifacts, compatible model
 identity, and retrieval quality. `make image-test` verifies runtime behavior,
 memory limits, and clean shutdown. `make smoke` checks the deployed gallery
 without changing its data. Local redesign evidence and its remaining gaps live
-in [spec 1/7](specs/1/7-server-owned-search.md).
+in [spec 2/5](specs/2/5-server-owned-search.md).

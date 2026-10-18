@@ -38,8 +38,8 @@ labels below are design judgments for Reveries, not findings from a user study.
 
 [Apple's Trips](https://support.apple.com/guide/iphone/find-your-travel-photos-and-videos-iph7cce5d7a2/26/ios/26)
 illustrates a useful travel grouping. Reveries does not infer trips in this
-contract. [Journeys](../1/10-journeys.md), [Places](../1/9-places.md) and
-[People](../1/11-people.md) retain draft status. Their automatic derivation,
+contract. [Journeys](../3/2-journeys.md), [Places](../3/1-places.md) and
+[People](../3/3-people.md) retain draft status. Their automatic derivation,
 face grouping, geographic naming and proposed panels are not activated.
 
 The first pass uses existing dates, city metadata, source folders and tags.
@@ -48,8 +48,8 @@ People requires supplied `person/<name>` tags. Trips requires supplied
 The detailed derivation question is outside this contract. Approving automatic
 grouping requires a separate scope decision and amendments to those drafts.
 No page cache, new share scheme, htmx surface or collection model belongs here.
-Basic user-triggered slideshow is part of this later target. The phase-1
-server-computed adaptive slideshow remains a separate draft.
+Basic user-triggered slideshow is part of this later target. The
+server-computed adaptive slideshow of [spec 1/4](../1/4-slideshow.md) is a separate spec.
 
 ## Hierarchy and group meaning
 
@@ -269,7 +269,7 @@ browse projection on `/api/suggest.json` resolves these limits. It reuses the
 existing generation metadata, visibility executor and group aggregation.
 It adds no grouping engine, inference call, result cache or browser catalogue.
 
-Requests without `browse` retain the suggestion contract of spec 1/7.
+Requests without `browse` retain the suggestion contract of spec 2/5.
 Requests with `browse` return a `browse` object with exactly one requested
 level. Unknown categories, incompatible parameters and invalid group anchors
 return a visible 400. Feature-disabled categories are rejected, not expanded
@@ -494,7 +494,7 @@ loads at most four browse requests concurrently and never requests the full
 catalogue, descriptors or all historical pages. The retained 100000-entry
 latency gate records browse projection p95 at a target of 200 ms for each
 level. A miss blocks an unqualified performance claim; it does not authorize a
-cache or weaker assertion. RV169 and spec 1/7's separate latency gaps stay named.
+cache or weaker assertion. RV169 and spec 2/5's separate latency gaps stay named.
 
 Acceptance examples cover real responses and actual rendered output:
 

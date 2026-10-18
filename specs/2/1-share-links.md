@@ -11,7 +11,7 @@ more than the user who made it may see.
 ## Problem
 
 Visibility has one mechanism, the user filter of
-[spec 1/1](1-user-access.md), and with users configured nothing is public
+[spec 1/1](../1/1-user-access.md), and with users configured nothing is public
 without it. A share link today is `/share/<entry id>` (`SharePath`,
 `go/internal/server/social_meta_tags.go:137`; `IsShareID`,
 `go/internal/server/social_meta_tags.go:16`) and carries no permission: the
@@ -21,7 +21,7 @@ page runs `id:<id>` through the requesting user's filter
 
 The owner wants a stable short link per photo, nothing public by default, a
 share that anyone with the link can open or only named people, and the same
-for a section's zip ([spec 1/5](5-zip-export.md)).
+for a section's zip ([spec 2/2](2-zip-export.md)).
 
 ## Approach
 
@@ -42,7 +42,7 @@ takes their links with them.
 
 **The named people are gallery users.** A share with usernames opens for a
 request whose verified user is in the list, signed in with a password or
-through Facebook ([spec 1/2](2-facebook-sign-in.md)); a request without a
+through Facebook ([spec 1/2](../1/2-sign-in.md)); a request without a
 user gets the sign-in page of spec 1/2 with `return` set to the link, and a
 signed-in user outside the list gets 403. The audience is usernames, not
 addresses: the people the owner names are users of spec 1/1, bound by an
@@ -102,12 +102,12 @@ entry, the disabled set of `ShareWebappState`
 search, adjacent movement or query-expanding link. A section share renders
 the photo list and viewer of `/photos` under the prefix with the same
 disabled set except `nav`, because moving between the shared photos is the
-point of sharing a section, and its Actions hold Download zip (spec 1/5);
+point of sharing a section, and its Actions hold Download zip (spec 2/2);
 movement stays inside the share's query.
 
 Why server HTML and no JSON route: the share page is three forms, the admin
 and account pages of specs 1/1 and 1/3 render the same way, and the webapp
-stands at 446,393 of 450,000 bytes (`specs/1/7-server-owned-search.md:135`).
+stands at 446,393 of 450,000 bytes (`specs/2/5-server-owned-search.md:135`).
 An MCP share tool is the case that would force a JSON route; nobody asked
 for one.
 
@@ -123,7 +123,7 @@ few hundred bytes.
 Resolving a share page is one query over the generation, as the share page
 runs today (`go/cmd/reveries/query.go:89`): a prefix compare per entry for
 `id:`; a section costs what its browse rail costs, and the cache of
-[spec 1/6](6-page-view-cache.md) keys on the token. The record is about
+[spec 2/4](4-page-view-cache.md) keys on the token. The record is about
 150 bytes per share.
 
 ## What changes for an existing deployment
@@ -176,4 +176,4 @@ runs today (`go/cmd/reveries/query.go:89`): a prefix compare per entry for
   append-under-lock shape the record copies.
 - `packages/webapp/src/navbar/Menu.tsx` — Copy link; Share takes its place.
 - `ARCHITECTURE.md` — the V1 share scope kept for photo shares (Browser state).
-- `specs/1/5-zip-export.md` — the zip under the prefix.
+- `specs/2/2-zip-export.md` — the zip under the prefix.

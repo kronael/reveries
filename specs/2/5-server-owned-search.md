@@ -25,7 +25,7 @@ retains that generation through execution and projection.
 Queries and user filters run per request through the shared executor. There
 is no separate page cache, query-result cache, or SQLite store in this scope.
 The semantic client keeps its text-embedding cache. The answer cache of
-[spec 1/6](6-page-view-cache.md) is separate work.
+[spec 2/4](4-page-view-cache.md) is separate work.
 The owner's bound permits plain generation preparation; a missed latency gate
 is recorded without adding another optimization mechanism.
 

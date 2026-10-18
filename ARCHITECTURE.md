@@ -48,8 +48,8 @@ query. React handles rendering, page requests, selection, and gestures.
 
 There is no separate page cache, query-result cache, or SQLite store in this
 serving path. The semantic service client caches text embeddings.
-The planned [SQLite view cache](specs/1/6-page-view-cache.md) is separate future
-work. [Spec 1/7](specs/1/7-server-owned-search.md) records the serving contract,
+The planned [SQLite view cache](specs/2/4-page-view-cache.md) is separate future
+work. [Spec 2/5](specs/2/5-server-owned-search.md) records the serving contract,
 performance evidence, and outstanding acceptance gaps.
 
 ## Native data pipeline
@@ -193,7 +193,7 @@ RV83 in [BUGS.md](BUGS.md) records the wider file and tag-write access.
 
 Reveries does not implement OAuth, tag-path access control, or captions. Basic
 authentication and query filters define the current access scope. Facebook
-sign-in ([spec 1/2](specs/1/2-facebook-sign-in.md)) and user filters as the
+sign-in ([spec 1/2](specs/1/2-sign-in.md)) and user filters as the
 boundary for files and tag writes ([spec 1/1](specs/1/1-user-access.md), with
 RV83's fix) are drafts.
 
@@ -227,7 +227,7 @@ Source directories provide implicit groups through exact, case-sensitive
 within a group. There is no separate collection model; renaming a tag means
 retagging its members, and collection REST paths return 404.
 The ordered-items player remains a tested module for the draft slideshow
-contract in [spec 1/8](specs/1/8-slideshow.md); it has no current gallery route.
+contract in [spec 1/4](specs/1/4-slideshow.md); it has no current gallery route.
 
 ## In-process MCP
 
@@ -340,7 +340,7 @@ release has final acceptance.
 | `make right` | Go vet, staticcheck, vulnerability scan, React type, build, and browser size checks, and Python type checks |
 | `make image-test` | Runtime and inference image checks through the image harness |
 
-[Spec 1/7](specs/1/7-server-owned-search.md) records redesign measurements and
+[Spec 2/5](specs/2/5-server-owned-search.md) records redesign measurements and
 remaining gaps. Model, image, and deployed smoke gates remain release
 requirements; local browser acceptance does not establish those results.
 Go test and analysis commands use `./...`, so a new package enters the gate

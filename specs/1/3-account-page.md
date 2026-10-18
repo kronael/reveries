@@ -1,5 +1,5 @@
 ---
-status: draft
+status: planned
 ---
 
 # Account page
@@ -14,7 +14,7 @@ name, and be allowed to change the password", and the gallery itself manages
 Basic passwords. Passwords live hashed in the users file and the admin sets
 them ([spec 1/1](1-user-access.md)); a user has no page of their own, no
 route says who is signed in, and signing out of a Facebook session
-([spec 1/2](2-facebook-sign-in.md)) needs a form somewhere.
+([spec 1/2](2-sign-in.md)) needs a form somewhere.
 
 ## Approach
 
@@ -62,7 +62,7 @@ credential is held by the browser, and the server cannot end it.
 The Settings menu of the webapp (`packages/webapp/src/navbar/Menu.tsx:32`)
 gains one link, Account, to `auth/`; the viewer's Actions gain Use as my
 picture, a link to `auth/?picture=<id>`. Two links, a few hundred bytes of
-the 450,000-byte budget at 446,393 (`specs/1/7-server-owned-search.md:135`).
+the 450,000-byte budget at 446,393 (`specs/2/5-server-owned-search.md:135`).
 
 ## Acceptance
 
@@ -89,4 +89,4 @@ the 450,000-byte budget at 446,393 (`specs/1/7-server-owned-search.md:135`).
 - `packages/webapp/src/navbar/Menu.tsx` — the Settings menu and the viewer's
   Actions.
 - `specs/1/1-user-access.md` — the users file and its save.
-- `specs/1/2-facebook-sign-in.md` — the session and the logout.
+- `specs/1/2-sign-in.md` — the session and the logout.

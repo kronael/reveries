@@ -14,8 +14,8 @@ The viewer downloads one original at a time from a downloadable source
 The owner wants a section, a year, a trip, a folder or a search as one zip,
 and wants to share that zip by link the way a photo is shared. A section is
 a query (ARCHITECTURE.md, Query paths: the complete ready `query`; `go/cmd/reveries/suggest.go:19`),
-what a user may see is their filter ([spec 1/1](1-user-access.md)), and a
-share is a query with an audience ([spec 1/4](4-share-links.md)); the
+what a user may see is their filter ([spec 1/1](../1/1-user-access.md)), and a
+share is a query with an audience ([spec 2/1](1-share-links.md)); the
 archive is what remains.
 
 The repository has no archive code. The `zip` identifiers in
@@ -49,7 +49,7 @@ queried entry.
 | Request | Behavior |
 | --- | --- |
 | `GET /api/zip?q=<query>&name=<file name>` | Runs `q` through the request's filter as `/api/search.json` does, decides every member, then streams application/zip as `attachment; filename="<name>.zip"`. `name` is optional, kept to `[A-Za-z0-9 ._-]`, default `photos` |
-| `GET /share/{token}/api/zip` | The same under a share link: the share's effective query of spec 1/4 applies as on every route under the prefix, and `q` is optional, defaulting to the share's query |
+| `GET /share/{token}/api/zip` | The same under a share link: the share's effective query of spec 2/1 applies as on every route under the prefix, and `q` is optional, defaulting to the share's query |
 
 Before the first byte every member is stated and stat-ed: an empty result is
 404, and a file the catalogue names that the disk lacks is 500 naming the
@@ -72,9 +72,9 @@ that exists.
 Download zip joins the Actions of a `/photos?q=` list and of a section share
 page as a plain `<a href="api/zip?q=..." download>`; the viewer keeps
 Download original. A zip is shared by sharing its query: the share link of
-spec 1/4 on a section carries Download zip, so there is no second share. It is
+spec 2/1 on a section carries Download zip, so there is no second share. It is
 a few hundred bytes of the 450,000-byte budget at 446,393
-(`specs/1/7-server-owned-search.md:135`), measured by `scripts/webapp-size.sh`.
+(`specs/2/5-server-owned-search.md:135`), measured by `scripts/webapp-size.sh`.
 
 ## Cost
 
@@ -118,4 +118,4 @@ the same exposure `/files/` has today.
   keeps a member inside its root.
 - `packages/webapp/src/navbar/Menu.tsx` — Download original; Download zip sits
   beside it.
-- `specs/1/4-share-links.md` — the prefix the shared zip serves under.
+- `specs/2/1-share-links.md` — the prefix the shared zip serves under.

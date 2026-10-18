@@ -42,9 +42,9 @@ events file is the one durable record of user changes: one lock, one
 idempotent append with conflict detection
 (`go/internal/events/accept.go:104-164`), one reprojection and one SSE
 publish per accepted event (`go/cmd/reveries/state.go:85-103`), and the
-RV83 rule of [spec 1/1](1-user-access.md) on `POST /api/events` covers
+RV83 rule of [spec 1/1](../1/1-user-access.md) on `POST /api/events` covers
 comments with no second gate. A second file in the shape of `shares.jsonl`
-([spec 1/4](4-share-links.md)) would need its own lock, reader, projection
+([spec 2/1](1-share-links.md)) would need its own lock, reader, projection
 and publish. A HomeGallery reader loses nothing: its events package parses
 every line whole and applies only `addTag` and `removeTag`, marking the
 event applied, the same as `go/internal/events/apply.go:3-43`; the Reveries
@@ -175,7 +175,7 @@ the webapp refreshes on `userAction` (`packages/webapp/src/api/api.ts:41-49`)
 and the viewer refetches the entry.
 
 The bundle stands at 446,393 of 450,000 bytes
-(`specs/1/7-server-owned-search.md:135`). The section, the recorder and the
+(`specs/2/5-server-owned-search.md:135`). The section, the recorder and the
 API call are about 2 KB minified, unverified until built; the size check
 (`scripts/webapp-size.sh:14-16`) is the gate.
 
@@ -218,7 +218,7 @@ contain; `make test-models` runs it in sequence with the other model gates.
 - An admin removing another user's comment; replies and threads; mentions;
   notifications.
 - A `comment:` query key, and comments in bare-text search.
-- Comments on the slide of [spec 1/8](8-slideshow.md), and in XMP export.
+- Comments on the slide of [spec 1/4](../1/4-slideshow.md), and in XMP export.
 - An MCP `comment` tool; a comment on a selection of many photos.
 - The "local trivial model" that cleans dictated text, and any GPU.
 - The browser's Web Speech API: Chrome sends the audio to Google; the owner
@@ -261,7 +261,7 @@ file apply its tags and skip the comment lines.
    `make test` passes with the fake adapter.
 6. Under `/share/{token}/` the entry route carries no `comments` and the
    page shows no comment and no field.
-7. The size check of spec 1/7 passes.
+7. The size check of spec 2/5 passes.
 
 ## Unverified
 

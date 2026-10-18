@@ -28,7 +28,7 @@ catalogue in memory under the 512 MiB cap, so there is nothing to persist,
 index or repair; what costs time is computing the same answer twice. Each
 generation carries one map from a key to the answer bytes. A key is the
 principal, the username or the share token of
-[spec 1/4](4-share-links.md), with the method, the path and the raw
+[spec 2/1](1-share-links.md), with the method, the path and the raw
 query string, so a page, an `around`, a `text` prefix and a `limit` are each
 their own entry, and two users never share one because their filters differ.
 The value is the status, the content type and the body.

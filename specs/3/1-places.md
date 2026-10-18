@@ -13,7 +13,7 @@ and the default configuration enables it. A private gallery therefore sends
 the exact position of every photo to a public service. Operators who turn it
 off lose `city`, `state`, and `country` on every entry, and with them the
 address rows in the Info panel, the `location:` query, and the titles in
-[Journeys](10-journeys.md).
+[Journeys](2-journeys.md).
 
 Public names are also not the names people use. "Home" and "Grandma's" are
 not in any gazetteer, yet they are the places a visitor searches for.
@@ -37,7 +37,7 @@ Two sources of names, one output each.
   `country` do not change.
 - Personal names come from `places` in the configuration. The server tags
   every entry inside a place's radius with the place name, as a derived
-  `addTag` event at load, the mechanism of spec 1/10. A personal place is a
+  `addTag` event at load, the mechanism of spec 3/2. A personal place is a
   tag, so `tag:`, the Tag panel, the Info chips, and MCP `search` and `tag`
   cover it.
 
@@ -62,7 +62,7 @@ GPS ──► nearest GeoNames row ≤ 25 km      config places ──► entrie
 | Personal places are `places: [{name, latitude, longitude, radius}]` in the configuration, radius in meters, default 500 | Config holds nested shapes and the operator is the user of a private gallery. No event type, no editor, no endpoint | `go/cmd/reveries/state_test.go`: an entry 300 m from a place gets the tag, one 700 m away does not |
 | A place name becomes a plain tag on every entry within the radius, as a derived `addTag` event at load, kept in memory | The tag surface already exists everywhere. A user `removeTag` excludes one photo. `export meta` reads the events file, so place tags never reach XMP sidecars | same test: a `removeTag` event wins |
 | Places named `Home` are the home points for Journeys | One name, one convention, no flag | `go/internal/server` journey test: a `Home` place overrides inference |
-| The `places` rows of `GET /api/suggest.json` (spec 1/7) list configured places first, with `tag:` queries, then cities by count with `city:` queries. The Places panel shows them as one chip row above the map and submits the row's `query` | Names are the way people reach places. The server already counts and quotes; the browser renders chips | `go/cmd/reveries/http_routes_test.go`: a configured place leads the rows with its tag query; `packages/webapp/src/gallery.browser.test.tsx`: the chips render |
+| The `places` rows of `GET /api/suggest.json` (spec 2/5) list configured places first, with `tag:` queries, then cities by count with `city:` queries. The Places panel shows them as one chip row above the map and submits the row's `query` | Names are the way people reach places. The server already counts and quotes; the browser renders chips | `go/cmd/reveries/http_routes_test.go`: a configured place leads the rows with its tag query; `packages/webapp/src/gallery.browser.test.tsx`: the chips render |
 | No new query key | `tag:` covers personal places; `city:`, `state:`, `country:`, and `location:` cover public names | `go/internal/query/parser_test.go` has the keys already |
 
 ### Places panel
@@ -147,7 +147,7 @@ that the proposed feature or its checks are implemented.
 - `packages/webapp/src/map/Map.tsx` — the current standalone map to reuse
   in the proposed panel.
 - `packages/webapp/src/panels/SearchPanel.tsx` — current place suggestions.
-- `specs/1/7-server-owned-search.md` — the `places` suggestion rows; this
+- `specs/2/5-server-owned-search.md` — the `places` suggestion rows; this
   spec puts configured places at their head.
 - `Makefile` — the `prepare` download.
 - `NOTICE` — GeoNames attribution.
