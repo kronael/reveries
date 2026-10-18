@@ -1,0 +1,88 @@
+import { useEffect, useState } from 'react'
+import { useAppContext } from '../AppContext'
+import { entry } from '../api/api'
+import type { Entry } from '../api/models'
+import { NavBar } from '../navbar/NavBar'
+import { viewerPath } from '../routes'
+import { formatDate } from '../utils/format'
+import { getLowerPreviewUrl } from '../utils/preview'
+
+export function Slideshow() {
+  const {page, loading, error, firstVisible, more, reset, route, config, menu, back, go} = useAppContext()
+  const [playing, setPlaying] = useState(true)
+  const [, setPosition] = useState(0)
+  const [fullEntry, setFullEntry] = useState<Entry | null>(null)
+  const [entryError, setEntryError] = useState('')
+  const index = firstVisible.current
+  const item = page.items[index - page.offset]
+  const end = page.offset + page.items.length
+
+  function show(next: number) {
+    firstVisible.current = next
+    setPosition(next)
+  }
+  function next() {
+    if (index + 1 < end) show(index + 1)
+    else if (index + 1 >= page.total) void reset(0)
+  }
+  function previous() {
+    if (index > page.offset) show(index - 1)
+  }
+  function open() {
+    if (item) go(viewerPath(item.id, route.query))
+  }
+
+  useEffect(() => {
+    if (!playing || !item) return
+    const timer = setTimeout(next, item.play * 1000)
+    return () => clearTimeout(timer)
+  }, [playing, item, page])
+  useEffect(() => {
+    if (index + 4 >= end) void more()
+  }, [index, end])
+  useEffect(() => {
+    setEntryError('')
+    if (!item) return
+    const controller = new AbortController()
+    entry(item.id, controller.signal).then(setFullEntry).catch(reason => {
+      if (reason.name !== 'AbortError') setEntryError(reason.message)
+    })
+    return () => controller.abort()
+  }, [item?.id])
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (menu || (event.target as HTMLElement).closest('button, a')) return
+      if (event.key === ' ') setPlaying(!playing)
+      else if (event.key === 'ArrowRight') next()
+      else if (event.key === 'ArrowLeft') previous()
+      else if (event.key === 'Escape') back()
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
+
+  const shown = fullEntry?.id === item?.id ? fullEntry : null
+  const camera = [shown?.make, shown?.model].filter(value => value && !/^unknown$/i.test(value))
+  const details = [item && formatDate(config.format?.date || '%d.%m.%Y', item.date),
+    shown?.road, shown?.city, shown?.country, camera.join(' ')].filter(Boolean).join(' · ')
+  return <>
+    <NavBar>
+      <button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
+      <button disabled={index <= page.offset} onClick={previous}>Previous</button>
+      <button disabled={!item} onClick={next}>Next</button>
+      <button disabled={!item} onClick={open}>Open</button>
+    </NavBar>
+    <main className="slideshow" aria-label="Slideshow">
+      {error && <p role="alert">{error}</p>}
+      {!loading && !error && !page.total && <p role="status">No photos to play</p>}
+      {item && <>
+        <img alt={`Photo ${item.date} ${item.id}`} src={getLowerPreviewUrl(item.previews, Infinity) || undefined} />
+        {shown?.description && <p className="caption">{shown.description}</p>}
+        <p className="slide-details">{details}</p>
+        {entryError && <p role="alert">{entryError}</p>}
+      </>}
+    </main>
+  </>
+}

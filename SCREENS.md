@@ -9,10 +9,11 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Settings, Years/People/Trips/Albums/Places when real, All photos |
-| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Select photos when editable |
-| Home search `/search/:term` | One inline input above ordinary matching photos | Search, Clear search, Home and known Return |
+| Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
+| Home search `/search/:term` | One inline input above ordinary matching photos | Search, Play, Clear search, Home and known Return |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
 | Settings | Enable animations and Debug → Show annotations, both off | Toggle either preference and Close |
 
@@ -43,8 +44,12 @@ annotation preferences do not opt in. Explicit off persists through the existing
 preference module and clears overlays/raw rows immediately. Shared scope and
 annotation flags suppress debug. Useful People names remain normal tag labels.
 V1 retains the small Details panel/sheet and exact tag editor. It adds no
-fullscreen-scroll shrink, TV/help or slideshow. Acceptance and browser/device
+fullscreen-scroll shrink or TV/help. Acceptance and browser/device
 limits are listed in DESIGN.md.
+
+The slideshow plays the list the bar belongs to. Each photo stays for the
+search item's `play` seconds; a video shows its poster. The next page loads
+when three photos remain, and the show starts over after the last photo.
 
 ## Later advanced screen target
 

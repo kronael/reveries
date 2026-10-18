@@ -38,8 +38,8 @@ originals and ordinary copied-link behavior remain.
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior
-remains unverified without device access. Graphics, fullscreen-scroll details,
-TV help and slideshow acceptance belong only to the later target.
+remains unverified without device access. Graphics, fullscreen-scroll details
+and TV help acceptance belong only to the later target.
 
 ## Later advanced user flows
 

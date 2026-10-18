@@ -1,12 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useAppContext } from '../AppContext'
+import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
 
-export function NavBar() {
+export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, back, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious} = useAppContext()
+    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious, go} = useAppContext()
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (menu || panel || selectMode)) {
@@ -42,8 +43,10 @@ export function NavBar() {
     </div> : <>
       {canSearch && <button className="icon" aria-label="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
-      {!route.category && <Menu />}
+      {!route.viewer && !['map', 'play'].includes(route.name) && <button className="icon" aria-label="Play slideshow"
+        onClick={() => go(playPath(route.query), title)}><Icon name="play" /></button>}
+      {!route.category && <Menu>{children}</Menu>}
     </>}
-    {!route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
+    {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
   </header>
 }

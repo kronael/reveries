@@ -8,6 +8,7 @@ export interface Item {
   color?: string
   tags?: string[]
   seconds?: number
+  play: number
   lat?: number
   lng?: number
 }
@@ -48,7 +49,7 @@ export interface Face {
   descriptorModel?: string
 }
 
-export interface Entry extends Item {
+export interface Entry extends Omit<Item, 'play'> {
   files?: {index: string, filename: string, size: number, type: string}[]
   duration?: number | string
   latitude?: number

@@ -157,6 +157,17 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .previous { left: 8px; top: calc(50% - 24px); }
 .next { right: 8px; top: calc(50% - 24px); }
 .chrome-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+.slideshow {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--viewer); text-align: center;
+}
+.slideshow img { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; }
+.slideshow p { flex-shrink: 0; margin: 0; max-width: var(--content); }
+.caption {
+  font-size: clamp(24px, 3.5vw, 40px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.slide-details { color: var(--ink-2); }
 .annotation.object { border-color: var(--ink-2); color: var(--ink-2); }
 .cluster-pill {
   min-height: 44px; min-width: 44px; display: grid; place-items: center; padding: 8px;

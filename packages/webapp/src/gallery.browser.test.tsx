@@ -226,6 +226,15 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 
+  it.each([['/', ''], ['/search/beach', 'beach'], ['/photos?q=tag%3Asummer', 'tag:summer'],
+    ['/photos?q=year%3A2024', 'year:2024']])('plays the list on %s', async (path, query) => {
+    seed()
+    renderGallery(path)
+    await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
+    expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
+    expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
+  })
+
   it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {
     await page.viewport(width, height)
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',

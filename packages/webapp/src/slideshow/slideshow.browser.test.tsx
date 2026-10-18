@@ -1,0 +1,114 @@
+/** The slideshow shows each search item for its play seconds, pages ahead, loops and keeps its bar. */
+import { act, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { userEvent } from 'vitest/browser'
+import type { Item } from '../api/models'
+import { imageEntry, item, searchPage } from '../test/fixtures'
+import { menuAction, renderGallery } from '../test/gallery'
+import { worker } from '../test/server'
+
+const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
+
+function play(items: Item[], total = items.length) {
+  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage(items, 0, total)}
+  return renderGallery('/play?q=tag%3Asummer')
+}
+
+describe('slideshow', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('shows each item for its play seconds and keeps the bar', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
+    play([item({id: 'one', play: 1}), item({id: 'two', play: 10}), item({id: 'three'})])
+    expect(slide()).toBe('one')
+    act(() => vi.advanceTimersByTime(999))
+    expect(slide()).toBe('one')
+    act(() => vi.advanceTimersByTime(1))
+    expect(slide()).toBe('two')
+    act(() => vi.advanceTimersByTime(9999))
+    expect(slide()).toBe('two')
+    act(() => vi.advanceTimersByTime(1))
+    expect(slide()).toBe('three')
+    expect(screen.getByRole('button', {name: 'Actions'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Return'})).toBeTruthy()
+  })
+
+  it('loads the next page when three items remain and waits for it at the page end', async () => {
+    const offsets: string[] = []
+    let release = () => {}
+    const loaded = new Promise<void>(resolve => { release = resolve })
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      offsets.push(new URL(request.url).searchParams.get('offset')!)
+      await loaded
+      return HttpResponse.json(searchPage([item({id: 'six', play: 10})], 5, 6))
+    }))
+    play(['one', 'two', 'three', 'four', 'five'].map(id => item({id, play: 10})), 6)
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(offsets).toEqual([])
+    await userEvent.keyboard('{ArrowRight}')
+    expect(slide()).toBe('two')
+    await waitFor(() => expect(offsets).toEqual(['5']))
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}')
+    expect(slide()).toBe('five')
+    expect(offsets).toEqual(['5'])
+    release()
+    await new Promise(resolve => setTimeout(resolve, 200))
+    await userEvent.keyboard('{ArrowRight}')
+    expect(slide()).toBe('six')
+    expect(offsets).toEqual(['5'])
+  })
+
+  it('wraps from the last item to the first with a fresh first page', async () => {
+    const offsets: string[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      offsets.push(new URL(request.url).searchParams.get('offset')!)
+      return HttpResponse.json(searchPage([item({id: 'one', play: 10}), item({id: 'two', play: 10})]))
+    }))
+    play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
+    await menuAction('Next')
+    expect(slide()).toBe('two')
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(offsets).toEqual(['0']))
+    expect(slide()).toBe('one')
+  })
+
+  it('captions the slide from the entry and drops the caption without a description', async () => {
+    worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry(params.id === 'one'
+      ? {id: 'one', description: 'Harbour at dusk', city: 'Lisbon', country: 'Portugal', make: 'Canon', model: 'EOS R'}
+      : {id: String(params.id), city: 'Porto', make: 'unknown'}))))
+    play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
+    expect((await screen.findByText('Harbour at dusk')).className).toBe('caption')
+    expect(screen.getByText('01.06.2024 · Lisbon · Portugal · Canon EOS R')).toBeTruthy()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(await screen.findByText('01.06.2024 · Porto')).toBeTruthy()
+    expect(document.querySelector('.caption')).toBeNull()
+  })
+
+  it('shows the poster of a video', async () => {
+    play([item({id: 'clip', type: 'video', previews: ['clip-video-preview-720.mp4', 'clip-image-preview-1920.jpg']})])
+    expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')!.src).toContain('clip-image-preview-1920.jpg')
+    expect(document.querySelector('video')).toBeNull()
+  })
+
+  it('pauses, steps and leaves by keyboard and opens the viewer', async () => {
+    play([item({id: 'one', play: 2}), item({id: 'two', play: 2})])
+    await userEvent.keyboard(' ')
+    await new Promise(resolve => setTimeout(resolve, 2200))
+    expect(slide()).toBe('one')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(slide()).toBe('two')
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
+    expect(slide()).toBe('one')
+    await menuAction('Play')
+    await userEvent.click(screen.getByRole('button', {name: 'Pause'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Open'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one?q=tag%3Asummer'))
+  })
+
+  it('returns on Escape', async () => {
+    play([item({id: 'one', play: 10})])
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+  })
+})

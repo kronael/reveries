@@ -10,7 +10,7 @@ export const imageEntry = (overrides: Partial<Entry> = {}): Entry => ({
 })
 
 export function item(overrides: Partial<Item> = {}): Item {
-  return {id: 'photo-1', type: 'image', date: '2024-06-01T12:00:00.000Z', width: 1200, height: 800,
+  return {id: 'photo-1', type: 'image', date: '2024-06-01T12:00:00.000Z', width: 1200, height: 800, play: 4,
     previews: ['image-preview-128.jpg', 'image-preview-1024.jpg'], tags: ['summer'], ...overrides}
 }
 
