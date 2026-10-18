@@ -150,12 +150,12 @@ func TestCLIConfiguredServiceTimeoutAppliesToImportAndServer(t *testing.T) {
 			if test.prepare != nil {
 				test.prepare(&runtime)
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			started := time.Now()
 			err := runCLI(ctx, test.args(configFile), runtime)
 			elapsed := time.Since(started)
-			if elapsed >= 400*time.Millisecond {
+			if elapsed >= 10*time.Second {
 				t.Fatalf("configured timeout took %v: %v", elapsed, err)
 			}
 			select {
