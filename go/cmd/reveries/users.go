@@ -70,7 +70,7 @@ func (gallery *Gallery) accessFor(request *http.Request) *access {
 func (gallery *Gallery) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		current := gallery.access()
-		allowed, ok := current.auth.Allow(writer, request)
+		allowed, ok := current.auth.Allow(writer, request, gallery.sessionUser(request))
 		if !ok {
 			return
 		}

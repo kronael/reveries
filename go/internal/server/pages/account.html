@@ -8,6 +8,11 @@
   {{if .Name}}<p>{{.Name}}</p>{{end}}
   {{if .Admin}}<p><a href="../admin/">Manage users</a></p>{{end}}
 </section>
+{{if .SignOut}}<section>
+  <form method="post" action="logout">
+    <button type="submit">Sign out</button>
+  </form>
+</section>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to change your account here.</p>{{else}}
 <section>
   <h2>Name and picture</h2>

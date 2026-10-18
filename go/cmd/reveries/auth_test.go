@@ -138,8 +138,8 @@ func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
 	if got := recorder.Header().Get("WWW-Authenticate"); got != `Basic realm="HomeGallery"` {
 		t.Errorf("WWW-Authenticate = %q", got)
 	}
-	if got := recorder.Body.String(); got != "Authentication required" {
-		t.Errorf("body = %q", got)
+	if got := recorder.Body.String(); !strings.Contains(got, "Sign in with a password") {
+		t.Errorf("body is not the sign-in page: %.200s", got)
 	}
 }
 

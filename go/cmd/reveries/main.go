@@ -77,7 +77,8 @@ type Gallery struct {
 	basePath            string
 	injectRemoteConsole bool
 
-	streams *eventStreams
+	streams  *eventStreams
+	sessions *sessionStore
 
 	refreshMutex  sync.Mutex
 	usersMutex    sync.Mutex
@@ -175,6 +176,7 @@ func loadConfiguredGallery(
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
+		sessions:            newSessionStore(),
 	}
 	gallery.accessState, err = gallery.newAccess(users)
 	if err != nil {
@@ -615,6 +617,9 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 	outer.Handle("/ready", methods(
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
+	))
+	outer.Handle("/auth/sign-in", methods(
+		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead,
 	))
 	crossOrigin := http.NewCrossOriginProtection()
 	// validated at load

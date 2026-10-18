@@ -1432,3 +1432,17 @@ The client cannot drop a cover the server sends.
 - **Status:** open (record only).
 - **Fix:** pick covers that are distinct within a section, and leave out "All
   photos" when the section has a single group with the same count.
+
+## RV173 — A session outlives the password and the user it was made for (2026-10-18, open)
+
+A session holds a user name, and the gate admits it while a user of that name
+exists. Deleting a user and adding another with the same name makes the old
+session the new user's. Changing a password or a filter leaves every session of
+that user live for its 30 days, so a changed password does not sign out a stolen
+cookie.
+
+- **Severity:** medium
+- **Scope:** sessions, `go/cmd/reveries/session.go` and `users.go` `editUsers`
+- **Status:** open (record only).
+- **Fix:** end a user's sessions when a save removes the user or changes its
+  password.

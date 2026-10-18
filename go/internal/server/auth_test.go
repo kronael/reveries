@@ -218,6 +218,8 @@ func toText(value any) string {
 	}
 }
 
+const signInPage = "the sign-in page"
+
 func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
 	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
@@ -234,23 +236,27 @@ func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
 		body   string
 	}{
 		{"loopback needs nothing", loopback, nil, 200, "|true"},
-		{"remote without credentials", remote, nil, 401, "Authentication required"},
+		{"remote without credentials", remote, nil, 401, signInPage},
 		{"remote with credentials", remote, withAuth("alice:secret"), 200, "alice|false"},
 		{"loopback with credentials", loopback, withAuth("alice:secret"), 200, "alice|false"},
-		{"wrong password", remote, withAuth("alice:wrong"), 401, "Authentication required"},
-		{"no password", remote, withAuth("alice"), 401, "Authentication required"},
-		{"a colon in the password", remote, withAuth("alice:secret:more"), 401, "Authentication required"},
-		{"unknown user", remote, withAuth("mallory:secret"), 401, "Authentication required"},
-		{"prototype name", remote, withAuth("constructor:x"), 401, "Authentication required"},
-		{"a spoofed forwarded address", remote, spoofed, 401, "Authentication required"},
+		{"wrong password", remote, withAuth("alice:wrong"), 401, signInPage},
+		{"no password", remote, withAuth("alice"), 401, signInPage},
+		{"a colon in the password", remote, withAuth("alice:secret:more"), 401, signInPage},
+		{"unknown user", remote, withAuth("mallory:secret"), 401, signInPage},
+		{"prototype name", remote, withAuth("constructor:x"), 401, signInPage},
+		{"a spoofed forwarded address", remote, spoofed, 401, signInPage},
 		{"loopback with a wrong password is anonymous", loopback, withAuth("alice:wrong"), 200, "|true"},
 		{"loopback with an unknown user is anonymous", loopback, withAuth("mallory:x"), 200, "|true"},
 	}
 	for _, test := range cases {
 		recorder := serveAuth(auth, test.header, test.peer)
-		if recorder.Code != test.status || recorder.Body.String() != test.body {
+		body := recorder.Body.String()
+		if strings.Contains(body, "Sign in with a password") {
+			body = signInPage
+		}
+		if recorder.Code != test.status || body != test.body {
 			t.Errorf("%s: %d %q, want %d %q",
-				test.label, recorder.Code, recorder.Body.String(), test.status, test.body)
+				test.label, recorder.Code, body, test.status, test.body)
 		}
 	}
 
@@ -260,6 +266,55 @@ func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
 	}
 	if got := denied.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Errorf("Content-Type = %q", got)
+	}
+}
+
+func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}, {Username: "", Password: "x"}},
+		nil, nil, discardLog(),
+	)
+	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
+	header := func(userinfo string) http.Header {
+		if userinfo == "" {
+			return http.Header{"Authorization": {"Basic"}}
+		}
+		return http.Header{"Authorization": {basic(userinfo)}}
+	}
+
+	cases := []struct {
+		label   string
+		session string
+		header  http.Header
+		peer    string
+		status  int
+		user    string
+	}{
+		{"a known user", "alice", nil, remote, 200, "alice"},
+		{"a known user over a wrong password", "alice", header("alice:no"), remote, 200, "alice"},
+		{"a known user over a malformed header", "alice", header(""), remote, 200, "alice"},
+		{"a user who is gone, remote", "mallory", nil, remote, 401, ""},
+		{"a user who is gone, loopback", "mallory", nil, loopback, 200, ""},
+		{"no session, with a user of no name", "", nil, remote, 401, ""},
+	}
+	for _, test := range cases {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.RemoteAddr = test.peer
+		request.Header = test.header.Clone()
+		if request.Header == nil {
+			request.Header = http.Header{}
+		}
+		recorder := httptest.NewRecorder()
+		allowed, ok := auth.Allow(recorder, request, test.session)
+		if test.status == 401 && (ok || recorder.Code != 401) {
+			t.Errorf("%s: admitted %v, status %d, want 401", test.label, ok, recorder.Code)
+		}
+		if test.status == 200 {
+			username, _ := RequestUser(allowed.Context())
+			if !ok || username != test.user {
+				t.Errorf("%s: admitted %v as %q, want %q", test.label, ok, username, test.user)
+			}
+		}
 	}
 }
 

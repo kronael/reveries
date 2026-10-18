@@ -15,6 +15,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/server/pages"
 )
 
 const (
@@ -263,16 +264,21 @@ func admitted(request *http.Request, username string, ignoreAuth bool) *http.Req
 	return request.WithContext(context.WithValue(ctx, ignoreAuthKey, ignoreAuth))
 }
 
-// Allow decides one request. It names a user only when the Basic credentials
-// match; otherwise it lets a request from a whitelisted address through as the
-// anonymous user and answers 401 with a Basic challenge to every other. A
-// malformed Authorization header is a 500. It returns the request to serve and
-// true, or false after answering. On a nil Auth it returns the request as is.
+// Allow decides one request. It names a user only when the session is a known
+// user's (the caller read it from the session cookie, "" for none) or the Basic
+// credentials match; otherwise it lets a request from a whitelisted address
+// through as the anonymous user and answers 401 with a Basic challenge and the
+// sign-in page to every other. A malformed Authorization header is a 500 unless
+// the session names the user. It returns the request to serve and true, or
+// false after answering. On a nil Auth it returns the request as is.
 func (auth *Auth) Allow(
-	writer http.ResponseWriter, request *http.Request,
+	writer http.ResponseWriter, request *http.Request, session string,
 ) (*http.Request, bool) {
 	if auth == nil {
 		return request, true
+	}
+	if _, known := auth.users[session]; known && session != "" {
+		return admitted(request, session, false), true
 	}
 	username, secret, err := Credentials(request.Header.Get("Authorization"))
 	if err != nil {
@@ -297,20 +303,21 @@ func (auth *Auth) Allow(
 	}
 
 	writer.Header().Set("WWW-Authenticate", authRealm)
-	writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-	writer.WriteHeader(http.StatusUnauthorized)
-	_, _ = writer.Write([]byte("Authentication required"))
+	if err := pages.SignIn(writer, http.StatusUnauthorized, pages.SignInData{}); err != nil {
+		auth.log.Printf("Failed to render the sign-in page: %v", err)
+		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
+	}
 	return nil, false
 }
 
-// Middleware serves next for the requests Allow lets through. On a nil Auth it
-// returns next unchanged.
+// Middleware serves next for the requests Allow lets through, none of which
+// carries a session. On a nil Auth it returns next unchanged.
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	if auth == nil {
 		return next
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if allowed, ok := auth.Allow(writer, request); ok {
+		if allowed, ok := auth.Allow(writer, request, ""); ok {
 			next.ServeHTTP(writer, allowed)
 		}
 	})

@@ -27,6 +27,9 @@ func (gallery *Gallery) accountRoutes() map[string]http.Handler {
 		"/auth/password": methods(
 			http.HandlerFunc(gallery.handlePasswordSave), http.MethodPost,
 		),
+		"/auth/logout": methods(
+			http.HandlerFunc(gallery.handleLogout), http.MethodPost,
+		),
 		"/auth/": http.NotFoundHandler(),
 	}
 }
@@ -188,6 +191,7 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 		Name:        user.Name,
 		HasPassword: user.Password != "",
 		Admin:       user.Admin,
+		SignOut:     gallery.sessionUser(request) != "",
 	}
 	for _, id := range []string{picture, user.Picture} {
 		preview, err := gallery.pictureName(request, id)

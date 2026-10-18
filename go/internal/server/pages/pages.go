@@ -14,7 +14,14 @@ var files embed.FS
 var (
 	admin   = template.Must(template.ParseFS(files, "base.html", "admin.html"))
 	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
+	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
 )
+
+// SignInData is what the sign-in page shows. Return is the address of the
+// password link; empty is the page itself, which raises the Basic dialog.
+type SignInData struct {
+	Return string
+}
 
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
@@ -59,6 +66,7 @@ type AccountData struct {
 	Preview     string
 	HasPassword bool
 	Admin       bool
+	SignOut     bool
 }
 
 // Admin writes the admin page with status. The page is built whole first, so
@@ -70,6 +78,11 @@ func Admin(writer http.ResponseWriter, status int, data AdminData) error {
 // Account writes the account page with status, built whole like Admin.
 func Account(writer http.ResponseWriter, status int, data AccountData) error {
 	return render(writer, status, account, data)
+}
+
+// SignIn writes the sign-in page with status, built whole like Admin.
+func SignIn(writer http.ResponseWriter, status int, data SignInData) error {
+	return render(writer, status, signIn, data)
 }
 
 func render(
