@@ -190,6 +190,7 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 	writer.Header().Set("Connection", "keep-alive")
 	writer.WriteHeader(http.StatusOK)
 
+	admitted, username := gallery.accessFor(request), gallery.sessionUser(request)
 	listener := make(chan []byte, 8)
 	remove := gallery.streams.add(listener)
 	defer remove()
@@ -213,7 +214,7 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 		case <-request.Context().Done():
 			return
 		case message, open := <-listener:
-			if !open {
+			if !open || gallery.isStreamStale(request, admitted, username) {
 				return
 			}
 			shown, err := gallery.streamVisible(request, message)
@@ -228,12 +229,21 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 			}
 			flusher.Flush()
 		case <-keepAlive.C:
+			if gallery.isStreamStale(request, admitted, username) {
+				return
+			}
 			if _, err := fmt.Fprint(writer, ": keep-alive\n\n"); err != nil {
 				return
 			}
 			flusher.Flush()
 		}
 	}
+}
+
+func (gallery *Gallery) isStreamStale(
+	request *http.Request, admitted *access, username string,
+) bool {
+	return gallery.access() != admitted || gallery.sessionUser(request) != username
 }
 
 // streamVisible is true when the requesting user may see every entry the
