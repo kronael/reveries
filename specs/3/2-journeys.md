@@ -155,7 +155,7 @@ gallery process.
   and dismiss.
 - Experiences outside a journey. Days at home are not split.
 - Journeys for a library without GPS data.
-- Captions, highlights, music, or a generated slideshow. Play (spec 1/4)
+- Captions, highlights, music, or a generated slideshow. Play
   plays any journey in date order.
 - Configurable thresholds. The rules are constants.
 - A `journey:` query key. `tag:` is the key.

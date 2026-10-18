@@ -1,8 +1,8 @@
 # Reveries screens and states
 
 The V1 sections of this file are the active release contract.
-[Spec 4/1](specs/4/1-photo-browse-home.md) governs the later advanced target.
-Neither description certifies deployed conformance. FLOWS owns tasks and
+The later advanced target is a separate scope. Neither description certifies
+deployed conformance. FLOWS owns tasks and
 DESIGN owns visible composition. The sections below keep the scopes separate.
 
 ## V1 release screens
@@ -13,9 +13,17 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape |
-| Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
-| Settings | Account for a signed-in user, Enable animations and Debug → Show annotations, both off | Open Account, toggle either preference and Close |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape while no button or menu has focus |
+| Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible, Use as my picture for a signed-in user outside a shared page |
+| Settings | Account for a signed-in user, Enable animations and Debug → Show annotations, both off; the user's picture as a 32 px circle on the control | Open Account, toggle either preference and Close |
+| Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
+| No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
+| Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
+| Admin `/admin/` | One section per user with name, filter, admin flag, provider state, invite link and the count of photos the user sees, then Add a user and a Who sees what table that scrolls sideways | Save, Invite, Cancel the invite, Unlink, Delete, Add user |
+
+The sign-in, account and admin pages are server-rendered HTML with no script.
+They hold one 720 px column at 16 px gutters, with form controls of 48 px
+height, and they never scroll the page sideways.
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single 3:2 covers.
 Cards use 80 to 85 percent of available width with names/counts below the image.
@@ -49,12 +57,14 @@ limits are listed in DESIGN.md.
 
 The slideshow plays the list the bar belongs to. Each photo stays for the
 search item's `play` seconds; a video shows its poster. The next page loads
-when three photos remain, and the show starts over after the last photo.
+when three photos remain, and the show starts over after the last photo. The
+bar stays at the top for the whole show. While the Actions menu is open or a
+button has focus, Space, the arrow keys and Escape do nothing (RV175).
 
 ## Later advanced screen target
 
-The following compositions apply to spec 4/1, not the V1 release. Mosaic Home,
-real WebGL unpack, fullscreen-photo scroll-to-details, TV shortcut help and
+The following compositions apply to the later advanced target, not the V1
+release. Mosaic Home, real WebGL unpack, fullscreen-photo scroll-to-details, TV shortcut help and
 basic slideshow remain planned advanced requirements.
 
 ### Screen map
@@ -184,7 +194,7 @@ photo uses its own matching rectangle/crop transition. Route and controls
 respond immediately; pending images never delay ready cells. DOM content remains authoritative and actionable.
 Interrupted animation immediately yields the destination. Reduced motion,
 missing decoded previews or unsupported graphics use the same DOM task without
-spatial motion. Details on this effect belong in DESIGN and spec 4/1.
+spatial motion. Details on this effect belong in DESIGN.
 
 ### Selection and tag editor
 
@@ -247,6 +257,5 @@ keyboard paths, paging, visibility and bounded state checks. Browser tests cover
 Physical phone keyboard behavior remains an explicit unverified limit, not
 a separate approval gate. Real intermediate
 WebGL frames and context-loss tests distinguish graphics behavior from a CSS
-transition. [Spec 4/1](specs/4/1-photo-browse-home.md) lists exact examples.
-Reference captures under [docs/images](docs/images) are not acceptance evidence
+transition. Reference captures under [docs/images](docs/images) are not acceptance evidence
 for this target. Their credits remain in [credits.json](docs/images/credits.json).

@@ -47,10 +47,8 @@ returns metadata for one visible ID. HTML injects the first thin page and its
 query. React handles rendering, page requests, selection, and gestures.
 
 There is no separate page cache, query-result cache, or SQLite store in this
-serving path. The semantic service client caches text embeddings.
-The planned [SQLite view cache](specs/2/4-page-view-cache.md) is separate future
-work. [Spec 2/5](specs/2/5-server-owned-search.md) records the serving contract,
-performance evidence, and outstanding acceptance gaps.
+serving path. The semantic service client caches text embeddings. RV169 in
+[BUGS.md](BUGS.md) records the measured latency misses at 100,000 entries.
 
 ## Native data pipeline
 
@@ -145,32 +143,37 @@ a visible error, and a health response is not proof that batch work completed.
 ## HTTP server
 
 Paths in this table are relative to `server.prefix`. The native server mounts
-health checks outside the authentication gate and mounts application routes
-behind one Basic-auth middleware.
+health checks, static assets and the sign-in routes outside the authentication
+gate and every other route behind it. A gallery without users has no gate.
 
 | Request | Behavior | Source |
 | --- | --- | --- |
-| `GET /` and browser routes | Injects browser configuration, `searchQuery`, and a thin `searchPage`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
+| `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
+| `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [main routes](go/cmd/reveries/main.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
-| `GET /api/search.json` | Runs search-mode queries and returns thin items, total, offset, limit, and date-order month offsets | [search handler](go/cmd/reveries/search.go) |
+| `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets. An `around` that names a missing or hidden entry selects the page at `offset` | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
-| `GET /api/events.json` | Returns the event log as JSON | [event handler](go/cmd/reveries/events.go) |
-| `POST /api/events` | Validates and accepts one idempotent event | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
+| `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
+| `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 unless the user sees every target | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
+| `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
+| `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
+| `GET /auth/`, `POST /auth/account`, `POST /auth/password`, `POST /auth/logout` | The signed-in user's account page, its two saves and sign-out | [account routes](go/cmd/reveries/account.go) |
+| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 
 The routes work at `/` and behind a proxy that strips `/reveries/`, and
 generated browser URLs stay relative. An unknown API route returns an API
 error, not the index HTML.
 
-The server supports TLS files, route prefixes, compression, CORS, source
-downloads, static browser assets, and safe byte ranges. It
+The server supports TLS files, route prefixes, compression, source downloads,
+static browser assets, and safe byte ranges. It sends no CORS headers. It
 watches the database and event files. A successful replacement creates one
 new generation with event projections and derived metadata. SSE tells open
 browsers to refresh their loaded pages. A failed replacement keeps the last valid generation and makes
@@ -179,23 +182,242 @@ browsers to refresh their loaded pages. A failed replacement keeps the last vali
 
 ## Authentication and access scope
 
-The server supports Basic authentication, IPv4 allow and deny rules, a public
-query filter, and per-user query filters. With no configured users, the server
-allows every request. The development example is therefore an open instance.
-See [authentication](go/internal/server/auth.go) and
-[user filters](go/internal/server/user_filter.go).
+A gallery without users has no gate and allows every request. The development
+example is therefore an open instance. With users, from `server.auth.users` or
+the users file, the gate covers the browser, APIs, files, source downloads,
+text embedding, MCP, and the account and admin pages. Static assets, health and
+readiness checks, and the sign-in routes stay open. A user signs in with a
+password through Basic authentication, or with a Google or Facebook account
+through a session cookie. See [the gate](go/internal/server/auth.go),
+[user filters](go/internal/server/user_filter.go), and
+[the users file](go/cmd/reveries/users.go).
 
-The authentication gate covers the browser, APIs, files, source downloads,
-text embedding, and MCP. Static assets, health, and readiness checks remain
-open. Query filters constrain search results, suggestions, individual entries,
-and similarity seeds. They are not tag or source-path access-control lists.
-RV83 in [BUGS.md](BUGS.md) records the wider file and tag-write access.
+### A request passes the Host check, then the gate in a fixed order
 
-Reveries does not implement OAuth, tag-path access control, or captions. Basic
-authentication and query filters define the current access scope. Facebook
-sign-in ([spec 1/2](specs/1/2-sign-in.md)) and user filters as the
-boundary for files and tag writes ([spec 1/1](specs/1/1-user-access.md), with
-RV83's fix) are drafts.
+```text
+┌────────────────┐
+│ Host check     ├── foreign Host ──────────────────► 421
+└───────┬────────┘
+        │
+        ▼
+┌────────────────┐
+│ session cookie ├── live session, listed user ─────► the user
+└───────┬────────┘
+        │ none
+        ▼
+┌────────────────┐
+│ Basic header   ├── matches a listed user ─────────► the user
+└───────┬────────┘
+        │ none or wrong
+        ▼
+┌────────────────┐
+│ address rules  ├── address allowed ───────────────► anonymous
+└───────┬────────┘
+        │ address denied
+        ▼
+401, Basic challenge, sign-in page
+```
+
+- The Host check runs on every request, gated or not. With the port removed,
+  the Host has to be the host of `server.publicUrl`, `localhost` or an IP
+  literal, or the answer is 421. Without `publicUrl` only the last two pass.
+  A DNS-rebinding page can send only its own domain name.
+- A session names its user only while that user is still listed. A Basic
+  header names a user only when the password matches, so a wrong name from an
+  allowed address stays anonymous. A malformed Authorization header is 500
+  unless a session names the user.
+- `server.auth.rules` are the address rules. The first matching rule decides,
+  and an address that no rule names is allowed. The default is `allow 127/8`
+  then `deny all`. `deny: all` challenges every client.
+- A request from an allowed address without credentials is anonymous and is
+  never challenged, so it does not reach the sign-in page by a 401 (RV174).
+- The 401 keeps the `WWW-Authenticate: Basic` header, so Basic clients,
+  `curl -u`, `fetch`, `cast` and MCP work as before. Its body is the sign-in
+  page: one Continue with Google or Facebook link per configured provider, and
+  Sign in with a password, a link to the requested path that raises the
+  browser's Basic dialog. `GET /auth/sign-in` renders the same page with 200
+  outside the gate and passes `return` and `invite` on to the provider links.
+
+### Trusted proxies decide whose X-Forwarded-For is read
+
+`server.auth.trustedProxies` lists IPv4 networks or `localhost`, and refuses
+`all` at load. Without the key, or from a peer outside the list, the peer
+address is the client and the header is ignored. From a listed peer the client
+is the rightmost `X-Forwarded-For` address that is not listed, or the leftmost
+when all are listed. An entry that is not an IPv4 address is not listed. A
+proxy on the gallery's own host peers from loopback, which the default rules
+allow: without `trustedProxies` or `deny: all`, every visitor passes as
+anonymous.
+
+### Anonymous sees nothing unless a public filter says otherwise
+
+Anonymous is a request with no verified user. Its filter is
+`server.auth.public.filter`. With users and no public filter, the server gives
+anonymous the filter `id:0 and not id:0`, false for every entry. A public
+filter without users filters every request as anonymous.
+
+### The user's filter is the permission on every route
+
+A user's access is the `filter` on the user record. The server ANDs it onto
+every query of that user, so one line names what the user sees: `tag:family`
+for a tag, `path = "2024/holiday"` for one folder, `path = holiday or path ~
+holiday/` for a folder and its subfolders, `index = family` for a source, and
+`and`, `not` and parentheses combine them. `~` means contains, so
+`path ~ holiday/` also matches `archive/holiday/day1`. A user without a
+filter sees everything. There is no grant record and no per-photo permission.
+
+| Route | A hidden entry |
+| --- | --- |
+| `/api/search.json`, `/api/database.json`, `/api/suggest.json` | Absent from items, totals and counts |
+| `/api/entry/{id}`, MCP `get_entry` | 404, MCP error |
+| `/files/<name>`, `/view/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
+| `/api/sources/<index>/<file>` | 404 |
+| `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
+| `POST /api/events`, MCP `tag` | 403 unless every target is visible; an id that names no entry is hidden too |
+| `POST /auth/account` with `picture` | 400 |
+
+An id that names no entry is hidden from every user. With users configured,
+`/files` and `/api/sources` answer `Cache-Control: private`, and the sources
+route adds `X-Content-Type-Options: nosniff` and `Content-Disposition:
+attachment`.
+
+### Users live in one file the server owns
+
+`server.auth.usersFile` names a YAML list of users. It excludes
+`server.auth.users`, and setting both is a startup error. Each user has
+`username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
+`facebook`, `invite` and `invited`. A username matches
+`^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. A password is
+`{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
+`{SHA256-salted}`. A user
+with no password, no provider id and no invite cannot sign in, and the admin
+page says so. Inline `server.auth.users` stay for a static setup: their admin
+and account pages are read-only.
+
+At startup the file has to exist, list at least one user and one admin, and
+name each provider id once. A save by the admin page or the account page runs
+in this order:
+
+1. Apply the edit to a copy of the list and check the same rules.
+2. Build a new gate and query executor from the list. Each filter has to
+   parse, and a dry run against no entries refuses an expression nothing
+   serves. A failure is 400 on the page, names the user, and writes nothing.
+3. Write the whole file to a temporary name in its directory, then rename it
+   over the file. One mutex serializes saves.
+4. Swap the new gate and executor under the state lock a database reload
+   takes. Every request reads the current pair, so a removed user is 401 on
+   the next request and a changed filter applies to the next query.
+
+A save that removes a user, or changes or clears a set password or provider
+id, ends that user's sessions. Setting a first password or binding a first
+provider id does not. An open event stream ends at its next message or
+keep-alive when a save replaced the gate or its session ended, and the browser
+reconnects.
+
+The server is the only writer while it runs. A hand edit happens at rest, and
+a comment does not survive a save. The configuration file is not the store,
+because it holds comments, environment references and command-line overlays.
+A database is not the store, because there are five to fifty users.
+
+The admin page lists one stacked form per user with the filter, admin flag, new
+password, provider state, invite link, and the count of photos the user sees.
+A table below it counts, per source, directory and tag, the photos each user
+and `anonymous` sees; each group stops at 200 rows. The page is server HTML
+with forms and no script. The account page at `/auth/` shows the username,
+name, picture and provider state. It saves the name and picture, and changes the
+password. The current password is needed when one is set. A user who signed in
+through a provider and has no password sets a first one without it. After a
+password change a session user keeps a fresh session. The picture is the id of
+a gallery entry that the user's filter shows, rendered as its 128 px preview.
+Sign out appears only for a session, because the browser holds Basic
+credentials.
+
+### Sessions live in memory
+
+A session is a random value of at least 256 bits mapped to a username and an
+expiry, held in memory for 30 days. A restart signs every browser out, and the
+provider remembers the account, so signing in again is one click. The cookie
+`reveries_session` is `HttpOnly`, `Secure` and `SameSite=Lax`, with `Path` the
+path of `server.publicUrl`, or the browser base path without one. The server
+draws every session value fresh and never adopts a value that arrives in a
+cookie. `POST /auth/logout` deletes the session, clears the cookie and
+redirects to the base path.
+
+### One provider table drives Google and Facebook sign-in
+
+Sign-in is the OAuth 2.0 authorization-code flow, written with `net/http`,
+with no SDK. A provider is on when `server.auth.google` or
+`server.auth.facebook` has both `clientId` and `clientSecret`. It then needs an
+https `server.publicUrl`, because the session cookie is `Secure`; a missing or
+non-https value is a startup error. The redirect URI to register is
+`<publicUrl>auth/<provider>/callback`. The server reads only the account id.
+Instagram is not offered: the Basic Display API ended on 2024-12-04, and its
+replacement needs a business or creator account
+(https://developers.facebook.com/docs/instagram-platform/changelog).
+
+| Provider | Authorize | Token | Identity | Id field | Scope | Proof |
+| --- | --- | --- | --- | --- | --- | --- |
+| `facebook` | `https://www.facebook.com/v25.0/dialog/oauth` | `https://graph.facebook.com/v25.0/oauth/access_token` | `https://graph.facebook.com/v25.0/me?fields=id` | `id` | none | `appsecret_proof` on the identity call |
+| `google` | `https://accounts.google.com/o/oauth2/v2/auth` | `https://oauth2.googleapis.com/token` | `https://openidconnect.googleapis.com/v1/userinfo` | `sub` | `openid` | none |
+
+The server registers one route pair per provider name in this table. A
+provider that is not configured answers 404 on both routes, and the sign-in
+page shows no link for it.
+
+1. `GET /auth/<provider>?return=&invite=` checks that an `invite` belongs to a
+   user and has not expired, else 400. It keeps a pending sign-in in memory for
+   ten minutes under a fresh `state` of at least 256 bits, and sets the
+   `reveries_state` cookie to that state. At most 1000 sign-ins wait, and the
+   1001st gets 503. It redirects to the authorize URL with `client_id`, `redirect_uri`,
+   `response_type=code`, `state`, and `scope` where the table has one.
+2. `GET /auth/<provider>/callback` takes and deletes the pending sign-in under
+   the cookie's state and clears the cookie. A missing cookie or pending
+   sign-in, a provider mismatch, or a query `state` unlike the cookie is 400.
+3. The server posts `client_id`, `client_secret`, `code`,
+   `grant_type=authorization_code` and `redirect_uri` to the token URL. It
+   reads `access_token`, calls the identity URL with `Authorization: Bearer`,
+   adds `appsecret_proof`, the hex HMAC-SHA256 of the token keyed with the app
+   secret, where the table says so, and reads the id field as a non-empty
+   string. It discards the token. Each call has a 10 s timeout and a 1 MiB
+   limit. Any failure is 400 with one sentence, no session and no binding.
+4. With an invite, the server writes the id on the invited user and deletes
+   `invite` and `invited`, through the save above. A gone or expired invite,
+   or an id already on another user, is 400 and binds nothing.
+5. The server looks up the user by the provider's id key. An id with no user
+   gets the no-user page, 403, naming the provider and the id. Otherwise the
+   server starts a session and redirects to the return path.
+
+The return path has to start with the public base path, hold no `\`, no `//`,
+no control character and no `..` segment, and be at most 2048 bytes. Any other
+value becomes the base path, so a redirect cannot leave the gallery.
+
+The admin page makes an invite for one user: `invite`, a random value of at
+least 128 bits, and `invited`, an RFC 3339 time. The page shows the link
+`<publicUrl>auth/sign-in?invite=<token>`. The link opens the sign-in page and
+works once, for seven days. A new invite replaces the old one, and Cancel
+deletes it. Unlink deletes a provider id and ends the user's sessions. An
+account id binds to one user per provider. The invite exists to bind: it
+reads no address, name or picture from the provider.
+
+Four facts stay unchecked until the first sign-in with real keys. Facebook may
+need a GET for its token endpoint, and may refuse a Bearer header on `/me`. The
+Facebook dialog may ask for more than the public profile without a `scope`.
+Google's consent screen in Testing may admit only the listed test users. The
+session cookie `Path` may not reach the server through a prefix-stripping
+proxy. Facebook ids are scoped to the app, so a new app orphans every bound
+user.
+
+### Cross-origin writes are refused
+
+The gated routes sit behind Go's `http.CrossOriginProtection`, which trusts the
+origin of `server.publicUrl`. A request other than GET, HEAD or OPTIONS is 403
+when its `Sec-Fetch-Site` is not `same-origin` or `none`, or, without that
+header, when its `Origin` is not the request's Host. A client that sends
+neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
+to a body that is not `application/json`. The provider routes are GET and sit
+outside the gate: the `state` cookie and `SameSite=Lax` guard them.
+
+Nothing limits password guesses on Basic or on the account page (RV176).
 
 Captioning stays out of scope while semantic retrieval clears its gate: held-out mean
 Recall@5 above three times chance, with chance `min(5, corpus size) / corpus
@@ -226,8 +448,37 @@ Source directories provide implicit groups through exact, case-sensitive
 `tags`, and cannot be removed by a tag event. Query order defines the order
 within a group. There is no separate collection model; renaming a tag means
 retagging its members, and collection REST paths return 404.
-The ordered-items player remains a tested module for the draft slideshow
-contract in [spec 1/4](specs/1/4-slideshow.md); it has no current gallery route.
+
+### The slideshow plays any list the stream can show
+
+`/play?q=<query>` shows the preview of each item of a query on black, for the
+item's `play` seconds. The Play icon in the bar opens it from Home, Photos,
+search results and the category screens. The slideshow reuses the stream's page
+window. It asks for the next page when three items remain after the current
+one, and starts again at offset 0 after the last item. Each slide fetches `GET /api/entry/{id}` for the
+caption, the entry `description`, and one line of date, place and camera. A
+video shows its poster. The bar stays at the top, with Pause or Play,
+Previous, Next and Open, which leaves for the viewer in the same query. Space,
+the arrow keys and Escape work while no button or menu has focus (RV175). See
+[the slideshow](packages/webapp/src/slideshow/Slideshow.tsx).
+
+The server fills `play` on every item of `GET /api/search.json`, against the
+item before it in the whole result, so a page boundary changes nothing. Items
+of a shared page carry `play` 0. The seconds are
+
+```text
+play = 4 + 4 × favorite + 2 × faces − 3 × duplicate
+```
+
+| Signal | Value 1 when | Reason |
+| --- | --- | --- |
+| `favorite` | the entry has the tag `favorite`, in any case | The one explicit statement of worth; a tag, so the Tag panel and MCP `tag` already set it |
+| `faces` | the entry has a detected face | People hold the eye longer than scenery |
+| `duplicate` | the cosine similarity of the SigLIP embedding to the previous item is at least 0.9, and both embeddings have equal model, version, revision and dimensions | Bursts and retakes take one second each |
+
+The seconds range from 1 to 10, so nothing clamps them. The first item and an
+entry without a compatible embedding are never duplicates. `seconds` stays the
+length of a video. See [the play time](go/cmd/reveries/search.go).
 
 ## In-process MCP
 
@@ -314,6 +565,13 @@ The editor and Details share one panel slot: a 400 px side panel on desktop and
 a sheet on a phone. A shared viewer shows one visible entry and has no Home,
 search, adjacent movement or query-expanding link.
 
+For a signed-in user the page state carries `user`: the username, the name,
+and the storage name of the 128 px preview of the chosen picture, present only
+while the user's filter shows that entry. On Home the Settings control shows
+the picture as a 32 px circle, and its menu leads with Account, a link to
+`auth/`. The viewer's Actions list Use as my picture, a link to
+`auth/?picture=<id>`, except on a shared page.
+
 Pending and failed tag events live in application memory across panel changes.
 A retry sends the same event ID and targets. The server response clears a
 successful request, and SSE refreshes projected tags. There is no durable
@@ -340,9 +598,8 @@ release has final acceptance.
 | `make right` | Go vet, staticcheck, vulnerability scan, React type, build, and browser size checks, and Python type checks |
 | `make image-test` | Runtime and inference image checks through the image harness |
 
-[Spec 2/5](specs/2/5-server-owned-search.md) records redesign measurements and
-remaining gaps. Model, image, and deployed smoke gates remain release
-requirements; local browser acceptance does not establish those results.
+RV169 in [BUGS.md](BUGS.md) records the remaining latency gap. Model, image,
+and deployed smoke gates remain release requirements; local browser acceptance does not establish those results.
 Go test and analysis commands use `./...`, so a new package enters the gate
 without a Makefile edit. Expected IDs, bytes, selections and status codes come
 from reviewed fixtures or product rules, never from Node or the function under
@@ -351,7 +608,7 @@ clean images, a complete real-model data cycle, and browser flows with no
 required skip.
 
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
-[local flow cases](tests/e2e/specs/local-flow.spec.js), and
+[end-to-end fixtures and flows](tests/e2e/README.md), and
 [image targets](scripts/image.mk). Runtime image checks enforce 512 MiB for
 the gallery and 3 GiB for the inference app. The
 [Ansible role](deploy/ansible/README.md) manages the development deployment.

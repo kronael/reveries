@@ -1,5 +1,53 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Users live in a file the server owns, `server.auth.usersFile`. The admin page at `/admin/` adds,
+  edits and deletes users, sets filters and passwords, and shows which sources, directories and tags
+  each user sees. A saved change holds on the next request.
+- Sign-in with Google or Facebook through `server.auth.google` and `server.auth.facebook`. An admin
+  sends an invite link that binds one provider account to one user. The session cookie
+  `reveries_session` lasts 30 days.
+- The 401 body is a sign-in page with a link per configured provider and a Basic password link. The
+  `WWW-Authenticate: Basic` header stays.
+- The account page at `/auth/` sets a name, a picture and a password, and signs out. The viewer's
+  Use as my picture and Settings then Account open it, and Settings shows the picture.
+- The slideshow at `/play?q=` plays any photo list. Every search item carries `play`, 1 to 10
+  seconds from the `favorite` tag, a detected face and similarity to the photo before it.
+- `server.auth.trustedProxies` names the proxies whose `X-Forwarded-For` header is read.
+- Home continues into the photo stream after the categories.
+
+### Changed
+
+- **Breaking:** with users configured and no `server.auth.public.filter`, a request from an allowed
+  address without credentials sees no entry. RV174 records that such a request is not challenged.
+- **Breaking:** `X-Forwarded-For` is read only from a peer in `server.auth.trustedProxies`, and `all`
+  is refused. The gate checks the session, then Basic credentials, then the address rules.
+- **Breaking:** a request whose `Host` is not the host of `server.publicUrl`, `localhost` or an IP
+  literal gets 421. `server.publicUrl` has to be an absolute http or https URL, and a sign-in
+  provider needs https.
+- **Breaking:** the server sends no CORS headers. A cross-origin write to a gated route is 403, and
+  `POST /api/events` needs `application/json`.
+- With users configured, `/files` and `/api/sources` answer `Cache-Control: private`, and
+  `/api/sources` sends `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
+- Counts, dates and sizes read as text for people. Search suggestions are one-line chips. Native
+  controls render dark, and every screen has one content column and one scroll root.
+- The viewer bar overlays the photo and names the date and the position in the query.
+
+### Fixed
+
+- A filtered user can no longer reach the files, originals, tags or events of an entry the filter
+  hides (RV83). An event with a hidden target is left out of the event list and the stream, and a
+  tag write needs every target visible.
+- A forged `X-Forwarded-For` no longer opens the gate (RV89). A wrong user name from an allowed
+  address stays anonymous (RV104).
+- A filter or query with an expression nothing serves fails instead of matching every entry (RV92).
+- A password with a colon signs in (RV132), and refusal logs quote the user name (RV133).
+- `reveries server --user` and `--ip-whitelist-rule` start (RV94).
+- `around` naming a missing or hidden entry answers the page at `offset` instead of 404.
+
 ## [v0.1.1] — 20261014
 
 > Reveries v0.1.1 — native pipeline and plain browsing

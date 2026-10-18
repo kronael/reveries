@@ -161,10 +161,12 @@ identity, and dimensions.</dd>
 metadata. Explicit <code>semantic:</code> works in both. Known order keys keep
 their default direction and date tie breaker.</dd>
 <dt>Security</dt>
-<dd>No configured users means an open instance. Configured Basic auth, trusted
-IP rules, and public or per-user filters cover the mounted API, media, webapp,
-and MCP endpoint. Health and readiness stay outside auth. OAuth and tag-path
-ACLs are deferred.</dd>
+<dd>No configured users means an open instance. With users, a session cookie
+from a Google or Facebook sign-in, Basic auth, or an allowed address, as
+anonymous, admits a request, in that order. Per-user filters decide which photos, files, tags and
+events each user reaches on every route, and anonymous sees nothing unless a
+public filter says otherwise. Health, readiness, static assets and the sign-in
+routes stay outside auth.</dd>
 <dt>Deferred work</dt>
 <dd>Caption generation is deferred. The current image and a live development
 apply still need their final checks. This page does not claim deployment or

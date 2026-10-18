@@ -2,15 +2,6 @@
 |------|--------|---------|
 | [0/1-gallery-prior-art.md](0/1-gallery-prior-art.md) | reference | Fork comparison and base choice |
 
-## Ships today
-
-| Spec | Status | Summary |
-|------|--------|---------|
-| [1/1-user-access.md](1/1-user-access.md) | planned | The user filter is the permission; users in one file, a server-HTML admin page, six defects fixed |
-| [1/2-sign-in.md](1/2-sign-in.md) | planned | Google and Facebook OAuth sessions beside Basic auth; one invite link binds the provider's id to a user |
-| [1/3-account-page.md](1/3-account-page.md) | planned | Each user's name, picture and password change on a server-HTML page |
-| [1/4-slideshow.md](1/4-slideshow.md) | planned | Play any query with a server-computed time per photo, caption and details on the slide |
-
 ## Sharing and data
 
 | Spec | Status | Summary |

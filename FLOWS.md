@@ -1,7 +1,7 @@
 # Reveries user and operator flows
 
 The V1 sections of this file are the active release contract.
-The later advanced redesign follows [spec 4/1](specs/4/1-photo-browse-home.md).
+The later advanced redesign is a separate scope.
 User tasks below are target contracts, not deployment claims. Operator flows
 retain their existing CLI/server boundary.
 
@@ -35,6 +35,31 @@ Default is off, legacy true preferences do not grant consent, and shared scope
 never expands into diagnostic or global navigation. Existing zoom, video,
 originals and ordinary copied-link behavior remain.
 
+Play: choose the Play icon in the bar on Home, Photos, search results or a
+category screen. The slideshow plays that list on black, each photo for the
+seconds the server sets, from 1 to 10, longer for a favorite or a face and
+shorter for a near-duplicate of the photo before it. Actions offer Pause or
+Play, Previous, Next and Open, which opens the viewer in the same query. Return
+leaves, and so does Escape while no button has focus. To make a photo play longer, give it the tag `favorite` in
+the viewer's Tag panel.
+
+Sign in: a request without credentials gets the sign-in page. Choose Continue
+with Google or Facebook, or Sign in with a password, which raises the browser's
+Basic dialog. A person without an account at the gallery opens the invite link
+an admin sends, which binds the provider account to their user at the first
+sign-in. The session lasts 30 days, and a server restart ends it. Sign out is
+on the account page.
+
+Account: Settings then Account opens `/auth/`. The user sets a name and a
+picture, and changes the password. In the viewer, Use as my picture opens that
+page with the photo filled in. A password change needs the current password
+when one is set.
+
+Administer: an admin opens `/admin/`, adds a user with a filter, sets a
+password or sends an invite, unlinks a provider, deletes a user, and reads the
+Who sees what table. A saved change holds on the next request. A user who is
+deleted, or whose password or provider link changes, loses their sessions.
+
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior
@@ -43,7 +68,7 @@ and TV help acceptance belong only to the later target.
 
 ## Later advanced user flows
 
-These flows describe spec 4/1's mosaic and advanced interaction target. They do
+These flows describe the later mosaic and advanced interaction target. They do
 not expand V1 implementation scope.
 
 ### Browse a category in two selections
@@ -355,5 +380,5 @@ tests, mounted component tests, and disposable whole flows. Real-model gates
 use 176 licensed photos and require complete artifacts, compatible model
 identity, and retrieval quality. `make image-test` verifies runtime behavior,
 memory limits, and clean shutdown. `make smoke` checks the deployed gallery
-without changing its data. Local redesign evidence and its remaining gaps live
-in [spec 2/5](specs/2/5-server-owned-search.md).
+without changing its data. RV169 in [BUGS.md](BUGS.md) records the remaining
+latency gap.

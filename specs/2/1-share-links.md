@@ -10,9 +10,9 @@ more than the user who made it may see.
 
 ## Problem
 
-Visibility has one mechanism, the user filter of
-[spec 1/1](../1/1-user-access.md), and with users configured nothing is public
-without it. A share link today is `/share/<entry id>` (`SharePath`,
+Visibility has one mechanism, the user filter
+([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route)),
+and with users configured nothing is public without it. A share link today is `/share/<entry id>` (`SharePath`,
 `go/internal/server/social_meta_tags.go:137`; `IsShareID`,
 `go/internal/server/social_meta_tags.go:16`) and carries no permission: the
 page runs `id:<id>` through the requesting user's filter
@@ -42,11 +42,12 @@ takes their links with them.
 
 **The named people are gallery users.** A share with usernames opens for a
 request whose verified user is in the list, signed in with a password or
-through Facebook ([spec 1/2](../1/2-sign-in.md)); a request without a
-user gets the sign-in page of spec 1/2 with `return` set to the link, and a
-signed-in user outside the list gets 403. The audience is usernames, not
-addresses: the people the owner names are users of spec 1/1, bound by an
-invite, and Facebook hands the gallery no address. A share with an empty list
+through Google or Facebook
+([ARCHITECTURE.md](../../ARCHITECTURE.md#one-provider-table-drives-google-and-facebook-sign-in));
+a request without a user gets the sign-in page with `return` set to the link,
+and a signed-in user outside the list gets 403. The audience is usernames, not
+addresses: the people the owner names are gallery users, bound by an invite,
+and the providers hand the gallery no address. A share with an empty list
 is the bearer link, and the token is the whole secret.
 
 **The token is the link, kept in clear.** Sixteen characters of the lowercase

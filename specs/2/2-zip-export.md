@@ -14,7 +14,8 @@ The viewer downloads one original at a time from a downloadable source
 The owner wants a section, a year, a trip, a folder or a search as one zip,
 and wants to share that zip by link the way a photo is shared. A section is
 a query (ARCHITECTURE.md, Query paths: the complete ready `query`; `go/cmd/reveries/suggest.go:19`),
-what a user may see is their filter ([spec 1/1](../1/1-user-access.md)), and a
+what a user may see is their filter
+([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route)), and a
 share is a query with an audience ([spec 2/1](1-share-links.md)); the
 archive is what remains.
 

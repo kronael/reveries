@@ -42,8 +42,9 @@ events file is the one durable record of user changes: one lock, one
 idempotent append with conflict detection
 (`go/internal/events/accept.go:104-164`), one reprojection and one SSE
 publish per accepted event (`go/cmd/reveries/state.go:85-103`), and the
-RV83 rule of [spec 1/1](../1/1-user-access.md) on `POST /api/events` covers
-comments with no second gate. A second file in the shape of `shares.jsonl`
+visibility rule on `POST /api/events`
+([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route))
+covers comments with no second gate. A second file in the shape of `shares.jsonl`
 ([spec 2/1](1-share-links.md)) would need its own lock, reader, projection
 and publish. A HomeGallery reader loses nothing: its events package parses
 every line whole and applies only `addTag` and `removeTag`, marking the
@@ -58,11 +59,11 @@ an append-only log cannot forget and a dictated sentence saved by mistake
 needs a way back; the file keeps both lines.
 
 **The filter is the audience.** A user reads the comments of a photo their
-filter shows and writes on a photo their filter shows, the rule tags follow
-(spec 1/1, RV83). The author is the request's username; a request without
-one, a whitelisted address or a gallery without users, writes a comment
-with no `user`. The RV104 fix of spec 1/1 ships first, because until then a
-name in an unchecked Basic header is the author. A share link shows no
+filter shows and writes on a photo their filter shows, the rule tags follow.
+The author is the request's username; a request without one, a whitelisted
+address or a gallery without users, writes a comment with no `user`. The
+gate names a user only after a session or the Basic credentials verify them,
+so the author is never an unchecked name. A share link shows no
 comments: the entry route under `/share/{token}/` omits them and the share
 surface has editing disabled (`go/internal/server/social_meta_tags.go:154-170`).
 A remark meant for the family is not part of a photo handed to a link, and a
@@ -218,7 +219,7 @@ contain; `make test-models` runs it in sequence with the other model gates.
 - An admin removing another user's comment; replies and threads; mentions;
   notifications.
 - A `comment:` query key, and comments in bare-text search.
-- Comments on the slide of [spec 1/4](../1/4-slideshow.md), and in XMP export.
+- Comments on the slide of the slideshow, and in XMP export.
 - An MCP `comment` tool; a comment on a selection of many photos.
 - The "local trivial model" that cleans dictated text, and any GPU.
 - The browser's Web Speech API: Chrome sends the audio to Google; the owner

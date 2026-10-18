@@ -26,9 +26,8 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 Go runs queries against one immutable gallery generation and returns thin
 search pages, suggestions, and individual entries. React renders those results
 and refreshes its loaded window after server events. There is no page or
-query-result cache. The planned [SQLite view cache](specs/2/4-page-view-cache.md)
-is separate future work. [Spec 2/5](specs/2/5-server-owned-search.md) records the
-current serving contract, measurements, and remaining acceptance gaps.
+query-result cache. RV169 in [BUGS.md](BUGS.md) records the measured latency
+gap at 100,000 entries.
 
 Node is required to build and test the browser. It is not part of the product
 runtime. The runtime image contains the Go executable, the built webapp, media
@@ -39,11 +38,12 @@ runs the first three stages for configured sources. The server can import on
 startup and watch sources for later changes. It reloads the database and event
 file without losing the last good generation when a replacement is invalid.
 
-The native server supplies Basic and trusted-IP authentication, URL-prefix
-mounting, public and per-user query filters, browser event streaming, original
-source access, and durable tags. Tags and exact source directories group
-photos. Its Streamable HTTP MCP endpoint exposes four tools: `search`,
-`get_entry`, `tag`, and `plugins`.
+The native server supplies sign-in with a password, Google or Facebook,
+per-user and public query filters, an admin page and an account page,
+URL-prefix mounting, browser event streaming, original source access, durable
+tags, and a slideshow that plays any photo list. Tags and exact source
+directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
+`search`, `get_entry`, `tag`, and `plugins`.
 
 ## Development
 
@@ -61,9 +61,9 @@ make right
 model-free inference, and migration tests. The root targets also cover strict
 Go, Python, and React checks, component tests, and disposable whole flows.
 `make test-all` adds the build, server latency, component, whole-flow,
-real-model, and pipeline checks. The measured RV169 latency gap remains open
-in [spec 2/5](specs/2/5-server-owned-search.md#acceptance-and-gaps). Those checks need more time, memory, media tools, and browser
-dependencies than the fast suite.
+real-model, and pipeline checks. The measured RV169 latency gap remains open.
+Those checks need more time, memory, media tools, and browser dependencies than
+the fast suite.
 
 The root `reveries.config.schema.json` is generated. Its sources are
 `schema/base.schema.json`, the other `schema/*.schema.json` fragments, and
@@ -104,9 +104,71 @@ webapp:
 ```
 
 This development example is an open instance because it has no `server.auth`
-users. Configured Basic authentication covers the application routes. Health
-and readiness remain outside auth. OAuth, tag-path ACLs, and caption generation
-are deferred.
+users. Caption generation is deferred.
+
+### Access
+
+Users make a gallery private. Each user has a filter, and the server ANDs it
+onto every query of that user, so a tag, folder or source named in one line is
+all that user sees. Health and readiness checks, static assets and the sign-in
+routes stay open.
+
+```yaml
+server:
+  publicUrl: https://gallery.example/reveries/
+  auth:
+    usersFile: /srv/data/reveries_dev/users.yml
+    rules:
+      - deny: all
+    trustedProxies:
+      - 127.0.0.1
+    google:
+      clientId: <client id>
+      clientSecret: <client secret>
+```
+
+- `server.auth.usersFile` is a YAML list of users that the server reads at
+  start and rewrites on every edit on the admin or account page. The file has
+  to exist and list one admin. Inline `server.auth.users` work too, and the
+  admin and account pages then only read them. Setting both is an error.
+- `server.auth.rules` decide which addresses need no credentials. The default
+  allows loopback and denies the rest. A request from an allowed address
+  without credentials is anonymous and sees what `server.auth.public.filter`
+  names, which is nothing when the key is absent. `deny: all` makes every
+  client sign in.
+- `server.auth.trustedProxies` lists the IPv4 networks of the proxies in front
+  of the gallery. Only their `X-Forwarded-For` is read, and `all` is refused. A
+  proxy on the same host needs this key or `deny: all`, else every visitor is
+  anonymous.
+- `server.publicUrl` is the address people type. A request with another `Host`
+  than its host, `localhost` or an IP literal gets 421, so a gallery reached by
+  a LAN hostname sets it. A session cookie is `Secure` and has the path of this
+  URL.
+- `server.auth.google` and `server.auth.facebook` take `clientId` and
+  `clientSecret`. Each turns that provider on and needs an https `publicUrl`.
+  The redirect URI to register at the provider is
+  `<publicUrl>auth/google/callback` or `<publicUrl>auth/facebook/callback`.
+
+To create the first admin, make a password hash with the generator in the
+`server.auth.users` description of `reveries.config.schema.json`, write the
+users file with mode 0600, set `usersFile`, and start the server:
+
+```yaml
+- username: admin
+  admin: true
+  password: "<{SHA256-salted} hash>"
+```
+
+Sign in with these credentials and open `/admin/` to add users, set filters
+and passwords, and see who sees what. A quoted password `"{PLAIN}secret"`
+also works until its owner changes it on the account page at `/auth/`. To let a
+person sign in with Google or Facebook, choose Invite on their form and send
+the link once. The link works for seven days and binds the first account that
+uses it.
+
+Two limits are open in [BUGS.md](BUGS.md). A request from an allowed address
+is never challenged, so it cannot sign in from that address (RV174). Nothing
+limits password guesses (RV176).
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their
@@ -190,7 +252,7 @@ the workflow.
 
 ## Project records
 
-- [specs/index.md](specs/index.md) lists the design records.
+- The `specs` directory holds the design records of planned work.
 - [BUGS.md](BUGS.md) is the open defect queue.
 - [USELESS.md](USELESS.md) records the case against the project.
 - [INSTALL.md](INSTALL.md) covers installation.

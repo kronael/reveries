@@ -46,7 +46,7 @@
           ]
         },
         "publicUrl": {
-          "description": "The public URL of the gallery instance",
+          "description": "The public URL of the gallery instance. Its host is, besides localhost and IP literals, the only Host the server answers; any other Host gets 421. Its path is the path of the session cookie, and sign-in providers need an https URL.",
           "examples": [
             "https://acme.com/gallery"
           ],
@@ -167,7 +167,7 @@
               ]
             },
             "google": {
-              "description": "Google sign-in. Offered only when clientId and clientSecret are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/google/callback.",
+              "description": "Google sign-in. Offered only when clientId and clientSecret are both set, and needs an https server.publicUrl: the redirect URI to register is <publicUrl>auth/google/callback.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -180,7 +180,7 @@
               }
             },
             "facebook": {
-              "description": "Facebook sign-in. Offered only when clientId (the app id) and clientSecret (the app secret) are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/facebook/callback.",
+              "description": "Facebook sign-in. Offered only when clientId (the app id) and clientSecret (the app secret) are both set, and needs an https server.publicUrl: the redirect URI to register is <publicUrl>auth/facebook/callback.",
               "type": "object",
               "additionalProperties": false,
               "properties": {
@@ -252,7 +252,7 @@
               }
             },
             "trustedProxies": {
-              "description": "IPv4 networks of the reverse proxies in front of the server. Only a request from one of them has its X-Forwarded-For header read: the client is the first address from the right that is not a trusted proxy. Without it the client is the peer address.",
+              "description": "IPv4 networks or localhost of the reverse proxies in front of the server. Only a request from one of them has its X-Forwarded-For header read: the client is the first address from the right that is not a trusted proxy. Without it the client is the peer address. The value all is refused.",
               "type": "array",
               "items": {
                 "type": "string",

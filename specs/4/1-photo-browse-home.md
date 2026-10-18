@@ -49,7 +49,7 @@ The detailed derivation question is outside this contract. Approving automatic
 grouping requires a separate scope decision and amendments to those drafts.
 No page cache, new share scheme, htmx surface or collection model belongs here.
 Basic user-triggered slideshow is part of this later target. The
-server-computed adaptive slideshow of [spec 1/4](../1/4-slideshow.md) is a separate spec.
+server-computed adaptive slideshow of ARCHITECTURE.md (Events and tags) ships in V1.
 
 ## Hierarchy and group meaning
 

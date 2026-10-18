@@ -1,7 +1,7 @@
 # Reveries visual design
 
 The V1 sections of this file are the active release contract.
-[Spec 4/1](specs/4/1-photo-browse-home.md) retains the later advanced target.
+The later advanced target is a separate scope.
 These descriptions do not certify source conformance or device accessibility.
 SCREENS owns composition and FLOWS owns tasks.
 
