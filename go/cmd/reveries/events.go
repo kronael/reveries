@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -80,7 +81,7 @@ func (streams *eventStreams) close() {
 	}
 }
 
-func (gallery *Gallery) handleEvents(writer http.ResponseWriter, _ *http.Request) {
+func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.Request) {
 	database, err := events.Read(gallery.EventsFile)
 	if errors.Is(err, os.ErrNotExist) {
 		writeError(writer, http.StatusNotFound, eventsMissingMessage)
@@ -90,6 +91,21 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, _ *http.Request
 		writeError(writer, http.StatusInternalServerError,
 			"Loading event file failed. See server logs")
 		return
+	}
+
+	if gallery.gated {
+		var ids []string
+		for _, event := range database.Data {
+			ids = append(ids, event.TargetIDs...)
+		}
+		shown, err := gallery.visibility(request, gallery.snapshot(), ids)
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not check access")
+			return
+		}
+		database.Data = slices.DeleteFunc(database.Data, func(event events.Event) bool {
+			return !everyShown(shown, event.TargetIDs)
+		})
 	}
 
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -129,6 +145,15 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 	message, err := json.Marshal(event)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, "Could not encode the event")
+		return
+	}
+	shown, err := gallery.visibility(request, gallery.snapshot(), event.TargetIDs)
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not check access")
+		return
+	}
+	if !everyShown(shown, event.TargetIDs) {
+		writeError(writer, http.StatusForbidden, "Event targets an entry you cannot see")
 		return
 	}
 	accepted, err := gallery.acceptEvent(event)
@@ -191,6 +216,13 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 			if !open {
 				return
 			}
+			shown, err := gallery.streamVisible(request, message)
+			if err != nil {
+				return
+			}
+			if !shown {
+				continue
+			}
 			if !writeStreamMessage(writer, message) {
 				return
 			}
@@ -202,6 +234,22 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 			flusher.Flush()
 		}
 	}
+}
+
+// streamVisible is true when the requesting user may see every entry the
+// message's event targets; a message without targets goes to everyone.
+func (gallery *Gallery) streamVisible(request *http.Request, message []byte) (bool, error) {
+	var event struct {
+		TargetIDs []string `json:"targetIds"`
+	}
+	if json.Unmarshal(message, &event) != nil || len(event.TargetIDs) == 0 {
+		return true, nil
+	}
+	shown, err := gallery.visibility(request, gallery.snapshot(), event.TargetIDs)
+	if err != nil {
+		return false, err
+	}
+	return everyShown(shown, event.TargetIDs), nil
 }
 
 var databaseReloadMessage = []byte(`{"type":"server","action":"databaseReloaded"}`)

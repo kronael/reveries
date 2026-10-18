@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
@@ -34,6 +35,25 @@ func (gallery *Gallery) handleSources(
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
+	generation := gallery.snapshot()
+	var entry *query.Entry
+	if generation != nil {
+		entry = generation.bySource[sourceKey(indexName, filename)]
+	}
+	if entry == nil {
+		writeError(writer, http.StatusNotFound, "File not found")
+		return
+	}
+	id := entryID(entry)
+	shown, err := gallery.visibility(request, generation, []string{id})
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not check access")
+		return
+	}
+	if !shown(id) {
+		writeError(writer, http.StatusNotFound, "File not found")
+		return
+	}
 	handle, info, err := server.OpenRegularFileInRoot(root, filename)
 	if err != nil {
 		writeError(
@@ -46,5 +66,7 @@ func (gallery *Gallery) handleSources(
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
 	writer.Header().Set("Cache-Control", gallery.cacheScope()+", max-age=7200")
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
+	writer.Header().Set("Content-Disposition", "attachment")
 	server.ServeOpenFile(writer, request, handle, info)
 }

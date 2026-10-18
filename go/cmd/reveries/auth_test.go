@@ -274,6 +274,7 @@ func TestASameOriginEventMustBeJSON(t *testing.T) {
 	routes := newRoutes(t, withUsers)
 	sameOrigin := map[string]string{
 		"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-origin",
+		"Authorization": basicHeader("alice:secret")["Authorization"],
 	}
 	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
 		tagEvent, sameOrigin).Code
@@ -289,7 +290,10 @@ func TestASameOriginEventMustBeJSON(t *testing.T) {
 
 func TestThePublicOriginMayWrite(t *testing.T) {
 	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
-	headers := map[string]string{"Origin": "https://krons.cx"}
+	headers := map[string]string{
+		"Origin":        "https://krons.cx",
+		"Authorization": basicHeader("alice:secret")["Authorization"],
+	}
 	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
 		tagEvent, headers).Code
 	if got != http.StatusCreated {

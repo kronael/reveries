@@ -549,29 +549,6 @@ The query fixtures carry no such letters.
   Final_Sigma context), used by `ToLower`; pin it with a case that carries
   both letters.
 
-## RV83 — A filtered user can fetch the files of an entry the filter hides (2026-10-04, open)
-
-`user filter` constrains database, search, suggestion, entry, index, and share
-queries, including similarity seeds. `/files/<path>` serves any file under
-the storage directory to anyone the auth gate lets through (`handleFiles`), so a user
-whose filter hides an entry still gets its
-previews and originals by URL. A path is a content hash, so it has to be known
-first; the events routes do not run a query either and carry entry ids.
-`handlePushEvent` (`go/cmd/reveries/events.go`) and the MCP `tag` tool accept
-target ids the user's filter hides, because neither runs a query, so the gap
-is on the write side too.
-
-- **Severity:** medium
-- **Scope:** Go server, per-user access control
-- **Affected:** `/files/*`, `/api/events.json`, `/api/events/stream`, and every
-  other route that does not run a query
-- **Source:** `go/cmd/reveries/main.go` `handleFiles`
-- **Measured:** `go/cmd/reveries/events_test.go::TestAFilteredUserCannotTagAHiddenEntry`
-- **Status:** open
-- **Fix:** the tag ACL step's server-side enforcement on every surface: resolve
-  a storage path to its owning entry and run it through the user's query
-  before serving.
-
 ## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
 
 Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
@@ -750,26 +727,6 @@ same input.
 - **Status:** open
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
-
-## RV105 — `/api/sources` serves any file under a source as active content (2026-10-12, open)
-
-The sources route opens any regular file under a downloadable source by name,
-excluded or never indexed, and sends HTML and SVG as `text/html` and
-`image/svg+xml` with no `nosniff`, CSP or `Content-Disposition`. A file dropped
-into a synced source folder runs script on the gallery's origin. Observed:
-`.git/config` (excluded) 200 with its content; `page.html` 200 `text/html`;
-`evil.svg` 200 `image/svg+xml`. Whether the TypeScript server's `sendFile`
-does the same was not checked.
-
-- **Severity:** medium
-- **Scope:** Go server, `GET /api/sources/<index>/<path>`
-- **Affected:** every downloadable source
-- **Source:** `go/cmd/reveries/sources.go`
-- **Measured:** `go/cmd/reveries/server_sources_test.go::TestSourcesServeOnlyInertIndexedFiles`
-- **Status:** open
-- **Fix:** serve only files that belong to an indexed entry the user can see,
-  with `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
-  sandbox` or `Content-Disposition: attachment`.
 
 ## RV107 — `run import` skips config validation; two sources with one index name publish a corrupt database (2026-10-12, open)
 

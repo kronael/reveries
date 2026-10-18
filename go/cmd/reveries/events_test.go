@@ -373,42 +373,22 @@ func (response *streamResponse) body() string {
 	return response.data.String()
 }
 
-// handlePushEvent runs no query, so a user whose filter hides an entry can
-// still tag it by id.
 func TestAFilteredUserCannotTagAHiddenEntry(t *testing.T) {
-	t.Skip("RV83: handlePushEvent runs no query")
 	routes := newRoutes(t, "server:\n  auth:\n    users: "+
 		"[{username: alice, password: '{PLAIN}secret', filter: 'id:e268dbb03b'}]\n")
-	var listing struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	all := call{path: "/api/database.json", peer: loopback}.serve(routes)
-	if err := json.Unmarshal(all.Body.Bytes(), &listing); err != nil {
-		t.Fatal(err)
-	}
-	hidden := ""
-	for _, entry := range listing.Data {
-		if !strings.HasPrefix(entry.ID, "e268dbb03b") {
-			hidden = entry.ID
-			break
-		}
-	}
-	if hidden == "" {
-		t.Fatal("the fixture has no entry outside the filter")
-	}
+	hidden := "403eb372e8727ba9a6b3509f54721a20a900dea6"
 	event := `{"type":"userAction","id":"hidden-1","targetIds":["` + hidden + `"],` +
 		`"actions":[{"action":"addTag","value":"x"}]}`
 	request := httptest.NewRequest(http.MethodPost, "/api/events", strings.NewReader(event))
 	request.RemoteAddr = remote
+	request.Host = "localhost:3000"
 	request.Header.Set("Content-Type", "application/json")
 	for name, value := range basicHeader("alice:secret") {
 		request.Header.Set(name, value)
 	}
 	response := httptest.NewRecorder()
 	routes.ServeHTTP(response, request)
-	if response.Code == http.StatusCreated || response.Code == http.StatusOK {
-		t.Errorf("alice tagged entry %s that her filter hides: status %d", hidden, response.Code)
+	if response.Code != http.StatusForbidden {
+		t.Errorf("alice tagging entry %s that her filter hides: status %d, want 403", hidden, response.Code)
 	}
 }

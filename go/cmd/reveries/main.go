@@ -66,6 +66,9 @@ type Gallery struct {
 	config *galleryConfig
 	logger *log.Logger
 	auth   *server.Auth
+	// gated is true when a user filter can hide an entry: the gallery has
+	// users or a public filter. An open gallery shows every id, known or not.
+	gated bool
 
 	trusted []server.WhitelistRule
 
@@ -174,6 +177,7 @@ func loadConfiguredGallery(
 		config:     config,
 		logger:     logger,
 		auth:       auth,
+		gated:      auth != nil || config.publicFilter() != nil,
 		trusted:    trusted,
 		queries:    queries,
 		sources:    downloadableSources,
@@ -496,6 +500,18 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
+	if gallery.gated {
+		id := storageEntryID(name)
+		shown, err := gallery.visibility(request, gallery.snapshot(), []string{id})
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not check access")
+			return
+		}
+		if !shown(id) {
+			writeError(writer, http.StatusNotFound, "File not found")
+			return
+		}
+	}
 	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
 	if err != nil {
 		writeError(writer, http.StatusNotFound, "File not found")
@@ -507,6 +523,19 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		"Cache-Control", gallery.cacheScope()+", max-age=172800, immutable",
 	)
 	server.ServeOpenFile(writer, request, handle, info)
+}
+
+// storageEntryID reads the entry id out of a storage name
+// "<id[0:2]>/<id[2:4]>/<id[4:]>-<suffix>". A name of any other shape gives "",
+// which names no entry.
+func storageEntryID(name string) string {
+	first, rest, _ := strings.Cut(name, "/")
+	second, last, _ := strings.Cut(rest, "/")
+	prefix, _, _ := strings.Cut(last, "-")
+	if len(first) != 2 || len(second) != 2 || strings.Contains(last, "/") {
+		return ""
+	}
+	return first + second + prefix
 }
 
 func (gallery *Gallery) cacheScope() string {

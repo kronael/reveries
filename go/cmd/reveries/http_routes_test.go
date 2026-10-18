@@ -32,10 +32,6 @@ type httpTestGallery struct {
 
 func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 	t.Helper()
-	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
-	if err != nil {
-		t.Fatal(err)
-	}
 	storage := t.TempDir()
 	source := t.TempDir()
 	webapp := t.TempDir()
@@ -67,8 +63,30 @@ func newHTTPTestGallery(t *testing.T, extraConfig string) httpTestGallery {
 		t.Fatal(err)
 	}
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, fixtureEntries, err := readDatabase(filepath.Join(fixture, "database.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The source files belong to entries, as the sources route requires.
+	entries := []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","tags":[],` +
+			`"files":[{"index":"photos","filename":"photo.jpg"}]}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","tags":[],` +
+			`"files":[{"index":"photos","filename":"2025-02-22 Camera Roll/DJI_0035.JPG"}]}`),
+	}
+	for _, entry := range fixtureEntries {
+		entries = append(entries, entry.Raw)
+	}
+	database := filepath.Join(t.TempDir(), "database.db")
+	if err := replaceDatabase(database, entries); err != nil {
+		t.Fatal(err)
+	}
 	config := writeConfig(t,
-		"database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+		"database: {file: "+database+"}\n"+
 			"storage: {dir: "+storage+"}\n"+
 			"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
 			"sources:\n"+

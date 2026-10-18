@@ -46,6 +46,46 @@ func (gallery *Gallery) executeQuery(
 	return result, nil
 }
 
+// visibility runs the requesting user's filter over the entries ids name, in
+// one query, and answers which ids that user may see. A gated gallery shows an
+// id that names no entry to nobody.
+func (gallery *Gallery) visibility(
+	request *http.Request, generation *galleryGeneration, ids []string,
+) (func(id string) bool, error) {
+	if !gallery.gated {
+		return func(string) bool { return true }, nil
+	}
+	if generation == nil {
+		return func(string) bool { return false }, nil
+	}
+	entries := make([]*query.Entry, 0, len(ids))
+	for _, id := range ids {
+		if entry := generation.byID[id]; entry != nil {
+			entries = append(entries, entry)
+		}
+	}
+	shown, err := gallery.query(request, entries, "")
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]bool, len(shown))
+	for _, entry := range shown {
+		seen[entryID(entry)] = true
+	}
+	return func(id string) bool { return seen[id] }, nil
+}
+
+// everyShown is true when shown accepts every id: an event is visible only
+// when all its targets are.
+func everyShown(shown func(string) bool, ids []string) bool {
+	for _, id := range ids {
+		if !shown(id) {
+			return false
+		}
+	}
+	return true
+}
+
 func rawEntries(entries []*query.Entry) []any {
 	raws := make([]any, len(entries))
 	for index, entry := range entries {
