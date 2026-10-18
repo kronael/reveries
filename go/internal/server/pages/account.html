@@ -6,6 +6,8 @@
   <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
   {{if .Preview}}<img src="{{.Preview}}" alt="Your picture">{{end}}
   {{if .Name}}<p>{{.Name}}</p>{{end}}
+  {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
+  {{end}}
   {{if .Admin}}<p><a href="../admin/">Manage users</a></p>{{end}}
 </section>
 {{if .SignOut}}<section>

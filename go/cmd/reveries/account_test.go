@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -270,5 +271,77 @@ func TestAccountOfInlineUsersIsReadOnly(t *testing.T) {
 	}
 	if status, _ := visibleCount(routes, "root:rootpw"); status != http.StatusOK {
 		t.Errorf("root after the refused saves: status %d", status)
+	}
+}
+
+const carolUsers = "- username: carol\n  google: g-9\n  filter: id:e268dbb03b\n"
+
+func TestAUserWhoSignedInWithAProviderSetsTheFirstPasswordWithoutACurrentOne(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+carolUsers)
+	routes := gallery.routes()
+	token := gallery.sessions.start("carol")
+	asCarol := func(path string, form url.Values, token string) *httptest.ResponseRecorder {
+		return adminCall{
+			method: http.MethodPost, path: path, form: form, headers: sessionHeader(token),
+		}.serve(routes)
+	}
+
+	page := adminCall{path: "/auth/", headers: sessionHeader(token)}.serve(routes).Body.String()
+	if !strings.Contains(page, "New password") || strings.Contains(page, "Current password") {
+		t.Errorf("the page of a user with no password: %.800s", page)
+	}
+
+	set := asCarol("/auth/password", url.Values{"password": {"first"}}, token)
+	if set.Code != http.StatusSeeOther || set.Header().Get("Location") != "./" {
+		t.Fatalf("first password: status %d to %q: %s", set.Code, set.Header().Get("Location"), set.Body)
+	}
+	if !strings.Contains(string(readBytes(t, file)), "{SHA256-salted}") ||
+		strings.Contains(string(readBytes(t, file)), "first") {
+		t.Errorf("the first password is not stored hashed: %s", readBytes(t, file))
+	}
+	if status, entries := visibleCount(routes, "carol:first"); status != 200 || entries != 1 {
+		t.Errorf("carol with the new password: status %d, %d entries, want 200 and 1", status, entries)
+	}
+	fresh := cookieNamed(set, sessionCookie)
+	if fresh == nil {
+		t.Fatal("no session cookie after the first password")
+	}
+	if status, _ := databaseStatus(routes, remote, fresh.Value); status != 200 {
+		t.Errorf("the cookie after the first password: status %d, want 200", status)
+	}
+
+	page = adminCall{path: "/auth/", headers: sessionHeader(fresh.Value)}.serve(routes).Body.String()
+	if !strings.Contains(page, "Current password") {
+		t.Errorf("the page of a user with a password: %.800s", page)
+	}
+	before := readBytes(t, file)
+	for label, form := range map[string]url.Values{
+		"a wrong current password": {"current": {"wrong"}, "password": {"second"}},
+		"no current password":      {"password": {"second"}},
+	} {
+		if recorder := asCarol("/auth/password", form, fresh.Value); recorder.Code != http.StatusForbidden {
+			t.Errorf("%s: status %d, want 403", label, recorder.Code)
+		}
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused password change changed the users file")
+	}
+
+	changed := asCarol("/auth/password", url.Values{"current": {"first"}, "password": {"second"}}, fresh.Value)
+	if changed.Code != http.StatusSeeOther {
+		t.Fatalf("change: status %d: %s", changed.Code, changed.Body)
+	}
+	if status, _ := databaseStatus(routes, remote, fresh.Value); status != http.StatusUnauthorized {
+		t.Errorf("the session from before the change: status %d, want 401", status)
+	}
+	renewed := cookieNamed(changed, sessionCookie)
+	if renewed == nil || renewed.Value == fresh.Value {
+		t.Fatalf("session cookie after the change: %+v", renewed)
+	}
+	if status, _ := databaseStatus(routes, remote, renewed.Value); status != 200 {
+		t.Errorf("the cookie after the change: status %d, want 200", status)
+	}
+	if status, _ := visibleCount(routes, "carol:second"); status != 200 {
+		t.Errorf("the new password: status %d, want 200", status)
 	}
 }

@@ -267,12 +267,14 @@ func admitted(request *http.Request, username string, ignoreAuth bool) *http.Req
 // Allow decides one request. It names a user only when the session is a known
 // user's (the caller read it from the session cookie, "" for none) or the Basic
 // credentials match; otherwise it lets a request from a whitelisted address
-// through as the anonymous user and answers 401 with a Basic challenge and the
-// sign-in page to every other. A malformed Authorization header is a 500 unless
-// the session names the user. It returns the request to serve and true, or
-// false after answering. On a nil Auth it returns the request as is.
+// through as the anonymous user and refuses every other with a Basic challenge
+// header and refusal, which has to write the 401 status and the sign-in page.
+// A malformed Authorization header is a 500 unless the session names the user.
+// It returns the request to serve and true, or false after answering. On a nil
+// Auth it returns the request as is.
 func (auth *Auth) Allow(
 	writer http.ResponseWriter, request *http.Request, session string,
+	refusal http.Handler,
 ) (*http.Request, bool) {
 	if auth == nil {
 		return request, true
@@ -303,21 +305,26 @@ func (auth *Auth) Allow(
 	}
 
 	writer.Header().Set("WWW-Authenticate", authRealm)
+	refusal.ServeHTTP(writer, request)
+	return nil, false
+}
+
+func (auth *Auth) signInPage(writer http.ResponseWriter, _ *http.Request) {
 	if err := pages.SignIn(writer, http.StatusUnauthorized, pages.SignInData{}); err != nil {
 		auth.log.Printf("Failed to render the sign-in page: %v", err)
 		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
 	}
-	return nil, false
 }
 
 // Middleware serves next for the requests Allow lets through, none of which
-// carries a session. On a nil Auth it returns next unchanged.
+// carries a session, and refuses the rest with the plain sign-in page. On a
+// nil Auth it returns next unchanged.
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	if auth == nil {
 		return next
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if allowed, ok := auth.Allow(writer, request, ""); ok {
+		if allowed, ok := auth.Allow(writer, request, "", http.HandlerFunc(auth.signInPage)); ok {
 			next.ServeHTTP(writer, allowed)
 		}
 	})

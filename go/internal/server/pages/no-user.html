@@ -1,0 +1,9 @@
+{{define "title"}}No user{{end}}
+{{define "content"}}
+<h1>No user for this account</h1>
+<section>
+  <p>No gallery user is linked to this {{.Provider}} account. Ask an admin for an invite link, or give the admin this id:</p>
+  <p><code>{{.ID}}</code></p>
+  <a class="button" href="{{.SignIn}}">Back to sign in</a>
+</section>
+{{end}}

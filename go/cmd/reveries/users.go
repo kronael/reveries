@@ -70,7 +70,9 @@ func (gallery *Gallery) accessFor(request *http.Request) *access {
 func (gallery *Gallery) gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		current := gallery.access()
-		allowed, ok := current.auth.Allow(writer, request, gallery.sessionUser(request))
+		allowed, ok := current.auth.Allow(
+			writer, request, gallery.sessionUser(request), http.HandlerFunc(gallery.refuse),
+		)
 		if !ok {
 			return
 		}
@@ -119,6 +121,7 @@ func validateUsers(users []userConfig) error {
 		return errors.New("no user: an empty list would open the gallery")
 	}
 	seen := map[string]bool{}
+	linked := map[string]string{}
 	admin := false
 	for _, user := range users {
 		name := user.Username
@@ -133,6 +136,17 @@ func validateUsers(users []userConfig) error {
 		}
 		seen[name] = true
 		admin = admin || user.Admin
+		for provider := range providers {
+			id := *user.link(provider)
+			if id == "" {
+				continue
+			}
+			key := provider + " " + id
+			if owner, taken := linked[key]; taken {
+				return fmt.Errorf("the %s id is on both %q and %q", provider, owner, name)
+			}
+			linked[key] = name
+		}
 	}
 	if !admin {
 		return errors.New("no admin user")
@@ -173,7 +187,8 @@ func (gallery *Gallery) editUsers(
 	}
 	gallery.usersMutex.Lock()
 	defer gallery.usersMutex.Unlock()
-	next, err := edit(slices.Clone(gallery.access().users))
+	before := gallery.access().users
+	next, err := edit(slices.Clone(before))
 	if err != nil {
 		return err
 	}
@@ -190,5 +205,35 @@ func (gallery *Gallery) editUsers(
 	gallery.stateMutex.Lock()
 	gallery.accessState = built
 	gallery.stateMutex.Unlock()
+	for _, user := range before {
+		if lostCredential(user, next) {
+			gallery.sessions.endUser(user.Username)
+		}
+	}
 	return nil
+}
+
+func lostCredential(before userConfig, users []userConfig) bool {
+	index := userIndex(users, before.Username)
+	if index < 0 {
+		return true
+	}
+	after := users[index]
+	return replaced(before.Password, after.Password) ||
+		replaced(before.Google, after.Google) ||
+		replaced(before.Facebook, after.Facebook)
+}
+
+func replaced(before, after string) bool {
+	return before != "" && before != after
+}
+
+func (user *userConfig) link(provider string) *string {
+	switch provider {
+	case "google":
+		return &user.Google
+	case "facebook":
+		return &user.Facebook
+	}
+	panic("unknown sign-in provider " + provider)
 }

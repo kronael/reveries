@@ -15,12 +15,34 @@ var (
 	admin   = template.Must(template.ParseFS(files, "base.html", "admin.html"))
 	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
 	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
+	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
 )
 
 // SignInData is what the sign-in page shows. Return is the address of the
 // password link; empty is the page itself, which raises the Basic dialog.
 type SignInData struct {
-	Return string
+	Return    string
+	Providers []SignInProvider
+}
+
+type SignInProvider struct {
+	Label string
+	Href  string
+}
+
+// NoUserData is what the page for an account no user is linked to shows.
+type NoUserData struct {
+	Provider string
+	ID       string
+	SignIn   string
+}
+
+// Link is one sign-in provider on a user: its key in the users file, its
+// name for people, and whether the user has an id there.
+type Link struct {
+	Name   string
+	Label  string
+	Linked bool
 }
 
 // AdminData is what the admin page shows. Columns names the users of the
@@ -34,6 +56,9 @@ type AdminData struct {
 	Groups   []AdminGroup
 }
 
+// AdminUser is one user of the admin page. InviteLink is empty without a
+// pending invite and InviteNote says until when it holds; CanInvite is true
+// while a configured provider is left to link.
 type AdminUser struct {
 	Username     string
 	Name         string
@@ -41,6 +66,10 @@ type AdminUser struct {
 	Admin        bool
 	Count        int
 	CannotSignIn bool
+	Links        []Link
+	CanInvite    bool
+	InviteLink   string
+	InviteNote   string
 }
 
 // AdminGroup is one kind of row of the table; Omitted counts the rows left out.
@@ -67,6 +96,7 @@ type AccountData struct {
 	HasPassword bool
 	Admin       bool
 	SignOut     bool
+	Links       []Link
 }
 
 // Admin writes the admin page with status. The page is built whole first, so
@@ -83,6 +113,12 @@ func Account(writer http.ResponseWriter, status int, data AccountData) error {
 // SignIn writes the sign-in page with status, built whole like Admin.
 func SignIn(writer http.ResponseWriter, status int, data SignInData) error {
 	return render(writer, status, signIn, data)
+}
+
+// NoUser writes the page for an account no user is linked to, built whole
+// like Admin.
+func NoUser(writer http.ResponseWriter, status int, data NoUserData) error {
+	return render(writer, status, noUser, data)
 }
 
 func render(

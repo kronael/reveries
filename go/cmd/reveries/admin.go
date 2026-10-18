@@ -1,10 +1,12 @@
 package main
 
 import (
+	"crypto/rand"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -29,6 +31,15 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		),
 		"/admin/users/{name}/delete": methods(
 			http.HandlerFunc(gallery.handleAdminDelete), http.MethodPost,
+		),
+		"/admin/users/{name}/invite": methods(
+			http.HandlerFunc(gallery.handleAdminInvite), http.MethodPost,
+		),
+		"/admin/users/{name}/cancel-invite": methods(
+			http.HandlerFunc(gallery.handleAdminCancelInvite), http.MethodPost,
+		),
+		"/admin/users/{name}/unlink/{provider}": methods(
+			http.HandlerFunc(gallery.handleAdminUnlink), http.MethodPost,
 		),
 		"/admin/": http.NotFoundHandler(),
 	}
@@ -123,6 +134,54 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 	redirect(writer, "../../")
 }
 
+func (gallery *Gallery) editAdminUser(
+	writer http.ResponseWriter, request *http.Request, back string,
+	change func(user *userConfig) error,
+) {
+	username := request.PathValue("name")
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		index := userIndex(users, username)
+		if index < 0 {
+			return nil, fmt.Errorf("no user %q", username)
+		}
+		return users, change(&users[index])
+	})
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		return
+	}
+	redirect(writer, back)
+}
+
+func (gallery *Gallery) handleAdminInvite(writer http.ResponseWriter, request *http.Request) {
+	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+		user.Invite = rand.Text()
+		user.Invited = time.Now().UTC().Format(time.RFC3339)
+		return nil
+	})
+}
+
+func (gallery *Gallery) handleAdminCancelInvite(writer http.ResponseWriter, request *http.Request) {
+	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+		user.Invite, user.Invited = "", ""
+		return nil
+	})
+}
+
+func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *http.Request) {
+	name := request.PathValue("provider")
+	gallery.editAdminUser(writer, request, "../../../", func(user *userConfig) error {
+		if _, known := providers[name]; !known {
+			return fmt.Errorf("no sign-in provider %q", name)
+		}
+		if *user.link(name) == "" {
+			return fmt.Errorf("%s is not linked to %s", user.Username, providers[name].label)
+		}
+		*user.link(name) = ""
+		return nil
+	})
+}
+
 func (gallery *Gallery) renderAdmin(
 	writer http.ResponseWriter, request *http.Request, status int, message string,
 ) {
@@ -181,7 +240,8 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		if user.Filter != nil {
 			filter = *user.Filter
 		}
-		data.Users = append(data.Users, pages.AdminUser{
+		links := gallery.links(user)
+		shown := pages.AdminUser{
 			Username: user.Username,
 			Name:     user.Name,
 			Filter:   filter,
@@ -189,7 +249,14 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			Count:    len(seen[column]),
 			CannotSignIn: user.Password == "" && user.Google == "" &&
 				user.Facebook == "" && user.Invite == "",
-		})
+			Links:     links,
+			CanInvite: slices.ContainsFunc(links, func(link pages.Link) bool { return !link.Linked }),
+		}
+		if user.Invite != "" && len(links) > 0 {
+			shown.InviteLink = gallery.inviteLink(user.Invite)
+			shown.InviteNote = inviteNote(user)
+		}
+		data.Users = append(data.Users, shown)
 	}
 	return data, nil
 }

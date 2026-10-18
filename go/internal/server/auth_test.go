@@ -305,7 +305,9 @@ func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 			request.Header = http.Header{}
 		}
 		recorder := httptest.NewRecorder()
-		allowed, ok := auth.Allow(recorder, request, test.session)
+		allowed, ok := auth.Allow(
+			recorder, request, test.session, http.HandlerFunc(auth.signInPage),
+		)
 		if test.status == 401 && (ok || recorder.Code != 401) {
 			t.Errorf("%s: admitted %v, status %d, want 401", test.label, ok, recorder.Code)
 		}

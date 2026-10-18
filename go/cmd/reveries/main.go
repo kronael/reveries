@@ -621,6 +621,9 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/auth/sign-in", methods(
 		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead,
 	))
+	for pattern, handler := range gallery.oauthRoutes() {
+		outer.Handle(pattern, handler)
+	}
 	crossOrigin := http.NewCrossOriginProtection()
 	// validated at load
 	origin, _ := server.PublicOrigin(gallery.config.Server.PublicURL)

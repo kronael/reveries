@@ -141,6 +141,7 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 		gallery.renderAccount(writer, request, http.StatusBadRequest, "enter a new password", "")
 		return
 	}
+	signedInBySession := gallery.sessionUser(request) != ""
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, user.Username)
 		if index < 0 {
@@ -160,6 +161,9 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 	if err != nil {
 		gallery.renderAccount(writer, request, http.StatusBadRequest, err.Error(), "")
 		return
+	}
+	if signedInBySession {
+		gallery.startSession(writer, user.Username)
 	}
 	redirect(writer, "./")
 }
@@ -192,6 +196,7 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 		HasPassword: user.Password != "",
 		Admin:       user.Admin,
 		SignOut:     gallery.sessionUser(request) != "",
+		Links:       gallery.links(user),
 	}
 	for _, id := range []string{picture, user.Picture} {
 		preview, err := gallery.pictureName(request, id)

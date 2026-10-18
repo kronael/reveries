@@ -52,7 +52,9 @@ func (c adminCall) serve(handler http.Handler) *httptest.ResponseRecorder {
 func routePaths(routes map[string]http.Handler, unknown string) []string {
 	paths := []string{unknown}
 	for pattern := range routes {
-		paths = append(paths, strings.NewReplacer("{name}", "bob", "{$}", "").Replace(pattern))
+		paths = append(paths, strings.NewReplacer(
+			"{name}", "bob", "{provider}", "google", "{$}", "",
+		).Replace(pattern))
 	}
 	slices.Sort(paths)
 	return paths

@@ -678,6 +678,32 @@
                 "{configDir}/users.yml"
               ]
             },
+            "google": {
+              "description": "Google sign-in. Offered only when clientId and clientSecret are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/google/callback.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "clientSecret": {
+                  "type": "string"
+                }
+              }
+            },
+            "facebook": {
+              "description": "Facebook sign-in. Offered only when clientId (the app id) and clientSecret (the app secret) are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/facebook/callback.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "clientSecret": {
+                  "type": "string"
+                }
+              }
+            },
             "rules": {
               "description": "Rules when the request need authentication\nFirst matching rule wins.\n\nFor public gallery use\nrules:\n  - allow: localhost\n  - deny: all",
               "type": "array",

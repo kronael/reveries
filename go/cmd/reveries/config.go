@@ -54,7 +54,29 @@ type authConfig struct {
 
 	UsersFile string `json:"usersFile"`
 
+	Google   *providerConfig `json:"google"`
+	Facebook *providerConfig `json:"facebook"`
+
 	TrustedProxies []string `json:"trustedProxies"`
+}
+
+type providerConfig struct {
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret"`
+}
+
+func (auth *authConfig) provider(name string) *providerConfig {
+	var settings *providerConfig
+	switch name {
+	case "google":
+		settings = auth.Google
+	case "facebook":
+		settings = auth.Facebook
+	}
+	if settings == nil || settings.ClientID == "" || settings.ClientSecret == "" {
+		return nil
+	}
+	return settings
 }
 
 type publicAuthConfig struct {
@@ -370,6 +392,11 @@ func (config *galleryConfig) validateAuth() error {
 				"server.auth.trustedProxies[%d] %q is not all, localhost or an IPv4 network",
 				index, network,
 			)
+		}
+	}
+	for name := range providers {
+		if auth.provider(name) != nil && config.Server.PublicURL == "" {
+			return fmt.Errorf("server.publicUrl is required with server.auth.%s", name)
 		}
 	}
 	if len(auth.Users) > 0 && auth.UsersFile != "" {

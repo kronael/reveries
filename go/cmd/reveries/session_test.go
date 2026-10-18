@@ -216,3 +216,109 @@ func TestTheSignInPageIsOpenAndReturnsOnlyUnderThePublicBase(t *testing.T) {
 		t.Errorf("POST /auth/sign-in: status %d, want 405", post.Code)
 	}
 }
+
+func TestThePendingSignInsAreTakenOnceAndExpire(t *testing.T) {
+	store := newSessionStore()
+	state := store.begin("google", "/reveries/", "tok")
+	other := store.begin("google", "/reveries/", "")
+
+	if state == other || len(state) < 32 {
+		t.Errorf("states %q and %q are not fresh and long", state, other)
+	}
+	held, found := store.take(state)
+	if !found || held.provider != "google" || held.returnTo != "/reveries/" || held.invite != "tok" {
+		t.Errorf("take = %+v, %v, want what begin stored", held, found)
+	}
+	if _, found := store.take(state); found {
+		t.Error("a taken state was taken again")
+	}
+
+	store.pending[other] = pendingSignIn{provider: "google", expires: time.Now().Add(-time.Second)}
+	if _, found := store.take(other); found {
+		t.Error("an expired state was taken")
+	}
+	if len(store.pending) != 0 {
+		t.Errorf("a taken state stayed in the store: %v", store.pending)
+	}
+
+	store.pending["old"] = pendingSignIn{expires: time.Now().Add(-time.Second)}
+	store.begin("google", "/", "")
+	if _, found := store.pending["old"]; found {
+		t.Error("beginning a sign-in kept an expired one")
+	}
+}
+
+func TestASaveThatRemovesAUserOrReplacesACredentialEndsItsSessions(t *testing.T) {
+	cases := []struct {
+		label    string
+		edit     func(users []userConfig)
+		survives bool
+	}{
+		{"a changed filter", func(users []userConfig) { users[1].Filter = text("id:403eb372e8") }, true},
+		{"a new provider id where there was none", func(users []userConfig) { users[1].Facebook = "f-1" }, true},
+		{"another user's password", func(users []userConfig) { users[0].Password = "{PLAIN}new" }, true},
+		{"a changed password", func(users []userConfig) { users[1].Password = "{PLAIN}new" }, false},
+		{"an unlinked provider", func(users []userConfig) { users[1].Google = "" }, false},
+		{"a replaced provider id", func(users []userConfig) { users[1].Google = "g-2" }, false},
+	}
+	for _, test := range cases {
+		gallery, _ := newUsersGallery(t, rootUsers+bobUsers+"  google: g-1\n")
+		routes := gallery.routes()
+		token := gallery.sessions.start("bob")
+
+		err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+			test.edit(users)
+			return users, nil
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", test.label, err)
+		}
+		want := http.StatusUnauthorized
+		if test.survives {
+			want = http.StatusOK
+		}
+		if status, _ := databaseStatus(routes, remote, token); status != want {
+			t.Errorf("%s: the session gets status %d, want %d", test.label, status, want)
+		}
+	}
+}
+
+func TestADeletedUsersSessionIsNotInheritedByANewUserOfTheSameName(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	token := gallery.sessions.start("bob")
+
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		return slices.DeleteFunc(users, func(user userConfig) bool {
+			return user.Username == "bob"
+		}), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = gallery.editUsers(addUser(userConfig{Username: "bob", Password: "{PLAIN}other"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := databaseStatus(routes, remote, token); status != http.StatusUnauthorized {
+		t.Errorf("the old session of the recreated bob: status %d, want 401", status)
+	}
+}
+
+func TestARefusedSaveLeavesTheSessionsAlone(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	token := gallery.sessions.start("bob")
+
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		return slices.DeleteFunc(users, func(user userConfig) bool {
+			return user.Username == "bob" || user.Admin
+		}), nil
+	})
+	if err == nil {
+		t.Fatal("a save that leaves no admin was accepted")
+	}
+	if status, _ := databaseStatus(routes, remote, token); status != http.StatusOK {
+		t.Errorf("the session after a refused save: status %d, want 200", status)
+	}
+}

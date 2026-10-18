@@ -9,7 +9,20 @@
   {{if .Name}}<p>{{.Name}}</p>{{end}}
   <p>Sees {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
   {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
+  {{$username := .Username}}
+  {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
+  {{if and .Linked $.Editable}}<form method="post" action="users/{{$username}}/unlink/{{.Name}}">
+    <button type="submit">Unlink {{.Label}} from {{$username}}</button>
+  </form>{{end}}
+  {{end}}
+  {{if .InviteLink}}<label>Invite link, {{.InviteNote}}<input readonly value="{{.InviteLink}}"></label>{{end}}
   {{if $.Editable}}
+  {{if .CanInvite}}<form method="post" action="users/{{$username}}/invite">
+    <button type="submit">Invite {{$username}}</button>
+  </form>{{end}}
+  {{if .InviteLink}}<form method="post" action="users/{{$username}}/cancel-invite">
+    <button type="submit">Cancel the invite of {{$username}}</button>
+  </form>{{end}}
   <form method="post" action="users">
     <input type="hidden" name="username" value="{{.Username}}">
     <label>Filter<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
