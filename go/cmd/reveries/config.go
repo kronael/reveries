@@ -387,9 +387,9 @@ func (config *galleryConfig) validateAuth() error {
 		}
 	}
 	for index, network := range auth.TrustedProxies {
-		if !server.IsRuleValue(network) {
+		if network == "all" || !server.IsRuleValue(network) {
 			return fmt.Errorf(
-				"server.auth.trustedProxies[%d] %q is not all, localhost or an IPv4 network",
+				"server.auth.trustedProxies[%d] %q is not localhost or an IPv4 network",
 				index, network,
 			)
 		}

@@ -491,11 +491,14 @@ func TestAnInvalidTrustedProxyIsRefusedAtLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("REVERIES_WEBAPP_DIR", t.TempDir())
-	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
-		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
-		"server:\n  auth:\n    trustedProxies: ['not-a-network']\n")
-	if _, err := loadGallery(config); err == nil ||
-		!strings.Contains(err.Error(), "server.auth.trustedProxies[0]") {
-		t.Errorf("err = %v, want one naming server.auth.trustedProxies[0]", err)
+	for _, value := range []string{"not-a-network", "all"} {
+		config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+			"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
+			"server:\n  auth:\n    trustedProxies: ["+value+"]\n")
+		if _, err := loadGallery(config); err == nil ||
+			!strings.Contains(err.Error(), "server.auth.trustedProxies[0]") {
+			t.Errorf("trustedProxies [%s]: err = %v, want one naming server.auth.trustedProxies[0]",
+				value, err)
+		}
 	}
 }
