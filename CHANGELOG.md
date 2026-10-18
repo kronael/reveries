@@ -1,6 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.2] — 20261018
+
+> Reveries v0.1.2 — sign-in, admin page and slideshow
+>
+> Users sign in and see the photos their filter allows, an admin manages them on one page, and lists play as slideshows.
+>
+> • Sign in with a password, or with Google or Facebook through an admin's invite link.
+> • The admin page adds users, sets their filters and shows which photos each one sees.
+> • The account page sets your name, your picture from any photo you see, and your password.
+> • The slideshow plays Home, search results or any group, and works by touch.
+> • Breaking: one inference app serves `/embeddings` and `/vision` on port 49180.
+>
+> Full notes: CHANGELOG.md
 
 ### Added
 
