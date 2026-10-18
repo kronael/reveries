@@ -1473,3 +1473,34 @@ one fast hash.
   front proxy and say so in the deploy guide.
 - **Default if nothing is decided:** (b); nothing in the gallery limits guesses.
 - no test — design.
+
+## RV177 — Anonymous requests can fill the pending provider sign-ins and block every real one (2026-10-18, needs sign-off)
+
+`sessionStore.begin` refuses a new provider sign-in with 503 once 1000 are
+pending (`go/cmd/reveries/session.go:78`), and a pending sign-in lives 10
+minutes. The limit is global, and `GET /auth/<provider>` sits outside the gate
+(`go/cmd/reveries/main.go:624`), so any client can start one without
+credentials. About 1000 anonymous requests per 10 minutes make every real
+Google or Facebook sign-in answer 503. Password sign-in is unaffected. The
+limit is the chosen trade-off against unbounded memory.
+
+- **Status:** needs sign-off.
+- **Options:** (a) keep the global limit; (b) also cap pending sign-ins per
+  client address, which needs the trusted-proxy client address; (c) leave the
+  rate to the front proxy and say so in the deploy guide.
+- **Default if nothing is decided:** (a).
+- no test — design.
+
+## RV178 — Every users-file save ends every open event stream (2026-10-18, open)
+
+`editUsers` builds a new `access` object for every save, including a
+display-name change (`go/cmd/reveries/users.go:198`). `isStreamStale` compares
+that pointer with the one an event stream saw when it opened
+(`go/cmd/reveries/events.go:246`), so each save ends the stream of every user,
+not only of the user it changed. Browsers reconnect, so the cost is churn, not
+a lost update.
+
+- **Status:** open (record only).
+- **Fix:** end a stream only when its own user's entry changed, or compare a
+  version of the user's access instead of the object pointer.
+- **Test:** none yet; the entry records the defect without code.
