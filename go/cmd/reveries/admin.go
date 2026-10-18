@@ -77,7 +77,7 @@ func redirect(writer http.ResponseWriter, location string) {
 }
 
 func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Request) {
-	gallery.renderAdmin(writer, request, http.StatusOK, "")
+	gallery.renderAdmin(writer, request, http.StatusOK, "", "./")
 }
 
 func parseForm(writer http.ResponseWriter, request *http.Request) error {
@@ -87,7 +87,7 @@ func parseForm(writer http.ResponseWriter, request *http.Request) error {
 
 func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *http.Request) {
 	if err := parseForm(writer, request); err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
 		return
 	}
 	username := request.PostFormValue("username")
@@ -112,7 +112,7 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 		return users, nil
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
 		return
 	}
 	redirect(writer, "./")
@@ -128,7 +128,7 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 		return slices.Delete(users, index, index+1), nil
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "../../")
 		return
 	}
 	redirect(writer, "../../")
@@ -147,7 +147,7 @@ func (gallery *Gallery) editAdminUser(
 		return users, change(&users[index])
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), back)
 		return
 	}
 	redirect(writer, back)
@@ -183,11 +183,12 @@ func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *h
 }
 
 func (gallery *Gallery) renderAdmin(
-	writer http.ResponseWriter, request *http.Request, status int, message string,
+	writer http.ResponseWriter, request *http.Request, status int, message, base string,
 ) {
 	data, err := gallery.adminData(request)
 	if err == nil {
 		data.Error = message
+		data.Base = base
 		err = pages.Admin(writer, status, data)
 	}
 	if err != nil {

@@ -11,26 +11,26 @@
   {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
   {{$username := .Username}}
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
-  {{if and .Linked $.Editable}}<form method="post" action="users/{{$username}}/unlink/{{.Name}}">
+  {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$username}}/unlink/{{.Name}}">
     <button type="submit">Unlink {{.Label}} from {{$username}}</button>
   </form>{{end}}
   {{end}}
   {{if .InviteLink}}<label>Invite link, {{.InviteNote}}<input readonly value="{{.InviteLink}}"></label>{{end}}
   {{if $.Editable}}
-  {{if .CanInvite}}<form method="post" action="users/{{$username}}/invite">
+  {{if .CanInvite}}<form method="post" action="{{$.Base}}users/{{$username}}/invite">
     <button type="submit">Invite {{$username}}</button>
   </form>{{end}}
-  {{if .InviteLink}}<form method="post" action="users/{{$username}}/cancel-invite">
+  {{if .InviteLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-invite">
     <button type="submit">Cancel the invite of {{$username}}</button>
   </form>{{end}}
-  <form method="post" action="users">
+  <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="username" value="{{.Username}}">
     <label>Filter<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
     <label>New password, empty keeps the old one<input type="password" name="password" autocomplete="new-password"></label>
     <button type="submit">Save {{.Username}}</button>
   </form>
-  <form method="post" action="users/{{.Username}}/delete">
+  <form method="post" action="{{$.Base}}users/{{.Username}}/delete">
     <button type="submit">Delete {{.Username}}</button>
   </form>
   {{else}}
@@ -41,7 +41,7 @@
 {{if .Editable}}
 <section>
   <h2>Add a user</h2>
-  <form method="post" action="users">
+  <form method="post" action="{{$.Base}}users">
     <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label>Filter<input name="filter" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label><input type="checkbox" name="admin" value="1">Admin</label>
