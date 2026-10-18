@@ -6,3 +6,12 @@ extractor:
 
 webapp:
   title: Reveries
+
+# Users the server manages: a YAML list with an admin, rewritten on every edit.
+# server:
+#   auth:
+#     usersFile: '{configDir}/users.yml'
+#     google: {clientId: '', clientSecret: ''}
+#     facebook: {clientId: '', clientSecret: ''}
+# Either provider needs the public address, with the path the browser sees:
+#   publicUrl: https://gallery.example/

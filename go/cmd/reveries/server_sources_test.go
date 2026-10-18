@@ -250,7 +250,6 @@ func waitForServeResult(t *testing.T, result <-chan error) error {
 // excluded or never indexed, and sends HTML and SVG as active same-origin
 // content.
 func TestSourcesServeOnlyInertIndexedFiles(t *testing.T) {
-	t.Skip("RV105: the sources route serves any file under a source as active content")
 	source := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(source, ".git"), 0o700); err != nil {
 		t.Fatal(err)

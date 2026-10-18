@@ -228,8 +228,8 @@ return plausible results outside that scope. Decision D5 requires a hard
 error for an unsupported comparison.
 
 Go serves browser search, suggestions, and database queries. A `cmp` no table
-or plugin serves, or a `keyValue` no rule rewrites, returns HTTP 400. Other
-unsupported node types retain the separate RV92 gap.
+or plugin serves, a `keyValue` no rule rewrites, or a list, exists or count
+expression nothing serves, returns HTTP 400.
 
 - **Severity:** high
 - **Scope:** query API
@@ -549,29 +549,6 @@ The query fixtures carry no such letters.
   Final_Sigma context), used by `ToLower`; pin it with a case that carries
   both letters.
 
-## RV83 — A filtered user can fetch the files of an entry the filter hides (2026-10-04, open)
-
-`user filter` constrains database, search, suggestion, entry, index, and share
-queries, including similarity seeds. `/files/<path>` serves any file under
-the storage directory to anyone the auth gate lets through (`handleFiles`), so a user
-whose filter hides an entry still gets its
-previews and originals by URL. A path is a content hash, so it has to be known
-first; the events routes do not run a query either and carry entry ids.
-`handlePushEvent` (`go/cmd/reveries/events.go`) and the MCP `tag` tool accept
-target ids the user's filter hides, because neither runs a query, so the gap
-is on the write side too.
-
-- **Severity:** medium
-- **Scope:** Go server, per-user access control
-- **Affected:** `/files/*`, `/api/events.json`, `/api/events/stream`, and every
-  other route that does not run a query
-- **Source:** `go/cmd/reveries/main.go` `handleFiles`
-- **Measured:** `go/cmd/reveries/events_test.go::TestAFilteredUserCannotTagAHiddenEntry`
-- **Status:** open
-- **Fix:** the tag ACL step's server-side enforcement on every surface: resolve
-  a storage path to its owning entry and run it through the user's query
-  before serving.
-
 ## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
 
 Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
@@ -625,30 +602,6 @@ neither.
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/cmd/reveries/text_embed_test.go`.
 
-## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
-
-`ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
-middleware checks the allow rules against it. With users and the default rules
-(`allow 127/8`, `deny all`), any remote client that sends
-`X-Forwarded-For: 127.0.0.1` gets full read and write access. This also holds
-behind nginx, which appends the real address (`127.0.0.1, <real ip>`).
-Observed: peer 203.0.113.9 with that header gets `/api/database.json` 200 with
-16 entries and `/files/<preview>` 200. `go/cmd/reveries/auth_test.go`
-`TestAuthGatesEverythingButAssetsAndProbes` pins the pass as intended ("a
-spoofed forwarded address passes under the default rules"), which copies the
-TypeScript server's `app.enable('trust proxy')`. The trust model is the owner's
-decision; the pinned case flips with it.
-
-- **Severity:** critical
-- **Scope:** Go server, authentication
-- **Affected:** every gallery that relies on the IP allow rules
-- **Source:** `go/internal/server/auth.go` `ClientIP`, `Middleware`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestASpoofedForwardedForDoesNotOpenTheGate`
-- **Status:** open — needs sign-off
-- **Fix:** trust `X-Forwarded-For` only when the peer is a configured trusted
-  proxy, then take the rightmost address that is not a trusted proxy;
-  otherwise use `RemoteAddr`.
-
 ## RV90 — A short repeated query exhausts memory and CPU (2026-10-12, open)
 
 The Earley parser runs over an ambiguous `Terms` grammar, so a query of
@@ -669,70 +622,6 @@ request from any client the gate lets through kills the server. The MCP
 - **Fix:** cap the query length and the Earley states per column and answer
   400 "query too complex"; the root fix makes `Terms`, `_` and `__`
   unambiguous.
-
-## RV91 — CORS allows every origin and the changing routes have no cross-site check (2026-10-12, open)
-
-`server.CORS` sets `Access-Control-Allow-Origin: *` and answers every preflight
-with every method and any requested header before auth runs. The REST routes
-under `protected` have no cross-origin protection, while `/mcp` has
-`http.NewCrossOriginProtection`, and `handlePushEvent` does not check the
-Content-Type. A page on another site, opened in a browser on a whitelisted
-address (loopback by default) or against an open gallery, reads the whole
-database (ACAO `*`, no credentials needed) and posts tag events as a simple
-`text/plain` request.
-Observed: the preflight answers 204 with `GET,HEAD,PUT,PATCH,POST,DELETE`; a
-cross-site `text/plain` POST to
-`/api/events` gets 201; a cross-site GET of the database gets 200 with ACAO
-`*`. Whether browsers attach cached Basic credentials to these requests was not
-checked. Which origins to allow, if any, is the owner's decision.
-
-- **Severity:** high
-- **Scope:** Go server, every REST route
-- **Affected:** events and the database of a whitelisted or open gallery
-- **Source:** `go/internal/server/http_middleware.go` `CORS`, `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/events.go` `handlePushEvent`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestACrossSiteRequestCannotReadOrMutate`
-- **Status:** open — needs sign-off
-- **Fix:** wrap `protected` in `http.NewCrossOriginProtection()`, drop ACAO
-  `*` or limit it to configured origins, and require `application/json` on
-  `/api/events`.
-
-## RV92 — An unsupported list or function expression matches every entry where it deletes or controls access (2026-10-12, open)
-
-`Filter`'s `HandleError` and `NewQueryContext` return `(false, nil)` for every
-node type except `cmp` and `keyValue`, and `query/assemble.go` has already set
-the node's filter to match all; the server one only logs `Query error occured:
-…`. The startup check in `NewQueryExecutor` therefore passes. So `tag in (x)`
-(only `tags` supports lists), `exists(tag)` and `count(face) > 0` match every
-entry: `database remove --query 'tag in (holiday)'` empties the database
-(`entries 6 -> 0`), exits 0 and prints no warning; a user filter or
-`auth.public.filter` written this way shows that user every entry (`guest sees
-6`, expected 1, with `Query error occured: Unknown inList compare mapping.
-key=tag is unknown` in the log). RV40's decision D5 made `cmp` and `keyValue`
-fail closed on the server; these node types stayed open.
-
-- **Severity:** high
-- **Scope:** `database remove`, per-user filters
-- **Affected:** every list, exists or count expression no plugin serves
-- **Source:** `go/internal/database/filter.go` `Filter`, `go/internal/server/query_context.go` `NewQueryContext`
-- **Measured:** `go/internal/database/filter_test.go::TestFilterFailsOnAnExpressionItCannotServe`, `go/internal/server/user_filter_test.go::TestNewQueryExecutorRefusesAFilterWithAnExpressionNothingServes`
-- **Status:** open
-- **Fix:** both handlers return an error for every node type no plugin
-  serves.
-
-## RV94 — `server --user` and `--ip-whitelist-rule` always fail (2026-10-12, open)
-
-`splitPairs` returns `common.JSObject` values, and the schema validator rejects
-them: `reveries server --user owner:pw` fails with `at '/server/auth/users/0':
-invalid jsonType common.JSObject`. An exported `REVERIES_USER=owner:pw`, as
-`tests/e2e/README.md` shows, stops `reveries server` from starting.
-
-- **Severity:** high
-- **Scope:** CLI server options
-- **Affected:** `--user`, `--ip-whitelist-rule`, `REVERIES_USER`
-- **Source:** `go/internal/cli/map_config.go` `splitPairs`, `go/cmd/reveries/config.go` `validateGallerySchema`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestCLIServerUserAndRuleFlagsReachThePreparedLaunch`
-- **Status:** open
-- **Fix:** return `map[string]any`.
 
 ## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
 
@@ -838,65 +727,6 @@ same input.
 - **Status:** open
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
-
-## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
-
-`WithUser` names the user from the `Authorization` header before any check, a
-whitelisted client passes the middleware without the name being checked, and
-the query (`go/cmd/reveries/query.go`) uses that name. With no users and a
-`server.auth.public.filter`, any client that sends `Authorization: Basic
-anyone:x` sees everything; with users, a whitelisted client that names an
-unfiltered user with a wrong password escapes the public filter and any user
-filter. Observed: anonymous sees 1 entry, the fake name 16. The TypeScript
-server (`auth/index.js`) behaves the same, and ARCHITECTURE.md says query
-filters "are not tag or source-path access-control lists", while the schema
-example (`year >= 2024 tag:public`) presents the filter as a restriction.
-
-- **Severity:** medium
-- **Scope:** Go server, per-user filters
-- **Affected:** every public filter, and every user filter on a whitelisted address
-- **Source:** `go/internal/server/auth.go` `WithUser`, `Middleware`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter`
-- **Status:** open
-- **Fix:** carry a user name only after `auth.Matches` succeeds; otherwise
-  the request is anonymous.
-
-## RV105 — `/api/sources` serves any file under a source as active content (2026-10-12, open)
-
-The sources route opens any regular file under a downloadable source by name,
-excluded or never indexed, and sends HTML and SVG as `text/html` and
-`image/svg+xml` with no `nosniff`, CSP or `Content-Disposition`. A file dropped
-into a synced source folder runs script on the gallery's origin. Observed:
-`.git/config` (excluded) 200 with its content; `page.html` 200 `text/html`;
-`evil.svg` 200 `image/svg+xml`. Whether the TypeScript server's `sendFile`
-does the same was not checked.
-
-- **Severity:** medium
-- **Scope:** Go server, `GET /api/sources/<index>/<path>`
-- **Affected:** every downloadable source
-- **Source:** `go/cmd/reveries/sources.go`
-- **Measured:** `go/cmd/reveries/server_sources_test.go::TestSourcesServeOnlyInertIndexedFiles`
-- **Status:** open
-- **Fix:** serve only files that belong to an indexed entry the user can see,
-  with `X-Content-Type-Options: nosniff` and `Content-Security-Policy:
-  sandbox` or `Content-Disposition: attachment`.
-
-## RV106 — No Host check, so DNS rebinding reaches a loopback gallery (2026-10-12, open)
-
-Nothing in `routes()` checks the `Host` header, and `/mcp` sets
-`DisableLocalhostProtection: true`. A rebinding page reaches a gallery on
-127.0.0.1 as same-origin and inherits the loopback whitelist, MCP included.
-Observed: `Host: rebind.evil.example` from loopback answers 200 with 16
-entries. The allowed-host list (from `publicUrl`, the bind address or a config
-list) is a new config surface, which is the owner's decision.
-
-- **Severity:** medium
-- **Scope:** Go server, every route
-- **Affected:** every gallery that relies on the loopback whitelist
-- **Source:** `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/mcp.go` (`DisableLocalhostProtection`)
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAForeignHostIsRefused`
-- **Status:** open — needs sign-off
-- **Fix:** refuse a host outside the allowed list with 421 or 403.
 
 ## RV107 — `run import` skips config validation; two sources with one index name publish a corrupt database (2026-10-12, open)
 
@@ -1141,21 +971,6 @@ Docker's documentation, not from a run.
 - **Status:** open
 - **Fix:** set `memswap_limit` equal to `mem_limit`.
 
-## RV130 — Authenticated media is marked `Cache-Control: public` (2026-10-12, open)
-
-`handleFiles` and the sources route send `public`, which lets a shared cache
-(front proxy or CDN) store a response to a request that carried
-`Authorization` and serve it to unauthenticated clients. Observed: `/files`
-answers `public, max-age=172800, immutable`.
-
-- **Severity:** low
-- **Scope:** Go server, `/files`, `/api/sources`
-- **Affected:** every gallery with users behind a shared cache
-- **Source:** `go/cmd/reveries/main.go` `handleFiles`, `go/cmd/reveries/sources.go`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAuthenticatedMediaIsNotPubliclyCacheable`
-- **Status:** open
-- **Fix:** `private` whenever auth is configured.
-
 ## RV131 — The unauthenticated `/ready` probe reveals absolute paths and parse errors (2026-10-12, open)
 
 `handleReady` writes the reload error text. After the database is corrupted,
@@ -1169,34 +984,6 @@ unexpected EOF",…}` to anyone.
 - **Measured:** `go/cmd/reveries/http_routes_test.go::TestReadyDoesNotRevealPaths`
 - **Status:** open
 - **Fix:** log the error and answer only `{"status":"reload failed"}`.
-
-## RV132 — A password containing `:` can never log in (2026-10-12, open)
-
-`Credentials` splits the decoded userinfo with `strings.Split(…, ":")` and
-keeps only `fields[1]`; RFC 7617 allows a colon in the password. Password
-`{PLAIN}pa:ss` with credentials `alice:pa:ss` answers 401.
-
-- **Severity:** low
-- **Scope:** Go server, Basic authentication
-- **Affected:** every password with a colon
-- **Source:** `go/internal/server/auth.go` `Credentials`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAPasswordMayContainAColon`
-- **Status:** open
-- **Fix:** `strings.Cut(decoded, ":")`.
-
-## RV133 — An unauthenticated client can forge log lines (2026-10-12, open)
-
-The middleware logs the decoded user name with `'%s'`, and `handleDatabase`
-logs `q` the same way. One refused request writes a forged line `invalid
-credentials … Block client with ip 1.2.3.4 …` followed by a second line.
-
-- **Severity:** low
-- **Scope:** server logging
-- **Affected:** every log reader
-- **Source:** `go/internal/server/auth.go` `Middleware`, `go/cmd/reveries/main.go` `handleDatabase`
-- **Measured:** `go/internal/server/auth_test.go::TestAUserNameCannotForgeALogLine`
-- **Status:** open
-- **Fix:** log with `%q`.
 
 ## RV135 — The path-cleaning redirect drops the prefix (2026-10-12, open)
 
@@ -1634,3 +1421,14 @@ alone and in a clean full rerun.
 - **Status:** open (record only).
 - **Fix:** assert the configured timeout from the error the run returns, or
   bound the run by the test context alone, instead of a fixed wall-clock limit.
+
+## RV172 — One photo is the cover of two groups in one rail (2026-10-18, open)
+
+The browse projection picks each group's cover on its own, so one section can
+show the same photo twice: in 2026, "All photos" and "cars" both use the red
+MG, and in 2023 and 2014 "All photos" and the only folder are the same photo.
+The client cannot drop a cover the server sends.
+
+- **Status:** open (record only).
+- **Fix:** pick covers that are distinct within a section, and leave out "All
+  photos" when the section has a single group with the same count.

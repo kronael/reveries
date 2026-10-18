@@ -4,32 +4,55 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 )
 
 const compressionThreshold = 1024
 
-// CORS permits browser requests from any origin and handles preflight before
-// the protected handler runs.
-func CORS(next http.Handler) http.Handler {
+// PublicOrigin returns the scheme and host of a public URL, or "" when none is
+// set. A URL that is not absolute http or https is an error.
+func PublicOrigin(publicURL string) (string, error) {
+	if publicURL == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(publicURL)
+	if err != nil {
+		return "", err
+	}
+	if (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "", fmt.Errorf("%q is not an absolute http or https URL", publicURL)
+	}
+	return parsed.Scheme + "://" + parsed.Host, nil
+}
+
+// AllowedHosts answers 421 to a request whose Host, port stripped, is not the
+// host of publicURL, localhost or an IP literal. A DNS-rebinding page can only
+// send its own domain name.
+func AllowedHosts(publicURL string, next http.Handler) http.Handler {
+	publicHost := ""
+	if parsed, err := url.Parse(publicURL); err == nil {
+		publicHost = strings.ToLower(parsed.Hostname())
+	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		writer.Header().Set("Access-Control-Allow-Origin", "*")
-		if request.Method == http.MethodOptions {
-			writer.Header().Set(
-				"Access-Control-Allow-Methods",
-				"GET,HEAD,PUT,PATCH,POST,DELETE",
-			)
-			if headers := request.Header.Get("Access-Control-Request-Headers"); headers != "" {
-				writer.Header().Set("Access-Control-Allow-Headers", headers)
-				addVary(writer.Header(), "Access-Control-Request-Headers")
-			}
-			writer.WriteHeader(http.StatusNoContent)
+		host := strings.ToLower(requestHostName(request.Host))
+		if host == "localhost" || net.ParseIP(host) != nil ||
+			(publicHost != "" && host == publicHost) {
+			next.ServeHTTP(writer, request)
 			return
 		}
-		next.ServeHTTP(writer, request)
+		WriteError(writer, http.StatusMisdirectedRequest, "Host is not allowed")
 	})
+}
+
+func requestHostName(host string) string {
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		return name
+	}
+	return strings.Trim(host, "[]")
 }
 
 // Compression sends compressible responses through gzip when the client

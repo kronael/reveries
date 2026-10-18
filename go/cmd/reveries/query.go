@@ -1,7 +1,7 @@
 package main
 
 import (
-	"net"
+	"context"
 	"net/http"
 	"strings"
 
@@ -26,27 +26,69 @@ func (gallery *Gallery) executeQuery(
 	request *http.Request, entries []*query.Entry, text string, search bool,
 ) (*plugins.QueryResult, error) {
 	username, ignoreAuth := server.RequestUser(request.Context())
-	peer, _, err := net.SplitHostPort(request.RemoteAddr)
-	if err != nil {
-		peer = request.RemoteAddr
-	}
-	pluginRequest, _ := server.QueryContextRequest(server.RequestInfo{
-		Method:        request.Method,
-		ForwardedFor:  strings.Join(request.Header.Values("X-Forwarded-For"), ", "),
-		RemoteAddress: peer,
-		IgnoreAuth:    ignoreAuth,
-		Username:      username,
-	})
+	clientIP := server.ClientIP(
+		request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted,
+	)
+	return gallery.queryAs(
+		request.Context(), gallery.accessFor(request),
+		server.RequestInfo{
+			Method:        request.Method,
+			RemoteAddress: clientIP,
+			IgnoreAuth:    ignoreAuth,
+			Username:      username,
+		},
+		entries, text, search,
+	)
+}
 
+func (gallery *Gallery) queryAs(
+	ctx context.Context, current *access, info server.RequestInfo,
+	entries []*query.Entry, text string, search bool,
+) (*plugins.QueryResult, error) {
+	pluginRequest, _ := server.QueryContextRequest(info)
 	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
 	queryContext.Plugin["search"] = search
-	result, err := gallery.queries.Execute(
-		request.Context(), entries, text, queryContext,
-	)
+	return current.queries.Execute(ctx, entries, text, queryContext)
+}
+
+// visibility runs the requesting user's filter over the entries ids name, in
+// one query, and answers which ids that user may see. A gated gallery shows an
+// id that names no entry to nobody.
+func (gallery *Gallery) visibility(
+	request *http.Request, generation *galleryGeneration, ids []string,
+) (func(id string) bool, error) {
+	if !gallery.accessFor(request).gated {
+		return func(string) bool { return true }, nil
+	}
+	if generation == nil {
+		return func(string) bool { return false }, nil
+	}
+	entries := make([]*query.Entry, 0, len(ids))
+	for _, id := range ids {
+		if entry := generation.byID[id]; entry != nil {
+			entries = append(entries, entry)
+		}
+	}
+	shown, err := gallery.query(request, entries, "")
 	if err != nil {
 		return nil, err
 	}
-	return result, nil
+	seen := make(map[string]bool, len(shown))
+	for _, entry := range shown {
+		seen[entryID(entry)] = true
+	}
+	return func(id string) bool { return seen[id] }, nil
+}
+
+// everyShown is true when shown accepts every id: an event is visible only
+// when all its targets are.
+func everyShown(shown func(string) bool, ids []string) bool {
+	for _, id := range ids {
+		if !shown(id) {
+			return false
+		}
+	}
+	return true
 }
 
 func rawEntries(entries []*query.Entry) []any {

@@ -65,22 +65,25 @@ type Gallery struct {
 
 	config *galleryConfig
 	logger *log.Logger
-	auth   *server.Auth
+
+	trusted []server.WhitelistRule
 
 	sources    []server.DownloadableSource
 	debugToken string
 
-	queries *plugins.QueryExecutor
 	plugins *plugins.ExtensionRegistry
 
 	webapp              *common.JSObject
 	basePath            string
 	injectRemoteConsole bool
 
-	streams *eventStreams
+	streams  *eventStreams
+	sessions *sessionStore
 
 	refreshMutex  sync.Mutex
+	usersMutex    sync.Mutex
 	stateMutex    sync.RWMutex
+	accessState   *access
 	generation    *galleryGeneration
 	databaseError error
 	eventsError   error
@@ -139,15 +142,8 @@ func loadConfiguredGallery(
 	if err != nil {
 		return nil, err
 	}
-	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
-	apiServerURL, apiServerTimeout := config.apiServer()
-	queries, err := server.NewQueryExecutor(server.QuerySettings{
-		Registry:         registry,
-		Users:            config.authUsers(),
-		PublicFilter:     config.publicFilter(),
-		APIServerURL:     apiServerURL,
-		APIServerTimeout: apiServerTimeout,
-	}, logger.Printf)
+	trusted := server.CompileTrusted(config.trustedProxies())
+	users, err := loadUsers(config)
 	if err != nil {
 		return nil, err
 	}
@@ -170,8 +166,7 @@ func loadConfiguredGallery(
 		CertFile:   config.Server.Cert,
 		config:     config,
 		logger:     logger,
-		auth:       auth,
-		queries:    queries,
+		trusted:    trusted,
 		sources:    downloadableSources,
 		plugins:    registry,
 		debugToken: debugToken,
@@ -181,6 +176,11 @@ func loadConfiguredGallery(
 		basePath:            server.BrowserBasePath(prefixOrBase),
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
+		sessions:            newSessionStore(),
+	}
+	gallery.accessState, err = gallery.newAccess(users)
+	if err != nil {
+		return nil, err
 	}
 	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
@@ -451,7 +451,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		selected, err = gallery.query(request, generation.entries, text)
 	}
 	if err != nil {
-		gallery.logf("Failed to filter database with query '%s': %s",
+		gallery.logf("Failed to filter database with query %q: %s",
 			display, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest,
 			"Failed to filter database with query '"+display+"': "+common.JSError(err))
@@ -492,6 +492,18 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
+	if gallery.accessFor(request).gated {
+		id := storageEntryID(name)
+		shown, err := gallery.visibility(request, gallery.snapshot(), []string{id})
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not check access")
+			return
+		}
+		if !shown(id) {
+			writeError(writer, http.StatusNotFound, "File not found")
+			return
+		}
+	}
 	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
 	if err != nil {
 		writeError(writer, http.StatusNotFound, "File not found")
@@ -500,9 +512,29 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
 	writer.Header().Set(
-		"Cache-Control", "public, max-age=172800, immutable",
+		"Cache-Control", gallery.cacheScope(request)+", max-age=172800, immutable",
 	)
 	server.ServeOpenFile(writer, request, handle, info)
+}
+
+// storageEntryID reads the entry id out of a storage name
+// "<id[0:2]>/<id[2:4]>/<id[4:]>-<suffix>". A name of any other shape gives "",
+// which names no entry.
+func storageEntryID(name string) string {
+	first, rest, _ := strings.Cut(name, "/")
+	second, last, _ := strings.Cut(rest, "/")
+	prefix, _, _ := strings.Cut(last, "-")
+	if len(first) != 2 || len(second) != 2 || strings.Contains(last, "/") {
+		return ""
+	}
+	return first + second + prefix
+}
+
+func (gallery *Gallery) cacheScope(request *http.Request) string {
+	if gallery.accessFor(request).auth != nil {
+		return "private"
+	}
+	return "public"
 }
 
 func (gallery *Gallery) routes() http.Handler {
@@ -569,6 +601,12 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/plugins/", methods(
 		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
 	))
+	for pattern, handler := range gallery.adminRoutes() {
+		protected.Handle(pattern, gallery.admin(handler))
+	}
+	for pattern, handler := range gallery.accountRoutes() {
+		protected.Handle(pattern, gallery.signedIn(handler))
+	}
 	protected.Handle("/", methods(
 		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
 	))
@@ -580,10 +618,27 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/ready", methods(
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
-	application := gallery.staticAssets(gallery.auth.Middleware(protected))
-	outer.Handle("/", server.CORS(server.Compression(application)))
+	outer.Handle("/auth/sign-in", methods(
+		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead,
+	))
+	for pattern, handler := range gallery.oauthRoutes() {
+		outer.Handle(pattern, handler)
+	}
+	crossOrigin := http.NewCrossOriginProtection()
+	// validated at load
+	origin, _ := server.PublicOrigin(gallery.config.Server.PublicURL)
+	if origin != "" {
+		// well formed by PublicOrigin
+		_ = crossOrigin.AddTrustedOrigin(origin)
+	}
+	application := gallery.staticAssets(
+		gallery.gate(crossOrigin.Handler(protected)),
+	)
+	outer.Handle("/", server.Compression(application))
 	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
-	return rejectUnsafePath(mountPrefix(prefix, server.WithUser(outer)))
+	return server.AllowedHosts(
+		gallery.config.Server.PublicURL, rejectUnsafePath(mountPrefix(prefix, outer)),
+	)
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
@@ -656,6 +711,16 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	state.Properties = append(state.Properties,
 		common.Property{Name: "searchPage", Value: bootstrap},
 		common.Property{Name: "searchQuery", Value: bootstrapQuery})
+	user, err := gallery.webappUser(request)
+	if err != nil {
+		gallery.logf("Failed to read the user's picture: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError,
+			"Failed to read the user's picture. Please see server logs for details")
+		return
+	}
+	if user != nil {
+		state.Properties = append(state.Properties, common.Property{Name: "user", Value: user})
+	}
 	if share.disableFeatures {
 		state = server.ShareWebappState(state)
 	}

@@ -104,14 +104,16 @@ func Select(
 	}
 	queryContext := &query.Context{
 		Text: func(entry *query.Entry) (string, error) { return query.StringifyEntry(entry.Fields) },
-		HandleError: func(node *query.Node, _ *query.Context, _ string) (bool, error) {
-			if node.Type == "cmp" {
+		HandleError: func(node *query.Node, _ *query.Context, reason string) (bool, error) {
+			switch node.Type {
+			case "cmp":
 				return false, &query.UnknownKeyError{Key: node.Key, Op: node.Operation}
-			}
-			if node.Type == "keyValue" {
+			case "keyValue":
 				return false, &query.UnknownKeyError{Key: node.Key, Op: ":"}
+			case "orderKey", "orderFn":
+				return false, nil
 			}
-			return false, nil
+			return false, &query.UnservedExpressionError{Type: node.Type, Reason: reason}
 		}, Plugin: map[string]any{},
 	}
 	selected, err := executor.Execute(ctx, entries, queryText, queryContext)

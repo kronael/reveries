@@ -15,13 +15,16 @@ type UserFilter struct {
 	filters map[string]*query.Node
 }
 
+const matchNothing = "id:0 and not id:0"
+
 // NewUserFilter parses the filter of every user that has one, and the public
-// filter as the filter of the anonymous user. It returns nil when no user has
-// a filter.
+// filter as the filter of the anonymous user. With users and no public filter
+// the anonymous user gets a filter that matches no entry. It returns nil when
+// there are no users and no filter.
 //
 // A filter that does not parse, or that is only an order, is an error naming
 // the user. A configured user named anonymous with a filter keeps the name,
-// and the public filter is dropped with a log line.
+// and a configured public filter is dropped with a log line.
 func NewUserFilter(
 	users []User, publicFilter *string, logf func(string, ...any),
 ) (*UserFilter, error) {
@@ -31,15 +34,20 @@ func NewUserFilter(
 			filtered = append(filtered, user)
 		}
 	}
-	if publicFilter != nil {
+	anonymous := publicFilter
+	if anonymous == nil && len(users) > 0 {
+		nothing := matchNothing
+		anonymous = &nothing
+	}
+	if anonymous != nil {
 		named := func(user User) bool { return user.Username == AnonymousUsername }
-		if slices.ContainsFunc(filtered, named) {
+		if !slices.ContainsFunc(filtered, named) {
+			filtered = append(filtered, User{
+				Username: AnonymousUsername, Filter: anonymous,
+			})
+		} else if publicFilter != nil {
 			logf("Can not set public filter to existing user: anonymous. " +
 				"Public filter is skipped")
-		} else {
-			filtered = append(filtered, User{
-				Username: AnonymousUsername, Filter: publicFilter,
-			})
 		}
 	}
 	if len(filtered) == 0 {

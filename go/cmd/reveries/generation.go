@@ -33,6 +33,8 @@ func newGeneration(
 		header: header, baseEntries: base,
 		entries: make([]*query.Entry, len(entries)), events: source,
 		metadata: make(map[*query.Entry]*entryMetadata, len(entries)),
+		byID:     make(map[string]*query.Entry, len(entries)),
+		bySource: make(map[string]*query.Entry, len(entries)),
 	}
 	tags := map[string]*suggestion{}
 	directories := map[string]*suggestion{}
@@ -41,6 +43,7 @@ func newGeneration(
 	for index, original := range entries {
 		entry := query.PrepareEntry(original)
 		generation.entries[index] = entry
+		generation.byID[entryID(entry)] = entry
 		metadata := &entryMetadata{item: thinItem(entry)}
 		item := &metadata.item
 		metadata.browseYear = browseSection(metadata)
@@ -62,7 +65,9 @@ func newGeneration(
 		seen := map[string]bool{}
 		for _, value := range files {
 			file, _ := value.(map[string]any)
-			path := query.Dirname(stringValue(file["filename"], ""))
+			filename := stringValue(file["filename"], "")
+			generation.bySource[sourceKey(stringValue(file["index"], ""), filename)] = entry
+			path := query.Dirname(filename)
 			if path != "" && !seen[path] {
 				metadata.directories = append(metadata.directories,
 					prepareSuggestion(directories, path, "path:"))
@@ -78,6 +83,14 @@ func newGeneration(
 		generation.metadata[entry] = metadata
 	}
 	return generation
+}
+
+func entryID(entry *query.Entry) string {
+	return stringValue(entry.Fields["id"], "")
+}
+
+func sourceKey(indexName, filename string) string {
+	return indexName + "\x00" + filename
 }
 
 func prepareSuggestion(rows map[string]*suggestion, name, key string) *suggestion {

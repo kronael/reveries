@@ -51,6 +51,32 @@ type authConfig struct {
 	Public *publicAuthConfig `json:"public"`
 	Users  []userConfig      `json:"users"`
 	Rules  []ruleConfig      `json:"rules"`
+
+	UsersFile string `json:"usersFile"`
+
+	Google   *providerConfig `json:"google"`
+	Facebook *providerConfig `json:"facebook"`
+
+	TrustedProxies []string `json:"trustedProxies"`
+}
+
+type providerConfig struct {
+	ClientID     string `json:"clientId"`
+	ClientSecret string `json:"clientSecret"`
+}
+
+func (auth *authConfig) provider(name string) *providerConfig {
+	var settings *providerConfig
+	switch name {
+	case "google":
+		settings = auth.Google
+	case "facebook":
+		settings = auth.Facebook
+	}
+	if settings == nil || settings.ClientID == "" || settings.ClientSecret == "" {
+		return nil
+	}
+	return settings
 }
 
 type publicAuthConfig struct {
@@ -58,9 +84,16 @@ type publicAuthConfig struct {
 }
 
 type userConfig struct {
-	Username string  `json:"username"`
-	Password string  `json:"password"`
-	Filter   *string `json:"filter"`
+	Username string  `json:"username" yaml:"username"`
+	Password string  `json:"password" yaml:"password,omitempty"`
+	Filter   *string `json:"filter" yaml:"filter,omitempty"`
+	Admin    bool    `json:"admin" yaml:"admin,omitempty"`
+	Name     string  `json:"name" yaml:"name,omitempty"`
+	Picture  string  `json:"picture" yaml:"picture,omitempty"`
+	Google   string  `json:"google" yaml:"google,omitempty"`
+	Facebook string  `json:"facebook" yaml:"facebook,omitempty"`
+	Invite   string  `json:"invite" yaml:"invite,omitempty"`
+	Invited  string  `json:"invited" yaml:"invited,omitempty"`
 }
 
 type ruleConfig struct {
@@ -326,6 +359,10 @@ func (config *galleryConfig) validate() error {
 		return fmt.Errorf("server.port: %v is not a port from 0 to 65535", *port)
 	}
 
+	if _, err := server.PublicOrigin(config.Server.PublicURL); err != nil {
+		return fmt.Errorf("server.publicUrl: %w", err)
+	}
+
 	if err := config.validateAuth(); err != nil {
 		return err
 	}
@@ -349,14 +386,30 @@ func (config *galleryConfig) validateAuth() error {
 			)
 		}
 	}
-	if len(auth.Users) == 0 {
+	for index, network := range auth.TrustedProxies {
+		if !server.IsRuleValue(network) {
+			return fmt.Errorf(
+				"server.auth.trustedProxies[%d] %q is not all, localhost or an IPv4 network",
+				index, network,
+			)
+		}
+	}
+	for name := range providers {
+		if auth.provider(name) != nil && config.Server.PublicURL == "" {
+			return fmt.Errorf("server.publicUrl is required with server.auth.%s", name)
+		}
+	}
+	if len(auth.Users) > 0 && auth.UsersFile != "" {
+		return errors.New(
+			"server.auth.users and server.auth.usersFile are both set: use one",
+		)
+	}
+	if len(auth.Users) == 0 && auth.UsersFile == "" {
 		return nil
 	}
 	for index, user := range auth.Users {
-		if user.Username == "" || user.Password == "" {
-			return fmt.Errorf(
-				"server.auth.users[%d] needs a username and a password", index,
-			)
+		if user.Username == "" {
+			return fmt.Errorf("server.auth.users[%d] needs a username", index)
 		}
 	}
 	for index, rule := range auth.Rules {
@@ -383,18 +436,28 @@ func (config *galleryConfig) apiServer() (string, time.Duration) {
 	return url, timeout
 }
 
-func (config *galleryConfig) authUsers() []server.User {
-	auth := config.Server.Auth
-	if auth == nil {
-		return nil
-	}
-	users := make([]server.User, len(auth.Users))
-	for index, user := range auth.Users {
+func serverUsers(configured []userConfig) []server.User {
+	users := make([]server.User, len(configured))
+	for index, user := range configured {
 		users[index] = server.User{
 			Username: user.Username, Password: user.Password, Filter: user.Filter,
 		}
 	}
 	return users
+}
+
+func (config *galleryConfig) inlineUsers() []userConfig {
+	if config.Server.Auth == nil {
+		return nil
+	}
+	return config.Server.Auth.Users
+}
+
+func (config *galleryConfig) usersFile() string {
+	if config.Server.Auth == nil {
+		return ""
+	}
+	return config.Server.Auth.UsersFile
 }
 
 func (config *galleryConfig) publicFilter() *string {
@@ -415,6 +478,14 @@ func (config *galleryConfig) authRules() []server.Rule {
 		rules[index] = server.Rule{Type: rule.Type, Value: rule.Value}
 	}
 	return rules
+}
+
+func (config *galleryConfig) trustedProxies() []string {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	return auth.TrustedProxies
 }
 
 func (config *galleryConfig) downloadableSources() []server.DownloadableSource {

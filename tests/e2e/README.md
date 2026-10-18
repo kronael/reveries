@@ -10,7 +10,7 @@ Run every target from the repository root.
 | Target | Runs | Against |
 |---|---|---|
 | `make e2e` | the selected `E2E_SPECS`, or the checked-in 16-photo feature suite when empty | the server at `REVERIES_URL` |
-| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js` | disposable services on 127.0.0.1 |
+| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, and the admin page of `admin.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
 

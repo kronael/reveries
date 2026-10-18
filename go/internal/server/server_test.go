@@ -969,15 +969,6 @@ func TestQueryContextRequestNamesTheClient(t *testing.T) {
 			present: true,
 		},
 		{
-			// A forwarded address wins so a proxied client is named.
-			label: "a proxied request",
-			request: RequestInfo{
-				Method: "GET", ForwardedFor: "203.0.113.5", RemoteAddress: "10.0.0.1",
-			},
-			want:    PluginRequest{RemoteAddress: "203.0.113.5", Username: "anonymous"},
-			present: true,
-		},
-		{
 			label:   "a named user",
 			request: RequestInfo{Method: "GET", RemoteAddress: "10.0.0.1", Username: "alice"},
 			want:    PluginRequest{RemoteAddress: "10.0.0.1", Username: "alice"},

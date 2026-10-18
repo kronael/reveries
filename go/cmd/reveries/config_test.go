@@ -66,9 +66,14 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"/server/auth/rules/1/type"},
 		},
 		{
-			"user without a password",
-			"server: {auth: {users: [{username: a, password: ''}]}}\n",
-			[]string{"server.auth.users[0]", "username and a password"},
+			"user without a name",
+			"server: {auth: {users: [{username: '', password: b}]}}\n",
+			[]string{"server.auth.users[0]", "needs a username"},
+		},
+		{
+			"users and a users file",
+			"server: {auth: {users: [{username: a, password: b}], usersFile: users.yml}}\n",
+			[]string{"server.auth.users", "server.auth.usersFile", "both set"},
 		},
 		{
 			"rule value",

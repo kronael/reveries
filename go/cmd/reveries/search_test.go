@@ -31,7 +31,7 @@ func searchTestGallery(t *testing.T) *Gallery {
 func searchResponse(t *testing.T, gallery *Gallery, path string, target any) *httptest.ResponseRecorder {
 	t.Helper()
 	response := httptest.NewRecorder()
-	gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+	gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil))
 	if target != nil {
 		if response.Code != http.StatusOK {
 			t.Fatalf("%s = %d %s", path, response.Code, response.Body)
@@ -49,7 +49,7 @@ func filterSearchGallery(t *testing.T, gallery *Gallery, filter string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gallery.queries = executor
+	gallery.accessState.queries = executor
 }
 
 func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {
@@ -175,7 +175,7 @@ func TestSearchRejectsInvalidRequests(t *testing.T) {
 	}
 	for _, path := range []string{"/api/search.json", "/api/suggest.json", "/api/entry/" + searchFirstID} {
 		response := httptest.NewRecorder()
-		gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodHead, path, nil))
+		gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodHead, "http://localhost"+path, nil))
 		if response.Code != http.StatusOK || response.Body.Len() != 0 {
 			t.Fatalf("HEAD %s = %d %s", path, response.Code, response.Body)
 		}

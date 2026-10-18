@@ -21,9 +21,21 @@ const previewPath = "e0/d3/f29e3a46b99eb0bf9370fb23137067470512-image-preview-32
 
 const rootAbsolute = `(href|src)="/`
 
-// newRoutes loads the fixture gallery with the given server section and
-// returns its handler tree.
 func newRoutes(t *testing.T, serverYAML string) http.Handler {
+	t.Helper()
+	return newGallery(t, serverYAML).routes()
+}
+
+func newGallery(t *testing.T, serverYAML string) *Gallery {
+	t.Helper()
+	gallery, err := loadGallery(newGalleryConfig(t, serverYAML))
+	if err != nil {
+		t.Fatalf("loadGallery: %v", err)
+	}
+	return gallery
+}
+
+func newGalleryConfig(t *testing.T, serverYAML string) string {
 	t.Helper()
 	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
 	if err != nil {
@@ -40,15 +52,10 @@ func newRoutes(t *testing.T, serverYAML string) http.Handler {
 	}
 	t.Setenv("REVERIES_WEBAPP_DIR", web)
 
-	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+	return writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
 		"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
 		serverYAML)
-	gallery, err := loadGallery(config)
-	if err != nil {
-		t.Fatalf("loadGallery: %v", err)
-	}
-	return gallery.routes()
 }
 
 type call struct {
@@ -60,6 +67,7 @@ type call struct {
 func (c call) serve(handler http.Handler) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodGet, c.path, nil)
 	request.RemoteAddr = c.peer
+	request.Host = "localhost:3000"
 	for name, value := range c.headers {
 		request.Header.Set(name, value)
 	}
@@ -102,12 +110,12 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 			401,
 		},
 		{
-			"a spoofed forwarded address passes under the default rules",
+			"a spoofed forwarded address is refused under the default rules",
 			call{
 				path: "/api/database.json", peer: remote,
 				headers: map[string]string{"X-Forwarded-For": "127.0.0.1"},
 			},
-			200,
+			401,
 		},
 		{"files are gated", call{path: "/files/" + previewPath, peer: remote}, 401},
 		{"plugins are gated", call{path: "/api/plugins.json", peer: remote}, 401},
@@ -130,8 +138,8 @@ func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
 	if got := recorder.Header().Get("WWW-Authenticate"); got != `Basic realm="HomeGallery"` {
 		t.Errorf("WWW-Authenticate = %q", got)
 	}
-	if got := recorder.Body.String(); got != "Authentication required" {
-		t.Errorf("body = %q", got)
+	if got := recorder.Body.String(); !strings.Contains(got, "Sign in with a password") {
+		t.Errorf("body is not the sign-in page: %.200s", got)
 	}
 }
 
@@ -196,11 +204,9 @@ func TestConfiguredBasePathStillWins(t *testing.T) {
 	}
 }
 
-// ClientIP trusts the leftmost X-Forwarded-For entry from any peer, so a
-// remote client that names the loopback address passes the default allow
-// rule and reaches every route without credentials.
+// A remote client that names the loopback address in X-Forwarded-For must not
+// pass the default allow rule.
 func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
-	t.Skip("RV89: ClientIP trusts X-Forwarded-For from any peer")
 	routes := newRoutes(t, withUsers)
 	for _, forwarded := range []string{"127.0.0.1", "127.0.0.1, 203.0.113.9"} {
 		got := call{
@@ -213,41 +219,103 @@ func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
 	}
 }
 
-// CORS answers every origin with `*` and approves every preflight before auth,
-// and the REST routes have no cross-origin check, so a page on another site
-// can read the database and change tags from a whitelisted
-// browser.
-func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
-	t.Skip("RV91: CORS allows every origin and the REST routes have no cross-origin check")
-	routes := newRoutes(t, withUsers)
-	serve := func(method, path, contentType, body string) *httptest.ResponseRecorder {
-		request := httptest.NewRequest(method, path, strings.NewReader(body))
-		request.RemoteAddr = loopback
-		request.Header.Set("Origin", "https://evil.example")
-		request.Header.Set("Sec-Fetch-Site", "cross-site")
-		if contentType != "" {
-			request.Header.Set("Content-Type", contentType)
-		}
-		recorder := httptest.NewRecorder()
-		routes.ServeHTTP(recorder, request)
-		return recorder
-	}
+const tagEvent = `{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],` +
+	`"actions":[{"action":"addTag","value":"x"}]}`
 
-	if got := serve(http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
-		`{"type":"userAction","id":"e1","targetIds":["e268dbb03b404267f39cec9de368d0d5700e8075"],`+
-			`"actions":[{"action":"addTag","value":"x"}]}`).Code; got != http.StatusForbidden {
+func serveBrowser(
+	routes http.Handler, method, path, contentType, body string, headers map[string]string,
+) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(method, path, strings.NewReader(body))
+	request.RemoteAddr = loopback
+	request.Host = "localhost:3000"
+	if contentType != "" {
+		request.Header.Set("Content-Type", contentType)
+	}
+	for name, value := range headers {
+		if name == "Host" {
+			request.Host = value
+			continue
+		}
+		request.Header.Set(name, value)
+	}
+	recorder := httptest.NewRecorder()
+	routes.ServeHTTP(recorder, request)
+	return recorder
+}
+
+var crossSite = map[string]string{
+	"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site",
+}
+
+func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
+		tagEvent, crossSite).Code
+	if got != http.StatusForbidden {
 		t.Errorf("cross-site text/plain POST event: status %d, want 403", got)
 	}
-	if got := serve(http.MethodGet, "/api/database.json", "", "").Header().Get("Access-Control-Allow-Origin"); got == "*" {
-		t.Errorf("database answers a foreign origin with Access-Control-Allow-Origin %q", got)
+	got = serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, crossSite).Code
+	if got != http.StatusForbidden {
+		t.Errorf("cross-site JSON POST event: status %d, want 403", got)
+	}
+	for _, path := range []string{"/api/database.json", "/files/" + previewPath} {
+		header := serveBrowser(routes, http.MethodGet, path, "", "", crossSite).Header()
+		if got := header.Get("Access-Control-Allow-Origin"); got != "" {
+			t.Errorf("%s answers a foreign origin with Access-Control-Allow-Origin %q", path, got)
+		}
+	}
+	preflight := serveBrowser(routes, http.MethodOptions, "/api/database.json", "", "",
+		map[string]string{
+			"Origin": "https://evil.example", "Access-Control-Request-Method": "POST",
+			"Access-Control-Request-Headers": "Authorization, Content-Type",
+		})
+	if preflight.Code == http.StatusNoContent ||
+		preflight.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("preflight = %d, headers = %v", preflight.Code, preflight.Header())
 	}
 }
 
-// WithUser names the user from the Authorization header before any check and
-// a whitelisted client passes without the check, so a client that names a
-// user with a wrong password escapes the public filter.
+func TestASameOriginEventMustBeJSON(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+	sameOrigin := map[string]string{
+		"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-origin",
+		"Authorization": basicHeader("alice:secret")["Authorization"],
+	}
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, sameOrigin).Code
+	if got != http.StatusCreated {
+		t.Errorf("same-origin JSON POST event: status %d, want 201", got)
+	}
+	got = serveBrowser(routes, http.MethodPost, "/api/events", "text/plain",
+		strings.Replace(tagEvent, `"e1"`, `"e2"`, 1), sameOrigin).Code
+	if got != http.StatusUnsupportedMediaType {
+		t.Errorf("same-origin text/plain POST event: status %d, want 415", got)
+	}
+}
+
+func TestThePublicOriginMayWrite(t *testing.T) {
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	headers := map[string]string{
+		"Origin":        "https://krons.cx",
+		"Authorization": basicHeader("alice:secret")["Authorization"],
+	}
+	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
+		tagEvent, headers).Code
+	if got != http.StatusCreated {
+		t.Errorf("POST with the public origin: status %d, want 201", got)
+	}
+	got = serveBrowser(newRoutes(t, withUsers), http.MethodPost, "/api/events",
+		"application/json", tagEvent, headers).Code
+	if got != http.StatusForbidden {
+		t.Errorf("POST with an origin no publicUrl names: status %d, want 403", got)
+	}
+}
+
+// A client that names a user with a wrong password stays anonymous, so it
+// cannot escape the public filter.
 func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
-	t.Skip("RV104: WithUser names the user before the credentials are checked")
 	for _, test := range []struct{ label, yaml, peer string }{
 		{
 			"no users, remote peer",
@@ -273,17 +341,30 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 	}
 }
 
-// Nothing checks the Host header, so a DNS-rebinding page reaches a gallery
-// on the loopback address as same-origin and inherits the whitelist.
 func TestAForeignHostIsRefused(t *testing.T) {
-	t.Skip("RV106: nothing checks the Host header")
-	routes := newRoutes(t, withUsers)
-	request := httptest.NewRequest(http.MethodGet, "http://rebind.evil.example:3000/api/database.json", nil)
-	request.RemoteAddr = loopback
-	recorder := httptest.NewRecorder()
-	routes.ServeHTTP(recorder, request)
-	if recorder.Code == http.StatusOK {
-		t.Errorf("Host rebind.evil.example from loopback: status 200, want a refusal")
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	for _, path := range []string{"/", "/api/database.json", "/mcp", "/health"} {
+		recorder := serveBrowser(routes, http.MethodGet, path, "", "",
+			map[string]string{"Host": "rebind.evil.example:3000"})
+		if recorder.Code != http.StatusMisdirectedRequest {
+			t.Errorf("Host rebind.evil.example %s: status %d, want 421", path, recorder.Code)
+		}
+	}
+}
+
+func TestTheGalleryAnswersItsOwnHosts(t *testing.T) {
+	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	for _, host := range []string{"krons.cx", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
+		for _, path := range []string{"/", "/api/database.json", "/health"} {
+			request := httptest.NewRequest(http.MethodGet, path, nil)
+			request.RemoteAddr = loopback
+			request.Host = host
+			recorder := httptest.NewRecorder()
+			routes.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Errorf("Host %s %s: status %d, want 200", host, path, recorder.Code)
+			}
+		}
 	}
 }
 
@@ -297,25 +378,124 @@ func TestTheBaseFollowsTheEscapedPath(t *testing.T) {
 	}
 }
 
-// Files and sources are sent with Cache-Control public, which lets a shared
-// cache store a response to a request that carried Authorization.
 func TestAuthenticatedMediaIsNotPubliclyCacheable(t *testing.T) {
-	t.Skip("RV130: files are sent with Cache-Control public")
 	recorder := call{
 		path: "/files/" + previewPath, peer: remote, headers: basicHeader("alice:secret"),
 	}.serve(newRoutes(t, withUsers))
-	if cache := recorder.Header().Get("Cache-Control"); strings.Contains(cache, "public") {
+	if cache := recorder.Header().Get("Cache-Control"); !strings.HasPrefix(cache, "private,") {
 		t.Errorf("Cache-Control %q lets a shared cache store an authenticated photo", cache)
+	}
+	recorder = call{path: "/files/" + previewPath, peer: remote}.serve(newRoutes(t, ""))
+	if cache := recorder.Header().Get("Cache-Control"); !strings.HasPrefix(cache, "public,") {
+		t.Errorf("Cache-Control %q without users, want public", cache)
 	}
 }
 
-// Credentials splits the decoded userinfo on every colon and keeps only the
-// second field, although RFC 7617 allows a colon in the password.
+// RFC 7617 allows a colon in the password.
 func TestAPasswordMayContainAColon(t *testing.T) {
-	t.Skip("RV132: Credentials splits the userinfo on every colon")
 	routes := newRoutes(t, "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}pa:ss'}]\n")
 	got := call{path: "/api/database.json", peer: remote, headers: basicHeader("alice:pa:ss")}.serve(routes).Code
 	if got != http.StatusOK {
 		t.Errorf("status %d, want 200", got)
+	}
+}
+
+func visibleCounts(t *testing.T, routes http.Handler, c call) (database, search, suggest int) {
+	t.Helper()
+	get := func(path string, into any) {
+		t.Helper()
+		c.path = path
+		recorder := c.serve(routes)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", path, recorder.Code, recorder.Body)
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), into); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+	}
+	var databaseBody struct{ Data []json.RawMessage }
+	var searchBody struct{ Total int }
+	var suggestBody struct {
+		Tags, Directories, Years, Places []struct{ Count int }
+		Videos                           struct{ Count int }
+	}
+	get("/api/database.json", &databaseBody)
+	get("/api/search.json", &searchBody)
+	get("/api/suggest.json", &suggestBody)
+	for _, list := range [][]struct{ Count int }{
+		suggestBody.Tags, suggestBody.Directories, suggestBody.Years, suggestBody.Places,
+	} {
+		for _, item := range list {
+			suggest += item.Count
+		}
+	}
+	return len(databaseBody.Data), searchBody.Total, suggest + suggestBody.Videos.Count
+}
+
+func TestUsersWithoutAPublicFilterShowAnonymousNothing(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+
+	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
+	if database != 0 || search != 0 || suggest != 0 {
+		t.Errorf("anonymous sees database %d, search %d, suggest %d; want 0",
+			database, search, suggest)
+	}
+	database, search, suggest = visibleCounts(
+		t, routes, call{peer: loopback, headers: basicHeader("alice:secret")},
+	)
+	if database == 0 || search == 0 || suggest == 0 {
+		t.Errorf("alice sees database %d, search %d, suggest %d; want entries",
+			database, search, suggest)
+	}
+}
+
+func TestAPublicFilterIsExactlyWhatAnonymousSees(t *testing.T) {
+	routes := newRoutes(t, withUsers+"    public: {filter: 'id:e268dbb03b'}\n")
+
+	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
+	if database != 1 || search != 1 || suggest == 0 {
+		t.Errorf("anonymous sees database %d, search %d, suggest %d; want 1, 1 and some",
+			database, search, suggest)
+	}
+	_, _, all := visibleCounts(
+		t, routes, call{peer: loopback, headers: basicHeader("alice:secret")},
+	)
+	if suggest >= all {
+		t.Errorf("suggest counts %d for anonymous and %d for alice", suggest, all)
+	}
+}
+
+func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
+	routes := newRoutes(t, withUsers+"    trustedProxies: ['10/8']\n")
+	for _, test := range []struct {
+		forwarded string
+		want      int
+	}{
+		{"127.0.0.1", http.StatusOK},
+		{"203.0.113.9", http.StatusUnauthorized},
+		{"127.0.0.1, 203.0.113.9", http.StatusUnauthorized},
+	} {
+		got := call{
+			path: "/api/database.json", peer: remote,
+			headers: map[string]string{"X-Forwarded-For": test.forwarded},
+		}.serve(routes).Code
+		if got != test.want {
+			t.Errorf("X-Forwarded-For %q: status %d, want %d", test.forwarded, got, test.want)
+		}
+	}
+}
+
+func TestAnInvalidTrustedProxyIsRefusedAtLoad(t *testing.T) {
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", t.TempDir())
+	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
+		"server:\n  auth:\n    trustedProxies: ['not-a-network']\n")
+	if _, err := loadGallery(config); err == nil ||
+		!strings.Contains(err.Error(), "server.auth.trustedProxies[0]") {
+		t.Errorf("err = %v, want one naming server.auth.trustedProxies[0]", err)
 	}
 }

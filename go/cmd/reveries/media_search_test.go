@@ -124,7 +124,7 @@ func TestPreparedSemanticSearchDoesNotInspectHiddenMismatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gallery.queries = executor
+	gallery.accessState.queries = executor
 	if got := searchIDs(t, gallery, "semantic:test"); len(got) != 1 {
 		t.Fatalf("semantic = %v", got)
 	}

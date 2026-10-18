@@ -7,8 +7,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
 func TestEnvNameUpperCasesAndSeparates(t *testing.T) {
@@ -1286,22 +1284,22 @@ func TestMapArgsExpandsUserAndRuleArguments(t *testing.T) {
 	if len(users) != 2 {
 		t.Fatalf("users = %v", users)
 	}
-	first := users[0].(common.JSObject)
-	if first.Properties[0].Name != "username" || first.Properties[0].Value != "alice" {
-		t.Errorf("first user = %v", first.Properties)
+	first := users[0].(map[string]any)
+	if first["username"] != "alice" || first["password"] != "secret" {
+		t.Errorf("first user = %v", first)
 	}
 	// Only the first separator splits, so a password may contain colons.
-	second := users[1].(common.JSObject)
-	if second.Properties[1].Value != "with:colons" {
-		t.Errorf("second password = %v", second.Properties[1].Value)
+	second := users[1].(map[string]any)
+	if second["password"] != "with:colons" {
+		t.Errorf("second password = %v", second["password"])
 	}
 	rules := auth["rules"].([]any)
 	if len(rules) != 1 {
 		t.Fatalf("rules = %v", rules)
 	}
-	rule := rules[0].(common.JSObject)
-	if rule.Properties[0].Name != "type" || rule.Properties[1].Value != "10.0.0.0/8" {
-		t.Errorf("rule = %v", rule.Properties)
+	rule := rules[0].(map[string]any)
+	if rule["type"] != "allow" || rule["value"] != "10.0.0.0/8" {
+		t.Errorf("rule = %v", rule)
 	}
 }
 

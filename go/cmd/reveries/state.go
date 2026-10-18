@@ -17,6 +17,10 @@ type galleryGeneration struct {
 	entries     []*query.Entry
 	metadata    map[*query.Entry]*entryMetadata
 	events      []events.Event
+	// byID and bySource find the entry a request names without a query:
+	// bySource is keyed by sourceKey of the index name and file name.
+	byID     map[string]*query.Entry
+	bySource map[string]*query.Entry
 }
 
 func (gallery *Gallery) reload() error {

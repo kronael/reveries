@@ -125,10 +125,71 @@
                         "examples": [
                           "year >= 2019 not tag:private"
                         ]
+                      },
+                      "admin": {
+                        "description": "The user may open the admin page",
+                        "type": "boolean"
+                      },
+                      "name": {
+                        "description": "Display name of the user",
+                        "type": "string"
+                      },
+                      "picture": {
+                        "description": "Id of the gallery entry shown as the user's picture",
+                        "type": "string"
+                      },
+                      "google": {
+                        "description": "Google account id the user signs in with",
+                        "type": "string"
+                      },
+                      "facebook": {
+                        "description": "Facebook account id the user signs in with",
+                        "type": "string"
+                      },
+                      "invite": {
+                        "description": "Pending sign-in invite token, written by the server",
+                        "type": "string"
+                      },
+                      "invited": {
+                        "description": "RFC 3339 time the invite was made, written by the server",
+                        "type": "string"
                       }
                     }
                   }
                 ]
+              }
+            },
+            "usersFile": {
+              "description": "YAML list of users, in the shape of users[] items, that the server reads at start and rewrites on every user edit. Exclusive with users. The file has to exist and name at least one admin. Resolved like events.file.",
+              "type": "string",
+              "examples": [
+                "{configDir}/users.yml"
+              ]
+            },
+            "google": {
+              "description": "Google sign-in. Offered only when clientId and clientSecret are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/google/callback.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "clientSecret": {
+                  "type": "string"
+                }
+              }
+            },
+            "facebook": {
+              "description": "Facebook sign-in. Offered only when clientId (the app id) and clientSecret (the app secret) are both set, and needs server.publicUrl: the redirect URI to register is <publicUrl>auth/facebook/callback.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "clientSecret": {
+                  "type": "string"
+                }
               }
             },
             "rules": {
@@ -187,6 +248,17 @@
                       }
                     }
                   }
+                ]
+              }
+            },
+            "trustedProxies": {
+              "description": "IPv4 networks of the reverse proxies in front of the server. Only a request from one of them has its X-Forwarded-For header read: the client is the first address from the right that is not a trusted proxy. Without it the client is the peer address.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "examples": [
+                  "127.0.0.1",
+                  "10/8"
                 ]
               }
             }

@@ -228,6 +228,7 @@ bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/watch/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/auth/reveries.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.auth.users.yml" "$work/auth/users.yml"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/watch/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/auth/events.db"
@@ -312,5 +313,5 @@ export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
 bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
-  E2E_SPECS=specs/local-flow.spec.js
+  E2E_SPECS="specs/local-flow.spec.js specs/admin.spec.js"
 check_children

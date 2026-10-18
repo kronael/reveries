@@ -39,7 +39,16 @@ test.describe('a gallery with users', () => {
 
     expect(response.status()).toBe(401)
     expect(response.headers()['www-authenticate']).toBe('Basic realm="HomeGallery"')
-    expect(await response.text()).toBe('Authentication required')
+    expect(await response.text()).toContain('Sign in with a password')
+    await context.dispose()
+  })
+
+  test('the sign-in page is open without credentials', async () => {
+    const context = await anonymous()
+    const response = await context.get('auth/sign-in')
+
+    expect(response.status()).toBe(200)
+    expect(await response.text()).toContain('Sign in with a password')
     await context.dispose()
   })
 

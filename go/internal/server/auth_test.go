@@ -30,7 +30,7 @@ func TestPasswordSchemesMatchTheirStoredForms(t *testing.T) {
 		{Username: "plain", Password: "{PLAIN}pw"},
 		{Username: "bare", Password: "bare"},
 		{Username: "nodot", Password: "{SHA256-salted}nodot"},
-	}, nil, discardLog())
+	}, nil, nil, discardLog())
 
 	cases := []struct {
 		user, password string
@@ -57,11 +57,51 @@ func TestPasswordSchemesMatchTheirStoredForms(t *testing.T) {
 	}
 }
 
+func TestAHashedPasswordIsReadBackAndSaltedPerCall(t *testing.T) {
+	secrets := []string{"pw", "päss wörd", "with.dot:colon", "{PLAIN}x"}
+	for _, secret := range secrets {
+		first, second := HashPassword(secret), HashPassword(secret)
+		if first == second {
+			t.Errorf("%q hashed twice to %q", secret, first)
+		}
+		if !strings.HasPrefix(first, "{SHA256-salted}") {
+			t.Errorf("%q hashed to %q", secret, first)
+		}
+		auth := NewAuth([]User{
+			{Username: "a", Password: first}, {Username: "none"},
+		}, nil, nil, discardLog())
+		if !auth.Matches("a", secret) || auth.Matches("a", secret+"x") ||
+			auth.Matches("a", "") || auth.Matches("none", secret) {
+			t.Errorf("%q: the stored form %q does not match as it should", secret, first)
+		}
+	}
+}
+
+func TestPasswordMatchesReadsEveryStoredScheme(t *testing.T) {
+	for _, test := range []struct {
+		stored, candidate string
+		want              bool
+	}{
+		{HashPassword("pw"), "pw", true},
+		{HashPassword("pw"), "other", false},
+		{"{PLAIN}pw", "pw", true},
+		{"{SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g=", "password", true},
+		{"{PLAIN}pw", "", false},
+		{"", "", false},
+		{"", "pw", false},
+	} {
+		if got := PasswordMatches(test.stored, test.candidate); got != test.want {
+			t.Errorf("PasswordMatches(%q, %q) = %v, want %v",
+				test.stored, test.candidate, got, test.want)
+		}
+	}
+}
+
 func TestTheLastUserOfAMultiplyNamedUserWins(t *testing.T) {
 	auth := NewAuth([]User{
 		{Username: "a", Password: "one"},
 		{Username: "a", Password: "two"},
-	}, nil, discardLog())
+	}, nil, nil, discardLog())
 	if auth.Matches("a", "one") || !auth.Matches("a", "two") {
 		t.Error("the later user did not replace the earlier one")
 	}
@@ -88,33 +128,44 @@ func TestJSSubstringSwapsAndClamps(t *testing.T) {
 	}
 }
 
-func TestClientIPTakesTheLeftmostForwardedAddress(t *testing.T) {
+func TestClientIPReadsForwardedForOnlyFromATrustedPeer(t *testing.T) {
+	trusted := CompileTrusted([]string{"10/8"})
 	cases := []struct {
+		label     string
+		peer      string
 		forwarded []string
+		trusted   []WhitelistRule
 		want      string
 	}{
-		{nil, "127.0.0.1"},
-		{[]string{""}, "127.0.0.1"},
-		{[]string{"1.2.3.4"}, "1.2.3.4"},
-		{[]string{"1.2.3.4, 5.6.7.8"}, "1.2.3.4"},
-		{[]string{"  1.2.3.4  ,  5.6.7.8 "}, "1.2.3.4"},
-		{[]string{",,"}, "127.0.0.1"},
-		{[]string{"a b, c"}, "a b"},
-		{[]string{"1.1.1.1", "2.2.2.2"}, "1.1.1.1"},
-		{[]string{"unknown"}, "unknown"},
+		{"no header", "10.0.0.5:1", nil, trusted, "10.0.0.5"},
+		{"an untrusted peer", "203.0.113.9:1", []string{"127.0.0.1"}, trusted, "203.0.113.9"},
+		{"no trusted networks", "10.0.0.5:1", []string{"1.2.3.4"}, nil, "10.0.0.5"},
+		{"a trusted peer", "10.0.0.5:1", []string{"127.0.0.1, 203.0.113.9"}, trusted, "203.0.113.9"},
+		{"a trusted hop", "10.0.0.5:1", []string{"203.0.113.9, 10.0.0.7"}, trusted, "203.0.113.9"},
+		{"two header lines", "10.0.0.5:1", []string{"1.1.1.1", "2.2.2.2"}, trusted, "2.2.2.2"},
+		{"every address trusted", "10.0.0.5:1", []string{"10.0.0.1, 10.0.0.2"}, trusted, "10.0.0.1"},
+		{"blank entries", "10.0.0.5:1", []string{",,"}, trusted, "10.0.0.5"},
+		{"a garbage entry", "10.0.0.5:1", []string{"127.0.0.1, unknown"}, trusted, "unknown"},
+		{"a garbage entry in the middle", "10.0.0.5:1", []string{"unknown, 10.0.0.7"}, trusted, "unknown"},
+		{"an IPv6 peer", "[::1]:8", []string{"1.2.3.4"}, trusted, "::1"},
+		{"a peer without a port", "10.0.0.5", []string{"1.2.3.4"}, trusted, "1.2.3.4"},
 	}
 	for _, test := range cases {
-		got := ClientIP("127.0.0.1:40000", test.forwarded)
+		got := ClientIP(test.peer, test.forwarded, test.trusted)
 		if got != test.want {
-			t.Errorf("ClientIP(%q) = %q, want %q", test.forwarded, got, test.want)
+			t.Errorf("%s: ClientIP = %q, want %q", test.label, got, test.want)
 		}
-	}
-	if got := ClientIP("[::1]:8", nil); got != "::1" {
-		t.Errorf("ClientIP of an IPv6 peer = %q", got)
 	}
 }
 
-func TestCredentialsFollowTheTypeScriptReader(t *testing.T) {
+func TestATrustedAllNetworkTrustsEveryPeer(t *testing.T) {
+	got := ClientIP("203.0.113.9:1", []string{"1.2.3.4"}, CompileTrusted([]string{"all"}))
+	if got != "1.2.3.4" {
+		t.Errorf("ClientIP = %q, want 1.2.3.4", got)
+	}
+}
+
+func TestCredentialsSplitAtTheFirstColon(t *testing.T) {
 	cases := []struct {
 		header, user, secret string
 	}{
@@ -122,7 +173,7 @@ func TestCredentialsFollowTheTypeScriptReader(t *testing.T) {
 		{"Bearer x", "", ""},
 		{"basic " + base64.StdEncoding.EncodeToString([]byte("a:b")), "", ""},
 		{basic("a:b"), "a", "b"},
-		{basic("a:b:c"), "a", "b"},
+		{basic("a:b:c"), "a", "b:c"},
 		{basic("a"), "a", ""},
 		{basic(":b"), "", "b"},
 		{"Basic  ", "", ""},
@@ -151,7 +202,7 @@ func serveAuth(auth *Auth, header http.Header, peer string) *httptest.ResponseRe
 		}
 	}
 	recorder := httptest.NewRecorder()
-	WithUser(auth.Middleware(echo)).ServeHTTP(recorder, request)
+	auth.Middleware(echo).ServeHTTP(recorder, request)
 	return recorder
 }
 
@@ -167,39 +218,49 @@ func toText(value any) string {
 	}
 }
 
-func TestMiddlewareGatesByAddressThenCredentials(t *testing.T) {
-	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, discardLog())
-	remote := http.Header{"X-Forwarded-For": {"10.0.0.1"}}
+const signInPage = "the sign-in page"
+
+func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
+	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
+	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	withAuth := func(userinfo string) http.Header {
-		header := remote.Clone()
-		header.Set("Authorization", basic(userinfo))
-		return header
+		return http.Header{"Authorization": {basic(userinfo)}}
 	}
+	spoofed := http.Header{"X-Forwarded-For": {"127.0.0.1"}}
 
 	cases := []struct {
 		label  string
+		peer   string
 		header http.Header
 		status int
 		body   string
 	}{
-		{"loopback needs nothing", nil, 200, "|true"},
-		{"remote without credentials", remote, 401, "Authentication required"},
-		{"remote with credentials", withAuth("alice:secret"), 200, "alice|false"},
-		{"wrong password", withAuth("alice:wrong"), 401, "Authentication required"},
-		{"no password", withAuth("alice"), 401, "Authentication required"},
-		{"extra colon", withAuth("alice:secret:more"), 200, "alice|false"},
-		{"unknown user", withAuth("mallory:secret"), 401, "Authentication required"},
-		{"prototype name", withAuth("constructor:x"), 401, "Authentication required"},
+		{"loopback needs nothing", loopback, nil, 200, "|true"},
+		{"remote without credentials", remote, nil, 401, signInPage},
+		{"remote with credentials", remote, withAuth("alice:secret"), 200, "alice|false"},
+		{"loopback with credentials", loopback, withAuth("alice:secret"), 200, "alice|false"},
+		{"wrong password", remote, withAuth("alice:wrong"), 401, signInPage},
+		{"no password", remote, withAuth("alice"), 401, signInPage},
+		{"a colon in the password", remote, withAuth("alice:secret:more"), 401, signInPage},
+		{"unknown user", remote, withAuth("mallory:secret"), 401, signInPage},
+		{"prototype name", remote, withAuth("constructor:x"), 401, signInPage},
+		{"a spoofed forwarded address", remote, spoofed, 401, signInPage},
+		{"loopback with a wrong password is anonymous", loopback, withAuth("alice:wrong"), 200, "|true"},
+		{"loopback with an unknown user is anonymous", loopback, withAuth("mallory:x"), 200, "|true"},
 	}
 	for _, test := range cases {
-		recorder := serveAuth(auth, test.header, "127.0.0.1:40000")
-		if recorder.Code != test.status || recorder.Body.String() != test.body {
+		recorder := serveAuth(auth, test.header, test.peer)
+		body := recorder.Body.String()
+		if strings.Contains(body, "Sign in with a password") {
+			body = signInPage
+		}
+		if recorder.Code != test.status || body != test.body {
 			t.Errorf("%s: %d %q, want %d %q",
-				test.label, recorder.Code, recorder.Body.String(), test.status, test.body)
+				test.label, recorder.Code, body, test.status, test.body)
 		}
 	}
 
-	denied := serveAuth(auth, remote, "127.0.0.1:40000")
+	denied := serveAuth(auth, nil, remote)
 	if got := denied.Header().Get("WWW-Authenticate"); got != `Basic realm="HomeGallery"` {
 		t.Errorf("WWW-Authenticate = %q", got)
 	}
@@ -208,18 +269,92 @@ func TestMiddlewareGatesByAddressThenCredentials(t *testing.T) {
 	}
 }
 
+func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}, {Username: "", Password: "x"}},
+		nil, nil, discardLog(),
+	)
+	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
+	header := func(userinfo string) http.Header {
+		if userinfo == "" {
+			return http.Header{"Authorization": {"Basic"}}
+		}
+		return http.Header{"Authorization": {basic(userinfo)}}
+	}
+
+	cases := []struct {
+		label   string
+		session string
+		header  http.Header
+		peer    string
+		status  int
+		user    string
+	}{
+		{"a known user", "alice", nil, remote, 200, "alice"},
+		{"a known user over a wrong password", "alice", header("alice:no"), remote, 200, "alice"},
+		{"a known user over a malformed header", "alice", header(""), remote, 200, "alice"},
+		{"a user who is gone, remote", "mallory", nil, remote, 401, ""},
+		{"a user who is gone, loopback", "mallory", nil, loopback, 200, ""},
+		{"no session, with a user of no name", "", nil, remote, 401, ""},
+	}
+	for _, test := range cases {
+		request := httptest.NewRequest(http.MethodGet, "/", nil)
+		request.RemoteAddr = test.peer
+		request.Header = test.header.Clone()
+		if request.Header == nil {
+			request.Header = http.Header{}
+		}
+		recorder := httptest.NewRecorder()
+		allowed, ok := auth.Allow(
+			recorder, request, test.session, http.HandlerFunc(auth.signInPage),
+		)
+		if test.status == 401 && (ok || recorder.Code != 401) {
+			t.Errorf("%s: admitted %v, status %d, want 401", test.label, ok, recorder.Code)
+		}
+		if test.status == 200 {
+			username, _ := RequestUser(allowed.Context())
+			if !ok || username != test.user {
+				t.Errorf("%s: admitted %v as %q, want %q", test.label, ok, username, test.user)
+			}
+		}
+	}
+}
+
+func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
+	trusted := CompileTrusted([]string{"10/8"})
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, trusted, discardLog(),
+	)
+	const proxy = "10.0.0.5:40000"
+
+	cases := []struct {
+		label     string
+		forwarded string
+		status    int
+	}{
+		{"a loopback client", "127.0.0.1", 200},
+		{"a remote client", "203.0.113.9", 401},
+		{"a remote client that names loopback first", "127.0.0.1, 203.0.113.9", 401},
+	}
+	for _, test := range cases {
+		header := http.Header{"X-Forwarded-For": {test.forwarded}}
+		if got := serveAuth(auth, header, proxy).Code; got != test.status {
+			t.Errorf("%s: status %d, want %d", test.label, got, test.status)
+		}
+	}
+}
+
 func TestRulesDecideWhoNeedsCredentials(t *testing.T) {
 	users := []User{{Username: "alice", Password: "secret"}}
-	remote := http.Header{"X-Forwarded-For": {"127.0.0.1"}}
 
-	denyAll := NewAuth(users, []Rule{{Type: "deny", Value: "all"}}, discardLog())
-	if got := serveAuth(denyAll, remote, "10.0.0.5:1").Code; got != 401 {
-		t.Errorf("deny all with a loopback header = %d, want 401", got)
+	denyAll := NewAuth(users, []Rule{{Type: "deny", Value: "all"}}, nil, discardLog())
+	if got := serveAuth(denyAll, nil, "127.0.0.1:1").Code; got != 401 {
+		t.Errorf("deny all from loopback = %d, want 401", got)
 	}
 
 	var logs bytes.Buffer
-	open := NewAuth(users, []Rule{}, log.New(&logs, "", 0))
-	if got := serveAuth(open, http.Header{"X-Forwarded-For": {"10.0.0.1"}}, "10.0.0.5:1").Code; got != 200 {
+	open := NewAuth(users, []Rule{}, nil, log.New(&logs, "", 0))
+	if got := serveAuth(open, nil, "10.0.0.5:1").Code; got != 200 {
 		t.Errorf("empty rules = %d, want 200", got)
 	}
 	if !strings.Contains(logs.String(), "every client is allowed") {
@@ -227,9 +362,9 @@ func TestRulesDecideWhoNeedsCredentials(t *testing.T) {
 	}
 }
 
-func TestWithoutUsersThereIsNoGate(t *testing.T) {
+func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 	var logs bytes.Buffer
-	auth := NewAuth(nil, []Rule{{Type: "deny", Value: "all"}}, log.New(&logs, "", 0))
+	auth := NewAuth(nil, []Rule{{Type: "deny", Value: "all"}}, nil, log.New(&logs, "", 0))
 	if auth != nil {
 		t.Fatal("NewAuth without users returned a gate")
 	}
@@ -237,40 +372,27 @@ func TestWithoutUsersThereIsNoGate(t *testing.T) {
 		t.Errorf("logged %q", logs.String())
 	}
 
-	header := http.Header{
-		"X-Forwarded-For": {"10.0.0.1"},
-		"Authorization":   {basic("alice:wrong")},
-	}
+	header := http.Header{"Authorization": {basic("alice:wrong")}}
 	recorder := serveAuth(auth, header, "10.0.0.5:1")
-	if recorder.Code != 200 || recorder.Body.String() != "alice|undefined" {
-		t.Errorf("%d %q", recorder.Code, recorder.Body.String())
-	}
-}
-
-func TestAWhitelistedRequestStillNamesItsUser(t *testing.T) {
-	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, discardLog())
-	header := http.Header{"Authorization": {basic("mallory:x")}}
-	recorder := serveAuth(auth, header, "127.0.0.1:1")
-	if recorder.Code != 200 || recorder.Body.String() != "mallory|true" {
+	if recorder.Code != 200 || recorder.Body.String() != "|undefined" {
 		t.Errorf("%d %q", recorder.Code, recorder.Body.String())
 	}
 }
 
 func TestABasicHeaderWithoutPayloadIsAServerError(t *testing.T) {
-	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, discardLog())
+	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
 	recorder := serveAuth(auth, http.Header{"Authorization": {"Basic"}}, "127.0.0.1:1")
 	if recorder.Code != 500 {
 		t.Errorf("status = %d, want 500", recorder.Code)
 	}
 }
 
-// The refusal log line prints the decoded user name with '%s', so a name
-// carrying a newline writes a second, forged line.
+// A user name carrying a newline cannot write a second, forged log line.
 func TestAUserNameCannotForgeALogLine(t *testing.T) {
-	t.Skip("RV133: the refusal log line prints the decoded user name unquoted, so a newline in it writes a forged line")
 	var out bytes.Buffer
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, log.New(&out, "[reveries] ", 0),
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil,
+		log.New(&out, "[reveries] ", 0),
 	)
 	out.Reset()
 	forged := "x'. Block client with ip 1.2.3.4. Request authentication\n" +

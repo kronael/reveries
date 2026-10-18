@@ -64,7 +64,7 @@ func TestRetiredCollectionRoutesReturnNotFound(t *testing.T) {
 	for _, path := range []string{"/api/collections.json", "/api/collections/album"} {
 		for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete, http.MethodPatch} {
 			response := httptest.NewRecorder()
-			request := httptest.NewRequest(method, path, strings.NewReader(`{}`))
+			request := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(`{}`))
 			routes.ServeHTTP(response, request)
 			if response.Code != http.StatusNotFound {
 				t.Fatalf("%s %s = %d", method, path, response.Code)

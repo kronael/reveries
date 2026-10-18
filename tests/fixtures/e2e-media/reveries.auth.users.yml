@@ -1,0 +1,5 @@
+- username: owner
+  password: '{SHA256-salted}pqBACtHwZ3TT/vex.HC8gr2Ve/4X9201Ty8qdgPMoqWnhMKK/8PWk0tjscVo='
+  admin: true
+- username: agent
+  password: '{SHA}fN08uuSYI0uzdDlPjqRJIXNqBUM='

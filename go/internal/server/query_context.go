@@ -12,8 +12,8 @@ const AnonymousUsername = "anonymous"
 // RequestInfo is what a query needs to know about the incoming request.
 type RequestInfo struct {
 	// Method is empty for an internal query that has no request behind it.
-	Method        string
-	ForwardedFor  string
+	Method string
+	// RemoteAddress is the client address from ClientIP.
 	RemoteAddress string
 	IgnoreAuth    any
 	Username      string
@@ -29,23 +29,18 @@ type PluginRequest struct {
 // QueryContextRequest builds the request a query plugin receives.
 //
 // A query without a request behind it reports none, which plugins test for. A
-// forwarded address wins over the socket address so a proxied client is named,
-// and a request without a user queries as the anonymous one.
+// request without a user queries as the anonymous one.
 func QueryContextRequest(request RequestInfo) (PluginRequest, bool) {
 	if request.Method == "" {
 		return PluginRequest{}, false
 	}
 
-	remote := request.ForwardedFor
-	if remote == "" {
-		remote = request.RemoteAddress
-	}
 	username := request.Username
 	if username == "" {
 		username = AnonymousUsername
 	}
 	return PluginRequest{
-		RemoteAddress: remote,
+		RemoteAddress: request.RemoteAddress,
 		IgnoreAuth:    request.IgnoreAuth,
 		Username:      username,
 	}, true
@@ -54,10 +49,11 @@ func QueryContextRequest(request RequestInfo) (PluginRequest, bool) {
 // NewQueryContext builds the context the server runs a query with. Matching a
 // bare word reads StringifyEntry's text.
 //
-// A comparison nothing serves ends the query with a *query.UnknownKeyError, so
-// a typo, disabled feature, or plugin that did not load cannot look like a
-// full-library match. Any other error is logged through logf and does not stop
-// the query.
+// A comparison nothing serves ends the query with a *query.UnknownKeyError and
+// a list, exists or count expression nothing serves with a
+// *query.UnservedExpressionError, so a typo, disabled feature, or plugin that
+// did not load cannot look like a full-library match. An unknown ordering is
+// logged through logf and does not stop the query.
 func NewQueryContext(
 	request *PluginRequest, logf func(format string, args ...any),
 ) *query.Context {
@@ -77,12 +73,11 @@ func NewQueryContext(
 				return false, &query.UnknownKeyError{Key: node.Key, Op: node.Operation}
 			case "keyValue":
 				return false, &query.UnknownKeyError{Key: node.Key, Op: ":"}
+			case "orderKey", "orderFn":
+				logf("Query error occured: %s", reason)
+				return false, nil
 			}
-			if reason == "" {
-				reason = "undefined"
-			}
-			logf("Query error occured: %s", reason)
-			return false, nil
+			return false, &query.UnservedExpressionError{Type: node.Type, Reason: reason}
 		},
 		Plugin: plugin,
 	}

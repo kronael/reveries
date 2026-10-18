@@ -5,6 +5,7 @@ package server
 import (
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
@@ -113,16 +114,40 @@ func CompileRules(rules []Rule) []WhitelistRule {
 	return compiled
 }
 
+// CompileTrusted turns the configured trusted proxy networks into matchable
+// rules.
+func CompileTrusted(networks []string) []WhitelistRule {
+	rules := make([]Rule, len(networks))
+	for index, value := range networks {
+		rules[index] = Rule{Type: "allow", Value: value}
+	}
+	return CompileRules(rules)
+}
+
+func (rule WhitelistRule) matches(number float64) bool {
+	return rule.Value == "all" ||
+		common.BitwiseAnd(rule.NetworkMask, number) == rule.NetworkPrefix
+}
+
 // IsWhitelistIP reports whether an address passes the rules. The first
 // matching rule decides, and an address matching no rule is allowed.
 func IsWhitelistIP(rules []WhitelistRule, ip string) bool {
 	number, _ := ipToInt(ip)
 
 	for _, rule := range rules {
-		if rule.Value == "all" ||
-			common.BitwiseAnd(rule.NetworkMask, number) == rule.NetworkPrefix {
+		if rule.matches(number) {
 			return rule.Type == "allow"
 		}
 	}
 	return true
+}
+
+func isTrusted(trusted []WhitelistRule, ip string) bool {
+	number, valid := ipToInt(ip)
+	if !valid {
+		return false
+	}
+	return slices.ContainsFunc(trusted, func(rule WhitelistRule) bool {
+		return rule.matches(number)
+	})
 }

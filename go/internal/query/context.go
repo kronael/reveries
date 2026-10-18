@@ -20,3 +20,18 @@ type UnknownKeyError struct {
 func (err *UnknownKeyError) Error() string {
 	return "Unknown cmp mapping. key=" + err.Key + ", op=" + err.Op
 }
+
+// UnservedExpressionError reports a list, exists, count or other expression
+// nothing serves. Reason is empty for a node type the query package does not
+// assemble.
+type UnservedExpressionError struct {
+	Type   string
+	Reason string
+}
+
+func (err *UnservedExpressionError) Error() string {
+	if err.Reason == "" {
+		return "Unknown " + err.Type + " expression"
+	}
+	return err.Reason
+}

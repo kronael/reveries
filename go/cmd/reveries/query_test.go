@@ -130,6 +130,11 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 				"Unknown cmp mapping. key=year, op==",
 		},
 		{
+			"q=tag+in+%28x%29",
+			"Failed to filter database with query 'tag in (x)': Error: " +
+				"Unknown inList compare mapping. key=tag is unknown",
+		},
+		{
 			"q=a&q=b",
 			"Failed to filter database with query 'a,b': Error: " +
 				"Failed to parse query 'a,b': TypeError: text?.trim is not a function",
@@ -276,6 +281,8 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 	}{
 		{"bogus:x", []string{`"agent"`, "Unknown cmp mapping. key=bogus, op=:"}},
 		{"year:abc", []string{`"agent"`, "Unknown cmp mapping. key=year"}},
+		{"tag in (x)", []string{`"agent"`, "Unknown inList compare mapping. key=tag"}},
+		{"exists(tag)", []string{`"agent"`, "Unknown exists mapping. key=tag"}},
 		{"(", []string{`"agent"`, "does not parse"}},
 		{"order by date", []string{`"agent"`, "no filter expression"}},
 	}
@@ -341,13 +348,13 @@ func TestAShareAddressesTheForwardedHost(t *testing.T) {
 	id := all.Data[0].ID[:7]
 
 	request := httptest.NewRequest("GET", "/view/"+id, nil)
-	request.Host = "photos.example"
+	request.Host = "192.0.2.7:8443"
 	request.RemoteAddr = loopback
 	request.Header.Set("X-Forwarded-Proto", "https, http")
 	recorder := httptest.NewRecorder()
 	routes.ServeHTTP(recorder, request)
 
-	want := `<meta property="og:url" content="https://photos.example/share/` + id + `"/>`
+	want := `<meta property="og:url" content="https://192.0.2.7:8443/share/` + id + `"/>`
 	if !strings.Contains(recorder.Body.String(), want) {
 		t.Errorf("page lacks %s: %s", want, recorder.Body)
 	}

@@ -120,12 +120,12 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 			plugin := &waitingGenerationQuery{started: make(chan struct{}), resume: make(chan struct{})}
 			resume := sync.OnceFunc(func() { close(plugin.resume) })
 			defer resume()
-			gallery.queries.AddQueryPlugins([]plugins.QueryPlugin{plugin})
+			gallery.access().queries.AddQueryPlugins([]plugins.QueryPlugin{plugin})
 			response := httptest.NewRecorder()
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
+				gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil))
 			}()
 			<-plugin.started
 			mustReplaceDatabase(t, gallery.DatabaseFile, nil)

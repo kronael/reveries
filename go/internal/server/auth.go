@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha1" //nolint:gosec // Stored password scheme of the gallery config.
 	"crypto/sha256"
 	"crypto/subtle"
@@ -14,6 +15,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/reveries-gallery/reveries/go/internal/server/pages"
 )
 
 const (
@@ -48,9 +50,10 @@ type password struct {
 
 // Auth decides which requests need credentials and whether they match.
 type Auth struct {
-	users map[string]password
-	rules []WhitelistRule
-	log   *log.Logger
+	users   map[string]password
+	rules   []WhitelistRule
+	trusted []WhitelistRule
+	log     *log.Logger
 }
 
 // NewAuth builds the basic auth gate, or returns nil when there are no users:
@@ -58,8 +61,11 @@ type Auth struct {
 //
 // A nil rules slice selects the default rules. An empty one allows every
 // client without credentials, because an address no rule names is allowed.
-// The later of two users with one name wins.
-func NewAuth(users []User, rules []Rule, logger *log.Logger) *Auth {
+// The later of two users with one name wins. The trusted networks are the
+// proxies whose X-Forwarded-For header names the client (see ClientIP).
+func NewAuth(
+	users []User, rules []Rule, trusted []WhitelistRule, logger *log.Logger,
+) *Auth {
 	if len(users) == 0 {
 		if len(rules) > 0 {
 			logger.Printf("server.auth.rules has no effect without users")
@@ -76,9 +82,10 @@ func NewAuth(users []User, rules []Rule, logger *log.Logger) *Auth {
 	}
 
 	auth := &Auth{
-		users: map[string]password{},
-		rules: CompileRules(rules),
-		log:   logger,
+		users:   map[string]password{},
+		rules:   CompileRules(rules),
+		trusted: trusted,
+		log:     logger,
 	}
 	names := []string{}
 	for _, user := range users {
@@ -89,6 +96,15 @@ func NewAuth(users []User, rules []Rule, logger *log.Logger) *Auth {
 	}
 	logger.Printf("set basic auth for users: %s", strings.Join(names, ", "))
 	return auth
+}
+
+// HashPassword stores a password as {SHA256-salted}, the scheme parsePassword
+// reads. The salt is ASCII, so it survives the base64 and UTF-8 decoding.
+func HashPassword(secret string) string {
+	salt := rand.Text()
+	sum := sha256.Sum256([]byte(salt + secret))
+	return saltedPrefix + base64.StdEncoding.EncodeToString([]byte(salt)) + "." +
+		base64.StdEncoding.EncodeToString(sum[:])
 }
 
 func parsePassword(stored string) password {
@@ -141,6 +157,12 @@ func (stored password) matches(candidate string) bool {
 	return subtle.ConstantTimeCompare([]byte(computed), []byte(stored.digest)) == 1
 }
 
+// PasswordMatches reports whether candidate is the password a stored value
+// holds, in any scheme the gallery reads. An empty candidate never matches.
+func PasswordMatches(stored, candidate string) bool {
+	return candidate != "" && parsePassword(stored).matches(candidate)
+}
+
 // Matches reports whether the credentials name a configured user. An empty
 // name or password never matches.
 func (auth *Auth) Matches(username, candidate string) bool {
@@ -153,9 +175,9 @@ func (auth *Auth) Matches(username, candidate string) bool {
 
 // Credentials reads the user name and password of a Basic Authorization
 // header. Anything that is not Basic yields empty values, a name without a
-// colon yields an empty password, and only the first space separated part
-// after Basic is read. A Basic header without a payload is an error, as the
-// Reject the malformed rule instead of crashing.
+// colon yields an empty password, the password is everything after the first
+// colon, and only the first space separated part after Basic is read. A Basic
+// header without a payload is an error.
 func Credentials(header string) (username, secret string, err error) {
 	if header == "" {
 		return "", "", nil
@@ -167,22 +189,31 @@ func Credentials(header string) (username, secret string, err error) {
 	if len(parts) < 2 {
 		return "", "", errNoPayload
 	}
-	fields := strings.Split(common.DecodeUTF8(common.DecodeBase64Node(parts[1])), ":")
-	if len(fields) > 1 {
-		secret = fields[1]
-	}
-	return fields[0], secret, nil
+	username, secret, _ = strings.Cut(
+		common.DecodeUTF8(common.DecodeBase64Node(parts[1])), ":",
+	)
+	return username, secret, nil
 }
 
-// ClientIP names the client as a server that trusts every proxy does: the
-// leftmost X-Forwarded-For entry, else the peer address.
-func ClientIP(remoteAddr string, forwardedFor []string) string {
-	peer, _, err := net.SplitHostPort(remoteAddr)
+// ClientIP is the peer address unless the peer is a trusted proxy. Then it is
+// the first address from the right of X-Forwarded-For that is not trusted, or
+// the leftmost address when all are. An entry that is not an IPv4 address is
+// not trusted.
+func ClientIP(remoteAddr string, forwardedFor []string, trusted []WhitelistRule) string {
+	client, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		peer = remoteAddr
+		client = remoteAddr
 	}
-	addresses := append([]string{peer}, parseForwarded(strings.Join(forwardedFor, ", "))...)
-	return addresses[len(addresses)-1]
+	if !isTrusted(trusted, client) {
+		return client
+	}
+	for _, address := range parseForwarded(strings.Join(forwardedFor, ", ")) {
+		client = address
+		if !isTrusted(trusted, address) {
+			break
+		}
+	}
+	return client
 }
 
 func parseForwarded(header string) []string {
@@ -228,59 +259,73 @@ func RequestUser(ctx context.Context) (username string, ignoreAuth any) {
 	return username, ignoreAuth
 }
 
-// WithUser names the user of every request from its credentials, before and
-// whether or not they are checked, so a request from a whitelisted address
-// can still carry a name. A malformed Authorization header is a 500.
-func WithUser(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		username, _, err := Credentials(request.Header.Get("Authorization"))
-		if err != nil {
-			http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
-			return
-		}
-		if username != "" {
-			request = request.WithContext(
-				context.WithValue(request.Context(), usernameKey, username),
-			)
-		}
-		next.ServeHTTP(writer, request)
-	})
+func admitted(request *http.Request, username string, ignoreAuth bool) *http.Request {
+	ctx := context.WithValue(request.Context(), usernameKey, username)
+	return request.WithContext(context.WithValue(ctx, ignoreAuthKey, ignoreAuth))
 }
 
-// Middleware lets a request through when its address is whitelisted or its
-// credentials match, and answers 401 with a Basic challenge otherwise. On a
+// Allow decides one request. It names a user only when the session is a known
+// user's (the caller read it from the session cookie, "" for none) or the Basic
+// credentials match; otherwise it lets a request from a whitelisted address
+// through as the anonymous user and refuses every other with a Basic challenge
+// header and refusal, which has to write the 401 status and the sign-in page.
+// A malformed Authorization header is a 500 unless the session names the user.
+// It returns the request to serve and true, or false after answering. On a nil
+// Auth it returns the request as is.
+func (auth *Auth) Allow(
+	writer http.ResponseWriter, request *http.Request, session string,
+	refusal http.Handler,
+) (*http.Request, bool) {
+	if auth == nil {
+		return request, true
+	}
+	if _, known := auth.users[session]; known && session != "" {
+		return admitted(request, session, false), true
+	}
+	username, secret, err := Credentials(request.Header.Get("Authorization"))
+	if err != nil {
+		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
+		return nil, false
+	}
+	if auth.Matches(username, secret) {
+		return admitted(request, username, false), true
+	}
+
+	forwardedFor := request.Header.Values("X-Forwarded-For")
+	clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
+	if IsWhitelistIP(auth.rules, clientIP) {
+		return admitted(request, "", true), true
+	}
+	if username != "" {
+		auth.log.Printf(
+			"invalid credentials for user %q. Block client with ip %q. "+
+				"Request authentication",
+			username, clientIP,
+		)
+	}
+
+	writer.Header().Set("WWW-Authenticate", authRealm)
+	refusal.ServeHTTP(writer, request)
+	return nil, false
+}
+
+func (auth *Auth) signInPage(writer http.ResponseWriter, _ *http.Request) {
+	if err := pages.SignIn(writer, http.StatusUnauthorized, pages.SignInData{}); err != nil {
+		auth.log.Printf("Failed to render the sign-in page: %v", err)
+		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
+	}
+}
+
+// Middleware serves next for the requests Allow lets through, none of which
+// carries a session, and refuses the rest with the plain sign-in page. On a
 // nil Auth it returns next unchanged.
 func (auth *Auth) Middleware(next http.Handler) http.Handler {
 	if auth == nil {
 		return next
 	}
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		clientIP := ClientIP(request.RemoteAddr, request.Header.Values("X-Forwarded-For"))
-		ignoreAuth := IsWhitelistIP(auth.rules, clientIP)
-		request = request.WithContext(
-			context.WithValue(request.Context(), ignoreAuthKey, ignoreAuth),
-		)
-		if ignoreAuth {
-			next.ServeHTTP(writer, request)
-			return
+		if allowed, ok := auth.Allow(writer, request, "", http.HandlerFunc(auth.signInPage)); ok {
+			next.ServeHTTP(writer, allowed)
 		}
-
-		username, secret, err := Credentials(request.Header.Get("Authorization"))
-		if err == nil && username != "" {
-			if auth.Matches(username, secret) {
-				next.ServeHTTP(writer, request)
-				return
-			}
-			auth.log.Printf(
-				"invalid credentials for user '%s'. Block client with ip %s. "+
-					"Request authentication",
-				username, clientIP,
-			)
-		}
-
-		writer.Header().Set("WWW-Authenticate", authRealm)
-		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
-		writer.WriteHeader(http.StatusUnauthorized)
-		_, _ = writer.Write([]byte("Authentication required"))
 	})
 }

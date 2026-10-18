@@ -25,11 +25,7 @@ server:
   importSources: false
   watchSources: false
   auth:
-    users:
-      - username: owner
-        password: '{SHA256-salted}pqBACtHwZ3TT/vex.HC8gr2Ve/4X9201Ty8qdgPMoqWnhMKK/8PWk0tjscVo='
-      - username: agent
-        password: '{SHA}fN08uuSYI0uzdDlPjqRJIXNqBUM='
+    usersFile: ./users.yml
     rules:
       - type: deny
         value: all

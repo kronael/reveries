@@ -1,0 +1,141 @@
+// Package pages renders the server's own HTML pages: forms only, no script.
+package pages
+
+import (
+	"bytes"
+	"embed"
+	"html/template"
+	"net/http"
+)
+
+//go:embed *.html
+var files embed.FS
+
+var (
+	admin   = template.Must(template.ParseFS(files, "base.html", "admin.html"))
+	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
+	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
+	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
+)
+
+// SignInData is what the sign-in page shows. Return is the address of the
+// password link; empty is the page itself, which raises the Basic dialog.
+type SignInData struct {
+	Return    string
+	Providers []SignInProvider
+}
+
+type SignInProvider struct {
+	Label string
+	Href  string
+}
+
+// NoUserData is what the page for an account no user is linked to shows.
+type NoUserData struct {
+	Provider string
+	ID       string
+	SignIn   string
+}
+
+// Link is one sign-in provider on a user: its key in the users file, its
+// name for people, and whether the user has an id there.
+type Link struct {
+	Name   string
+	Label  string
+	Linked bool
+}
+
+// AdminData is what the admin page shows. Columns names the users of the
+// who-sees-what table, anonymous last, and Span is the table's width in cells.
+type AdminData struct {
+	Editable bool
+	Error    string
+	Users    []AdminUser
+	Columns  []string
+	Span     int
+	Groups   []AdminGroup
+}
+
+// AdminUser is one user of the admin page. InviteLink is empty without a
+// pending invite and InviteNote says until when it holds; CanInvite is true
+// while a configured provider is left to link.
+type AdminUser struct {
+	Username     string
+	Name         string
+	Filter       string
+	Admin        bool
+	Count        int
+	CannotSignIn bool
+	Links        []Link
+	CanInvite    bool
+	InviteLink   string
+	InviteNote   string
+}
+
+// AdminGroup is one kind of row of the table; Omitted counts the rows left out.
+type AdminGroup struct {
+	Title   string
+	Rows    []AdminRow
+	Omitted int
+}
+
+type AdminRow struct {
+	Label  string
+	Counts []int
+}
+
+// AccountData is what the account page shows. Picture is the id of the photo
+// the form holds and Preview the URL of its image, both empty for no picture.
+type AccountData struct {
+	Editable    bool
+	Error       string
+	Username    string
+	Name        string
+	Picture     string
+	Preview     string
+	HasPassword bool
+	Admin       bool
+	SignOut     bool
+	Links       []Link
+}
+
+// Admin writes the admin page with status. The page is built whole first, so
+// a template error, the only error, leaves the response untouched.
+func Admin(writer http.ResponseWriter, status int, data AdminData) error {
+	return render(writer, status, admin, data)
+}
+
+// Account writes the account page with status, built whole like Admin.
+func Account(writer http.ResponseWriter, status int, data AccountData) error {
+	return render(writer, status, account, data)
+}
+
+// SignIn writes the sign-in page with status, built whole like Admin.
+func SignIn(writer http.ResponseWriter, status int, data SignInData) error {
+	return render(writer, status, signIn, data)
+}
+
+// NoUser writes the page for an account no user is linked to, built whole
+// like Admin.
+func NoUser(writer http.ResponseWriter, status int, data NoUserData) error {
+	return render(writer, status, noUser, data)
+}
+
+func render(
+	writer http.ResponseWriter, status int, page *template.Template, data any,
+) error {
+	var body bytes.Buffer
+	if err := page.ExecuteTemplate(&body, "base", data); err != nil {
+		return err
+	}
+	header := writer.Header()
+	header.Set("Content-Type", "text/html; charset=utf-8")
+	header.Set("Cache-Control", "no-store")
+	header.Set("Content-Security-Policy",
+		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; "+
+			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	writer.WriteHeader(status)
+	// a failed write is the client's gone
+	_, _ = writer.Write(body.Bytes())
+	return nil
+}

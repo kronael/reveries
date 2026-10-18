@@ -261,10 +261,10 @@ func splitPairs(value any, leftName, rightName string) []any {
 		if position < 0 {
 			continue
 		}
-		result = append(result, common.JSObject{Properties: []common.Property{
-			{Name: leftName, Value: text[:position]},
-			{Name: rightName, Value: text[position+1:]},
-		}})
+		result = append(result, map[string]any{
+			leftName:  text[:position],
+			rightName: text[position+1:],
+		})
 	}
 	return result
 }

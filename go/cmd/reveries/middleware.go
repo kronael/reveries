@@ -54,6 +54,7 @@ func mountPrefix(prefix string, next http.Handler) http.Handler {
 func reservedHTTPPath(path string) bool {
 	for _, prefix := range []string{
 		"/mcp", "/api", "/files", "/view/files", "/plugins", "/text-embed", "/health", "/ready",
+		"/admin", "/auth",
 	} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
 			return true

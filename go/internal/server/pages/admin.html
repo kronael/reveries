@@ -1,0 +1,71 @@
+{{define "title"}}Users{{end}}
+{{define "content"}}
+<h1>Users</h1>
+{{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+{{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
+{{range .Users}}
+<section>
+  <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
+  {{if .Name}}<p>{{.Name}}</p>{{end}}
+  <p>Sees {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
+  {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
+  {{$username := .Username}}
+  {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
+  {{if and .Linked $.Editable}}<form method="post" action="users/{{$username}}/unlink/{{.Name}}">
+    <button type="submit">Unlink {{.Label}} from {{$username}}</button>
+  </form>{{end}}
+  {{end}}
+  {{if .InviteLink}}<label>Invite link, {{.InviteNote}}<input readonly value="{{.InviteLink}}"></label>{{end}}
+  {{if $.Editable}}
+  {{if .CanInvite}}<form method="post" action="users/{{$username}}/invite">
+    <button type="submit">Invite {{$username}}</button>
+  </form>{{end}}
+  {{if .InviteLink}}<form method="post" action="users/{{$username}}/cancel-invite">
+    <button type="submit">Cancel the invite of {{$username}}</button>
+  </form>{{end}}
+  <form method="post" action="users">
+    <input type="hidden" name="username" value="{{.Username}}">
+    <label>Filter<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
+    <label>New password, empty keeps the old one<input type="password" name="password" autocomplete="new-password"></label>
+    <button type="submit">Save {{.Username}}</button>
+  </form>
+  <form method="post" action="users/{{.Username}}/delete">
+    <button type="submit">Delete {{.Username}}</button>
+  </form>
+  {{else}}
+  <p>Filter: <code>{{if .Filter}}{{.Filter}}{{else}}none{{end}}</code></p>
+  {{end}}
+</section>
+{{end}}
+{{if .Editable}}
+<section>
+  <h2>Add a user</h2>
+  <form method="post" action="users">
+    <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Filter<input name="filter" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label><input type="checkbox" name="admin" value="1">Admin</label>
+    <label>Password<input type="password" name="password" autocomplete="new-password"></label>
+    <button type="submit">Add user</button>
+  </form>
+</section>
+{{end}}
+<h1>Who sees what</h1>
+<p class="note">Each cell counts the photos that user sees in that row.</p>
+<div class="scroll">
+<table>
+  <thead>
+    <tr><th scope="col"></th>{{range .Columns}}<th scope="col">{{.}}</th>{{end}}</tr>
+  </thead>
+  {{range .Groups}}
+  <tbody>
+    <tr class="group"><th scope="colgroup" colspan="{{$.Span}}">{{.Title}}</th></tr>
+    {{range .Rows}}
+    <tr><th scope="row">{{.Label}}</th>{{range .Counts}}<td>{{.}}</td>{{end}}</tr>
+    {{end}}
+    {{if .Omitted}}<tr><td colspan="{{$.Span}}">{{.Omitted}} more rows not shown</td></tr>{{end}}
+  </tbody>
+  {{end}}
+</table>
+</div>
+{{end}}

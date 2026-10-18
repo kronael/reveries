@@ -66,11 +66,9 @@ func TestFilterKeepDryRunAndQueryFailurePreserveState(t *testing.T) {
 	}
 }
 
-// The filter's HandleError returns (false, nil) for every node type except
-// cmp and keyValue, so a list or function expression nothing serves matches
-// every entry and `database remove` empties the database with exit 0.
+// A list or function expression nothing serves fails the filter instead of
+// matching every entry.
 func TestFilterFailsOnAnExpressionItCannotServe(t *testing.T) {
-	t.Skip("RV92: HandleError lets an unserved list or function expression match every entry")
 	filename := filepath.Join(t.TempDir(), "database.db")
 	original := []byte(`{"type":"home-gallery/database@1.3.0","created":"old","data":[{"id":"image","type":"image","tags":["holiday"]},{"id":"video","type":"video"}]}`)
 	if err := writeCompressedAtomic(filename, original); err != nil {
