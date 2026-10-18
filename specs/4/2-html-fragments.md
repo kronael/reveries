@@ -8,8 +8,8 @@ status: draft
 
 The browser renders JSON from the three routes in spec 2/5. It ships
 React, `react-dom`, `react-router-dom`, and a JSON-to-DOM layer inside a
-3,500-line, 450 KB budget. The owner's direction: after the features of
-phase 1, the browser renders mostly non-reactive server HTML with htmx.
+3,500-line, 450 KB budget. The owner's direction: after the feature
+phases 1 to 3, the browser renders mostly non-reactive server HTML with htmx.
 
 ## Approach
 

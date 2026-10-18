@@ -1611,7 +1611,7 @@ Infinity) serve several models from one configured server. Whether one of them
 runs all four models, on CPU, inside the 3 GiB limit, with less to maintain
 than the adapters, is not checked.
 
-- **Status:** owner decision; investigate before phase 1 ships. The owner keeps
+- **Status:** owner decision; investigate before phase 2 ships. The owner keeps
   the custom service for now and makes it one app with mounted sub-apps.
 - **Options:** (a) keep the custom service; (b) move the models to one stock
   server and keep only thin Go-side clients; (c) mix, stock server for SigLIP

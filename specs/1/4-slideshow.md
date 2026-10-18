@@ -17,10 +17,12 @@ visitor marked as a favorite gets the same five seconds as a blurry retake.
 
 ## Approach
 
-The current thin-item `seconds` field means video duration and is omitted for
-nonvideo items. This draft's slideshow timing needs a distinct field decision
-before implementation. The timing called `seconds` below is a proposed play
-time, not a change to the current field.
+`seconds` on a search item is video length, omitted for a photo
+(`go/cmd/reveries/search.go:27`, `go/cmd/reveries/search.go:147-163`), and
+stays so. The play time is a second field, `play`, an integer in seconds on
+every item, filled where the page copies its items
+(`go/cmd/reveries/search.go:118-122`) against the entry before it in the
+whole result, so a page boundary changes nothing.
 
 The server gives each item of a query a play time in seconds. The browser
 shows each preview for that many seconds and knows nothing about why.
@@ -29,10 +31,10 @@ shows each preview for that many seconds and knows nothing about why.
 Play ──► /play?q=<query>
               │ GET /api/search.json?q=<query>&offset=…&limit=…  (spec 2/5)
               ▼
-         items in query order, each with `seconds`
+         items in query order, each with `play`
               │
               ▼
-         largest preview on #000 for `seconds`, next page near the end
+         largest preview on #000 for `play` seconds, next page near the end
 ```
 
 ### Significance
@@ -41,7 +43,7 @@ Three signals, each one line of code, each from a field every entry already
 carries. The play time in seconds is
 
 ```text
-seconds = 4 + 4 × favorite + 2 × faces − 3 × duplicate
+play = 4 + 4 × favorite + 2 × faces − 3 × duplicate
 ```
 
 | Signal | Value | Why it is in | Why the others are out |
@@ -55,7 +57,7 @@ is exactly 1 to 10, so there is no clamp. The first item has no previous item
 and is never a duplicate. An entry without a compatible embedding is never a
 duplicate.
 
-| favorite | faces | duplicate | seconds |
+| favorite | faces | duplicate | play |
 | --- | --- | --- | --- |
 | 0 | 0 | 0 | 4 |
 | 0 | 1 | 0 | 6 |
@@ -66,8 +68,8 @@ duplicate.
 | 1 | 0 | 1 | 5 |
 | 1 | 1 | 1 | 7 |
 
-One table test in `go/internal/server` pins these eight rows and the 0.9
-threshold on both sides.
+One table test beside `go/cmd/reveries/search.go` pins these eight rows and
+the 0.9 threshold on both sides.
 
 ### The slide
 
@@ -90,13 +92,13 @@ show, as the owner asked; nothing hides and nothing toggles.
 
 | Decision | Why | Test |
 | --- | --- | --- |
-| Every item of `GET /api/search.json` carries the proposed play time under a distinct field name decided before implementation. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 2/5. The existing thin `seconds` field remains video length | `go/cmd/reveries/http_routes_test.go`: items carry the proposed play-time field in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
+| Every item of `GET /api/search.json` carries `play`. There is no slideshow route | The view stays dumb. The duplicate signal needs the list order, which only the executed query has. One route serves the stream and the slideshow, so bare text, default order, user filters, authentication, and the prefix behave the same. One dot product per item keeps a page inside the latency gate of spec 2/5. `seconds` stays video length | `go/cmd/reveries/http_routes_test.go`: items carry `play` in query order, and a duplicate across a page boundary is demoted, because the server runs the whole query and slices |
 | The player shows the last, largest entry of the item's `previews` | The item already carries it; no second projection | `slideshow.browser.test.tsx` beside the player: the largest preview renders |
-| The player sends the same `q` and `limit` as the stream and fetches the next page when three items remain; a short last page wraps to offset 0 | One query string, built once by the stream. No rewrite, no second parser | same test: the next page loads before the end and the list wraps |
-| Play is one 48 px bar control, the last on both widths: after the tabs on desktop, the proposed fifth control on a phone using the proposed phone bar | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag, and a year |
+| The player reuses the stream's page window, `page`, `more` and `reset` of `usePage` (`packages/webapp/src/api/usePage.ts:7`, `packages/webapp/src/api/usePage.ts:119`, held by the context at `packages/webapp/src/AppContext.tsx:37`); it calls `more()` when three items remain and `reset(0)` after the last item | One query string and one window, built once by the stream. No rewrite, no second parser, no second fetch path | same test: the next page loads before the end and the list wraps |
+| Play is one icon control in the bar (`packages/webapp/src/navbar/NavBar.tsx:28-34`), `aria-label="Play slideshow"`, on Home, Photos, search results and the category screens, before Settings or Actions | One click from every stream. The bar is the only fixed tool location; no floating button | `packages/webapp/src/gallery.browser.test.tsx`: Play is present on `/`, a search, a tag group and a year group |
 | `/play?q=<query>` is a full-screen `#000` surface with the bar at the top, the preview, the caption and details under it, a timer per item, and four Actions: Pause or Play, Previous, Next, Open | `CollectionPlayer.tsx` is this surface with a fixed timer. It moves to `packages/webapp/src/slideshow/` with a list as input | same test: with fake timers a 1 s item yields to the next after 1 s and a 10 s item after 10 s |
 | The caption and details come from `GET /api/entry/{id}` per item, not from the search item | The field is on the entry; the search item stays thin | component test: the slide shows `description`, date and place from the entry response, and no caption line for an entry without one |
-| A video shows its poster for its `seconds` | Playing video needs audio policy and controls; a poster keeps one code path | component test: a video item renders the poster |
+| A video shows its poster for its `play` time | Playing video needs audio policy and controls; a poster keeps one code path | component test: a video item renders the poster |
 | The slideshow loops | A shelf display runs for hours | component test: the last item advances to the first |
 | The bar with Actions stays at the top of the slide; nothing hides | The owner wants Actions and the tools pinned always; a television has no tap to bring hidden chrome back | component test: the bar is present after 10 s |
 | Open leaves to `/view/:id` in the stream of the same query | The viewer has zoom, info, and tags; the slideshow does not | component test: Open navigates |
@@ -131,8 +133,6 @@ Nothing. The query runs on the gallery server; previews come from `/files/`.
   list between loops, which is intended, not a defect.
 - The duplicate rule compares with the previous item only. A burst
   interleaved with other photos is not demoted.
-- A phone bar with Search, Tag, Places, Journeys, and Play is full. A sixth
-  feature has no slot.
 - The 1920 px preview on a 4K television is soft. The largest preview is a
   storage setting, not a slideshow one.
 - A library without EXIF descriptions plays without captions until
@@ -143,16 +143,19 @@ Nothing. The query runs on the gallery server; previews come from `/files/`.
 These existing modules are extension points for the draft. They do not imply
 that the proposed feature or its checks are implemented.
 
-- `go/cmd/reveries/search.go` — the search page projection to extend with
-  the proposed play-time field.
+- `go/cmd/reveries/search.go` — the search page projection that gains
+  `play`.
 - `go/cmd/reveries/query.go` — shared query execution.
 - `go/internal/query/vectors.go` — cosine similarity and embedding identity
   for the proposed duplicate signal.
 - `packages/webapp/src/collections/CollectionPlayer.tsx` — the player
   surface that moves to `packages/webapp/src/slideshow/`; the fixed
-  five-second interval becomes the item's `seconds`.
+  five-second interval
+  (`packages/webapp/src/collections/CollectionPlayer.tsx:19`) becomes the
+  item's `play`.
 - `packages/webapp/src/collections/collections.browser.test.tsx` — the player
   tests that move with it.
+- `packages/webapp/src/api/usePage.ts` — the page window the player reuses.
 - `packages/webapp/src/navbar/NavBar.tsx` — host for the proposed Play control.
 - `packages/webapp/src/AppRoutes.tsx` — host for the proposed `/play` route.
 - `packages/webapp/src/single/Details.tsx` — the description and details
