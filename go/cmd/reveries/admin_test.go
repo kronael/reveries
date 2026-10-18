@@ -494,3 +494,47 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 		t.Errorf("%d sections, want one per user and one to add a user", sections)
 	}
 }
+
+func formActions(t *testing.T, requestPath, body string) []string {
+	t.Helper()
+	page, err := url.Parse("http://localhost:3000" + requestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actions []string
+	for _, match := range regexp.MustCompile(`action="([^"]*)"`).FindAllStringSubmatch(body, -1) {
+		target, err := page.Parse(match[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		actions = append(actions, target.Path)
+	}
+	return actions
+}
+
+func TestAnAdminErrorPageKeepsItsFormsPointingAtTheAdminRoutes(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	home := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
+	want := formActions(t, "/admin/", home.Body.String())
+	if len(want) == 0 {
+		t.Fatal("the admin page has no forms")
+	}
+
+	for _, path := range []string{
+		"/admin/users/root/delete",
+		"/admin/users/nobody/invite",
+		"/admin/users/nobody/cancel-invite",
+		"/admin/users/bob/unlink/google",
+	} {
+		recorder := adminCall{
+			method: http.MethodPost, path: path, login: "root:rootpw", form: url.Values{},
+		}.serve(routes)
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("POST %s: status %d, want 400", path, recorder.Code)
+		}
+		if got := formActions(t, path, recorder.Body.String()); !slices.Equal(got, want) {
+			t.Errorf("POST %s: form actions resolve to %v, want %v", path, got, want)
+		}
+	}
+}

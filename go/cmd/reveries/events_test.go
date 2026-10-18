@@ -10,10 +10,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/events"
@@ -391,5 +393,76 @@ func TestAFilteredUserCannotTagAHiddenEntry(t *testing.T) {
 	routes.ServeHTTP(response, request)
 	if response.Code != http.StatusForbidden {
 		t.Errorf("alice tagging entry %s that her filter hides: status %d, want 403", hidden, response.Code)
+	}
+}
+
+func waitForBody(t *testing.T, response *streamResponse, want string) {
+	t.Helper()
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
+		if strings.Contains(response.body(), want) {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("the stream never sent %q: %q", want, response.body())
+}
+
+func TestAnOpenEventStreamEndsWhenItsUsersAccessChanges(t *testing.T) {
+	deleteBob := func(users []userConfig) ([]userConfig, error) {
+		return slices.DeleteFunc(users, func(user userConfig) bool {
+			return user.Username == "bob"
+		}), nil
+	}
+	narrowBob := func(users []userConfig) ([]userConfig, error) {
+		users[userIndex(users, "bob")].Filter = text("id:403eb372e8")
+		return users, nil
+	}
+	cases := []struct {
+		label  string
+		change func(gallery *Gallery, token string) error
+	}{
+		{"the user is deleted", func(gallery *Gallery, _ string) error {
+			return gallery.editUsers(deleteBob)
+		}},
+		{"the filter is narrowed", func(gallery *Gallery, _ string) error {
+			return gallery.editUsers(narrowBob)
+		}},
+		{"the session ends", func(gallery *Gallery, token string) error {
+			gallery.sessions.end(token)
+			return nil
+		}},
+	}
+	for _, test := range cases {
+		gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+		token := gallery.sessions.start("bob")
+		request := httptest.NewRequest(http.MethodGet, "/api/events/stream", nil)
+		request.Host = "localhost:3000"
+		request.RemoteAddr = remote
+		request.Header.Set("Cookie", sessionCookie+"="+token)
+		ctx, cancel := context.WithCancel(request.Context())
+		defer cancel()
+		response := newStreamResponse()
+		routes := gallery.routes()
+		done := make(chan struct{})
+		go func() {
+			routes.ServeHTTP(response, request.WithContext(ctx))
+			close(done)
+		}()
+
+		waitForBody(t, response, "databaseReloaded")
+		gallery.streams.publish([]byte(`{"type":"pong","n":1}`))
+		waitForBody(t, response, `"n":1`)
+		if err := test.change(gallery, token); err != nil {
+			t.Fatalf("%s: %v", test.label, err)
+		}
+		gallery.streams.publish([]byte(`{"type":"pong","n":2}`))
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+			t.Errorf("%s: the stream stayed open", test.label)
+		}
+		if strings.Contains(response.body(), `"n":2`) {
+			t.Errorf("%s: the stream sent a message after the change", test.label)
+		}
 	}
 }

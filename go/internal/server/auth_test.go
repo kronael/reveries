@@ -202,8 +202,16 @@ func serveAuth(auth *Auth, header http.Header, peer string) *httptest.ResponseRe
 		}
 	}
 	recorder := httptest.NewRecorder()
-	auth.Middleware(echo).ServeHTTP(recorder, request)
+	if allowed, ok := auth.Allow(recorder, request, "", http.HandlerFunc(refuseWithSignInPage)); ok {
+		echo.ServeHTTP(recorder, allowed)
+	}
 	return recorder
+}
+
+const signInPage = "the sign-in page"
+
+func refuseWithSignInPage(writer http.ResponseWriter, _ *http.Request) {
+	http.Error(writer, signInPage, http.StatusUnauthorized)
 }
 
 func toText(value any) string {
@@ -218,9 +226,7 @@ func toText(value any) string {
 	}
 }
 
-const signInPage = "the sign-in page"
-
-func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
+func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
 	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	withAuth := func(userinfo string) http.Header {
@@ -250,10 +256,7 @@ func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
 	}
 	for _, test := range cases {
 		recorder := serveAuth(auth, test.header, test.peer)
-		body := recorder.Body.String()
-		if strings.Contains(body, "Sign in with a password") {
-			body = signInPage
-		}
+		body := strings.TrimSuffix(recorder.Body.String(), "\n")
 		if recorder.Code != test.status || body != test.body {
 			t.Errorf("%s: %d %q, want %d %q",
 				test.label, recorder.Code, body, test.status, test.body)
@@ -263,9 +266,6 @@ func TestMiddlewareGatesByCredentialsThenAddress(t *testing.T) {
 	denied := serveAuth(auth, nil, remote)
 	if got := denied.Header().Get("WWW-Authenticate"); got != `Basic realm="HomeGallery"` {
 		t.Errorf("WWW-Authenticate = %q", got)
-	}
-	if got := denied.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
-		t.Errorf("Content-Type = %q", got)
 	}
 }
 
@@ -306,7 +306,7 @@ func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 		}
 		recorder := httptest.NewRecorder()
 		allowed, ok := auth.Allow(
-			recorder, request, test.session, http.HandlerFunc(auth.signInPage),
+			recorder, request, test.session, http.HandlerFunc(refuseWithSignInPage),
 		)
 		if test.status == 401 && (ok || recorder.Code != 401) {
 			t.Errorf("%s: admitted %v, status %d, want 401", test.label, ok, recorder.Code)

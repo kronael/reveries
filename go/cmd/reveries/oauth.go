@@ -129,7 +129,11 @@ func (gallery *Gallery) handleProviderStart(
 		return
 	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
-	state := gallery.sessions.begin(name, returnTo, invite)
+	state, began := gallery.sessions.begin(name, returnTo, invite)
+	if !began {
+		writeError(writer, http.StatusServiceUnavailable, "Too many sign-ins are waiting. Try again later")
+		return
+	}
 	gallery.setCookie(writer, stateCookie, state, int(pendingLife/time.Second))
 
 	dialog := url.Values{

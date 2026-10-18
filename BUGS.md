@@ -1432,3 +1432,26 @@ The client cannot drop a cover the server sends.
 - **Status:** open (record only).
 - **Fix:** pick covers that are distinct within a section, and leave out "All
   photos" when the section has a single group with the same count.
+
+## RV174 — A whitelisted address is never challenged, so it cannot sign in and sees an empty gallery (2026-10-18, needs sign-off)
+
+`Auth.Allow` admits a request from a whitelisted address (default `127/8`) as
+the anonymous user after the session and Basic checks and before any
+challenge (`go/internal/server/auth.go:295`). `gallery.refuse`, which writes
+the 401 sign-in page, is reached only for a non-whitelisted client
+(`go/cmd/reveries/session.go:175`). With users configured and no public
+filter, anonymous sees nothing, so a browser on the whitelisted address
+(the host itself, or a proxy that is not in `trustedProxies`) gets 200 with an
+empty gallery, never a 401, never prompts for Basic credentials, and shows
+the sign-in page only at `/auth/sign-in`, which nothing links to. The gate
+order (session, Basic, whitelist, 401) is the reviewed plan's.
+
+- **Status:** needs sign-off; blocks go-live for a gallery served from a
+  whitelisted address.
+- **Options:** (a) an anonymous request that sees an empty gallery gets the
+  401 sign-in page like any other refused client; (b) the whitelist admits
+  only when a public filter exists, and otherwise `refuse` runs; (c) keep the
+  order and document that a whitelisted client signs in at `/auth/sign-in`,
+  linked from the empty gallery.
+- **Default if nothing is decided:** (c).
+- no test — design.

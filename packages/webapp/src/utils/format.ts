@@ -27,9 +27,14 @@ const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 const shortWeekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
+const isValidDate = (date: string) => !Number.isNaN(Date.parse(date))
+
 export const formatDate = (format, date) => {
   if (!date) {
     return 'Unkown'
+  }
+  if (!isValidDate(date)) {
+    return date
   }
   const d = new Date(date)
   return format.replace(/%([YymbdHIlPpMSaA])/g, (_, code) => {
@@ -75,13 +80,13 @@ const dayTimeFormat = new Intl.DateTimeFormat(undefined, {weekday: 'short',
 
 export function formatDay(date: string, format = '') {
   if (format) return formatDate(format, date)
-  return date ? dayFormat.format(new Date(date)) : ''
+  return isValidDate(date) ? dayFormat.format(new Date(date)) : date
 }
 
 export function formatDayTime(date: string, format: FormatUtils = {}) {
   if (format.date || format.time) return `${formatDate(format.date || '%d.%m.%Y', date)} ` +
     formatDate(format.time || '%H:%M:%S', date)
-  return date ? dayTimeFormat.format(new Date(date)) : ''
+  return isValidDate(date) ? dayTimeFormat.format(new Date(date)) : date
 }
 
 const queryTerm = /^\(?(year|path|tag) ?[:=] ?(["']?)([^()]+)\2\)?$/

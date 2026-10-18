@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
 	"github.com/reveries-gallery/reveries/go/internal/server/pages"
@@ -17,6 +18,8 @@ const (
 	sessionCookie = "reveries_session"
 	sessionLife   = 30 * 24 * time.Hour
 	pendingLife   = 10 * time.Minute
+	pendingLimit  = 1000
+	returnLimit   = 2048
 )
 
 type session struct {
@@ -67,17 +70,20 @@ func (store *sessionStore) start(username string) string {
 	return token
 }
 
-func (store *sessionStore) begin(provider, returnTo, invite string) string {
+func (store *sessionStore) begin(provider, returnTo, invite string) (string, bool) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	now := time.Now()
 	store.dropExpired(now)
+	if len(store.pending) >= pendingLimit {
+		return "", false
+	}
 	state := rand.Text() + rand.Text()
 	store.pending[state] = pendingSignIn{
 		provider: provider, returnTo: returnTo, invite: invite,
 		expires: now.Add(pendingLife),
 	}
-	return state
+	return state, true
 }
 
 func (store *sessionStore) take(state string) (pendingSignIn, bool) {
@@ -151,9 +157,10 @@ func (gallery *Gallery) publicBase() string {
 func safeReturn(base, value string) string {
 	path, _, _ := strings.Cut(value, "?")
 	inside := strings.HasPrefix(value, base)
-	plain := !strings.Contains(value, `\`) && !strings.Contains(value, "//")
+	plain := !strings.Contains(value, `\`) && !strings.Contains(value, "//") &&
+		!strings.ContainsFunc(value, unicode.IsControl)
 	climbs := slices.Contains(strings.Split(path, "/"), "..")
-	if inside && plain && !climbs {
+	if inside && plain && !climbs && len(value) <= returnLimit {
 		return value
 	}
 	return base

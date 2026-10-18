@@ -47,9 +47,12 @@ type Link struct {
 
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
+// Base is the relative path from the request to the admin page, the start of
+// every form action.
 type AdminData struct {
 	Editable bool
 	Error    string
+	Base     string
 	Users    []AdminUser
 	Columns  []string
 	Span     int

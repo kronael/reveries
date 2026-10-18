@@ -219,8 +219,8 @@ func TestTheSignInPageIsOpenAndReturnsOnlyUnderThePublicBase(t *testing.T) {
 
 func TestThePendingSignInsAreTakenOnceAndExpire(t *testing.T) {
 	store := newSessionStore()
-	state := store.begin("google", "/reveries/", "tok")
-	other := store.begin("google", "/reveries/", "")
+	state, _ := store.begin("google", "/reveries/", "tok")
+	other, _ := store.begin("google", "/reveries/", "")
 
 	if state == other || len(state) < 32 {
 		t.Errorf("states %q and %q are not fresh and long", state, other)
@@ -320,5 +320,61 @@ func TestARefusedSaveLeavesTheSessionsAlone(t *testing.T) {
 	}
 	if status, _ := databaseStatus(routes, remote, token); status != http.StatusOK {
 		t.Errorf("the session after a refused save: status %d, want 200", status)
+	}
+}
+
+func TestSafeReturnKeepsOnlyAPlainPathUnderTheBase(t *testing.T) {
+	cases := []struct{ base, value, want string }{
+		{"/", "/search?q=cat", "/search?q=cat"},
+		{"/", "/\t/evil.example", "/"},
+		{"/", "/\n/evil.example", "/"},
+		{"/", "/a\x7fb", "/"},
+		{"/", "//evil.example", "/"},
+		{"/", "https://evil.example", "/"},
+		{"/reveries/", "/reveries/search?q=cat", "/reveries/search?q=cat"},
+		{"/reveries/", "/reveries/\t/evil.example", "/reveries/"},
+		{"/reveries/", "/reveries/a\rb", "/reveries/"},
+		{"/reveries/", "/reveries/../x", "/reveries/"},
+		{"/reveries/", "/other/", "/reveries/"},
+		{"/reveries/", "", "/reveries/"},
+		{"/", "/" + strings.Repeat("a", returnLimit-1), "/" + strings.Repeat("a", returnLimit-1)},
+		{"/", "/" + strings.Repeat("a", returnLimit), "/"},
+	}
+	for _, test := range cases {
+		if got := safeReturn(test.base, test.value); got != test.want {
+			t.Errorf("safeReturn(%q, %q) = %q, want %q", test.base, test.value, got, test.want)
+		}
+	}
+}
+
+func TestTheStoreRefusesNewPendingSignInsWhenFull(t *testing.T) {
+	store := newSessionStore()
+	for range pendingLimit {
+		if _, began := store.begin("google", "/", ""); !began {
+			t.Fatal("a sign-in under the limit was refused")
+		}
+	}
+	if state, began := store.begin("google", "/", ""); began || state != "" {
+		t.Errorf("a sign-in over the limit began: %q", state)
+	}
+
+	for state := range store.pending {
+		store.pending[state] = pendingSignIn{expires: time.Now().Add(-time.Second)}
+		break
+	}
+	if _, began := store.begin("google", "/", ""); !began {
+		t.Error("an expired sign-in did not free its place")
+	}
+}
+
+func TestAStartWithTheStoreFullAnswers503(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n")
+	for range pendingLimit {
+		rig.gallery.sessions.begin("google", "/", "")
+	}
+	recorder := rig.start("google", url.Values{}, nil)
+	if recorder.Code != http.StatusServiceUnavailable || cookieNamed(recorder, stateCookie) != nil {
+		t.Errorf("start with a full store: status %d, state cookie %v",
+			recorder.Code, cookieNamed(recorder, stateCookie))
 	}
 }
