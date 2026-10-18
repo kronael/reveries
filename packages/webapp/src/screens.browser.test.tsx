@@ -348,6 +348,43 @@ describe('responsive screens', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('links a signed-in user to the account page and shows their picture on Settings', async () => {
+    seed()
+    window.__homeGallery!.user = {username: 'anna', picture: 'ab/cd/abcd-image-preview-128.jpg'}
+    const home = renderGallery('/')
+    const settings = await screen.findByRole('button', {name: 'Settings'})
+    expect(settings.querySelector('img')!.getAttribute('src')).toMatch(/\/files\/ab\/cd\/abcd-image-preview-128\.jpg$/)
+    await userEvent.click(settings)
+    expect(screen.getByRole('link', {name: 'Account'}).getAttribute('href')).toMatch(/\/auth\/$/)
+    home.unmount()
+    const viewer = renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.getByRole('link', {name: 'Use as my picture'}).getAttribute('href'))
+      .toMatch(/\/auth\/\?picture=photo-0$/)
+    viewer.unmount()
+    renderGallery('/share/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+    expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
+  })
+
+  it('offers no account links without a signed-in user', async () => {
+    seed()
+    const home = renderGallery('/')
+    const settings = await screen.findByRole('button', {name: 'Settings'})
+    expect(settings.querySelector('img')).toBeNull()
+    await userEvent.click(settings)
+    expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
+    home.unmount()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+    expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
+  })
+
   it.each([1, '00:00:01.000000000'])('renders video Details for stored duration %s', async duration => {
     seed()
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({

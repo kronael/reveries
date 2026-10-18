@@ -123,7 +123,8 @@ A shared viewer provides no Home excursion or query-expanding Return.
 1. Open a photo tile within its query.
 2. Use arrows, swipes or keyboard movement when adjacent results exist.
 3. Zoom or pan a photo, or use native video playback controls.
-4. Open Actions for Details, tags, similar photos, originals or Copy link.
+4. Open Actions for Details, tags, similar photos, originals, Copy link or,
+   signed in, Use as my picture.
 5. Choose Return to restore the query photos and viewed row.
 
 A one-result viewer has no movement arrows. Home remains a distinct action.

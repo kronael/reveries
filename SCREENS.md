@@ -15,7 +15,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
-| Settings | Enable animations and Debug → Show annotations, both off | Toggle either preference and Close |
+| Settings | Account for a signed-in user, Enable animations and Debug → Show annotations, both off | Open Account, toggle either preference and Close |
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single 3:2 covers.
 Cards use 80 to 85 percent of available width with names/counts below the image.
@@ -161,7 +161,8 @@ server-owned. Date-descending remains the default, not relevance ranking.
 
 The viewer uses black behind a contained image. Return and Home stay separate.
 Actions lists only Edit tags, Details, Find similar photos, permitted originals
-and Copy link. It has no category catalogue or Search. Multiple originals expand
+and Copy link, plus Use as my picture (`auth/?picture=<id>`) for a signed-in
+user outside a shared page. It has no category catalogue or Search. Multiple originals expand
 inside the same Actions surface. Details owns the location link and useful
 metadata. Show in all photos appears only for a limiting query.
 

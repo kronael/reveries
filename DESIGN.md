@@ -28,7 +28,8 @@ new floating toolbar or generic route menu.
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
 `--surface-2` on hover and while their menu is open, and the teal focus ring.
 Each names itself through `aria-label`: a back chevron is Return, a house is
-Home, a magnifier is Search, a gear is Settings, three dots are Actions. Every
+Home, a magnifier is Search, a gear is Settings, three dots are Actions. A
+signed-in user's picture replaces the gear as a 32 px circle. Every
 screen orders them Return, Home, title, Search, Settings or Actions; the title
 takes the free width, so Settings or Actions sits at the right edge on desktop
 and phone alike. Menu items are full-width, left-aligned 48 px rows in `--ink`,
@@ -295,8 +296,8 @@ order. Reduced motion disables those opacity transitions as well as spatial
 motion. Normal Details omits empty camera fields and negative sentinel values.
 It leads with useful date, location, files and dimensions. Technical ID is last.
 
-Settings belongs to Home and contains the Debug detection session switch,
-off by default. Raw object/face boxes, classes, model labels, confidence and
+Settings belongs to Home. For a signed-in user it leads with Account, a link to
+`auth/`. It contains the Debug detection session switch, off by default. Raw object/face boxes, classes, model labels, confidence and
 age/gender estimates appear only after explicit consent and show Debug detection.
 Legacy annotation preference does not count as consent. Reload resets the switch.
 The annotation feature flag and shared scope suppress debug. People uses

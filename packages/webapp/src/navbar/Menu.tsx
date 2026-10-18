@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 export function Menu({children}: {children?: ReactNode}) {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
     go, startSelection, tagWrites, menu, setMenu, showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion} = useAppContext()
+  const user = window.__homeGallery?.user
   const ref = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -31,9 +32,11 @@ export function Menu({children}: {children?: ReactNode}) {
   }
   return <div className="menu" ref={ref}>
     <button className="icon" aria-label={route.home ? 'Settings' : 'Actions'} aria-expanded={menu}
-      onClick={() => setMenu(!menu)}><Icon name={route.home ? 'settings' : 'more'} /></button>
+      onClick={() => setMenu(!menu)}>{route.home && user?.picture
+        ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
+        : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {children || (route.home ? <><label><input type="checkbox" checked={!reduceMotion}
+      {children || (route.home ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
@@ -47,6 +50,8 @@ export function Menu({children}: {children?: ReactNode}) {
         {files.length > 1 && <details><summary>Download original</summary>{files.map(file =>
           <a key={file.filename} href={sourceUrl(file.index, file.filename)} download>{file.filename}</a>)}</details>}
         <button onClick={() => void copy()}>Copy link</button>
+        {user && !route.shared && <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: route.id})}`)}>
+          Use as my picture</a>}
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </> : <>
