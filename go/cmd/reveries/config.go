@@ -395,8 +395,14 @@ func (config *galleryConfig) validateAuth() error {
 		}
 	}
 	for name := range providers {
-		if auth.provider(name) != nil && config.Server.PublicURL == "" {
+		if auth.provider(name) == nil {
+			continue
+		}
+		if config.Server.PublicURL == "" {
 			return fmt.Errorf("server.publicUrl is required with server.auth.%s", name)
+		}
+		if !strings.HasPrefix(strings.ToLower(config.Server.PublicURL), "https://") {
+			return fmt.Errorf("server.publicUrl must be https with server.auth.%s: its cookies are Secure", name)
 		}
 	}
 	if len(auth.Users) > 0 && auth.UsersFile != "" {
