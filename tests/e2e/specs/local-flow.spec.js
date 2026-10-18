@@ -140,6 +140,8 @@ test('plain browse rails and native media gestures use real previews', async ({b
   const context = await localContext(browser, {baseURL: prefixURL, hasTouch: true})
   const page = await context.newPage()
   const watch = watchPage(page)
+  const client = await context.newCDPSession(page)
+  const touch = (type, points) => client.send('Input.dispatchTouchEvent', {type, touchPoints: points})
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({width, height: width === 1440 ? 900 : 844})
     await page.goto('./')
@@ -169,16 +171,37 @@ test('plain browse rails and native media gestures use real previews', async ({b
   await page.goto('browse/years')
   const rail = page.locator('.group-rail').first()
   await expect(rail.locator('.group-card')).toHaveCount(3)
-  await page.getByRole('button', {name: /^Next groups in /}).first().click()
-  await page.getByRole('button', {name: /^Next groups in /}).first().click()
-  await expect.poll(() => rail.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
-  await expect.poll(() => rail.evaluate(node => {
+  const settled = rail => expect.poll(() => rail.evaluate(node => {
     const max = node.scrollWidth - node.clientWidth
     const left = node.getBoundingClientRect().left
     const stops = [0, max, ...Array.from(node.querySelectorAll('.group-card'), card =>
       Math.min(max, card.getBoundingClientRect().left - left + node.scrollLeft))]
     return Math.min(...stops.map(stop => Math.abs(node.scrollLeft - stop)))
   })).toBeLessThanOrEqual(2)
+  // Touch swipes move the rail; the arrow buttons belong to a fine pointer.
+  await expect(page.getByRole('button', {name: /^Next groups in /})).toHaveCount(0)
+  const railBox = await rail.boundingBox()
+  for (let swipe = 0; swipe < 2; swipe++) {
+    const y = railBox.y + railBox.height / 3
+    await touch('touchStart', [{x: railBox.x + railBox.width - 20, y, id: 0}])
+    for (let step = 1; step <= 10; step++)
+      await touch('touchMove', [{x: railBox.x + railBox.width - 20 - (railBox.width - 40) * step / 10, y, id: 0}])
+    await touch('touchEnd', [])
+  }
+  await expect.poll(() => rail.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+  await settled(rail)
+  const mouse = await localContext(browser, {baseURL: prefixURL, viewport: {width: 390, height: 844}})
+  const mousePage = await mouse.newPage()
+  const mouseWatch = watchPage(mousePage)
+  await mousePage.goto('browse/years')
+  const mouseRail = mousePage.locator('.group-rail').first()
+  await expect(mouseRail.locator('.group-card')).toHaveCount(3)
+  await mousePage.getByRole('button', {name: /^Next groups in /}).first().click()
+  await mousePage.getByRole('button', {name: /^Next groups in /}).first().click()
+  await expect.poll(() => mouseRail.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
+  await settled(mouseRail)
+  assertClean(mouseWatch)
+  await mouse.close()
   const selected = rail.locator('.group-card').last()
   const selectedQuery = await selected.getAttribute('href')
   await expect.poll(() => selected.evaluate(card => {
@@ -236,10 +259,8 @@ test('plain browse rails and native media gestures use real previews', async ({b
   const zoom = page.locator('.zoomable-image')
   await expect(page.getByRole('img', {name: 'city-night.jpg'})).toBeVisible()
   const box = await page.locator('.zoomable').boundingBox()
-  const client = await context.newCDPSession(page)
   const y = box.y + box.height / 2
   const x = box.x + box.width / 2
-  const touch = (type, points) => client.send('Input.dispatchTouchEvent', {type, touchPoints: points})
   await touch('touchStart', [{x: x - 40, y, id: 0}, {x: x + 40, y, id: 1}])
   await touch('touchMove', [{x: x - 80, y, id: 0}, {x: x + 80, y, id: 1}])
   await expect(zoom).toHaveCSS('transform', /matrix\(2,/)
