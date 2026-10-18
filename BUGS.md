@@ -1487,3 +1487,14 @@ alone and in a clean full rerun.
 - **Status:** open (record only).
 - **Fix:** assert the configured timeout from the error the run returns, or
   bound the run by the test context alone, instead of a fixed wall-clock limit.
+
+## RV172 — One photo is the cover of two groups in one rail (2026-10-18, open)
+
+The browse projection picks each group's cover on its own, so one section can
+show the same photo twice: in 2026, "All photos" and "cars" both use the red
+MG, and in 2023 and 2014 "All photos" and the only folder are the same photo.
+The client cannot drop a cover the server sends.
+
+- **Status:** open (record only).
+- **Fix:** pick covers that are distinct within a section, and leave out "All
+  photos" when the section has a single group with the same count.
