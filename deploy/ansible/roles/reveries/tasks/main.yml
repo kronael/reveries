@@ -144,13 +144,29 @@
     force: false
   notify: Restart Reveries
 
+- name: Find the configuration and its backups
+  ansible.builtin.find:
+    paths: "{{ reveries_data_dir }}/config"
+    patterns:
+      - reveries.config.yml
+      - "reveries.config.yml.*~"
+  register: reveries_config_files
+
+- name: Keep the configuration and its backups private
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    mode: "0600"
+  loop: "{{ reveries_config_files.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
 - name: Install the Reveries configuration
   ansible.builtin.template:
     src: reveries.config.yml.j2
     dest: "{{ reveries_data_dir }}/config/reveries.config.yml"
     owner: "{{ reveries_owner }}"
     group: "{{ reveries_group }}"
-    mode: "0644"
+    mode: "0600"
     backup: true
   notify: Restart Reveries
 

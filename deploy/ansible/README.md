@@ -38,6 +38,11 @@ export REVERIES_INFERENCE_SOURCE_COMMIT="$(sudo docker image inspect reveries-in
   --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')"
 ```
 
+The apply commands use `--diff`, which prints the rendered configuration,
+including any provider client secrets, and the first admin's password hash.
+Do not save or share that output. The role installs the configuration and its
+backups with mode `0600`.
+
 Apply the same reviewed values twice. The second recap must report
 `changed=0`:
 
