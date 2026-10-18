@@ -44,9 +44,19 @@ stream tile darkens its top-left corner and shows the selection ring; a
 selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details remains a plain panel/sheet.
 
+Search suggestions are one-line chips, the name and then the count in
+`--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
+cover, name and count, in a horizontal rail. A suggestion with a zero count is
+not shown. The input's placeholder is Search. On search results the input stays
+above the photos, the query heading carries the count, and the bar has no
+magnifier; a click outside the input and suggestions closes them. Select photos
+appears only when there are results, and no match offers Edit search.
+
 Year and card scrollers use native mandatory snap with normal stops. Travel can
 pass intermediate cards, then settle at a discrete reachable position. Buttons
-move about a viewport; scrollbar jumps remain available. V1 adds no smooth
+move about a viewport on a fine pointer and swipes move rails on touch, so rails
+hide their native scrollbar and keep 8 px under the captions. The folder
+suggestion rail has no arrows and keeps a thin scrollbar on a fine pointer. V1 adds no smooth
 programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
 native and tall sections stay readable. Photo/search grids do not use year snap.
 

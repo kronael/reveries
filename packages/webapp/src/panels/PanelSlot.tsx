@@ -28,7 +28,8 @@ export function PanelSlot() {
         else setExpanded(true)
       }}><span /></button>
     <div className="panel-heading"><h2>{item.label}</h2>
-      <button aria-label={panel === 'tag' ? 'Done' : `Close ${item.label}`} onClick={() => openPanel(null)}>
+      <button aria-label={panel === 'tag' ? 'Done' : `Close ${item.label}`} onClick={() => openPanel(null)}
+        className={panel === 'tag' ? 'primary' : undefined}>
         {panel === 'tag' ? 'Done' : '×'}</button></div>
     <Component />
   </aside>

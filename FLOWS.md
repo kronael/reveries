@@ -20,7 +20,7 @@ Category, group, viewer and map have no global Search control.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at
 discrete positions. Flings can pass intermediate stops. Viewport-step buttons
-and scrollbar jumps reach distant groups without one-card traversal. Vertical
+on a fine pointer reach distant groups without one-card traversal. Vertical
 wheel over a rail moves years. Focus and history restoration preserve anchors,
 numeric offsets and pixel deltas. No GPU or animation is part of V1 movement.
 

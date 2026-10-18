@@ -12,7 +12,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
-| Home search `/search/:term` | One inline input above ordinary matching photos | Search, Play, Clear search, Home and known Return |
+| Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |
 | Settings | Enable animations and Debug → Show annotations, both off | Toggle either preference and Close |

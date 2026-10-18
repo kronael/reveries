@@ -50,6 +50,8 @@ export function TagPanel() {
       </button><small> {plural(chip.event.targetIds.length, 'photo')}</small>
       {chip.error && <p role="alert">{chip.error}</p>}
     </div>)}</div>
+    {!names.size && !!targets.length &&
+      <p>No tags on {targets.length === 1 ? 'this photo' : 'these photos'} yet.</p>}
     {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {
       const count = targets.filter(item => item.tags?.includes(name)).length
       return <span key={name}>{name} {count < targets.length && `${count}/${targets.length}`}

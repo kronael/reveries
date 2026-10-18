@@ -17,7 +17,7 @@ describe('minimal gallery tasks', () => {
   it('clears a desktop search without a duplicate query strip', async () => {
     seed()
     renderGallery('/search/tag%3Asummer')
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    expect(screen.queryByRole('button', {name: 'Search', expanded: false})).toBeNull()
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))

@@ -22,7 +22,6 @@ describe('gallery routes', () => {
     }))
     renderGallery(`/search/${encodeURIComponent(term)}`)
     await waitFor(() => expect(queries).toEqual([term]))
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox', {name: 'Search photos, tags, places'}).getAttribute('value')).toBe(term)
   })
 
@@ -101,6 +100,20 @@ describe('gallery routes', () => {
     expect(events[3].actions).toEqual([{action: 'removeTag', value: 'summer'}])
     expect(await screen.findByText('summer removed from 1 photo.')).toBeTruthy()
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
+  })
+
+  /** The editor names an untagged target and Done is its primary action. */
+  it('shows an empty tag state and a primary Done', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    expect(screen.getByText('No tags on this photo yet.')).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Done'}).className).toBe('primary')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    expect(await screen.findByRole('heading', {name: 'Current tags'})).toBeTruthy()
+    expect(screen.queryByText(/^No tags on/)).toBeNull()
   })
 
   it('retries a failed tag chip with its exact event ID and targets', async () => {

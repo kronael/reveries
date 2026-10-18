@@ -199,7 +199,7 @@ describe('responsive screens', () => {
     renderGallery('/search/tag%3AA')
     const stream = screen.getByLabelText('Photo stream')
     act(() => { stream.scrollTop = stream.scrollHeight * .85; fireEvent.scroll(stream) })
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(screen.getByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:B')
     const card = screen.getAllByRole('button', {name: /^Open /}).find(button => {
       const box = button.getBoundingClientRect()

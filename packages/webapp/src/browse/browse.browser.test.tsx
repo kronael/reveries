@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
 import { findTile, renderGallery, tile, tiles } from '../test/gallery'
-import { item, searchPage } from '../test/fixtures'
+import { item, searchPage, suggested } from '../test/fixtures'
 import { worker } from '../test/server'
 
 afterEach(async () => { await page.viewport(1000, 700) })
@@ -22,6 +22,8 @@ describe('basic browse', () => {
     expect(card.getBoundingClientRect().width).toBeLessThanOrEqual(width < 768 ? (width - 32) * .85 : 280)
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
     expect(getComputedStyle(rail).scrollSnapType).toBe('x mandatory')
+    expect(getComputedStyle(rail).scrollbarWidth).toBe('none')
+    expect(rail.offsetHeight - rail.clientHeight).toBe(0)
     expect(document.querySelector('canvas')).toBeNull()
     await page.screenshot({path: `.vitest/attachments/reveries-v1-rail-${width}.png`})
     await userEvent.click(card)
@@ -171,7 +173,7 @@ describe('basic browse', () => {
   /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */
   it('reopens submitted Home search with the keyboard shortcut', async () => {
     renderGallery('/search/tag%3Asummer')
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
@@ -190,7 +192,7 @@ describe('basic browse', () => {
   /** Each history entry restores its submitted query and its separate unfinished draft. */
   it('restores two search histories without overwriting their drafts', async () => {
     renderGallery('/search/tag%3Asummer')
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
     await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
@@ -199,14 +201,14 @@ describe('basic browse', () => {
     await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished winter draft')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await screen.findByRole('heading', {name: 'Recent photos'})
     await userEvent.click(screen.getByRole('button', {name: 'Return'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('textbox'))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished winter draft')
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', {name: 'Return'}))
@@ -215,7 +217,7 @@ describe('basic browse', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Return'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('textbox'))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished summer draft')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
   })
@@ -240,14 +242,13 @@ describe('basic browse', () => {
     await page.viewport(390, 844)
     renderGallery('/search/tag%3Asummer')
     expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'red boat')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await screen.findByRole('heading', {name: 'Recent photos'})
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('red boat')
     await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/^Describe a photo/)).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
     await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
@@ -293,6 +294,48 @@ describe('basic browse', () => {
     await screen.findByRole('heading', {name: 'Recent photos'})
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:missing')
+  })
+
+  /** Suggestions skip empty rows, show folders as cover cards and other rows as one-line chips. */
+  it('shows folder cards and one-line chips without empty suggestions', async () => {
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested,
+      tags: [{name: 'summer', query: 'tag:summer', count: 3}, {name: 'gone', query: 'tag:gone', count: 0}],
+      directories: [{path: 'Trips/Summer', query: 'path:"Trips/Summer"', count: 2, cover: 'a.jpg'}]})))
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('Search')
+    const folder = await screen.findByRole('link', {name: 'Trips/Summer'})
+    expect(folder.textContent).toBe('Summer2 photos')
+    expect(folder.closest('.group-rail')).toBeTruthy()
+    const chip = screen.getByRole('button', {name: 'summer'})
+    expect(chip.textContent).toBe('summer 3')
+    expect(chip.getBoundingClientRect().height).toBe(44)
+    expect(screen.queryByRole('button', {name: 'gone'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Videos'})).toBeNull()
+    await userEvent.click(folder)
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe(`/search/${encodeURIComponent('path:"Trips/Summer"')}`))
+  })
+
+  /** Results keep the input and count; no match hides selection and offers Edit search. */
+  it('keeps the input on results and edits a search without matches', async () => {
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
+      new URL(request.url).searchParams.get('q') === 'tag:missing' ? [] : [item({id: 'a'}), item({id: 'b'})]))))
+    renderGallery('/search/tag%3Asummer')
+    await findTile('a')
+    expect(screen.getByText('2 photos')).toBeTruthy()
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:summer')
+    expect(screen.getByRole('button', {name: 'Select photos'})).toBeTruthy()
+    await userEvent.fill(screen.getByRole('textbox'), 'tag:missing')
+    await userEvent.keyboard('{Enter}')
+    await screen.findByText('No photos match tag:missing.')
+    expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
+    expect(screen.queryByText('0 photos')).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Edit search'}))
+    expect(document.activeElement).toBe(screen.getByRole('textbox'))
+    expect(screen.getByText(/^Describe a photo/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('heading', {name: 'tag:missing'}))
+    expect(screen.queryByText(/^Describe a photo/)).toBeNull()
   })
 
   /** A late year restores its group key; deleted group anchors retry only within that section. */

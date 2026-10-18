@@ -6,6 +6,7 @@ import type { BrowsePage, BrowseRow } from '../api/models'
 import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
+import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
 import { tileName } from '../list/FluentList'
 import { humanizeDuration, plural } from '../utils/format'
@@ -193,7 +194,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 }
 
 export function Browse() {
-  const {route, panel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
+  const {route, panel, openPanel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
@@ -247,13 +248,20 @@ export function Browse() {
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
       (position?.sectionOffset || 0) - sections.data.offset))]
-  const search = panel === 'search' && <div className="inline-search"><SearchPanel /></div>
-  return <main className={`browse ${route.home ? 'browse-home' : ''}`}>
+  const suggestions = panel === 'search' && <SearchPanel />
+  return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
+    if (panel === 'search' && !(event.target as Element).closest('.inline-search')) openPanel(null)
+  }}>
     <Categories rows={categories} />
     {route.home ? <>
-      {route.query ? <>{search}<div className="search-caption"><h2>{route.query}</h2>
-        {editable && !selectMode && <button onClick={startSelection}>Select photos</button>}
-      </div><List key={locationKey} /></> : <div className="recent">{search}<h2>Recent photos</h2>
+      {route.query ? <><div className="inline-search"><SearchInput />{suggestions}</div>
+        <div className="search-caption"><h2>{route.query}</h2>
+          {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
+          {editable && !selectMode && page.total > 0 &&
+            <button onClick={startSelection}>Select photos</button>}
+        </div><List key={locationKey} /></> : <div className="recent">
+        {suggestions && <div className="inline-search"><SearchInput />{suggestions}</div>}
+        <h2>Recent photos</h2>
         <div className="recent-photos">{page.items.slice(0, 6).map(item =>
           <button key={item.id} data-photo={item.id} aria-label={tileName(item)}
             onClick={() => openItem(item.id)}><img alt=""
