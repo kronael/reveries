@@ -32,11 +32,11 @@ export function List() {
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
       {!(route.home && panel === 'search') && <button onClick={() => {
-        if (route.home) openPanel('search')
-        else if (route.query) { openPanel(null); home() }
-        else void reset()
+        if (!route.query) void reset()
+        else if (route.home) openPanel('search')
+        else { openPanel(null); home() }
       }}>
-        {route.home ? 'Edit search' : route.query ? 'Clear search' : 'Refresh'}</button>}
+        {!route.query ? 'Refresh' : route.home ? 'Edit search' : 'Clear search'}</button>}
     </div>}
     <FluentList rows={rows} onVisible={setVisible} onScroll={scrolling} onWidth={setWidth} />
     {page.total > 0 && <div className={`scrubber ${active || overview ? 'active' : ''}`}>

@@ -9,7 +9,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Labelled category strip, then the whole photo stream under "Recent photos" and its count | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
@@ -29,7 +29,7 @@ Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
 
-Home always reaches category choices and bounded recent previews. Return restores
+Home always reaches category choices and the photo stream. Return restores
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.

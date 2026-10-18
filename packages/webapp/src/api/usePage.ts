@@ -4,10 +4,9 @@ import type { Page } from './models'
 
 const empty: Page = {items: [], offset: 0, total: 0, limit: 200}
 
-export function usePage(query: string, around: string, shared: boolean, limit = 200) {
+export function usePage(query: string, around: string, shared: boolean) {
   const injected = window.__homeGallery
-  const injectedPage = injected?.searchQuery === query ? injected.searchPage : undefined
-  const initial = injectedPage && limit < 200 ? {...injectedPage, items: injectedPage.items.slice(0, limit), limit} : injectedPage
+  const initial = injected?.searchQuery === query ? injected.searchPage : undefined
   const [page, setPage] = useState(initial || empty)
   const [loading, setLoading] = useState(!initial)
   const [error, setError] = useState('')
@@ -29,13 +28,13 @@ export function usePage(query: string, around: string, shared: boolean, limit = 
     setLoading(true)
     setError('')
     const scopedQuery = shared ? `id:${around} ${query}`.trim() : query
-    const task = search(scopedQuery, offset, id, controller.current.signal, limit)
+    const task = search(scopedQuery, offset, id, controller.current.signal)
       .catch(reason => {
         if (reason.status === 404 && id) {
-          return search(scopedQuery, offset, '', controller.current!.signal, limit)
+          return search(scopedQuery, offset, '', controller.current!.signal)
             .then(result => result.total && !result.items.length
-              ? search(scopedQuery, Math.max(0, result.total - limit), '',
-                controller.current!.signal, limit) : result)
+              ? search(scopedQuery, Math.max(0, result.total - 200), '',
+                controller.current!.signal) : result)
         }
         throw reason
       })
@@ -77,7 +76,7 @@ export function usePage(query: string, around: string, shared: boolean, limit = 
       })
     pending.current = task
     return task
-  }, [query, shared, shared ? around : '', limit])
+  }, [query, shared, shared ? around : ''])
 
   useEffect(() => {
     if (!initialized.current && initial) {
@@ -105,7 +104,7 @@ export function usePage(query: string, around: string, shared: boolean, limit = 
 
   function more() {
     const next = current.current.offset + current.current.items.length
-    if (shared || limit < 200 || next >= current.current.total)
+    if (shared || next >= current.current.total)
       return Promise.resolve(current.current)
     return load('more', next)
   }

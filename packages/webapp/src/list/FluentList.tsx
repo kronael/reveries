@@ -6,7 +6,7 @@ import { formatDay, humanizeDuration } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
 import type { IFluentRow } from './fluent'
 
-export function tileName(item: Item) {
+function tileName(item: Item) {
   const date = formatDay(item.date)
   const tag = item.tags?.[0]
   return `Open ${item.type === 'video' ? 'video' : 'photo'}${date ? ` from ${date}` : ''}` +

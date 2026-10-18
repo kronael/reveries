@@ -8,14 +8,14 @@ import { worker } from '../test/server'
 
 afterEach(async () => { await page.viewport(1000, 700) })
 
-/** Bounded Home and plain rails preserve exact group queries on small screens. */
+/** Home's photo stream and plain rails preserve exact group queries on small screens. */
 describe('basic browse', () => {
   it.each([[390, 844], [1440, 900], [320, 700]])('renders plain rails at %s by %s', async (width, height) => {
     await page.viewport(width, height)
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage(Array.from({length: 200}, (_, index) => item({id: String(index)})))}
     renderGallery('/')
-    expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(6)
+    expect(screen.getAllByRole('button', {name: /^Open /}).length).toBeGreaterThan(6)
     await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
     const card = await screen.findByRole('link', {name: /Summer/})
     const rail = screen.getByLabelText('2024 groups')
@@ -72,8 +72,8 @@ describe('basic browse', () => {
     expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(years.getBoundingClientRect().top + 2)
   })
 
-  /** Home reloads newest previews without anchoring a removed previous Recent photo. */
-  it('refreshes Home with the newest six and no saved photo anchor', async () => {
+  /** Home reloads the newest photos when its visible photo was removed. */
+  it('refreshes Home to the newest photos after its anchor is removed', async () => {
     class Source {
       static current: Source
       onmessage: ((event: {data: string}) => void) | null = null
@@ -82,14 +82,14 @@ describe('basic browse', () => {
     }
     vi.stubGlobal('EventSource', Source)
     window.__homeGallery = {searchQuery: '', searchPage: searchPage(Array.from({length: 6}, (_, index) =>
-      item({id: `old-${index}`})), 0, 12)}
+      item({id: `old-${index}`})))}
     const requests: URLSearchParams[] = []
     worker.use(http.get('*/api/search.json', ({request}) => {
       const params = new URL(request.url).searchParams
       requests.push(params)
       if (params.has('around')) return new HttpResponse('previous photo removed', {status: 404})
       return HttpResponse.json(searchPage(Array.from({length: 6}, (_, index) =>
-        item({id: `new-${index}`, previews: ['image-preview-1920.jpg']})), 0, 12))
+        item({id: `new-${index}`, previews: ['image-preview-1920.jpg']}))))
     }))
     renderGallery('/')
     expect(tiles('old-')).toHaveLength(6)
@@ -99,11 +99,9 @@ describe('basic browse', () => {
     expect(newest).toHaveLength(6)
     for (const button of newest) expect(button.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
     expect(tiles('old-')).toHaveLength(0)
-    expect(requests).toHaveLength(1)
-    expect(requests[0].get('q')).toBe('')
-    expect(requests[0].get('offset')).toBe('0')
-    expect(requests[0].get('limit')).toBe('6')
-    expect(requests[0].has('around')).toBe(false)
+    expect(requests.map(params => params.get('around'))).toEqual(['old-0', null])
+    expect(requests[1].get('q')).toBe('')
+    expect(requests[1].get('offset')).toBe('0')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -249,7 +247,7 @@ describe('basic browse', () => {
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('red boat')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByText(/^Describe a photo/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Select photos'}))
     await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.keyboard('{Escape}')

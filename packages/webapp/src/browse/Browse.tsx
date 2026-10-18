@@ -8,8 +8,7 @@ import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
 import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
-import { tileName } from '../list/FluentList'
-import { humanizeDuration, plural } from '../utils/format'
+import { plural } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 
 let running = 0
@@ -194,7 +193,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 }
 
 export function Browse() {
-  const {route, panel, openPanel, page, openItem, position, disabled, reset, loading, error, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
+  const {route, panel, openPanel, page, position, disabled, loading, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
@@ -254,23 +253,12 @@ export function Browse() {
   }}>
     <Categories rows={categories} />
     {route.home ? <>
-      {route.query ? <><div className="inline-search"><SearchInput />{suggestions}</div>
-        <div className="search-caption"><h2>{route.query}</h2>
-          {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
-          {editable && !selectMode && page.total > 0 &&
-            <button onClick={startSelection}>Select photos</button>}
-        </div><List key={locationKey} /></> : <div className="recent">
-        {suggestions && <div className="inline-search"><SearchInput />{suggestions}</div>}
-        <h2>Recent photos</h2>
-        <div className="recent-photos">{page.items.slice(0, 6).map(item =>
-          <button key={item.id} data-photo={item.id} aria-label={tileName(item)}
-            onClick={() => openItem(item.id)}><img alt=""
-              src={getHigherPreviewUrl(item.previews, 512) || undefined} />
-            {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}</button>)}</div>
-        {error && <p role="alert">{error}</p>}
-        {loading && <p role="status">Loading photos…</p>}
-        {!loading && !page.total && <p>No photos yet <button onClick={() => void reset()}>Refresh</button></p>}
-      </div>}
+      {(route.query || suggestions) && <div className="inline-search"><SearchInput />{suggestions}</div>}
+      <div className="search-caption"><h2>{route.query || 'Recent photos'}</h2>
+        {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
+        {editable && !selectMode && page.total > 0 && route.query &&
+          <button onClick={startSelection}>Select photos</button>}
+      </div><List key={locationKey} />
     </> : <div className="year-sections" ref={ref} data-position="sections" data-offset={offset}>
       {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
       {sections.error && <p role="alert">{sections.error}

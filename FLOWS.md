@@ -14,8 +14,8 @@ supplied tags; automatic grouping remains deferred.
 
 Find: Home Search, one inline input, submit, photos beneath it, open a photo.
 Return restores query, draft and photo position. An empty submission opens All
-photos, not the Home root. Home from a photo shows category choices and bounded
-recent previews. Return on that Home restores the previous exact photo/query.
+photos, not the Home root. Home from a photo shows category choices and the
+photo stream. Return on that Home restores the previous exact photo/query.
 Category, group, viewer and map have no global Search control.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at

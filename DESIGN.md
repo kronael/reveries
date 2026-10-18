@@ -39,7 +39,7 @@ only when the rail overflows. The one filled style, `.primary`, is teal with
 `--bg` text and marks the primary action of a panel; other buttons keep the
 bordered `--surface` box.
 
-Stream tiles, recent tiles and group covers share `--tile-radius`. Hovering a
+Stream tiles and group covers share `--tile-radius`. Hovering a
 stream tile darkens its top-left corner and shows the selection ring; a
 selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details remains a plain panel/sheet.

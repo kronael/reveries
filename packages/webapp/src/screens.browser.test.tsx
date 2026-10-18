@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
-import { findTile, renderGallery, menuAction, tile } from './test/gallery'
+import { findTile, renderGallery, menuAction, tile, tiles } from './test/gallery'
 import { imageEntry, item, searchPage } from './test/fixtures'
 import { worker } from './test/server'
 
@@ -25,7 +25,7 @@ describe('responsive screens', () => {
     expect(document.activeElement).toBe(input)
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
     expect(screen.queryByRole('complementary')).toBeNull()
-    expect(screen.getAllByRole('button', {name: /^Open /})).toHaveLength(6)
+    expect(screen.getAllByRole('button', {name: /^Open /}).length).toBeGreaterThan(6)
   })
 
   it('keeps phone viewer tools above the photo and supports sheet drag and keyboard-size viewports', async () => {
@@ -129,7 +129,7 @@ describe('responsive screens', () => {
     expect(anchors.some(id => Number(id.split('-')[1]) >= 400)).toBe(true)
   })
 
-  /** Home's six-item load cannot supersede restoration of a deep bounded stream. */
+  /** Home's own stream load cannot supersede restoration of a deep bounded stream. */
   it.each([false, true])('returns from Home to a deep stream (different search: %s)', async changedQuery => {
     await page.viewport(1000, 700)
     seed(600)
@@ -178,6 +178,54 @@ describe('responsive screens', () => {
     })
     expect(requests.some(params => params.get('q') === 'tag:summer' &&
       Number(params.get('around')?.split('-')[1]) >= 400)).toBe(true)
+  })
+
+  /** Home continues into the whole stream; Return restores its 300th photo, also after a different query. */
+  it('returns to the 300th photo opened from Home', async () => {
+    await page.viewport(1000, 700)
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      const id = params.get('around') || ''
+      const offset = id ? Math.floor(Number(id.split('-')[1]) / 200) * 200 : Number(params.get('offset'))
+      return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
+        item({id: `photo-${offset + index}`})), offset, 1000))
+    }))
+    renderGallery('/')
+    await findTile('photo-0')
+    const scroll = screen.getByLabelText('Photo stream')
+    while (!tile('photo-299')) {
+      act(() => { scroll.scrollTop += scroll.clientHeight; fireEvent.scroll(scroll) })
+      await delay(50)
+    }
+    const open = async () => {
+      const stream = screen.getByLabelText('Photo stream')
+      act(() => {
+        stream.scrollTop += tile('photo-299')!.getBoundingClientRect().top - stream.getBoundingClientRect().top
+        fireEvent.scroll(stream)
+      })
+      act(() => tile('photo-299')!.click())
+      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-299'))
+    }
+    const inView = (id: string) => waitFor(() => {
+      expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+      const box = tile(id)!.getBoundingClientRect()
+      const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
+      expect(box.bottom).toBeLessThanOrEqual(viewport.bottom + 2)
+    })
+    await open()
+    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await inView('photo-299')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
+    const top = screen.getByLabelText('Photo stream').getBoundingClientRect().top
+    const first = tiles('photo-').find(button => button.getBoundingClientRect().top >= top)!
+      .closest<HTMLElement>('[data-photo]')!.dataset.photo!
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await inView(first)
   })
 
   /** Direct disjoint searches restore the saved result page, relative position and card focus. */
