@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
 	"github.com/reveries-gallery/reveries/go/internal/server/pages"
@@ -151,7 +152,8 @@ func (gallery *Gallery) publicBase() string {
 func safeReturn(base, value string) string {
 	path, _, _ := strings.Cut(value, "?")
 	inside := strings.HasPrefix(value, base)
-	plain := !strings.Contains(value, `\`) && !strings.Contains(value, "//")
+	plain := !strings.Contains(value, `\`) && !strings.Contains(value, "//") &&
+		!strings.ContainsFunc(value, unicode.IsControl)
 	climbs := slices.Contains(strings.Split(path, "/"), "..")
 	if inside && plain && !climbs {
 		return value

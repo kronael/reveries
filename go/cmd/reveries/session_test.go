@@ -322,3 +322,25 @@ func TestARefusedSaveLeavesTheSessionsAlone(t *testing.T) {
 		t.Errorf("the session after a refused save: status %d, want 200", status)
 	}
 }
+
+func TestSafeReturnKeepsOnlyAPlainPathUnderTheBase(t *testing.T) {
+	cases := []struct{ base, value, want string }{
+		{"/", "/search?q=cat", "/search?q=cat"},
+		{"/", "/\t/evil.example", "/"},
+		{"/", "/\n/evil.example", "/"},
+		{"/", "/a\x7fb", "/"},
+		{"/", "//evil.example", "/"},
+		{"/", "https://evil.example", "/"},
+		{"/reveries/", "/reveries/search?q=cat", "/reveries/search?q=cat"},
+		{"/reveries/", "/reveries/\t/evil.example", "/reveries/"},
+		{"/reveries/", "/reveries/a\rb", "/reveries/"},
+		{"/reveries/", "/reveries/../x", "/reveries/"},
+		{"/reveries/", "/other/", "/reveries/"},
+		{"/reveries/", "", "/reveries/"},
+	}
+	for _, test := range cases {
+		if got := safeReturn(test.base, test.value); got != test.want {
+			t.Errorf("safeReturn(%q, %q) = %q, want %q", test.base, test.value, got, test.want)
+		}
+	}
+}
