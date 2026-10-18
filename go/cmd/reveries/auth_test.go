@@ -141,6 +141,9 @@ func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
 	if got := recorder.Body.String(); !strings.Contains(got, "Sign in with a password") {
 		t.Errorf("body is not the sign-in page: %.200s", got)
 	}
+	if got := recorder.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("Content-Type = %q", got)
+	}
 }
 
 func TestDenyAllRefusesALoopbackClientToo(t *testing.T) {

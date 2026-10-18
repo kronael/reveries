@@ -15,7 +15,6 @@ import (
 	"unicode/utf16"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/server/pages"
 )
 
 const (
@@ -307,25 +306,4 @@ func (auth *Auth) Allow(
 	writer.Header().Set("WWW-Authenticate", authRealm)
 	refusal.ServeHTTP(writer, request)
 	return nil, false
-}
-
-func (auth *Auth) signInPage(writer http.ResponseWriter, _ *http.Request) {
-	if err := pages.SignIn(writer, http.StatusUnauthorized, pages.SignInData{}); err != nil {
-		auth.log.Printf("Failed to render the sign-in page: %v", err)
-		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
-	}
-}
-
-// Middleware serves next for the requests Allow lets through, none of which
-// carries a session, and refuses the rest with the plain sign-in page. On a
-// nil Auth it returns next unchanged.
-func (auth *Auth) Middleware(next http.Handler) http.Handler {
-	if auth == nil {
-		return next
-	}
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if allowed, ok := auth.Allow(writer, request, "", http.HandlerFunc(auth.signInPage)); ok {
-			next.ServeHTTP(writer, allowed)
-		}
-	})
 }
