@@ -11,7 +11,10 @@ import (
 //go:embed *.html
 var files embed.FS
 
-var admin = template.Must(template.ParseFS(files, "base.html", "admin.html"))
+var (
+	admin   = template.Must(template.ParseFS(files, "base.html", "admin.html"))
+	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
+)
 
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
@@ -26,6 +29,7 @@ type AdminData struct {
 
 type AdminUser struct {
 	Username     string
+	Name         string
 	Filter       string
 	Admin        bool
 	Count        int
@@ -44,21 +48,45 @@ type AdminRow struct {
 	Counts []int
 }
 
+// AccountData is what the account page shows. Picture is the id of the photo
+// the form holds and Preview the URL of its image, both empty for no picture.
+type AccountData struct {
+	Editable    bool
+	Error       string
+	Username    string
+	Name        string
+	Picture     string
+	Preview     string
+	HasPassword bool
+	Admin       bool
+}
+
 // Admin writes the admin page with status. The page is built whole first, so
 // a template error, the only error, leaves the response untouched.
 func Admin(writer http.ResponseWriter, status int, data AdminData) error {
-	var page bytes.Buffer
-	if err := admin.ExecuteTemplate(&page, "base", data); err != nil {
+	return render(writer, status, admin, data)
+}
+
+// Account writes the account page with status, built whole like Admin.
+func Account(writer http.ResponseWriter, status int, data AccountData) error {
+	return render(writer, status, account, data)
+}
+
+func render(
+	writer http.ResponseWriter, status int, page *template.Template, data any,
+) error {
+	var body bytes.Buffer
+	if err := page.ExecuteTemplate(&body, "base", data); err != nil {
 		return err
 	}
 	header := writer.Header()
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Cache-Control", "no-store")
 	header.Set("Content-Security-Policy",
-		"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "+
-			"base-uri 'none'; frame-ancestors 'none'")
+		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; "+
+			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	// a failed write is the client's gone
-	_, _ = writer.Write(page.Bytes())
+	_, _ = writer.Write(body.Bytes())
 	return nil
 }

@@ -13,7 +13,7 @@ import (
 
 const (
 	adminRowLimit = 200
-	adminFormSize = 1 << 16
+	formSize      = 1 << 16
 )
 
 func (gallery *Gallery) adminRoutes() map[string]http.Handler {
@@ -69,9 +69,13 @@ func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Re
 	gallery.renderAdmin(writer, request, http.StatusOK, "")
 }
 
+func parseForm(writer http.ResponseWriter, request *http.Request) error {
+	request.Body = http.MaxBytesReader(writer, request.Body, formSize)
+	return request.ParseForm()
+}
+
 func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *http.Request) {
-	request.Body = http.MaxBytesReader(writer, request.Body, adminFormSize)
-	if err := request.ParseForm(); err != nil {
+	if err := parseForm(writer, request); err != nil {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -179,6 +183,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		}
 		data.Users = append(data.Users, pages.AdminUser{
 			Username: user.Username,
+			Name:     user.Name,
 			Filter:   filter,
 			Admin:    user.Admin,
 			Count:    len(seen[column]),

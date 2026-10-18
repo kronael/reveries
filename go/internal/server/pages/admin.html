@@ -6,6 +6,7 @@
 {{range .Users}}
 <section>
   <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
+  {{if .Name}}<p>{{.Name}}</p>{{end}}
   <p>Sees {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
   {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
   {{if $.Editable}}

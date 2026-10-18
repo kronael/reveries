@@ -1,0 +1,274 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+type accountEntry struct {
+	ID       string   `json:"id"`
+	Previews []string `json:"previews"`
+}
+
+func entriesOf(t *testing.T, routes http.Handler, login string) []accountEntry {
+	t.Helper()
+	recorder := adminCall{path: "/api/database.json", login: login}.serve(routes)
+	var body struct{ Data []accountEntry }
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatalf("database as %s: %v: %.200s", login, err, recorder.Body)
+	}
+	return body.Data
+}
+
+func picturePair(t *testing.T, routes http.Handler) (bobs, others accountEntry) {
+	t.Helper()
+	bobs = entriesOf(t, routes, "bob:bobpw")[0]
+	for _, entry := range entriesOf(t, routes, "root:rootpw") {
+		if entry.ID != bobs.ID {
+			return bobs, entry
+		}
+	}
+	t.Fatal("the fixture has one entry")
+	return bobs, others
+}
+
+func previewOf(t *testing.T, entry accountEntry) string {
+	t.Helper()
+	for _, preview := range entry.Previews {
+		if strings.HasSuffix(preview, pictureSuffix) {
+			return preview
+		}
+	}
+	t.Fatalf("entry %s has no 128 px preview: %v", entry.ID, entry.Previews)
+	return ""
+}
+
+type pageUser struct {
+	Username string `json:"username"`
+	Name     string `json:"name"`
+	Picture  string `json:"picture"`
+}
+
+func stateUser(t *testing.T, routes http.Handler, login string) *pageUser {
+	t.Helper()
+	page := adminCall{path: "/", login: login, peer: loopback}.serve(routes)
+	_, state, found := strings.Cut(page.Body.String(), "window.__homeGallery=")
+	if !found {
+		t.Fatalf("no page state: status %d: %.300s", page.Code, page.Body)
+	}
+	var decoded struct{ User *pageUser }
+	if err := json.NewDecoder(strings.NewReader(state)).Decode(&decoded); err != nil {
+		t.Fatalf("page state is not JSON: %v", err)
+	}
+	return decoded.User
+}
+
+func getPage(routes http.Handler, path, login string) string {
+	return adminCall{path: path, login: login}.serve(routes).Body.String()
+}
+
+func postAs(login, path string, form url.Values) adminCall {
+	return adminCall{method: http.MethodPost, path: path, login: login, form: form}
+}
+
+func TestAccountPasswordChangeNeedsTheCurrentOneAndHoldsAtOnce(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+
+	for label, form := range map[string]url.Values{
+		"a wrong current password": {"current": {"wrong"}, "password": {"new"}},
+		"no current password":      {"password": {"new"}},
+	} {
+		recorder := postAs("bob:bobpw", "/auth/password", form).serve(routes)
+		if recorder.Code != http.StatusForbidden {
+			t.Errorf("%s: status %d, want 403", label, recorder.Code)
+		}
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused password change changed the users file")
+	}
+	empty := postAs("bob:bobpw", "/auth/password",
+		url.Values{"current": {"bobpw"}}).serve(routes)
+	if empty.Code != http.StatusBadRequest || string(readBytes(t, file)) != string(before) {
+		t.Errorf("an empty new password: status %d, want 400 and the file unchanged", empty.Code)
+	}
+
+	changed := postAs("bob:bobpw", "/auth/password",
+		url.Values{"current": {"bobpw"}, "password": {"new:pw"}}).serve(routes)
+	if changed.Code != http.StatusSeeOther || changed.Header().Get("Location") != "./" {
+		t.Fatalf("change: status %d to %q", changed.Code, changed.Header().Get("Location"))
+	}
+	if status, _ := visibleCount(routes, "bob:bobpw"); status != http.StatusUnauthorized {
+		t.Errorf("the old password: status %d, want 401", status)
+	}
+	if status, entries := visibleCount(routes, "bob:new:pw"); status != http.StatusOK || entries != 1 {
+		t.Errorf("the new password: status %d, %d entries, want 200 and 1", status, entries)
+	}
+	if strings.Contains(string(readBytes(t, file)), "new:pw") {
+		t.Error("the new password is stored in the clear")
+	}
+}
+
+func TestAccountPageNamesWhoIsSignedInAndOffersAdminToAdmins(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+
+	bob := getPage(routes, "/auth/", "bob:bobpw")
+	root := getPage(routes, "/auth/", "root:rootpw")
+	if !strings.Contains(bob, "bob") || strings.Contains(bob, "../admin/") {
+		t.Errorf("bob's page: %.600s", bob)
+	}
+	if !strings.Contains(root, "../admin/") || !strings.Contains(root, "Current password") {
+		t.Errorf("root's page: %.600s", root)
+	}
+	redirected := adminCall{path: "/auth", login: "bob:bobpw"}.serve(routes)
+	if redirected.Header().Get("Location") != "auth/" {
+		t.Errorf("/auth redirects to %q, want auth/", redirected.Header().Get("Location"))
+	}
+}
+
+func TestAccountRoutesRefuseARequestWithoutAUser(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+
+	for _, path := range accountPaths(gallery) {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			call := adminCall{method: method, path: path, peer: loopback}
+			if method == http.MethodPost {
+				call.form = url.Values{"name": {"x"}, "password": {"x"}}
+			}
+			if got := call.serve(routes).Code; got != http.StatusForbidden {
+				t.Errorf("anonymous %s %s: status %d, want 403", method, path, got)
+			}
+		}
+		wrong := adminCall{path: path, login: "bob:wrong"}.serve(routes)
+		if wrong.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s with a wrong password: status %d, want 401", path, wrong.Code)
+		}
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused request changed the users file")
+	}
+}
+
+func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	own, other := picturePair(t, routes)
+	before := readBytes(t, file)
+
+	refused := postAs("bob:bobpw", "/auth/account",
+		url.Values{"name": {"Bob"}, "picture": {other.ID}}).serve(routes)
+	if refused.Code != http.StatusBadRequest || string(readBytes(t, file)) != string(before) {
+		t.Errorf("a hidden photo: status %d, want 400 and the file unchanged", refused.Code)
+	}
+	unknown := postAs("bob:bobpw", "/auth/account",
+		url.Values{"picture": {strings.Repeat("c", 40)}}).serve(routes)
+	if unknown.Code != http.StatusBadRequest {
+		t.Errorf("an id that names no photo: status %d, want 400", unknown.Code)
+	}
+
+	hidden := getPage(routes, "/auth/?picture="+other.ID, "bob:bobpw")
+	if strings.Contains(hidden, "<img") || strings.Contains(hidden, other.ID) {
+		t.Errorf("the form is prefilled with a photo bob cannot see: %.600s", hidden)
+	}
+	prefilled := getPage(routes, "/auth/?picture="+own.ID, "bob:bobpw")
+	if !strings.Contains(prefilled, `value="`+own.ID+`"`) ||
+		!strings.Contains(prefilled, `src="../files/`+previewOf(t, own)+`"`) {
+		t.Errorf("the visible photo is not prefilled: %.800s", prefilled)
+	}
+
+	saved := postAs("bob:bobpw", "/auth/account",
+		url.Values{"name": {"Bob"}, "picture": {own.ID}}).serve(routes)
+	if saved.Code != http.StatusSeeOther {
+		t.Fatalf("save: status %d: %s", saved.Code, saved.Body)
+	}
+	user := stateUser(t, routes, "bob:bobpw")
+	if user == nil || user.Username != "bob" || user.Name != "Bob" || user.Picture != previewOf(t, own) {
+		t.Errorf("page state user = %+v, want bob, Bob and %s", user, previewOf(t, own))
+	}
+	page := getPage(routes, "/auth/", "bob:bobpw")
+	if !strings.Contains(page, "<img") {
+		t.Errorf("the saved picture is not on the page: %.600s", page)
+	}
+
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		users[userIndex(users, "bob")].Filter = text("id:" + other.ID[:10])
+		return users, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	user = stateUser(t, routes, "bob:bobpw")
+	if user == nil || user.Name != "Bob" || user.Picture != "" {
+		t.Errorf("page state user after the filter hides the photo = %+v, want no picture", user)
+	}
+	page = getPage(routes, "/auth/", "bob:bobpw")
+	if strings.Contains(page, "<img") {
+		t.Errorf("a hidden photo is still on the page: %.600s", page)
+	}
+}
+
+func TestAccountPageStateIsAbsentWithoutAUser(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	if user := stateUser(t, routes, ""); user != nil {
+		t.Errorf("anonymous page state user = %+v, want none", user)
+	}
+	if user := stateUser(t, newRoutes(t, ""), ""); user != nil {
+		t.Errorf("page state user of an open gallery = %+v, want none", user)
+	}
+}
+
+func TestAccountNameWithMarkupIsEscapedEverywhere(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	name := `<script>alert(1)</script>`
+
+	saved := postAs("bob:bobpw", "/auth/account", url.Values{"name": {name}}).serve(routes)
+	if saved.Code != http.StatusSeeOther {
+		t.Fatalf("save: status %d: %s", saved.Code, saved.Body)
+	}
+	pages := map[string]string{
+		"account": getPage(routes, "/auth/", "bob:bobpw"),
+		"admin":   getPage(routes, "/admin/", "root:rootpw"),
+		"state":   getPage(routes, "/", "bob:bobpw"),
+	}
+	for label, body := range pages {
+		if strings.Contains(body, "<script>alert") {
+			t.Errorf("the %s page carries the name unescaped", label)
+		}
+	}
+	if user := stateUser(t, routes, "bob:bobpw"); user == nil || user.Name != name {
+		t.Errorf("page state user = %+v, want the name kept as text", user)
+	}
+	if !strings.Contains(pages["admin"], "&lt;script&gt;alert(1)&lt;/script&gt;") {
+		t.Error("the admin page does not show the saved name")
+	}
+}
+
+func TestAccountOfInlineUsersIsReadOnly(t *testing.T) {
+	routes := newRoutes(t, "server:\n  auth:\n    users:\n"+
+		"      - {username: root, password: '{PLAIN}rootpw', admin: true}\n")
+
+	page := adminCall{path: "/auth/", login: "root:rootpw"}.serve(routes)
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "server.auth.usersFile") ||
+		strings.Contains(page.Body.String(), "<form") {
+		t.Errorf("want the sentence and no form: status %d: %.400s", page.Code, page.Body)
+	}
+	for _, path := range []string{"/auth/account", "/auth/password"} {
+		saved := postAs("root:rootpw", path,
+			url.Values{"name": {"x"}, "current": {"rootpw"}, "password": {"x"}}).serve(routes)
+		if saved.Code != http.StatusBadRequest || !strings.Contains(saved.Body.String(), "server.auth.usersFile") {
+			t.Errorf("POST %s: status %d: %.300s", path, saved.Code, saved.Body)
+		}
+	}
+	if status, _ := visibleCount(routes, "root:rootpw"); status != http.StatusOK {
+		t.Errorf("root after the refused saves: status %d", status)
+	}
+}

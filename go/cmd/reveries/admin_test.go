@@ -49,13 +49,21 @@ func (c adminCall) serve(handler http.Handler) *httptest.ResponseRecorder {
 	return recorder
 }
 
-func adminPaths(gallery *Gallery) []string {
-	paths := []string{"/admin/nothing"}
-	for pattern := range gallery.adminRoutes() {
+func routePaths(routes map[string]http.Handler, unknown string) []string {
+	paths := []string{unknown}
+	for pattern := range routes {
 		paths = append(paths, strings.NewReplacer("{name}", "bob", "{$}", "").Replace(pattern))
 	}
 	slices.Sort(paths)
 	return paths
+}
+
+func adminPaths(gallery *Gallery) []string {
+	return routePaths(gallery.adminRoutes(), "/admin/nothing")
+}
+
+func accountPaths(gallery *Gallery) []string {
+	return routePaths(gallery.accountRoutes(), "/auth/nothing")
 }
 
 func readBytes(t *testing.T, file string) []byte {
@@ -97,13 +105,16 @@ func TestAdminRoutesRefuseEveryoneWhoIsNotAnAdmin(t *testing.T) {
 	}
 }
 
-func TestAdminFormsRefuseACrossSitePost(t *testing.T) {
+func TestAdminAndAccountFormsRefuseACrossSitePost(t *testing.T) {
 	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
 	routes := gallery.routes()
 	before := readBytes(t, file)
-	form := url.Values{"username": {"mallory"}, "admin": {"1"}, "password": {"x"}}
+	form := url.Values{
+		"username": {"mallory"}, "admin": {"1"}, "name": {"Mallory"},
+		"current": {"rootpw"}, "password": {"x"},
+	}
 
-	for _, path := range adminPaths(gallery) {
+	for _, path := range append(adminPaths(gallery), accountPaths(gallery)...) {
 		for label, headers := range map[string]map[string]string{
 			"cross-site fetch metadata": {"Sec-Fetch-Site": "cross-site"},
 			"foreign origin":            {"Origin": "https://evil.example"},
@@ -129,6 +140,16 @@ func TestAdminFormsRefuseACrossSitePost(t *testing.T) {
 	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./" {
 		t.Errorf("same-origin post: status %d to %q, want 303 to ./",
 			same.Code, same.Header().Get("Location"))
+	}
+	for _, path := range []string{"/auth/account", "/auth/password"} {
+		same := adminCall{
+			method: http.MethodPost, path: path, login: "root:rootpw",
+			form: form, headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
+		}.serve(routes)
+		if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./" {
+			t.Errorf("same-origin post to %s: status %d to %q, want 303 to ./",
+				path, same.Code, same.Header().Get("Location"))
+		}
 	}
 }
 

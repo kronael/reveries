@@ -62,15 +62,20 @@ func newAccessServer(t *testing.T) *httptest.Server {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	users := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(users, []byte(
+		"- {username: alice, password: '{PLAIN}pa', filter: 'tag:a'}\n"+
+			"- {username: bob, password: '{PLAIN}pb', filter: 'tag:b', admin: true}\n",
+	), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	config := writeConfig(t,
 		"database: {file: "+database+"}\n"+
 			"storage: {dir: "+storage+"}\n"+
 			"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
 			"sources: [{index: "+filepath.Join(t.TempDir(), "photos.idx")+
 			", dir: "+source+", downloadable: true}]\n"+
-			"server:\n  auth:\n    users: ["+
-			"{username: alice, password: '{PLAIN}pa', filter: 'tag:a'}, "+
-			"{username: bob, password: '{PLAIN}pb', filter: 'tag:b'}]\n")
+			"server:\n  auth:\n    usersFile: "+users+"\n")
 	gallery, err := loadGallery(config)
 	if err != nil {
 		t.Fatalf("loadGallery: %v", err)
@@ -198,6 +203,44 @@ func TestUsersSeeOnlyTheirOwnEntries(t *testing.T) {
 		other := map[string]string{aliceEntry: `"a"`, bobEntry: `"b"`}[test.other]
 		if strings.Contains(body, other) {
 			t.Errorf("%s suggestions name the other user's tag %s: %s", test.user, other, body)
+		}
+	}
+}
+
+func TestAUserCannotPickAnotherUsersPhotoAsAPicture(t *testing.T) {
+	server := newAccessServer(t)
+	form := "name=Alice&picture="
+	headers := basicHeader(alicePass)
+	headers["Content-Type"] = "application/x-www-form-urlencoded"
+
+	status, _, body := httpCall(
+		t, server.Client(), http.MethodPost, server.URL+"/auth/account", form+bobEntry, headers,
+	)
+	if status != http.StatusBadRequest {
+		t.Errorf("alice picking bob's photo = %d %s", status, body)
+	}
+	status, _, body = httpCall(
+		t, server.Client(), http.MethodPost, server.URL+"/auth/account", form+aliceEntry, headers,
+	)
+	if status != http.StatusOK && status != http.StatusSeeOther {
+		t.Errorf("alice picking her own photo = %d %s", status, body)
+	}
+
+	_, _, page := accessGet(t, server, "/auth/?picture="+bobEntry, alicePass)
+	if strings.Contains(page, previewName(bobEntry)) || strings.Contains(page, bobEntry) {
+		t.Errorf("alice's form is prefilled from bob's photo: %s", page)
+	}
+	_, _, page = accessGet(t, server, "/auth/", alicePass)
+	if !strings.Contains(page, previewName(aliceEntry)) {
+		t.Errorf("alice's saved picture is not on her page: %s", page)
+	}
+
+	for _, path := range []string{"/admin/", "/admin/users/bob/delete", "/admin/users"} {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			status, _, _ := httpCall(t, server.Client(), method, server.URL+path, form, headers)
+			if status != http.StatusForbidden {
+				t.Errorf("alice %s %s = %d, want 403", method, path, status)
+			}
 		}
 	}
 }

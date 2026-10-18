@@ -77,6 +77,26 @@ func TestAHashedPasswordIsReadBackAndSaltedPerCall(t *testing.T) {
 	}
 }
 
+func TestPasswordMatchesReadsEveryStoredScheme(t *testing.T) {
+	for _, test := range []struct {
+		stored, candidate string
+		want              bool
+	}{
+		{HashPassword("pw"), "pw", true},
+		{HashPassword("pw"), "other", false},
+		{"{PLAIN}pw", "pw", true},
+		{"{SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g=", "password", true},
+		{"{PLAIN}pw", "", false},
+		{"", "", false},
+		{"", "pw", false},
+	} {
+		if got := PasswordMatches(test.stored, test.candidate); got != test.want {
+			t.Errorf("PasswordMatches(%q, %q) = %v, want %v",
+				test.stored, test.candidate, got, test.want)
+		}
+	}
+}
+
 func TestTheLastUserOfAMultiplyNamedUserWins(t *testing.T) {
 	auth := NewAuth([]User{
 		{Username: "a", Password: "one"},

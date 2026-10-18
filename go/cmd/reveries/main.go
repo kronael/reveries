@@ -602,6 +602,9 @@ func (gallery *Gallery) routes() http.Handler {
 	for pattern, handler := range gallery.adminRoutes() {
 		protected.Handle(pattern, gallery.admin(handler))
 	}
+	for pattern, handler := range gallery.accountRoutes() {
+		protected.Handle(pattern, gallery.signedIn(handler))
+	}
 	protected.Handle("/", methods(
 		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
 	))
@@ -700,6 +703,16 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	state.Properties = append(state.Properties,
 		common.Property{Name: "searchPage", Value: bootstrap},
 		common.Property{Name: "searchQuery", Value: bootstrapQuery})
+	user, err := gallery.webappUser(request)
+	if err != nil {
+		gallery.logf("Failed to read the user's picture: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError,
+			"Failed to read the user's picture. Please see server logs for details")
+		return
+	}
+	if user != nil {
+		state.Properties = append(state.Properties, common.Property{Name: "user", Value: user})
+	}
 	if share.disableFeatures {
 		state = server.ShareWebappState(state)
 	}

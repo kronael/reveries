@@ -156,6 +156,12 @@ func (stored password) matches(candidate string) bool {
 	return subtle.ConstantTimeCompare([]byte(computed), []byte(stored.digest)) == 1
 }
 
+// PasswordMatches reports whether candidate is the password a stored value
+// holds, in any scheme the gallery reads. An empty candidate never matches.
+func PasswordMatches(stored, candidate string) bool {
+	return candidate != "" && parsePassword(stored).matches(candidate)
+}
+
 // Matches reports whether the credentials name a configured user. An empty
 // name or password never matches.
 func (auth *Auth) Matches(username, candidate string) bool {
