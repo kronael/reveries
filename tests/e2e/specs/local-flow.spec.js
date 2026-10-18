@@ -178,7 +178,6 @@ test('plain browse rails and native media gestures use real previews', async ({b
       Math.min(max, card.getBoundingClientRect().left - left + node.scrollLeft))]
     return Math.min(...stops.map(stop => Math.abs(node.scrollLeft - stop)))
   })).toBeLessThanOrEqual(2)
-  // Touch swipes move the rail; the arrow buttons belong to a fine pointer.
   await expect(page.getByRole('button', {name: /^Next groups in /})).toHaveCount(0)
   const railBox = await rail.boundingBox()
   for (let swipe = 0; swipe < 2; swipe++) {
