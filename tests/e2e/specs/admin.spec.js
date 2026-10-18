@@ -1,0 +1,50 @@
+import { test, expect, request as playwrightRequest } from '@playwright/test'
+
+/**
+ * The admin page of the gallery configured with users. Like auth.spec.js it
+ * runs against AUTH_REVERIES_URL and skips without it.
+ */
+
+const url = process.env.AUTH_REVERIES_URL
+const baseURL = url && (url.endsWith('/') ? url : `${url}/`)
+const owner = {
+  username: process.env.AUTH_REVERIES_USER,
+  password: process.env.AUTH_REVERIES_PASSWORD,
+}
+const agent = {
+  username: process.env.AUTH_AGENT_USER,
+  password: process.env.AUTH_AGENT_PASSWORD,
+}
+
+test.describe('the admin page', () => {
+  test.skip(!url, 'AUTH_REVERIES_URL is not set')
+
+  test('a user without admin is refused', async () => {
+    const context = await playwrightRequest.newContext({
+      baseURL,
+      httpCredentials: { ...agent, send: 'always' },
+    })
+
+    expect((await context.get('admin/')).status()).toBe(403)
+    expect((await context.post('admin/users', { form: { username: 'mallory' } })).status()).toBe(403)
+    await context.dispose()
+  })
+
+  test('fits a 390 px phone with no sideways page scroll', async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      httpCredentials: { ...owner, send: 'always' },
+    })
+    const page = await context.newPage()
+    await page.goto('admin/')
+
+    await expect(page.getByRole('heading', { name: 'Who sees what' })).toBeVisible()
+    const widths = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth,
+      window: window.innerWidth,
+    }))
+    expect(widths.page).toBeLessThanOrEqual(widths.window)
+    await context.close()
+  })
+})

@@ -1,0 +1,258 @@
+package main
+
+import (
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/reveries-gallery/reveries/go/internal/server/pages"
+)
+
+const (
+	adminRowLimit = 200
+	adminFormSize = 1 << 16
+)
+
+func (gallery *Gallery) adminRoutes() map[string]http.Handler {
+	return map[string]http.Handler{
+		"/admin": methods(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+			redirect(writer, "admin/")
+		}), http.MethodGet, http.MethodHead),
+		"/admin/{$}": methods(
+			http.HandlerFunc(gallery.handleAdmin), http.MethodGet, http.MethodHead,
+		),
+		"/admin/users": methods(
+			http.HandlerFunc(gallery.handleAdminSave), http.MethodPost,
+		),
+		"/admin/users/{name}/delete": methods(
+			http.HandlerFunc(gallery.handleAdminDelete), http.MethodPost,
+		),
+		"/admin/": http.NotFoundHandler(),
+	}
+}
+
+func (gallery *Gallery) admin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if !gallery.isAdmin(request) {
+			writeError(writer, http.StatusForbidden, "Only an admin may open this page")
+			return
+		}
+		next.ServeHTTP(writer, request)
+	})
+}
+
+func (gallery *Gallery) isAdmin(request *http.Request) bool {
+	username, _ := server.RequestUser(request.Context())
+	if username == "" {
+		return false
+	}
+	return slices.ContainsFunc(gallery.accessFor(request).users, func(user userConfig) bool {
+		return user.Username == username && user.Admin
+	})
+}
+
+func userIndex(users []userConfig, username string) int {
+	return slices.IndexFunc(users, func(user userConfig) bool {
+		return user.Username == username
+	})
+}
+
+func redirect(writer http.ResponseWriter, location string) {
+	writer.Header().Set("Location", location)
+	writer.WriteHeader(http.StatusSeeOther)
+}
+
+func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Request) {
+	gallery.renderAdmin(writer, request, http.StatusOK, "")
+}
+
+func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *http.Request) {
+	request.Body = http.MaxBytesReader(writer, request.Body, adminFormSize)
+	if err := request.ParseForm(); err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		return
+	}
+	username := request.PostFormValue("username")
+	filter := strings.TrimSpace(request.PostFormValue("filter"))
+	admin := request.PostFormValue("admin") != ""
+	secret := request.PostFormValue("password")
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		index := userIndex(users, username)
+		if index < 0 {
+			users = append(users, userConfig{Username: username})
+			index = len(users) - 1
+		}
+		user := &users[index]
+		user.Filter = nil
+		if filter != "" {
+			user.Filter = &filter
+		}
+		user.Admin = admin
+		if secret != "" {
+			user.Password = server.HashPassword(secret)
+		}
+		return users, nil
+	})
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		return
+	}
+	redirect(writer, "./")
+}
+
+func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *http.Request) {
+	username := request.PathValue("name")
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		index := userIndex(users, username)
+		if index < 0 {
+			return nil, fmt.Errorf("no user %q", username)
+		}
+		return slices.Delete(users, index, index+1), nil
+	})
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error())
+		return
+	}
+	redirect(writer, "../../")
+}
+
+func (gallery *Gallery) renderAdmin(
+	writer http.ResponseWriter, request *http.Request, status int, message string,
+) {
+	data, err := gallery.adminData(request)
+	if err == nil {
+		data.Error = message
+		err = pages.Admin(writer, status, data)
+	}
+	if err != nil {
+		gallery.logf("Failed to render the admin page: %s", server.ErrorChain(err))
+		writeError(writer, http.StatusInternalServerError,
+			"Failed to render the admin page. Please see server logs for details")
+	}
+}
+
+func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error) {
+	current := gallery.accessFor(request)
+	columns := make([]string, 0, len(current.users)+1)
+	for _, user := range current.users {
+		columns = append(columns, user.Username)
+	}
+	columns = append(columns, server.AnonymousUsername)
+
+	var entries []*query.Entry
+	generation := gallery.snapshot()
+	if generation != nil {
+		entries = generation.entries
+	}
+	seen := make([][]*query.Entry, len(columns))
+	for column, name := range columns {
+		username := name
+		if name == server.AnonymousUsername {
+			username = ""
+		}
+		result, err := gallery.queryAs(
+			request.Context(), current,
+			server.RequestInfo{
+				Method: http.MethodGet, IgnoreAuth: username == "", Username: username,
+			},
+			entries, "", true,
+		)
+		if err != nil {
+			return pages.AdminData{}, fmt.Errorf("count what %s sees: %w", name, err)
+		}
+		seen[column] = result.Entries
+	}
+
+	data := pages.AdminData{
+		Editable: gallery.config.usersFile() != "",
+		Columns:  columns,
+		Span:     len(columns) + 1,
+		Groups:   whoSeesWhat(generation, seen),
+	}
+	for column, user := range current.users {
+		filter := ""
+		if user.Filter != nil {
+			filter = *user.Filter
+		}
+		data.Users = append(data.Users, pages.AdminUser{
+			Username: user.Username,
+			Filter:   filter,
+			Admin:    user.Admin,
+			Count:    len(seen[column]),
+			CannotSignIn: user.Password == "" && user.Google == "" &&
+				user.Facebook == "" && user.Invite == "",
+		})
+	}
+	return data, nil
+}
+
+func whoSeesWhat(generation *galleryGeneration, seen [][]*query.Entry) []pages.AdminGroup {
+	sources := map[string][]int{}
+	directories := map[string][]int{}
+	tags := map[string][]int{}
+	for column, entries := range seen {
+		for _, entry := range entries {
+			metadata := generation.metadata[entry]
+			for _, source := range entrySources(entry) {
+				addCount(sources, source, column, len(seen))
+			}
+			for _, directory := range metadata.directories {
+				addCount(directories, directory.name, column, len(seen))
+			}
+			for _, tag := range metadata.tags {
+				addCount(tags, tag.name, column, len(seen))
+			}
+		}
+	}
+	return []pages.AdminGroup{
+		adminGroup("Sources", sources),
+		adminGroup("Directories", directories),
+		adminGroup("Tags", tags),
+	}
+}
+
+func entrySources(entry *query.Entry) []string {
+	files, _ := entry.Fields["files"].([]any)
+	names := []string{}
+	for _, value := range files {
+		file, _ := value.(map[string]any)
+		name := stringValue(file["index"], "")
+		if name != "" && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func addCount(rows map[string][]int, label string, column, width int) {
+	if rows[label] == nil {
+		rows[label] = make([]int, width)
+	}
+	rows[label][column]++
+}
+
+func adminGroup(title string, counts map[string][]int) pages.AdminGroup {
+	rows := make([]pages.AdminRow, 0, len(counts))
+	totals := make(map[string]int, len(counts))
+	for label, perColumn := range counts {
+		rows = append(rows, pages.AdminRow{Label: label, Counts: perColumn})
+		for _, count := range perColumn {
+			totals[label] += count
+		}
+	}
+	slices.SortFunc(rows, func(left, right pages.AdminRow) int {
+		if totals[left.Label] != totals[right.Label] {
+			return totals[right.Label] - totals[left.Label]
+		}
+		return strings.Compare(left.Label, right.Label)
+	})
+	group := pages.AdminGroup{Title: title, Rows: rows}
+	if len(rows) > adminRowLimit {
+		group.Omitted = len(rows) - adminRowLimit
+		group.Rows = rows[:adminRowLimit]
+	}
+	return group
+}

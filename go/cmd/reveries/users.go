@@ -31,7 +31,7 @@ type access struct {
 
 type accessKey struct{}
 
-func (gallery *Gallery) newAccess(users []userConfig, saved bool) (*access, error) {
+func (gallery *Gallery) newAccess(users []userConfig) (*access, error) {
 	config := gallery.config
 	list := serverUsers(users)
 	auth := server.NewAuth(list, config.authRules(), gallery.trusted, gallery.logger)
@@ -46,15 +46,12 @@ func (gallery *Gallery) newAccess(users []userConfig, saved bool) (*access, erro
 	if err != nil {
 		return nil, err
 	}
-	current := &access{
+	return &access{
 		auth:    auth,
 		queries: queries,
+		users:   users,
 		gated:   auth != nil || config.publicFilter() != nil,
-	}
-	if saved {
-		current.users = users
-	}
-	return current, nil
+	}, nil
 }
 
 func (gallery *Gallery) access() *access {
@@ -82,19 +79,19 @@ func (gallery *Gallery) gate(next http.Handler) http.Handler {
 	})
 }
 
-func loadUsers(config *galleryConfig) (users []userConfig, saved bool, err error) {
+func loadUsers(config *galleryConfig) ([]userConfig, error) {
 	file := config.usersFile()
 	if file == "" {
-		return config.inlineUsers(), false, nil
+		return config.inlineUsers(), nil
 	}
-	users, err = readUsersFile(file)
+	users, err := readUsersFile(file)
 	if err != nil {
-		return nil, false, fmt.Errorf("server.auth.usersFile: %w", err)
+		return nil, fmt.Errorf("server.auth.usersFile: %w", err)
 	}
 	if err := validateUsers(users); err != nil {
-		return nil, false, fmt.Errorf("server.auth.usersFile %s: %w", file, err)
+		return nil, fmt.Errorf("server.auth.usersFile %s: %w", file, err)
 	}
-	return users, true, nil
+	return users, nil
 }
 
 func readUsersFile(file string) ([]userConfig, error) {
@@ -183,7 +180,7 @@ func (gallery *Gallery) editUsers(
 	if err := validateUsers(next); err != nil {
 		return err
 	}
-	built, err := gallery.newAccess(next, true)
+	built, err := gallery.newAccess(next)
 	if err != nil {
 		return err
 	}

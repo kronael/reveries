@@ -142,7 +142,7 @@ func loadConfiguredGallery(
 		return nil, err
 	}
 	trusted := server.CompileTrusted(config.trustedProxies())
-	users, saved, err := loadUsers(config)
+	users, err := loadUsers(config)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +176,7 @@ func loadConfiguredGallery(
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
 	}
-	gallery.accessState, err = gallery.newAccess(users, saved)
+	gallery.accessState, err = gallery.newAccess(users)
 	if err != nil {
 		return nil, err
 	}
@@ -599,6 +599,9 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/plugins/", methods(
 		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
 	))
+	for pattern, handler := range gallery.adminRoutes() {
+		protected.Handle(pattern, gallery.admin(handler))
+	}
 	protected.Handle("/", methods(
 		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
 	))

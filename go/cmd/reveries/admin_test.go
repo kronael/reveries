@@ -1,0 +1,473 @@
+package main
+
+import (
+	"encoding/json"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+type adminCall struct {
+	method  string
+	path    string
+	login   string
+	peer    string
+	form    url.Values
+	headers map[string]string
+}
+
+func (c adminCall) serve(handler http.Handler) *httptest.ResponseRecorder {
+	method := c.method
+	if method == "" {
+		method = http.MethodGet
+	}
+	request := httptest.NewRequest(method, c.path, strings.NewReader(c.form.Encode()))
+	request.Host = "localhost:3000"
+	request.RemoteAddr = c.peer
+	if request.RemoteAddr == "" {
+		request.RemoteAddr = remote
+	}
+	if c.form != nil {
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if c.login != "" {
+		request.Header.Set("Authorization", basicHeader(c.login)["Authorization"])
+	}
+	for name, value := range c.headers {
+		request.Header.Set(name, value)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder
+}
+
+func adminPaths(gallery *Gallery) []string {
+	paths := []string{"/admin/nothing"}
+	for pattern := range gallery.adminRoutes() {
+		paths = append(paths, strings.NewReplacer("{name}", "bob", "{$}", "").Replace(pattern))
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func readBytes(t *testing.T, file string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestAdminRoutesRefuseEveryoneWhoIsNotAnAdmin(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+
+	for _, path := range adminPaths(gallery) {
+		for _, method := range []string{http.MethodGet, http.MethodPost} {
+			for label, who := range map[string]adminCall{
+				"a user without admin": {login: "bob:bobpw"},
+				"anonymous":            {peer: loopback},
+			} {
+				who.method, who.path = method, path
+				if method == http.MethodPost {
+					who.form = url.Values{"username": {"mallory"}, "admin": {"1"}}
+				}
+				if got := who.serve(routes).Code; got != http.StatusForbidden {
+					t.Errorf("%s %s as %s: status %d, want 403", method, path, label, got)
+				}
+			}
+		}
+		wrong := adminCall{path: path, login: "root:wrong"}
+		if got := wrong.serve(routes).Code; got != http.StatusUnauthorized {
+			t.Errorf("GET %s with a wrong password: status %d, want 401", path, got)
+		}
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused request changed the users file")
+	}
+}
+
+func TestAdminFormsRefuseACrossSitePost(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+	form := url.Values{"username": {"mallory"}, "admin": {"1"}, "password": {"x"}}
+
+	for _, path := range adminPaths(gallery) {
+		for label, headers := range map[string]map[string]string{
+			"cross-site fetch metadata": {"Sec-Fetch-Site": "cross-site"},
+			"foreign origin":            {"Origin": "https://evil.example"},
+		} {
+			recorder := adminCall{
+				method: http.MethodPost, path: path, login: "root:rootpw",
+				form: form, headers: headers,
+			}.serve(routes)
+			if recorder.Code != http.StatusForbidden {
+				t.Errorf("POST %s with %s: status %d, want 403", path, label, recorder.Code)
+			}
+		}
+		adminCall{path: path, login: "root:rootpw"}.serve(routes)
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a cross-site post or a GET changed the users file")
+	}
+
+	same := adminCall{
+		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
+		form: form, headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
+	}.serve(routes)
+	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./" {
+		t.Errorf("same-origin post: status %d to %q, want 303 to ./",
+			same.Code, same.Header().Get("Location"))
+	}
+}
+
+func TestAdminAddsReplacesAndDeletesUsers(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	post := func(path string, form url.Values) *httptest.ResponseRecorder {
+		return adminCall{
+			method: http.MethodPost, path: path, login: "root:rootpw", form: form,
+		}.serve(routes)
+	}
+
+	added := post("/admin/users", url.Values{
+		"username": {"carol"}, "filter": {"id:403eb372e8"}, "password": {"carolpw"},
+	})
+	if added.Code != http.StatusSeeOther {
+		t.Fatalf("add: status %d: %s", added.Code, added.Body)
+	}
+	if status, entries := visibleCount(routes, "carol:carolpw"); status != 200 || entries != 1 {
+		t.Errorf("carol after the add: status %d, %d entries, want 200 and 1", status, entries)
+	}
+
+	replaced := post("/admin/users", url.Values{"username": {"carol"}, "filter": {"id:4fe24e1a25"}})
+	if replaced.Code != http.StatusSeeOther {
+		t.Fatalf("replace: status %d: %s", replaced.Code, replaced.Body)
+	}
+	recorder := adminCall{
+		path: "/api/database.json", login: "carol:carolpw",
+	}.serve(routes)
+	if !strings.Contains(recorder.Body.String(), "4fe24e1a25") ||
+		strings.Contains(recorder.Body.String(), "403eb372e8") {
+		t.Errorf("carol's new filter did not apply, or the empty password reset hers: %.200s",
+			recorder.Body)
+	}
+
+	post("/admin/users", url.Values{"username": {"carol"}, "password": {"reset"}})
+	if status, entries := visibleCount(routes, "carol:reset"); status != 200 || entries != 16 {
+		t.Errorf("carol with no filter and a new password: status %d, %d entries, want 200 and 16",
+			status, entries)
+	}
+	if status, _ := visibleCount(routes, "carol:carolpw"); status != 401 {
+		t.Errorf("carol's old password: status %d, want 401", status)
+	}
+	users, err := readUsersFile(file)
+	if err != nil || strings.Contains(string(readBytes(t, file)), "reset") {
+		t.Errorf("users file %+v, %v: a password was stored in the clear", users, err)
+	}
+
+	deleted := post("/admin/users/carol/delete", nil)
+	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "../../" {
+		t.Errorf("delete: status %d to %q", deleted.Code, deleted.Header().Get("Location"))
+	}
+	if status, _ := visibleCount(routes, "carol:reset"); status != 401 {
+		t.Errorf("deleted carol: status %d, want 401", status)
+	}
+}
+
+func TestAdminRefusesASaveThatBreaksTheUsersAndNamesWhy(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+
+	for label, test := range map[string]struct {
+		path string
+		form url.Values
+		want string
+	}{
+		"unservable filter": {
+			"/admin/users", url.Values{"username": {"bob"}, "filter": {"tag in (x)"}}, "bob",
+		},
+		"bad username": {
+			"/admin/users", url.Values{"username": {"a b"}}, "a b",
+		},
+		"markup username": {
+			"/admin/users", url.Values{"username": {"<script>x</script>"}}, "&lt;script&gt;",
+		},
+		"anonymous": {
+			"/admin/users", url.Values{"username": {"anonymous"}}, "anonymous",
+		},
+		"the last admin loses admin": {
+			"/admin/users", url.Values{"username": {"root"}}, "no admin",
+		},
+		"the last admin is deleted": {
+			"/admin/users/root/delete", nil, "no admin",
+		},
+		"no such user": {
+			"/admin/users/nobody/delete", nil, "nobody",
+		},
+	} {
+		recorder := adminCall{
+			method: http.MethodPost, path: test.path, login: "root:rootpw", form: test.form,
+		}.serve(routes)
+		body := recorder.Body.String()
+		if recorder.Code != http.StatusBadRequest || !strings.Contains(body, test.want) ||
+			strings.Contains(body, "<script>x") {
+			t.Errorf("%s: status %d, body lacks %q or leaks markup: %.300s",
+				label, recorder.Code, test.want, body)
+		}
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused save changed the users file")
+	}
+	if status, entries := visibleCount(routes, "bob:bobpw"); status != 200 || entries != 1 {
+		t.Errorf("bob after the refused saves: status %d, %d entries", status, entries)
+	}
+}
+
+func TestAdminPageOfInlineUsersIsReadOnly(t *testing.T) {
+	routes := newRoutes(t, "server:\n  auth:\n    users:\n"+
+		"      - {username: root, password: '{PLAIN}rootpw', admin: true}\n"+
+		"      - {username: '<script>x</script>', password: '{PLAIN}pw'}\n")
+
+	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
+	body := page.Body.String()
+	if page.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", page.Code, body)
+	}
+	if !strings.Contains(body, "server.auth.usersFile") || strings.Contains(body, "<form") {
+		t.Errorf("want the sentence and no form: %.400s", body)
+	}
+	if strings.Contains(body, "<script>x") || !strings.Contains(body, "&lt;script&gt;x&lt;/script&gt;") {
+		t.Error("a user name with markup is not escaped")
+	}
+
+	saved := adminCall{
+		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
+		form: url.Values{"username": {"mallory"}, "admin": {"1"}},
+	}.serve(routes)
+	if saved.Code != http.StatusBadRequest || !strings.Contains(saved.Body.String(), "server.auth.usersFile") {
+		t.Errorf("a save: status %d: %.300s", saved.Code, saved.Body)
+	}
+}
+
+const (
+	familyEntry  = "1111111111111111111111111111111111111111"
+	sharedEntry  = "2222222222222222222222222222222222222222"
+	clubEntry    = "3333333333333333333333333333333333333333"
+	bareEntry    = "4444444444444444444444444444444444444444"
+	sourcedUsers = rootUsers +
+		"- username: fam\n  password: '{PLAIN}fampw'\n  filter: tag:family\n" +
+		"- username: club\n  password: '{PLAIN}clubpw'\n  filter: index = club\n" +
+		"- username: holiday\n  password: '{PLAIN}holidaypw'\n  filter: path = \"2024/holiday\"\n"
+)
+
+func newSourcedGallery(t *testing.T) *Gallery {
+	t.Helper()
+	database := filepath.Join(t.TempDir(), "database.db")
+	entry := func(id, tags, files string) json.RawMessage {
+		return json.RawMessage(`{"id":"` + id + `","type":"image","tags":[` + tags + `],"files":[` + files + `]}`)
+	}
+	if err := replaceDatabase(database, []json.RawMessage{
+		entry(familyEntry, `"family","trip"`, `{"index":"photos","filename":"2024/holiday/a.jpg"}`),
+		entry(sharedEntry, `"family"`,
+			`{"index":"club","filename":"2024/holiday/b.jpg"},{"index":"photos","filename":"archive/c.jpg"}`),
+		entry(clubEntry, `"club"`, `{"index":"club","filename":"events/d.jpg"}`),
+		entry(bareEntry, ``, `{"index":"photos","filename":"e.jpg"}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	web := t.TempDir()
+	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte(indexPage), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", web)
+	users := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(users, []byte(sourcedUsers), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config := writeConfig(t,
+		"database: {file: "+database+"}\n"+
+			"storage: {dir: "+t.TempDir()+"}\n"+
+			"events: {file: "+filepath.Join(t.TempDir(), "events.db")+"}\n"+
+			"server:\n  auth:\n    usersFile: "+users+"\n    public: {filter: 'tag:club'}\n")
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gallery
+}
+
+var (
+	tableGroup = regexp.MustCompile(`<th scope="colgroup"[^>]*>([^<]*)</th>`)
+	tableRow   = regexp.MustCompile(`<th scope="row">([^<]*)</th>((?:<td>\d+</td>)+)`)
+	tableHead  = regexp.MustCompile(`<th scope="col">([^<]+)</th>`)
+	tableCell  = regexp.MustCompile(`<td>(\d+)</td>`)
+	tablePart  = regexp.MustCompile(
+		`<th scope="colgroup"[^>]*>[^<]*</th>|<th scope="row">[^<]*</th>(?:<td>\d+</td>)+`,
+	)
+)
+
+type whoSees struct {
+	columns []string
+	rows    map[string]map[string][]int
+}
+
+func parseTable(t *testing.T, page string) whoSees {
+	t.Helper()
+	table := whoSees{rows: map[string]map[string][]int{}}
+	for _, match := range tableHead.FindAllStringSubmatch(page, -1) {
+		table.columns = append(table.columns, html.UnescapeString(match[1]))
+	}
+	group := ""
+	for _, part := range tablePart.FindAllString(page, -1) {
+		if match := tableGroup.FindStringSubmatch(part); match != nil {
+			group = match[1]
+			table.rows[group] = map[string][]int{}
+			continue
+		}
+		match := tableRow.FindStringSubmatch(part)
+		counts := []int{}
+		for _, cell := range tableCell.FindAllStringSubmatch(match[2], -1) {
+			count, _ := strconv.Atoi(cell[1])
+			counts = append(counts, count)
+		}
+		table.rows[group][html.UnescapeString(match[1])] = counts
+	}
+	return table
+}
+
+func TestAdminTableCountsWhatEachUserSees(t *testing.T) {
+	gallery := newSourcedGallery(t)
+	routes := gallery.routes()
+	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
+	if page.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", page.Code, page.Body)
+	}
+	table := parseTable(t, page.Body.String())
+	wantColumns := []string{"root", "fam", "club", "holiday", "anonymous"}
+	if !slices.Equal(table.columns, wantColumns) {
+		t.Fatalf("columns %v, want %v", table.columns, wantColumns)
+	}
+
+	logins := []string{"root:rootpw", "fam:fampw", "club:clubpw", "holiday:holidaypw", ""}
+	for column, login := range logins {
+		who := adminCall{login: login, peer: loopback}
+		var suggested struct {
+			Tags, Directories []struct {
+				Name, Path string
+				Count      int
+			}
+		}
+		who.path = "/api/suggest.json?limit=1000"
+		recorder := who.serve(routes)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: suggest status %d", table.columns[column], recorder.Code)
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &suggested); err != nil {
+			t.Fatal(err)
+		}
+		tags, directories := map[string]int{}, map[string]int{}
+		for _, row := range suggested.Tags {
+			tags[row.Name] = row.Count
+		}
+		for _, row := range suggested.Directories {
+			directories[row.Path] = row.Count
+		}
+		for group, want := range map[string]map[string]int{"Tags": tags, "Directories": directories} {
+			got := map[string]int{}
+			for label, counts := range table.rows[group] {
+				if counts[column] > 0 {
+					got[label] = counts[column]
+				}
+			}
+			if !mapsEqual(got, want) {
+				t.Errorf("%s, %s: table %v, suggestions %v", table.columns[column], group, got, want)
+			}
+		}
+		sources := map[string]int{}
+		for label, counts := range table.rows["Sources"] {
+			who.path = "/api/search.json?q=" + url.QueryEscape("index:"+label)
+			var searched struct{ Total int }
+			if err := json.Unmarshal(who.serve(routes).Body.Bytes(), &searched); err != nil {
+				t.Fatal(err)
+			}
+			if counts[column] != searched.Total {
+				t.Errorf("%s, source %s: table %d, search %d",
+					table.columns[column], label, counts[column], searched.Total)
+			}
+			sources[label] = counts[column]
+		}
+		if len(sources) != 2 {
+			t.Errorf("sources %v, want photos and club", sources)
+		}
+	}
+	for label, want := range map[string][]int{
+		"family": {2, 2, 1, 2, 0}, "club": {1, 0, 1, 0, 1}, "2024/holiday": {2, 2, 1, 2, 0},
+	} {
+		got := table.rows["Tags"][label]
+		if got == nil {
+			got = table.rows["Directories"][label]
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("row %s: %v, want %v", label, got, want)
+		}
+	}
+}
+
+func mapsEqual(left, right map[string]int) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for key, value := range left {
+		if right[key] != value {
+			return false
+		}
+	}
+	return true
+}
+
+var fixedWidth = regexp.MustCompile(`(?:^|[\s{;])(?:min-)?width:\s*(\d+)px`)
+
+func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
+	gallery := newSourcedGallery(t)
+	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(gallery.routes())
+	body := page.Body.String()
+
+	if !strings.Contains(body, `<meta name="viewport" content="width=device-width, initial-scale=1">`) {
+		t.Error("no viewport meta")
+	}
+	style := body[strings.Index(body, "<style>"):strings.Index(body, "</style>")]
+	for _, rule := range []string{
+		"main { max-width: 720px; margin: 0 auto; padding: 16px; }",
+		".scroll { overflow-x: auto;",
+		"* { box-sizing: border-box; }",
+		"input:not([type=\"checkbox\"]) { display: block; width: 100%;",
+	} {
+		if !strings.Contains(style, rule) {
+			t.Errorf("the page CSS lacks %q", rule)
+		}
+	}
+	for _, match := range fixedWidth.FindAllStringSubmatch(style, -1) {
+		if width, _ := strconv.Atoi(match[1]); width > 390-32 {
+			t.Errorf("a fixed width of %dpx does not fit a 390px phone with 16px gutters", width)
+		}
+	}
+	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
+		t.Error("the who-sees-what table is not inside the scrolling wrapper")
+	}
+	if sections := strings.Count(body, "<section>"); sections != 5 {
+		t.Errorf("%d sections, want one per user and one to add a user", sections)
+	}
+}

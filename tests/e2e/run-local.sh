@@ -313,5 +313,5 @@ export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
 bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
-  E2E_SPECS=specs/local-flow.spec.js
+  E2E_SPECS="specs/local-flow.spec.js specs/admin.spec.js"
 check_children

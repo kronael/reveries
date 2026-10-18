@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -28,22 +29,26 @@ func (gallery *Gallery) executeQuery(
 	clientIP := server.ClientIP(
 		request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted,
 	)
-	pluginRequest, _ := server.QueryContextRequest(server.RequestInfo{
-		Method:        request.Method,
-		RemoteAddress: clientIP,
-		IgnoreAuth:    ignoreAuth,
-		Username:      username,
-	})
+	return gallery.queryAs(
+		request.Context(), gallery.accessFor(request),
+		server.RequestInfo{
+			Method:        request.Method,
+			RemoteAddress: clientIP,
+			IgnoreAuth:    ignoreAuth,
+			Username:      username,
+		},
+		entries, text, search,
+	)
+}
 
+func (gallery *Gallery) queryAs(
+	ctx context.Context, current *access, info server.RequestInfo,
+	entries []*query.Entry, text string, search bool,
+) (*plugins.QueryResult, error) {
+	pluginRequest, _ := server.QueryContextRequest(info)
 	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
 	queryContext.Plugin["search"] = search
-	result, err := gallery.accessFor(request).queries.Execute(
-		request.Context(), entries, text, queryContext,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
+	return current.queries.Execute(ctx, entries, text, queryContext)
 }
 
 // visibility runs the requesting user's filter over the entries ids name, in
