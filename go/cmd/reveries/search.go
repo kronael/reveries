@@ -94,10 +94,9 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 		index := slices.IndexFunc(entries, func(entry *query.Entry) bool {
 			return strings.HasPrefix(generation.metadata[entry].item.ID, values[0])
 		})
-		if index < 0 {
-			return page, http.StatusNotFound, errors.New("entry not found")
+		if index >= 0 {
+			page.Offset = index / page.Limit * page.Limit
 		}
-		page.Offset = index / page.Limit * page.Limit
 	}
 	order := result.QueryAST.OrderBy
 	if order != nil {

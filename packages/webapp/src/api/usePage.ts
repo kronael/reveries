@@ -29,15 +29,9 @@ export function usePage(query: string, around: string, shared: boolean) {
     setError('')
     const scopedQuery = shared ? `id:${around} ${query}`.trim() : query
     const task = search(scopedQuery, offset, id, controller.current.signal)
-      .catch(reason => {
-        if (reason.status === 404 && id) {
-          return search(scopedQuery, offset, '', controller.current!.signal)
-            .then(result => result.total && !result.items.length
-              ? search(scopedQuery, Math.max(0, result.total - 200), '',
-                controller.current!.signal) : result)
-        }
-        throw reason
-      })
+      .then(result => mode === 'reset' && result.total && !result.items.length
+        ? search(scopedQuery, Math.max(0, result.total - 200), '', controller.current!.signal)
+        : result)
       .then(async result => {
         if (sequence.current !== token)
           return undefined

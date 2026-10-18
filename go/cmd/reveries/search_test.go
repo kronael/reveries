@@ -135,13 +135,14 @@ func TestSearchAndEntryEnforceVisibility(t *testing.T) {
 	if page.Total != 2 {
 		t.Fatalf("visible total = %d", page.Total)
 	}
-	for _, path := range []string{
-		"/api/search.json?around=" + searchThirdID,
-		"/api/entry/" + searchThirdID,
-	} {
-		if response := searchResponse(t, gallery, path, nil); response.Code != http.StatusNotFound {
-			t.Fatalf("%s = %d %s", path, response.Code, response.Body)
-		}
+	path := "/api/entry/" + searchThirdID
+	if response := searchResponse(t, gallery, path, nil); response.Code != http.StatusNotFound {
+		t.Fatalf("%s = %d %s", path, response.Code, response.Body)
+	}
+	page = searchPage{}
+	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1&around="+searchThirdID, &page)
+	if page.Total != 2 || page.Offset != 1 || len(page.Items) != 1 || page.Items[0].ID == searchThirdID {
+		t.Fatalf("hidden around page = %+v", page)
 	}
 	var entry map[string]any
 	searchResponse(t, gallery, "/api/entry/"+searchFirstID[:12], &entry)

@@ -104,7 +104,6 @@ it('clamps a missing anchor to a nonempty end page without broadening the query'
   worker.use(http.get('*/api/search.json', ({request}) => {
     const params = new URL(request.url).searchParams
     requests.push(params)
-    if (params.has('around')) return new HttpResponse('anchor not found', {status: 404})
     const offset = Number(params.get('offset'))
     return HttpResponse.json(searchPage(offset >= 10 ? [] : [item({id: 'survivor'})], offset, 10))
   }))
@@ -113,9 +112,10 @@ it('clamps a missing anchor to a nonempty end page without broadening the query'
   expect(await screen.findByLabelText('Loaded IDs')).toBeTruthy()
   await waitFor(() => expect(screen.getByLabelText('Loaded IDs').textContent).toBe('survivor'))
   expect(requests.every(params => params.get('q') === 'tag:summer')).toBe(true)
-  await waitFor(() => expect(requests.some(params => params.get('offset') === '200' && !params.has('around'))).toBe(true))
+  await waitFor(() => expect(requests.some(params => params.get('offset') === '200' && params.has('around'))).toBe(true))
   await waitFor(() => expect(screen.queryByText('Loading')).toBeNull())
   expect(requests.at(-1)!.get('offset')).toBe('0')
+  expect(requests.at(-1)!.has('around')).toBe(false)
 })
 
 /** A pending fourth page cannot displace the current visible and focused pages. */

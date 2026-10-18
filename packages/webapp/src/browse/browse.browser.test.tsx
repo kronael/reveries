@@ -87,7 +87,6 @@ describe('basic browse', () => {
     worker.use(http.get('*/api/search.json', ({request}) => {
       const params = new URL(request.url).searchParams
       requests.push(params)
-      if (params.has('around')) return new HttpResponse('previous photo removed', {status: 404})
       return HttpResponse.json(searchPage(Array.from({length: 6}, (_, index) =>
         item({id: `new-${index}`, previews: ['image-preview-1920.jpg']}))))
     }))
@@ -99,9 +98,9 @@ describe('basic browse', () => {
     expect(newest).toHaveLength(6)
     for (const button of newest) expect(button.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
     expect(tiles('old-')).toHaveLength(0)
-    expect(requests.map(params => params.get('around'))).toEqual(['old-0', null])
-    expect(requests[1].get('q')).toBe('')
-    expect(requests[1].get('offset')).toBe('0')
+    expect(requests.map(params => params.get('around'))).toEqual(['old-0'])
+    expect(requests[0].get('q')).toBe('')
+    expect(requests[0].get('offset')).toBe('0')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 

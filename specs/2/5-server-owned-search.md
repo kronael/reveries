@@ -43,7 +43,8 @@ entry-query boundary does not resolve the file and tag-write gap in RV83.
 
 Search pages default to 200 items and allow 1–1,000. Offset is nonnegative.
 `around` finds a visible entry in the query and selects its aligned page;
-a missing or excluded entry returns 404. Month offsets appear only for date
+a missing or excluded entry selects the page at `offset`, so a deleted
+anchor is not an error. Month offsets appear only for date
 ordering. Each offset addresses the full query result.
 
 Thin items carry ID, type, date, dimensions, and previews sorted by size.
