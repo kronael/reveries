@@ -51,6 +51,8 @@ type authConfig struct {
 	Public *publicAuthConfig `json:"public"`
 	Users  []userConfig      `json:"users"`
 	Rules  []ruleConfig      `json:"rules"`
+
+	TrustedProxies []string `json:"trustedProxies"`
 }
 
 type publicAuthConfig struct {
@@ -349,6 +351,14 @@ func (config *galleryConfig) validateAuth() error {
 			)
 		}
 	}
+	for index, network := range auth.TrustedProxies {
+		if !server.IsRuleValue(network) {
+			return fmt.Errorf(
+				"server.auth.trustedProxies[%d] %q is not all, localhost or an IPv4 network",
+				index, network,
+			)
+		}
+	}
 	if len(auth.Users) == 0 {
 		return nil
 	}
@@ -415,6 +425,14 @@ func (config *galleryConfig) authRules() []server.Rule {
 		rules[index] = server.Rule{Type: rule.Type, Value: rule.Value}
 	}
 	return rules
+}
+
+func (config *galleryConfig) trustedProxies() []string {
+	auth := config.Server.Auth
+	if auth == nil {
+		return nil
+	}
+	return auth.TrustedProxies
 }
 
 func (config *galleryConfig) downloadableSources() []server.DownloadableSource {

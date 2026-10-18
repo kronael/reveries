@@ -13,11 +13,56 @@ func text(value string) *string { return &value }
 
 func silent(string, ...any) {}
 
-func TestNewUserFilterIsNilWithoutAFilter(t *testing.T) {
-	users := []User{{Username: "a", Password: "x"}}
-	filter, err := NewUserFilter(users, nil, silent)
+func TestNewUserFilterIsNilWithoutUsersAndFilters(t *testing.T) {
+	filter, err := NewUserFilter(nil, nil, silent)
 	if filter != nil || err != nil {
 		t.Errorf("filter %v, err %v", filter, err)
+	}
+}
+
+func TestUsersWithoutAPublicFilterLeaveAnonymousNothing(t *testing.T) {
+	users := []User{{Username: "a", Password: "x"}}
+	filter, err := NewUserFilter(users, nil, silent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filter.names) != 1 || filter.names[0] != AnonymousUsername {
+		t.Errorf("names %v, want only anonymous", filter.names)
+	}
+
+	executor, err := NewQueryExecutor(QuerySettings{Users: users}, silent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	anonymous, err := executor.Execute(
+		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "anonymous"}, silent),
+	)
+	if err != nil || anonymous.Stringified != "and(id = 0, not(id = 0))" {
+		t.Errorf("anonymous: %q, %v", anonymous.Stringified, err)
+	}
+	named, err := executor.Execute(
+		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "a"}, silent),
+	)
+	if err != nil || named.Stringified != "" {
+		t.Errorf("a: %q, %v", named.Stringified, err)
+	}
+}
+
+func TestAConfiguredAnonymousFilterReplacesTheDefaultWithoutALog(t *testing.T) {
+	logged := []string{}
+	logf := func(format string, _ ...any) { logged = append(logged, format) }
+
+	users := []User{
+		{Username: "a", Password: "x"},
+		{Username: "anonymous", Filter: text("type:image")},
+	}
+	filter, err := NewUserFilter(users, nil, logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(filter.names) != 1 || len(logged) != 1 ||
+		strings.Contains(logged[0], "public filter") {
+		t.Errorf("names %v, logged %q", filter.names, logged)
 	}
 }
 

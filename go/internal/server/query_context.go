@@ -12,8 +12,8 @@ const AnonymousUsername = "anonymous"
 // RequestInfo is what a query needs to know about the incoming request.
 type RequestInfo struct {
 	// Method is empty for an internal query that has no request behind it.
-	Method        string
-	ForwardedFor  string
+	Method string
+	// RemoteAddress is the client address from ClientIP.
 	RemoteAddress string
 	IgnoreAuth    any
 	Username      string
@@ -29,23 +29,18 @@ type PluginRequest struct {
 // QueryContextRequest builds the request a query plugin receives.
 //
 // A query without a request behind it reports none, which plugins test for. A
-// forwarded address wins over the socket address so a proxied client is named,
-// and a request without a user queries as the anonymous one.
+// request without a user queries as the anonymous one.
 func QueryContextRequest(request RequestInfo) (PluginRequest, bool) {
 	if request.Method == "" {
 		return PluginRequest{}, false
 	}
 
-	remote := request.ForwardedFor
-	if remote == "" {
-		remote = request.RemoteAddress
-	}
 	username := request.Username
 	if username == "" {
 		username = AnonymousUsername
 	}
 	return PluginRequest{
-		RemoteAddress: remote,
+		RemoteAddress: request.RemoteAddress,
 		IgnoreAuth:    request.IgnoreAuth,
 		Username:      username,
 	}, true

@@ -189,6 +189,17 @@
                   }
                 ]
               }
+            },
+            "trustedProxies": {
+              "description": "IPv4 networks of the reverse proxies in front of the server. Only a request from one of them has its X-Forwarded-For header read: the client is the first address from the right that is not a trusted proxy. Without it the client is the peer address.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "examples": [
+                  "127.0.0.1",
+                  "10/8"
+                ]
+              }
             }
           }
         },

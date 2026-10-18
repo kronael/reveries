@@ -102,12 +102,12 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 			401,
 		},
 		{
-			"a spoofed forwarded address passes under the default rules",
+			"a spoofed forwarded address is refused under the default rules",
 			call{
 				path: "/api/database.json", peer: remote,
 				headers: map[string]string{"X-Forwarded-For": "127.0.0.1"},
 			},
-			200,
+			401,
 		},
 		{"files are gated", call{path: "/files/" + previewPath, peer: remote}, 401},
 		{"plugins are gated", call{path: "/api/plugins.json", peer: remote}, 401},
@@ -196,11 +196,9 @@ func TestConfiguredBasePathStillWins(t *testing.T) {
 	}
 }
 
-// ClientIP trusts the leftmost X-Forwarded-For entry from any peer, so a
-// remote client that names the loopback address passes the default allow
-// rule and reaches every route without credentials.
+// A remote client that names the loopback address in X-Forwarded-For must not
+// pass the default allow rule.
 func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
-	t.Skip("RV89: ClientIP trusts X-Forwarded-For from any peer")
 	routes := newRoutes(t, withUsers)
 	for _, forwarded := range []string{"127.0.0.1", "127.0.0.1, 203.0.113.9"} {
 		got := call{
@@ -243,11 +241,9 @@ func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 	}
 }
 
-// WithUser names the user from the Authorization header before any check and
-// a whitelisted client passes without the check, so a client that names a
-// user with a wrong password escapes the public filter.
+// A client that names a user with a wrong password stays anonymous, so it
+// cannot escape the public filter.
 func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
-	t.Skip("RV104: WithUser names the user before the credentials are checked")
 	for _, test := range []struct{ label, yaml, peer string }{
 		{
 			"no users, remote peer",
@@ -309,13 +305,111 @@ func TestAuthenticatedMediaIsNotPubliclyCacheable(t *testing.T) {
 	}
 }
 
-// Credentials splits the decoded userinfo on every colon and keeps only the
-// second field, although RFC 7617 allows a colon in the password.
+// RFC 7617 allows a colon in the password.
 func TestAPasswordMayContainAColon(t *testing.T) {
-	t.Skip("RV132: Credentials splits the userinfo on every colon")
 	routes := newRoutes(t, "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}pa:ss'}]\n")
 	got := call{path: "/api/database.json", peer: remote, headers: basicHeader("alice:pa:ss")}.serve(routes).Code
 	if got != http.StatusOK {
 		t.Errorf("status %d, want 200", got)
+	}
+}
+
+func visibleCounts(t *testing.T, routes http.Handler, c call) (database, search, suggest int) {
+	t.Helper()
+	get := func(path string, into any) {
+		t.Helper()
+		c.path = path
+		recorder := c.serve(routes)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("%s: status %d: %s", path, recorder.Code, recorder.Body)
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), into); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+	}
+	var databaseBody struct{ Data []json.RawMessage }
+	var searchBody struct{ Total int }
+	var suggestBody struct {
+		Tags, Directories, Years, Places []struct{ Count int }
+		Videos                           struct{ Count int }
+	}
+	get("/api/database.json", &databaseBody)
+	get("/api/search.json", &searchBody)
+	get("/api/suggest.json", &suggestBody)
+	for _, list := range [][]struct{ Count int }{
+		suggestBody.Tags, suggestBody.Directories, suggestBody.Years, suggestBody.Places,
+	} {
+		for _, item := range list {
+			suggest += item.Count
+		}
+	}
+	return len(databaseBody.Data), searchBody.Total, suggest + suggestBody.Videos.Count
+}
+
+func TestUsersWithoutAPublicFilterShowAnonymousNothing(t *testing.T) {
+	routes := newRoutes(t, withUsers)
+
+	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
+	if database != 0 || search != 0 || suggest != 0 {
+		t.Errorf("anonymous sees database %d, search %d, suggest %d; want 0",
+			database, search, suggest)
+	}
+	database, search, suggest = visibleCounts(
+		t, routes, call{peer: loopback, headers: basicHeader("alice:secret")},
+	)
+	if database == 0 || search == 0 || suggest == 0 {
+		t.Errorf("alice sees database %d, search %d, suggest %d; want entries",
+			database, search, suggest)
+	}
+}
+
+func TestAPublicFilterIsExactlyWhatAnonymousSees(t *testing.T) {
+	routes := newRoutes(t, withUsers+"    public: {filter: 'id:e268dbb03b'}\n")
+
+	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
+	if database != 1 || search != 1 || suggest == 0 {
+		t.Errorf("anonymous sees database %d, search %d, suggest %d; want 1, 1 and some",
+			database, search, suggest)
+	}
+	_, _, all := visibleCounts(
+		t, routes, call{peer: loopback, headers: basicHeader("alice:secret")},
+	)
+	if suggest >= all {
+		t.Errorf("suggest counts %d for anonymous and %d for alice", suggest, all)
+	}
+}
+
+func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
+	routes := newRoutes(t, withUsers+"    trustedProxies: ['10/8']\n")
+	for _, test := range []struct {
+		forwarded string
+		want      int
+	}{
+		{"127.0.0.1", http.StatusOK},
+		{"203.0.113.9", http.StatusUnauthorized},
+		{"127.0.0.1, 203.0.113.9", http.StatusUnauthorized},
+	} {
+		got := call{
+			path: "/api/database.json", peer: remote,
+			headers: map[string]string{"X-Forwarded-For": test.forwarded},
+		}.serve(routes).Code
+		if got != test.want {
+			t.Errorf("X-Forwarded-For %q: status %d, want %d", test.forwarded, got, test.want)
+		}
+	}
+}
+
+func TestAnInvalidTrustedProxyIsRefusedAtLoad(t *testing.T) {
+	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("REVERIES_WEBAPP_DIR", t.TempDir())
+	config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
+		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
+		"server:\n  auth:\n    trustedProxies: ['not-a-network']\n")
+	if _, err := loadGallery(config); err == nil ||
+		!strings.Contains(err.Error(), "server.auth.trustedProxies[0]") {
+		t.Errorf("err = %v, want one naming server.auth.trustedProxies[0]", err)
 	}
 }

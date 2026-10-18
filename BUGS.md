@@ -625,30 +625,6 @@ neither.
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/cmd/reveries/text_embed_test.go`.
 
-## RV89 — A spoofed X-Forwarded-For header bypasses authentication (2026-10-12, open)
-
-`ClientIP` takes the leftmost `X-Forwarded-For` entry from any peer, and the
-middleware checks the allow rules against it. With users and the default rules
-(`allow 127/8`, `deny all`), any remote client that sends
-`X-Forwarded-For: 127.0.0.1` gets full read and write access. This also holds
-behind nginx, which appends the real address (`127.0.0.1, <real ip>`).
-Observed: peer 203.0.113.9 with that header gets `/api/database.json` 200 with
-16 entries and `/files/<preview>` 200. `go/cmd/reveries/auth_test.go`
-`TestAuthGatesEverythingButAssetsAndProbes` pins the pass as intended ("a
-spoofed forwarded address passes under the default rules"), which copies the
-TypeScript server's `app.enable('trust proxy')`. The trust model is the owner's
-decision; the pinned case flips with it.
-
-- **Severity:** critical
-- **Scope:** Go server, authentication
-- **Affected:** every gallery that relies on the IP allow rules
-- **Source:** `go/internal/server/auth.go` `ClientIP`, `Middleware`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestASpoofedForwardedForDoesNotOpenTheGate`
-- **Status:** open — needs sign-off
-- **Fix:** trust `X-Forwarded-For` only when the peer is a configured trusted
-  proxy, then take the rightmost address that is not a trusted proxy;
-  otherwise use `RemoteAddr`.
-
 ## RV90 — A short repeated query exhausts memory and CPU (2026-10-12, open)
 
 The Earley parser runs over an ambiguous `Terms` grammar, so a query of
@@ -838,28 +814,6 @@ same input.
 - **Status:** open
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
-
-## RV104 — An unverified Basic user name escapes the public filter (2026-10-12, open)
-
-`WithUser` names the user from the `Authorization` header before any check, a
-whitelisted client passes the middleware without the name being checked, and
-the query (`go/cmd/reveries/query.go`) uses that name. With no users and a
-`server.auth.public.filter`, any client that sends `Authorization: Basic
-anyone:x` sees everything; with users, a whitelisted client that names an
-unfiltered user with a wrong password escapes the public filter and any user
-filter. Observed: anonymous sees 1 entry, the fake name 16. The TypeScript
-server (`auth/index.js`) behaves the same, and ARCHITECTURE.md says query
-filters "are not tag or source-path access-control lists", while the schema
-example (`year >= 2024 tag:public`) presents the filter as a restriction.
-
-- **Severity:** medium
-- **Scope:** Go server, per-user filters
-- **Affected:** every public filter, and every user filter on a whitelisted address
-- **Source:** `go/internal/server/auth.go` `WithUser`, `Middleware`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter`
-- **Status:** open
-- **Fix:** carry a user name only after `auth.Matches` succeeds; otherwise
-  the request is anonymous.
 
 ## RV105 — `/api/sources` serves any file under a source as active content (2026-10-12, open)
 
@@ -1169,34 +1123,6 @@ unexpected EOF",…}` to anyone.
 - **Measured:** `go/cmd/reveries/http_routes_test.go::TestReadyDoesNotRevealPaths`
 - **Status:** open
 - **Fix:** log the error and answer only `{"status":"reload failed"}`.
-
-## RV132 — A password containing `:` can never log in (2026-10-12, open)
-
-`Credentials` splits the decoded userinfo with `strings.Split(…, ":")` and
-keeps only `fields[1]`; RFC 7617 allows a colon in the password. Password
-`{PLAIN}pa:ss` with credentials `alice:pa:ss` answers 401.
-
-- **Severity:** low
-- **Scope:** Go server, Basic authentication
-- **Affected:** every password with a colon
-- **Source:** `go/internal/server/auth.go` `Credentials`
-- **Measured:** `go/cmd/reveries/auth_test.go::TestAPasswordMayContainAColon`
-- **Status:** open
-- **Fix:** `strings.Cut(decoded, ":")`.
-
-## RV133 — An unauthenticated client can forge log lines (2026-10-12, open)
-
-The middleware logs the decoded user name with `'%s'`, and `handleDatabase`
-logs `q` the same way. One refused request writes a forged line `invalid
-credentials … Block client with ip 1.2.3.4 …` followed by a second line.
-
-- **Severity:** low
-- **Scope:** server logging
-- **Affected:** every log reader
-- **Source:** `go/internal/server/auth.go` `Middleware`, `go/cmd/reveries/main.go` `handleDatabase`
-- **Measured:** `go/internal/server/auth_test.go::TestAUserNameCannotForgeALogLine`
-- **Status:** open
-- **Fix:** log with `%q`.
 
 ## RV135 — The path-cleaning redirect drops the prefix (2026-10-12, open)
 

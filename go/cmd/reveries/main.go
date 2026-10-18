@@ -67,6 +67,8 @@ type Gallery struct {
 	logger *log.Logger
 	auth   *server.Auth
 
+	trusted []server.WhitelistRule
+
 	sources    []server.DownloadableSource
 	debugToken string
 
@@ -139,7 +141,8 @@ func loadConfiguredGallery(
 	if err != nil {
 		return nil, err
 	}
-	auth := server.NewAuth(config.authUsers(), config.authRules(), logger)
+	trusted := server.CompileTrusted(config.trustedProxies())
+	auth := server.NewAuth(config.authUsers(), config.authRules(), trusted, logger)
 	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{
 		Registry:         registry,
@@ -171,6 +174,7 @@ func loadConfiguredGallery(
 		config:     config,
 		logger:     logger,
 		auth:       auth,
+		trusted:    trusted,
 		queries:    queries,
 		sources:    downloadableSources,
 		plugins:    registry,
@@ -451,7 +455,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		selected, err = gallery.query(request, generation.entries, text)
 	}
 	if err != nil {
-		gallery.logf("Failed to filter database with query '%s': %s",
+		gallery.logf("Failed to filter database with query %q: %s",
 			display, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest,
 			"Failed to filter database with query '"+display+"': "+common.JSError(err))
@@ -583,7 +587,7 @@ func (gallery *Gallery) routes() http.Handler {
 	application := gallery.staticAssets(gallery.auth.Middleware(protected))
 	outer.Handle("/", server.CORS(server.Compression(application)))
 	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
-	return rejectUnsafePath(mountPrefix(prefix, server.WithUser(outer)))
+	return rejectUnsafePath(mountPrefix(prefix, outer))
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {

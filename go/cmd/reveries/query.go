@@ -1,7 +1,6 @@
 package main
 
 import (
-	"net"
 	"net/http"
 	"strings"
 
@@ -26,14 +25,12 @@ func (gallery *Gallery) executeQuery(
 	request *http.Request, entries []*query.Entry, text string, search bool,
 ) (*plugins.QueryResult, error) {
 	username, ignoreAuth := server.RequestUser(request.Context())
-	peer, _, err := net.SplitHostPort(request.RemoteAddr)
-	if err != nil {
-		peer = request.RemoteAddr
-	}
+	clientIP := server.ClientIP(
+		request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted,
+	)
 	pluginRequest, _ := server.QueryContextRequest(server.RequestInfo{
 		Method:        request.Method,
-		ForwardedFor:  strings.Join(request.Header.Values("X-Forwarded-For"), ", "),
-		RemoteAddress: peer,
+		RemoteAddress: clientIP,
 		IgnoreAuth:    ignoreAuth,
 		Username:      username,
 	})
