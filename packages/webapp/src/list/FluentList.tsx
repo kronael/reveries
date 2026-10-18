@@ -31,7 +31,8 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
     </button>
     {editable && <button className="select-tile" aria-label={`Select ${item.id}`}
       aria-pressed={selected.has(item.id)} onClick={event => toggle(item.id, event.shiftKey)}>
-      {selected.has(item.id) ? '●' : '○'}
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" /><path d="m7 12 3.5 3.5L17 9" /></svg>
     </button>}
   </div>
 }

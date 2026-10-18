@@ -10,7 +10,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
 | Home `/` | Labelled category strip, up to six recent photo previews | Home-only Search, Settings, Years/People/Trips/Albums/Places when real, All photos |
-| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, category choices, viewport-step rail buttons when needed |
+| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Select photos when editable |
 | Home search `/search/:term` | One inline input above ordinary matching photos | Search, Clear search, Home and known Return |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible |

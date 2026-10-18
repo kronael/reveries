@@ -23,7 +23,25 @@ in a horizontal strip with a visible active underline/border and focus.
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
 with at least a 48 px target; it expands inline. Home/Return stay separate when
 needed. Useful photo actions remain one contextual Actions surface. There is no
-new floating toolbar or generic route menu. Opened photos use object-fit contain
+new floating toolbar or generic route menu.
+
+Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
+`--surface-2` on hover and while their menu is open, and the teal focus ring.
+Each names itself through `aria-label`: a back chevron is Return, a house is
+Home, a magnifier is Search, a gear is Settings, three dots are Actions. Every
+screen orders them Return, Home, title, Search, Settings or Actions; the title
+takes the free width, so Settings or Actions sits at the right edge on desktop
+and phone alike. Menu items are full-width, left-aligned 48 px rows in `--ink`,
+Download original included. The category strip uses the same ghost buttons:
+the current category in `--ink` with a 3 px teal underline, the others in
+`--ink-2`. Rail arrows are ghost chevrons, shown only on a fine pointer and
+only when the rail overflows. The one filled style, `.primary`, is teal with
+`--bg` text and marks the primary action of a panel; other buttons keep the
+bordered `--surface` box.
+
+Stream tiles, recent tiles and group covers share `--tile-radius`. Hovering a
+stream tile darkens its top-left corner and shows the selection ring; a
+selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details remains a plain panel/sheet.
 
 Year and card scrollers use native mandatory snap with normal stops. Travel can
@@ -72,6 +90,7 @@ Use the same language across Home, rails, photos, viewer and editing.
 | `--space-1` to `--space-5` | `4`, `8`, `16`, `24`, `32` px | Spacing scale for gaps and padding |
 | `--content` | `1200px` | Content width of every screen's column, the photo stream included |
 | `--gutter` | `max(16px, (100cqw - 1200px) / 2)` | Inline padding that centres the column inside its screen |
+| `--tile-radius` | `4px` | Corner radius of photo tiles and group covers |
 
 `:root` sets `color-scheme: dark`, so native scrollbars and form controls
 render dark. Each screen has one vertical scroller that spans the screen and

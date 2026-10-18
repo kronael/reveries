@@ -3,6 +3,7 @@ import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { sourceUrl } from '../single/Details'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { Icon } from './Icon'
 
 export function Menu() {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
@@ -29,7 +30,8 @@ export function Menu() {
     } catch (reason) { setError((reason as Error).message) }
   }
   return <div className="menu" ref={ref}>
-    <button aria-expanded={menu} onClick={() => setMenu(!menu)}>{route.home ? 'Settings' : 'Actions'}</button>
+    <button className="icon" aria-label={route.home ? 'Settings' : 'Actions'} aria-expanded={menu}
+      onClick={() => setMenu(!menu)}><Icon name={route.home ? 'settings' : 'more'} /></button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
       {route.home ? <><label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>

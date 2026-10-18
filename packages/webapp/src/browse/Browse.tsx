@@ -8,6 +8,7 @@ import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
 import { List } from '../list/List'
 import { humanizeDuration } from '../utils/format'
+import { Icon } from '../navbar/Icon'
 
 let running = 0
 const queue: (() => void)[] = []
@@ -151,8 +152,10 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   return <>
     <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
       <span>{section.count} photos and videos</span>
-      {layout.overflow && <div className="rail-buttons"><button aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>‹</button>
-      <button aria-label={`Next groups in ${section.title}`} onClick={() => shift(1)}>›</button></div>}
+      {layout.overflow && <div className="rail-buttons"><button className="icon"
+        aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
+      <button className="icon" aria-label={`Next groups in ${section.title}`}
+        onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
