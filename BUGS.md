@@ -1345,22 +1345,6 @@ order (session, Basic, whitelist, 401) is the reviewed plan's.
 - **Default if nothing is decided:** (c).
 - no test — design.
 
-## RV175 — The slideshow ignores its keys while a button has focus or the Actions menu is open (2026-10-18, open)
-
-The slideshow's key handler returns when the Actions menu is open or when the
-event target is inside a `button` or `a`
-(`packages/webapp/src/slideshow/Slideshow.tsx:54`). A click on Pause, Previous,
-Next or Open leaves that button focused, so on desktop, after clicking Next,
-Space, the arrow keys and Escape do nothing and Escape does not leave the
-slideshow until the person clicks the slide. The component test presses Escape
-with no focus, and `tests/e2e/specs/phone.spec.js` clicks the slide before
-Escape, so neither covers the focused button.
-
-- **Status:** open (record only).
-- **Fix:** let Escape and the arrow keys act whatever has focus, keep Space
-  for a focused button, and let Escape close an open Actions menu first.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV176 — Nothing limits password guesses on Basic or on the account page (2026-10-18, needs sign-off)
 
 `Auth.Allow` checks a Basic password with `Matches` on every request

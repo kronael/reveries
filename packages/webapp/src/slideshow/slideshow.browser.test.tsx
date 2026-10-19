@@ -106,6 +106,26 @@ describe('slideshow', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one?q=tag%3Asummer'))
   })
 
+  it('keeps its keys while a button has focus and lets Escape close the menu first', async () => {
+    play(['one', 'two', 'three'].map(id => item({id, play: 10})))
+    await menuAction('Next')
+    expect(slide()).toBe('two')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(slide()).toBe('three')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('group', {name: 'Actions'})).toBeNull()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
+    const actions = screen.getByRole('button', {name: 'Actions'})
+    await userEvent.click(actions)
+    await userEvent.click(actions)
+    await userEvent.keyboard(' ')
+    expect(screen.getByRole('button', {name: 'Pause'})).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+  })
+
   it('returns on Escape', async () => {
     play([item({id: 'one', play: 10})])
     await userEvent.keyboard('{Escape}')

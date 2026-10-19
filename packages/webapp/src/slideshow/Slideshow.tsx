@@ -51,11 +51,11 @@ export function Slideshow() {
   }, [item?.id])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (menu || (event.target as HTMLElement).closest('button, a')) return
-      if (event.key === ' ') setPlaying(!playing)
+      const onButton = (event.target as HTMLElement).closest('button, a')
+      if (event.key === ' ' && !onButton) setPlaying(!playing)
       else if (event.key === 'ArrowRight') next()
       else if (event.key === 'ArrowLeft') previous()
-      else if (event.key === 'Escape') back()
+      else if (event.key === 'Escape' && !menu) back()
       else return
       event.preventDefault()
     }
