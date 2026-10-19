@@ -114,6 +114,20 @@ test('a deliberate signal -> the inference fixture exits cleanly', async t => {
   assert.equal(result.stderr, '')
 })
 
+/** The 800 px previews the Go pipeline renders for the added and changed photos are known images. */
+test('the rendered 800 px previews of the added and changed photos -> the inference fixture embeds them', async t => {
+  const fixture = await startInference()
+  t.after(fixture.cleanup)
+  await waitForHealth(fixture.url)
+
+  for (const [width, height] of [[534, 800], [800, 484]]) {
+    const header = Buffer.alloc(32)
+    header.set([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, height >> 8, height & 255, width >> 8, width & 255])
+    const response = await fetch(new URL('/extract', fixture.url), { method: 'POST', body: header })
+    assert.equal(response.status, 200, `${width}x${height}`)
+  }
+})
+
 /** A listen error makes the inference fixture report failure. */
 test('an occupied listen port -> the inference fixture exits with failure', async t => {
   const occupied = await occupyPort()
