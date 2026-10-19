@@ -15,39 +15,52 @@ consistent changes the order query plugins run in.
 - **Status:** open
 - **Fix:**
 
-## RV19 — Exif dates are rendered in a timezone inferred from the coordinates (2026-08-02, open)
+## RV19 — Exif dates are rendered in a timezone inferred from the coordinates (2026-08-02, needs sign-off)
 
-The reader the oracle uses does not return the date the binary prints. It
-infers a timezone from the file's coordinates and renders the date in it, so a
-photo taken at 48.12/11.5 reports `2026-01-02T03:04:05+01:00` where the binary
-prints `2026:01:02 03:04:05`. Reproducing that means porting the reader's
-timezone inference, including its coordinate to zone lookup, rather than the
-gallery's own behaviour. The date tags are therefore read but not compared, and
-every other tag the pipeline consumes is compared exactly.
+HomeGallery's exif reader infers a timezone from the file's coordinates and
+renders the date in it, so a photo taken at 48.12/11.5 reports
+`2026-01-02T03:04:05+01:00` where the binary prints `2026:01:02 03:04:05`.
+Reveries does not infer a zone. `firstExifDate`
+(`go/internal/database/build.go:923`) tries `GPSDateTime`, which is UTC,
+first. Otherwise it reads exiftool's printed local time and stores it as UTC.
+For a geotagged photo without `GPSDateTime`, the stored date differs from
+HomeGallery's by the inferred offset, and the stored date is a persisted
+format.
 
 - **Severity:** medium
 - **Scope:** go extractor exif reading
-- **Affected:** the stored capture date of a photo with coordinates
-- **Source:** go/internal/extractor/exiftool.go:26
-- **Status:** open
-- **Fix:**
+- **Affected:** the stored capture date of a photo with coordinates and no `GPSDateTime`
+- **Source:** `go/internal/database/build.go:923`, `go/internal/extractor/exiftool.go:34`
+- **Status:** needs sign-off.
+- **Options:** (a) keep the Go behaviour, state in ARCHITECTURE.md that the
+  stored date of such a photo differs from HomeGallery's by the inferred
+  offset, and delete the unused `ExifDateTags` at
+  `go/internal/extractor/exiftool.go:34`; (b) port the coordinate to zone
+  inference, which is not recommended.
+- **Default if nothing is decided:** (a), with nothing changed until then.
+- no test — design.
 
-## RV20 — A database page cannot be smaller than ten entries (2026-08-02, open)
+## RV20 — A database page cannot be smaller than ten entries (2026-08-02, needs sign-off)
 
 The database route sanitises its limit with `sanitizeInt(limit, Math.min(10,
 length), length, length)`, where the second argument is a lower bound. A
 requested limit below the smaller of ten and the database length is therefore
 raised to it, so `?limit=2` returns ten entries on any database with at least
 ten. The offset is bounded the same way but its floor is zero, so only the
-limit is affected. The Go port reproduces the floor and pins it with a fixture;
-removing it changes what every paginated client receives.
+limit is affected. The Go port reproduces the floor and pins it with a fixture
+and with `tests/e2e/specs/api.spec.js:37`; removing it changes what every
+paginated client receives, and `/api/database.json` is a JSON contract.
 
 - **Severity:** low
 - **Scope:** server database route
 - **Affected:** paginated database requests
-- **Source:** `go/internal/server/sanitize.go` (`math.Min(10, length)`)
-- **Status:** open
-- **Fix:**
+- **Source:** `go/internal/server/sanitize.go:102` (`math.Min(10, length)`)
+- **Status:** needs sign-off.
+- **Options:** (a) floor the limit at 1 instead of `min(10, length)`, then
+  flip the Go fixture and `tests/e2e/specs/api.spec.js:37-46`; (b) keep the
+  floor of ten.
+- **Default if nothing is decided:** (b).
+- no test — design.
 
 ## RV40 — Unknown comparisons must fail closed (2026-09-28, decided)
 
@@ -413,7 +426,7 @@ types are case-insensitive.
 - **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
   parse the media type with `.strip().lower()`.
 
-## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, open)
+## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, needs sign-off)
 
 `siglip.py`, `objects.py` and `faces.py` build the reported model and version
 from `SIGLIP_REVISION` and the other settings. A changed environment variable
@@ -423,10 +436,17 @@ code.
 - **Severity:** low
 - **Scope:** inference services, model identity
 - **Affected:** every deployment whose revision variable and weights disagree
-- **Source:** `inference-api/siglip.py`, `inference-api/objects.py`, `inference-api/faces.py` (the version strings)
+- **Source:** `inference-api/siglip.py`, `inference-api/objects.py`, `inference-api/faces.py` (the version strings in each `load`)
 - **Measured:** no test — design
-- **Status:** open
-- **Fix:** read the commit from `.cache/huggingface/download/*.metadata`.
+- **Status:** needs sign-off.
+- **Options:** (a) `download_models.py` writes the revision it downloaded to
+  `<MODEL_DIR>/<name>/REVISION`, and each adapter's `load` compares that file
+  with the configured revision and refuses to start on a mismatch, so a
+  changed variable cannot relabel embeddings, with the reported identity
+  format unchanged; a model directory without a `REVISION` file then either
+  fails to start until it is downloaded again, or is accepted with a warning;
+  (b) keep the identity from the environment variables.
+- **Default if nothing is decided:** (b).
 
 ## RV158 — QUERIES.md documents inclusive date ranges and ratio shortcuts that do not hold (2026-10-12, open)
 
@@ -629,4 +649,125 @@ which of several parses `Parse` selects for existing queries.
 - **Status:** proposed
 - **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
   as one token, and compare every contract query result.
+
+## RV180 — A source directory that goes missing logs one error line per poll (2026-10-19, open)
+
+`Watch` fingerprints the sources on every poll, 1 s by default. When a source
+directory is missing, `sourceFingerprint` fails and `Watch` reports the error
+and continues (`go/internal/pipeline/import.go:198-205`). The server callback
+logs each report as `Failed to import sources` at error level
+(`go/cmd/reveries/main.go:397`), so an unmounted disk writes 3,600 identical
+lines an hour.
+
+- **Severity:** low
+- **Scope:** server source watch, logging
+- **Affected:** a server whose source directory is unmounted or removed
+- **Source:** `go/internal/pipeline/import.go:198`, `go/cmd/reveries/main.go:397`
+- **Status:** open
+- **Fix:** report a scan error only when its text differs from the last one
+  reported, and report once when the scan works again.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV181 — A directory that vanishes mid-scan still fails the index run (2026-10-19, open)
+
+The walk skips a file that is gone at its stat, but a directory that is
+removed between its listing and its read makes `WalkDir` call the callback
+with the read error, and the callback returns it
+(`go/internal/index/index.go:348`). The index update fails, and so does
+`run import`. `sourceFingerprint` has the same return
+(`go/internal/pipeline/import.go:266`), where `Watch` reports it and retries on
+the next poll.
+
+- **Severity:** low
+- **Scope:** index walk, source fingerprint
+- **Affected:** a source tree that loses a directory while an update runs
+- **Source:** `go/internal/index/index.go:348`, `go/internal/pipeline/import.go:266`
+- **Status:** open
+- **Fix:** return `filepath.SkipDir` when `walkErr` is `fs.ErrNotExist` for a
+  path other than the root, in both walks.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV182 — The non-UTF-8 name warning goes to stderr, not to the server log (2026-10-19, open)
+
+`Update` prints `Skipped N names that are not valid UTF-8` with
+`fmt.Fprintf(os.Stderr, ...)` (`go/internal/index/index.go:143`). The server
+runs the update in its watch loop, so the line bypasses the log level, the
+JSON format and the log file that the `logger` configuration sets up.
+
+- **Severity:** low
+- **Scope:** index update, logging
+- **Affected:** a server that indexes a tree with a name that is not valid UTF-8
+- **Source:** `go/internal/index/index.go:143`
+- **Status:** open
+- **Fix:** return the skipped names in the update result, and let the caller
+  log them through `gallery.logf`.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV183 — `events.MergeAt` fails on a 0-byte events file (2026-10-19, open)
+
+`Accept` treats a 0-byte events file as a missing one (`isMissingOrEmpty`,
+`go/internal/events/accept.go:120`). `MergeAt` tests only for `os.ErrNotExist`
+and otherwise reads the file (`go/internal/events/merge.go:21`), so a 0-byte
+file fails with `No event header found`. `fetch` merges remote events through
+`events.Merge` (`go/internal/fetch/fetch.go:465`), so it fails on such a file
+where the server's own append succeeds.
+
+- **Severity:** low
+- **Scope:** events merge, `fetch`
+- **Affected:** a gallery whose `events.db` has 0 bytes, for example after an outside tool truncated it
+- **Source:** `go/internal/events/merge.go:21`
+- **Status:** open
+- **Fix:** test `isMissingOrEmpty(filename)` before `readUnlocked`, and write
+  the source events as `Accept` does.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV184 — Extractor `.failures-*` temporaries are created with mode 0600 (2026-10-19, open)
+
+The extractor writes `extraction-failures.ndjson` through `os.CreateTemp`,
+which opens the temporary with mode 0600, and renames it into place
+(`go/internal/extractor/pipeline.go:1206`). The file keeps 0600 whatever the
+umask, where every other storage writer uses `atomicfile.Create`, which
+applies the umask and keeps the mode of an existing target.
+
+- **Severity:** low
+- **Scope:** extractor, file modes
+- **Affected:** a second account that reads the storage directory, such as a backup job
+- **Source:** `go/internal/extractor/pipeline.go:1206`
+- **Status:** open
+- **Fix:** create the temporary with `atomicfile.Create`.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV185 — The webapp page route ignores a bracketed `q` (2026-10-19, open)
+
+`/api/database.json` answers 400 to `q[]=a`, `q[0]=a` and `q[x]=y`, as a
+repeated `q` does. `bootstrapPage` reads only `Query()["q"]` through
+`server.QueryText` (`go/cmd/reveries/bootstrap.go:11`), so the page routes,
+for example `/?q[x]=y`, ignore the bracketed key and answer 200 with the
+unfiltered first page.
+
+- **Severity:** low
+- **Scope:** webapp page route, query text
+- **Affected:** a link with a bracketed `q`
+- **Source:** `go/cmd/reveries/bootstrap.go:11`
+- **Status:** open
+- **Fix:** call `server.RequestQueryText(request.URL.Query())`.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV186 — Auth and text-embed failure lines are logged at info level (2026-10-19, open)
+
+`newAccess` gives `server.NewAuth` `gallery.logger`
+(`go/cmd/reveries/users.go:37`), and `Auth.Allow` logs a refused credential
+through it (`go/internal/server/auth.go:299`). The `/text-embed`
+route gets `gallery.logf` and logs `Failed to call ML API` through it
+(`go/cmd/reveries/main.go:552`, `go/internal/server/text_embed.go:100`).
+Both lines are failures, but `--log-level warn` drops them.
+
+- **Severity:** low
+- **Scope:** server logging
+- **Affected:** an operator who runs at `--log-level warn`
+- **Source:** `go/internal/server/auth.go:299`, `go/internal/server/text_embed.go:100`, `go/cmd/reveries/users.go:37`, `go/cmd/reveries/main.go:552`
+- **Status:** open
+- **Fix:** give `NewAuth` an error log function next to its logger, and pass
+  `gallery.errorf` to `TextEmbedHandler`.
+- **Test:** none yet; the entry records the defect without code.
 

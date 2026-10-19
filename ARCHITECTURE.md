@@ -78,6 +78,17 @@ related source files. Tags group entries independently of sidecar grouping.
 `export meta` writes XMP sidecars. `fetch` can copy a gallery for a local
 `serve` process; browsing requires a server.
 
+A source directory can be a symlink. The index and the source watcher walk the
+resolved target, and the index keeps the configured directory as `base` and in
+the checksum paths, so entry names do not change.
+
+The writers of the index and its journals, the database, a new event log,
+storage artifacts, XMP sidecars and `fetch` use
+[`atomicfile.Create`](go/internal/atomicfile/atomicfile.go). It opens a
+temporary in the directory of the target with mode 0666, so the umask decides
+the mode, and the caller renames the temporary over the target. A rewrite keeps
+the mode of an existing target. `users.yml` stays mode 0600.
+
 ## Persisted contracts
 
 Reveries keeps the HomeGallery formats that existing libraries and browsers
