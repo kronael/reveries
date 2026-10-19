@@ -79,6 +79,16 @@ The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
 to select another file. `reveries.config-example.yml` is a minimal starting
 point. `reveries.config.schema.json` is the complete contract.
 
+A path that starts with `./` resolves against the directory of the
+configuration file, not the working directory. In `data/reveries.config.yml`,
+`./photos` is `data/photos`. A path can also be absolute or start with `~`.
+Other relative paths resolve against the working directory.
+
+The keys `database.maxMemory`, `server.openBrowser` and
+`extractor.stream.printEntry`, and the flag `--print-entry`, are accepted and
+ignored. HomeGallery configurations carry them, and the schema rejects unknown
+keys.
+
 An instance normally keeps its photos, configuration, indexes, database,
 events, and extracted storage under one directory:
 

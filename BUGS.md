@@ -85,25 +85,6 @@ The Go port reports the read failure instead.
 - **Status:** open
 - **Fix:**
 
-## RV37 — Config paths resolve against the config file, undocumented (2026-08-05, open)
-
-A relative path in the configuration resolves against the directory holding the
-configuration file, not the working directory. A config at `data/reveries.config.yml`
-naming `./data/photos` resolves to `data/data/photos` and the run fails with
-"Source directory does not exist". The behavior is defensible but is documented
-nowhere, and the error names the doubled path without explaining why, so the
-natural fix a user attempts is the wrong one.
-
-Compounding it, that failure exits 0 (see RV32), so a scripted run reports
-success having indexed nothing.
-
-- **Severity:** low
-- **Scope:** configuration
-- **Affected:** any relative path in a configuration file
-- **Source:** `go/internal/cli/resolve.go` `ResolveConfig`
-- **Status:** open
-- **Fix:** document it, and name the config directory in the error message.
-
 ## RV40 — Unknown comparisons must fail closed (2026-09-28, decided)
 
 An explicit key defines the caller's scope. Ignoring a misspelled key can
@@ -174,36 +155,6 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Fix:** rename to `extractor.inference` with the old key accepted for one
   release, and move the CLI and error prose in the same change.
 
-## RV50 — Regenerating the config schema strips its trailing newline (2026-09-28, open)
-
-`pnpm build:config` writes `reveries.config.schema.json` and
-`reveries.config-example.yml` without a final newline, so a regeneration that
-changes nothing else still produces a two-line diff and a "\ No newline at end
-of file" marker. Both committed files have the newline, so every regeneration
-either adds noise or is hand-corrected afterwards.
-
-`schema/extractor.schema.json` loses its newline the same way, and
-the webapp's generated `packages/webapp/src/config/AppConfig.ts` comes back
-re-wrapped onto one line, so three generated files in the tree do not reproduce
-themselves.
-
-Found while adding the plugin-service URL form to `pluginManager.plugins` on
-2026-09-28; the trailing newline was restored by hand and the two unrelated
-files were reverted.
-
-Recurred on 2026-09-30 in RV56 and RV57. The trailing newline was restored by
-hand again on all three files; `AppConfig.ts` could not be reverted this time,
-because that regeneration is part of the change, so its `FeatureFlags` rewrap
-is now committed.
-
-- **Severity:** low
-- **Scope:** config schema and type generation
-- **Affected:** every regeneration of the root config files, the extractor
-  schema and the webapp config types
-- **Source:** `package.json` (`build:config`), `packages/dev-tools/src/schema/`
-- **Status:** open
-- **Fix:** write a trailing newline in the `dev-cli schema` writers.
-
 ## RV51 — Plugin state has no view in the webapp (2026-09-28, proposed)
 
 `GET /api/plugins.json` reports every registered plugin, each service's live
@@ -246,43 +197,28 @@ still vanishes.
 - **Status:** proposed
 - **Fix:** fail the registry startup.
 
-## RV59 — Seven schema defaults disagree with the defaults the code assigns (2026-09-30, open)
+## RV59 — Two schema defaults disagree with the defaults the code assigns (2026-09-30, open)
 
-The schema documents one default and the code assigns another. In every case
-both `expand-defaults.js` and `go/internal/cli/defaults.go` agree with each
-other and only the schema differs, so the schema is the outlier rather than
-the authority:
+The schema documents one default and the code assigns another:
 
 | Path | schema | code |
 |---|---|---|
-| `extractor.apiServer.concurrent` | 30 | 5 (`expand-defaults.js:78`, `defaults.go:64`) |
-| `extractor.geoReverse.addressLanguage` | `["en", "de"]` | `"en"` (`expand-defaults.js:72`, `defaults.go:59`) |
-| `extractor.video.maxVideoBitRate` | 30 | 4000 (`video-utils.js:52`) |
-| `server.api.tree.monthGroupSize` | 4 | 3 (`tree/index.js:17`) |
-| `server.importSources` | `true` | never set, so falsy (`expand-defaults.js:93-100`) |
-| `webapp.format.date` | `%d.%m.%Y` | `%d.%m.%y` (`Details.tsx:19`) |
-| `database.supportedTypes` | a scalar `enum` | an array (`packages/cli/src/database.js:6`, `command_defaults.go:10`) |
+| `server.importSources` | `true` | never set, so false (`go/cmd/reveries/cli.go`, `ImportSources != nil &&`) |
+| `database.supportedTypes` | a scalar `enum` | an array (`command_defaults.go`, `DatabaseSupportedTypesDefault`) |
 
-`maxVideoBitRate: 30` sits directly below `frameRate: 30` in
-`Video.schema.json` and looks copied from it.
+`database.supportedTypes` is the one that rejects something: a user who writes
+the array the code itself assigns fails the enum.
 
-RV56 widened `addressLanguage` to accept the string the code assigns, because
-`getAcceptLanguageValue` splits a string on commas, but left the declared
-default alone. `database.supportedTypes` is the one that now rejects
-something: a user who writes the array the code itself assigns fails the enum.
-
-Not fixed here: changing a code default changes runtime behaviour in two
-implementations at once and needs a parity fixture per value, and changing a
-schema default rewrites the generated `reveries.config-example.yml` that
-documents it.
+Not fixed here: changing a code default changes runtime behaviour and needs a
+fixture per value.
 
 - **Severity:** medium
 - **Scope:** config defaults and their documentation
-- **Affected:** seven settings, and the example config generated from them
+- **Affected:** two settings
 - **Source:** `reveries.config.schema.json`, `go/internal/cli/defaults.go`
 - **Status:** open
-- **Fix:** decide each value once, then change the schema, the oracle and the
-  Go defaults together.
+- **Fix:** decide each value once, then change the schema and the Go defaults
+  together.
 
 ## RV61 — A required key uncomments its whole branch in the example config (2026-09-30, proposed)
 
@@ -775,21 +711,6 @@ The ratio shortcuts (`landscape` and the rest) work only with `=` and `:`;
 - **Status:** open
 - **Fix:** document the string compare and the ratio operators, or change the
   behaviour on both sides.
-
-## RV159 — Three schema keys and one flag are read by nothing (2026-10-12, open)
-
-`database.maxMemory`, `server.openBrowser` and `extractor.stream.printEntry`
-are decoded (`go/cmd/reveries/config.go`, `cli_extract.go`) and mapped
-(`go/internal/cli/arg_mappings.go`, `defaults.go`), and `--print-entry` is
-accepted, but no code reads the values.
-
-- **Severity:** low
-- **Scope:** configuration schema, CLI options
-- **Affected:** every user who sets one of them
-- **Source:** `schema/cli.schema.json`, `schema/server.schema.json`, `schema/extractor.schema.json`, `go/internal/cli/commands.go`
-- **Measured:** no test — config
-- **Status:** open
-- **Fix:** implement them or remove them from the schema and the CLI.
 
 ## RV161 — The health checks are coupled to one port (2026-10-12, open)
 

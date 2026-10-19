@@ -202,7 +202,7 @@ func AllCommands() []Command {
 				{
 					Name:     "print-entry",
 					Boolean:  true,
-					Describe: "Logs every entry for debugging purposes",
+					Describe: "Accepted and ignored",
 				},
 				{
 					Name:     "geo-server",

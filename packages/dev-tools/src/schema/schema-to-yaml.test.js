@@ -1,7 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { renderYaml } from './schema-to-yaml.js'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { renderYaml, schemaToYaml } from './schema-to-yaml.js'
+
+/** Rendering a schema writes a yaml file that ends with one newline. */
+test('schemaToYaml()', async () => {
+  process.chdir(await mkdtemp(join(tmpdir(), 'schema-to-yaml-')))
+  const config = { schema: 'in.schema.json', yaml: 'out.yml' }
+  await writeFile('package.json', JSON.stringify({ reveries: { config } }))
+  await writeFile('in.schema.json', '{"type":"object","properties":{"foo":{"type":"boolean"}}}')
+
+  await schemaToYaml()
+
+  assert.equal(await readFile('out.yml', 'utf-8'), '#foo: true\n')
+})
 
 test('renderYaml()', async t => {
   await t.test('scalar', async t => {
