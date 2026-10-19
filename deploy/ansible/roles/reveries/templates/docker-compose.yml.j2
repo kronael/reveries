@@ -9,14 +9,9 @@ services:
         {{ reveries_inference_source_commit }}
     init: true
     network_mode: host
-    command:
-      - main:app
-      - --host
-      - 127.0.0.1
-      - --port
-      - "{{ reveries_inference_port }}"
     environment:
-      PORT: "{{ reveries_inference_port }}"
+      UVICORN_HOST: 127.0.0.1
+      UVICORN_PORT: "{{ reveries_inference_port }}"
     healthcheck:
       test:
         - CMD
@@ -31,6 +26,7 @@ services:
       start_period: 180s
       retries: 3
     mem_limit: "{{ reveries_inference_memory }}"
+    memswap_limit: "{{ reveries_inference_memory }}"
     restart: unless-stopped
 
   reveries:
@@ -65,4 +61,5 @@ services:
       start_period: 10s
       retries: 3
     mem_limit: "{{ reveries_memory }}"
+    memswap_limit: "{{ reveries_memory }}"
     restart: unless-stopped

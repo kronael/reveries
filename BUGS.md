@@ -873,38 +873,6 @@ with it.
 - **Status:** open — needs sign-off
 - **Fix:** apply the CLI default only when the config key is absent.
 
-## RV121 — The documented first run starts two importers on the same files (2026-10-12, open)
-
-INSTALL.md starts the `reveries` service, whose server imports on start
-(RV120 keeps `importSources` on), and then runs `docker compose --profile
-extraction run --rm extract`, which is `run import` on the same sources. No
-lock exists between them: `run import` fails with `journal is for index …
-current index was created …`.
-
-- **Severity:** medium
-- **Scope:** installation, compose
-- **Affected:** every first run that follows INSTALL.md
-- **Source:** `INSTALL.md` (the import and run section), `docker-compose.yml` (the `reveries` and `extract` services)
-- **Measured:** no test — ops
-- **Status:** open
-- **Fix:** an advisory lock, or `--no-import-sources` for the service in
-  INSTALL.md.
-
-## RV122 — Compose services do not cap swap (2026-10-12, open)
-
-`docker-compose.yml` sets `mem_limit: 3g` on the `inference` service.
-No service sets `memswap_limit`, and Docker lets a
-container with only `memory` set use as much swap again; this part comes from
-Docker's documentation, not from a run.
-
-- **Severity:** medium
-- **Scope:** compose memory limits
-- **Affected:** the inference service
-- **Source:** `docker-compose.yml` (service memory limits)
-- **Measured:** no test — config
-- **Status:** open
-- **Fix:** set `memswap_limit` equal to `mem_limit`.
-
 ## RV131 — The unauthenticated `/ready` probe reveals absolute paths and parse errors (2026-10-12, open)
 
 `handleReady` writes the reload error text. After the database is corrupted,
@@ -1189,22 +1157,6 @@ those descriptions.
 - **Status:** open
 - **Fix:** print the command's options with their descriptions.
 
-## RV158 — QUERIES.md documents inclusive date ranges and ratio shortcuts that do not hold (2026-10-12, open)
-
-`date in [2024:2025]` drops all of 2025, because the upper bound is a string
-compare against `2025`, against "`key in [low:high]` includes both limits".
-The ratio shortcuts (`landscape` and the rest) work only with `=` and `:`;
-`!=` and `<` answer 400. Browser and Go agree on both.
-
-- **Severity:** low
-- **Scope:** query documentation
-- **Affected:** every reader of QUERIES.md
-- **Source:** `QUERIES.md` (the range and ratio sections)
-- **Measured:** no test — docs
-- **Status:** open
-- **Fix:** document the string compare and the ratio operators, or change the
-  behaviour on both sides.
-
 ## RV159 — Three schema keys and one flag are read by nothing (2026-10-12, open)
 
 `database.maxMemory`, `server.openBrowser` and `extractor.stream.printEntry`
@@ -1220,22 +1172,6 @@ accepted, but no code reads the values.
 - **Status:** open
 - **Fix:** implement them or remove them from the schema and the CLI.
 
-## RV161 — The health checks are coupled to one port (2026-10-12, open)
-
-`Dockerfile` hard-codes `http://127.0.0.1:49179/ready` in `HEALTHCHECK` while
-the server's default port is 3000 (`go/internal/cli/defaults.go`), and
-`inference-api/Dockerfile` reads `PORT` for the health check only: its `CMD`
-passes `--port 49180` to uvicorn directly, so a changed `PORT` makes the check
-probe the wrong port.
-
-- **Severity:** low
-- **Scope:** container health checks
-- **Affected:** every image run on another port
-- **Source:** `Dockerfile` (`HEALTHCHECK`), `inference-api/Dockerfile` (`PORT`, `HEALTHCHECK`, `CMD`)
-- **Measured:** no test — ops
-- **Status:** open
-- **Fix:** derive both checks from the port the process is given.
-
 ## RV167 — Image and build provenance gaps (2026-10-12, open)
 
 `scripts/image.mk` labels the image with `git rev-parse HEAD` whatever the
@@ -1243,17 +1179,16 @@ tree holds, so a dirty tree is labelled as the commit. The base images are
 pinned by tag (`node:22.23.2-bookworm-slim`, `golang:1.27.2-bookworm`,
 `debian:bookworm-slim`, `python:3.13.5-slim-bookworm`), not by digest, and the
 apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
-`build-inference-image.yml` push `:latest` on every master push. `.npmrc`
-spells `workpace-concurrency`, which pnpm ignores.
+`build-inference-image.yml` push `:latest` on every master push.
 
 - **Severity:** low
-- **Scope:** images, CI, pnpm settings
-- **Affected:** every image build and the pnpm workspace
-- **Source:** `scripts/image.mk` (`SOURCE_COMMIT`), `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`, `.npmrc`
+- **Scope:** images, CI
+- **Affected:** every image build
+- **Source:** `scripts/image.mk` (`SOURCE_COMMIT`), `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`
 - **Measured:** no test — ops
 - **Status:** open
 - **Fix:** label a dirty tree as dirty, pin the bases by digest and the apt
-  packages by version, push `:latest` from tags only, spell the pnpm key.
+  packages by version, push `:latest` from tags only.
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 

@@ -83,6 +83,8 @@ Plugins define their own operators. Semantic search requires `semantic:`.
 
 The `ratio` shortcuts are `panorama` for greater than 2, `landscape` for greater than 1,
 `square` for exactly 1, and `portrait` for less than 1.
+A shortcut accepts only `:` and `=`. With `!=`, `<`, `<=`, `>` or `>=` it returns HTTP 400.
+Use a number for those comparisons, as in `ratio > 1`.
 Use `date = 2024-06-15` for one day. Use `year:2024` or `month:6` for a date part.
 `location` joins its four comparisons with OR for every operator.
 Use `not location:value` to exclude a location because `location != value` can match when any component differs.
@@ -105,7 +107,12 @@ No other core field implements list membership.
 Use singular `tag` for one direct comparison.
 See the [list filters](go/internal/query/filters.go).
 
-`key in [low:high]` includes both limits.
+`key in [low:high]` includes both limits, with one exception for `date`.
+A `date` limit compares as text with the entry's full `YYYY-MM-DD` value.
+A short upper limit leaves out the dates it contains, because `2025-03-01` sorts after `2025`.
+`date in [2024:2025]` and `date <= 2025` drop every date in 2025.
+Write `[2024:2026]` or a full date such as `[2024:2025-12-31]`.
+Date parts compare as numbers, so `year in [2024:2025]` includes 2025.
 Ranges support `date`, date parts, file size, dimensions, ISO, ratio, duration, and coordinates.
 Aliases for those fields also work.
 
@@ -251,6 +258,15 @@ A syntax error stops execution and returns HTTP 400. The browser shows an
 alert with a retry action. Unsupported comparisons and `key:value` expressions
 also fail with HTTP 400, including `unknown:value tag:holiday` and
 `not unknown:value`.
+
+A query that needs more than 50,000 parser states returns HTTP 400 with the
+message `query too complex`. Shorten the query or split it into smaller ones.
+
+`/api/database.json` accepts one `q` parameter. A repeated `q`, and the keys
+`q[]`, `q[0]` and `q[x]`, return HTTP 400.
+
+`POST /text-embed` returns HTTP 415 for a body with a non-UTF-8 charset or a
+`Content-Encoding` other than `identity`. Send the JSON body as plain UTF-8.
 
 Other unsupported constructs call the error handler, which logs the error and
 continues. RV92 in [BUGS.md](BUGS.md) records this remaining gap. An unknown

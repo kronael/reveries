@@ -46,9 +46,10 @@ ENV HF_HOME=/models/hf \
     OMP_NUM_THREADS=2 \
     OPENBLAS_NUM_THREADS=1 \
     PATH=/srv/app/reveries-inference-api/.venv/bin:$PATH \
-    PORT=49180 \
     PYTHONDONTWRITEBYTECODE=1 \
-    TRANSFORMERS_OFFLINE=1
+    TRANSFORMERS_OFFLINE=1 \
+    UVICORN_HOST=127.0.0.1 \
+    UVICORN_PORT=49180
 
 USER 10002:10002
 
@@ -61,7 +62,7 @@ STOPSIGNAL SIGINT
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["python", "-c", \
-    "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['PORT'], timeout=3)"]
+    "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/ready' % os.environ['UVICORN_PORT'], timeout=3)"]
 
 ENTRYPOINT ["python", "-m", "uvicorn"]
-CMD ["main:app", "--host", "127.0.0.1", "--port", "49180"]
+CMD ["main:app"]
