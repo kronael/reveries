@@ -1,7 +1,9 @@
+import asyncio
 import hashlib
 import io
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import partial
 from time import monotonic
 from typing import Protocol
 
@@ -39,11 +41,17 @@ class FaceAdapter(Protocol):
     def detect(self, image: Image.Image) -> list[dict[str, object]]: ...
 
 
+new_slot = partial(asyncio.Semaphore, 1)
+
+
 @dataclass(frozen=True, slots=True)
 class Models:
     siglip: SiglipAdapter | None = None
     objects: ObjectAdapter | None = None
     faces: FaceAdapter | None = None
+    siglip_slot: asyncio.Semaphore = field(default_factory=new_slot)
+    objects_slot: asyncio.Semaphore = field(default_factory=new_slot)
+    faces_slot: asyncio.Semaphore = field(default_factory=new_slot)
 
 
 class TextRequest(BaseModel):
@@ -81,8 +89,22 @@ def get_created() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def decode_image(body: bytes, max_pixels: int) -> Image.Image:
+    try:
+        image = Image.open(io.BytesIO(body))
+        if image.format not in {"JPEG", "MPO"}:
+            raise ApiError(400, "invalid_image", "Body is not a valid JPEG")
+        if image.width * image.height > max_pixels:
+            raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS")
+        return image.convert("RGB")
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS") from exc
+    except (UnidentifiedImageError, OSError) as exc:
+        raise ApiError(400, "invalid_image", "Body is not a valid JPEG") from exc
+
+
 async def read_image(request: Request) -> tuple[bytes, Image.Image]:
-    content_type = request.headers.get("content-type", "").split(";")[0]
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if content_type != "image/jpeg":
         raise ApiError(415, "unsupported_media_type", "Expected image/jpeg")
     chunks: list[bytes] = []
@@ -96,19 +118,8 @@ async def read_image(request: Request) -> tuple[bytes, Image.Image]:
     body = b"".join(chunks)
     if not body:
         raise ApiError(400, "invalid_image", "JPEG body must not be empty")
-    try:
-        image = Image.open(io.BytesIO(body))
-        if image.format != "JPEG":
-            raise ApiError(400, "invalid_image", "Body is not a valid JPEG")
-        max_pixels: int = request.app.state.settings.max_pixels
-        if image.width * image.height > max_pixels:
-            raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS")
-        image = image.convert("RGB")
-    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
-        raise ApiError(413, "image_too_large", "JPEG exceeds MAX_PIXELS") from exc
-    except (UnidentifiedImageError, OSError) as exc:
-        raise ApiError(400, "invalid_image", "Body is not a valid JPEG") from exc
-    return body, image
+    max_pixels: int = request.app.state.settings.max_pixels
+    return body, await run_in_threadpool(decode_image, body, max_pixels)
 
 
 class ApiError(Exception):
@@ -137,14 +148,17 @@ async def ready(request: Request) -> dict[str, str]:
 
 @router.post("/embeddings")
 async def embeddings(request: Request) -> dict[str, object]:
-    body, image = await read_image(request)
-    model = require_adapter(get_models(request).siglip, "embeddings")
+    models = get_models(request)
+    model = require_adapter(models.siglip, "embeddings")
+    async with models.siglip_slot:
+        body, image = await read_image(request)
+        data = await run_in_threadpool(model.embed_image, image)
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,
         "version": model.version,
         "created": get_created(),
-        "data": await run_in_threadpool(model.embed_image, image),
+        "data": data,
     }
 
 
@@ -165,8 +179,11 @@ async def text_embed(
 
 @router.post("/objects")
 async def objects(request: Request) -> dict[str, object]:
-    body, image = await read_image(request)
-    model = require_adapter(get_models(request).objects, "objects")
+    models = get_models(request)
+    model = require_adapter(models.objects, "objects")
+    async with models.objects_slot:
+        body, image = await read_image(request)
+        data = await run_in_threadpool(model.detect, image)
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,
@@ -176,14 +193,17 @@ async def objects(request: Request) -> dict[str, object]:
         "created": get_created(),
         "width": image.width,
         "height": image.height,
-        "data": await run_in_threadpool(model.detect, image),
+        "data": data,
     }
 
 
 @router.post("/faces")
 async def faces(request: Request) -> dict[str, object]:
-    body, image = await read_image(request)
-    model = require_adapter(get_models(request).faces, "faces")
+    models = get_models(request)
+    model = require_adapter(models.faces, "faces")
+    async with models.faces_slot:
+        body, image = await read_image(request)
+        data = await run_in_threadpool(model.detect, image)
     return {
         "srcSha1sum": hashlib.sha1(body).hexdigest(),
         "model": model.model_name,
@@ -193,5 +213,5 @@ async def faces(request: Request) -> dict[str, object]:
         "created": get_created(),
         "width": image.width,
         "height": image.height,
-        "data": await run_in_threadpool(model.detect, image),
+        "data": data,
     }

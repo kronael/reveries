@@ -857,39 +857,6 @@ run on real faces; the only face corpus is under `/srv/data`.
 - **Status:** open
 - **Fix:** keep the default `top_k` (5000); cap after NMS if a cap is wanted.
 
-## RV114 — JPEG decode blocks the inference event loop (2026-10-12, open)
-
-`read_image` runs `Image.open` and `convert("RGB")` synchronously inside the
-async handler, against ARCHITECTURE.md ("worker threads keep the event loop
-free"). Observed with real uvicorn and a fake model: while one 39.6 MP
-request is handled, `/health` takes up to 1.004 s; N queued large requests
-stall `/health` and `/ready` for about N seconds, and the Docker healthcheck
-times out at 5 s.
-
-- **Severity:** medium
-- **Scope:** inference services, every image route
-- **Affected:** readiness and health probes under load
-- **Source:** `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_decoding_does_not_block_the_event_loop`
-- **Status:** open
-- **Fix:** decode inside `run_in_threadpool`.
-
-## RV115 — Every queued inference request holds its decoded image (2026-10-12, open)
-
-`routes.py` has no admission limit. Each request decodes about 113 MiB of RGB
-for a 39.6 MP JPEG and then waits on the model lock while holding it.
-Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
-919 MiB; about 17 exceed 2 GiB.
-
-- **Severity:** medium
-- **Scope:** inference services, every image route
-- **Affected:** the service under concurrent large requests
-- **Source:** `inference-api/routes.py` (the route handlers and the adapter locks)
-- **Measured:** `inference-api/tests/test_api.py::test_queued_requests_do_not_each_hold_a_decoded_image`
-- **Status:** open
-- **Fix:** a semaphore sized to the adapter's concurrency, acquired before
-  decode, or a much lower `MAX_PIXELS`.
-
 ## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
 
 `configureServerLogger` drops the whole writer when `logsInfo(level)` is
@@ -1177,37 +1144,6 @@ service's key.
 - **Measured:** `go/internal/plugins/service_test.go::TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix`
 - **Status:** open
 - **Fix:** compare the derived meta keys.
-
-## RV148 — Multi-picture JPEGs are rejected with 400 (2026-10-12, open)
-
-`read_image` requires `image.format == "JPEG"`; Pillow reports `MPO` for
-camera, Ultra HDR and gain-map JPEGs, which get `400 invalid_image`. The
-gallery cannot hit this, because its previews come from ffmpeg, vips or
-convert.
-
-- **Severity:** low
-- **Scope:** inference services, every image route
-- **Affected:** direct clients that send camera JPEGs
-- **Source:** `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_multi_picture_jpeg_is_accepted`
-- **Status:** open
-- **Fix:** accept `{"JPEG", "MPO"}`.
-
-## RV149 — Error contract gaps in the inference API (2026-10-12, open)
-
-`main.py` has no `StarletteHTTPException` handler, so 404 and 405 answer
-`{'detail': …}` with no `error.code`. `read_image` compares the media type
-literally, so `Image/JPEG` and `image/jpeg ; foo=bar` get 415 although media
-types are case-insensitive.
-
-- **Severity:** low
-- **Scope:** inference services, error bodies
-- **Affected:** every client that reads `error.code`
-- **Source:** `inference-api/main.py` `create_app`, `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_routing_errors_use_the_error_contract`, `inference-api/tests/test_api.py::test_media_type_spellings_are_accepted`
-- **Status:** open
-- **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
-  parse the media type with `.strip().lower()`.
 
 ## RV150 — `apiServer.timeout: 0` makes every semantic search fail at once (2026-10-12, open)
 
