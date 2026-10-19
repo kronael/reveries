@@ -191,7 +191,12 @@ func decodeYAMLNode(node *yaml.Node) (any, error) {
 		return decodeYAMLNode(node.Alias)
 	case yaml.MappingNode:
 		result := map[string]any{}
+		var merges []*yaml.Node
 		for index := 0; index+1 < len(node.Content); index += 2 {
+			if node.Content[index].ShortTag() == "!!merge" {
+				merges = append(merges, node.Content[index+1])
+				continue
+			}
 			key, err := decodeYAMLNode(node.Content[index])
 			if err != nil {
 				return nil, err
@@ -201,6 +206,17 @@ func decodeYAMLNode(node *yaml.Node) (any, error) {
 				return nil, err
 			}
 			result[fmt.Sprintf("%v", key)] = value
+		}
+		for _, merge := range merges {
+			sources := []*yaml.Node{merge}
+			if merge.Kind == yaml.SequenceNode {
+				sources = merge.Content
+			}
+			for _, source := range sources {
+				if err := mergeYAMLMapping(result, source); err != nil {
+					return nil, err
+				}
+			}
 		}
 		return result, nil
 	case yaml.SequenceNode:
@@ -220,4 +236,21 @@ func decodeYAMLNode(node *yaml.Node) (any, error) {
 		}
 		return scalar, nil
 	}
+}
+
+func mergeYAMLMapping(result map[string]any, source *yaml.Node) error {
+	value, err := decodeYAMLNode(source)
+	if err != nil {
+		return err
+	}
+	mapping, ok := value.(map[string]any)
+	if !ok {
+		return fmt.Errorf("YAML merge key <<: line %d is not a mapping", source.Line)
+	}
+	for key, nested := range mapping {
+		if _, set := result[key]; !set {
+			result[key] = nested
+		}
+	}
+	return nil
 }

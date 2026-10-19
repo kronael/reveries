@@ -169,7 +169,7 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	case "server", "run server":
 		runErr = runServerCLI(ctx, invocation, runtime)
 	default:
-		return fmt.Errorf("command %q is not available", strings.Join(invocation.path, " "))
+		return unavailableCommandError(invocation.path)
 	}
 	if errors.Is(runErr, context.Canceled) && ctx.Err() != nil {
 		return &cliExitError{Code: 130, Err: runErr}
@@ -865,6 +865,71 @@ Commands:
   plugin      List or create plugins`)
 		return err
 	}
-	_, err := fmt.Fprintf(writer, "Usage: reveries %s [options]\n", strings.Join(path, " "))
+	var help strings.Builder
+	fmt.Fprintf(&help, "Usage: reveries %s [options]\n", strings.Join(path, " "))
+	chain := commandChain(path)
+	var options []gallerycli.Option
+	for _, command := range chain {
+		options = append(options, command.Options...)
+	}
+	if len(options) > 0 {
+		help.WriteString("\nOptions:\n")
+		for _, option := range options {
+			fmt.Fprintf(&help, "  %-28s %s\n", optionFlags(option), option.Describe)
+		}
+	}
+	if len(chain) > 0 {
+		subcommands := chain[len(chain)-1].Subcommands
+		if len(subcommands) > 0 {
+			help.WriteString("\nCommands:\n")
+		}
+		for _, subcommand := range subcommands {
+			fmt.Fprintf(&help, "  %-12s %s\n", commandName(subcommand), subcommand.Describe)
+		}
+	}
+	_, err := io.WriteString(writer, help.String())
 	return err
+}
+
+func commandChain(path []string) []gallerycli.Command {
+	var chain []gallerycli.Command
+	commands := gallerycli.AllCommands()
+	for _, name := range path {
+		command, found := findCommand(commands, name)
+		if !found {
+			break
+		}
+		chain = append(chain, command)
+		commands = command.Subcommands
+	}
+	return chain
+}
+
+func optionFlags(option gallerycli.Option) string {
+	flags := []string{"--" + option.Name}
+	for _, alias := range option.Aliases {
+		if len(alias) == 1 {
+			flags = append(flags, "-"+alias)
+		} else {
+			flags = append(flags, "--"+alias)
+		}
+	}
+	return strings.Join(flags, ", ")
+}
+
+func unavailableCommandError(path []string) error {
+	name := strings.Join(path, " ")
+	chain := commandChain(path)
+	if len(chain) > 0 {
+		if subcommands := chain[len(chain)-1].Subcommands; len(subcommands) > 0 {
+			names := make([]string, len(subcommands))
+			for index, subcommand := range subcommands {
+				names[index] = commandName(subcommand)
+			}
+			return fmt.Errorf(
+				"command %q needs a subcommand: %s", name, strings.Join(names, ", "),
+			)
+		}
+	}
+	return fmt.Errorf("command %q is not available", name)
 }

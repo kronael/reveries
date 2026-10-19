@@ -93,8 +93,6 @@ type CommandPreparation struct {
 	PluginFiles []any
 	// Updated stamps a database build.
 	Updated string
-	// Resolve makes a configured directory absolute.
-	Resolve func(string) string
 }
 
 // PrepareCommand runs everything a command does before it acts: apply the
@@ -111,9 +109,7 @@ func PrepareCommand(
 	}
 	MapArgs(argv, prepared.Config, mappings)
 
-	if err := setCommandDefaults(command, prepared.Config, preparation); err != nil {
-		return err
-	}
+	setCommandDefaults(command, prepared.Config, preparation)
 
 	requiredPaths, _ := CommandRequiredPaths(command)
 	return ValidatePaths(prepared.Config, requiredPaths)
@@ -124,7 +120,7 @@ func setCommandDefaults(
 	command string,
 	config map[string]any,
 	preparation CommandPreparation,
-) error {
+) {
 	switch command {
 	case "database":
 		SetDatabaseDefaults(config, preparation.PluginFiles, preparation.Updated)
@@ -132,15 +128,11 @@ func setCommandDefaults(
 		SetStorageDefaults(config)
 	case "extractor":
 		SetExtractorDefaults(config, preparation.PluginFiles)
-		return MigrateExtractorConfig(config)
 	case "server":
 		SetServerDefaults(config, preparation.PluginFiles)
 	case "export":
 		SetExportMetaDefaults(config)
 	case "fetch":
 		SetFetchDefaults(config)
-	case "plugin":
-		return SetCreatePluginDefaults(config, preparation.Resolve)
 	}
-	return nil
 }

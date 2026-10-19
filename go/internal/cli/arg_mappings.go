@@ -119,7 +119,7 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "prefix", Path: "server.prefix"},
 		{Arg: "basePath", Path: "server.basePath"},
 		{Arg: "openBrowser", Path: "server.openBrowser"},
-		{Arg: "remoteConsoleToken", Path: "server.removeConsoleToken"},
+		{Arg: "remoteConsoleToken", Path: "server.remoteConsoleToken"},
 		{Arg: "apiServer", Path: "extractor.apiServer.url"},
 		{Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout"},
 		{Arg: "user", Path: "server.auth.users", Add: true, Transform: ArgTransformUsers},

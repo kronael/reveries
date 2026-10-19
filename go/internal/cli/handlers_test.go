@@ -93,9 +93,9 @@ func TestPrepareCommandReportsAMissingRequiredPath(t *testing.T) {
 	pluginConfig := PreparedCommand{Config: map[string]any{
 		"createPlugin": map[string]any{"baseDir": "/base"},
 	}}
-	if err := PrepareCommand("plugin", pluginConfig, map[string]any{}, CommandPreparation{
-		Resolve: func(dir string) string { return dir },
-	}); err != nil {
+	if err := PrepareCommand(
+		"plugin", pluginConfig, map[string]any{}, CommandPreparation{},
+	); err != nil {
 		t.Errorf("prepare plugin: %v", err)
 	}
 }

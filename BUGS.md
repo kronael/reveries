@@ -115,42 +115,6 @@ removing it changes what every paginated client receives.
 - **Status:** open
 - **Fix:**
 
-## RV28 — The extractor migration writes through a missing object (2026-08-02, open)
-
-`migrateExtractorConfig` moves a configured `extractor.geoAddressLanguage` into
-`extractor.geoReverse.addressLanguage` without creating `geoReverse`. A
-configuration that carries the old key and no geo reverse settings — exactly
-what an upgrade from v1.4.1 produces when the geo server was left at its
-default — throws a TypeError and the extractor never starts. The Go port
-reports the configuration as unmigratable instead, which is a deliberate
-divergence on input the oracle cannot serve.
-
-The migration never runs: `runExtractCLI` (`go/cmd/reveries/cli_extract.go`)
-validates the configuration against the schema before `PrepareCommand` calls
-`MigrateExtractorConfig`, and the schema has no `extractor.geoAddressLanguage`,
-so the old key is rejected as an unknown property first.
-
-- **Severity:** medium
-- **Scope:** extractor configuration migration
-- **Affected:** an upgrade carrying geoAddressLanguage without geoReverse
-- **Source:** `go/internal/cli/command_defaults.go` `MigrateExtractorConfig`
-- **Status:** open
-- **Fix:**
-
-## RV29 — Creating a plugin reads through a missing object (2026-08-02, open)
-
-`setCreatePluginDefaults` reads `config.createPlugin.baseDir` without checking
-that `createPlugin` exists, so running the plugin create command against a
-configuration that has no `createPlugin` section throws rather than filling in
-the defaults it exists to fill in. The Go port reports it.
-
-- **Severity:** low
-- **Scope:** plugin creation defaults
-- **Affected:** plugin create without a createPlugin section
-- **Source:** `go/internal/cli/command_defaults.go` `SetCreatePluginDefaults`
-- **Status:** open
-- **Fix:**
-
 ## RV30 — The raw preview exif failure path throws (2026-08-02, open)
 
 `rawPreviewExif`'s task catches a failed exif read, logs a warning and then
@@ -330,43 +294,6 @@ still vanishes.
 - **Status:** proposed
 - **Fix:** fail the registry startup.
 
-## RV58 — Four config settings are read under a misspelled key (2026-09-30, open)
-
-Four documented settings have never had any effect, because the reader spells
-the key differently from the schema that documents it:
-
-- `sources[].maxFileSize` is read as `source.maxFilesize`
-  (`packages/cli/src/tasks/import-sources.js:22,23`).
-- `extractor.image.previewQuality` is read as
-  `config?.extrator?.image?.previewQuality`
-  (`packages/extractor/src/extract/image/image-resizer.js:152`), so the
-  quality is always the literal 80 even though `expand-defaults.js:62` and
-  `go/internal/cli/defaults.go:51` both set the key.
-- `server.api.tree.ignoreRecentYears` is read as
-  `treeConfig.irgnoreRecentYears`
-  (`packages/server/src/api/database/tree/index.js:17`).
-- `--remote-console-token` writes `server.removeConsoleToken`
-  (`packages/cli/src/server.js:44`) while
-  `packages/server/src/api/debug/index.js:9` and
-  `packages/server/src/webapp-middleware.js:32` read
-  `server.remoteConsoleToken`. `go/internal/cli/arg_mappings.go` maps
-  `remoteConsoleToken` to `server.removeConsoleToken`.
-
-RV56's fail-closed check makes the first one visible from the outside: a
-configuration that spells `maxFilesize` the way the code reads it is now
-rejected, and the spelling the schema documents is still ignored.
-
-Fixing any of them changes behaviour for configurations that already set the
-working spelling.
-
-- **Severity:** medium
-- **Scope:** configuration keys
-- **Affected:** `maxFileSize`, `previewQuality`, `ignoreRecentYears` and
-  `--remote-console-token`
-- **Source:** `go/cmd/reveries/cli_index.go`, `go/cmd/reveries/cli_extract.go`, `go/cmd/reveries/tree.go`, `go/internal/cli/arg_mappings.go`
-- **Status:** open
-- **Fix:** correct each reader in one change, with a test per key.
-
 ## RV59 — Seven schema defaults disagree with the defaults the code assigns (2026-09-30, open)
 
 The schema documents one default and the code assigns another. In every case
@@ -449,31 +376,6 @@ a `required` set reaches the example only through a manual
 - **Status:** proposed
 - **Fix:** compute presence downward from the root instead of propagating
   `required` upward, then add `required` to the source schemas.
-
-## RV62 — A missing sources marker appends instead of failing the init (2026-09-30, open)
-
-`setData` finds the `sources:` marker with `findIndex` and then tests
-`if (index)`. `findIndex` returns `-1` when the marker is absent, which is
-truthy, so `lines.splice(-1, 2, ...)` inserts the source list one line from
-the end of the file instead of throwing the "Source marker could not be found"
-error the next branch exists to raise. `reveries.config-example.yml` comments
-every line, so the marker never matches and every `gallery run init` has taken
-this path: the config it writes carries its `sources` at line 504 rather than
-at line 54.
-
-The result happens to load, because YAML does not care where a top-level key
-sits, which is why it went unnoticed. The dead error branch is the tell.
-
-The current `reveries.config-example.yml` starts with an uncommented
-`sources:` marker, so the splice finds it; the dead error branch stays.
-
-- **Severity:** low
-- **Scope:** configuration initialization
-- **Affected:** every `gallery run init`
-- **Source:** `go/cmd/reveries/cli_init.go` `setInitialSources` (reports an absent marker)
-- **Status:** open
-- **Fix:** `if (index >= 0)`, and decide whether the example should carry an
-  uncommented marker for the replace to find.
 
 ## RV74 — The TypeScript server emits root-absolute URLs (2026-10-04, ruled)
 
@@ -860,21 +762,6 @@ purge.
 - **Status:** open
 - **Fix:** remove the write temporaries during purge.
 
-## RV146 — YAML merge keys are rejected as an unknown property (2026-10-12, open)
-
-`ParseConfig` does not expand `<<: *x`, so schema validation rejects `<<` as
-an additional property: `additional properties '<<' not allowed`. It fails
-loudly; that js-yaml expands merge keys for the TypeScript CLI is an
-inference, not a run.
-
-- **Severity:** low
-- **Scope:** configuration parsing
-- **Affected:** every configuration that uses YAML anchors with merge keys
-- **Source:** `go/internal/cli/read_config.go` `decodeYAMLNode`
-- **Measured:** `go/internal/cli/rv_bugs_test.go::TestParseConfigExpandsYAMLMergeKeys`
-- **Status:** open
-- **Fix:** expand `<<` in `decodeYAMLNode`.
-
 ## RV147 — The reserved-suffix check is bypassed by camelCase spelling (2026-10-12, open)
 
 `go/internal/plugins/service.go` compares the literal `entrySuffix` against
@@ -938,21 +825,6 @@ code.
 - **Measured:** no test — design
 - **Status:** open
 - **Fix:** read the commit from `.cache/huggingface/download/*.metadata`.
-
-## RV157 — Subcommand `--help` lists no options (2026-10-12, open)
-
-`writeCLIHelp` prints only the usage line for a command although 158 option
-descriptions exist; `reveries storage` and `reveries run` without a subcommand
-say `command "storage" is not available`. RV48's wording assumes users see
-those descriptions.
-
-- **Severity:** low
-- **Scope:** CLI help
-- **Affected:** every `reveries <command> --help`
-- **Source:** `go/cmd/reveries/cli.go` `writeCLIHelp`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestSubcommandHelpListsItsOptions`
-- **Status:** open
-- **Fix:** print the command's options with their descriptions.
 
 ## RV158 — QUERIES.md documents inclusive date ranges and ratio shortcuts that do not hold (2026-10-12, open)
 

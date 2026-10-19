@@ -478,17 +478,81 @@ func TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags(t *testing.T) {
 	}
 }
 
-// writeCLIHelp prints only the usage line for a command although every
-// option carries a description.
 func TestSubcommandHelpListsItsOptions(t *testing.T) {
-	t.Skip("RV157: writeCLIHelp prints only the usage line for a command")
 	var out bytes.Buffer
 	if err := writeCLIHelp(&out, []string{"server"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, option := range []string{"--port", "--watch-sources", "--config"} {
+	for _, option := range []string{
+		"--port, -p", "--watch-sources", "--config, -c", "Listening TCP port",
+	} {
 		if !strings.Contains(out.String(), option) {
 			t.Errorf("server help does not list %s:\n%s", option, out.String())
 		}
+	}
+}
+
+func TestSubcommandHelpListsNestedOptionsAndSubcommands(t *testing.T) {
+	var out bytes.Buffer
+	if err := writeCLIHelp(&out, []string{"index", "journal", "apply"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, option := range []string{"--keep", "--index", "--journal"} {
+		if !strings.Contains(out.String(), option) {
+			t.Errorf("apply help does not list %s:\n%s", option, out.String())
+		}
+	}
+	out.Reset()
+	if err := writeCLIHelp(&out, []string{"storage"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "purge") {
+		t.Errorf("storage help does not list its subcommand:\n%s", out.String())
+	}
+}
+
+func TestCommandWithoutSubcommandListsTheSubcommands(t *testing.T) {
+	for command, subcommands := range map[string][]string{
+		"storage": {"purge"},
+		"run":     {"init", "server", "import"},
+	} {
+		err := runCLI(context.Background(), []string{command}, testCLIRuntime(t))
+		if err == nil {
+			t.Fatalf("%s without a subcommand succeeded", command)
+		}
+		for _, subcommand := range subcommands {
+			if !strings.Contains(err.Error(), subcommand) {
+				t.Errorf("%s error does not list %s: %v", command, subcommand, err)
+			}
+		}
+	}
+}
+
+func TestCLIRemoteConsoleTokenFlagReachesTheServerConfig(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := os.WriteFile(configFile, []byte("server: {port: 3000}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var launch serverLaunch
+	runtime.serve = func(value serverLaunch) error {
+		launch = value
+		return nil
+	}
+	err := runCLI(context.Background(), []string{
+		"server", "--config", configFile, "--remote-console-token", "t",
+	}, runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if launch.Config == nil || launch.Config.Server.RemoteConsoleToken != "t" {
+		t.Fatalf("prepared server = %+v", launch.Config)
+	}
+}
+
+func TestSetInitialSourcesRequiresTheSourceMarker(t *testing.T) {
+	_, err := setInitialSources("baseDir: '~'\n", []string{"/photos"})
+	if err == nil || err.Error() != "source marker is absent from configuration template" {
+		t.Fatalf("error = %v", err)
 	}
 }
