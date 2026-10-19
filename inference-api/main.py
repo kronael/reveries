@@ -2,10 +2,12 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
+from http import HTTPStatus
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from config import Settings, get_settings
 from contract import build_contract_router
@@ -70,6 +72,21 @@ def add_error_handlers(app: FastAPI) -> None:
             content={"error": {"code": exc.code, "message": exc.message}},
         )
 
+    async def handle_http_error(
+        _: Request,
+        exc: StarletteHTTPException,
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "error": {
+                    "code": HTTPStatus(exc.status_code).name.lower(),
+                    "message": exc.detail,
+                }
+            },
+            headers=exc.headers,
+        )
+
     async def handle_validation_error(
         _: Request,
         __: RequestValidationError,
@@ -100,6 +117,7 @@ def add_error_handlers(app: FastAPI) -> None:
         )
 
     app.exception_handler(ApiError)(handle_api_error)
+    app.exception_handler(StarletteHTTPException)(handle_http_error)
     app.exception_handler(RequestValidationError)(handle_validation_error)
     app.exception_handler(Exception)(handle_internal_error)
 

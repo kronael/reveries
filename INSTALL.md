@@ -63,14 +63,17 @@ webapp:
 
 ## Import and run
 
-The checked-in `docker-compose.yml` uses host networking. Start the inference
-service and the gallery, then run an import with the extraction profile:
+The checked-in `docker-compose.yml` uses host networking. The gallery server
+imports the sources when it starts, and two importers on the same files fail.
+Start the inference service, run the import with the extraction profile, and
+then start the gallery:
 
 ```sh
 export REVERIES_UID=$(id -u)
 export REVERIES_GID=$(id -g)
-docker compose up -d inference reveries
+docker compose up -d inference
 docker compose --profile extraction run --rm extract
+docker compose up -d reveries
 ```
 
 The gallery is ready when this returns HTTP 200:

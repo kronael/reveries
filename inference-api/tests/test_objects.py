@@ -1,5 +1,3 @@
-import pytest
-
 from model_utils import map_object_detections
 
 
@@ -20,11 +18,6 @@ def test_maps_detr_corners_to_legacy_cocossd_box() -> None:
     ]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV112: the 20-object cap keeps the first 20 DETR queries, in query "
-    "order, not the 20 highest scores",
-)
 def test_object_cap_keeps_the_highest_scores() -> None:
     scores = [0.2] * 20 + [0.99]
     labels = [1] * 21

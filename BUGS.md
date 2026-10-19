@@ -280,72 +280,6 @@ large galleries. The video transcode no longer buffers its output.
   its metadata. The cache is read-modify-write per file, so this changes the
   write path and needs a design; propose it before building.
 
-## RV112 — The 20-object cap keeps the first 20 DETR queries, not the 20 best (2026-10-12, open)
-
-`map_object_detections` returns `detections[:20]`, and `transformers`
-`post_process_object_detection` returns the results in query order, unsorted.
-The database keeps only scores > 0.6 (`go/internal/database/build.go`).
-Observed with real DETR on a 5×5 sheet of cat, dog and boat tiles: 47 raw
-detections, 25 above 0.6; 20 are returned and only 12 of them are above 0.6; a
-0.998 detection is dropped.
-
-- **Severity:** medium
-- **Scope:** inference vision service, `/objects`
-- **Affected:** every photo with more than 20 candidate detections
-- **Source:** `inference-api/model_utils.py` `map_object_detections`, `inference-api/objects.py`
-- **Measured:** `inference-api/tests/test_objects.py::test_object_cap_keeps_the_highest_scores`
-- **Status:** open
-- **Fix:** sort by score, descending, before the cap.
-
-## RV113 — YuNet `top_k=10` caps group photos (2026-10-12, open)
-
-`Faces.load` creates the detector with `top_k=10`. OpenCV documents the
-setting as "keep top K bboxes before NMS". With `score_threshold=0.1` each face
-produces several overlapping candidates, so 10 candidates cover a few faces:
-`cv2.dnn.NMSBoxes` on 3 faces × 5 candidates with `top_k=10` keeps 2 of 3. Not
-run on real faces; the only face corpus is under `/srv/data`.
-
-- **Severity:** medium
-- **Scope:** inference vision service, `/faces`
-- **Affected:** every group photo
-- **Source:** `inference-api/faces.py` `Faces.load`
-- **Measured:** `inference-api/tests/test_adapters.py::test_face_load_keeps_every_yunet_candidate_for_nms`
-- **Status:** open
-- **Fix:** keep the default `top_k` (5000); cap after NMS if a cap is wanted.
-
-## RV114 — JPEG decode blocks the inference event loop (2026-10-12, open)
-
-`read_image` runs `Image.open` and `convert("RGB")` synchronously inside the
-async handler, against ARCHITECTURE.md ("worker threads keep the event loop
-free"). Observed with real uvicorn and a fake model: while one 39.6 MP
-request is handled, `/health` takes up to 1.004 s; N queued large requests
-stall `/health` and `/ready` for about N seconds, and the Docker healthcheck
-times out at 5 s.
-
-- **Severity:** medium
-- **Scope:** inference services, every image route
-- **Affected:** readiness and health probes under load
-- **Source:** `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_decoding_does_not_block_the_event_loop`
-- **Status:** open
-- **Fix:** decode inside `run_in_threadpool`.
-
-## RV115 — Every queued inference request holds its decoded image (2026-10-12, open)
-
-`routes.py` has no admission limit. Each request decodes about 113 MiB of RGB
-for a 39.6 MP JPEG and then waits on the model lock while holding it.
-Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
-919 MiB; about 17 exceed 2 GiB.
-
-- **Severity:** medium
-- **Scope:** inference services, every image route
-- **Affected:** the service under concurrent large requests
-- **Source:** `inference-api/routes.py` (the route handlers and the adapter locks)
-- **Measured:** `inference-api/tests/test_api.py::test_queued_requests_do_not_each_hold_a_decoded_image`
-- **Status:** open
-- **Fix:** a semaphore sized to the adapter's concurrency, acquired before
-  decode, or a much lower `MAX_PIXELS`.
-
 ## RV120 — `server.importSources: false` and `watchSources: false` in the config file are ignored (2026-10-12, open)
 
 The `import-sources` and `watch-sources` options carry `Default: true`, which
@@ -362,69 +296,6 @@ with it.
 - **Measured:** `go/cmd/reveries/cli_test.go::TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags`
 - **Status:** open — needs sign-off
 - **Fix:** apply the CLI default only when the config key is absent.
-
-## RV121 — The documented first run starts two importers on the same files (2026-10-12, open)
-
-INSTALL.md starts the `reveries` service, whose server imports on start
-(RV120 keeps `importSources` on), and then runs `docker compose --profile
-extraction run --rm extract`, which is `run import` on the same sources. No
-lock exists between them: `run import` fails with `journal is for index …
-current index was created …`.
-
-- **Severity:** medium
-- **Scope:** installation, compose
-- **Affected:** every first run that follows INSTALL.md
-- **Source:** `INSTALL.md` (the import and run section), `docker-compose.yml` (the `reveries` and `extract` services)
-- **Measured:** no test — ops
-- **Status:** open
-- **Fix:** an advisory lock, or `--no-import-sources` for the service in
-  INSTALL.md.
-
-## RV122 — Compose services do not cap swap (2026-10-12, open)
-
-`docker-compose.yml` sets `mem_limit: 3g` on the `inference` service.
-No service sets `memswap_limit`, and Docker lets a
-container with only `memory` set use as much swap again; this part comes from
-Docker's documentation, not from a run.
-
-- **Severity:** medium
-- **Scope:** compose memory limits
-- **Affected:** the inference service
-- **Source:** `docker-compose.yml` (service memory limits)
-- **Measured:** no test — config
-- **Status:** open
-- **Fix:** set `memswap_limit` equal to `mem_limit`.
-
-## RV148 — Multi-picture JPEGs are rejected with 400 (2026-10-12, open)
-
-`read_image` requires `image.format == "JPEG"`; Pillow reports `MPO` for
-camera, Ultra HDR and gain-map JPEGs, which get `400 invalid_image`. The
-gallery cannot hit this, because its previews come from ffmpeg, vips or
-convert.
-
-- **Severity:** low
-- **Scope:** inference services, every image route
-- **Affected:** direct clients that send camera JPEGs
-- **Source:** `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_multi_picture_jpeg_is_accepted`
-- **Status:** open
-- **Fix:** accept `{"JPEG", "MPO"}`.
-
-## RV149 — Error contract gaps in the inference API (2026-10-12, open)
-
-`main.py` has no `StarletteHTTPException` handler, so 404 and 405 answer
-`{'detail': …}` with no `error.code`. `read_image` compares the media type
-literally, so `Image/JPEG` and `image/jpeg ; foo=bar` get 415 although media
-types are case-insensitive.
-
-- **Severity:** low
-- **Scope:** inference services, error bodies
-- **Affected:** every client that reads `error.code`
-- **Source:** `inference-api/main.py` `create_app`, `inference-api/routes.py` `read_image`
-- **Measured:** `inference-api/tests/test_api.py::test_routing_errors_use_the_error_contract`, `inference-api/tests/test_api.py::test_media_type_spellings_are_accepted`
-- **Status:** open
-- **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
-  parse the media type with `.strip().lower()`.
 
 ## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, needs sign-off)
 
@@ -448,38 +319,6 @@ code.
   (b) keep the identity from the environment variables.
 - **Default if nothing is decided:** (b).
 
-## RV158 — QUERIES.md documents inclusive date ranges and ratio shortcuts that do not hold (2026-10-12, open)
-
-`date in [2024:2025]` drops all of 2025, because the upper bound is a string
-compare against `2025`, against "`key in [low:high]` includes both limits".
-The ratio shortcuts (`landscape` and the rest) work only with `=` and `:`;
-`!=` and `<` answer 400. Browser and Go agree on both.
-
-- **Severity:** low
-- **Scope:** query documentation
-- **Affected:** every reader of QUERIES.md
-- **Source:** `QUERIES.md` (the range and ratio sections)
-- **Measured:** no test — docs
-- **Status:** open
-- **Fix:** document the string compare and the ratio operators, or change the
-  behaviour on both sides.
-
-## RV161 — The health checks are coupled to one port (2026-10-12, open)
-
-`Dockerfile` hard-codes `http://127.0.0.1:49179/ready` in `HEALTHCHECK` while
-the server's default port is 3000 (`go/internal/cli/defaults.go`), and
-`inference-api/Dockerfile` reads `PORT` for the health check only: its `CMD`
-passes `--port 49180` to uvicorn directly, so a changed `PORT` makes the check
-probe the wrong port.
-
-- **Severity:** low
-- **Scope:** container health checks
-- **Affected:** every image run on another port
-- **Source:** `Dockerfile` (`HEALTHCHECK`), `inference-api/Dockerfile` (`PORT`, `HEALTHCHECK`, `CMD`)
-- **Measured:** no test — ops
-- **Status:** open
-- **Fix:** derive both checks from the port the process is given.
-
 ## RV167 — Image and build provenance gaps (2026-10-12, open)
 
 `scripts/image.mk` labels the image with `git rev-parse HEAD` whatever the
@@ -487,17 +326,16 @@ tree holds, so a dirty tree is labelled as the commit. The base images are
 pinned by tag (`node:22.23.2-bookworm-slim`, `golang:1.27.2-bookworm`,
 `debian:bookworm-slim`, `python:3.13.5-slim-bookworm`), not by digest, and the
 apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
-`build-inference-image.yml` push `:latest` on every master push. `.npmrc`
-spells `workpace-concurrency`, which pnpm ignores.
+`build-inference-image.yml` push `:latest` on every master push.
 
 - **Severity:** low
-- **Scope:** images, CI, pnpm settings
-- **Affected:** every image build and the pnpm workspace
-- **Source:** `scripts/image.mk` (`SOURCE_COMMIT`), `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`, `.npmrc`
+- **Scope:** images, CI
+- **Affected:** every image build
+- **Source:** `scripts/image.mk` (`SOURCE_COMMIT`), `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`
 - **Measured:** no test — ops
 - **Status:** open
 - **Fix:** label a dirty tree as dirty, pin the bases by digest and the apt
-  packages by version, push `:latest` from tags only, spell the pnpm key.
+  packages by version, push `:latest` from tags only.
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
@@ -577,22 +415,6 @@ order (session, Basic, whitelist, 401) is the reviewed plan's.
   linked from the empty gallery.
 - **Default if nothing is decided:** (c).
 - no test — design.
-
-## RV175 — The slideshow ignores its keys while a button has focus or the Actions menu is open (2026-10-18, open)
-
-The slideshow's key handler returns when the Actions menu is open or when the
-event target is inside a `button` or `a`
-(`packages/webapp/src/slideshow/Slideshow.tsx:54`). A click on Pause, Previous,
-Next or Open leaves that button focused, so on desktop, after clicking Next,
-Space, the arrow keys and Escape do nothing and Escape does not leave the
-slideshow until the person clicks the slide. The component test presses Escape
-with no focus, and `tests/e2e/specs/phone.spec.js` clicks the slide before
-Escape, so neither covers the focused button.
-
-- **Status:** open (record only).
-- **Fix:** let Escape and the arrow keys act whatever has focus, keep Space
-  for a focused button, and let Escape close an open Actions menu first.
-- **Test:** none yet; the entry records the defect without code.
 
 ## RV176 — Nothing limits password guesses on Basic or on the account page (2026-10-18, needs sign-off)
 

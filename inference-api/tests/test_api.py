@@ -280,11 +280,6 @@ def get_multi_picture_jpeg() -> bytes:
     return output.getvalue()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV148: a multi-picture JPEG, which Pillow reports as MPO, is "
-    "rejected as invalid_image",
-)
 def test_multi_picture_jpeg_is_accepted() -> None:
     with TestClient(create_app(get_settings(), get_models)) as client:
         response = client.post(
@@ -297,11 +292,6 @@ def test_multi_picture_jpeg_is_accepted() -> None:
     assert response.json()["data"] == [0.6, 0.8]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV149: an unknown route or a wrong method answers Starlette's "
-    "{detail} body without error.code",
-)
 @pytest.mark.parametrize(
     ("method", "path", "status"),
     [("GET", "/nope", 404), ("DELETE", "/ready", 405)],
@@ -318,11 +308,6 @@ def test_routing_errors_use_the_error_contract(
     assert isinstance(error["message"], str)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV149: the media type is compared as a raw string, so an uppercase "
-    "spelling or a space before a parameter is answered with 415",
-)
 @pytest.mark.parametrize("content_type", ["Image/JPEG", "image/jpeg ; foo=bar"])
 def test_media_type_spellings_are_accepted(content_type: str) -> None:
     with TestClient(create_app(get_settings(), get_models)) as client:
@@ -335,11 +320,6 @@ def test_media_type_spellings_are_accepted(content_type: str) -> None:
     assert response.status_code == 200
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV114: read_image decodes the JPEG on the event loop, so a decode "
-    "in flight blocks /health",
-)
 def test_decoding_does_not_block_the_event_loop(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -420,11 +400,6 @@ class CountingPosts:
         await self.app(scope, receive, send)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV115: there is no admission limit, so every queued request holds "
-    "its decoded image while it waits for the model",
-)
 def test_queued_requests_do_not_each_hold_a_decoded_image(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

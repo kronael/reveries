@@ -7,20 +7,8 @@ services:
     image: "${INFERENCE_IMAGE:-reveries-inference:local}"
     init: true
     network_mode: host
-    command: ["main:app", "--host", "127.0.0.1", "--port", "49180"]
-    environment:
-      PORT: "49180"
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:49180/ready', timeout=3)"
-      interval: 30s
-      timeout: 5s
-      start_period: 60s
-      retries: 3
     mem_limit: 3g
+    memswap_limit: 3g
     restart: unless-stopped
 
   reveries:
@@ -40,19 +28,8 @@ services:
     volumes:
       - "${REVERIES_DATA:-/srv/data/reveries_dev}:/srv/data/reveries_dev"
     user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"
-    healthcheck:
-      test:
-        - CMD
-        - curl
-        - --fail
-        - --silent
-        - --show-error
-        - http://127.0.0.1:49179/ready
-      interval: 30s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
     mem_limit: 512m
+    memswap_limit: 512m
     restart: unless-stopped
 
   extract:
@@ -70,4 +47,5 @@ services:
       - "${REVERIES_DATA:-/srv/data/reveries_dev}:/srv/data/reveries_dev"
     user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"
     mem_limit: 512m
+    memswap_limit: 512m
     restart: "no"
