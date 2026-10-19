@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/query"
@@ -135,6 +136,38 @@ func TestNewQueryExecutorRefusesAFilterNothingServes(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "Unknown cmp mapping. key=bogus") ||
 		!strings.Contains(err.Error(), `"agent"`) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestNewQueryExecutorRefusesASemanticFilterWithoutAskingTheService(t *testing.T) {
+	stub := newEmbeddingStub(t, map[string]stubAnswer{"dog": vectorAnswer("v1", 1, 0)})
+	cases := []struct {
+		settings QuerySettings
+		name     string
+	}{
+		{
+			QuerySettings{Users: []User{{Username: "agent", Filter: text("semantic:dog")}}},
+			"agent",
+		},
+		{
+			QuerySettings{Users: []User{{
+				Username: "agent", Filter: text("object:boat and not semantic:dog"),
+			}}},
+			"agent",
+		},
+		{QuerySettings{PublicFilter: text("semantic:dog")}, AnonymousUsername},
+	}
+	for _, test := range cases {
+		test.settings.APIServerURL = stub.URL
+		test.settings.APIServerTimeout = time.Second
+		_, err := NewQueryExecutor(test.settings, silent)
+		if err == nil || !strings.Contains(err.Error(), `"`+test.name+`"`) ||
+			!strings.Contains(err.Error(), "semantic") {
+			t.Errorf("%s: err = %v, want an error naming the user", test.name, err)
+		}
+	}
+	if got := stub.calls(); len(got) != 0 {
+		t.Errorf("the service was asked for %q", got)
 	}
 }
 

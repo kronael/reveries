@@ -197,6 +197,38 @@ func TestTextEmbedReadsOnlyAJSONBody(t *testing.T) {
 	}
 }
 
+func TestTextEmbedRefusesABodyItCannotReadAs415(t *testing.T) {
+	service := newUpstream(t, 200, embedding)
+	routes := newRoutes(t, apiServer(service.URL, "5"))
+
+	cases := []struct {
+		contentType, encoding string
+	}{
+		{"application/json; charset=iso-8859-1", ""},
+		{"application/json", "gzip"},
+		{"application/json", "br"},
+		{"application/json; charset=utf-16", "deflate"},
+	}
+	for _, test := range cases {
+		request := httptest.NewRequest(
+			http.MethodPost, "http://localhost/text-embed", strings.NewReader(`{"text":"dog"}`),
+		)
+		request.RemoteAddr = loopback
+		request.Header.Set("Content-Type", test.contentType)
+		if test.encoding != "" {
+			request.Header.Set("Content-Encoding", test.encoding)
+		}
+		recorder := httptest.NewRecorder()
+		routes.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("%v: answered %d %s", test, recorder.Code, recorder.Body)
+		}
+	}
+	if got := service.received(); len(got) != 0 {
+		t.Errorf("a refused body reached the service: %q", got)
+	}
+}
+
 func TestTextEmbedBodyAtTheLimitIsRead(t *testing.T) {
 	service := newUpstream(t, 200, embedding)
 	routes := newRoutes(t, apiServer(service.URL, "5"))

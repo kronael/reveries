@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -15,6 +16,17 @@ import (
 // textEmbedBodyLimit is the largest request body the route reads, as the
 // limit its JSON body parser is configured with.
 const textEmbedBodyLimit = 1 << 20
+
+const defaultAPIServerTimeout = 30 * time.Second
+
+// apiServerTimeout is the time the inference service has to answer one
+// request; a timeout of zero or less is the plugin client's 30 seconds.
+func apiServerTimeout(timeout time.Duration) time.Duration {
+	if timeout <= 0 {
+		return defaultAPIServerTimeout
+	}
+	return timeout
+}
 
 // TextEmbedURL names the text-embed route of the inference service at
 // apiServerURL, or nothing when no service is configured. One trailing slash
@@ -53,15 +65,17 @@ type textEmbed struct {
 // inference service at apiServerURL and sending its status and JSON body back.
 //
 // The body contract accepts only application/json, at most a megabyte, with an
-// empty body standing for {}, and nothing but an object or an array. A request without a JSON body
-// forwards no body. The forward ends after timeout; an unreachable service,
-// a late one and one that does not answer JSON are all a 502.
+// empty body standing for {}, and nothing but an object or an array. A utf-*
+// charset and an identity content encoding are all it reads; any other is a
+// 415. A request without a JSON body forwards no body. The forward ends after
+// timeout; an unreachable service, a late one and one that does not answer
+// JSON are all a 502.
 func TextEmbedHandler(
 	apiServerURL string, timeout time.Duration, logf func(string, ...any),
 ) http.Handler {
 	return &textEmbed{
 		url:     TextEmbedURL(apiServerURL),
-		timeout: timeout,
+		timeout: apiServerTimeout(timeout),
 		logf:    logf,
 		client:  &http.Client{},
 	}
@@ -136,6 +150,16 @@ func readJSONBody(request *http.Request) ([]byte, int, error) {
 	if !hasBody || !isJSONRequest(request) {
 		return nil, 0, nil
 	}
+	if charset := requestCharset(request); charset != "" &&
+		!strings.HasPrefix(strings.ToLower(charset), "utf-") {
+		return nil, http.StatusUnsupportedMediaType,
+			fmt.Errorf("unsupported charset %q", strings.ToUpper(charset))
+	}
+	encoding := strings.ToLower(request.Header.Get("Content-Encoding"))
+	if encoding != "" && encoding != "identity" {
+		return nil, http.StatusUnsupportedMediaType,
+			fmt.Errorf("unsupported content encoding %q", encoding)
+	}
 
 	data, err := io.ReadAll(io.LimitReader(request.Body, textEmbedBodyLimit+1))
 	if err != nil {
@@ -162,4 +186,9 @@ func readJSONBody(request *http.Request) ([]byte, int, error) {
 func isJSONRequest(request *http.Request) bool {
 	mediaType, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	return err == nil && mediaType == "application/json"
+}
+
+func requestCharset(request *http.Request) string {
+	_, params, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
+	return params["charset"]
 }

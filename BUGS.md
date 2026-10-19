@@ -497,59 +497,6 @@ under any prefix.
   are relative. `go/cmd/reveries/auth_test.go` pins the relative base, and
   `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
 
-## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
-
-Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
-make `req.query.q` an array or an object, and `parse` then fails with `text?.trim
-is not a function`; Go's `url.Query` treats `q[x]` as another key, so the same
-request answers every entry (filtered for the user). Only a repeated `q=a&q=b`
-is mirrored (`server.QueryText`). A malformed percent escape in a share id
-(`/view/%zz`) is a 400 from Express's param decoding; Go renders the page with no
-entry. Neither reveals an entry a user may not see.
-
-- **Severity:** low
-- **Scope:** Go server, request parsing
-- **Affected:** `GET /api/database.json?q[...]=`, `/view/<bad escape>`
-- **Source:** `go/cmd/reveries/main.go` `handleDatabase`, `go/internal/server/social_meta_tags.go` `SharePath`
-- **Status:** open
-- **Fix:** read the bracket forms in `QueryText`'s caller and answer the same
-  400; answer 400 for an id that does not decode. Pin both in
-  `go/cmd/reveries/query_test.go`.
-
-## RV85 — A user filter with a semantic term calls the inference service at startup (2026-10-04, open)
-
-`server.NewQueryExecutor` runs each user's filter once against no entries, so
-a filter naming a key nothing serves fails at startup. The semantic plugin is
-registered there, so a filter such as `semantic:dog` is prepared by that run
-and asks `extractor.apiServer` for an embedding before the server listens: a
-service that is down refuses to start the gallery, and every start spends a
-request. A filter of this shape also embeds on every query of that user.
-
-- **Severity:** low
-- **Scope:** Go server, per-user filters
-- **Affected:** a `server.auth` user or public filter containing `semantic:`
-- **Source:** `go/internal/server/query_executor.go` `NewQueryExecutor`
-- **Status:** open
-- **Fix:** refuse a `semantic:` term in a user filter with an error naming the
-  user, or run the startup check without the semantic plugin's prepare phase.
-
-## RV86 — The Go text-embed route reads fewer body encodings than body-parser (2026-10-04, open)
-
-`bodyParser.json` answers 415 for a charset other than `utf-*` and inflates a
-`gzip`, `deflate` or `br` request body. `server.TextEmbedHandler` reads every
-JSON body as UTF-8 and does not inflate: a compressed body is a 400 (it is not
-JSON), and a body in another charset is forwarded as it came. The browser sends
-neither.
-
-- **Severity:** low
-- **Scope:** Go server, `POST /text-embed`
-- **Affected:** clients that compress or re-encode the request body
-- **Source:** `go/internal/server/text_embed.go` `readJSONBody`
-- **Status:** open
-- **Fix:** answer 415 for a charset that is not `utf-*` and for a
-  `Content-Encoding` other than identity, or inflate the three encodings; pin
-  the choice in `go/cmd/reveries/text_embed_test.go`.
-
 ## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
 
 `filepath.WalkDir(base)` does not follow a symlinked root, and the watch scan
@@ -1074,22 +1021,6 @@ types are case-insensitive.
 - **Status:** open
 - **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
   parse the media type with `.strip().lower()`.
-
-## RV150 — `apiServer.timeout: 0` makes every semantic search fail at once (2026-10-12, open)
-
-`SemanticQuery.post` and `textEmbed.forward` pass the configured timeout
-straight to `context.WithTimeout`, while the plugin client (`serviceDefaults`)
-treats ≤ 0 as 30 s. `NewSemanticQuery(url, 0).post("dog")` fails with
-`context deadline exceeded`, and `TextEmbedHandler(url, 0, …)` answers 502
-`ml_api_unavailable`.
-
-- **Severity:** low
-- **Scope:** Go server, semantic search and `/api/text-embed`
-- **Affected:** every configuration with `extractor.apiServer.timeout: 0`
-- **Source:** `go/internal/server/semantic.go` `post`, `go/internal/server/text_embed.go` `forward`
-- **Measured:** `go/internal/server/semantic_test.go::TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime`
-- **Status:** open
-- **Fix:** apply the plugin client's default in both places.
 
 ## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, open)
 

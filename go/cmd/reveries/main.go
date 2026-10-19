@@ -454,7 +454,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		return
 	}
 
-	text, display, err := server.QueryText(request.URL.Query()["q"])
+	text, display, err := server.RequestQueryText(request.URL.Query())
 	var selected []*query.Entry
 	if err == nil {
 		selected, err = gallery.query(request, generation.entries, text)

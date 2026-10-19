@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
+	"fmt"
+	"net"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
@@ -156,6 +159,48 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 		"Failed to parse query '(': Error: "
 	if recorder.Code != 400 || !strings.HasPrefix(errorMessage(t, recorder), prefix) {
 		t.Errorf("q=(: status %d, body %s", recorder.Code, recorder.Body)
+	}
+}
+
+func TestBracketedQueryParametersFailLikeARepeatedOne(t *testing.T) {
+	routes := newRoutes(t, "")
+
+	for _, query := range []string{"q[]=a", "q[0]=a", "q[x]=y", "q=b&q[]=a"} {
+		recorder := databaseCall(query, nil).serve(routes)
+		if recorder.Code != 400 {
+			t.Errorf("%s: status %d, want 400", query, recorder.Code)
+			continue
+		}
+		if got := errorMessage(t, recorder); !strings.HasSuffix(
+			got, "TypeError: text?.trim is not a function",
+		) {
+			t.Errorf("%s: message %q", query, got)
+		}
+	}
+
+	if got := readDatabaseBody(t, databaseCall("q=boat&other[]=a", nil).serve(routes)); len(got.Data) == 0 {
+		t.Error("a bracketed parameter other than q changed the answer")
+	}
+}
+
+func TestAShareIDWithABadEscapeIsA400(t *testing.T) {
+	server := httptest.NewServer(newRoutes(t, ""))
+	defer server.Close()
+
+	for _, path := range []string{"/view/%zz", "/share/%zz"} {
+		connection, err := net.Dial("tcp", server.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = fmt.Fprintf(connection, "GET %s HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		status, err := bufio.NewReader(connection).ReadString('\n')
+		_ = connection.Close()
+		if err != nil || !strings.HasPrefix(status, "HTTP/1.1 400 ") {
+			t.Errorf("%s: %q, %v", path, status, err)
+		}
 	}
 }
 
