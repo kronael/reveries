@@ -104,10 +104,8 @@ func TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum(t *testing.T) {
 	t.Fatalf("a.jpg is missing or has no checksum: %+v", result.Index.Data)
 }
 
-// The index and its journal are created through os.CreateTemp, which leaves
-// them at 0600 regardless of the umask, so another user cannot read them.
+// The index and its journal follow the umask, so another user can read them.
 func TestIndexFilePermissionsFollowUmask(t *testing.T) {
-	t.Skip("RV108: os.CreateTemp leaves index and journal at 0600")
 	old := syscall.Umask(0o022)
 	defer syscall.Umask(old)
 	root := t.TempDir()

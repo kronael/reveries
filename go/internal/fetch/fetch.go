@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
@@ -443,7 +444,7 @@ func mergeEventsAtomic(filename string, remote []events.Event) error {
 		if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 			return err
 		}
-		temporary, err := os.CreateTemp(filepath.Dir(filename), ".fetch-events-empty-*")
+		temporary, err := atomicfile.Create(filename, ".fetch-events-empty-")
 		if err != nil {
 			return err
 		}
@@ -469,7 +470,7 @@ func atomicWrite(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".fetch-*")
+	temporary, err := atomicfile.Create(filename, ".fetch-")
 	if err != nil {
 		return err
 	}

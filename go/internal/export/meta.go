@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/events"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 )
@@ -310,7 +311,7 @@ func writeMetadataSidecar(
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".xmp-*")
+	temporary, err := atomicfile.Create(filename, ".xmp-")
 	if err != nil {
 		return err
 	}

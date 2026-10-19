@@ -656,27 +656,6 @@ stays; the server load treats a 0-byte file as a missing one.
 - **Fix:** `readEvents` returns no events for a 0-byte file, like a missing
   one; test a server start on a 0-byte `events.db`.
 
-## RV108 — Storage files are world-writable and the catalogue files are owner-only (2026-10-12, open)
-
-`go/internal/storage/json_gzip.go` chmods to 0666, which ignores the umask, so
-previews and `exif.json` that the server serves and merges into the database
-can be overwritten by any local user. `os.CreateTemp` without a chmod leaves
-0600 in `go/internal/database/build.go`, `go/internal/index/index.go` (index
-and journals), `go/internal/export/meta.go` (which replaces the user's `.xmp`
-sidecars with 0600 copies) and the fetch-created `events.db`
-(`go/internal/fetch/fetch.go`), so a server that runs as another user or in a
-container cannot read them. Observed under umask 022: `photos.idx
--rw-------`, `database.db -rw-------`, `…-exif.json -rw-rw-rw-`.
-
-- **Severity:** medium
-- **Scope:** every file the pipeline writes
-- **Affected:** multi-user hosts and containers that run the server as another user
-- **Source:** `go/internal/storage/json_gzip.go`, `go/internal/database/build.go`, `go/internal/index/index.go`, `go/internal/export/meta.go`, `go/internal/fetch/fetch.go`
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestIndexFilePermissionsFollowUmask`, `go/internal/storage/rv_bugs_test.go::TestWriteStorageFileArtifactIsNotWorldWritable`
-- **Status:** open
-- **Fix:** one atomic-write helper that keeps the existing file's mode or
-  uses `0o666 &^ umask` for a new one.
-
 ## RV109 — Extractor and database `excludes` use `path.Match` (2026-10-12, open)
 
 `eligibleItem` and the database build match excludes with `path.Match` and
@@ -939,20 +918,6 @@ net/http's documented behaviour, not run.
 - **Status:** open
 - **Fix:** `IdleTimeout` (for example 120 s) and a body `ReadTimeout`; SSE is
   unaffected.
-
-## RV145 — `storage purge` never removes temp files left by a crash (2026-10-12, open)
-
-`PurgeOrphanFiles` only considers names that match the storage filename
-pattern, so `.gallery-write-*` and `/tmp/.gallery-media-*` survive every
-purge.
-
-- **Severity:** low
-- **Scope:** storage purge
-- **Affected:** every storage directory after a crash mid-write
-- **Source:** `go/internal/storage/purge_orphan_files.go`
-- **Measured:** `go/internal/storage/rv_bugs_test.go::TestPurgeRemovesLeftoverWriteTemporaries`
-- **Status:** open
-- **Fix:** remove the write temporaries during purge.
 
 ## RV146 — YAML merge keys are rejected as an unknown property (2026-10-12, open)
 

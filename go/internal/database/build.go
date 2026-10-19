@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
@@ -1014,7 +1015,7 @@ func writeCompressedAtomic(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".database-*")
+	temporary, err := atomicfile.Create(filename, ".database-")
 	if err != nil {
 		return err
 	}

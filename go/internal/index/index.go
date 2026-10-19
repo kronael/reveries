@@ -20,6 +20,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
@@ -804,7 +805,7 @@ func writeJSONGzip(filename string, value any) (resultErr error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	handle, err := os.CreateTemp(dir, ".index-*")
+	handle, err := atomicfile.Create(filename, ".index-")
 	if err != nil {
 		return err
 	}

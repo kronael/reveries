@@ -13,6 +13,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
 
@@ -376,7 +377,7 @@ func writeAll(writer io.Writer, data []byte) (int, error) {
 
 func replaceFile(filename string, data []byte) (result error) {
 	directory := filepath.Dir(filename)
-	temporary, err := os.CreateTemp(directory, ".events-*")
+	temporary, err := atomicfile.Create(filename, ".events-")
 	if err != nil {
 		return err
 	}
@@ -388,15 +389,6 @@ func replaceFile(filename string, data []byte) (result error) {
 		}
 	}()
 
-	mode := os.FileMode(0o666)
-	if stat, statErr := os.Stat(filename); statErr == nil {
-		mode = stat.Mode().Perm()
-	} else if !errors.Is(statErr, os.ErrNotExist) {
-		return errors.Join(statErr, temporary.Close())
-	}
-	if err := temporary.Chmod(mode); err != nil {
-		return errors.Join(err, temporary.Close())
-	}
 	if _, err := writeAll(temporary, data); err != nil {
 		return errors.Join(err, temporary.Close())
 	}

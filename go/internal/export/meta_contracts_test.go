@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -108,6 +109,26 @@ func TestExportMetaRoundTripsTagsDateAndGPSThroughNativeImport(t *testing.T) {
 	if entries[0]["date"] != "2024-02-03T04:05:06.000Z" ||
 		entries[0]["latitude"] != -38.66418 || entries[0]["longitude"] != 143.10299 {
 		t.Fatalf("round-trip metadata=%#v", entries[0])
+	}
+}
+
+func TestSidecarRewriteKeepsItsMode(t *testing.T) {
+	old := syscall.Umask(0o077)
+	defer syscall.Umask(old)
+	sidecar := filepath.Join(t.TempDir(), "one.xmp")
+	copyXMPFixture(t, sidecar)
+	if err := os.Chmod(sidecar, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeMetadataSidecar(sidecar, []string{"hello"}, true, "/usr/bin/exiftool"); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(sidecar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("sidecar mode = %v, want its own 0644", info.Mode().Perm())
 	}
 }
 

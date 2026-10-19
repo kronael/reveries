@@ -172,6 +172,22 @@ func TestEventStoreProcess(t *testing.T) {
 	}
 }
 
+func TestNewEventsFileFollowsTheUmask(t *testing.T) {
+	old := syscall.Umask(0o022)
+	defer syscall.Umask(old)
+	filename := filepath.Join(t.TempDir(), "events.db")
+	if _, err := AcceptOne(filename, storeTestEvent("event-1", "red")); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("events.db mode = %v, want 0644 under umask 022", info.Mode().Perm())
+	}
+}
+
 func TestAppendSurvivesProcessRestart(t *testing.T) {
 	filename := filepath.Join(t.TempDir(), "events.ndjson")
 	command := eventStoreCommand(

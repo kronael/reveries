@@ -220,13 +220,14 @@ func removeOrphan(
 	}
 	stats.Files++
 	stats.FileSize += float64(info.Size())
-	if !storageFilenamePattern.MatchString(filename) {
-		return nil
-	}
-	idPrefix := strings.NewReplacer("/", "", "\\", "").Replace(directory)
-	id := idPrefix + filename[:36]
-	if validIDs[id] {
-		return nil
+	if !strings.HasPrefix(filename, writeTemporaryPrefix) {
+		if !storageFilenamePattern.MatchString(filename) {
+			return nil
+		}
+		idPrefix := strings.NewReplacer("/", "", "\\", "").Replace(directory)
+		if validIDs[idPrefix+filename[:36]] {
+			return nil
+		}
 	}
 	if !dryRun {
 		path, err := resolveStoragePath(base, nodePathJoin(directory, filename))

@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 )
 
 func readJSONGzipFile(filename string, target any) error {
@@ -52,11 +54,13 @@ func writeJSONGzipFile(filename string, data []byte) error {
 	return writeSafe(filename, compressed.Bytes())
 }
 
+const writeTemporaryPrefix = ".gallery-write-"
+
 func writeSafe(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o777); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".gallery-write-*")
+	temporary, err := atomicfile.Create(filename, writeTemporaryPrefix)
 	if err != nil {
 		return err
 	}
@@ -68,9 +72,6 @@ func writeSafe(filename string, data []byte) error {
 			_ = os.Remove(temporaryName)
 		}
 	}()
-	if err := temporary.Chmod(0o666); err != nil {
-		return errors.Join(err, temporary.Close())
-	}
 	if _, err := temporary.Write(data); err != nil {
 		return errors.Join(err, temporary.Close())
 	}

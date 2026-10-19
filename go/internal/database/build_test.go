@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -98,6 +99,27 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 	if !reflect.DeepEqual(after, before) || !afterStat.ModTime().Equal(beforeStat.ModTime()) ||
 		afterStat.Size() != beforeStat.Size() {
 		t.Fatalf("no-op build changed database persistence")
+	}
+}
+
+func TestBuildWritesTheDatabaseUnderTheUmask(t *testing.T) {
+	old := syscall.Umask(0o022)
+	defer syscall.Umask(old)
+	root := t.TempDir()
+	indexFile, _ := createIndexedMedia(t, root, "one.jpg", "one")
+	databaseFile := filepath.Join(root, "database.db")
+	if _, err := Build(context.Background(), BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
+		DatabaseFile: databaseFile,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(databaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("database.db mode = %v, want 0644 under umask 022", info.Mode().Perm())
 	}
 }
 

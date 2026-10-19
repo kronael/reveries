@@ -17,6 +17,22 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/events"
 )
 
+func TestEmptyEventsFileFollowsTheUmask(t *testing.T) {
+	old := syscall.Umask(0o022)
+	defer syscall.Umask(old)
+	filename := filepath.Join(t.TempDir(), "events.db")
+	if err := mergeEventsAtomic(filename, nil); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("events.db mode = %v, want 0644 under umask 022", info.Mode().Perm())
+	}
+}
+
 func TestOnceMergesTwoGalleriesThroughPrefix(t *testing.T) {
 	preview := "aa/bb/remote-preview-800.jpg"
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
