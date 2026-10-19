@@ -26,7 +26,7 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
-const shutdownTimeout = 10 * time.Second
+const shutdownTimeout = 5 * time.Second
 
 type sourceLaunch struct {
 	Import       bool
@@ -256,16 +256,22 @@ func readDatabase(file string) (*common.JSObject, []*query.Entry, error) {
 	return header, entries, nil
 }
 
+func newHTTPServer(address string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              address,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+}
+
 func serveWithContext(
 	ctx context.Context,
 	gallery *Gallery,
 	sources sourceLaunch,
 ) error {
-	httpServer := &http.Server{
-		Addr:              gallery.Address,
-		Handler:           gallery.routes(),
-		ReadHeaderTimeout: 10 * time.Second,
-	}
+	httpServer := newHTTPServer(gallery.Address, gallery.routes())
 
 	listener, err := net.Listen("tcp", gallery.Address)
 	if err != nil {
@@ -325,6 +331,9 @@ func serveWithContext(
 	shutdownContext, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	shutdownErr := httpServer.Shutdown(shutdownContext)
+	if errors.Is(shutdownErr, context.DeadlineExceeded) {
+		shutdownErr = httpServer.Close()
+	}
 	<-serverDone
 	if runErr == context.Canceled && ctx.Err() != nil {
 		runErr = nil
@@ -428,9 +437,9 @@ func (gallery *Gallery) handleHealth(writer http.ResponseWriter, _ *http.Request
 
 func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request) {
 	if err := gallery.readinessError(); err != nil {
+		gallery.logf("Not ready: %s", err)
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{
 			"status": "reload failed",
-			"error":  err.Error(),
 		})
 		return
 	}

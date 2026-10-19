@@ -493,7 +493,6 @@ func TestAFourKiBListIsAnswered(t *testing.T) {
 // The unauthenticated /ready probe answers with the reload error, which names
 // the absolute database path and the parse failure.
 func TestReadyDoesNotRevealPaths(t *testing.T) {
-	t.Skip("RV131: /ready answers with the reload error text")
 	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
 	if err != nil {
 		t.Fatal(err)
@@ -527,25 +526,24 @@ func TestReadyDoesNotRevealPaths(t *testing.T) {
 	}
 }
 
-// ServeMux builds the path-cleaning 307 from the path after the prefix was
-// stripped, so its Location is root-absolute and leaves the prefix.
+// An unclean path is a 404: the ServeMux cleaning 307 would be built after the
+// prefix was stripped, so its Location would leave the prefix.
 func TestACleaningRedirectKeepsThePrefix(t *testing.T) {
-	t.Skip("RV135: the cleaning redirect is built after the prefix is stripped")
 	routes := newRoutes(t, withUsers+"  prefix: /reveries\n")
 	recorder := call{path: "/reveries/files//x.jpg", peer: remote}.serve(routes)
 	location := recorder.Header().Get("Location")
-	if strings.HasPrefix(location, "/") && !strings.HasPrefix(location, "/reveries/") {
-		t.Errorf("Location %q leaves the prefix", location)
+	if recorder.Code != http.StatusNotFound || location != "" {
+		t.Errorf("status %d Location %q, want 404 without a Location", recorder.Code, location)
 	}
 }
 
 // A zero suffix length passes isByteRangeSpec, and net/http answers 206 with
 // an empty inverted Content-Range instead of 416.
 func TestAZeroSuffixRangeIsUnsatisfiable(t *testing.T) {
-	t.Skip("RV136: a zero suffix range reaches net/http as satisfiable")
 	headers := map[string]string{"Range": "bytes=-0"}
 	recorder := call{path: "/files/" + previewPath, peer: loopback, headers: headers}.serve(newRoutes(t, ""))
-	if recorder.Code != http.StatusRequestedRangeNotSatisfiable {
-		t.Errorf("status %d Content-Range %q, want 416", recorder.Code, recorder.Header().Get("Content-Range"))
+	if recorder.Code != http.StatusRequestedRangeNotSatisfiable ||
+		recorder.Header().Get("Content-Range") != "bytes */3230" {
+		t.Errorf("status %d Content-Range %q, want 416 bytes */3230", recorder.Code, recorder.Header().Get("Content-Range"))
 	}
 }

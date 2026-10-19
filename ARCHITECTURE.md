@@ -170,14 +170,21 @@ gate and every other route behind it. A gallery without users has no gate.
 
 The routes work at `/` and behind a proxy that strips `/reveries/`, and
 generated browser URLs stay relative. An unknown API route returns an API
-error, not the index HTML.
+error, not the index HTML. A path that is not clean, such as `//` or `..`
+segments, answers 404 and is never redirected.
+
+The server closes a connection that is idle for 120 s or whose request takes
+longer than 60 s to arrive. A stop waits 5 s for open responses, then closes
+them and exits 0. A zero suffix range (`bytes=-0`) answers 416 with
+`Content-Range: bytes */<size>`.
 
 The server supports TLS files, route prefixes, compression, source downloads,
 static browser assets, and safe byte ranges. It sends no CORS headers. It
 watches the database and event files. A successful replacement creates one
 new generation with event projections and derived metadata. SSE tells open
-browsers to refresh their loaded pages. A failed replacement keeps the last valid generation and makes
-`/ready` report the failure. See [reload logic](go/cmd/reveries/reload.go) and
+browsers to refresh their loaded pages. A failed replacement keeps the last
+valid generation and makes `/ready` answer 503 `{"status":"reload failed"}`
+and log the error. See [reload logic](go/cmd/reveries/reload.go) and
 [generation state](go/cmd/reveries/state.go).
 
 ## Authentication and access scope

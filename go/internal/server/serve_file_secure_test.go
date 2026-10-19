@@ -54,3 +54,14 @@ func TestServeOpenFileUsesTheOpenedDescriptor(t *testing.T) {
 		t.Fatalf("status = %d, body = %q", response.Code, response.Body.String())
 	}
 }
+
+func TestIsZeroSuffixRangeNeedsEveryRangeToBeZero(t *testing.T) {
+	for header, want := range map[string]bool{
+		"bytes=-0": true, "bytes=-00": true, "bytes=-0, -0": true,
+		"bytes=-1": false, "bytes=0-0": false, "bytes=0-1,-0": false,
+	} {
+		if got := isZeroSuffixRange(header); got != want {
+			t.Errorf("%q = %v, want %v", header, got, want)
+		}
+	}
+}
