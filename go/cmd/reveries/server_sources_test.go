@@ -113,6 +113,47 @@ func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 	}
 }
 
+func TestServeKeepsServingWhenTheStartupImportFails(t *testing.T) {
+	gallery, launch, databaseFile, _ := sourceServerFixture(t)
+	var logs lockedBuffer
+	if _, err := configureServerLogger(
+		gallery, []loggerConfig{{Type: "console", Level: "error"}}, &logs,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(databaseFile, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() {
+		result <- serveWithContext(ctx, gallery, launch)
+	}()
+	baseURL := "http://" + gallery.Address
+	deadline := time.Now().Add(8 * time.Second)
+	for !strings.Contains(logs.String(), "Failed to import sources") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no import failure logged: %q", logs.String())
+		}
+		select {
+		case err := <-result:
+			t.Fatalf("server stopped on a startup import failure: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
+	}
+	waitForHTTPStatus(t, result, baseURL+"/health", http.StatusOK)
+	if err := os.Remove(databaseFile); err != nil {
+		t.Fatal(err)
+	}
+	waitForServedEntries(t, result, baseURL+"/api/database.json", 1)
+	cancel()
+	if err := waitForServeResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type lockedBuffer struct {
 	mutex  sync.Mutex
 	buffer bytes.Buffer
