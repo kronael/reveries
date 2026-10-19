@@ -60,6 +60,28 @@ func TestStartupReplayProjectsTagsAcrossAllServedViewsAndRestart(t *testing.T) {
 	}
 }
 
+func TestAnEmptyEventsFileLoadsLikeAMissingOne(t *testing.T) {
+	directory := t.TempDir()
+	databaseFile := filepath.Join(directory, "database.db")
+	eventsFile := filepath.Join(directory, "events.db")
+	mustReplaceDatabase(t, databaseFile, []json.RawMessage{
+		json.RawMessage(`{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"image","files":[]}`),
+	})
+	mustReplaceBytes(t, eventsFile, nil)
+	gallery, err := loadGallery(stateTestConfig(t, databaseFile, eventsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries := databaseResponse(t, gallery, ""); len(entries) != 1 {
+		t.Fatalf("entries = %v", entries)
+	}
+	response := httptest.NewRecorder()
+	gallery.handleEvents(response, httptest.NewRequest(http.MethodGet, "/api/events.json", nil))
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("events.json = %d %s", response.Code, response.Body)
+	}
+}
+
 func TestAcceptedTagProjectsBeforeTheHTTPReply(t *testing.T) {
 	gallery := stateTestGallery(t, []json.RawMessage{
 		json.RawMessage(`{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"image","files":[]}`),

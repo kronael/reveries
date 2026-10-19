@@ -515,27 +515,6 @@ drops them, and `storage purge` can then delete their previews.
 - **Fix:** walk `filepath.EvalSymlinks(base)` and keep `Base` as the
   configured path; the same in `sourceFingerprint`.
 
-## RV97 — A 0-byte events.db stops the server from starting and `Accept` cannot repair it (2026-10-12, open)
-
-`go/internal/events/file.go` opens the file with `O_CREATE` before the first
-write, so a kill or a power loss in between leaves 0 bytes. `readUnlocked`
-returns `No event header found` before `appendUnlocked`, which handles size 0,
-runs, and a failed events read aborts the load in `go/cmd/reveries/state.go`
-and `main.go`. Observed: `: > config/events.db` then `Failed: read events
-…/events.db: No event header found`, exit 1; `AcceptOne` on the empty file
-fails while `AppendOne` on it succeeds. The `Read` error on an empty file is
-the Node contract and stays.
-
-- **Severity:** high
-- **Scope:** events store, server start
-- **Affected:** every gallery after a crash between the create and the first event write
-- **Source:** `go/internal/events/file.go` (the `O_CREATE` open), `go/internal/events/accept.go` `readUnlocked`
-- **Measured:** `go/internal/events/rv_bugs_test.go::TestAcceptOneRecoversAnEmptyEventsFile`
-- **Status:** open
-- **Fix:** write the first append through a temp file, fsync and link so an
-  empty file cannot exist; let `Accept` treat a size-0 file like a missing
-  one.
-
 ## RV98 — Every ffmpeg run, video transcodes included, is capped at 30 s (2026-10-12, open)
 
 `runTool` applies `ToolTimeout` to every tool, `renderFile` runs the video
@@ -636,26 +615,6 @@ the pattern runs.
 - **Measured:** `go/internal/extractor/rv_bugs_test.go::TestExtractorExcludesMatchNestedFiles`
 - **Status:** open
 - **Fix:** export the index's gitignore matcher and use it in both places.
-
-## RV110 — Each tag edit reloads the whole server database and refreshes browser pages (2026-10-12, open)
-
-The watcher sees the server's own append to `events.db` and calls `reload()`,
-which re-reads the full database and broadcasts `databaseReloaded`, although
-`acceptEvent` has already re-projected the events. Observed on the SSE stream
-after one `POST /api/events`: the event message, then
-`{"type":"server","action":"databaseReloaded"}` about 100 ms later. Every
-browser refreshes its loaded page for each message. Viewers also refresh the
-current entry. Event POSTs wait on `refreshMutex` during the full server reload.
-
-- **Severity:** medium
-- **Scope:** Go server, event handling
-- **Affected:** every tag edit and every connected browser
-- **Source:** `go/cmd/reveries/reload.go` `watchFiles`, `go/cmd/reveries/state.go` `acceptEvent`
-- **Measured:** `go/cmd/reveries/reload_test.go::TestAnAcceptedEventDoesNotReloadTheDatabase`
-- **Status:** open
-- **Fix:** when only the events file changed, take the `reloadEventsLocked`
-  path without the broadcast, or record the file version after the server's
-  own accept.
 
 ## RV111 — A whole video preview is read into memory, and all entry metadata is held until extraction ends (2026-10-12, open)
 
@@ -1199,20 +1158,6 @@ limit is the chosen trade-off against unbounded memory.
   rate to the front proxy and say so in the deploy guide.
 - **Default if nothing is decided:** (a).
 - no test — design.
-
-## RV178 — Every users-file save ends every open event stream (2026-10-18, open)
-
-`editUsers` builds a new `access` object for every save, including a
-display-name change (`go/cmd/reveries/users.go:198`). `isStreamStale` compares
-that pointer with the one an event stream saw when it opened
-(`go/cmd/reveries/events.go:246`), so each save ends the stream of every user,
-not only of the user it changed. Browsers reconnect, so the cost is churn, not
-a lost update.
-
-- **Status:** open (record only).
-- **Fix:** end a stream only when its own user's entry changed, or compare a
-  version of the user's access instead of the object pointer.
-- **Test:** none yet; the entry records the defect without code.
 
 ## RV179 — A list of ids that start with a letter parses in exponential time (2026-10-19, proposed)
 

@@ -43,11 +43,9 @@ func TestDatabaseWatcherLoadsChangesBeforeStartup(t *testing.T) {
 	})
 }
 
-// The watcher sees the server's own append to events.db and runs the full
-// reload, which re-reads the database and broadcasts databaseReloaded,
-// although acceptEvent has already re-projected the events.
+// acceptEvent re-projects the events itself, so the watcher takes the server's
+// own append to events.db for a change it has already loaded.
 func TestAnAcceptedEventDoesNotReloadTheDatabase(t *testing.T) {
-	t.Skip("RV110: the watcher reloads the database on the server's own event append")
 	synctest.Test(t, func(t *testing.T) {
 		gallery := stateTestGallery(t, []json.RawMessage{
 			json.RawMessage(`{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","type":"image","name":"first","files":[]}`),

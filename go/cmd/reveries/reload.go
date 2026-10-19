@@ -52,7 +52,8 @@ func (gallery *Gallery) watchFiles(
 			nextDatabase := versionOf(gallery.DatabaseFile)
 			nextEvents := versionOf(gallery.EventsFile)
 			databaseChanged := nextDatabase != databaseVersion
-			eventsChanged := nextEvents != eventsVersion
+			eventsChanged := nextEvents != eventsVersion &&
+				!gallery.isProjectedFrom(nextEvents)
 			databaseVersion = nextDatabase
 			eventsVersion = nextEvents
 			if databaseChanged {
