@@ -12,7 +12,10 @@ const (
 	ParseErrorSyntax ParseErrorKind = "syntax"
 	ParseErrorLexer  ParseErrorKind = "lexer"
 	ParseErrorEmpty  ParseErrorKind = "empty-results"
+	ParseErrorLimit  ParseErrorKind = "too-complex"
 )
+
+const maxParseStates = 50_000
 
 type ParseError struct {
 	Kind      ParseErrorKind
@@ -180,8 +183,11 @@ func newColumn(grammar *grammar, index int) *column {
 	}
 }
 
-func (column *column) process() {
+func (column *column) process(budget int) bool {
 	for index := 0; index < len(column.states); index++ {
+		if len(column.states) > budget {
+			return false
+		}
 		current := column.states[index]
 		if current.complete {
 			current.finish()
@@ -211,6 +217,7 @@ func (column *column) process() {
 		column.wants[expected.name] = wanted
 		column.predict(expected.name, wanted)
 	}
+	return true
 }
 
 func (column *column) predict(name string, wantedBy *wantedStates) {
@@ -229,18 +236,20 @@ type earleyParser struct {
 	lexer   *lexer
 	table   []*column
 	current int
+	states  int
 }
 
 func newEarleyParser(grammar *grammar, text string) *earleyParser {
 	first := newColumn(grammar, 0)
 	first.wants[grammar.start] = &wantedStates{}
 	first.predict(grammar.start, first.wants[grammar.start])
-	first.process()
+	first.process(maxParseStates)
 	return &earleyParser{
 		grammar: grammar,
 		text:    text,
 		lexer:   newLexer(text),
 		table:   []*column{first},
+		states:  len(first.states),
 	}
 }
 
@@ -268,7 +277,10 @@ func (parser *earleyParser) feed() ([]any, error) {
 				next.states = append(next.states, state.nextState(token))
 			}
 		}
-		next.process()
+		if !next.process(maxParseStates - parser.states) {
+			return nil, &ParseError{Kind: ParseErrorLimit, Message: "query too complex"}
+		}
+		parser.states += len(next.states)
 		if len(next.states) == 0 {
 			message := parser.reportError(token)
 			return nil, &ParseError{

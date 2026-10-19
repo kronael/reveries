@@ -183,7 +183,7 @@ func compareEntry(entry map[string]any, key, op, value string, kind CompareKind)
 	case CompareNumericField:
 		number, ok := entry[key].(float64)
 		if !ok {
-			return false
+			return op == "!="
 		}
 		return CompareNumbers(number, op, jsNumber(value))
 	case CompareRatio:
@@ -197,7 +197,7 @@ func compareEntry(entry map[string]any, key, op, value string, kind CompareKind)
 	case CompareDuration:
 		duration, ok := entry["duration"].(float64)
 		if !ok {
-			return false
+			return op == "!="
 		}
 		right, _ := ParseDuration(value)
 		return CompareNumbers(duration, op, right)

@@ -5,13 +5,17 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha1"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -441,21 +445,48 @@ func TestHTTPBasePathDoesNotMountRoutes(t *testing.T) {
 	}
 }
 
-// The Earley parser runs over an ambiguous Terms grammar, so a query of a few
-// hundred repeated words takes seconds and allocates hundreds of MiB; one
-// request can push the gallery past its 512 MiB limit.
+// The ambiguous Terms grammar makes the parse states of a long query grow
+// faster than its length, so a query past the state limit is refused.
 func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
-	t.Skip("RV90: the ambiguous Terms grammar makes the Earley parse super-linear")
 	routes := newRoutes(t, "")
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
+	recorder := call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if allocated := (after.TotalAlloc - before.TotalAlloc) >> 20; elapsed > time.Second || allocated > 64 {
 		t.Errorf("an 800-byte query took %v and allocated %d MiB", elapsed, allocated)
+	}
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "query too complex") {
+		t.Errorf("an 800-byte query = %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestTheMCPSearchRefusesAQueryTooComplex(t *testing.T) {
+	server := httptest.NewServer(newRoutes(t, ""))
+	defer server.Close()
+	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 400)})
+	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "query too complex") {
+		t.Errorf("search = %+v", result)
+	}
+}
+
+// A value that starts with a digit lexes as one token, so a list of them has
+// one parse.
+func TestAFourKiBListIsAnswered(t *testing.T) {
+	ids := []string{}
+	for index := 0; len(ids) < 100; index++ {
+		id := fmt.Sprintf("%x", sha1.Sum([]byte(strconv.Itoa(index))))
+		if id[0] <= '9' {
+			ids = append(ids, id)
+		}
+	}
+	text := "tags in (" + strings.Join(ids, ",") + ")"
+	recorder := call{path: "/api/database.json?q=" + url.QueryEscape(text), peer: loopback}.serve(newRoutes(t, ""))
+	if len(text) < 4096 || recorder.Code != http.StatusOK {
+		t.Errorf("a %d-byte list = %d %s", len(text), recorder.Code, recorder.Body.String())
 	}
 }
 

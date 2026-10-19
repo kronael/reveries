@@ -115,39 +115,6 @@ removing it changes what every paginated client receives.
 - **Status:** open
 - **Fix:**
 
-## RV22 — A non list tags value crashes a tag query (2026-08-02, open)
-
-The list filter tests `v.tags?.length` and then calls `v.tags.find(...)`. A
-string has a length but no find, so an entry whose tags are a string throws a
-TypeError and the whole query fails rather than that entry not matching. The
-database writes tags as a list, so this needs malformed data to reach, but a
-hand edited database or a plugin that sets the field would do it. The Go port
-keeps a guard and treats such an entry as not matching, which is a deliberate
-divergence on input that cannot legitimately occur.
-
-- **Severity:** low
-- **Scope:** query list filter
-- **Affected:** any query for a tag against a malformed entry
-- **Source:** `go/internal/query/filters.go` `InListFilter`
-- **Status:** open
-- **Fix:**
-
-## RV24 — The loose comparison throws on a numeric field (2026-08-02, open)
-
-The comparison for the `~` operator reads `value?.includes(right)`. A number
-has no includes, so a query such as `width~100` throws a TypeError and the
-whole query fails rather than that entry not matching. The optional chain
-guards only against a null value, not against one of the wrong type. The Go
-port returns no match for the operator on a number, which is a deliberate
-divergence on input the query grammar allows but the filter cannot serve.
-
-- **Severity:** medium
-- **Scope:** query comparison filter
-- **Affected:** any loose comparison against a numeric field
-- **Source:** `go/internal/query/compare.go` (the `~` case)
-- **Status:** open
-- **Fix:**
-
 ## RV28 — The extractor migration writes through a missing object (2026-08-02, open)
 
 `migrateExtractorConfig` moves a configured `extractor.geoAddressLanguage` into
@@ -530,25 +497,6 @@ under any prefix.
   are relative. `go/cmd/reveries/auth_test.go` pins the relative base, and
   `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
 
-## RV78 — Go lowercases text differently from JavaScript for two letters (2026-10-04, open)
-
-`query.ToLower` calls `strings.ToLower`, which maps each rune on its own.
-`String.prototype.toLowerCase` applies Unicode special casing: `İ` (U+0130)
-becomes `i` plus U+0307 where Go gives `i`, and a capital sigma at the end of a
-word becomes `ς` where Go gives `σ`. A bare word is lowercased on both sides of
-a match (`StringifyEntry`'s text and the needle), so a query still matches its
-own text in Go; a query for `σ` matches `ΟΔΟΣ` in Go and not in the oracle.
-The query fixtures carry no such letters.
-
-- **Severity:** low
-- **Scope:** query matching, non-Latin and Turkish text
-- **Affected:** every comparison that lowercases (`ToLower` in `go/internal/query/filter_utils.go`)
-- **Source:** `go/internal/query/filter_utils.go` `ToLower`
-- **Status:** open
-- **Fix:** a `common.JSToLower` with the two rules (U+0130 expansion and the
-  Final_Sigma context), used by `ToLower`; pin it with a case that carries
-  both letters.
-
 ## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
 
 Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
@@ -601,27 +549,6 @@ neither.
 - **Fix:** answer 415 for a charset that is not `utf-*` and for a
   `Content-Encoding` other than identity, or inflate the three encodings; pin
   the choice in `go/cmd/reveries/text_embed_test.go`.
-
-## RV90 — A short repeated query exhausts memory and CPU (2026-10-12, open)
-
-The Earley parser runs over an ambiguous `Terms` grammar, so a query of
-repeated words grows super-linearly. Measured through `GET
-/api/database.json?q=a+a+a+…`: 800 bytes take 0.5 s and allocate 134 MiB,
-1600 bytes take 7.8 s and 859 MiB, 2200 bytes reach a live heap of 2 GiB, and a
-3200-byte parse kills the test process. The gallery runs under 512 MiB, so one
-request from any client the gate lets through kills the server. The MCP
-`search` tool accepts up to 1 MiB of query, and `a/a/a…` at 1600 bytes takes
-2.9 s.
-
-- **Severity:** high
-- **Scope:** query parser, `GET /api/database.json`, MCP `search`
-- **Affected:** every gallery that is reachable by a client
-- **Source:** `go/internal/query/parser.go` `feed`, `process`; reached from `go/cmd/reveries/main.go` `handleDatabase`
-- **Measured:** `go/cmd/reveries/http_routes_test.go::TestALongQueryIsBoundedInTimeAndMemory`
-- **Status:** open
-- **Fix:** cap the query length and the Earley states per column and answer
-  400 "query too complex"; the root fix makes `Terms`, `_` and `__`
-  unambiguous.
 
 ## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
 
@@ -1257,20 +1184,6 @@ killed.
 - **Fix:** a shutdown timeout shorter than the grace period, or a configured
   grace.
 
-## RV156 — `!=` on a missing numeric field: Go matches nothing, the browser matches (2026-10-12, open)
-
-`CompareNumericField` returns false when the field is absent, before the
-operator is looked at. `iso != 200` answers JS 5, Go 0; `latitude != 40.25`
-JS 5, Go 1.
-
-- **Severity:** low
-- **Scope:** query matching, numeric fields
-- **Affected:** every `!=` on `iso`, `width`, `height`, `latitude`, `longitude`, `duration`
-- **Source:** `go/internal/query/cmp_table.go` (the `CompareNumericField` case)
-- **Measured:** `go/internal/query/cmp_table_test.go::TestCompareEntryNotEqualMatchesAMissingNumber`
-- **Status:** open
-- **Fix:** `!=` matches an entry without the field.
-
 ## RV157 — Subcommand `--help` lists no options (2026-10-12, open)
 
 `writeCLIHelp` prints only the usage line for a command although 158 option
@@ -1504,3 +1417,26 @@ a lost update.
 - **Fix:** end a stream only when its own user's entry changed, or compare a
   version of the user's access instead of the object pointer.
 - **Test:** none yet; the entry records the defect without code.
+
+## RV179 — A list of ids that start with a letter parses in exponential time (2026-10-19, proposed)
+
+`ListValues` allows an empty `_` between two values, and an id such as
+`da4b9237bacccdf19c0760cab7aec4a8359010b0` lexes as an identifier followed by
+a value token, so it can also be read as two list values. Each such id doubles
+the parses. The parse state limit refuses the query as `query too complex`
+instead of exhausting memory, but a legitimate list of ids is refused with it:
+ten ids that start with a letter create 30,589 states, twenty are refused, and
+a list of 100 ids of which about a third start with a letter ran past ten
+minutes before the limit existed. A list of 100 ids that start with a digit
+parses in 9,744 states.
+
+It is not fixed here because a grammar without the empty separator changes
+which of several parses `Parse` selects for existing queries.
+
+- **Severity:** medium
+- **Scope:** query parser, `tags in (...)`, `tags all in (...)`
+- **Affected:** a list of about twenty values that lex as an identifier then a value
+- **Source:** `go/internal/query/grammar.go` `ListValues`
+- **Status:** proposed
+- **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
+  as one token, and compare every contract query result.

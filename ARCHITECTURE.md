@@ -508,7 +508,8 @@ An explicit `semantic:` term works on both paths.
 
 Compiled similar-image and face plugins resolve their seeds inside the same
 user-filtered generation. Hidden and missing seeds both yield no matches.
-Unknown comparison keys and operators return HTTP 400. Other unsupported
+Unknown comparison keys and operators return HTTP 400, and so does a query
+whose parse passes 50,000 Earley states (`query too complex`). Other unsupported
 constructs retain the limits recorded in [BUGS.md](BUGS.md).
 
 The [query reference](QUERIES.md) defines syntax, ordering, vector identity,
