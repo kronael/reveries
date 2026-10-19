@@ -656,47 +656,6 @@ stays; the server load treats a 0-byte file as a missing one.
 - **Fix:** `readEvents` returns no events for a 0-byte file, like a missing
   one; test a server start on a 0-byte `events.db`.
 
-## RV98 — Every ffmpeg run, video transcodes included, is capped at 30 s (2026-10-12, open)
-
-`runTool` applies `ToolTimeout` to every tool, `renderFile` runs the video
-transcode through it, and nothing sets `ToolTimeout` (`cli_extract.go` does
-not pass it), so the 30 s default holds and no setting changes it. A 90 s
-1080p clip fails with `ffmpeg exceeded 30s: context deadline exceeded` on every
-retry and blocks the import, and through RV96 the server.
-
-- **Severity:** high
-- **Scope:** video extraction
-- **Affected:** every video whose transcode takes longer than 30 s
-- **Source:** `go/internal/extractor/pipeline.go` `runTool`, `renderFile`
-- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout`
-- **Status:** open
-- **Fix:** no cap, or a configurable one, for transcodes; keep the short
-  timeout for probes.
-
-## RV99 — Service plugins receive the 128 px thumbnail, not the 800 px preview (2026-10-12, open)
-
-`firstPreview` walks `entry.Files` from the end and takes the first preview it
-meets. Previews are written 1920→128, so a fresh run sends the 128 px
-thumbnail to every service plugin and to the compiled extractors. On a resumed
-run `ReadEntryFiles` lists the storage directory unsorted and the pick becomes
-320 px. The Node extractor kept the sizes ≤ 800 and took the largest. The model
-gate (`tests/models/conftest.py` `load_jpeg`) feeds 800 px itself, which is why
-it never caught this. Observed with a fake service that decodes the JPEG it
-receives: fresh `[128]`, resumed `[320]`, want `[800]`. With real DETR weights
-on the repo fixtures: dog at 800 px `dog 1.0 + frisbee 0.95`, at 128 px
-`cat 0.89`; boat `boat 0.99 + boat 0.79` against `train 0.68`; sunflowers
-`potted plant 0.84` against `traffic light 0.92`. SigLIP and YuNet get the
-same input.
-
-- **Severity:** high
-- **Scope:** extraction input for every plugin service and compiled extractor
-- **Affected:** every embedding, object and face artifact extracted by the Go pipeline
-- **Source:** `go/internal/extractor/pipeline.go` `firstPreview`, `go/internal/storage/read_entry_files.go` (unsorted `Readdirnames`)
-- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns`
-- **Status:** open
-- **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
-  and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
-
 ## RV108 — Storage files are world-writable and the catalogue files are owner-only (2026-10-12, open)
 
 `go/internal/storage/json_gzip.go` chmods to 0666, which ignores the umask, so

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -25,6 +26,7 @@ func ReadEntryFiles(entry Entry, storageDir string) (EntryFiles, error) {
 	if err != nil {
 		return EntryFiles{}, err
 	}
+	slices.Sort(files)
 	filenames := make([]string, 0, len(files))
 	for _, file := range files {
 		if strings.HasPrefix(file, paths.Prefix) {

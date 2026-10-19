@@ -23,11 +23,9 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 )
 
-// A video transcode through renderFile gets at least a ten-minute budget;
-// every tool run goes through runTool, which caps it at the 30 s default
-// ToolTimeout that nothing configures.
+// A video transcode through renderTranscode gets at least a ten-minute
+// budget, not the 30 s default ToolTimeout that nothing configures.
 func TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout(t *testing.T) {
-	t.Skip("RV98: runTool caps every tool at the 30 s default ToolTimeout")
 	var budget time.Duration
 	options := PipelineOptions{Runner: runnerFunc(func(ctx context.Context, _ string, arguments ...string) ([]byte, error) {
 		if deadline, ok := ctx.Deadline(); ok {
@@ -36,11 +34,30 @@ func TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout(t *testing.T) {
 		return nil, os.WriteFile(arguments[len(arguments)-1], []byte("x"), 0o644)
 	})}
 	setPipelineDefaults(&options)
-	if _, err := renderFile(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
+	if _, err := renderTranscode(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
 		t.Fatal(err)
 	}
 	if budget != 0 && budget < 10*time.Minute {
 		t.Fatalf("video transcode budget is %s, want at least 10m", budget)
+	}
+}
+
+func TestStillRenderKeepsTheToolTimeout(t *testing.T) {
+	var budget time.Duration
+	options := PipelineOptions{Runner: runnerFunc(func(ctx context.Context, _ string, arguments ...string) ([]byte, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Error("still render has no deadline")
+		}
+		budget = time.Until(deadline)
+		return nil, os.WriteFile(arguments[len(arguments)-1], []byte("x"), 0o644)
+	})}
+	setPipelineDefaults(&options)
+	if _, err := renderFile(context.Background(), options, ".jpg", options.FFmpeg, "-i", "in"); err != nil {
+		t.Fatal(err)
+	}
+	if budget > defaultToolTimeout {
+		t.Fatalf("still render budget is %s, want at most %s", budget, defaultToolTimeout)
 	}
 }
 
@@ -104,11 +121,8 @@ func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
 }
 
 // A service plugin receives the 800 px preview whether or not the previews
-// already exist from an earlier run; firstPreview takes the last preview in
-// entry.Files, which is the 128 px thumbnail on a fresh run and whatever the
-// unsorted storage listing ends with on a resumed one.
+// already exist from an earlier run.
 func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
-	t.Skip("RV99: firstPreview takes the last preview in entry.Files")
 	for _, resumed := range []bool{false, true} {
 		name := "fresh"
 		if resumed {

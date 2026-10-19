@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -465,7 +466,7 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 		return nil
 	}
 	var preview []byte
-	if name := firstPreview(entry, options.StorageDir); name != "" {
+	if name := inferencePreview(entry, options.StorageDir); name != "" {
 		var err error
 		preview, err = os.ReadFile(name)
 		if err != nil {
@@ -584,7 +585,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 	previewSuffix := fmt.Sprintf("video-preview-%d.%s", options.VideoPreviewSize, options.VideoExtension)
 	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
 		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
-		data, err := renderFile(ctx, options, "."+options.VideoExtension, options.FFmpeg, arguments...)
+		data, err := renderTranscode(ctx, options, "."+options.VideoExtension, options.FFmpeg, arguments...)
 		if err != nil {
 			return err
 		}
@@ -1018,7 +1019,7 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 	if options.Services == nil {
 		return nil
 	}
-	preview := firstPreview(entry, options.StorageDir)
+	preview := inferencePreview(entry, options.StorageDir)
 	if preview == "" {
 		return nil
 	}
@@ -1076,7 +1077,33 @@ func firstPreview(entry *storage.Entry, storageDir string) string {
 	return ""
 }
 
+const inferencePreviewSize = 800
+
+var imagePreviewName = regexp.MustCompile(`image-preview-(\d+)\.jpg$`)
+
+func inferencePreview(entry *storage.Entry, storageDir string) string {
+	name, size := "", 0
+	for _, file := range entry.Files {
+		base := filepath.Base(file)
+		if match := imagePreviewName.FindStringSubmatch(base); match != nil {
+			width, _ := strconv.Atoi(match[1])
+			if width <= inferencePreviewSize && width > size {
+				name, size = file, width
+			}
+		} else if size == 0 && (strings.HasSuffix(base, "video-poster.jpg") || strings.HasSuffix(base, "raw-preview.jpg")) {
+			name = file
+		}
+	}
+	if name == "" {
+		return ""
+	}
+	return filepath.Join(storageDir, filepath.FromSlash(name))
+}
+
 func runTool(ctx context.Context, options PipelineOptions, name string, arguments ...string) ([]byte, error) {
+	if options.ToolTimeout <= 0 {
+		return options.Runner.Run(ctx, name, arguments...)
+	}
 	toolContext, cancel := context.WithTimeout(ctx, options.ToolTimeout)
 	defer cancel()
 	output, err := options.Runner.Run(toolContext, name, arguments...)
@@ -1084,6 +1111,11 @@ func runTool(ctx context.Context, options PipelineOptions, name string, argument
 		return nil, fmt.Errorf("%s exceeded %s: %w", name, options.ToolTimeout, toolContext.Err())
 	}
 	return output, err
+}
+
+func renderTranscode(ctx context.Context, options PipelineOptions, extension, command string, arguments ...string) ([]byte, error) {
+	options.ToolTimeout = 0
+	return renderFile(ctx, options, extension, command, arguments...)
 }
 
 func maxPreviewSize(sizes []int) int {
