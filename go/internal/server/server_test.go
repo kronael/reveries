@@ -232,30 +232,27 @@ func TestIsShareIDAcceptsWordIdsOfFourToFortyCharacters(t *testing.T) {
 	}
 }
 
-// The preview comparator subtracts whole regular expression matches, so it is
-// always NaN and never reorders. See BUGS.md RV12.
-func TestSocialMetaTagsTakesTheLastImagePreview(t *testing.T) {
+func TestSocialMetaTagsTakesTheLargestImagePreview(t *testing.T) {
 	entry := MetaEntry{
 		ID:       "0123456789",
 		Files:    []string{"holiday/beach.jpg"},
-		Previews: []string{"a-image-preview-1920.jpg", "b-image-preview-320.jpg", "c-video-preview.mp4"},
+		Previews: []string{"a-image-preview-800.jpg", "b-image-preview-1920.jpg", "c-image-preview-320.jpg", "d-video-preview.mp4"},
 		Width:    "4032",
 		Height:   "3024",
 	}
 	tags := SocialMetaTags(entry, MetaRequest{Protocol: "http", Host: "host"})
 
-	if !strings.Contains(tags, "/files/b-image-preview-320.jpg") {
-		t.Errorf("tags = %q, want the last image preview", tags)
+	if !strings.Contains(tags, "/files/b-image-preview-1920.jpg") {
+		t.Errorf("tags = %q, want the largest image preview", tags)
 	}
 	if !strings.Contains(tags, `og:title" content="beach.jpg"`) {
 		t.Error("title was not reduced to the file name")
 	}
-	// The width tag carries the height and the height tag the width.
-	if !strings.Contains(tags, `og:image:width" content="3024"`) {
-		t.Error("width tag does not carry the entry height")
+	if !strings.Contains(tags, `og:image:width" content="4032"`) {
+		t.Error("width tag does not carry the entry width")
 	}
-	if !strings.Contains(tags, `og:image:height" content="4032"`) {
-		t.Error("height tag does not carry the entry width")
+	if !strings.Contains(tags, `og:image:height" content="3024"`) {
+		t.Error("height tag does not carry the entry height")
 	}
 	if !strings.Contains(tags, `og:url" content="http://host/share/0123456"`) {
 		t.Error("share url does not use the seven character id")

@@ -146,14 +146,19 @@ func TestResolveOrdersDependenciesFirst(t *testing.T) {
 			want:    []string{"b", "a"},
 		},
 		{
-			label:   "an empty dependency name is satisfied",
-			plugins: []*PluginContext{plugin("a", "1.0.0", ""), plugin("b", "1.0.0")},
-			want:    []string{"a", "b"},
+			label:   "unscoped dependency with a major version",
+			plugins: []*PluginContext{plugin("a", "1.0.0", "b@1"), plugin("b", "1.5.0")},
+			want:    []string{"b", "a"},
 		},
 		{
-			label:   "only the first version segment is required",
-			plugins: []*PluginContext{plugin("a", "1.0.0", "b@1@9"), plugin("b", "1.5.0")},
-			want:    []string{"b", "a"},
+			label:   "scoped dependency",
+			plugins: []*PluginContext{plugin("a", "1.0.0", "@scope/b"), plugin("@scope/b", "1.0.0")},
+			want:    []string{"@scope/b", "a"},
+		},
+		{
+			label:   "scoped dependency with a version",
+			plugins: []*PluginContext{plugin("a", "1.0.0", "@scope/b@1.2"), plugin("@scope/b", "1.2.3")},
+			want:    []string{"@scope/b", "a"},
 		},
 	}
 
@@ -207,10 +212,16 @@ func TestResolveReportsTheBlockedPlugin(t *testing.T) {
 			missingDep: "b@1.2.9",
 		},
 		{
-			label:      "scoped dependency never resolves",
-			plugins:    []*PluginContext{plugin("a", "1.0.0", "@scope/b"), plugin("@scope/b", "1.0.0")},
+			label:      "scoped version requirement is not met",
+			plugins:    []*PluginContext{plugin("a", "1.0.0", "@scope/b@2"), plugin("@scope/b", "1.0.0")},
 			name:       "a",
-			missingDep: "@scope/b",
+			missingDep: "@scope/b@2",
+		},
+		{
+			label:      "empty dependency",
+			plugins:    []*PluginContext{plugin("a", "1.0.0", ""), plugin("b", "1.0.0")},
+			name:       "a",
+			missingDep: "",
 		},
 	}
 

@@ -1,51 +1,3 @@
-## RV10 — Scoped plugin dependencies can never resolve (2026-08-02, open)
-
-The dependency resolver splits `name@version` on `@`, so a scoped dependency
-such as `@scope/plugin` parses as an empty name with required version
-`scope/plugin`. The empty name never matches a loaded plugin, so the dependent
-plugin is always reported as missing its dependency and `resolveValid` drops
-it. An empty dependency string is falsy and is silently treated as satisfied.
-Both behaviors are reproduced by the Go port; fixing them changes the loader
-contract and needs sign-off.
-
-- **Severity:** medium
-- **Scope:** plugin dependency resolution
-- **Affected:** any plugin that requires a scoped package
-- **Source:** `go/internal/plugins/resolve.go` `Resolve`
-- **Status:** open
-- **Fix:**
-
-## RV12 — Share preview selection never picks the largest preview (2026-08-02, open)
-
-The social meta tag middleware sorts image previews by
-`a.match(/-preview-(\d+)\./)?.[0]`, which is the whole match such as
-`-preview-800.` rather than the captured digits. Subtracting two strings yields
-NaN, a NaN comparator leaves the order unchanged, and `pop()` then takes the
-last preview in entry order instead of the largest. Shared links therefore
-advertise an arbitrary preview size. Fixing it changes the image every existing
-share link resolves to.
-
-- **Severity:** low
-- **Scope:** server social meta tags
-- **Affected:** preview image of shared links
-- **Source:** `go/internal/server/social_meta_tags.go` `lastImagePreview`
-- **Status:** open
-- **Fix:**
-
-## RV13 — Share meta tags report swapped image dimensions (2026-08-02, open)
-
-`og:image:width` is filled with `entry.height` and `og:image:height` with
-`entry.width`, so every shared link advertises transposed dimensions. The Go
-port reproduces the swap and pins it in `go/internal/server/server_test.go`;
-correcting it is a visible change to shared link previews.
-
-- **Severity:** low
-- **Scope:** server social meta tags
-- **Affected:** link previews on social platforms
-- **Source:** `go/internal/server/social_meta_tags.go` `SocialMetaTags`
-- **Status:** open
-- **Fix:**
-
 ## RV15 — Geo parse failure message quotes the runtime SyntaxError (2026-08-02, open)
 
 The geo reverse extractor logs a JSON parse failure as
@@ -761,24 +713,6 @@ purge.
 - **Measured:** `go/internal/storage/rv_bugs_test.go::TestPurgeRemovesLeftoverWriteTemporaries`
 - **Status:** open
 - **Fix:** remove the write temporaries during purge.
-
-## RV147 — The reserved-suffix check is bypassed by camelCase spelling (2026-10-12, open)
-
-`go/internal/plugins/service.go` compares the literal `entrySuffix` against
-the reserved suffixes and between services, while the database reads
-`storage.GetMetaKeyName(sha + "-" + suffix)`, which camelCases.
-`geoReverse.json`, `similarityEmbeddings.json` and `rawPreviewExif.json`
-register and land on the reserved keys `geoReverse`, `similarityEmbeddings`
-and `rawPreviewExif`; `semanticEmbeddings.json` would land on the embeddings
-service's key.
-
-- **Severity:** low
-- **Scope:** plugin service registration
-- **Affected:** every service descriptor with a camelCase suffix
-- **Source:** `go/internal/plugins/service.go` (the reserved and owned suffix checks)
-- **Measured:** `go/internal/plugins/service_test.go::TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix`
-- **Status:** open
-- **Fix:** compare the derived meta keys.
 
 ## RV148 — Multi-picture JPEGs are rejected with 400 (2026-10-12, open)
 

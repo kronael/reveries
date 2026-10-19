@@ -126,29 +126,17 @@ func mapName(plugins []*PluginContext) map[string]*PluginContext {
 }
 
 // findMissingDep returns the first dependency that is neither already ordered
-// nor satisfied by the ordered plugin's version.
-//
-// The TypeScript predicate returns the dependency string itself for an unknown
-// name, so an empty dependency string is falsy and counts as satisfied.
+// nor satisfied by the ordered plugin's version. An empty dependency is
+// missing.
 func findMissingDep(
 	dependencies []string,
 	names []string,
 	nameToPlugin map[string]*PluginContext,
 ) (string, bool) {
 	for _, nameValue := range dependencies {
-		// split('@') keeps every segment; only the first two are read, so
-		// "name@1@2" requires version "1" and "@scope/pkg" has an empty name.
-		parts := strings.Split(nameValue, "@")
-		name := parts[0]
-		requiredVersion := ""
-		if len(parts) > 1 {
-			requiredVersion = parts[1]
-		}
+		name, requiredVersion := splitDependency(nameValue)
 		if !contains(names, name) {
-			if nameValue != "" {
-				return nameValue, true
-			}
-			continue
+			return nameValue, true
 		}
 		if requiredVersion != "" {
 			pluginVersion := nameToPlugin[name].Plugin.Version
@@ -158,6 +146,16 @@ func findMissingDep(
 		}
 	}
 	return "", false
+}
+
+// splitDependency splits name@version at the last @ after the first character,
+// so a scoped name keeps its leading @.
+func splitDependency(dependency string) (string, string) {
+	at := strings.LastIndex(dependency, "@")
+	if at < 1 {
+		return dependency, ""
+	}
+	return dependency[:at], dependency[at+1:]
 }
 
 func contains(names []string, name string) bool {
