@@ -882,17 +882,6 @@ than the adapters, is not checked.
   the detector, YuNet and SFace, Whisper), CPU memory measured with the real
   weights, image size, and the code it removes.
 
-## RV172 — One photo is the cover of two groups in one rail (2026-10-18, open)
-
-The browse projection picks each group's cover on its own, so one section can
-show the same photo twice: in 2026, "All photos" and "cars" both use the red
-MG, and in 2023 and 2014 "All photos" and the only folder are the same photo.
-The client cannot drop a cover the server sends.
-
-- **Status:** open (record only).
-- **Fix:** pick covers that are distinct within a section, and leave out "All
-  photos" when the section has a single group with the same count.
-
 ## RV174 — A whitelisted address is never challenged, so it cannot sign in and sees an empty gallery (2026-10-18, needs sign-off)
 
 `Auth.Allow` admits a request from a whitelisted address (default `127/8`) as

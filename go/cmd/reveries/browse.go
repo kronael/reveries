@@ -33,6 +33,7 @@ type browseGroup struct {
 	Covers   []browseCover `json:"covers"`
 	identity string
 	member   *entryMetadata
+	runnerUp *entryMetadata
 	last     *entryMetadata
 }
 
@@ -154,6 +155,21 @@ func browseCoverOf(item searchItem) []browseCover {
 		return []browseCover{}
 	}
 	return []browseCover{{ID: item.ID, Type: item.Type, Width: item.Width, Height: item.Height, Previews: previews}}
+}
+
+func browseNewer(left, right *entryMetadata) bool {
+	return left.item.Date > right.item.Date ||
+		left.item.Date == right.item.Date && left.item.ID < right.item.ID
+}
+
+func browseNewest(first, second, metadata *entryMetadata) (*entryMetadata, *entryMetadata) {
+	if first == nil || browseNewer(metadata, first) {
+		return metadata, first
+	}
+	if second == nil || browseNewer(metadata, second) {
+		return first, metadata
+	}
+	return first, second
 }
 
 func browseStill(preview string) bool {
@@ -345,14 +361,13 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			if row.last != metadata {
 				row.Count++
 				row.last = metadata
+				if metadata.hasStill {
+					row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
+				}
 			}
 			if template.name < row.identity {
 				row.identity, row.Title = template.name, template.browseTitle
 				row.Query = browseQuery(scope, order, browseSectionQuery(section), template.Query)
-			}
-			if metadata.hasStill && (row.member == nil || metadata.item.Date > row.member.item.Date ||
-				metadata.item.Date == row.member.item.Date && metadata.item.ID < row.member.item.ID) {
-				row.member = metadata
 			}
 		}
 	}
@@ -396,6 +411,19 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			}
 			return strings.Compare(left.Key, right.Key)
 		})
+		if len(groupRows) == 2 && groupRows[0].Kind == "all" && groupRows[0].Count == groupRows[1].Count {
+			groupRows = groupRows[1:]
+		}
+		used := make(map[string]bool, len(groupRows))
+		for index := range groupRows {
+			group := &groupRows[index]
+			if group.member != nil && used[group.member.item.ID] && group.runnerUp != nil {
+				group.member = group.runnerUp
+			}
+			if group.member != nil {
+				used[group.member.item.ID] = true
+			}
+		}
 		for _, row := range groupRows {
 			rows = append(rows, row.browseRow)
 		}
