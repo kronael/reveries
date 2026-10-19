@@ -10,6 +10,8 @@ import (
 const (
 	statxSyscall = 332
 	statxBtime   = 0x00000800
+
+	atSymlinkNoFollow = 0x100
 )
 
 type statxTimestamp struct {
@@ -56,7 +58,7 @@ func birthtimeMillis(filename string, fallback float64) float64 {
 		statxSyscall,
 		directory,
 		uintptr(unsafe.Pointer(path)),
-		0,
+		atSymlinkNoFollow,
 		statxBtime,
 		uintptr(unsafe.Pointer(&data)),
 		0,

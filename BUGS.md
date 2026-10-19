@@ -623,48 +623,21 @@ request from any client the gate lets through kills the server. The MCP
   400 "query too complex"; the root fix makes `Terms`, `_` and `__`
   unambiguous.
 
-## RV95 — A symlinked source directory is indexed as empty and the command exits 0 (2026-10-12, open)
+## RV96 — A failed import or scan in server mode exits the server (2026-10-12, open)
 
-`filepath.WalkDir(base)` does not follow a symlinked root, and the watch scan
-(`sourceFingerprint`) walks the same way. A `sources[].dir` of
-`/srv/photos -> /mnt/disk/photos` indexes 0 entries: `run import` prints
-`imported 0 files, extracted 0, database 0 entries` and exits 0. If the index
-already held entries, every one is recorded as a remove, the next database
-drops them, and `storage purge` can then delete their previews.
-
-- **Severity:** high
-- **Scope:** file index, watch scan
-- **Affected:** every source whose directory is a symlink
-- **Source:** `go/internal/index/index.go` (the `filepath.WalkDir(base)` walk), `go/internal/pipeline/import.go` `sourceFingerprint`
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestSymlinkedSourceRootIndexesItsTargetFiles`
-- **Status:** open
-- **Fix:** walk `filepath.EvalSymlinks(base)` and keep `Base` as the
-  configured path; the same in `sourceFingerprint`.
-
-## RV96 — A file that vanishes during a scan fails the index run, and the server exits on it (2026-10-12, open)
-
-`index.Update` fails at `item.Info()` and at the checksum open on a file
-removed between readdir and lstat, and `sourceFingerprint` fails the same way.
 The watch callback in `go/cmd/reveries/main.go` calls `cancel(runErr)` on any
 import or scan error, so with `server.importSources: true` the server exits
-when a sync tool or a camera upload creates and renames a temp file, and on one
-corrupt image; under a supervisor it crash-loops. Observed with 3000 files plus
-a churn of `.part-*` files: the server is gone after 149500 churns with exit 1
-and `Failed: watch sources: scan source …/photos: lstat …/photos/.part-183: no
-such file or directory`; `index.Update` under the same churn fails 20 of 50
-runs. The index half is pinned through the `Options.Now` callback, which runs
-once per listed entry and once before the checksum loop; `sourceFingerprint`
-has no such seam, so that half has no test — timing.
+on one corrupt image, and under a supervisor it crash-loops. A scan no longer
+fails on a file that vanishes mid-scan, but any other import or scan error
+still ends the server.
 
 - **Severity:** high
-- **Scope:** file index, watch scan, server lifecycle
-- **Affected:** every source with files that are created and removed while it is scanned
-- **Source:** `go/internal/index/index.go` (the walk's `item.Info()` and the checksum open), `go/internal/pipeline/import.go` `sourceFingerprint`, `go/cmd/reveries/main.go` (the watch callback)
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenListingAndStat`, `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum`
+- **Scope:** server lifecycle
+- **Affected:** every server with `server.importSources: true`
+- **Source:** `go/cmd/reveries/main.go` (the watch callback)
 - **Status:** open
-- **Fix:** skip entries that return ENOENT during the walk and the checksum;
-  in server mode log a failed import and retry it instead of cancelling the
-  server.
+- **Fix:** in server mode log a failed import and retry it instead of
+  cancelling the server.
 
 ## RV97 — A 0-byte events.db stops the server from starting and `Accept` cannot repair it (2026-10-12, open)
 
@@ -1060,36 +1033,6 @@ and its doc comment says it retries. Observed: rc=1 after the first failure.
 - **Status:** open
 - **Fix:** treat the startup import like every later one.
 
-## RV140 — A filename that is not valid UTF-8 is re-added and removed on every update (2026-10-12, open)
-
-The index stores the name as U+FFFD, so the next update reads `bad\xff.jpg`
-from disk and `bad�.jpg` from the index and reports
-`adds="bad\xff.jpg" removes="bad�.jpg"` every time.
-
-- **Severity:** low
-- **Scope:** file index
-- **Affected:** every file whose name is not valid UTF-8
-- **Source:** `go/internal/index/index.go` (the JSON encode of `Filename`)
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestInvalidUTF8FilenameIsStableAcrossUpdates`
-- **Status:** open
-- **Fix:** compare names in the stored form, or refuse the file once with a
-  warning.
-
-## RV141 — `maxFilesize` is applied to directories (2026-10-12, open)
-
-The size check in the walk runs on directory entries too, so a 4 KiB
-directory under a `1K` limit is skipped with its whole subtree: `a 1-byte
-file was dropped under a 1K limit: 0 entries`. The test needs a filesystem
-whose directory entries are larger than the limit, such as ext4.
-
-- **Severity:** low
-- **Scope:** file index
-- **Affected:** every `maxFilesize` below the directory entry size
-- **Source:** `go/internal/index/index.go` (the `maximum` check in the walk)
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestMaxFileSizeDoesNotPruneDirectories`
-- **Status:** open
-- **Fix:** check the size of files only.
-
 ## RV142 — Reading events needs write access to the directory (2026-10-12, open)
 
 The read lock creates `events.db.lock`, so a read from a read-only directory
@@ -1117,19 +1060,6 @@ to `events.db`: `[.fetch-events-empty-4023055106.lock events.db]`.
 - **Measured:** `go/internal/fetch/rv_bugs_test.go::TestEmptyEventsMergeLeavesOnlyTheEventsFile`
 - **Status:** open
 - **Fix:** remove the temporary's lock with the temporary.
-
-## RV144 — A symlink's birthtime is its target's (2026-10-12, open)
-
-`birthtime_linux_amd64.go` calls statx with flags 0, which follows links, so
-the link's birthtime predates its own ctime.
-
-- **Severity:** low
-- **Scope:** file index
-- **Affected:** every symlink entry
-- **Source:** `go/internal/index/birthtime_linux_amd64.go`
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestSymlinkBirthtimeIsTheLinksOwn`
-- **Status:** open
-- **Fix:** `AT_SYMLINK_NOFOLLOW`.
 
 ## RV145 — `storage purge` never removes temp files left by a crash (2026-10-12, open)
 

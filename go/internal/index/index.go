@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 )
@@ -128,9 +130,16 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		known[entry.Filename] = entry
 	}
 	limit := newLimit(len(current.Data), options.AddLimits)
-	entries, exceeded, err := walk(ctx, base, known, ignore, maximum, options, limit)
+	root, err := filepath.EvalSymlinks(base)
+	if err != nil {
+		return Result{}, fmt.Errorf("resolve source %s: %w", directory, err)
+	}
+	entries, exceeded, invalid, err := walk(ctx, root, known, ignore, maximum, options, limit)
 	if err != nil {
 		return Result{}, err
+	}
+	if len(invalid) > 0 {
+		fmt.Fprintf(os.Stderr, "Skipped %d names that are not valid UTF-8, first %q\n", len(invalid), invalid[0])
 	}
 	entries, changes := merge(current.Data, entries, options.Matcher)
 	if options.Checksum {
@@ -331,8 +340,9 @@ func walk(
 	maximum int64,
 	options Options,
 	limit *entryLimit,
-) ([]Entry, bool, error) {
+) ([]Entry, bool, []string, error) {
 	entries := []Entry{}
+	invalid := []string{}
 	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -354,16 +364,23 @@ func walk(
 			}
 			return nil
 		}
+		if !utf8.ValidString(relative) {
+			invalid = append(invalid, relative)
+			if item.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		info, err := item.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("stat %s: %w", filename, err)
 		}
-		if maximum > 0 && info.Size() > maximum {
+		if !item.IsDir() && maximum > 0 && info.Size() > maximum {
 			previous, exists := known[relative]
 			if !options.KeepKnown || !exists || previous.Size != info.Size() {
-				if item.IsDir() {
-					return filepath.SkipDir
-				}
 				return nil
 			}
 		}
@@ -398,9 +415,9 @@ func walk(
 		return nil
 	})
 	if err != nil {
-		return nil, limit.exceeded, fmt.Errorf("walk source %s: %w", base, err)
+		return nil, limit.exceeded, nil, fmt.Errorf("walk source %s: %w", base, err)
 	}
-	return entries, limit.exceeded, nil
+	return entries, limit.exceeded, invalid, nil
 }
 
 func statEntry(relative, filename string, info os.FileInfo, created time.Time) Entry {
@@ -462,6 +479,9 @@ func checksumEntries(ctx context.Context, base string, entries []Entry, stamp ti
 			return err
 		}
 		handle, err := os.Open(filepath.Join(base, filepath.FromSlash(entry.Filename)))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("open %s for checksum: %w", entry.Filename, err)
 		}

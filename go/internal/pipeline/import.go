@@ -236,7 +236,11 @@ func sourceFingerprint(sources []Source) (string, error) {
 		}
 		names := []string{}
 		values := map[string]string{}
-		err := filepath.WalkDir(source.Directory, func(filename string, entry fs.DirEntry, walkErr error) error {
+		root, err := filepath.EvalSymlinks(source.Directory)
+		if err != nil {
+			return "", fmt.Errorf("scan source %s: %w", source.Directory, err)
+		}
+		err = filepath.WalkDir(root, func(filename string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -244,10 +248,13 @@ func sourceFingerprint(sources []Source) (string, error) {
 				return nil
 			}
 			info, err := entry.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
-			relative, err := filepath.Rel(source.Directory, filename)
+			relative, err := filepath.Rel(root, filename)
 			if err != nil {
 				return err
 			}
