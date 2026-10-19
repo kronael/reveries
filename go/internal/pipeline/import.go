@@ -64,18 +64,39 @@ type WatchOptions struct {
 	ImportOnStart bool
 }
 
-// Import runs index, extract, and database, then commits every online index journal.
+// Import runs index, extract, and database, then commits every online index
+// journal. Sources must not share an index file. A failed import removes the
+// journals it named itself and keeps those of a caller-named Journal for
+// recovery.
 func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 	if len(options.Sources) == 0 {
 		return ImportResult{}, errors.New("import requires at least one source")
 	}
-	journal := options.Journal
-	if journal == "" {
-		journal = fmt.Sprintf("import-%d", time.Now().UnixNano())
-		if options.Now != nil {
-			journal = fmt.Sprintf("import-%d", options.Now().UnixNano())
+	indexFiles := map[string]bool{}
+	for _, source := range options.Sources {
+		if indexFiles[source.IndexFile] {
+			return ImportResult{}, fmt.Errorf("sources share index file %s", source.IndexFile)
+		}
+		indexFiles[source.IndexFile] = true
+	}
+	if options.Journal != "" {
+		return doImport(ctx, options, options.Journal)
+	}
+	journal := fmt.Sprintf("import-%d", time.Now().UnixNano())
+	if options.Now != nil {
+		journal = fmt.Sprintf("import-%d", options.Now().UnixNano())
+	}
+	result, err := doImport(ctx, options, journal)
+	if err != nil {
+		for _, source := range options.Sources {
+			// the import error is the one to report
+			_ = galleryindex.RemoveJournal(source.IndexFile, journal, false)
 		}
 	}
+	return result, err
+}
+
+func doImport(ctx context.Context, options ImportOptions, journal string) (ImportResult, error) {
 	result := ImportResult{}
 	allIndices := make([]string, 0, len(options.Sources))
 	updatedIndices := []string{}
@@ -153,14 +174,15 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	var pendingSince time.Time
 	var lastChange time.Time
 	if watch.ImportOnStart {
-		if err := runAndReport(ctx, options, report); err != nil {
-			return err
+		runErr := runAndReport(ctx, options, report)
+		if errors.Is(runErr, context.Canceled) {
+			return runErr
 		}
 		after, err := sourceFingerprint(options.Sources)
 		if err != nil {
 			return err
 		}
-		if after != observed {
+		if after != observed || runErr != nil {
 			observed = after
 			pendingSince = time.Now()
 			lastChange = pendingSince
@@ -236,7 +258,11 @@ func sourceFingerprint(sources []Source) (string, error) {
 		}
 		names := []string{}
 		values := map[string]string{}
-		err := filepath.WalkDir(source.Directory, func(filename string, entry fs.DirEntry, walkErr error) error {
+		root, err := filepath.EvalSymlinks(source.Directory)
+		if err != nil {
+			return "", fmt.Errorf("scan source %s: %w", source.Directory, err)
+		}
+		err = filepath.WalkDir(root, func(filename string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
 				return walkErr
 			}
@@ -244,10 +270,13 @@ func sourceFingerprint(sources []Source) (string, error) {
 				return nil
 			}
 			info, err := entry.Info()
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
-			relative, err := filepath.Rel(source.Directory, filename)
+			relative, err := filepath.Rel(root, filename)
 			if err != nil {
 				return err
 			}

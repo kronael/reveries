@@ -10,14 +10,15 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
@@ -144,11 +145,11 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	}
 	options.remoteSlots = make(chan struct{}, options.RemoteConcurrent)
 	options.geo = &geoCoordinator{}
-	patterns, err := extractionPatterns(options.Excludes, options.ExcludeFromFile)
+	excludes, err := extractionExcludes(options.Excludes, options.ExcludeFromFile)
 	if err != nil {
 		return PipelineResult{}, err
 	}
-	jobs, skipped, err := collectJobs(ctx, options, patterns)
+	jobs, skipped, err := collectJobs(ctx, options, excludes)
 	if err != nil {
 		return PipelineResult{}, err
 	}
@@ -273,7 +274,7 @@ func setPipelineDefaults(options *PipelineOptions) {
 	}
 }
 
-func collectJobs(ctx context.Context, options PipelineOptions, patterns []string) ([]extractionJob, int, error) {
+func collectJobs(ctx context.Context, options PipelineOptions, excludes *galleryindex.IgnoreMatcher) ([]extractionJob, int, error) {
 	all := []extractionJob{}
 	for _, indexFile := range options.IndexFiles {
 		if err := ctx.Err(); err != nil {
@@ -304,7 +305,7 @@ func collectJobs(ctx context.Context, options PipelineOptions, patterns []string
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
 		companions := jpegCompanions(projected, index.Base)
 		for _, item := range items {
-			if !eligibleItem(item, options.ChecksumFrom, patterns) {
+			if !eligibleItem(item, options.ChecksumFrom, excludes) {
 				continue
 			}
 			all = append(all, extractionJob{indexName: indexName, base: index.Base, item: item, jpeg: companions[sidecarStem(item.Filename)]})
@@ -339,39 +340,26 @@ func projectJournalEntries(current []galleryindex.Entry, changes galleryindex.Ch
 	return result
 }
 
-func extractionPatterns(configured []string, filename string) ([]string, error) {
+func extractionExcludes(configured []string, filename string) (*galleryindex.IgnoreMatcher, error) {
 	patterns := append([]string(nil), configured...)
-	if filename == "" {
-		return patterns, nil
-	}
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, fmt.Errorf("read extractor excludes %s: %w", filename, err)
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			patterns = append(patterns, line)
+	if filename != "" {
+		data, err := os.ReadFile(filename)
+		if err != nil {
+			return nil, fmt.Errorf("read extractor excludes %s: %w", filename, err)
 		}
+		patterns = append(patterns, strings.Split(string(data), "\n")...)
 	}
-	return patterns, nil
+	return galleryindex.NewIgnoreMatcher(patterns)
 }
 
-func eligibleItem(item galleryindex.Entry, checksumFrom string, patterns []string) bool {
+func eligibleItem(item galleryindex.Entry, checksumFrom string, excludes *galleryindex.IgnoreMatcher) bool {
 	if !item.IsFile || item.SHA1Sum == "" || item.Size <= 0 || mediaTypeByName(item.Filename) == "" {
 		return false
 	}
 	if checksumFrom != "" && item.SHA1SumDate != nil && *item.SHA1SumDate < checksumFrom {
 		return false
 	}
-	name := filepath.ToSlash(item.Filename)
-	for _, pattern := range patterns {
-		matched, _ := path.Match(pattern, name)
-		if matched || strings.HasSuffix(pattern, "/**") && strings.HasPrefix(name, strings.TrimSuffix(pattern, "**")) {
-			return false
-		}
-	}
-	return true
+	return !excludes.Excluded(filepath.ToSlash(item.Filename), false)
 }
 
 func jpegCompanions(items []galleryindex.Entry, base string) map[string]string {
@@ -465,7 +453,7 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 		return nil
 	}
 	var preview []byte
-	if name := firstPreview(entry, options.StorageDir); name != "" {
+	if name := inferencePreview(entry, options.StorageDir); name != "" {
 		var err error
 		preview, err = os.ReadFile(name)
 		if err != nil {
@@ -584,11 +572,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 	previewSuffix := fmt.Sprintf("video-preview-%d.%s", options.VideoPreviewSize, options.VideoExtension)
 	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
 		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
-		data, err := renderFile(ctx, options, "."+options.VideoExtension, options.FFmpeg, arguments...)
-		if err != nil {
-			return err
-		}
-		if err := writeArtifactBytes(entry, options.StorageDir, previewSuffix, data); err != nil {
+		if err := renderTranscode(ctx, options, entry, previewSuffix, options.FFmpeg, arguments...); err != nil {
 			return err
 		}
 	}
@@ -1018,7 +1002,7 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 	if options.Services == nil {
 		return nil
 	}
-	preview := firstPreview(entry, options.StorageDir)
+	preview := inferencePreview(entry, options.StorageDir)
 	if preview == "" {
 		return nil
 	}
@@ -1076,7 +1060,33 @@ func firstPreview(entry *storage.Entry, storageDir string) string {
 	return ""
 }
 
+const inferencePreviewSize = 800
+
+var imagePreviewName = regexp.MustCompile(`image-preview-(\d+)\.jpg$`)
+
+func inferencePreview(entry *storage.Entry, storageDir string) string {
+	name, size := "", 0
+	for _, file := range entry.Files {
+		base := filepath.Base(file)
+		if match := imagePreviewName.FindStringSubmatch(base); match != nil {
+			width, _ := strconv.Atoi(match[1])
+			if width <= inferencePreviewSize && width > size {
+				name, size = file, width
+			}
+		} else if size == 0 && (strings.HasSuffix(base, "video-poster.jpg") || strings.HasSuffix(base, "raw-preview.jpg")) {
+			name = file
+		}
+	}
+	if name == "" {
+		return ""
+	}
+	return filepath.Join(storageDir, filepath.FromSlash(name))
+}
+
 func runTool(ctx context.Context, options PipelineOptions, name string, arguments ...string) ([]byte, error) {
+	if options.ToolTimeout <= 0 {
+		return options.Runner.Run(ctx, name, arguments...)
+	}
 	toolContext, cancel := context.WithTimeout(ctx, options.ToolTimeout)
 	defer cancel()
 	output, err := options.Runner.Run(toolContext, name, arguments...)
@@ -1084,6 +1094,38 @@ func runTool(ctx context.Context, options PipelineOptions, name string, argument
 		return nil, fmt.Errorf("%s exceeded %s: %w", name, options.ToolTimeout, toolContext.Err())
 	}
 	return output, err
+}
+
+func renderTranscode(ctx context.Context, options PipelineOptions, entry *storage.Entry, suffix, command string, arguments ...string) error {
+	options.ToolTimeout = 0
+	filename := storage.EntryFilename(options.StorageDir, entry.SHA1Sum, suffix)
+	if err := os.MkdirAll(filepath.Dir(filename), 0o777); err != nil {
+		return err
+	}
+	temporary, err := atomicfile.Create(filename, ".gallery-write-")
+	if err != nil {
+		return err
+	}
+	name := temporary.Name()
+	defer os.Remove(name)
+	if err := temporary.Close(); err != nil {
+		return err
+	}
+	if _, err := runTool(ctx, options, command, append(arguments, name)...); err != nil {
+		return err
+	}
+	info, err := os.Stat(name)
+	if err != nil {
+		return err
+	}
+	if info.Size() == 0 {
+		return fmt.Errorf("%s produced an empty %s artifact", command, suffix)
+	}
+	if err := os.Rename(name, filename); err != nil {
+		return err
+	}
+	entry.Files = append(entry.Files, storage.EntryStorageName(entry.SHA1Sum, suffix))
+	return nil
 }
 
 func maxPreviewSize(sizes []int) int {

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-type ignoreMatcher struct {
+type IgnoreMatcher struct {
 	patterns []ignorePattern
 }
 
@@ -16,8 +16,9 @@ type ignorePattern struct {
 	expression    *regexp.Regexp
 }
 
-func newIgnoreMatcher(lines []string) (*ignoreMatcher, error) {
-	matcher := &ignoreMatcher{}
+// NewIgnoreMatcher parses gitignore lines; a nil matcher excludes nothing.
+func NewIgnoreMatcher(lines []string) (*IgnoreMatcher, error) {
+	matcher := &IgnoreMatcher{}
 	for lineNumber, line := range lines {
 		pattern, ok, err := parseIgnorePattern(line)
 		if err != nil {
@@ -154,7 +155,9 @@ func ignoreRegexp(pattern string, hasSlash bool) (*regexp.Regexp, error) {
 	return compiled, nil
 }
 
-func (matcher *ignoreMatcher) excluded(path string, directory bool) bool {
+// Excluded reports whether the slash-separated path, relative to the root, is
+// excluded; directory says whether the path itself is a directory.
+func (matcher *IgnoreMatcher) Excluded(path string, directory bool) bool {
 	if matcher == nil {
 		return false
 	}

@@ -13,7 +13,6 @@ import (
 // filepath.WalkDir does not follow a symlinked root, so the walk yields
 // nothing and the index comes back empty.
 func TestSymlinkedSourceRootIndexesItsTargetFiles(t *testing.T) {
-	t.Skip("RV95: WalkDir does not follow a symlinked source root")
 	root := t.TempDir()
 	real := filepath.Join(root, "real")
 	if err := os.MkdirAll(real, 0o755); err != nil {
@@ -33,6 +32,13 @@ func TestSymlinkedSourceRootIndexesItsTargetFiles(t *testing.T) {
 	if len(result.Index.Data) != 1 || result.Index.Data[0].Filename != "a.jpg" {
 		t.Fatalf("symlinked source root indexed %d entries, want a.jpg", len(result.Index.Data))
 	}
+	second, err := Update(context.Background(), link, filepath.Join(root, "i.idx"), Options{Checksum: true, Journal: "j"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(second.Journal.Data.Adds) + len(second.Journal.Data.Removes); n != 0 {
+		t.Fatalf("unchanged symlinked root reports %d adds/removes on the second update", n)
+	}
 }
 
 // A file removed after the directory listing but before its lstat is skipped;
@@ -40,7 +46,6 @@ func TestSymlinkedSourceRootIndexesItsTargetFiles(t *testing.T) {
 // Options.Now runs once per listed entry, after that entry's stat, so the
 // callback for a.jpg removes the already listed b.jpg deterministically.
 func TestUpdateSkipsAFileRemovedBetweenListingAndStat(t *testing.T) {
-	t.Skip("RV96: a file removed before its lstat fails the whole walk")
 	root := t.TempDir()
 	source := filepath.Join(root, "photos")
 	if err := os.Mkdir(source, 0o755); err != nil {
@@ -69,7 +74,6 @@ func TestUpdateSkipsAFileRemovedBetweenListingAndStat(t *testing.T) {
 // runs once per walked entry and once more right before the checksum loop,
 // so the third call removes b.jpg after the walk listed it.
 func TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum(t *testing.T) {
-	t.Skip("RV96: a file removed before its checksum fails the whole run")
 	root := t.TempDir()
 	source := filepath.Join(root, "photos")
 	if err := os.Mkdir(source, 0o755); err != nil {
@@ -100,10 +104,8 @@ func TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum(t *testing.T) {
 	t.Fatalf("a.jpg is missing or has no checksum: %+v", result.Index.Data)
 }
 
-// The index and its journal are created through os.CreateTemp, which leaves
-// them at 0600 regardless of the umask, so another user cannot read them.
+// The index and its journal follow the umask, so another user can read them.
 func TestIndexFilePermissionsFollowUmask(t *testing.T) {
-	t.Skip("RV108: os.CreateTemp leaves index and journal at 0600")
 	old := syscall.Umask(0o022)
 	defer syscall.Umask(old)
 	root := t.TempDir()
@@ -133,7 +135,6 @@ func TestIndexFilePermissionsFollowUmask(t *testing.T) {
 // json.Marshal stores it with U+FFFD, so the next walk sees a different name
 // and reports the same file as one add and one remove on every update.
 func TestInvalidUTF8FilenameIsStableAcrossUpdates(t *testing.T) {
-	t.Skip("RV140: json.Marshal stores the filename with U+FFFD")
 	root := t.TempDir()
 	source := filepath.Join(root, "src")
 	if err := os.MkdirAll(source, 0o755); err != nil {
@@ -166,7 +167,6 @@ func TestInvalidUTF8FilenameIsStableAcrossUpdates(t *testing.T) {
 // maxFilesize limits files only; the walk compares every entry's size,
 // including a 4 KiB directory entry, so a 1K limit prunes the whole subtree.
 func TestMaxFileSizeDoesNotPruneDirectories(t *testing.T) {
-	t.Skip("RV141: maxFilesize is applied to directory entries")
 	root := t.TempDir()
 	source := filepath.Join(root, "src")
 	if err := os.MkdirAll(filepath.Join(source, "sub"), 0o755); err != nil {
@@ -190,7 +190,6 @@ func TestMaxFileSizeDoesNotPruneDirectories(t *testing.T) {
 // A symlink entry carries the link's own birthtime; statx is called with
 // flags 0, which follows the link and reports the target's birthtime.
 func TestSymlinkBirthtimeIsTheLinksOwn(t *testing.T) {
-	t.Skip("RV144: statx with flags 0 follows the symlink")
 	dir := t.TempDir()
 	target := filepath.Join(dir, "t")
 	if err := os.WriteFile(target, []byte("x"), 0o644); err != nil {

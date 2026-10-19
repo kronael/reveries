@@ -21,13 +21,12 @@ import (
 
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
 
-// A video transcode through renderFile gets at least a ten-minute budget;
-// every tool run goes through runTool, which caps it at the 30 s default
-// ToolTimeout that nothing configures.
+// A video transcode through renderTranscode gets at least a ten-minute
+// budget, not the 30 s default ToolTimeout that nothing configures.
 func TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout(t *testing.T) {
-	t.Skip("RV98: runTool caps every tool at the 30 s default ToolTimeout")
 	var budget time.Duration
 	options := PipelineOptions{Runner: runnerFunc(func(ctx context.Context, _ string, arguments ...string) ([]byte, error) {
 		if deadline, ok := ctx.Deadline(); ok {
@@ -36,11 +35,32 @@ func TestVideoTranscodeIsNotCappedByTheDefaultToolTimeout(t *testing.T) {
 		return nil, os.WriteFile(arguments[len(arguments)-1], []byte("x"), 0o644)
 	})}
 	setPipelineDefaults(&options)
-	if _, err := renderFile(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
+	options.StorageDir = t.TempDir()
+	entry := &storage.Entry{SHA1Sum: "0123456789abcdef"}
+	if err := renderTranscode(context.Background(), options, entry, "video.mp4", options.FFmpeg, "-i", "in"); err != nil {
 		t.Fatal(err)
 	}
 	if budget != 0 && budget < 10*time.Minute {
 		t.Fatalf("video transcode budget is %s, want at least 10m", budget)
+	}
+}
+
+func TestStillRenderKeepsTheToolTimeout(t *testing.T) {
+	var budget time.Duration
+	options := PipelineOptions{Runner: runnerFunc(func(ctx context.Context, _ string, arguments ...string) ([]byte, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok {
+			t.Error("still render has no deadline")
+		}
+		budget = time.Until(deadline)
+		return nil, os.WriteFile(arguments[len(arguments)-1], []byte("x"), 0o644)
+	})}
+	setPipelineDefaults(&options)
+	if _, err := renderFile(context.Background(), options, ".jpg", options.FFmpeg, "-i", "in"); err != nil {
+		t.Fatal(err)
+	}
+	if budget > defaultToolTimeout {
+		t.Fatalf("still render budget is %s, want at most %s", budget, defaultToolTimeout)
 	}
 }
 
@@ -104,11 +124,8 @@ func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
 }
 
 // A service plugin receives the 800 px preview whether or not the previews
-// already exist from an earlier run; firstPreview takes the last preview in
-// entry.Files, which is the 128 px thumbnail on a fresh run and whatever the
-// unsorted storage listing ends with on a resumed one.
+// already exist from an earlier run.
 func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
-	t.Skip("RV99: firstPreview takes the last preview in entry.Files")
 	for _, resumed := range []bool{false, true} {
 		name := "fresh"
 		if resumed {
@@ -140,27 +157,32 @@ func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
 }
 
 // Extractor excludes follow gitignore semantics as the schema documents:
-// a bare "*.png" matches at any depth and "thumbs/" matches a directory at
-// any depth. eligibleItem uses path.Match, which anchors the pattern to the
-// whole relative path.
+// a bare "*.png" matches at any depth, "thumbs/" matches a directory at any
+// depth, and "!keep.png" re-includes.
 func TestExtractorExcludesMatchNestedFiles(t *testing.T) {
-	t.Skip("RV109: eligibleItem excludes use path.Match")
 	item := func(name string) galleryindex.Entry {
 		return galleryindex.Entry{IsFile: true, SHA1Sum: "x", Size: 1, Filename: name}
 	}
-	if eligibleItem(item("d/x.png"), "", []string{"*.png"}) {
-		t.Error("*.png must exclude d/x.png")
+	excludes, err := extractionExcludes([]string{"*.png", "thumbs/", "!keep.png"}, "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if eligibleItem(item("a/thumbs/x.jpg"), "", []string{"thumbs/"}) {
-		t.Error("thumbs/ must exclude a/thumbs/x.jpg")
+	for name, want := range map[string]bool{
+		"d/x.png":        false,
+		"a/thumbs/x.jpg": false,
+		"d/keep.png":     true,
+		"d/x.jpg":        true,
+		"a/thumbs.jpg":   true,
+	} {
+		if got := eligibleItem(item(name), "", excludes); got != want {
+			t.Errorf("eligibleItem(%s) = %t, want %t", name, got, want)
+		}
 	}
 }
 
-// renderFile hands a rendered artifact on without holding all of it in
-// memory; renderOutputFile reads the whole output file into one buffer,
-// so a 64 MiB transcode allocates 64 MiB.
-func TestRenderFileDoesNotBufferTheWholeOutput(t *testing.T) {
-	t.Skip("RV111: renderOutputFile reads the whole output into memory")
+// renderTranscode moves a rendered artifact into storage without holding all
+// of it in memory, so a 64 MiB transcode allocates far less than 64 MiB.
+func TestRenderTranscodeDoesNotBufferTheWholeOutput(t *testing.T) {
 	const size = 64 << 20
 	options := PipelineOptions{Runner: runnerFunc(func(_ context.Context, _ string, arguments ...string) ([]byte, error) {
 		handle, err := os.OpenFile(arguments[len(arguments)-1], os.O_WRONLY, 0)
@@ -170,13 +192,19 @@ func TestRenderFileDoesNotBufferTheWholeOutput(t *testing.T) {
 		return nil, errors.Join(handle.Truncate(size), handle.Close())
 	})}
 	setPipelineDefaults(&options)
+	options.StorageDir = t.TempDir()
+	entry := &storage.Entry{SHA1Sum: "0123456789abcdef"}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	if _, err := renderFile(context.Background(), options, ".mp4", options.FFmpeg, "-i", "in"); err != nil {
+	if err := renderTranscode(context.Background(), options, entry, "video.mp4", options.FFmpeg, "-i", "in"); err != nil {
 		t.Fatal(err)
 	}
 	runtime.ReadMemStats(&after)
 	if grew := after.TotalAlloc - before.TotalAlloc; grew > 16<<20 {
 		t.Fatalf("rendering a %d MiB artifact allocated %d MiB, want under 16 MiB", size>>20, grew>>20)
+	}
+	info, err := os.Stat(storage.EntryFilename(options.StorageDir, entry.SHA1Sum, "video.mp4"))
+	if err != nil || info.Size() != size || len(entry.Files) != 1 {
+		t.Fatalf("stored artifact %v, %v, entry files %v", info, err, entry.Files)
 	}
 }

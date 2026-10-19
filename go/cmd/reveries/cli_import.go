@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
 	"github.com/reveries-gallery/reveries/go/internal/extractor"
 	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
@@ -14,6 +15,11 @@ import (
 func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
 	prepared, err := commandConfig(invocation, runtime, true)
 	if err != nil {
+		return err
+	}
+	if err := gallerycli.ValidateConfig(
+		prepared.Config, gallerycli.OSPaths(), nil,
+	); err != nil {
 		return err
 	}
 	config, err := decodeGalleryConfig(prepared.Config)

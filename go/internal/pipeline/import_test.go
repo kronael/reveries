@@ -229,3 +229,30 @@ func TestWatchPreservesChangesQueuedDuringImport(t *testing.T) {
 		}
 	})
 }
+
+func TestSourceFingerprintFollowsASymlinkedRoot(t *testing.T) {
+	root := t.TempDir()
+	real := filepath.Join(root, "real")
+	if err := os.Mkdir(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	sources := []Source{{Directory: link, IndexFile: filepath.Join(root, "i.idx")}}
+	empty, err := sourceFingerprint(sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "a.jpg"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	added, err := sourceFingerprint(sources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if added == empty {
+		t.Fatal("a file added under a symlinked source root did not change the fingerprint")
+	}
+}

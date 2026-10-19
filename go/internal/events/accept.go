@@ -3,7 +3,6 @@ package events
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -117,9 +116,8 @@ func Accept(filename string, source []Event) ([]Event, error) {
 	}
 
 	var accepted []Event
-	err := withEventLock(filename, true, func() error {
-		database, err := readUnlocked(filename)
-		if errors.Is(err, os.ErrNotExist) {
+	err := withEventLock(filename, func() error {
+		if isMissingOrEmpty(filename) {
 			accepted = append([]Event(nil), source...)
 			data, encodeErr := encodeEvents(accepted)
 			if encodeErr != nil {
@@ -127,6 +125,7 @@ func Accept(filename string, source []Event) ([]Event, error) {
 			}
 			return appendUnlocked(filename, data, time.Now())
 		}
+		database, err := readUnlocked(filename)
 		if err != nil {
 			return err
 		}

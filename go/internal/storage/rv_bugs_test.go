@@ -7,10 +7,8 @@ import (
 	"testing"
 )
 
-// A storage artifact is not world-writable; writeSafe chmods its temporary
-// to 0666 before the rename, which ignores the umask.
+// A storage artifact is not world-writable under umask 022.
 func TestWriteStorageFileArtifactIsNotWorldWritable(t *testing.T) {
-	t.Skip("RV108: writeSafe chmods artifacts to 0666")
 	old := syscall.Umask(0o022)
 	defer syscall.Umask(old)
 	dir := t.TempDir()
@@ -28,10 +26,8 @@ func TestWriteStorageFileArtifactIsNotWorldWritable(t *testing.T) {
 	}
 }
 
-// Purge removes a .gallery-write-* temporary left by a crash mid-write;
-// removeOrphan only considers names matching the storage filename pattern.
+// Purge removes a .gallery-write-* temporary left by a crash mid-write.
 func TestPurgeRemovesLeftoverWriteTemporaries(t *testing.T) {
-	t.Skip("RV145: purge only considers storage-pattern filenames")
 	base := newStorageTestRoot(t)
 	fixture := newPurgeFixture(t, base)
 	databaseFile := fixture.writeGzip("database.json.gz", []byte(`{"data":[]}`))

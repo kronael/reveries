@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -18,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
@@ -66,7 +66,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 			return BuildResult{}, fmt.Errorf("resolve compiled database mappers: %w", err)
 		}
 	}
-	patterns, err := databasePatterns(options.Excludes, options.ExcludeFromFile)
+	excludes, err := databaseExcludes(options.Excludes, options.ExcludeFromFile)
 	if err != nil {
 		return BuildResult{}, err
 	}
@@ -101,7 +101,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
 		filtered := make([]galleryindex.Entry, 0, len(items))
 		for _, item := range items {
-			if databaseEntryIncluded(item, patterns) {
+			if !excludes.Excluded(filepath.ToSlash(item.Filename), false) {
 				filtered = append(filtered, item)
 			}
 		}
@@ -208,33 +208,16 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	return BuildResult{Entries: len(entries), Changed: true}, nil
 }
 
-func databasePatterns(configured []string, filename string) ([]string, error) {
+func databaseExcludes(configured []string, filename string) (*galleryindex.IgnoreMatcher, error) {
 	patterns := append([]string(nil), configured...)
-	if filename == "" {
-		return patterns, nil
-	}
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		return nil, fmt.Errorf("read database excludes %s: %w", filename, err)
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			patterns = append(patterns, line)
+	if filename != "" {
+		data, err := os.ReadFile(filename)
+		if err != nil {
+			return nil, fmt.Errorf("read database excludes %s: %w", filename, err)
 		}
+		patterns = append(patterns, strings.Split(string(data), "\n")...)
 	}
-	return patterns, nil
-}
-
-func databaseEntryIncluded(item galleryindex.Entry, patterns []string) bool {
-	name := filepath.ToSlash(item.Filename)
-	for _, pattern := range patterns {
-		matched, _ := path.Match(pattern, name)
-		if matched || strings.HasSuffix(pattern, "/**") && strings.HasPrefix(name, strings.TrimSuffix(pattern, "**")) {
-			return false
-		}
-	}
-	return true
+	return galleryindex.NewIgnoreMatcher(patterns)
 }
 
 func stringIncluded(values []string, expected string) bool {
@@ -1014,7 +997,7 @@ func writeCompressedAtomic(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(filename), ".database-*")
+	temporary, err := atomicfile.Create(filename, ".database-")
 	if err != nil {
 		return err
 	}
