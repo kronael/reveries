@@ -181,8 +181,9 @@
 - **Critical open risks:** RV89 permits spoofed forwarded-IP authentication bypass. RV92 permits
   unsupported queries to match every entry, including destructive operations and access filters.
 - RV107 can corrupt imports when sources share an index. RV120 ignores configured source lifecycle
-  flags. RV169 retains five search/suggestion latency failures. See BUGS.md for these and other open
-  defects.
+  flags, and RV121 permits duplicate importers.
+- RV122 leaves swap uncapped. RV169 retains five search/suggestion latency failures. See BUGS.md for
+  these and other open defects.
 - Final 100,000-entry browse cases and peak RSS pass their existing bounds. BUGS.md RV169 owns the
   measurements.
 
