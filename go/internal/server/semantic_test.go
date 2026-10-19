@@ -423,16 +423,6 @@ func TestSemanticGivesUpWhenTheServiceIsSlow(t *testing.T) {
 	}
 }
 
-func TestSemanticTimeoutOfZeroExpiresAtOnce(t *testing.T) {
-	stub := newEmbeddingStub(t, map[string]stubAnswer{
-		"dog": vectorAnswer("v1", 1, 0),
-	})
-	executor := newSemanticExecutor(t, stub.URL, 0)
-	if _, err := run(executor, nil, "semantic:dog"); err == nil {
-		t.Error("a zero timeout still got an answer")
-	}
-}
-
 func TestSemanticUnreachableServiceFailsTheQuery(t *testing.T) {
 	stub := newEmbeddingStub(t, nil)
 	url := stub.URL
@@ -499,7 +489,6 @@ func TestCosineSimilarityIsMinusOneForAZeroVector(t *testing.T) {
 // context.WithTimeout, so apiServer.timeout 0 expires every request at once,
 // while the plugin client treats a timeout of zero or less as 30 seconds.
 func TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime(t *testing.T) {
-	t.Skip("RV150: NewSemanticQuery and TextEmbedHandler pass a zero timeout straight to context.WithTimeout, so every request expires at once")
 	stub := newEmbeddingStub(t, map[string]stubAnswer{"dog": vectorAnswer("v1", 0.6, 0.8)})
 
 	embedding, err := NewSemanticQuery(stub.URL, 0).post("dog")

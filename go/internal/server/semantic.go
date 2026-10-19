@@ -67,11 +67,11 @@ type semanticState struct {
 
 // NewSemanticQuery builds the plugin for the inference service at
 // apiServerURL, which is not configured when it is empty. The service has
-// timeout to answer one request.
+// timeout to answer one request, 30 seconds when that is zero or less.
 func NewSemanticQuery(apiServerURL string, timeout time.Duration) *SemanticQuery {
 	return &SemanticQuery{
 		url:     TextEmbedURL(apiServerURL),
-		timeout: timeout,
+		timeout: apiServerTimeout(timeout),
 		client:  &http.Client{},
 		cache:   map[string]*embeddingRequest{},
 	}
@@ -97,10 +97,7 @@ func (semantic *SemanticQuery) QueryTransformRules() []query.TransformRule {
 
 func orderBySemantic(node *query.Node, _ *query.Context) *query.Node {
 	value, _ := node.Value.(*query.Node)
-	terms := findAST(value, func(child *query.Node) bool {
-		return (child.Type == "keyValue" || child.Type == "cmp") &&
-			child.Key == "semantic"
-	})
+	terms := findAST(value, isSemanticTerm)
 	if len(terms) == 0 || node.HasOrderBy && node.OrderBy != nil {
 		return nil
 	}
@@ -145,6 +142,10 @@ func semanticText(value any) string {
 		return ""
 	}
 	return jsToString(node.Value)
+}
+
+func isSemanticTerm(node *query.Node) bool {
+	return (node.Type == "keyValue" || node.Type == "cmp") && node.Key == "semantic"
 }
 
 func isSemanticComparison(node *query.Node) bool {

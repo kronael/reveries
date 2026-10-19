@@ -72,7 +72,7 @@
             },
             "maxVideoBitRate": {
               "type": "number",
-              "default": 30
+              "default": 4000
             },
             "videoEncoder": {
               "type": "string",
@@ -123,7 +123,7 @@
             "concurrent": {
               "description": "Concurrent requests to API server\n\nIf you use a low power device you should reduce this value to 3",
               "type": "number",
-              "default": 30
+              "default": 5
             },
             "disable": {
               "type": "array",
@@ -151,10 +151,7 @@
             },
             "addressLanguage": {
               "description": "Preffered address language of geo code reverse lookups",
-              "default": [
-                "en",
-                "de"
-              ],
+              "default": "en",
               "anyOf": [
                 {
                   "description": "Comma separated list of languages",
@@ -217,7 +214,7 @@
               "default": 0
             },
             "printEntry": {
-              "description": "Log every processed entry",
+              "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
               "type": "boolean",
               "default": false
             }

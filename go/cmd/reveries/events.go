@@ -8,12 +8,14 @@ import (
 	"mime"
 	"net/http"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 const eventsMissingMessage = "Events file does not exist yet. " +
@@ -83,7 +85,7 @@ func (streams *eventStreams) close() {
 
 func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.Request) {
 	database, err := events.Read(gallery.EventsFile)
-	if errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) || isEmptyFile(gallery.EventsFile) {
 		writeError(writer, http.StatusNotFound, eventsMissingMessage)
 		return
 	}
@@ -243,7 +245,25 @@ func (gallery *Gallery) handleEventStream(writer http.ResponseWriter, request *h
 func (gallery *Gallery) isStreamStale(
 	request *http.Request, admitted *access, username string,
 ) bool {
-	return gallery.access() != admitted || gallery.sessionUser(request) != username
+	if gallery.sessionUser(request) != username {
+		return true
+	}
+	current := gallery.access()
+	if current.gated != admitted.gated {
+		return true
+	}
+	name, _ := server.RequestUser(request.Context())
+	return !reflect.DeepEqual(
+		userNamed(admitted.users, name), userNamed(current.users, name),
+	)
+}
+
+func userNamed(users []userConfig, name string) *userConfig {
+	index := userIndex(users, name)
+	if index < 0 {
+		return nil
+	}
+	return &users[index]
 }
 
 // streamVisible is true when the requesting user may see every entry the

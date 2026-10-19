@@ -12,11 +12,12 @@ import (
 )
 
 type galleryGeneration struct {
-	header      *common.JSObject
-	baseEntries []*query.Entry
-	entries     []*query.Entry
-	metadata    map[*query.Entry]*entryMetadata
-	events      []events.Event
+	header        *common.JSObject
+	baseEntries   []*query.Entry
+	entries       []*query.Entry
+	metadata      map[*query.Entry]*entryMetadata
+	events        []events.Event
+	eventsVersion fileVersion
 	// byID and bySource find the entry a request names without a query:
 	// bySource is keyed by sourceKey of the index name and file name.
 	byID     map[string]*query.Entry
@@ -39,6 +40,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
+	version := versionOf(gallery.EventsFile)
 	source, err := readEvents(gallery.EventsFile)
 	if err != nil {
 		gallery.setEventsError(err)
@@ -50,6 +52,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		return err
 	}
 	generation := newGeneration(header, baseEntries, entries, source)
+	generation.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
 	gallery.databaseError = nil
@@ -59,6 +62,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 }
 
 func (gallery *Gallery) reloadEventsLocked() error {
+	version := versionOf(gallery.EventsFile)
 	source, err := readEvents(gallery.EventsFile)
 	if err != nil {
 		gallery.setEventsError(err)
@@ -79,6 +83,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 	}
 	updated := newGeneration(generation.header, generation.baseEntries,
 		entries, source)
+	updated.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = updated
 	gallery.eventsError = nil
@@ -106,7 +111,15 @@ func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
 	return accepted, nil
 }
 
+func isEmptyFile(filename string) bool {
+	info, err := os.Stat(filename)
+	return err == nil && info.Size() == 0
+}
+
 func readEvents(filename string) ([]events.Event, error) {
+	if isEmptyFile(filename) {
+		return nil, nil
+	}
 	database, err := events.Read(filename)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -121,6 +134,11 @@ func (gallery *Gallery) snapshot() *galleryGeneration {
 	gallery.stateMutex.RLock()
 	defer gallery.stateMutex.RUnlock()
 	return gallery.generation
+}
+
+func (gallery *Gallery) isProjectedFrom(version fileVersion) bool {
+	generation := gallery.snapshot()
+	return generation != nil && generation.eventsVersion == version
 }
 
 func (gallery *Gallery) loadedEntries() []*query.Entry {

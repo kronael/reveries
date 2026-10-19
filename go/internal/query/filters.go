@@ -85,8 +85,6 @@ func InListFilter(entry map[string]any, key string, values []string) bool {
 		return true
 	}
 
-	// Reject a tags value that is not a list. Such input cannot legitimately
-	// occur. See BUGS.md RV22.
 	tags, ok := entryValue(entry, "tags").([]any)
 	if !ok || len(tags) == 0 {
 		return false

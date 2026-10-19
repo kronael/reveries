@@ -192,7 +192,7 @@ func (gallery *Gallery) renderAdmin(
 		err = pages.Admin(writer, status, data)
 	}
 	if err != nil {
-		gallery.logf("Failed to render the admin page: %s", server.ErrorChain(err))
+		gallery.errorf("Failed to render the admin page: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to render the admin page. Please see server logs for details")
 	}

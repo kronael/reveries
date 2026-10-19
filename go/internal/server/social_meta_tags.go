@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
@@ -14,6 +15,7 @@ var (
 	trailingSlashPattern = regexp.MustCompile(`([^/])/$`)
 	directoryPattern     = regexp.MustCompile(`^.*[/\\]`)
 	shareIDPattern       = regexp.MustCompile(`^\w{4,40}$`)
+	imagePreviewPattern  = regexp.MustCompile(`-image-preview-(\d+)\.`)
 )
 
 // MetaEntry is the database entry a share page describes.
@@ -58,8 +60,8 @@ func PublicURL(request MetaRequest) string {
 	return trailingSlashPattern.ReplaceAllString(publicURL, "$1")
 }
 
-// SocialMetaTags renders escaped metadata for a share page. The last image
-// preview supplies the image URL; width and height carry opposite dimensions.
+// SocialMetaTags renders escaped metadata for a share page. The largest image
+// preview supplies the image URL.
 func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 	publicURL := PublicURL(request)
 
@@ -70,7 +72,7 @@ func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 	title = directoryPattern.ReplaceAllString(title, "")
 
 	description := describeEntry(entry)
-	preview := lastImagePreview(entry.Previews)
+	preview := largestImagePreview(entry.Previews)
 
 	id := entry.ID
 	if len(id) > 7 {
@@ -83,8 +85,8 @@ func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 		`<meta property="og:title" content="` + html.EscapeString(title) + `">`,
 		`<meta property="og:description" content="` + html.EscapeString(description) + `">`,
 		`<meta property="og:image" content="` + html.EscapeString(publicURL+"/files/"+preview) + `"/>`,
-		`<meta property="og:image:width" content="` + html.EscapeString(entry.Height) + `">`,
-		`<meta property="og:image:height" content="` + html.EscapeString(entry.Width) + `"/>`,
+		`<meta property="og:image:width" content="` + html.EscapeString(entry.Width) + `">`,
+		`<meta property="og:image:height" content="` + html.EscapeString(entry.Height) + `"/>`,
 		`<meta property="og:url" content="` + html.EscapeString(publicURL+"/share/"+id) + `"/>`,
 	}
 	return "  " + strings.Join(tags, "\n  ") + "\n"
@@ -110,11 +112,18 @@ func describeEntry(entry MetaEntry) string {
 	return strings.Join(parts, " | ")
 }
 
-func lastImagePreview(previews []string) string {
+func largestImagePreview(previews []string) string {
 	selected := ""
+	largest := -1
 	for _, preview := range previews {
-		if strings.Contains(preview, "-image-preview") {
+		match := imagePreviewPattern.FindStringSubmatch(preview)
+		if match == nil {
+			continue
+		}
+		size, err := strconv.Atoi(match[1])
+		if err == nil && size > largest {
 			selected = preview
+			largest = size
 		}
 	}
 	return selected

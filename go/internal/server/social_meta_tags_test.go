@@ -20,11 +20,11 @@ func TestSocialMetaTagsEscapeAttributeValues(t *testing.T) {
 			case "description":
 				entry.Model = payload
 			case "image":
-				entry.Previews = []string{"a-image-preview-" + payload}
+				entry.Previews = []string{"a-image-preview-1." + payload}
 			case "width":
-				entry.Height = payload
-			case "height":
 				entry.Width = payload
+			case "height":
+				entry.Height = payload
 			case "url":
 				request.PublicURL += payload
 			}

@@ -34,11 +34,15 @@ export async function schemaMerge() {
     return
   }
 
-  const files = await glob(includes, {
-    ignore: {
-      ignored: p => !!p.name.match(/test/)
-    }
-  })
+  let files = []
+  for (const include of includes) {
+    const found = await glob(include, {
+      ignore: {
+        ignored: p => !!p.name.match(/test/)
+      }
+    })
+    files = files.concat(found.sort())
+  }
 
   let count = 0
   /** @type {{path: string[], subSchema: JsonSchema}[]} */
@@ -53,7 +57,7 @@ export async function schemaMerge() {
   }
   insertSchemas(schema, subSchemas)
 
-  await writeFile(schemaFile, JSON.stringify(schema, null, 2), 'utf-8')
+  await writeFile(schemaFile, JSON.stringify(schema, null, 2) + '\n', 'utf-8')
   console.log(`Merged ${count} schemas into ${schemaFile}`)
 
   const typeFile = config.type

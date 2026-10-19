@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -72,7 +73,7 @@ func TestBrowseGroupsKeepCompleteQueriesCaseAndStillCovers(t *testing.T) {
 				}
 			}
 			if (group.Key == "tag:summer" || group.Kind == "person" || group.Kind == "journey" || group.Kind == "city") &&
-				(group.Count != 2 || group.Covers[0].ID != searchFirstID) {
+				(group.Count != 2 || category != "years" && group.Covers[0].ID != searchFirstID) {
 				t.Fatalf("merged/tied cover = %+v", group)
 			}
 			if group.Key == "tag:summer" && group.Title != "Summer" {
@@ -387,5 +388,45 @@ func TestBrowseUnrepresentableNamesFailWithoutPartialGroups(t *testing.T) {
 		!strings.Contains(response.Body.String(), "cannot represent suggestion") ||
 		strings.Contains(response.Body.String(), `"groups"`) {
 		t.Fatalf("unrepresentable group = %d %s", response.Code, response.Body)
+	}
+}
+
+func browseCoverGallery(t *testing.T, entries ...string) *Gallery {
+	t.Helper()
+	raws := []json.RawMessage{}
+	for index, entry := range entries {
+		raws = append(raws, json.RawMessage(fmt.Sprintf(`{"id":"%040x",%s}`, index+1, entry)))
+	}
+	return stateTestGallery(t, raws)
+}
+
+func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-02","tags":["cars","solo"],"previews":["a-image-preview-128.jpg"]`,
+		`"date":"2024-06-01","tags":["cars"],"previews":["b-image-preview-128.jpg"]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
+	covers := map[string]string{}
+	for _, group := range page.Groups {
+		covers[group.Title] = group.Covers[0].ID
+	}
+	want := map[string]string{
+		"All photos": fmt.Sprintf("%040x", 1),
+		"cars":       fmt.Sprintf("%040x", 2),
+		"solo":       fmt.Sprintf("%040x", 1),
+	}
+	if !maps.Equal(covers, want) {
+		t.Fatalf("covers = %v, want %v", covers, want)
+	}
+}
+
+func TestBrowseSectionDropsAllPhotosForOneFolderOfTheSameCount(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-02","files":[{"filename":"Trips/a.jpg"}],"previews":["a-image-preview-128.jpg"]`,
+		`"date":"2024-06-01","files":[{"filename":"Trips/b.jpg"}],"previews":["b-image-preview-128.jpg"]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
+	if page.Total != 1 || len(page.Groups) != 1 || page.Groups[0].Title != "Trips" {
+		t.Fatalf("groups = %+v", page.Groups)
 	}
 }

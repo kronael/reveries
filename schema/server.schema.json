@@ -53,7 +53,7 @@
           "type": "string"
         },
         "openBrowser": {
-          "description": "Open browser when server starts",
+          "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
           "examples": [
             true
           ],

@@ -1014,9 +1014,7 @@ func TestReadDataExpandsAndResolves(t *testing.T) {
 	}
 }
 
-// Reveries preserves merge keys instead of folding aliased entries into the
-// parent map.
-func TestParseConfigKeepsMergeKeys(t *testing.T) {
+func TestParseConfigFoldsMergeKeysIntoListEntries(t *testing.T) {
 	config, err := ParseConfig(
 		[]byte("defaults: &d\n  dir: /photos\nsources:\n  - <<: *d\n"),
 		ConfigFormatYAML,
@@ -1026,15 +1024,11 @@ func TestParseConfigKeepsMergeKeys(t *testing.T) {
 	}
 
 	source := config["sources"].([]any)[0].(map[string]any)
-	merged, ok := source["<<"].(map[string]any)
-	if !ok {
-		t.Fatalf("source = %v, want the merge key kept", source)
+	if source["dir"] != "/photos" {
+		t.Errorf("source = %v, want the merged dir", source)
 	}
-	if merged["dir"] != "/photos" {
-		t.Errorf("merged value = %v", merged)
-	}
-	if _, folded := source["dir"]; folded {
-		t.Error("the merge key was folded into the parent map")
+	if _, kept := source["<<"]; kept {
+		t.Errorf("source = %v, want no merge key", source)
 	}
 }
 
@@ -1128,8 +1122,7 @@ func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 	if byArg["ipWhitelistRule"].Transform != ArgTransformRules {
 		t.Errorf("rule mapping = %+v", byArg["ipWhitelistRule"])
 	}
-	// The configuration key is misspelled while the argument is not.
-	if byArg["remoteConsoleToken"].Path != "server.removeConsoleToken" {
+	if byArg["remoteConsoleToken"].Path != "server.remoteConsoleToken" {
 		t.Errorf("remote console path = %q", byArg["remoteConsoleToken"].Path)
 	}
 

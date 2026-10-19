@@ -165,13 +165,13 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	id, err := gallery.fetchIdentity(name, settings, query.Get("code"))
 	if err != nil {
-		gallery.logf("Failed to sign in with %s: %s", name, server.ErrorChain(err))
+		gallery.errorf("Failed to sign in with %s: %s", name, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest, "The sign-in with the provider failed")
 		return
 	}
 	if pending.invite != "" {
 		if err := gallery.bindInvite(pending.invite, name, id); err != nil {
-			gallery.logf("Failed to bind a %s account: %s", name, server.ErrorChain(err))
+			gallery.errorf("Failed to bind a %s account: %s", name, server.ErrorChain(err))
 			writeError(writer, http.StatusBadRequest, "This invite link is not valid")
 			return
 		}
@@ -185,7 +185,7 @@ func (gallery *Gallery) handleProviderCallback(
 			Provider: providers[name].label, ID: id, SignIn: gallery.publicBase() + "auth/sign-in",
 		}
 		if err := pages.NoUser(writer, http.StatusForbidden, data); err != nil {
-			gallery.logf("Failed to serve the no-user page: %s", server.ErrorChain(err))
+			gallery.errorf("Failed to serve the no-user page: %s", server.ErrorChain(err))
 			writeError(writer, http.StatusInternalServerError,
 				"Failed to serve the no-user page. Please see server logs for details")
 		}

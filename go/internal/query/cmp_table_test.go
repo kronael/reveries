@@ -29,10 +29,8 @@ func TestCompareEntryFileFieldsKeepTheirCase(t *testing.T) {
 	}
 }
 
-// CompareNumericField returns false for a missing field before looking at
-// the operator, so `!=` matches nothing where the browser matches the entry.
+// An entry without a numeric field has no value to equal, so `!=` matches it.
 func TestCompareEntryNotEqualMatchesAMissingNumber(t *testing.T) {
-	t.Skip("RV156: a missing numeric field is false for every operator")
 	entry := map[string]any{"id": "abcdef0123456789", "type": "image"}
 	for _, key := range []string{"iso", "latitude", "width", "duration"} {
 		if !CompareEntry(entry, key, "!=", "200") {

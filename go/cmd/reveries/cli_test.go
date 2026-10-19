@@ -316,6 +316,7 @@ func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	gallery.logf("hidden")
+	gallery.errorf("hidden")
 	if console.Len() != 0 {
 		t.Fatalf("silent log = %q", console.String())
 	}
@@ -390,10 +391,8 @@ func TestCLIServerUserAndRuleFlagsReachThePreparedLaunch(t *testing.T) {
 	}
 }
 
-// A console logger above level info drops the whole writer and logf has no
-// severity, so a failure such as a lost database is never printed.
+// A console logger at warn or error receives failures and no info lines.
 func TestWarnConsoleStillShowsFailures(t *testing.T) {
-	t.Skip("RV118: a console level above info drops the whole writer")
 	gallery := stateTestGallery(t, nil)
 	var console bytes.Buffer
 	if _, err := configureServerLogger(
@@ -401,6 +400,7 @@ func TestWarnConsoleStillShowsFailures(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	gallery.logf("serving %d entries", 1)
 	if err := os.Remove(gallery.DatabaseFile); err != nil {
 		t.Fatal(err)
 	}
@@ -411,13 +411,31 @@ func TestWarnConsoleStillShowsFailures(t *testing.T) {
 	if !strings.Contains(console.String(), "Database reload failed") {
 		t.Fatalf("warn-level console log = %q", console.String())
 	}
+	if strings.Contains(console.String(), "serving") {
+		t.Fatalf("warn-level console log has an info line: %q", console.String())
+	}
 }
 
-// parseCLIEnv applies the environment to the global options after the
-// arguments before the command were parsed, so the environment wins there;
-// yargs gives the command line precedence.
+func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
+	gallery := &Gallery{}
+	var console bytes.Buffer
+	if _, err := configureServerLogger(
+		gallery, []loggerConfig{{Type: "console", Level: "info", Format: "json"}}, &console,
+	); err != nil {
+		t.Fatal(err)
+	}
+	gallery.errorf("Failed to serve: %s", "boom")
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
+		t.Fatalf("log %q: %v", console.Bytes(), err)
+	}
+	if line["level"] != "error" || !strings.Contains(line["message"].(string), "Failed to serve: boom") {
+		t.Fatalf("log = %v", line)
+	}
+}
+
+// The environment fills only options the command line left unset.
 func TestGlobalOptionBeforeTheCommandBeatsItsEnvironment(t *testing.T) {
-	t.Skip("RV119: the environment is applied over global options parsed before the command")
 	invocation, err := parseCLIEnv(
 		[]string{"--log-file", "cli.log", "--log-level", "debug", "server"},
 		map[string]string{"REVERIES_LOG_FILE": "env.log", "REVERIES_LOG_LEVEL": "info"},
@@ -460,17 +478,81 @@ func TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags(t *testing.T) {
 	}
 }
 
-// writeCLIHelp prints only the usage line for a command although every
-// option carries a description.
 func TestSubcommandHelpListsItsOptions(t *testing.T) {
-	t.Skip("RV157: writeCLIHelp prints only the usage line for a command")
 	var out bytes.Buffer
 	if err := writeCLIHelp(&out, []string{"server"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, option := range []string{"--port", "--watch-sources", "--config"} {
+	for _, option := range []string{
+		"--port, -p", "--watch-sources", "--config, -c", "Listening TCP port",
+	} {
 		if !strings.Contains(out.String(), option) {
 			t.Errorf("server help does not list %s:\n%s", option, out.String())
 		}
+	}
+}
+
+func TestSubcommandHelpListsNestedOptionsAndSubcommands(t *testing.T) {
+	var out bytes.Buffer
+	if err := writeCLIHelp(&out, []string{"index", "journal", "apply"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, option := range []string{"--keep", "--index", "--journal"} {
+		if !strings.Contains(out.String(), option) {
+			t.Errorf("apply help does not list %s:\n%s", option, out.String())
+		}
+	}
+	out.Reset()
+	if err := writeCLIHelp(&out, []string{"storage"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "purge") {
+		t.Errorf("storage help does not list its subcommand:\n%s", out.String())
+	}
+}
+
+func TestCommandWithoutSubcommandListsTheSubcommands(t *testing.T) {
+	for command, subcommands := range map[string][]string{
+		"storage": {"purge"},
+		"run":     {"init", "server", "import"},
+	} {
+		err := runCLI(context.Background(), []string{command}, testCLIRuntime(t))
+		if err == nil {
+			t.Fatalf("%s without a subcommand succeeded", command)
+		}
+		for _, subcommand := range subcommands {
+			if !strings.Contains(err.Error(), subcommand) {
+				t.Errorf("%s error does not list %s: %v", command, subcommand, err)
+			}
+		}
+	}
+}
+
+func TestCLIRemoteConsoleTokenFlagReachesTheServerConfig(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := os.WriteFile(configFile, []byte("server: {port: 3000}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var launch serverLaunch
+	runtime.serve = func(value serverLaunch) error {
+		launch = value
+		return nil
+	}
+	err := runCLI(context.Background(), []string{
+		"server", "--config", configFile, "--remote-console-token", "t",
+	}, runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if launch.Config == nil || launch.Config.Server.RemoteConsoleToken != "t" {
+		t.Fatalf("prepared server = %+v", launch.Config)
+	}
+}
+
+func TestSetInitialSourcesRequiresTheSourceMarker(t *testing.T) {
+	_, err := setInitialSources("baseDir: '~'\n", []string{"/photos"})
+	if err == nil || err.Error() != "source marker is absent from configuration template" {
+		t.Fatalf("error = %v", err)
 	}
 }

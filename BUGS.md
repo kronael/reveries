@@ -1,51 +1,3 @@
-## RV10 — Scoped plugin dependencies can never resolve (2026-08-02, open)
-
-The dependency resolver splits `name@version` on `@`, so a scoped dependency
-such as `@scope/plugin` parses as an empty name with required version
-`scope/plugin`. The empty name never matches a loaded plugin, so the dependent
-plugin is always reported as missing its dependency and `resolveValid` drops
-it. An empty dependency string is falsy and is silently treated as satisfied.
-Both behaviors are reproduced by the Go port; fixing them changes the loader
-contract and needs sign-off.
-
-- **Severity:** medium
-- **Scope:** plugin dependency resolution
-- **Affected:** any plugin that requires a scoped package
-- **Source:** `go/internal/plugins/resolve.go` `Resolve`
-- **Status:** open
-- **Fix:**
-
-## RV12 — Share preview selection never picks the largest preview (2026-08-02, open)
-
-The social meta tag middleware sorts image previews by
-`a.match(/-preview-(\d+)\./)?.[0]`, which is the whole match such as
-`-preview-800.` rather than the captured digits. Subtracting two strings yields
-NaN, a NaN comparator leaves the order unchanged, and `pop()` then takes the
-last preview in entry order instead of the largest. Shared links therefore
-advertise an arbitrary preview size. Fixing it changes the image every existing
-share link resolves to.
-
-- **Severity:** low
-- **Scope:** server social meta tags
-- **Affected:** preview image of shared links
-- **Source:** `go/internal/server/social_meta_tags.go` `lastImagePreview`
-- **Status:** open
-- **Fix:**
-
-## RV13 — Share meta tags report swapped image dimensions (2026-08-02, open)
-
-`og:image:width` is filled with `entry.height` and `og:image:height` with
-`entry.width`, so every shared link advertises transposed dimensions. The Go
-port reproduces the swap and pins it in `go/internal/server/server_test.go`;
-correcting it is a visible change to shared link previews.
-
-- **Severity:** low
-- **Scope:** server social meta tags
-- **Affected:** link previews on social platforms
-- **Source:** `go/internal/server/social_meta_tags.go` `SocialMetaTags`
-- **Status:** open
-- **Fix:**
-
 ## RV16 — Query plugins of equal order are reversed (2026-08-02, open)
 
 The query executor sorts plugins with `aOrder <= bOrder ? -1 : 1`, which claims
@@ -96,94 +48,6 @@ removing it changes what every paginated client receives.
 - **Source:** `go/internal/server/sanitize.go` (`math.Min(10, length)`)
 - **Status:** open
 - **Fix:**
-
-## RV22 — A non list tags value crashes a tag query (2026-08-02, open)
-
-The list filter tests `v.tags?.length` and then calls `v.tags.find(...)`. A
-string has a length but no find, so an entry whose tags are a string throws a
-TypeError and the whole query fails rather than that entry not matching. The
-database writes tags as a list, so this needs malformed data to reach, but a
-hand edited database or a plugin that sets the field would do it. The Go port
-keeps a guard and treats such an entry as not matching, which is a deliberate
-divergence on input that cannot legitimately occur.
-
-- **Severity:** low
-- **Scope:** query list filter
-- **Affected:** any query for a tag against a malformed entry
-- **Source:** `go/internal/query/filters.go` `InListFilter`
-- **Status:** open
-- **Fix:**
-
-## RV24 — The loose comparison throws on a numeric field (2026-08-02, open)
-
-The comparison for the `~` operator reads `value?.includes(right)`. A number
-has no includes, so a query such as `width~100` throws a TypeError and the
-whole query fails rather than that entry not matching. The optional chain
-guards only against a null value, not against one of the wrong type. The Go
-port returns no match for the operator on a number, which is a deliberate
-divergence on input the query grammar allows but the filter cannot serve.
-
-- **Severity:** medium
-- **Scope:** query comparison filter
-- **Affected:** any loose comparison against a numeric field
-- **Source:** `go/internal/query/compare.go` (the `~` case)
-- **Status:** open
-- **Fix:**
-
-## RV28 — The extractor migration writes through a missing object (2026-08-02, open)
-
-`migrateExtractorConfig` moves a configured `extractor.geoAddressLanguage` into
-`extractor.geoReverse.addressLanguage` without creating `geoReverse`. A
-configuration that carries the old key and no geo reverse settings — exactly
-what an upgrade from v1.4.1 produces when the geo server was left at its
-default — throws a TypeError and the extractor never starts. The Go port
-reports the configuration as unmigratable instead, which is a deliberate
-divergence on input the oracle cannot serve.
-
-The migration never runs: `runExtractCLI` (`go/cmd/reveries/cli_extract.go`)
-validates the configuration against the schema before `PrepareCommand` calls
-`MigrateExtractorConfig`, and the schema has no `extractor.geoAddressLanguage`,
-so the old key is rejected as an unknown property first.
-
-- **Severity:** medium
-- **Scope:** extractor configuration migration
-- **Affected:** an upgrade carrying geoAddressLanguage without geoReverse
-- **Source:** `go/internal/cli/command_defaults.go` `MigrateExtractorConfig`
-- **Status:** open
-- **Fix:**
-
-## RV29 — Creating a plugin reads through a missing object (2026-08-02, open)
-
-`setCreatePluginDefaults` reads `config.createPlugin.baseDir` without checking
-that `createPlugin` exists, so running the plugin create command against a
-configuration that has no `createPlugin` section throws rather than filling in
-the defaults it exists to fill in. The Go port reports it.
-
-- **Severity:** low
-- **Scope:** plugin creation defaults
-- **Affected:** plugin create without a createPlugin section
-- **Source:** `go/internal/cli/command_defaults.go` `SetCreatePluginDefaults`
-- **Status:** open
-- **Fix:**
-
-## RV37 — Config paths resolve against the config file, undocumented (2026-08-05, open)
-
-A relative path in the configuration resolves against the directory holding the
-configuration file, not the working directory. A config at `data/reveries.config.yml`
-naming `./data/photos` resolves to `data/data/photos` and the run fails with
-"Source directory does not exist". The behavior is defensible but is documented
-nowhere, and the error names the doubled path without explaining why, so the
-natural fix a user attempts is the wrong one.
-
-Compounding it, that failure exits 0 (see RV32), so a scripted run reports
-success having indexed nothing.
-
-- **Severity:** low
-- **Scope:** configuration
-- **Affected:** any relative path in a configuration file
-- **Source:** `go/internal/cli/resolve.go` `ResolveConfig`
-- **Status:** open
-- **Fix:** document it, and name the config directory in the error message.
 
 ## RV40 — Unknown comparisons must fail closed (2026-09-28, decided)
 
@@ -255,36 +119,6 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Fix:** rename to `extractor.inference` with the old key accepted for one
   release, and move the CLI and error prose in the same change.
 
-## RV50 — Regenerating the config schema strips its trailing newline (2026-09-28, open)
-
-`pnpm build:config` writes `reveries.config.schema.json` and
-`reveries.config-example.yml` without a final newline, so a regeneration that
-changes nothing else still produces a two-line diff and a "\ No newline at end
-of file" marker. Both committed files have the newline, so every regeneration
-either adds noise or is hand-corrected afterwards.
-
-`schema/extractor.schema.json` loses its newline the same way, and
-the webapp's generated `packages/webapp/src/config/AppConfig.ts` comes back
-re-wrapped onto one line, so three generated files in the tree do not reproduce
-themselves.
-
-Found while adding the plugin-service URL form to `pluginManager.plugins` on
-2026-09-28; the trailing newline was restored by hand and the two unrelated
-files were reverted.
-
-Recurred on 2026-09-30 in RV56 and RV57. The trailing newline was restored by
-hand again on all three files; `AppConfig.ts` could not be reverted this time,
-because that regeneration is part of the change, so its `FeatureFlags` rewrap
-is now committed.
-
-- **Severity:** low
-- **Scope:** config schema and type generation
-- **Affected:** every regeneration of the root config files, the extractor
-  schema and the webapp config types
-- **Source:** `package.json` (`build:config`), `packages/dev-tools/src/schema/`
-- **Status:** open
-- **Fix:** write a trailing newline in the `dev-cli schema` writers.
-
 ## RV51 — Plugin state has no view in the webapp (2026-09-28, proposed)
 
 `GET /api/plugins.json` reports every registered plugin, each service's live
@@ -327,80 +161,28 @@ still vanishes.
 - **Status:** proposed
 - **Fix:** fail the registry startup.
 
-## RV58 — Four config settings are read under a misspelled key (2026-09-30, open)
+## RV59 — Two schema defaults disagree with the defaults the code assigns (2026-09-30, open)
 
-Four documented settings have never had any effect, because the reader spells
-the key differently from the schema that documents it:
-
-- `sources[].maxFileSize` is read as `source.maxFilesize`
-  (`packages/cli/src/tasks/import-sources.js:22,23`).
-- `extractor.image.previewQuality` is read as
-  `config?.extrator?.image?.previewQuality`
-  (`packages/extractor/src/extract/image/image-resizer.js:152`), so the
-  quality is always the literal 80 even though `expand-defaults.js:62` and
-  `go/internal/cli/defaults.go:51` both set the key.
-- `server.api.tree.ignoreRecentYears` is read as
-  `treeConfig.irgnoreRecentYears`
-  (`packages/server/src/api/database/tree/index.js:17`).
-- `--remote-console-token` writes `server.removeConsoleToken`
-  (`packages/cli/src/server.js:44`) while
-  `packages/server/src/api/debug/index.js:9` and
-  `packages/server/src/webapp-middleware.js:32` read
-  `server.remoteConsoleToken`. `go/internal/cli/arg_mappings.go` maps
-  `remoteConsoleToken` to `server.removeConsoleToken`.
-
-RV56's fail-closed check makes the first one visible from the outside: a
-configuration that spells `maxFilesize` the way the code reads it is now
-rejected, and the spelling the schema documents is still ignored.
-
-Fixing any of them changes behaviour for configurations that already set the
-working spelling.
-
-- **Severity:** medium
-- **Scope:** configuration keys
-- **Affected:** `maxFileSize`, `previewQuality`, `ignoreRecentYears` and
-  `--remote-console-token`
-- **Source:** `go/cmd/reveries/cli_index.go`, `go/cmd/reveries/cli_extract.go`, `go/cmd/reveries/tree.go`, `go/internal/cli/arg_mappings.go`
-- **Status:** open
-- **Fix:** correct each reader in one change, with a test per key.
-
-## RV59 — Seven schema defaults disagree with the defaults the code assigns (2026-09-30, open)
-
-The schema documents one default and the code assigns another. In every case
-both `expand-defaults.js` and `go/internal/cli/defaults.go` agree with each
-other and only the schema differs, so the schema is the outlier rather than
-the authority:
+The schema documents one default and the code assigns another:
 
 | Path | schema | code |
 |---|---|---|
-| `extractor.apiServer.concurrent` | 30 | 5 (`expand-defaults.js:78`, `defaults.go:64`) |
-| `extractor.geoReverse.addressLanguage` | `["en", "de"]` | `"en"` (`expand-defaults.js:72`, `defaults.go:59`) |
-| `extractor.video.maxVideoBitRate` | 30 | 4000 (`video-utils.js:52`) |
-| `server.api.tree.monthGroupSize` | 4 | 3 (`tree/index.js:17`) |
-| `server.importSources` | `true` | never set, so falsy (`expand-defaults.js:93-100`) |
-| `webapp.format.date` | `%d.%m.%Y` | `%d.%m.%y` (`Details.tsx:19`) |
-| `database.supportedTypes` | a scalar `enum` | an array (`packages/cli/src/database.js:6`, `command_defaults.go:10`) |
+| `server.importSources` | `true` | never set, so false (`go/cmd/reveries/cli.go`, `ImportSources != nil &&`) |
+| `database.supportedTypes` | a scalar `enum` | an array (`command_defaults.go`, `DatabaseSupportedTypesDefault`) |
 
-`maxVideoBitRate: 30` sits directly below `frameRate: 30` in
-`Video.schema.json` and looks copied from it.
+`database.supportedTypes` is the one that rejects something: a user who writes
+the array the code itself assigns fails the enum.
 
-RV56 widened `addressLanguage` to accept the string the code assigns, because
-`getAcceptLanguageValue` splits a string on commas, but left the declared
-default alone. `database.supportedTypes` is the one that now rejects
-something: a user who writes the array the code itself assigns fails the enum.
-
-Not fixed here: changing a code default changes runtime behaviour in two
-implementations at once and needs a parity fixture per value, and changing a
-schema default rewrites the generated `reveries.config-example.yml` that
-documents it.
+Not fixed here: changing a code default changes runtime behaviour and needs a
+fixture per value.
 
 - **Severity:** medium
 - **Scope:** config defaults and their documentation
-- **Affected:** seven settings, and the example config generated from them
+- **Affected:** two settings
 - **Source:** `reveries.config.schema.json`, `go/internal/cli/defaults.go`
 - **Status:** open
-- **Fix:** decide each value once, then change the schema, the oracle and the
-  Go defaults together.
+- **Fix:** decide each value once, then change the schema and the Go defaults
+  together.
 
 ## RV61 — A required key uncomments its whole branch in the example config (2026-09-30, proposed)
 
@@ -447,31 +229,6 @@ a `required` set reaches the example only through a manual
 - **Fix:** compute presence downward from the root instead of propagating
   `required` upward, then add `required` to the source schemas.
 
-## RV62 — A missing sources marker appends instead of failing the init (2026-09-30, open)
-
-`setData` finds the `sources:` marker with `findIndex` and then tests
-`if (index)`. `findIndex` returns `-1` when the marker is absent, which is
-truthy, so `lines.splice(-1, 2, ...)` inserts the source list one line from
-the end of the file instead of throwing the "Source marker could not be found"
-error the next branch exists to raise. `reveries.config-example.yml` comments
-every line, so the marker never matches and every `gallery run init` has taken
-this path: the config it writes carries its `sources` at line 504 rather than
-at line 54.
-
-The result happens to load, because YAML does not care where a top-level key
-sits, which is why it went unnoticed. The dead error branch is the tell.
-
-The current `reveries.config-example.yml` starts with an uncommented
-`sources:` marker, so the splice finds it; the dead error branch stays.
-
-- **Severity:** low
-- **Scope:** configuration initialization
-- **Affected:** every `gallery run init`
-- **Source:** `go/cmd/reveries/cli_init.go` `setInitialSources` (reports an absent marker)
-- **Status:** open
-- **Fix:** `if (index >= 0)`, and decide whether the example should carry an
-  uncommented marker for the replace to find.
-
 ## RV74 — The TypeScript server emits root-absolute URLs (2026-10-04, ruled)
 
 `packages/server/src/webapp.js:38` keeps the shipped `<base href="/">` and
@@ -493,152 +250,6 @@ under any prefix.
   source carries `<base href="./">` and a manifest whose `id`, `scope` and icons
   are relative. `go/cmd/reveries/auth_test.go` pins the relative base, and
   `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
-
-## RV78 — Go lowercases text differently from JavaScript for two letters (2026-10-04, open)
-
-`query.ToLower` calls `strings.ToLower`, which maps each rune on its own.
-`String.prototype.toLowerCase` applies Unicode special casing: `İ` (U+0130)
-becomes `i` plus U+0307 where Go gives `i`, and a capital sigma at the end of a
-word becomes `ς` where Go gives `σ`. A bare word is lowercased on both sides of
-a match (`StringifyEntry`'s text and the needle), so a query still matches its
-own text in Go; a query for `σ` matches `ΟΔΟΣ` in Go and not in the oracle.
-The query fixtures carry no such letters.
-
-- **Severity:** low
-- **Scope:** query matching, non-Latin and Turkish text
-- **Affected:** every comparison that lowercases (`ToLower` in `go/internal/query/filter_utils.go`)
-- **Source:** `go/internal/query/filter_utils.go` `ToLower`
-- **Status:** open
-- **Fix:** a `common.JSToLower` with the two rules (U+0130 expansion and the
-  Final_Sigma context), used by `ToLower`; pin it with a case that carries
-  both letters.
-
-## RV84 — The Go server reads `q` and a share id more simply than Express (2026-10-04, open)
-
-Express parses the query string with `qs`, so `q[]=a`, `q[0]=a` and `q[x]=y`
-make `req.query.q` an array or an object, and `parse` then fails with `text?.trim
-is not a function`; Go's `url.Query` treats `q[x]` as another key, so the same
-request answers every entry (filtered for the user). Only a repeated `q=a&q=b`
-is mirrored (`server.QueryText`). A malformed percent escape in a share id
-(`/view/%zz`) is a 400 from Express's param decoding; Go renders the page with no
-entry. Neither reveals an entry a user may not see.
-
-- **Severity:** low
-- **Scope:** Go server, request parsing
-- **Affected:** `GET /api/database.json?q[...]=`, `/view/<bad escape>`
-- **Source:** `go/cmd/reveries/main.go` `handleDatabase`, `go/internal/server/social_meta_tags.go` `SharePath`
-- **Status:** open
-- **Fix:** read the bracket forms in `QueryText`'s caller and answer the same
-  400; answer 400 for an id that does not decode. Pin both in
-  `go/cmd/reveries/query_test.go`.
-
-## RV85 — A user filter with a semantic term calls the inference service at startup (2026-10-04, open)
-
-`server.NewQueryExecutor` runs each user's filter once against no entries, so
-a filter naming a key nothing serves fails at startup. The semantic plugin is
-registered there, so a filter such as `semantic:dog` is prepared by that run
-and asks `extractor.apiServer` for an embedding before the server listens: a
-service that is down refuses to start the gallery, and every start spends a
-request. A filter of this shape also embeds on every query of that user.
-
-- **Severity:** low
-- **Scope:** Go server, per-user filters
-- **Affected:** a `server.auth` user or public filter containing `semantic:`
-- **Source:** `go/internal/server/query_executor.go` `NewQueryExecutor`
-- **Status:** open
-- **Fix:** refuse a `semantic:` term in a user filter with an error naming the
-  user, or run the startup check without the semantic plugin's prepare phase.
-
-## RV86 — The Go text-embed route reads fewer body encodings than body-parser (2026-10-04, open)
-
-`bodyParser.json` answers 415 for a charset other than `utf-*` and inflates a
-`gzip`, `deflate` or `br` request body. `server.TextEmbedHandler` reads every
-JSON body as UTF-8 and does not inflate: a compressed body is a 400 (it is not
-JSON), and a body in another charset is forwarded as it came. The browser sends
-neither.
-
-- **Severity:** low
-- **Scope:** Go server, `POST /text-embed`
-- **Affected:** clients that compress or re-encode the request body
-- **Source:** `go/internal/server/text_embed.go` `readJSONBody`
-- **Status:** open
-- **Fix:** answer 415 for a charset that is not `utf-*` and for a
-  `Content-Encoding` other than identity, or inflate the three encodings; pin
-  the choice in `go/cmd/reveries/text_embed_test.go`.
-
-## RV90 — A short repeated query exhausts memory and CPU (2026-10-12, open)
-
-The Earley parser runs over an ambiguous `Terms` grammar, so a query of
-repeated words grows super-linearly. Measured through `GET
-/api/database.json?q=a+a+a+…`: 800 bytes take 0.5 s and allocate 134 MiB,
-1600 bytes take 7.8 s and 859 MiB, 2200 bytes reach a live heap of 2 GiB, and a
-3200-byte parse kills the test process. The gallery runs under 512 MiB, so one
-request from any client the gate lets through kills the server. The MCP
-`search` tool accepts up to 1 MiB of query, and `a/a/a…` at 1600 bytes takes
-2.9 s.
-
-- **Severity:** high
-- **Scope:** query parser, `GET /api/database.json`, MCP `search`
-- **Affected:** every gallery that is reachable by a client
-- **Source:** `go/internal/query/parser.go` `feed`, `process`; reached from `go/cmd/reveries/main.go` `handleDatabase`
-- **Measured:** `go/cmd/reveries/http_routes_test.go::TestALongQueryIsBoundedInTimeAndMemory`
-- **Status:** open
-- **Fix:** cap the query length and the Earley states per column and answer
-  400 "query too complex"; the root fix makes `Terms`, `_` and `__`
-  unambiguous.
-
-## RV96 — A failed import or scan in server mode exits the server (2026-10-12, open)
-
-The watch callback in `go/cmd/reveries/main.go` calls `cancel(runErr)` on any
-import or scan error, so with `server.importSources: true` the server exits
-on one corrupt image, and under a supervisor it crash-loops. A scan no longer
-fails on a file that vanishes mid-scan, but any other import or scan error
-still ends the server.
-
-- **Severity:** high
-- **Scope:** server lifecycle
-- **Affected:** every server with `server.importSources: true`
-- **Source:** `go/cmd/reveries/main.go` (the watch callback)
-- **Status:** open
-- **Fix:** in server mode log a failed import and retry it instead of
-  cancelling the server.
-
-## RV97 — A 0-byte events.db stops the server from starting (2026-10-12, open)
-
-`readEvents` in `go/cmd/reveries/state.go` passes a 0-byte `events.db` to
-`events.Read`, which returns `No event header found`, and the failed events
-read aborts the load in `state.go` and `main.go`. Observed: `: >
-config/events.db` then `Failed: read events …/events.db: No event header
-found`, exit 1. The `Read` error on an empty file is the Node contract and
-stays; the server load treats a 0-byte file as a missing one.
-
-- **Severity:** high
-- **Scope:** server start
-- **Affected:** every gallery that holds an empty `events.db`
-- **Source:** `go/cmd/reveries/state.go` `readEvents`
-- **Status:** open
-- **Fix:** `readEvents` returns no events for a 0-byte file, like a missing
-  one; test a server start on a 0-byte `events.db`.
-
-## RV110 — Each tag edit reloads the whole server database and refreshes browser pages (2026-10-12, open)
-
-The watcher sees the server's own append to `events.db` and calls `reload()`,
-which re-reads the full database and broadcasts `databaseReloaded`, although
-`acceptEvent` has already re-projected the events. Observed on the SSE stream
-after one `POST /api/events`: the event message, then
-`{"type":"server","action":"databaseReloaded"}` about 100 ms later. Every
-browser refreshes its loaded page for each message. Viewers also refresh the
-current entry. Event POSTs wait on `refreshMutex` during the full server reload.
-
-- **Severity:** medium
-- **Scope:** Go server, event handling
-- **Affected:** every tag edit and every connected browser
-- **Source:** `go/cmd/reveries/reload.go` `watchFiles`, `go/cmd/reveries/state.go` `acceptEvent`
-- **Measured:** `go/cmd/reveries/reload_test.go::TestAnAcceptedEventDoesNotReloadTheDatabase`
-- **Status:** open
-- **Fix:** when only the events file changed, take the `reloadEventsLocked`
-  path without the broadcast, or record the file version after the server's
-  own accept.
 
 ## RV111 — All entry metadata is held until extraction ends (2026-10-12, open)
 
@@ -722,38 +333,6 @@ Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
 - **Fix:** a semaphore sized to the adapter's concurrency, acquired before
   decode, or a much lower `MAX_PIXELS`.
 
-## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
-
-`configureServerLogger` drops the whole writer when `logsInfo(level)` is
-false, and `gallery.logf` has no severity; JSON lines are always
-`"level":"info"`. `--log-level warn` prints nothing, while `--log-level info`
-shows `plugin service … failed` and `Database reload failed`.
-
-- **Severity:** medium
-- **Scope:** server logging
-- **Affected:** every deployment that logs above `info`
-- **Source:** `go/cmd/reveries/cli.go` `configureServerLogger`, `logsInfo`, `go/cmd/reveries/main.go` `logf`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestWarnConsoleStillShowsFailures`
-- **Status:** open
-- **Fix:** give the log calls a severity (an `errorf` for failures) and filter
-  by it.
-
-## RV119 — A global option given before the command loses to its environment variable (2026-10-12, open)
-
-`parseCLIEnv` re-applies the environment for `GlobalOptions` after the
-arguments before the command were parsed, so the environment wins there; yargs
-gives the command line precedence. `REVERIES_LOG_FILE=env.log reveries
---log-file cli.log server …` writes `env.log`; with the flag after `server` it
-writes `cli.log`.
-
-- **Severity:** medium
-- **Scope:** CLI option precedence
-- **Affected:** every global option given before the command with its variable set
-- **Source:** `go/cmd/reveries/cli.go` `parseCLIEnv`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestGlobalOptionBeforeTheCommandBeatsItsEnvironment`
-- **Status:** open
-- **Fix:** apply the environment only to keys not already set.
-
 ## RV120 — `server.importSources: false` and `watchSources: false` in the config file are ignored (2026-10-12, open)
 
 The `import-sources` and `watch-sources` options carry `Default: true`, which
@@ -803,100 +382,6 @@ Docker's documentation, not from a run.
 - **Status:** open
 - **Fix:** set `memswap_limit` equal to `mem_limit`.
 
-## RV131 — The unauthenticated `/ready` probe reveals absolute paths and parse errors (2026-10-12, open)
-
-`handleReady` writes the reload error text. After the database is corrupted,
-`/ready` answers 503 with `{"error":"read database /tmp/…/database.db:
-unexpected EOF",…}` to anyone.
-
-- **Severity:** low
-- **Scope:** Go server, `/ready`
-- **Affected:** every gallery reachable by an unauthenticated client
-- **Source:** `go/cmd/reveries/main.go` `handleReady`
-- **Measured:** `go/cmd/reveries/http_routes_test.go::TestReadyDoesNotRevealPaths`
-- **Status:** open
-- **Fix:** log the error and answer only `{"status":"reload failed"}`.
-
-## RV135 — The path-cleaning redirect drops the prefix (2026-10-12, open)
-
-ServeMux builds its 307 `Location` from the path after `mountPrefix` stripped
-the prefix. With `prefix: /reveries`, `/reveries/files//x.jpg` answers
-`Location: /files/x.jpg`; behind the external stripping proxy this is
-root-absolute, against the RV74 ruling.
-
-- **Severity:** low
-- **Scope:** Go server under a prefix
-- **Affected:** every unclean path behind a prefix
-- **Source:** `go/cmd/reveries/main.go` `routes`, `go/cmd/reveries/middleware.go` `rejectUnsafePath`
-- **Measured:** `go/cmd/reveries/http_routes_test.go::TestACleaningRedirectKeepsThePrefix`
-- **Status:** open
-- **Fix:** answer 404 for a path that is not clean in `rejectUnsafePath`, or
-  emit a relative Location.
-
-## RV136 — `Range: bytes=-0` gets a malformed 206 (2026-10-12, open)
-
-`isByteRangeSpec` passes the range through, and net/http answers `206
-Content-Range: bytes 3230-3229/3230`; Express's range-parser answers 416.
-
-- **Severity:** low
-- **Scope:** Go server, file ranges
-- **Affected:** every client that sends a zero suffix range
-- **Source:** `go/internal/server/serve_file.go` `isByteRangeSpec`
-- **Measured:** `go/cmd/reveries/http_routes_test.go::TestAZeroSuffixRangeIsUnsatisfiable`
-- **Status:** open
-- **Fix:** treat a zero suffix length as unsatisfiable and answer 416 with
-  `bytes */size`.
-
-## RV137 — Idle keep-alive connections never time out (2026-10-12, open)
-
-`serveWithContext` sets only `ReadHeaderTimeout`; with `IdleTimeout` and
-`ReadTimeout` both zero, net/http never closes an idle keep-alive connection.
-An unauthenticated client can hit `/health` and hold many sockets open, and a
-logged-in client can stall a POST body forever. Shown from the code and
-net/http's documented behaviour, not run.
-
-- **Severity:** low
-- **Scope:** Go server, connection lifecycle
-- **Affected:** every gallery reachable by a client that holds connections
-- **Source:** `go/cmd/reveries/main.go` `serveWithContext`
-- **Measured:** no test — resource; the `http.Server` is built inline in `serveWithContext`, so a test needs that construction extracted first
-- **Status:** open
-- **Fix:** `IdleTimeout` (for example 120 s) and a body `ReadTimeout`; SSE is
-  unaffected.
-
-## RV146 — YAML merge keys are rejected as an unknown property (2026-10-12, open)
-
-`ParseConfig` does not expand `<<: *x`, so schema validation rejects `<<` as
-an additional property: `additional properties '<<' not allowed`. It fails
-loudly; that js-yaml expands merge keys for the TypeScript CLI is an
-inference, not a run.
-
-- **Severity:** low
-- **Scope:** configuration parsing
-- **Affected:** every configuration that uses YAML anchors with merge keys
-- **Source:** `go/internal/cli/read_config.go` `decodeYAMLNode`
-- **Measured:** `go/internal/cli/rv_bugs_test.go::TestParseConfigExpandsYAMLMergeKeys`
-- **Status:** open
-- **Fix:** expand `<<` in `decodeYAMLNode`.
-
-## RV147 — The reserved-suffix check is bypassed by camelCase spelling (2026-10-12, open)
-
-`go/internal/plugins/service.go` compares the literal `entrySuffix` against
-the reserved suffixes and between services, while the database reads
-`storage.GetMetaKeyName(sha + "-" + suffix)`, which camelCases.
-`geoReverse.json`, `similarityEmbeddings.json` and `rawPreviewExif.json`
-register and land on the reserved keys `geoReverse`, `similarityEmbeddings`
-and `rawPreviewExif`; `semanticEmbeddings.json` would land on the embeddings
-service's key.
-
-- **Severity:** low
-- **Scope:** plugin service registration
-- **Affected:** every service descriptor with a camelCase suffix
-- **Source:** `go/internal/plugins/service.go` (the reserved and owned suffix checks)
-- **Measured:** `go/internal/plugins/service_test.go::TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix`
-- **Status:** open
-- **Fix:** compare the derived meta keys.
-
 ## RV148 — Multi-picture JPEGs are rejected with 400 (2026-10-12, open)
 
 `read_image` requires `image.format == "JPEG"`; Pillow reports `MPO` for
@@ -928,22 +413,6 @@ types are case-insensitive.
 - **Fix:** a handler that maps those errors to `{"error":{code,message}}`;
   parse the media type with `.strip().lower()`.
 
-## RV150 — `apiServer.timeout: 0` makes every semantic search fail at once (2026-10-12, open)
-
-`SemanticQuery.post` and `textEmbed.forward` pass the configured timeout
-straight to `context.WithTimeout`, while the plugin client (`serviceDefaults`)
-treats ≤ 0 as 30 s. `NewSemanticQuery(url, 0).post("dog")` fails with
-`context deadline exceeded`, and `TextEmbedHandler(url, 0, …)` answers 502
-`ml_api_unavailable`.
-
-- **Severity:** low
-- **Scope:** Go server, semantic search and `/api/text-embed`
-- **Affected:** every configuration with `extractor.apiServer.timeout: 0`
-- **Source:** `go/internal/server/semantic.go` `post`, `go/internal/server/text_embed.go` `forward`
-- **Measured:** `go/internal/server/semantic_test.go::TestAZeroAPIServerTimeoutIsTheDefaultNotNoTime`
-- **Status:** open
-- **Fix:** apply the plugin client's default in both places.
-
 ## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, open)
 
 `siglip.py`, `objects.py` and `faces.py` build the reported model and version
@@ -958,52 +427,6 @@ code.
 - **Measured:** no test — design
 - **Status:** open
 - **Fix:** read the commit from `.cache/huggingface/download/*.metadata`.
-
-## RV154 — Shutdown waits exactly Docker's 10 s grace period (2026-10-12, open)
-
-`shutdownTimeout` is 10 s, the same as Docker's default stop grace, and
-neither the compose file nor a unit sets `stop_grace_period` or
-`TimeoutStopSec`. With a slow download in flight the stop returns `context
-deadline exceeded` after 10.0 s and exits 1, at the moment the container is
-killed.
-
-- **Severity:** low
-- **Scope:** server shutdown
-- **Affected:** every container stop with a download in flight
-- **Source:** `go/cmd/reveries/main.go` `shutdownTimeout`, `serveWithContext`
-- **Measured:** `go/cmd/reveries/server_sources_test.go::TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight`
-- **Status:** open
-- **Fix:** a shutdown timeout shorter than the grace period, or a configured
-  grace.
-
-## RV156 — `!=` on a missing numeric field: Go matches nothing, the browser matches (2026-10-12, open)
-
-`CompareNumericField` returns false when the field is absent, before the
-operator is looked at. `iso != 200` answers JS 5, Go 0; `latitude != 40.25`
-JS 5, Go 1.
-
-- **Severity:** low
-- **Scope:** query matching, numeric fields
-- **Affected:** every `!=` on `iso`, `width`, `height`, `latitude`, `longitude`, `duration`
-- **Source:** `go/internal/query/cmp_table.go` (the `CompareNumericField` case)
-- **Measured:** `go/internal/query/cmp_table_test.go::TestCompareEntryNotEqualMatchesAMissingNumber`
-- **Status:** open
-- **Fix:** `!=` matches an entry without the field.
-
-## RV157 — Subcommand `--help` lists no options (2026-10-12, open)
-
-`writeCLIHelp` prints only the usage line for a command although 158 option
-descriptions exist; `reveries storage` and `reveries run` without a subcommand
-say `command "storage" is not available`. RV48's wording assumes users see
-those descriptions.
-
-- **Severity:** low
-- **Scope:** CLI help
-- **Affected:** every `reveries <command> --help`
-- **Source:** `go/cmd/reveries/cli.go` `writeCLIHelp`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestSubcommandHelpListsItsOptions`
-- **Status:** open
-- **Fix:** print the command's options with their descriptions.
 
 ## RV158 — QUERIES.md documents inclusive date ranges and ratio shortcuts that do not hold (2026-10-12, open)
 
@@ -1020,21 +443,6 @@ The ratio shortcuts (`landscape` and the rest) work only with `=` and `:`;
 - **Status:** open
 - **Fix:** document the string compare and the ratio operators, or change the
   behaviour on both sides.
-
-## RV159 — Three schema keys and one flag are read by nothing (2026-10-12, open)
-
-`database.maxMemory`, `server.openBrowser` and `extractor.stream.printEntry`
-are decoded (`go/cmd/reveries/config.go`, `cli_extract.go`) and mapped
-(`go/internal/cli/arg_mappings.go`, `defaults.go`), and `--print-entry` is
-accepted, but no code reads the values.
-
-- **Severity:** low
-- **Scope:** configuration schema, CLI options
-- **Affected:** every user who sets one of them
-- **Source:** `schema/cli.schema.json`, `schema/server.schema.json`, `schema/extractor.schema.json`, `go/internal/cli/commands.go`
-- **Measured:** no test — config
-- **Status:** open
-- **Fix:** implement them or remove them from the schema and the CLI.
 
 ## RV161 — The health checks are coupled to one port (2026-10-12, open)
 
@@ -1127,17 +535,6 @@ than the adapters, is not checked.
   the detector, YuNet and SFace, Whisper), CPU memory measured with the real
   weights, image size, and the code it removes.
 
-## RV172 — One photo is the cover of two groups in one rail (2026-10-18, open)
-
-The browse projection picks each group's cover on its own, so one section can
-show the same photo twice: in 2026, "All photos" and "cars" both use the red
-MG, and in 2023 and 2014 "All photos" and the only folder are the same photo.
-The client cannot drop a cover the server sends.
-
-- **Status:** open (record only).
-- **Fix:** pick covers that are distinct within a section, and leave out "All
-  photos" when the section has a single group with the same count.
-
 ## RV174 — A whitelisted address is never challenged, so it cannot sign in and sees an empty gallery (2026-10-18, needs sign-off)
 
 `Auth.Allow` admits a request from a whitelisted address (default `127/8`) as
@@ -1210,16 +607,26 @@ limit is the chosen trade-off against unbounded memory.
 - **Default if nothing is decided:** (a).
 - no test — design.
 
-## RV178 — Every users-file save ends every open event stream (2026-10-18, open)
+## RV179 — A list of ids that start with a letter parses in exponential time (2026-10-19, proposed)
 
-`editUsers` builds a new `access` object for every save, including a
-display-name change (`go/cmd/reveries/users.go:198`). `isStreamStale` compares
-that pointer with the one an event stream saw when it opened
-(`go/cmd/reveries/events.go:246`), so each save ends the stream of every user,
-not only of the user it changed. Browsers reconnect, so the cost is churn, not
-a lost update.
+`ListValues` allows an empty `_` between two values, and an id such as
+`da4b9237bacccdf19c0760cab7aec4a8359010b0` lexes as an identifier followed by
+a value token, so it can also be read as two list values. Each such id doubles
+the parses. The parse state limit refuses the query as `query too complex`
+instead of exhausting memory, but a legitimate list of ids is refused with it:
+ten ids that start with a letter create 30,589 states, twenty are refused, and
+a list of 100 ids of which about a third start with a letter ran past ten
+minutes before the limit existed. A list of 100 ids that start with a digit
+parses in 9,744 states.
 
-- **Status:** open (record only).
-- **Fix:** end a stream only when its own user's entry changed, or compare a
-  version of the user's access instead of the object pointer.
-- **Test:** none yet; the entry records the defect without code.
+It is not fixed here because a grammar without the empty separator changes
+which of several parses `Parse` selects for existing queries.
+
+- **Severity:** medium
+- **Scope:** query parser, `tags in (...)`, `tags all in (...)`
+- **Affected:** a list of about twenty values that lex as an identifier then a value
+- **Source:** `go/internal/query/grammar.go` `ListValues`
+- **Status:** proposed
+- **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
+  as one token, and compare every contract query result.
+

@@ -3,6 +3,7 @@ package query
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"testing"
 )
 
@@ -122,6 +123,19 @@ func TestParseErrorMessagesMatchProductionHashes(t *testing.T) {
 				t.Fatalf("message hash = %s, want %s\n%s", got, test.hash, parseError.Message)
 			}
 		})
+	}
+}
+
+func TestParseRefusesAQueryPastTheStateLimit(t *testing.T) {
+	t.Parallel()
+
+	if _, err := Parse(strings.TrimSpace(strings.Repeat("a ", 100))); err != nil {
+		t.Fatalf("a 100-word query: %v", err)
+	}
+	_, err := Parse(strings.TrimSpace(strings.Repeat("a ", 400)))
+	parseError, ok := err.(*ParseError)
+	if !ok || parseError.Kind != ParseErrorLimit || parseError.Message != "query too complex" {
+		t.Fatalf("a 400-word query: %T %v", err, err)
 	}
 }
 
@@ -446,7 +460,7 @@ func TestCompareAppliesTheOperator(t *testing.T) {
 		t.Error("comparison is wrong")
 	}
 	// An unknown operator matches nothing, and the loose one does not apply
-	// to a number. See BUGS.md RV24.
+	// to a number.
 	if CompareNumbers(1, "?", 1) || CompareNumbers(1, "~", 1) {
 		t.Error("an unusable operator matched")
 	}

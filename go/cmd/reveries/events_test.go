@@ -407,6 +407,51 @@ func waitForBody(t *testing.T, response *streamResponse, want string) {
 	t.Fatalf("the stream never sent %q: %q", want, response.body())
 }
 
+func openEventStream(
+	t *testing.T, gallery *Gallery, token string,
+) (*streamResponse, <-chan struct{}) {
+	t.Helper()
+	request := httptest.NewRequest(http.MethodGet, "/api/events/stream", nil)
+	request.Host = "localhost:3000"
+	request.RemoteAddr = remote
+	request.Header.Set("Cookie", sessionCookie+"="+token)
+	ctx, cancel := context.WithCancel(request.Context())
+	t.Cleanup(cancel)
+	response := newStreamResponse()
+	routes := gallery.routes()
+	done := make(chan struct{})
+	go func() {
+		routes.ServeHTTP(response, request.WithContext(ctx))
+		close(done)
+	}()
+	waitForBody(t, response, "databaseReloaded")
+	return response, done
+}
+
+func TestAnOpenEventStreamSurvivesAChangeToAnotherUser(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	_, rootDone := openEventStream(t, gallery, gallery.sessions.start("root"))
+	_, bobDone := openEventStream(t, gallery, gallery.sessions.start("bob"))
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		users[userIndex(users, "root")].Name = "Root"
+		return users, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.streams.publish([]byte(`{"type":"pong"}`))
+	select {
+	case <-rootDone:
+	case <-time.After(2 * time.Second):
+		t.Error("root's stream stayed open after root's entry changed")
+	}
+	select {
+	case <-bobDone:
+		t.Error("bob's stream ended after a change to root")
+	case <-time.After(100 * time.Millisecond):
+	}
+}
+
 func TestAnOpenEventStreamEndsWhenItsUsersAccessChanges(t *testing.T) {
 	deleteBob := func(users []userConfig) ([]userConfig, error) {
 		return slices.DeleteFunc(users, func(user userConfig) bool {
@@ -427,6 +472,12 @@ func TestAnOpenEventStreamEndsWhenItsUsersAccessChanges(t *testing.T) {
 		{"the filter is narrowed", func(gallery *Gallery, _ string) error {
 			return gallery.editUsers(narrowBob)
 		}},
+		{"the password is replaced", func(gallery *Gallery, _ string) error {
+			return gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+				users[userIndex(users, "bob")].Password = "{PLAIN}other"
+				return users, nil
+			})
+		}},
 		{"the session ends", func(gallery *Gallery, token string) error {
 			gallery.sessions.end(token)
 			return nil
@@ -435,21 +486,7 @@ func TestAnOpenEventStreamEndsWhenItsUsersAccessChanges(t *testing.T) {
 	for _, test := range cases {
 		gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
 		token := gallery.sessions.start("bob")
-		request := httptest.NewRequest(http.MethodGet, "/api/events/stream", nil)
-		request.Host = "localhost:3000"
-		request.RemoteAddr = remote
-		request.Header.Set("Cookie", sessionCookie+"="+token)
-		ctx, cancel := context.WithCancel(request.Context())
-		defer cancel()
-		response := newStreamResponse()
-		routes := gallery.routes()
-		done := make(chan struct{})
-		go func() {
-			routes.ServeHTTP(response, request.WithContext(ctx))
-			close(done)
-		}()
-
-		waitForBody(t, response, "databaseReloaded")
+		response, done := openEventStream(t, gallery, token)
 		gallery.streams.publish([]byte(`{"type":"pong","n":1}`))
 		waitForBody(t, response, `"n":1`)
 		if err := test.change(gallery, token); err != nil {

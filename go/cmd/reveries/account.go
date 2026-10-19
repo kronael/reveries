@@ -182,7 +182,7 @@ func (gallery *Gallery) renderAccount(
 }
 
 func (gallery *Gallery) failAccount(writer http.ResponseWriter, err error) {
-	gallery.logf("Failed to serve the account page: %s", server.ErrorChain(err))
+	gallery.errorf("Failed to serve the account page: %s", server.ErrorChain(err))
 	writeError(writer, http.StatusInternalServerError,
 		"Failed to serve the account page. Please see server logs for details")
 }

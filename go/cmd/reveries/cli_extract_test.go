@@ -97,6 +97,19 @@ func TestCLIExtractReturnsNonzeroForChildFailure(t *testing.T) {
 	}
 }
 
+func TestCLIExtractRejectsTheOldGeoAddressLanguageKey(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := "extractor: {geoAddressLanguage: de}\n"
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := runCLI(context.Background(), []string{"extract", "--config", configFile}, runtime)
+	if err == nil || !strings.Contains(err.Error(), "geoAddressLanguage") {
+		t.Fatalf("error = %v, want the key named", err)
+	}
+}
+
 func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	explicitSourceDir := filepath.Join(runtime.workingDir, "explicit")

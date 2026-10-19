@@ -418,16 +418,16 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 			capability.EntrySuffix == ".json" {
 			return fmt.Errorf("plugin %s capability %s has unsafe entrySuffix %q", descriptor.Name, capability.Name, capability.EntrySuffix)
 		}
-		if GalleryArtifactSuffixes[capability.EntrySuffix] {
+		if isReservedSuffix(capability.EntrySuffix) {
 			return fmt.Errorf("plugin %s capability %s entrySuffix %s is reserved for the gallery", descriptor.Name, capability.Name, capability.EntrySuffix)
 		}
-		if owner, exists := suffixes[capability.EntrySuffix]; exists {
+		if owner, exists := suffixes[metaKey(capability.EntrySuffix)]; exists {
 			return fmt.Errorf(
 				"plugin %s capabilities %s and %s declare entrySuffix %s",
 				descriptor.Name, owner, capability.Name, capability.EntrySuffix,
 			)
 		}
-		suffixes[capability.EntrySuffix] = capability.Name
+		suffixes[metaKey(capability.EntrySuffix)] = capability.Name
 		hooks := map[string]bool{}
 		for _, hook := range capability.Hooks {
 			if hook != "extractor" && hook != "database" {
@@ -470,7 +470,7 @@ func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteSer
 		for _, capability := range registered.Descriptor.Capabilities {
 			owner := registered.Descriptor.Name + "." + capability.Name
 			names[capability.Name] = owner
-			suffixes[capability.EntrySuffix] = owner
+			suffixes[metaKey(capability.EntrySuffix)] = owner
 		}
 	}
 	for _, capability := range service.Descriptor.Capabilities {
@@ -480,7 +480,7 @@ func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteSer
 				service.Descriptor.Name, capability.Name, owner,
 			)
 		}
-		if owner, exists := suffixes[capability.EntrySuffix]; exists {
+		if owner, exists := suffixes[metaKey(capability.EntrySuffix)]; exists {
 			return fmt.Errorf(
 				"plugin %s capability %s entrySuffix %s is already owned by %s",
 				service.Descriptor.Name, capability.Name, capability.EntrySuffix, owner,

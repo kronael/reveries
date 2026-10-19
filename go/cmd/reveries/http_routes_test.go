@@ -5,13 +5,17 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha1"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -441,28 +445,54 @@ func TestHTTPBasePathDoesNotMountRoutes(t *testing.T) {
 	}
 }
 
-// The Earley parser runs over an ambiguous Terms grammar, so a query of a few
-// hundred repeated words takes seconds and allocates hundreds of MiB; one
-// request can push the gallery past its 512 MiB limit.
+// The ambiguous Terms grammar makes the parse states of a long query grow
+// faster than its length, so a query past the state limit is refused.
 func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
-	t.Skip("RV90: the ambiguous Terms grammar makes the Earley parse super-linear")
 	routes := newRoutes(t, "")
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
+	recorder := call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if allocated := (after.TotalAlloc - before.TotalAlloc) >> 20; elapsed > time.Second || allocated > 64 {
 		t.Errorf("an 800-byte query took %v and allocated %d MiB", elapsed, allocated)
+	}
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "query too complex") {
+		t.Errorf("an 800-byte query = %d %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestTheMCPSearchRefusesAQueryTooComplex(t *testing.T) {
+	server := httptest.NewServer(newRoutes(t, ""))
+	defer server.Close()
+	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 400)})
+	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "query too complex") {
+		t.Errorf("search = %+v", result)
+	}
+}
+
+// A value that starts with a digit lexes as one token, so a list of them has
+// one parse.
+func TestAFourKiBListIsAnswered(t *testing.T) {
+	ids := []string{}
+	for index := 0; len(ids) < 100; index++ {
+		id := fmt.Sprintf("%x", sha1.Sum([]byte(strconv.Itoa(index))))
+		if id[0] <= '9' {
+			ids = append(ids, id)
+		}
+	}
+	text := "tags in (" + strings.Join(ids, ",") + ")"
+	recorder := call{path: "/api/database.json?q=" + url.QueryEscape(text), peer: loopback}.serve(newRoutes(t, ""))
+	if len(text) < 4096 || recorder.Code != http.StatusOK {
+		t.Errorf("a %d-byte list = %d %s", len(text), recorder.Code, recorder.Body.String())
 	}
 }
 
 // The unauthenticated /ready probe answers with the reload error, which names
 // the absolute database path and the parse failure.
 func TestReadyDoesNotRevealPaths(t *testing.T) {
-	t.Skip("RV131: /ready answers with the reload error text")
 	fixture, err := filepath.Abs("../../../tests/fixtures/gallery")
 	if err != nil {
 		t.Fatal(err)
@@ -496,25 +526,24 @@ func TestReadyDoesNotRevealPaths(t *testing.T) {
 	}
 }
 
-// ServeMux builds the path-cleaning 307 from the path after the prefix was
-// stripped, so its Location is root-absolute and leaves the prefix.
+// An unclean path is a 404: the ServeMux cleaning 307 would be built after the
+// prefix was stripped, so its Location would leave the prefix.
 func TestACleaningRedirectKeepsThePrefix(t *testing.T) {
-	t.Skip("RV135: the cleaning redirect is built after the prefix is stripped")
 	routes := newRoutes(t, withUsers+"  prefix: /reveries\n")
 	recorder := call{path: "/reveries/files//x.jpg", peer: remote}.serve(routes)
 	location := recorder.Header().Get("Location")
-	if strings.HasPrefix(location, "/") && !strings.HasPrefix(location, "/reveries/") {
-		t.Errorf("Location %q leaves the prefix", location)
+	if recorder.Code != http.StatusNotFound || location != "" {
+		t.Errorf("status %d Location %q, want 404 without a Location", recorder.Code, location)
 	}
 }
 
 // A zero suffix length passes isByteRangeSpec, and net/http answers 206 with
 // an empty inverted Content-Range instead of 416.
 func TestAZeroSuffixRangeIsUnsatisfiable(t *testing.T) {
-	t.Skip("RV136: a zero suffix range reaches net/http as satisfiable")
 	headers := map[string]string{"Range": "bytes=-0"}
 	recorder := call{path: "/files/" + previewPath, peer: loopback, headers: headers}.serve(newRoutes(t, ""))
-	if recorder.Code != http.StatusRequestedRangeNotSatisfiable {
-		t.Errorf("status %d Content-Range %q, want 416", recorder.Code, recorder.Header().Get("Content-Range"))
+	if recorder.Code != http.StatusRequestedRangeNotSatisfiable ||
+		recorder.Header().Get("Content-Range") != "bytes */3230" {
+		t.Errorf("status %d Content-Range %q, want 416 bytes */3230", recorder.Code, recorder.Header().Get("Content-Range"))
 	}
 }

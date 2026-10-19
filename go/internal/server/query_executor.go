@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,7 +31,8 @@ type QuerySettings struct {
 //
 // Every user filter is run once against no entries, so a filter that names a
 // key nothing serves fails here, naming the user, instead of failing on that
-// user's first request or being skipped.
+// user's first request or being skipped. A filter with a semantic term fails
+// before that run, which would ask the inference service.
 func NewQueryExecutor(
 	settings QuerySettings, logf func(string, ...any),
 ) (*plugins.QueryExecutor, error) {
@@ -53,6 +57,13 @@ func NewQueryExecutor(
 	executor.AddQueryPlugins([]plugins.QueryPlugin{filter})
 
 	for _, name := range filter.names {
+		if len(findAST(filter.filters[name], isSemanticTerm)) > 0 {
+			return nil, fmt.Errorf(
+				"server.auth user %q: the filter uses semantic search, "+
+					"which would ask the inference service on every query",
+				name,
+			)
+		}
 		queryContext := NewQueryContext(&PluginRequest{Username: name}, logf)
 		_, err := executor.Execute(context.Background(), nil, "", queryContext)
 		if err != nil {
@@ -78,9 +89,32 @@ func QueryText(values []string) (text, display string, err error) {
 	case 1:
 		return values[0], values[0], nil
 	}
-	cause := errors.New("text?.trim is not a function")
 	display = strings.Join(values, ",")
-	return "", display, &plugins.QueryError{
+	return "", display, notTextError(display)
+}
+
+// RequestQueryText is QueryText for a request's parameters. The bracket forms
+// q[], q[0] and q[x] are an array or an object to Express, so they fail as a
+// repeated q does.
+func RequestQueryText(params url.Values) (text, display string, err error) {
+	values := slices.Clone(params["q"])
+	bracketed := false
+	for _, key := range slices.Sorted(maps.Keys(params)) {
+		if strings.HasPrefix(key, "q[") {
+			values = append(values, params[key]...)
+			bracketed = true
+		}
+	}
+	if !bracketed {
+		return QueryText(values)
+	}
+	display = strings.Join(values, ",")
+	return "", display, notTextError(display)
+}
+
+func notTextError(display string) error {
+	cause := errors.New("text?.trim is not a function")
+	return &plugins.QueryError{
 		Message: "Failed to parse query '" + display + "': TypeError: " +
 			cause.Error(),
 		Cause: cause,

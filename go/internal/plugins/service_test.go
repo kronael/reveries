@@ -525,7 +525,6 @@ func writePluginJSON(t *testing.T, writer http.ResponseWriter, value any) {
 // database derives the meta key with storage.GetMetaKeyName, which folds
 // "geo-reverse.json" and "geoReverse.json" onto the same key geoReverse.
 func TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix(t *testing.T) {
-	t.Skip("RV147: the reserved-suffix check compares the literal entrySuffix while the database keys on storage.GetMetaKeyName, so a camelCase spelling lands on a reserved key")
 	spellings := map[string]string{
 		"geoReverse.json":           "geo-reverse.json",
 		"similarityEmbeddings.json": "similarity-embeddings.json",
@@ -548,5 +547,29 @@ func TestServiceRegistryRefusesACamelCaseSpellingOfAReservedSuffix(t *testing.T)
 		if found || len(status) != 1 || status[0].Error == "" {
 			t.Errorf("%s: registered on a reserved meta key; status = %+v", suffix, status)
 		}
+	}
+}
+
+func TestServiceRegistryRefusesASuffixOnAnotherServicesMetaKey(t *testing.T) {
+	first := descriptor("first")
+	first.Capabilities[0].EntrySuffix = "semantic-embeddings.json"
+	second := descriptor("second")
+	second.Capabilities[0].Name = "labels"
+	second.Capabilities[0].EntrySuffix = "semanticEmbeddings.json"
+	firstServer := pluginServiceServer(t, first)
+	defer firstServer.Close()
+	secondServer := pluginServiceServer(t, second)
+	defer secondServer.Close()
+
+	registry, err := LoadServices(
+		context.Background(), []string{firstServer.URL, secondServer.URL}, ServiceOptions{},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, firstFound := registry.Service("first")
+	_, secondFound := registry.Service("second")
+	if !firstFound || secondFound {
+		t.Errorf("first found %v, second found %v, want true and false", firstFound, secondFound)
 	}
 }

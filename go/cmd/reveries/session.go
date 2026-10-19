@@ -193,7 +193,7 @@ func (gallery *Gallery) renderSignIn(
 		})
 	}
 	if err := pages.SignIn(writer, status, data); err != nil {
-		gallery.logf("Failed to serve the sign-in page: %s", server.ErrorChain(err))
+		gallery.errorf("Failed to serve the sign-in page: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to serve the sign-in page. Please see server logs for details")
 	}

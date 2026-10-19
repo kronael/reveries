@@ -1,11 +1,5 @@
 package cli
 
-import (
-	"fmt"
-
-	"github.com/reveries-gallery/reveries/go/internal/common"
-)
-
 // DatabaseSupportedTypesDefault are the entry types a built database contains.
 var DatabaseSupportedTypesDefault = []any{"image", "rawImage", "video"}
 
@@ -134,32 +128,6 @@ func SetExtractorDefaults(config map[string]any, extractorPlugins []any) {
 	config["pluginManager"] = withPlugins(config["pluginManager"], extractorPlugins)
 }
 
-// MigrateExtractorConfig brings an older extractor configuration forward.
-//
-// Up to v1.4.1 the api server was written as a plain url, and the address
-// language sat beside the geo reverse settings rather than inside them.
-func MigrateExtractorConfig(config map[string]any) error {
-	extractor, _ := config["extractor"].(map[string]any)
-	if url, isText := mapValue(extractor, "apiServer").(string); isText {
-		extractor["apiServer"] = map[string]any{"url": url}
-	}
-
-	language := mapValue(extractor, "geoAddressLanguage")
-	if !truthyConfigValue(language) {
-		return nil
-	}
-	geoReverse, ok := extractor["geoReverse"].(map[string]any)
-	if !ok {
-		// A configuration that carries the old key without the new object is
-		// invalid. Report it instead of silently writing nothing.
-		return fmt.Errorf(
-			"cannot migrate geoAddressLanguage without extractor.geoReverse",
-		)
-	}
-	geoReverse["addressLanguage"] = language
-	return nil
-}
-
 // SetServerDefaults fills in what the server command needs before it runs.
 func SetServerDefaults(config map[string]any, serverPluginFiles []any) {
 	config["pluginManager"] = withPlugins(config["pluginManager"], serverPluginFiles)
@@ -191,37 +159,6 @@ func SetFetchDefaults(config map[string]any) {
 		}
 	}
 	config["remote"] = remote
-}
-
-// CreatePluginModulesDefault are the modules a new plugin is created with.
-var CreatePluginModulesDefault = []any{"extractor", "database", "query"}
-
-// SetCreatePluginDefaults fills in what creating a plugin needs.
-//
-// The base directory falls back to the first configured plugin directory, and
-// then to a plugins directory beside the working directory.
-func SetCreatePluginDefaults(config map[string]any, resolve func(string) string) error {
-	createPlugin, ok := config["createPlugin"].(map[string]any)
-	if !ok {
-		// Plugin defaults require an explicit createPlugin object.
-		return fmt.Errorf("cannot set plugin defaults without createPlugin")
-	}
-
-	if !truthyConfigValue(createPlugin["baseDir"]) {
-		dir := "plugins"
-		pluginManager, _ := config["pluginManager"].(map[string]any)
-		if dirs, ok := mapValue(pluginManager, "dirs").([]any); ok && len(dirs) > 0 {
-			if configured, isText := dirs[0].(string); isText && configured != "" {
-				dir = configured
-			}
-		}
-		createPlugin["baseDir"] = resolve(dir)
-	}
-
-	if length, _ := common.JSLength(createPlugin["modules"]); length == 0 {
-		createPlugin["modules"] = CreatePluginModulesDefault
-	}
-	return nil
 }
 
 // withPlugins puts the given plugin files before the configured ones.

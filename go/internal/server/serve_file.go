@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -51,12 +52,18 @@ func ServeOpenFile(
 	handle *os.File,
 	info os.FileInfo,
 ) {
-	if header := request.Header.Get("Range"); header != "" && !isByteRangeSpec(header) {
-		request = request.Clone(request.Context())
-		request.Header.Del("Range")
+	recorder := &rangeResponse{ResponseWriter: writer}
+	if header := request.Header.Get("Range"); header != "" {
+		if !isByteRangeSpec(header) {
+			request = request.Clone(request.Context())
+			request.Header.Del("Range")
+		} else if isZeroSuffixRange(header) {
+			recorder.Header().Set("Content-Range", fmt.Sprintf("bytes */%d", info.Size()))
+			recorder.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
+			return
+		}
 	}
 
-	recorder := &rangeResponse{ResponseWriter: writer}
 	http.ServeContent(recorder, request, info.Name(), info.ModTime(), handle)
 }
 
@@ -77,6 +84,16 @@ func isByteRangeSpec(header string) bool {
 			return false
 		}
 		if !isDigits(start) || !isDigits(end) {
+			return false
+		}
+	}
+	return true
+}
+
+func isZeroSuffixRange(header string) bool {
+	for _, spec := range strings.Split(strings.TrimPrefix(header, "bytes="), ",") {
+		start, end, _ := strings.Cut(strings.TrimSpace(spec), "-")
+		if start != "" || end == "" || strings.Trim(end, "0") != "" {
 			return false
 		}
 	}

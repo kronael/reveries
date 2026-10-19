@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,7 +26,7 @@ func TestMissingDatabaseLoadsAsUnavailableGallery(t *testing.T) {
 	}
 	response := call{path: "/ready", peer: loopback}.serve(gallery.routes())
 	if response.Code != http.StatusServiceUnavailable ||
-		!strings.Contains(response.Body.String(), "database is not loaded") {
+		!strings.Contains(response.Body.String(), "reload failed") {
 		t.Fatalf("ready response = %d %s", response.Code, response.Body)
 	}
 }
@@ -72,8 +75,14 @@ func TestServeWatchesConfiguredSourcesContinuously(t *testing.T) {
 	}
 }
 
-func TestServeReturnsContinuousWatchErrorsToTheCaller(t *testing.T) {
+func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 	gallery, launch, _, sourceDir := sourceServerFixture(t)
+	var logs lockedBuffer
+	if _, err := configureServerLogger(
+		gallery, []loggerConfig{{Type: "console", Level: "error"}}, &logs,
+	); err != nil {
+		t.Fatal(err)
+	}
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -86,11 +95,39 @@ func TestServeReturnsContinuousWatchErrorsToTheCaller(t *testing.T) {
 	if err := os.Rename(sourceDir, sourceDir+"-unavailable"); err != nil {
 		t.Fatal(err)
 	}
-	err := waitForServeResult(t, result)
-	if err == nil || !strings.Contains(err.Error(), "watch sources") ||
-		!strings.Contains(err.Error(), "scan source") {
-		t.Fatalf("serve error = %v", err)
+	deadline := time.Now().Add(8 * time.Second)
+	for !strings.Contains(logs.String(), "scan source") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no scan failure logged: %q", logs.String())
+		}
+		select {
+		case err := <-result:
+			t.Fatalf("server stopped on a scan failure: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
+	waitForHTTPStatus(t, result, baseURL+"/health", http.StatusOK)
+	cancel()
+	if err := waitForServeResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type lockedBuffer struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (buffer *lockedBuffer) Write(data []byte) (int, error) {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.Write(data)
+}
+
+func (buffer *lockedBuffer) String() string {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.String()
 }
 
 func TestSourceImportStopsCleanlyWithTheCLIContext(t *testing.T) {
@@ -276,11 +313,9 @@ func TestSourcesServeOnlyInertIndexedFiles(t *testing.T) {
 	}
 }
 
-// docker stop sends SIGKILL ten seconds after SIGTERM and shutdownTimeout is
-// also ten seconds, so a download in flight holds the stop until the kill and
-// turns it into an error exit.
+// docker stop sends SIGKILL ten seconds after SIGTERM, so a download in flight
+// must not hold the stop until the kill or turn it into an error exit.
 func TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight(t *testing.T) {
-	t.Skip("RV154: shutdownTimeout equals the container grace period")
 	gallery := stateTestGallery(t, nil)
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
 	if err := os.WriteFile(filepath.Join(gallery.StorageDir, "big.bin"), make([]byte, 256<<20), 0o600); err != nil {
@@ -300,7 +335,7 @@ func TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight(t *testing.T) 
 	// The connection is closed by the deferred call; the test ends anyway.
 	defer connection.Close() //nolint:errcheck
 	// The client never reads, so the response stays in flight like a slow download.
-	if _, err := connection.Write([]byte("GET /files/big.bin HTTP/1.1\r\nHost: x\r\n\r\n")); err != nil {
+	if _, err := connection.Write([]byte("GET /files/big.bin HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -312,10 +347,67 @@ func TestServeStopsWithinTheContainerGraceWhenADownloadIsInFlight(t *testing.T) 
 		if err != nil {
 			t.Fatalf("a requested stop returned %v after %s", err, time.Since(started))
 		}
-		if elapsed := time.Since(started); elapsed > 5*time.Second {
+		if elapsed := time.Since(started); elapsed > 8*time.Second {
 			t.Fatalf("stop took %s, docker kills at 10s", elapsed)
 		}
 	case <-time.After(15 * time.Second):
 		t.Fatal("stop did not finish")
+	}
+}
+
+func TestServerTimesOutConnectionsButNotEventStreams(t *testing.T) {
+	gallery := stateTestGallery(t, nil)
+	server := newHTTPServer(gallery.Address, gallery.routes())
+	if server.IdleTimeout <= 0 || server.ReadTimeout <= 0 {
+		t.Fatalf("idle timeout %s, read timeout %s", server.IdleTimeout, server.ReadTimeout)
+	}
+
+	server.ReadTimeout = 200 * time.Millisecond
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(func() { _ = server.Close() })
+	request, err := http.NewRequestWithContext(
+		t.Context(), http.MethodGet, "http://"+listener.Addr().String()+"/api/events/stream", nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = response.Body.Close() })
+	lines := make(chan string, 64)
+	go func() {
+		defer close(lines)
+		scanner := bufio.NewScanner(response.Body)
+		for scanner.Scan() {
+			lines <- scanner.Text()
+		}
+	}()
+	for line := range lines {
+		if strings.Contains(line, "databaseReloaded") {
+			break
+		}
+	}
+
+	time.Sleep(2 * server.ReadTimeout)
+	gallery.streams.publish([]byte(`{"type":"after-read-timeout"}`))
+	timeout := time.After(3 * time.Second)
+	for {
+		select {
+		case line, open := <-lines:
+			if !open {
+				t.Fatal("stream ended at the read timeout")
+			}
+			if strings.Contains(line, "after-read-timeout") {
+				return
+			}
+		case <-timeout:
+			t.Fatal("no message after the read timeout")
+		}
 	}
 }

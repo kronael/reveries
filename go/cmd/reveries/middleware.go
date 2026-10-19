@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"path"
 	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -21,11 +22,13 @@ func methods(next http.Handler, allowed ...string) http.Handler {
 
 func rejectUnsafePath(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		for _, part := range strings.Split(request.URL.Path, "/") {
-			if part == "." || part == ".." {
-				writeError(writer, http.StatusNotFound, "File not found")
-				return
-			}
+		cleaned := path.Clean(request.URL.Path)
+		if strings.HasSuffix(request.URL.Path, "/") && cleaned != "/" {
+			cleaned += "/"
+		}
+		if cleaned != request.URL.Path {
+			writeError(writer, http.StatusNotFound, "File not found")
+			return
 		}
 		next.ServeHTTP(writer, request)
 	})

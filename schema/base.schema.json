@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/reveries-gallery/reveries/master/reveries.config.schema.json",
   "title": "ReveriesConfig",
-  "description": "Reveries configuration file. The default file is reveries.config.yml; reveries.config.json is also supported. Directory values may be absolute, relative to the current directory or configuration file, or start with ~. Values may use baseDir, configDir, configPrefix, cacheDir, and source dir variables. REVERIES_BASE_DIR, REVERIES_CONFIG_DIR, REVERIES_CONFIG_PREFIX, and REVERIES_CACHE_DIR override the matching variables.",
+  "description": "Reveries configuration file. The default file is reveries.config.yml; reveries.config.json is also supported. A path that starts with ./ resolves against the directory of the configuration file, not the working directory: in data/reveries.config.yml, ./photos is data/photos. A path may also be absolute or start with ~. Values may use baseDir, configDir, configPrefix, cacheDir, and source dir variables. REVERIES_BASE_DIR, REVERIES_CONFIG_DIR, REVERIES_CONFIG_PREFIX, and REVERIES_CACHE_DIR override the matching variables.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

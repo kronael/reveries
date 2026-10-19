@@ -16,7 +16,7 @@ export async function schemaToYaml() {
   renderYaml(schema, output)
 
   const yamlFile = config?.yaml || schemaFile.replace('.schema.json', '.yaml')
-  await writeFile(yamlFile, output.join('\n')).catch(cause => Promise.reject(new Error(`Failed to write yaml file: ${yamlFile}`, {cause})))
+  await writeFile(yamlFile, output.join('\n') + '\n').catch(cause => Promise.reject(new Error(`Failed to write yaml file: ${yamlFile}`, {cause})))
   console.log(`Wrote config yaml to ${yamlFile}`)
 }
 
