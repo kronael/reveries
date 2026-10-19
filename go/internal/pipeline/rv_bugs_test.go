@@ -12,11 +12,8 @@ import (
 )
 
 // Two sources that share one IndexFile are rejected before anything is
-// published; Import indexes both into the same file, publishes the database,
-// and only then fails committing the first source's journal against the
-// second source's base.
+// published.
 func TestImportRejectsSourcesSharingAnIndexBeforePublishing(t *testing.T) {
-	t.Skip("RV107: the database is published before the index commit fails")
 	root := t.TempDir()
 	indexFile := filepath.Join(root, "photos.idx")
 	sources := []Source{}
@@ -46,7 +43,6 @@ func TestImportRejectsSourcesSharingAnIndexBeforePublishing(t *testing.T) {
 // A failed import leaves no journal once a later import succeeds; each
 // attempt names its own import-<nanos> journal and only removes that one.
 func TestFailedImportsLeaveNoJournalsAfterASuccessfulImport(t *testing.T) {
-	t.Skip("RV138: a failed import leaves its journal behind")
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
@@ -92,9 +88,8 @@ func (runner failOnceRunner) Run(ctx context.Context, name string, arguments ...
 }
 
 // Watch retries a failed startup import on its next poll as it does for
-// later failures; today it returns the startup error and quits.
+// later failures.
 func TestWatchRetriesAFailedStartupImport(t *testing.T) {
-	t.Skip("RV139: Watch returns the failed startup import error")
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {

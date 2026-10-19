@@ -697,26 +697,6 @@ same input.
 - **Fix:** choose by suffix, the largest `image-preview-N.jpg` with N ≤ 800,
   and sort `readDirectoryNames`; leave `extractVibrant` on its own selection.
 
-## RV107 — `run import` skips config validation; two sources with one index name publish a corrupt database (2026-10-12, open)
-
-`runImportCLI` never calls `ValidateConfig`; `server` and `extract` do. The
-default index name `{basename(dir)}.idx` collides for `a/photos` and
-`b/photos`, and `Import` publishes the database before it commits the index
-journals. Observed: `Failed: commit index …/photos.idx: journal base
-…/b/photos does not match index base …/a/photos`, exit 1, while `database.db`
-is already replaced: `1 ['two.jpg', 'two.jpg']` — source a's photo is gone
-and b's file appears twice; `photos.idx` is left empty and a stray journal
-remains.
-
-- **Severity:** medium
-- **Scope:** `run import`, import pipeline
-- **Affected:** every configuration with two sources whose directories share a base name
-- **Source:** `go/cmd/reveries/cli_import.go` `runImportCLI`, `go/internal/cli/defaults.go` (the default index name), `go/internal/pipeline/import.go` `Import`
-- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestImportRejectsSourcesSharingAnIndexBeforePublishing`
-- **Status:** open
-- **Fix:** `ValidateConfig` in `runImportCLI`; reject duplicate `IndexFile`
-  values in `Import` before any write.
-
 ## RV108 — Storage files are world-writable and the catalogue files are owner-only (2026-10-12, open)
 
 `go/internal/storage/json_gzip.go` chmods to 0666, which ignores the umask, so
@@ -1000,34 +980,6 @@ net/http's documented behaviour, not run.
 - **Status:** open
 - **Fix:** `IdleTimeout` (for example 120 s) and a body `ReadTimeout`; SSE is
   unaffected.
-
-## RV138 — Every failed or interrupted import leaves a `.journal` behind (2026-10-12, open)
-
-`Import` writes the journal before extraction and removes only its own on
-success, so each failed attempt keeps one; watch mode leaves one per retry.
-Observed: 5 journals after 6 s of failed watch retries, 3 after 3 failed CLI
-runs.
-
-- **Severity:** low
-- **Scope:** import pipeline
-- **Affected:** every failed import
-- **Source:** `go/internal/pipeline/import.go` `Import`
-- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestFailedImportsLeaveNoJournalsAfterASuccessfulImport`
-- **Status:** open
-- **Fix:** remove the journal of a failed attempt, or reuse one journal name.
-
-## RV139 — `Watch` quits on a failed startup import but retries later failures (2026-10-12, open)
-
-`Watch` returns the startup import's error although it retries later failures
-and its doc comment says it retries. Observed: rc=1 after the first failure.
-
-- **Severity:** low
-- **Scope:** import pipeline, watch mode
-- **Affected:** every watch whose first import fails
-- **Source:** `go/internal/pipeline/import.go` `Watch`
-- **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestWatchRetriesAFailedStartupImport`
-- **Status:** open
-- **Fix:** treat the startup import like every later one.
 
 ## RV145 — `storage purge` never removes temp files left by a crash (2026-10-12, open)
 

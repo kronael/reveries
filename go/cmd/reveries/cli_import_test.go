@@ -95,3 +95,49 @@ func TestCLIImportUsesOneConfigSnapshot(t *testing.T) {
 		t.Fatalf("output = %q", output.String())
 	}
 }
+
+func TestCLIImportRejectsSourcesSharingAnIndexAndKeepsTheDatabase(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	root := runtime.workingDir
+	databaseFile := filepath.Join(root, "database.db")
+	configFile := filepath.Join(root, "reveries.config.yml")
+	writeConfig := func(dirs ...string) {
+		config := "sources:\n"
+		for _, dir := range dirs {
+			sourceDir := filepath.Join(root, dir)
+			if err := os.MkdirAll(sourceDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			writeNativeImage(t, filepath.Join(sourceDir, dir[:1]+".jpg"))
+			config += "  - dir: '" + sourceDir + "'\n" +
+				"    index: '" + filepath.Join(root, "photos.idx") + "'\n"
+		}
+		config += "storage:\n  dir: '" + filepath.Join(root, "storage") + "'\n" +
+			"database:\n  file: '" + databaseFile + "'\n" +
+			"extractor:\n  apiServer:\n    url: ''\n"
+		if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	args := []string{"run", "import", "--config", configFile}
+	writeConfig("a/photos")
+	if err := runCLI(context.Background(), args, runtime); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(databaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeConfig("a/photos", "b/photos")
+	err = runCLI(context.Background(), args, runtime)
+	if err == nil || !strings.Contains(err.Error(), "Source index files are not unique") {
+		t.Fatalf("err = %v", err)
+	}
+	after, err := os.ReadFile(databaseFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("database changed by a rejected import")
+	}
+}
