@@ -256,10 +256,10 @@ func parseCLIEnv(args []string, env map[string]string) (cliInvocation, error) {
 	for _, item := range commands {
 		options = append(options, item.Options...)
 	}
-	applyOptionDefaults(options, invocation.values)
 	if err := applyOptionEnv(options, env, &invocation); err != nil {
 		return cliInvocation{}, err
 	}
+	applyOptionDefaults(options, invocation.values)
 	if err := parseCommandOptions(args[index:], options, &invocation); err != nil {
 		return cliInvocation{}, err
 	}
@@ -435,6 +435,9 @@ func applyOptionEnv(
 ) error {
 	for _, option := range options {
 		key := optionKey(option.Name)
+		if _, set := invocation.values[key]; set {
+			continue
+		}
 		text, present := env[gallerycli.EnvName(key)]
 		if !present || text == "" {
 			continue
@@ -698,19 +701,18 @@ func configureServerLogger(
 	configured []loggerConfig,
 	console io.Writer,
 ) (io.Closer, error) {
-	writers := []io.Writer{}
+	infoWriters := []io.Writer{}
+	errorWriters := []io.Writer{}
 	closers := []io.Closer{}
 	for _, target := range configured {
-		if !logsInfo(target.Level) {
+		if target.Level == "silent" {
 			continue
 		}
+		var writer io.Writer
+		jsonFormat := target.Format == "json"
 		switch target.Type {
 		case "console":
-			writer := console
-			if target.Format == "json" {
-				writer = &jsonLineWriter{target: writer}
-			}
-			writers = append(writers, writer)
+			writer = console
 		case "file":
 			if err := os.MkdirAll(filepath.Dir(target.File), 0o755); err != nil {
 				closeWriters(closers)
@@ -722,18 +724,37 @@ func configureServerLogger(
 				return nil, fmt.Errorf("open log file %s: %w", target.File, err)
 			}
 			closers = append(closers, handle)
-			writers = append(writers, &jsonLineWriter{target: handle})
+			writer = handle
+			jsonFormat = true
+		default:
+			continue
+		}
+		errorWriters = append(errorWriters, lineWriter(writer, jsonFormat, "error"))
+		if logsInfo(target.Level) {
+			infoWriters = append(infoWriters, lineWriter(writer, jsonFormat, "info"))
 		}
 	}
-	writer := io.Writer(io.Discard)
-	if len(writers) > 0 {
-		writer = io.MultiWriter(writers...)
-	}
-	gallery.logger = log.New(writer, "[reveries] ", 0)
+	gallery.logger = newServerLogger(infoWriters)
+	gallery.errorLogger = newServerLogger(errorWriters)
 	if len(closers) == 0 {
 		return nil, nil
 	}
 	return writerClosers(closers), nil
+}
+
+func lineWriter(target io.Writer, jsonFormat bool, level string) io.Writer {
+	if jsonFormat {
+		return &jsonLineWriter{target: target, level: level}
+	}
+	return target
+}
+
+func newServerLogger(writers []io.Writer) *log.Logger {
+	writer := io.Writer(io.Discard)
+	if len(writers) > 0 {
+		writer = io.MultiWriter(writers...)
+	}
+	return log.New(writer, "[reveries] ", 0)
 }
 
 func logsInfo(level string) bool {
@@ -747,11 +768,12 @@ func logsInfo(level string) bool {
 
 type jsonLineWriter struct {
 	target io.Writer
+	level  string
 }
 
 func (writer *jsonLineWriter) Write(data []byte) (int, error) {
 	line := map[string]any{
-		"level": "info", "time": time.Now().UTC().Format(time.RFC3339Nano),
+		"level": writer.level, "time": time.Now().UTC().Format(time.RFC3339Nano),
 		"message": strings.TrimSuffix(string(data), "\n"),
 	}
 	encoded, err := json.Marshal(line)

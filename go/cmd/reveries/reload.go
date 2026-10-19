@@ -28,7 +28,7 @@ func (gallery *Gallery) watch(ctx context.Context) <-chan struct{} {
 	databaseVersion := versionOf(gallery.DatabaseFile)
 	eventsVersion := versionOf(gallery.EventsFile)
 	if err := gallery.reload(); err != nil {
-		gallery.logf("Database reload failed: %s", err)
+		gallery.errorf("Database reload failed: %s", err)
 	}
 	go func() {
 		defer close(done)
@@ -57,14 +57,14 @@ func (gallery *Gallery) watchFiles(
 			eventsVersion = nextEvents
 			if databaseChanged {
 				if err := gallery.reload(); err != nil {
-					gallery.logf("Database reload failed: %s", err)
+					gallery.errorf("Database reload failed: %s", err)
 					continue
 				}
 				continue
 			}
 			if eventsChanged {
 				if err := gallery.reload(); err != nil {
-					gallery.logf("Event replay failed: %s", err)
+					gallery.errorf("Event replay failed: %s", err)
 					continue
 				}
 			}

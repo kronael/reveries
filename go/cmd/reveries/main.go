@@ -63,8 +63,9 @@ type Gallery struct {
 	KeyFile      string
 	CertFile     string
 
-	config *galleryConfig
-	logger *log.Logger
+	config      *galleryConfig
+	logger      *log.Logger
+	errorLogger *log.Logger
 
 	trusted []server.WhitelistRule
 
@@ -162,14 +163,15 @@ func loadConfiguredGallery(
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),
-		KeyFile:    config.Server.Key,
-		CertFile:   config.Server.Cert,
-		config:     config,
-		logger:     logger,
-		trusted:    trusted,
-		sources:    downloadableSources,
-		plugins:    registry,
-		debugToken: debugToken,
+		KeyFile:     config.Server.Key,
+		CertFile:    config.Server.Cert,
+		config:      config,
+		logger:      logger,
+		errorLogger: logger,
+		trusted:     trusted,
+		sources:     downloadableSources,
+		plugins:     registry,
+		debugToken:  debugToken,
 		webapp: server.StaticWebappState(
 			config.Webapp.object(), downloadableSources,
 		),
@@ -383,23 +385,20 @@ func runSourceLifecycle(
 		}
 		return nil
 	}
-	watchContext, cancel := context.WithCancelCause(ctx)
-	defer cancel(nil)
 	err := gallerypipeline.Watch(
-		watchContext,
+		ctx,
 		options,
 		launch.WatchOptions,
 		func(result gallerypipeline.ImportResult, runErr error) error {
-			if runErr != nil {
-				cancel(runErr)
+			if runErr == nil {
+				return report(result, nil)
 			}
-			return report(result, runErr)
+			if !errors.Is(runErr, context.Canceled) {
+				gallery.errorf("Failed to import sources: %s", runErr)
+			}
+			return nil
 		},
 	)
-	cause := context.Cause(watchContext)
-	if cause != nil && !errors.Is(cause, context.Canceled) {
-		return fmt.Errorf("watch sources: %w", cause)
-	}
 	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 		return nil
 	}
@@ -425,7 +424,7 @@ func (gallery *Gallery) logStartup() {
 	if gallery.plugins != nil {
 		for _, status := range gallery.plugins.Catalog() {
 			if status.Error != "" {
-				gallery.logf("plugin service %s failed: %s", status.URL, status.Error)
+				gallery.errorf("plugin service %s failed: %s", status.URL, status.Error)
 			}
 		}
 	}
@@ -437,7 +436,7 @@ func (gallery *Gallery) handleHealth(writer http.ResponseWriter, _ *http.Request
 
 func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request) {
 	if err := gallery.readinessError(); err != nil {
-		gallery.logf("Not ready: %s", err)
+		gallery.errorf("Not ready: %s", err)
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{
 			"status": "reload failed",
 		})
@@ -706,7 +705,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	}
 	share, err := gallery.sharePage(request, generation.entries)
 	if err != nil {
-		gallery.logf("Failed to query the shared entry: %s", server.ErrorChain(err))
+		gallery.errorf("Failed to query the shared entry: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to query the shared entry. Please see server logs for details")
 		return
@@ -722,7 +721,7 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		common.Property{Name: "searchQuery", Value: bootstrapQuery})
 	user, err := gallery.webappUser(request)
 	if err != nil {
-		gallery.logf("Failed to read the user's picture: %s", server.ErrorChain(err))
+		gallery.errorf("Failed to read the user's picture: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError,
 			"Failed to read the user's picture. Please see server logs for details")
 		return
@@ -764,6 +763,10 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 
 func (gallery *Gallery) logf(format string, args ...any) {
 	gallery.logger.Printf(format, args...)
+}
+
+func (gallery *Gallery) errorf(format string, args ...any) {
+	gallery.errorLogger.Printf(format, args...)
 }
 
 func queryParam(query url.Values, name string) any {

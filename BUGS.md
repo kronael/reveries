@@ -515,31 +515,6 @@ drops them, and `storage purge` can then delete their previews.
 - **Fix:** walk `filepath.EvalSymlinks(base)` and keep `Base` as the
   configured path; the same in `sourceFingerprint`.
 
-## RV96 — A file that vanishes during a scan fails the index run, and the server exits on it (2026-10-12, open)
-
-`index.Update` fails at `item.Info()` and at the checksum open on a file
-removed between readdir and lstat, and `sourceFingerprint` fails the same way.
-The watch callback in `go/cmd/reveries/main.go` calls `cancel(runErr)` on any
-import or scan error, so with `server.importSources: true` the server exits
-when a sync tool or a camera upload creates and renames a temp file, and on one
-corrupt image; under a supervisor it crash-loops. Observed with 3000 files plus
-a churn of `.part-*` files: the server is gone after 149500 churns with exit 1
-and `Failed: watch sources: scan source …/photos: lstat …/photos/.part-183: no
-such file or directory`; `index.Update` under the same churn fails 20 of 50
-runs. The index half is pinned through the `Options.Now` callback, which runs
-once per listed entry and once before the checksum loop; `sourceFingerprint`
-has no such seam, so that half has no test — timing.
-
-- **Severity:** high
-- **Scope:** file index, watch scan, server lifecycle
-- **Affected:** every source with files that are created and removed while it is scanned
-- **Source:** `go/internal/index/index.go` (the walk's `item.Info()` and the checksum open), `go/internal/pipeline/import.go` `sourceFingerprint`, `go/cmd/reveries/main.go` (the watch callback)
-- **Measured:** `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenListingAndStat`, `go/internal/index/rv_bugs_test.go::TestUpdateSkipsAFileRemovedBetweenWalkAndChecksum`
-- **Status:** open
-- **Fix:** skip entries that return ENOENT during the walk and the checksum;
-  in server mode log a failed import and retry it instead of cancelling the
-  server.
-
 ## RV97 — A 0-byte events.db stops the server from starting and `Accept` cannot repair it (2026-10-12, open)
 
 `go/internal/events/file.go` opens the file with `O_CREATE` before the first
@@ -763,38 +738,6 @@ Observed: 8 concurrent 39.6 MP requests against a slow fake model grow RSS by
 - **Status:** open
 - **Fix:** a semaphore sized to the adapter's concurrency, acquired before
   decode, or a much lower `MAX_PIXELS`.
-
-## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
-
-`configureServerLogger` drops the whole writer when `logsInfo(level)` is
-false, and `gallery.logf` has no severity; JSON lines are always
-`"level":"info"`. `--log-level warn` prints nothing, while `--log-level info`
-shows `plugin service … failed` and `Database reload failed`.
-
-- **Severity:** medium
-- **Scope:** server logging
-- **Affected:** every deployment that logs above `info`
-- **Source:** `go/cmd/reveries/cli.go` `configureServerLogger`, `logsInfo`, `go/cmd/reveries/main.go` `logf`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestWarnConsoleStillShowsFailures`
-- **Status:** open
-- **Fix:** give the log calls a severity (an `errorf` for failures) and filter
-  by it.
-
-## RV119 — A global option given before the command loses to its environment variable (2026-10-12, open)
-
-`parseCLIEnv` re-applies the environment for `GlobalOptions` after the
-arguments before the command were parsed, so the environment wins there; yargs
-gives the command line precedence. `REVERIES_LOG_FILE=env.log reveries
---log-file cli.log server …` writes `env.log`; with the flag after `server` it
-writes `cli.log`.
-
-- **Severity:** medium
-- **Scope:** CLI option precedence
-- **Affected:** every global option given before the command with its variable set
-- **Source:** `go/cmd/reveries/cli.go` `parseCLIEnv`
-- **Measured:** `go/cmd/reveries/cli_test.go::TestGlobalOptionBeforeTheCommandBeatsItsEnvironment`
-- **Status:** open
-- **Fix:** apply the environment only to keys not already set.
 
 ## RV120 — `server.importSources: false` and `watchSources: false` in the config file are ignored (2026-10-12, open)
 

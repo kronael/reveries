@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -73,8 +75,14 @@ func TestServeWatchesConfiguredSourcesContinuously(t *testing.T) {
 	}
 }
 
-func TestServeReturnsContinuousWatchErrorsToTheCaller(t *testing.T) {
+func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 	gallery, launch, _, sourceDir := sourceServerFixture(t)
+	var logs lockedBuffer
+	if _, err := configureServerLogger(
+		gallery, []loggerConfig{{Type: "console", Level: "error"}}, &logs,
+	); err != nil {
+		t.Fatal(err)
+	}
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -87,11 +95,39 @@ func TestServeReturnsContinuousWatchErrorsToTheCaller(t *testing.T) {
 	if err := os.Rename(sourceDir, sourceDir+"-unavailable"); err != nil {
 		t.Fatal(err)
 	}
-	err := waitForServeResult(t, result)
-	if err == nil || !strings.Contains(err.Error(), "watch sources") ||
-		!strings.Contains(err.Error(), "scan source") {
-		t.Fatalf("serve error = %v", err)
+	deadline := time.Now().Add(8 * time.Second)
+	for !strings.Contains(logs.String(), "scan source") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no scan failure logged: %q", logs.String())
+		}
+		select {
+		case err := <-result:
+			t.Fatalf("server stopped on a scan failure: %v", err)
+		case <-time.After(20 * time.Millisecond):
+		}
 	}
+	waitForHTTPStatus(t, result, baseURL+"/health", http.StatusOK)
+	cancel()
+	if err := waitForServeResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type lockedBuffer struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (buffer *lockedBuffer) Write(data []byte) (int, error) {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.Write(data)
+}
+
+func (buffer *lockedBuffer) String() string {
+	buffer.mutex.Lock()
+	defer buffer.mutex.Unlock()
+	return buffer.buffer.String()
 }
 
 func TestSourceImportStopsCleanlyWithTheCLIContext(t *testing.T) {
