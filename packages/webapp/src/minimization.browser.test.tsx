@@ -73,7 +73,7 @@ describe('minimal gallery tasks', () => {
     }))
     renderGallery('/view/one?q=tag:old')
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'boat')
     await userEvent.keyboard('{Enter}')
     await userEvent.click(await findTile('result'))

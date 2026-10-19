@@ -34,7 +34,7 @@ describe('gallery routes', () => {
     renderGallery(path)
     expect(screen.queryByRole('textbox')).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
     await userEvent.fill(field, 'red boat order by date asc')
     await userEvent.keyboard('{Enter}')
