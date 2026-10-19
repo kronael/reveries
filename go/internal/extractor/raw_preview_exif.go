@@ -43,7 +43,7 @@ type ExifReader interface {
 // it.
 //
 // The local copy is released whether the read succeeds or not. A failed read
-// is reported. See BUGS.md RV30.
+// is reported.
 func RawPreviewExifTask(
 	storage LocalFileStorage,
 	exifReader ExifReader,

@@ -118,7 +118,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 	if err != nil {
 		return Result{}, err
 	}
-	ignore, err := newIgnoreMatcher(patterns)
+	ignore, err := NewIgnoreMatcher(patterns)
 	if err != nil {
 		return Result{}, err
 	}
@@ -337,7 +337,7 @@ func walk(
 	ctx context.Context,
 	base string,
 	known map[string]Entry,
-	ignore *ignoreMatcher,
+	ignore *IgnoreMatcher,
 	maximum int64,
 	options Options,
 	limit *entryLimit,
@@ -359,7 +359,7 @@ func walk(
 			return err
 		}
 		relative = filepath.ToSlash(relative)
-		if ignore.excluded(relative, item.IsDir()) {
+		if ignore.Excluded(relative, item.IsDir()) {
 			if item.IsDir() {
 				return filepath.SkipDir
 			}
@@ -397,7 +397,7 @@ func walk(
 			markerInfo, markerErr := os.Stat(marker)
 			if markerErr == nil {
 				markerRelative := filepath.ToSlash(filepath.Join(relative, options.ExcludeIfPresent))
-				if !ignore.excluded(markerRelative, markerInfo.IsDir()) {
+				if !ignore.Excluded(markerRelative, markerInfo.IsDir()) {
 					knownMarker, knownExists := known[markerRelative]
 					withinMaximum := maximum <= 0 || markerInfo.Size() <= maximum ||
 						options.KeepKnown && knownExists && knownMarker.Size == markerInfo.Size()

@@ -46,24 +46,6 @@ correcting it is a visible change to shared link previews.
 - **Status:** open
 - **Fix:**
 
-## RV15 — Geo parse failure message quotes the runtime SyntaxError (2026-08-02, open)
-
-The geo reverse extractor logs a JSON parse failure as
-`... by URL <url>: ${err}`, where the error is the runtime's own
-`SyntaxError`. V8 renders it as `SyntaxError: Unexpected token 'o', "not json"
-is not valid JSON`, which no Go implementation reproduces without porting V8's
-JSON error text. The port emits its own parse error and the differential
-fixture compares the message only up to that suffix, which is recorded here so
-the ignore is visible rather than silent. Every other part of the message,
-including the entry, the position, and the url, is compared exactly.
-
-- **Severity:** low
-- **Scope:** go/internal/extractor geo reverse logging
-- **Affected:** one log message on an unparsable geo response
-- **Source:** `go/internal/extractor/geo.go`
-- **Status:** open
-- **Fix:**
-
 ## RV16 — Query plugins of equal order are reversed (2026-08-02, open)
 
 The query executor sorts plugins with `aOrder <= bOrder ? -1 : 1`, which claims
@@ -181,24 +163,6 @@ the defaults it exists to fill in. The Go port reports it.
 - **Scope:** plugin creation defaults
 - **Affected:** plugin create without a createPlugin section
 - **Source:** `go/internal/cli/command_defaults.go` `SetCreatePluginDefaults`
-- **Status:** open
-- **Fix:**
-
-## RV30 — The raw preview exif failure path throws (2026-08-02, open)
-
-`rawPreviewExif`'s task catches a failed exif read, logs a warning and then
-calls `cb()`, which is not defined in that scope. The catch handler therefore
-raises a ReferenceError instead of continuing, so an entry whose raw preview
-cannot be read fails the stage rather than being skipped with a warning.
-Confirmed by driving the real stage with a failing reader: the oracle returns a
-ReferenceError, writes nothing and still releases the local copy.
-
-The Go port reports the read failure instead.
-
-- **Severity:** medium
-- **Scope:** raw preview metadata extraction
-- **Affected:** any raw image whose extracted preview cannot be read by exiftool
-- **Source:** `go/internal/extractor/raw_preview_exif.go`
 - **Status:** open
 - **Fix:**
 
@@ -656,25 +620,6 @@ stays; the server load treats a 0-byte file as a missing one.
 - **Fix:** `readEvents` returns no events for a 0-byte file, like a missing
   one; test a server start on a 0-byte `events.db`.
 
-## RV109 — Extractor and database `excludes` use `path.Match` (2026-10-12, open)
-
-`eligibleItem` and the database build match excludes with `path.Match` and
-drop its error, so `*.png` misses `d/x.png`, and `!` and `dir/` do nothing.
-This is a second matcher next to the gitignore one in
-`go/internal/index/gitignore.go`, and `schema/cli.schema.json` documents
-gitignore semantics for excludes. Observed: `2024/clip.mp4 extracted=true`
-under `*.*`; `a/thumbs/x.jpg extracted=true` under `thumbs/`. A `*.svg`
-pattern cannot show it because `.svg` is a text type and is rejected before
-the pattern runs.
-
-- **Severity:** medium
-- **Scope:** extractor and database excludes
-- **Affected:** every exclude pattern on a nested file or a directory
-- **Source:** `go/internal/extractor/pipeline.go` `eligibleItem`, `go/internal/database/build.go` (the excludes match)
-- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestExtractorExcludesMatchNestedFiles`
-- **Status:** open
-- **Fix:** export the index's gitignore matcher and use it in both places.
-
 ## RV110 — Each tag edit reloads the whole server database and refreshes browser pages (2026-10-12, open)
 
 The watcher sees the server's own append to `events.db` and calls `reload()`,
@@ -695,21 +640,21 @@ current entry. Event POSTs wait on `refreshMutex` during the full server reload.
   path without the broadcast, or record the file version after the server's
   own accept.
 
-## RV111 — A whole video preview is read into memory, and all entry metadata is held until extraction ends (2026-10-12, open)
+## RV111 — All entry metadata is held until extraction ends (2026-10-12, open)
 
-`renderFile` reads the rendered output into one byte slice, and the pipeline
-keeps every entry's result until the end. Observed: a 300 MiB fake output
-grows the heap by 299 MiB, and about 11 KiB is retained per entry. Under the
-512 MiB gallery limit that matters.
+The pipeline keeps every entry's result, `Meta` included, until the end, and
+`UpdateEntryFilesCache` reads `Meta` when it writes the cache. Observed: about
+11 KiB is retained per entry. Under the 512 MiB gallery limit that matters for
+large galleries. The video transcode no longer buffers its output.
 
 - **Severity:** medium
 - **Scope:** extractor memory
-- **Affected:** large videos and large galleries
-- **Source:** `go/internal/extractor/pipeline.go` `renderFile`, `renderOutputFile`, and the result collection in `RunPipeline`
-- **Measured:** `go/internal/extractor/rv_bugs_test.go::TestRenderFileDoesNotBufferTheWholeOutput`
+- **Affected:** large galleries
+- **Source:** the result collection in `RunPipeline` (`go/internal/extractor/pipeline.go`)
 - **Status:** open
-- **Fix:** stream the output file into storage; release each entry's metadata
-  once its result is recorded.
+- **Fix:** write each entry's cache record as soon as it is recorded and drop
+  its metadata. The cache is read-modify-write per file, so this changes the
+  write path and needs a design; propose it before building.
 
 ## RV112 — The 20-object cap keeps the first 20 DETR queries, not the 20 best (2026-10-12, open)
 

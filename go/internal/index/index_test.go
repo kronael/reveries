@@ -541,18 +541,18 @@ func TestGitignorePatternsMarkerAndSymlinkBoundary(t *testing.T) {
 }
 
 func TestGitignoreNegationDoesNotImplicitlyIncludeDescendants(t *testing.T) {
-	parentOnly, err := newIgnoreMatcher([]string{"**", "!/kept"})
+	parentOnly, err := NewIgnoreMatcher([]string{"**", "!/kept"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if parentOnly.excluded("kept", true) || !parentOnly.excluded("kept/hidden.jpg", false) {
+	if parentOnly.Excluded("kept", true) || !parentOnly.Excluded("kept/hidden.jpg", false) {
 		t.Fatal("parent negation implicitly included its descendants")
 	}
-	withChildren, err := newIgnoreMatcher([]string{"**", "!/kept", "!/kept/**"})
+	withChildren, err := NewIgnoreMatcher([]string{"**", "!/kept", "!/kept/**"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if withChildren.excluded("kept/visible.jpg", false) {
+	if withChildren.Excluded("kept/visible.jpg", false) {
 		t.Fatal("explicit descendant negation did not include the file")
 	}
 }

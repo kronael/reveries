@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -600,6 +601,29 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 				t.Fatal("database journal build changed the source index")
 			}
 		})
+	}
+}
+
+func TestBuildExcludesFollowGitignoreSemantics(t *testing.T) {
+	root := t.TempDir()
+	indexFile, _ := createIndexedFiles(t, root, map[string]string{
+		"d/x.png": "x", "d/keep.png": "keep", "a/thumbs/y.jpg": "y", "z.jpg": "z",
+	})
+	databaseFile := filepath.Join(root, "database.db")
+	result, err := Build(context.Background(), BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
+		DatabaseFile: databaseFile, Excludes: []string{"*.png", "thumbs/", "!keep.png"},
+	})
+	if err != nil || result.Entries != 2 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	var got []string
+	for _, entry := range readBuildMaps(t, databaseFile) {
+		got = append(got, entry["files"].([]any)[0].(map[string]any)["filename"].(string))
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"d/keep.png", "z.jpg"}) {
+		t.Fatalf("built %v, want [d/keep.png z.jpg]", got)
 	}
 }
 
