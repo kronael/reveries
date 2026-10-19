@@ -6,11 +6,8 @@ import (
 	"testing"
 )
 
-// A fetch with no remote events leaves only events.db behind; the empty
-// database is written through a temporary whose event lock file,
-// .fetch-events-empty-*.lock, is never removed.
+// A fetch with no remote events leaves only events.db behind.
 func TestEmptyEventsMergeLeavesOnlyTheEventsFile(t *testing.T) {
-	t.Skip("RV143: the empty-events temporary leaves its .lock behind")
 	dir := t.TempDir()
 	if err := mergeEventsAtomic(filepath.Join(dir, "events.db"), nil); err != nil {
 		t.Fatal(err)

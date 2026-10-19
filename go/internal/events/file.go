@@ -37,7 +37,7 @@ func Write(filename string, source []Event) error {
 }
 
 func WriteAt(filename string, source []Event, now time.Time) error {
-	return withEventLock(filename, true, func() error {
+	return withEventLock(filename, func() error {
 		return writeAtUnlocked(filename, source, now)
 	})
 }
@@ -47,7 +47,7 @@ func Append(filename string, source []Event) error {
 	if err != nil {
 		return fmt.Errorf("%s: encode events: %w", filename, err)
 	}
-	return withEventLock(filename, true, func() error {
+	return withEventLock(filename, func() error {
 		return appendUnlocked(filename, eventsData, time.Now())
 	})
 }
@@ -58,7 +58,7 @@ func AppendOne(filename string, event Event) error {
 
 func Read(filename string) (Database, error) {
 	var database Database
-	err := withEventLock(filename, false, func() error {
+	err := withSharedEventLock(filename, func() error {
 		var err error
 		database, err = readUnlocked(filename)
 		return err
@@ -91,34 +91,34 @@ func readUnlocked(filename string) (Database, error) {
 }
 
 func appendUnlocked(filename string, eventsData []byte, now time.Time) error {
-	file, err := os.OpenFile(filename, os.O_CREATE|os.O_RDWR, 0o666)
+	if isMissingOrEmpty(filename) {
+		headerData, err := encodeHeader(now)
+		if err != nil {
+			return err
+		}
+		return replaceFile(filename, append(headerData, eventsData...))
+	}
+	file, err := os.OpenFile(filename, os.O_RDWR, 0o666)
 	if err != nil {
 		return err
+	}
+	if err := lockEventFile(file, true); err != nil {
+		return errors.Join(
+			fmt.Errorf("%s: acquire event lock: %w", filename, err),
+			file.Close(),
+		)
 	}
 	stat, err := file.Stat()
 	if err != nil {
 		return errors.Join(err, file.Close())
 	}
-	originalSize := stat.Size()
-	data := eventsData
-	if originalSize == 0 {
-		headerData, encodeErr := encodeHeader(now)
-		if encodeErr != nil {
-			return errors.Join(encodeErr, file.Close())
-		}
-		data = append(headerData, eventsData...)
-	} else {
-		if _, err := readDatabase(filename, file, strictDatabaseRead); err != nil {
-			return errors.Join(err, file.Close())
-		}
+	if _, err := readDatabase(filename, file, strictDatabaseRead); err != nil {
+		return errors.Join(err, file.Close())
 	}
 
-	appendErr := appendData(filename, file, originalSize, data)
+	appendErr := appendData(filename, file, stat.Size(), eventsData)
 	closeErr := file.Close()
 	if appendErr != nil {
-		if originalSize == 0 {
-			return repairNewFile(filename, errors.Join(appendErr, closeErr))
-		}
 		return errors.Join(appendErr, closeErr)
 	}
 	if closeErr != nil {
@@ -127,15 +127,12 @@ func appendUnlocked(filename string, eventsData []byte, now time.Time) error {
 			filename, closeErr,
 		)
 	}
-	if originalSize == 0 {
-		if err := syncDirectory(filepath.Dir(filename)); err != nil {
-			return fmt.Errorf(
-				"%s: append is readable but directory sync failed: %w",
-				filename, err,
-			)
-		}
-	}
 	return nil
+}
+
+func isMissingOrEmpty(filename string) bool {
+	stat, err := os.Stat(filename)
+	return errors.Is(err, os.ErrNotExist) || err == nil && stat.Size() == 0
 }
 
 func appendData(
@@ -181,22 +178,6 @@ func rollbackAppend(
 		return fmt.Errorf(
 			"%s:%d: unrepaired append durability after %v; rollback sync failed: %w",
 			filename, originalSize+1, cause, err,
-		)
-	}
-	return cause
-}
-
-func repairNewFile(filename string, cause error) error {
-	if err := os.Remove(filename); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf(
-			"%s: unrepaired first append after %v; remove failed: %w",
-			filename, cause, err,
-		)
-	}
-	if err := syncDirectory(filepath.Dir(filename)); err != nil {
-		return fmt.Errorf(
-			"%s: first append failed and removal directory sync failed after %v: %w",
-			filename, cause, err,
 		)
 	}
 	return cause

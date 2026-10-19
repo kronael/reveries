@@ -6,12 +6,8 @@ import (
 	"testing"
 )
 
-// A 0-byte events.db, the state left by a crash between O_CREATE and the
-// first write, accepts events like a missing file; Accept reads the file
-// before appending and the read fails with "No event header found", while
-// appendUnlocked on the same file handles size 0.
+// A 0-byte events.db accepts events like a missing file.
 func TestAcceptOneRecoversAnEmptyEventsFile(t *testing.T) {
-	t.Skip("RV97: Accept reads a 0-byte events.db before appending")
 	filename := filepath.Join(t.TempDir(), "events.db")
 	if err := os.WriteFile(filename, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -29,10 +25,8 @@ func TestAcceptOneRecoversAnEmptyEventsFile(t *testing.T) {
 	}
 }
 
-// Reading events needs no write access to the directory; the shared read
-// lock creates events.db.lock with O_CREATE and fails in a 0555 directory.
+// Reading events needs no write access to the directory.
 func TestReadSucceedsFromAReadOnlyDirectory(t *testing.T) {
-	t.Skip("RV142: the read lock creates events.db.lock")
 	if os.Getuid() == 0 {
 		t.Skip("root ignores directory permissions")
 	}

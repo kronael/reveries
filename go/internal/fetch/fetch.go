@@ -449,6 +449,7 @@ func mergeEventsAtomic(filename string, remote []events.Event) error {
 		}
 		name := temporary.Name()
 		defer os.Remove(name)
+		defer os.Remove(name + ".lock")
 		if err := temporary.Close(); err != nil {
 			return err
 		}

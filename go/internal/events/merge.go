@@ -17,7 +17,7 @@ func MergeAt(filename string, source []Event, now time.Time) ([]Event, error) {
 	}
 	var unique []Event
 	sortUnique := false
-	err := withEventLock(filename, true, func() error {
+	err := withEventLock(filename, func() error {
 		database, err := readUnlocked(filename)
 		if errors.Is(err, os.ErrNotExist) {
 			unique = source

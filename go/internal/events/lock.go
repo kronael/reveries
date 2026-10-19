@@ -8,12 +8,7 @@ import (
 	"syscall"
 )
 
-func withEventLock(filename string, exclusive bool, action func() error) error {
-	if !exclusive {
-		if _, err := os.Stat(filename); err != nil {
-			return err
-		}
-	}
+func withEventLock(filename string, action func() error) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
 		return err
 	}
@@ -21,7 +16,7 @@ func withEventLock(filename string, exclusive bool, action func() error) error {
 	if err != nil {
 		return fmt.Errorf("%s: open event lock: %w", filename, err)
 	}
-	if err := lockEventFile(lock, exclusive); err != nil {
+	if err := lockEventFile(lock, true); err != nil {
 		return errors.Join(
 			fmt.Errorf("%s: acquire event lock: %w", filename, err),
 			lock.Close(),
@@ -40,6 +35,20 @@ func withEventLock(filename string, exclusive bool, action func() error) error {
 		return fmt.Errorf("%s: close event lock: %w", filename, closeErr)
 	}
 	return nil
+}
+
+func withSharedEventLock(filename string, action func() error) error {
+	file, err := os.Open(filename)
+	if err != nil {
+		return err
+	}
+	if err := lockEventFile(file, false); err != nil {
+		return errors.Join(
+			fmt.Errorf("%s: acquire event lock: %w", filename, err),
+			file.Close(),
+		)
+	}
+	return errors.Join(action(), file.Close())
 }
 
 func lockEventFile(file *os.File, exclusive bool) error {

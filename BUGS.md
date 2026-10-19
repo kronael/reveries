@@ -639,26 +639,22 @@ still ends the server.
 - **Fix:** in server mode log a failed import and retry it instead of
   cancelling the server.
 
-## RV97 — A 0-byte events.db stops the server from starting and `Accept` cannot repair it (2026-10-12, open)
+## RV97 — A 0-byte events.db stops the server from starting (2026-10-12, open)
 
-`go/internal/events/file.go` opens the file with `O_CREATE` before the first
-write, so a kill or a power loss in between leaves 0 bytes. `readUnlocked`
-returns `No event header found` before `appendUnlocked`, which handles size 0,
-runs, and a failed events read aborts the load in `go/cmd/reveries/state.go`
-and `main.go`. Observed: `: > config/events.db` then `Failed: read events
-…/events.db: No event header found`, exit 1; `AcceptOne` on the empty file
-fails while `AppendOne` on it succeeds. The `Read` error on an empty file is
-the Node contract and stays.
+`readEvents` in `go/cmd/reveries/state.go` passes a 0-byte `events.db` to
+`events.Read`, which returns `No event header found`, and the failed events
+read aborts the load in `state.go` and `main.go`. Observed: `: >
+config/events.db` then `Failed: read events …/events.db: No event header
+found`, exit 1. The `Read` error on an empty file is the Node contract and
+stays; the server load treats a 0-byte file as a missing one.
 
 - **Severity:** high
-- **Scope:** events store, server start
-- **Affected:** every gallery after a crash between the create and the first event write
-- **Source:** `go/internal/events/file.go` (the `O_CREATE` open), `go/internal/events/accept.go` `readUnlocked`
-- **Measured:** `go/internal/events/rv_bugs_test.go::TestAcceptOneRecoversAnEmptyEventsFile`
+- **Scope:** server start
+- **Affected:** every gallery that holds an empty `events.db`
+- **Source:** `go/cmd/reveries/state.go` `readEvents`
 - **Status:** open
-- **Fix:** write the first append through a temp file, fsync and link so an
-  empty file cannot exist; let `Accept` treat a size-0 file like a missing
-  one.
+- **Fix:** `readEvents` returns no events for a 0-byte file, like a missing
+  one; test a server start on a 0-byte `events.db`.
 
 ## RV98 — Every ffmpeg run, video transcodes included, is capped at 30 s (2026-10-12, open)
 
@@ -1032,34 +1028,6 @@ and its doc comment says it retries. Observed: rc=1 after the first failure.
 - **Measured:** `go/internal/pipeline/rv_bugs_test.go::TestWatchRetriesAFailedStartupImport`
 - **Status:** open
 - **Fix:** treat the startup import like every later one.
-
-## RV142 — Reading events needs write access to the directory (2026-10-12, open)
-
-The read lock creates `events.db.lock`, so a read from a read-only directory
-fails with `open event lock: … permission denied`.
-
-- **Severity:** low
-- **Scope:** events store
-- **Affected:** every read-only mount of a gallery
-- **Source:** `go/internal/events/lock.go`
-- **Measured:** `go/internal/events/rv_bugs_test.go::TestReadSucceedsFromAReadOnlyDirectory`
-- **Status:** open
-- **Fix:** lock the events file itself for reading, or read without a lock
-  when the directory is not writable.
-
-## RV143 — A fetch with no remote events leaves a lock file each time (2026-10-12, open)
-
-`mergeEventsAtomic` writes the empty database through a temporary whose lock
-file is never removed, so each fetch leaves `.fetch-events-empty-*.lock` next
-to `events.db`: `[.fetch-events-empty-4023055106.lock events.db]`.
-
-- **Severity:** low
-- **Scope:** fetch
-- **Affected:** every fetch from a remote without events
-- **Source:** `go/internal/fetch/fetch.go` `mergeEventsAtomic`, `go/internal/events/lock.go`
-- **Measured:** `go/internal/fetch/rv_bugs_test.go::TestEmptyEventsMergeLeavesOnlyTheEventsFile`
-- **Status:** open
-- **Fix:** remove the temporary's lock with the temporary.
 
 ## RV145 — `storage purge` never removes temp files left by a crash (2026-10-12, open)
 
