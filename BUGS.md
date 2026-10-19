@@ -824,39 +824,6 @@ grows the heap by 299 MiB, and about 11 KiB is retained per entry. Under the
 - **Fix:** stream the output file into storage; release each entry's metadata
   once its result is recorded.
 
-## RV112 — The 20-object cap keeps the first 20 DETR queries, not the 20 best (2026-10-12, open)
-
-`map_object_detections` returns `detections[:20]`, and `transformers`
-`post_process_object_detection` returns the results in query order, unsorted.
-The database keeps only scores > 0.6 (`go/internal/database/build.go`).
-Observed with real DETR on a 5×5 sheet of cat, dog and boat tiles: 47 raw
-detections, 25 above 0.6; 20 are returned and only 12 of them are above 0.6; a
-0.998 detection is dropped.
-
-- **Severity:** medium
-- **Scope:** inference vision service, `/objects`
-- **Affected:** every photo with more than 20 candidate detections
-- **Source:** `inference-api/model_utils.py` `map_object_detections`, `inference-api/objects.py`
-- **Measured:** `inference-api/tests/test_objects.py::test_object_cap_keeps_the_highest_scores`
-- **Status:** open
-- **Fix:** sort by score, descending, before the cap.
-
-## RV113 — YuNet `top_k=10` caps group photos (2026-10-12, open)
-
-`Faces.load` creates the detector with `top_k=10`. OpenCV documents the
-setting as "keep top K bboxes before NMS". With `score_threshold=0.1` each face
-produces several overlapping candidates, so 10 candidates cover a few faces:
-`cv2.dnn.NMSBoxes` on 3 faces × 5 candidates with `top_k=10` keeps 2 of 3. Not
-run on real faces; the only face corpus is under `/srv/data`.
-
-- **Severity:** medium
-- **Scope:** inference vision service, `/faces`
-- **Affected:** every group photo
-- **Source:** `inference-api/faces.py` `Faces.load`
-- **Measured:** `inference-api/tests/test_adapters.py::test_face_load_keeps_every_yunet_candidate_for_nms`
-- **Status:** open
-- **Fix:** keep the default `top_k` (5000); cap after NMS if a cap is wanted.
-
 ## RV118 — Console level `warn` or `error` silences every server failure (2026-10-12, open)
 
 `configureServerLogger` drops the whole writer when `logsInfo(level)` is

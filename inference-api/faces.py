@@ -46,7 +46,6 @@ class Faces:
             (320, 320),
             score_threshold=0.1,
             nms_threshold=0.3,
-            top_k=10,
         )
         recognizer = cv2.FaceRecognizerSF.create(str(recognizer_path), "")
         return cls(

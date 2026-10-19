@@ -32,7 +32,12 @@ def map_object_detections(
     label_names: Mapping[int, str],
 ) -> list[dict[str, object]]:
     detections: list[dict[str, object]] = []
-    for score, label, box in zip(scores, labels, boxes, strict=True):
+    ranked = sorted(
+        zip(scores, labels, boxes, strict=True),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    for score, label, box in ranked[:20]:
         x_min = float(box[0])
         y_min = float(box[1])
         detections.append(
@@ -47,4 +52,4 @@ def map_object_detections(
                 "class": label_names[int(label)],
             }
         )
-    return detections[:20]
+    return detections

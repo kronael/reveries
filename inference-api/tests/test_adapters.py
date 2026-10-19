@@ -192,11 +192,6 @@ def test_face_adapter_normalizes_the_sface_descriptor() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="RV113: Faces.load creates YuNet with top_k=10, which caps the "
-    "candidate boxes before NMS, so a group photo loses faces",
-)
 def test_face_load_keeps_every_yunet_candidate_for_nms(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
