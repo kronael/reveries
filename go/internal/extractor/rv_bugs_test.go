@@ -208,3 +208,27 @@ func TestRenderTranscodeDoesNotBufferTheWholeOutput(t *testing.T) {
 		t.Fatalf("stored artifact %v, %v, entry files %v", info, err, entry.Files)
 	}
 }
+
+// With no preview of 800 px or less and no poster, the services receive the
+// smallest image preview.
+func TestInferencePreviewFallsBackToTheSmallestLargerPreview(t *testing.T) {
+	for name, test := range map[string]struct {
+		files []string
+		want  string
+	}{
+		"only larger":      {[]string{"a-image-preview-1920.jpg", "a-image-preview-1280.jpg"}, "a-image-preview-1280.jpg"},
+		"small wins":       {[]string{"a-image-preview-1280.jpg", "a-image-preview-320.jpg"}, "a-image-preview-320.jpg"},
+		"poster beats big": {[]string{"a-image-preview-1280.jpg", "a-video-poster.jpg"}, "a-video-poster.jpg"},
+		"none":             {[]string{"a-exif.json"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			want := ""
+			if test.want != "" {
+				want = filepath.Join("dir", test.want)
+			}
+			if got := inferencePreview(&storage.Entry{Files: test.files}, "dir"); got != want {
+				t.Fatalf("inferencePreview = %q, want %q", got, want)
+			}
+		})
+	}
+}

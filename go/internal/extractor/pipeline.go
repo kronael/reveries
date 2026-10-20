@@ -1066,6 +1066,7 @@ var imagePreviewName = regexp.MustCompile(`image-preview-(\d+)\.jpg$`)
 
 func inferencePreview(entry *storage.Entry, storageDir string) string {
 	name, size := "", 0
+	larger, largerSize := "", 0
 	for _, file := range entry.Files {
 		base := filepath.Base(file)
 		if match := imagePreviewName.FindStringSubmatch(base); match != nil {
@@ -1073,9 +1074,15 @@ func inferencePreview(entry *storage.Entry, storageDir string) string {
 			if width <= inferencePreviewSize && width > size {
 				name, size = file, width
 			}
+			if width > inferencePreviewSize && (largerSize == 0 || width < largerSize) {
+				larger, largerSize = file, width
+			}
 		} else if size == 0 && (strings.HasSuffix(base, "video-poster.jpg") || strings.HasSuffix(base, "raw-preview.jpg")) {
 			name = file
 		}
+	}
+	if name == "" {
+		name = larger
 	}
 	if name == "" {
 		return ""

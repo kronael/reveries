@@ -417,7 +417,8 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		used := make(map[string]bool, len(groupRows))
 		for index := range groupRows {
 			group := &groupRows[index]
-			if group.member != nil && used[group.member.item.ID] && group.runnerUp != nil {
+			if group.member != nil && used[group.member.item.ID] &&
+				group.runnerUp != nil && !used[group.runnerUp.item.ID] {
 				group.member = group.runnerUp
 			}
 			if group.member != nil {

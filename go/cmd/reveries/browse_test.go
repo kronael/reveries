@@ -420,6 +420,26 @@ func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {
 	}
 }
 
+func TestBrowseGroupsKeepTheCoverWhenTheRunnerUpIsTaken(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-02","files":[{"filename":"Trips/a.jpg"}],"tags":["cars"],"previews":["a-image-preview-128.jpg"]`,
+		`"date":"2024-06-01","files":[{"filename":"Trips/b.jpg"}],"tags":["cars"],"previews":["b-image-preview-128.jpg"]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
+	covers := map[string]string{}
+	for _, group := range page.Groups {
+		covers[group.Title] = group.Covers[0].ID
+	}
+	want := map[string]string{
+		"All photos": fmt.Sprintf("%040x", 1),
+		"Trips":      fmt.Sprintf("%040x", 2),
+		"cars":       fmt.Sprintf("%040x", 1),
+	}
+	if !maps.Equal(covers, want) {
+		t.Fatalf("covers = %v, want %v", covers, want)
+	}
+}
+
 func TestBrowseSectionDropsAllPhotosForOneFolderOfTheSameCount(t *testing.T) {
 	gallery := browseCoverGallery(t,
 		`"date":"2024-06-02","files":[{"filename":"Trips/a.jpg"}],"previews":["a-image-preview-128.jpg"]`,

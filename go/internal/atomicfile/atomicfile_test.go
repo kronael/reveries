@@ -50,6 +50,28 @@ func TestCreateKeepsTheModeOfAnExistingTarget(t *testing.T) {
 	}
 }
 
+func TestCreateClearsTheWorldWriteBitOfAnExistingTarget(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "old.db")
+	if err := os.WriteFile(target, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(target, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	file, err := Create(target, ".old-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close() //nolint:errcheck
+	info, err := file.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o664 {
+		t.Fatalf("mode = %v, want 0664 for a 0666 target", info.Mode().Perm())
+	}
+}
+
 func TestCreateMakesATemporaryBesideTheTarget(t *testing.T) {
 	dir := t.TempDir()
 	first, err := Create(filepath.Join(dir, "a.db"), ".a-")
