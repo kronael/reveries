@@ -203,10 +203,15 @@ stores data at `/srv/data/reveries_dev`, exposes Reveries on
 service serves embeddings at `/embeddings` and vision at `/vision`, and is
 limited to 3 GiB.
 
+The gallery server imports the sources when it starts, and two importers on
+the same files fail. Start the inference service, run the extraction, and then
+start the gallery:
+
 ```sh
-REVERIES_DATA=/srv/data/reveries_dev docker compose up -d \
-  inference reveries
+export REVERIES_DATA=/srv/data/reveries_dev
+docker compose up -d inference
 docker compose --profile extraction run --rm extract
+docker compose up -d reveries
 ```
 
 The inference service is optional. Without it, gallery browsing and the

@@ -58,8 +58,10 @@ limits are listed in DESIGN.md.
 The slideshow plays the list the bar belongs to. Each photo stays for the
 search item's `play` seconds; a video shows its poster. The next page loads
 when three photos remain, and the show starts over after the last photo. The
-bar stays at the top for the whole show. While the Actions menu is open or a
-button has focus, Space, the arrow keys and Escape do nothing (RV175).
+bar stays at the top for the whole show. Space pauses or plays, except on a
+focused button or link, where it presses that control. The arrow keys show the
+next or previous photo. Escape closes an open Actions menu, and when no menu is
+open it leaves the slideshow.
 
 ## Later advanced screen target
 

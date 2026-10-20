@@ -476,8 +476,10 @@ window. It asks for the next page when three items remain after the current
 one, and starts again at offset 0 after the last item. Each slide fetches `GET /api/entry/{id}` for the
 caption, the entry `description`, and one line of date, place and camera. A
 video shows its poster. The bar stays at the top, with Pause or Play,
-Previous, Next and Open, which leaves for the viewer in the same query. Space,
-the arrow keys and Escape work while no button or menu has focus (RV175). See
+Previous, Next and Open, which leaves for the viewer in the same query. Space
+pauses or plays, except on a focused button or link, where it presses that
+control. The arrow keys show the next or previous item. Escape closes an open
+Actions menu, and when no menu is open it leaves the slideshow. See
 [the slideshow](packages/webapp/src/slideshow/Slideshow.tsx).
 
 The server fills `play` on every item of `GET /api/search.json`, against the

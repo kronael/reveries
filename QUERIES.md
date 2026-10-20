@@ -265,12 +265,14 @@ message `query too complex`. Shorten the query or split it into smaller ones.
 `/api/database.json` accepts one `q` parameter. A repeated `q`, and the keys
 `q[]`, `q[0]` and `q[x]`, return HTTP 400.
 
-`POST /text-embed` returns HTTP 415 for a body with a non-UTF-8 charset or a
-`Content-Encoding` other than `identity`. Send the JSON body as plain UTF-8.
+`POST /text-embed` returns HTTP 415 for a charset that does not start with
+`utf-`, such as `iso-8859-1`, and for a `Content-Encoding` other than
+`identity`. A `utf-16` or `utf-32` charset passes this check, and the body then
+fails JSON parsing with HTTP 400. Send the JSON body as plain UTF-8.
 
-Other unsupported constructs call the error handler, which logs the error and
-continues. RV92 in [BUGS.md](BUGS.md) records this remaining gap. An unknown
-order key uses a constant score and falls back to date ordering.
+A list, `exists` or `count` expression that no table or plugin serves also
+fails with HTTP 400. An unknown order key uses a constant score and falls back
+to date ordering.
 Plugin preparation can reject a query, including a failed embedding request.
 
 Use documented expressions and check representative results. See

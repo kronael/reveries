@@ -42,8 +42,8 @@ default, `go/internal/extractor/pipeline.go:236`), and for a video without a
 downloadable original its video preview. An entry with neither, such as a
 failed extraction, adds no member. A zip holds exactly what the same user
 fetches one by one under the same gate and the same filter; it grants
-nothing, and it is not subject to RV83 because every member comes from a
-queried entry.
+nothing, and it cannot reach a file that the filter hides, because every
+member comes from a queried entry.
 
 ## Route (proposed)
 

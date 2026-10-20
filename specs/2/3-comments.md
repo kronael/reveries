@@ -137,7 +137,7 @@ only.
 
 | Request | Behavior |
 | --- | --- |
-| `POST /api/events` | Accepts `comment` and `removeComment` under the table above; the RV83 rule refuses a target the filter hides with 403 |
+| `POST /api/events` | Accepts `comment` and `removeComment` under the table above; the route refuses a target the filter hides with 403 |
 | `GET /api/entry/{id}` | Carries `comments`: `[{"id":"<event id>","user":"ana","date":"<date>","text":"<text>","own":true}]`, oldest first; `user` absent when the event has none; `own` is whether the request's username wrote it. Under `/share/{token}/` the field is absent |
 | `POST /api/speech` | Body `audio/*`, at most 2 MiB; forwarded to `server.speech.url` + `/transcribe` with the same content type; the answer is passed through. No `server.speech.url` is 503 `speech_unconfigured`; an unreachable or late service is 502, as `/text-embed` answers |
 | `server.speech.url`, `server.speech.timeout` | The service base URL and the forward timeout, default 60 seconds; both in `schema/server.schema.json` |

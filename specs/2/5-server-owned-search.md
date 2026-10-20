@@ -32,8 +32,8 @@ is recorded without adding another optimization mechanism.
 ## HTTP contract
 
 The routes use the gallery's authentication and prefix handling. User filters
-constrain results, counts, individual entries, and similar/face seeds. This
-entry-query boundary does not resolve the file and tag-write gap in RV83.
+constrain results, counts, individual entries, and similar/face seeds. The
+file, source and event routes check the same filter.
 
 | Route | Parameters | Result |
 | --- | --- | --- |

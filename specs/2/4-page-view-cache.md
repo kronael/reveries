@@ -35,10 +35,10 @@ The value is the status, the content type and the body.
 
 The map lives and dies with its generation. A database or event reload
 builds a new generation (`go/cmd/reveries/state.go:48-53`), so there is no
-invalidation code: a tag edit, which reloads today (RV110), empties the cache
-by replacing it. The map holds at most 16 MiB of bodies; when the cap is
-reached it is cleared, one line instead of a least-recently-used list, and
-the cost is one cold second. RV169 measures 476 MiB peak RSS at 100,000
+invalidation code: a tag edit builds a new generation from the events file,
+without a database reload, and empties the cache by replacing it. The map
+holds at most 16 MiB of bodies; when the cap is reached it is cleared, one
+line instead of a least-recently-used list, and the cost is one cold second. RV169 measures 476 MiB peak RSS at 100,000
 entries with `GOMEMLIMIT=400MiB`; 16 MiB keeps the total under 512 MiB.
 
 The cached routes are the two the bound names, `GET /api/search.json` and

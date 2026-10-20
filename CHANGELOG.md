@@ -15,18 +15,19 @@
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.
 - **Breaking:** a request path that cleaning would change, such as `//x`, gets 404 instead of a redirect.
 - **Breaking:** `reveries run import` checks the configuration, and it rejects two sources that share an index file before it writes.
-- **Breaking:** the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, default `127.0.0.1` and 49180, and its health check reads `UVICORN_PORT`. `PORT` and the `--port` argument are gone.
+- **Breaking:** the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, default `127.0.0.1` and 49180, and its health check reads `UVICORN_PORT`. The image no longer reads `PORT` and no longer takes the `--port` argument. `config.py` still reads `PORT`.
 - The gallery image health check reads `REVERIES_PORT`, default 49179. The port in the configuration file stays the port the server uses.
 - The compose health checks come from the images and no longer repeat the port.
-- The server stops within 5 seconds, below the 10 second Docker grace, and closes the downloads still running.
+- The HTTP shutdown waits at most 5 seconds, below the 10 second Docker grace, and then closes the downloads still running. The waits for the sources and the database build have no limit.
 - The server closes a connection that stays idle for 120 seconds and a request that takes more than 60 seconds to arrive. Event streams stay open.
 - `--log-level warn` and `--log-level error` show failures: a failed import, a failed plugin service, a failed reload. JSON log lines of a failure carry `"level":"error"`.
 - An option on the command line beats its environment variable. The environment fills only the options that the command line leaves unset.
-- Storage files, the index, `database.db`, a new `events.db` and `.xmp` sidecars follow the umask, and a rewrite keeps the mode of an existing file. Storage files are no longer world writable, and the index, `database.db` and a new `events.db` are no longer 0600. `users.yml` stays 0600.
-- The extractor sends the largest preview up to 800 px to the inference and plugin services, not the last file in the directory.
+- A new storage file, index, `database.db`, `events.db` or `.xmp` sidecar gets the mode that the umask allows, not 0600 or 0666. A rewrite keeps the mode of the existing file and clears its world-write bit, so a 0666 file becomes 0664 and a 0600 file stays 0600. `users.yml` stays 0600.
+- **Upgrade:** a storage file that v0.1.2 wrote and Reveries has not rewritten keeps its mode, which can be 0666. Run `chmod -R o-w <storageDir>` to clear the world-write bit of these files.
+- The extractor sends the largest preview of 800 px or less to the inference and plugin services. When every preview is larger, it sends the smallest one.
 - The extractor and the database build match `extractor.excludes` and `database.excludes` like gitignore: `*.png` reaches nested files, `dir/` matches a directory and `!pattern` re-includes. An invalid pattern stops the run.
 - A video transcode runs without the tool timeout, and it renders into a temporary file in the storage directory instead of memory.
-- A section shows each group with its own cover, and drops All photos when the only other group has as many photos.
+- A group in a section shows its newest photo as the cover. When an earlier group shows that photo, the group shows its second newest photo, unless an earlier group shows that one too. A section drops All photos when the only other group has as many photos.
 - `!=` on `iso`, `width`, `height`, `latitude`, `longitude` and `duration` matches an entry that has no value.
 - A shared page names the largest preview as its image, and `og:image:width` and `og:image:height` are the width and height of the entry.
 - A read of `events.db` needs no write access and leaves no `.lock` file.
@@ -50,7 +51,7 @@
 - A save by the server itself does not reload the database. An event stream ends only when its own user changes, not when another user changes.
 - Storage purge removes the temporary files that an interrupted write leaves.
 - A configuration with a semantic term in a user filter or in the public filter fails at load and names the user.
-- An `extractor.apiServer` timeout of 0 or less is the default of 30 seconds, not no time.
+- An `extractor.apiServer.timeout` of 0 means the default of 30 seconds. A negative value fails the configuration load.
 - A range request `bytes=-0` gets 416.
 - `--remote-console-token` turns on the debug route.
 - A plugin dependency named `@scope/pkg`, `@scope/pkg@1.2` or `name@1` resolves, and an empty dependency counts as missing. A camelCase spelling of a reserved entry suffix cannot take a reserved key or the key of another service.
