@@ -171,9 +171,9 @@ describe('gallery routes', () => {
     seed()
     const getRandomValues = crypto.getRandomValues.bind(crypto)
     vi.stubGlobal('crypto', {getRandomValues})
-    let saved: TagEvent | undefined
+    const saved: TagEvent[] = []
     worker.use(http.post('*/api/events', async ({request}) => {
-      saved = await request.json() as TagEvent
+      saved.push(await request.json() as TagEvent)
       return new HttpResponse(null, {status: 204})
     }))
     renderGallery('/photos?q=')
@@ -182,7 +182,11 @@ describe('gallery routes', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
     await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(saved?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(saved).toHaveLength(2))
+    saved.forEach(event => expect(event.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/))
+    expect(saved[1].id).not.toBe(saved[0].id)
   })
 
   it('RV164: a missing range anchor falls back to the clicked photo', async () => {

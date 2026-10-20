@@ -7,7 +7,7 @@ export default defineConfig({
   publicDir: 'src/test/public',
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
-    include: ['leaflet', 'react-dom/client', 'react-leaflet', 'uuid'],
+    include: ['leaflet', 'react-dom/client', 'react-leaflet'],
   },
   resolve: {
     conditions: ['browser'],
