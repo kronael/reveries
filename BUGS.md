@@ -497,13 +497,16 @@ removed between its listing and its read makes `WalkDir` call the callback
 with the read error, and the callback returns it
 (`go/internal/index/index.go:348`). The index update fails, and so does
 `run import`. `sourceFingerprint` has the same return
-(`go/internal/pipeline/import.go:266`), where `Watch` reports it and retries on
-the next poll.
+(`go/internal/pipeline/import.go:266`). `Watch` tolerates the error only in its
+poll loop, where it reports it and tries again on the next poll. At startup
+(`go/internal/pipeline/import.go:170-173`) and after the startup import
+(`go/internal/pipeline/import.go:181-184`) the error ends `Watch`, and the
+server stops.
 
 - **Severity:** low
 - **Scope:** index walk, source fingerprint
 - **Affected:** a source tree that loses a directory while an update runs
-- **Source:** `go/internal/index/index.go:348`, `go/internal/pipeline/import.go:266`
+- **Source:** `go/internal/index/index.go:348`, `go/internal/pipeline/import.go:266`, `go/internal/pipeline/import.go:170`, `go/internal/pipeline/import.go:181`
 - **Status:** open
 - **Fix:** return `filepath.SkipDir` when `walkErr` is `fs.ErrNotExist` for a
   path other than the root, in both walks.
@@ -592,4 +595,96 @@ Both lines are failures, but `--log-level warn` drops them.
 - **Fix:** give `NewAuth` an error log function next to its logger, and pass
   `gallery.errorf` to `TextEmbedHandler`.
 - **Test:** none yet; the entry records the defect without code.
+
+## RV187 — A foreign event append next to the server's own save never refreshes the streams (2026-10-20, open)
+
+`acceptEvent` appends one event and then rebuilds the generation from the whole
+events file (`go/cmd/reveries/state.go:86`), so an event that another process
+appended just before the save is projected too. The watcher then sees a file
+version that the generation already holds and skips the reload
+(`go/cmd/reveries/reload.go:55-56`). Only the server's own event is published.
+A stream client whose filter hides the targets of that event gets no message,
+so it never refreshes and misses the foreign change until it reconnects. The
+window is the 100 ms reload interval.
+
+- **Severity:** low
+- **Scope:** event streams, reload
+- **Affected:** a gallery where `fetch` or another process appends to `events.db` while the server accepts an event
+- **Source:** `go/cmd/reveries/reload.go:55`, `go/cmd/reveries/state.go:86`
+- **Status:** open
+- **Fix:** in `reloadEventsLocked`, publish `databaseReloadMessage` when the
+  rebuilt generation holds more events than the previous generation plus the
+  accepted one.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV188 — Storage purge can delete the temporary file of a running video transcode (2026-10-20, open)
+
+`removeOrphan` deletes every `.gallery-write-*` file at depth 3 without an age
+check (`go/internal/storage/purge_orphan_files.go:223`). `renderTranscode`
+creates its output file with that prefix
+(`go/internal/extractor/pipeline.go:1112`) and runs the tool without a timeout,
+so a transcode can hold the file for as long as it runs. A `storage purge` that
+starts during the transcode unlinks the file, and the tool then writes into an
+unlinked inode: the stat after the tool fails and the transcode is lost.
+
+- **Severity:** low
+- **Scope:** storage purge, video extraction
+- **Affected:** an operator who runs `storage purge` while an extraction transcodes a video
+- **Source:** `go/internal/storage/purge_orphan_files.go:223`, `go/internal/extractor/pipeline.go:1112`
+- **Status:** open
+- **Fix:** skip a `.gallery-write-*` file whose modification time is under an
+  hour old.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV189 — The events read lock and the read use two opens of `events.db` (2026-10-20, open)
+
+`Read` takes the shared lock on one open file (`go/internal/events/lock.go:40-52`)
+and `readUnlocked` then opens the name again (`go/internal/events/file.go:78`).
+A writer that replaces the file by rename between the two opens leaves the read
+on the new file without a lock, so it can see a partial append. Also, an
+`events.db` of 0 bytes counts as empty, and the writer replaces it by rename
+(`go/internal/events/file.go:95`). A symlink or a bind mount at that name is
+replaced by a regular file, or the rename fails with `EBUSY`.
+
+- **Severity:** low
+- **Scope:** events file
+- **Affected:** a reader that overlaps a rename, and a gallery whose `events.db` is an empty symlink or bind mount
+- **Source:** `go/internal/events/lock.go:40`, `go/internal/events/file.go:78`, `go/internal/events/file.go:95`
+- **Status:** open
+- **Fix:** read through the file that holds the lock, and write an empty
+  `events.db` in place instead of by rename.
+- **Test:** none yet; the entry records the defect without code.
+
+## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
+
+The check probes `127.0.0.1:${REVERIES_PORT:-49179}` (`Dockerfile:72`). A
+container whose port comes only from `server.port` in the configuration file
+serves on that port, while the check probes 49179, so Docker reports the
+container as unhealthy.
+
+- **Severity:** low
+- **Scope:** gallery image, health check
+- **Affected:** an operator who sets the port in the configuration file and not in `REVERIES_PORT`
+- **Source:** `Dockerfile:72`
+- **Status:** open
+- **Fix:** replace the `curl` check with a `reveries` subcommand that reads the
+  configuration and probes its port.
+- **Test:** none — ops.
+
+## RV191 — The face detector builds a crop and a descriptor for every box above score 0.1 (2026-10-20, open)
+
+The YuNet detector has no `top_k` and a score threshold of 0.1
+(`inference-api/faces.py:43-49`), so every surviving box gets a crop and an
+SFace descriptor. The database build drops a face with a score under 0.7
+(`go/internal/database/build.go:758`). The extra boxes cost inference time and
+memory on a group photo and never reach the gallery.
+
+- **Severity:** low
+- **Scope:** inference vision, face extraction
+- **Affected:** extraction of photos with many faces or many weak boxes
+- **Source:** `inference-api/faces.py:43`, `go/internal/database/build.go:758`
+- **Status:** open
+- **Fix:** keep only the boxes with a score of 0.7 or more before `_map_face`
+  in `detect`.
+- **Test:** none — perf.
 
