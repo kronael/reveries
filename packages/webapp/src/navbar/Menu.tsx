@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { sourceUrl } from '../single/Details'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 
-export function Menu({children}: {children?: ReactNode}) {
+export function Menu() {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
     go, startSelection, tagWrites, menu, setMenu, showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion} = useAppContext()
   const user = window.__homeGallery?.user
@@ -36,7 +36,7 @@ export function Menu({children}: {children?: ReactNode}) {
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {children || (route.home ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
+      {route.home ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
@@ -61,7 +61,7 @@ export function Menu({children}: {children?: ReactNode}) {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
         }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>}
-      </>)}
+      </>}
     </div>}
   </div>
 }

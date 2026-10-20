@@ -38,8 +38,8 @@ originals and ordinary copied-link behavior remain.
 Play: choose the Play icon in the bar on Home, Photos, search results or a
 category screen. The slideshow plays that list on black, each photo for the
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
-shorter for a near-duplicate of the photo before it. Actions offer Pause or
-Play, Previous, Next and Open, which opens the viewer in the same query. Return
+shorter for a near-duplicate of the photo before it. The bar offers Previous,
+Pause or Play, Next and Open, which opens the viewer in the same query. Return
 leaves, and so does Escape while no button has focus. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { entry } from '../api/api'
 import type { Entry } from '../api/models'
+import { Icon } from '../navbar/Icon'
 import { NavBar } from '../navbar/NavBar'
 import { viewerPath } from '../routes'
 import { formatDay } from '../utils/format'
 import { getLowerPreviewUrl } from '../utils/preview'
 
 export function Slideshow() {
-  const {page, loading, error, firstVisible, more, reset, route, config, menu, back, go} = useAppContext()
+  const {page, loading, error, firstVisible, more, reset, route, config, back, go} = useAppContext()
   const [playing, setPlaying] = useState(true)
   const [, setPosition] = useState(0)
   const [fullEntry, setFullEntry] = useState<Entry | null>(null)
@@ -55,7 +56,7 @@ export function Slideshow() {
       if (event.key === ' ' && !onButton) setPlaying(!playing)
       else if (event.key === 'ArrowRight') next()
       else if (event.key === 'ArrowLeft') previous()
-      else if (event.key === 'Escape' && !menu) back()
+      else if (event.key === 'Escape') back()
       else return
       event.preventDefault()
     }
@@ -66,12 +67,14 @@ export function Slideshow() {
   const shown = fullEntry?.id === item?.id ? fullEntry : null
   const camera = [shown?.make, shown?.model].filter(value => value && !/^unknown$/i.test(value))
   const details = [item && formatDay(item.date, config.format?.date),
-    shown?.road, shown?.city, shown?.country, camera.join(' ')].filter(Boolean).join(' · ')
+    shown?.road, shown?.city, shown?.country, camera.join(' '),
+    item && `${(index + 1).toLocaleString()} of ${page.total.toLocaleString()}`].filter(Boolean).join(' · ')
   return <>
     <NavBar>
-      <button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
-      <button disabled={index <= page.offset} onClick={previous}>Previous</button>
-      <button disabled={!item} onClick={next}>Next</button>
+      <button className="icon" aria-label="Previous" disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
+      <button className="icon" aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!playing)}>
+        <Icon name={playing ? 'pause' : 'play'} /></button>
+      <button className="icon" aria-label="Next" disabled={!item} onClick={next}><Icon name="next" /></button>
       <button disabled={!item} onClick={open}>Open</button>
     </NavBar>
     <main className="slideshow" aria-label="Slideshow">

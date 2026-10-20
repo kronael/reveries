@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import type { Item } from '../api/models'
 import { imageEntry, item, searchPage } from '../test/fixtures'
-import { menuAction, renderGallery } from '../test/gallery'
+import { renderGallery } from '../test/gallery'
 import { worker } from '../test/server'
 
 const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
@@ -30,8 +30,24 @@ describe('slideshow', () => {
     expect(slide()).toBe('two')
     act(() => vi.advanceTimersByTime(1))
     expect(slide()).toBe('three')
-    expect(screen.getByRole('button', {name: 'Actions'})).toBeTruthy()
     expect(screen.getByRole('button', {name: 'Return'})).toBeTruthy()
+  })
+
+  it('keeps the controls in the bar with no Actions menu and shows the position', async () => {
+    play(['one', 'two', 'three'].map(id => item({id, play: 10})))
+    expect(screen.queryByRole('button', {name: 'Actions'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Pause'})).toBeTruthy()
+    expect(screen.getByText(/1 Jun 2024 · 1 of 3$/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    expect(screen.getByText(/ · 2 of 3$/)).toBeTruthy()
+  })
+
+  it('titles a show started from a search by its query', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([item({id: 'one'})])}
+    renderGallery('/photos?q=tag%3Asummer')
+    await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
+    expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
+    expect(document.querySelector('.page-title')!.textContent).toBe('Tag summer')
   })
 
   it('loads the next page when three items remain and waits for it at the page end', async () => {
@@ -66,7 +82,7 @@ describe('slideshow', () => {
       return HttpResponse.json(searchPage([item({id: 'one', play: 10}), item({id: 'two', play: 10})]))
     }))
     play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
-    await menuAction('Next')
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     expect(slide()).toBe('two')
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     await waitFor(() => expect(offsets).toEqual(['0']))
@@ -79,9 +95,9 @@ describe('slideshow', () => {
       : {id: String(params.id), city: 'Porto', make: 'unknown'}))))
     play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
     expect((await screen.findByText('Harbour at dusk')).className).toBe('caption')
-    expect(screen.getByText('1 Jun 2024 · Lisbon · Portugal · Canon EOS R')).toBeTruthy()
+    expect(screen.getByText('1 Jun 2024 · Lisbon · Portugal · Canon EOS R · 1 of 2')).toBeTruthy()
     await userEvent.keyboard('{ArrowRight}')
-    expect(await screen.findByText('1 Jun 2024 · Porto')).toBeTruthy()
+    expect(await screen.findByText('1 Jun 2024 · Porto · 2 of 2')).toBeTruthy()
     expect(document.querySelector('.caption')).toBeNull()
   })
 
@@ -100,28 +116,21 @@ describe('slideshow', () => {
     expect(slide()).toBe('two')
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(slide()).toBe('one')
-    await menuAction('Play')
+    await userEvent.click(screen.getByRole('button', {name: 'Play'}))
     await userEvent.click(screen.getByRole('button', {name: 'Pause'}))
     await userEvent.click(screen.getByRole('button', {name: 'Open'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one?q=tag%3Asummer'))
   })
 
-  it('keeps its keys while a button has focus and lets Escape close the menu first', async () => {
+  it('keeps its keys while a button has focus and leaves on Escape', async () => {
     play(['one', 'two', 'three'].map(id => item({id, play: 10})))
-    await menuAction('Next')
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     expect(slide()).toBe('two')
     await userEvent.keyboard('{ArrowRight}')
     expect(slide()).toBe('three')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('group', {name: 'Actions'})).toBeNull()
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
-    const actions = screen.getByRole('button', {name: 'Actions'})
-    await userEvent.click(actions)
-    await userEvent.click(actions)
+    await userEvent.click(screen.getByRole('button', {name: 'Pause'}))
     await userEvent.keyboard(' ')
     expect(screen.getByRole('button', {name: 'Pause'})).toBeTruthy()
-    await userEvent.keyboard('{Escape}')
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
   })

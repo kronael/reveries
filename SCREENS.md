@@ -13,7 +13,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above the query, its count and ordinary matching photos; suggestions open when the input has focus | Search, Play, Clear search, Home and known Return, Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Actions with Pause or Play, Previous, Next and Open; Space, arrows and Escape while no button or menu has focus |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Previous, Pause or Play, Next and Open in the bar; Space, arrows and Escape while no button has focus |
 | Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible, Use as my picture for a signed-in user outside a shared page |
 | Settings | Account for a signed-in user, Enable animations and Debug → Show annotations, both off; the user's picture as a 32 px circle on the control | Open Account, toggle either preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
@@ -60,8 +60,7 @@ search item's `play` seconds; a video shows its poster. The next page loads
 when three photos remain, and the show starts over after the last photo. The
 bar stays at the top for the whole show. Space pauses or plays, except on a
 focused button or link, where it presses that control. The arrow keys show the
-next or previous photo. Escape closes an open Actions menu, and when no menu is
-open it leaves the slideshow.
+next or previous photo. Escape leaves the slideshow.
 
 ## Later advanced screen target
 

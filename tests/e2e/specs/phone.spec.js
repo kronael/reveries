@@ -127,7 +127,6 @@ test.describe('sign-in, admin, account and slideshow', () => {
         await expect(slide).toBeVisible()
         await expect(bar).toBeVisible()
         await pageFits(page)
-        await press(page.getByRole('button', { name: 'Actions' }), device)
         expect(await smallTargets(page, '.gallery-bar button')).toEqual([])
 
         await press(page.getByRole('button', { name: 'Pause' }), device)

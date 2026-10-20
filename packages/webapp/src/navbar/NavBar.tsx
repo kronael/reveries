@@ -4,7 +4,7 @@ import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
-import { formatDay } from '../utils/format'
+import { formatDay, queryLabel } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, back, panel, openPanel, disabled, chrome,
@@ -48,8 +48,8 @@ export function NavBar({children}: {children?: ReactNode}) {
       {canSearch && !route.query && <button className="icon" aria-label="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {!route.viewer && !['map', 'play'].includes(route.name) && <button className="icon" aria-label="Play slideshow"
-        onClick={() => go(playPath(route.query), title)}><Icon name="play" /></button>}
-      {!route.category && <Menu>{children}</Menu>}
+        onClick={() => go(playPath(route.query), title || queryLabel(route.query))}><Icon name="play" /></button>}
+      {route.name === 'play' ? children : !route.category && <Menu />}
     </>}
     {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
   </header>

@@ -12,6 +12,7 @@
 
 ### Changed
 
+- The slideshow bar holds Previous, Pause or Play, Next and Open, and the details line ends with the position, such as `2 of 3`. A show started from a search is titled by its query.
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.
 - **Breaking:** a request path that cleaning would change, such as `//x`, gets 404 instead of a redirect.
 - **Breaking:** `reveries run import` checks the configuration, and it rejects two sources that share an index file before it writes.
