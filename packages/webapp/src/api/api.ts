@@ -1,13 +1,17 @@
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Entry, Page, Suggestions, TagEvent, BrowsePage } from './models'
 
+function errorMessage(text: string) {
+  try { return JSON.parse(text).error.message || text } catch { return text }
+}
+
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(toAbsoluteUrl(path), options)
   if (!response.ok) {
     if (response.status === 401 || response.status === 403)
       window.dispatchEvent(new Event('gallery-auth-error'))
-    const text = await response.text()
-    throw Object.assign(new Error(text || `HTTP ${response.status}`), {status: response.status})
+    const message = errorMessage(await response.text())
+    throw Object.assign(new Error(message || `HTTP ${response.status}`), {status: response.status})
   }
   return response.json()
 }

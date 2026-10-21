@@ -47,6 +47,15 @@ describe('basic browse', () => {
     expect(document.title).toBe('Summer · 2 photos · Reveries')
   })
 
+  /** A category the home payload does not offer replaces history with Home. */
+  it('sends an absent category to Home', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({level: 'home',
+      categories: [{key: 'years', title: 'Years', count: 2, query: ''}]})))
+    renderGallery('/browse/places')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+  })
+
   /** A tag search reads as a label in the heading while the input keeps the query. */
   it('labels a tag search heading and keeps the raw query in the input', async () => {
     renderGallery('/search/tag%3Asummer')

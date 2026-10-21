@@ -28,6 +28,16 @@ describe('media elements', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  /** An unknown photo shows the server's message, not its JSON body. */
+  it('shows the api error message when the photo is missing', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([])}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(
+      {error: {code: 404, message: 'entry not found'}}, {status: 404})))
+    renderGallery('/view/missing')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('entry not found')
+  })
+
   it('titles the browser tab with the viewer position', async () => {
     seedViewer()
     renderGallery('/view/one')

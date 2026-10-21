@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
 import { browse } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
@@ -244,6 +244,8 @@ export function Browse() {
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
       (disabled('people') || disabled('tag')) || row.key === 'trips' &&
       (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
+  if (home.data && route.category && !categories.some(row => row.key === route.category))
+    return <Navigate to="/" replace />
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
       (position?.sectionOffset || 0) - sections.data.offset))]
