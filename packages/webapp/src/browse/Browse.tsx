@@ -8,7 +8,7 @@ import { getHigherPreviewUrl } from '../utils/preview'
 import { SearchPanel } from '../panels/SearchPanel'
 import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
-import { plural } from '../utils/format'
+import { plural, queryLabel } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 
 let running = 0
@@ -254,7 +254,7 @@ export function Browse() {
     <Categories rows={categories} />
     {route.home ? <>
       {(route.query || suggestions) && <div className="inline-search"><SearchInput />{suggestions}</div>}
-      <div className="search-caption"><h2>{route.query || 'Recent photos'}</h2>
+      <div className="search-caption"><h2>{route.query ? queryLabel(route.query) : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
         {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}

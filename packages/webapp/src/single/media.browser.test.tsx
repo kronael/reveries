@@ -28,6 +28,12 @@ describe('media elements', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('titles the browser tab with the viewer position', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await waitFor(() => expect(document.title).toBe('1 Jun 2024 · 1 of 2 · Reveries'))
+  })
+
   it('renders thin media with downloadable sources before full files arrive', () => {
     window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
     const view = render(<MediaViewImage media={item()} showAnnotations={false} zoomFactor={1} />)

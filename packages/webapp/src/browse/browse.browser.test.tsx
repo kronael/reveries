@@ -35,6 +35,25 @@ describe('basic browse', () => {
     await waitFor(() => expect(document.activeElement).toBe(restored))
   })
 
+  /** A group page names its group and count in the bar and the tab title. */
+  it('names a group page with its count in the bar and document title', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(
+      [item({id: 'one'}), item({id: 'two'})]))))
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
+    await userEvent.click(await screen.findByRole('link', {name: /Summer/}))
+    await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
+    expect(document.title).toBe('Summer · 2 photos · Reveries')
+  })
+
+  /** A tag search reads as a label in the heading while the input keeps the query. */
+  it('labels a tag search heading and keeps the raw query in the input', async () => {
+    renderGallery('/search/tag%3Asummer')
+    expect(await screen.findByRole('heading', {name: 'Tag summer'})).toBeTruthy()
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:summer')
+  })
+
   /** Doubled text in tall year sections permits an interior position and direct exit to the next year. */
   it('reads enlarged year sections and reaches the next year', async () => {
     await page.viewport(390, 300)
@@ -181,7 +200,7 @@ describe('basic browse', () => {
     const input = screen.getByRole('textbox') as HTMLInputElement
     expect(document.activeElement).toBe(input)
     expect(input.value).toBe('unfinished summer draft')
-    expect(screen.getByRole('heading', {name: 'tag:summer'})).toBeTruthy()
+    expect(screen.getByRole('heading', {name: 'Tag summer'})).toBeTruthy()
     expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
     expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
   })
@@ -341,7 +360,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Edit search'}))
     expect(document.activeElement).toBe(screen.getByRole('textbox'))
     expect(screen.getByText(/^Describe a photo/)).toBeTruthy()
-    await userEvent.click(screen.getByRole('heading', {name: 'tag:missing'}))
+    await userEvent.click(screen.getByRole('heading', {name: 'Tag missing'}))
     expect(screen.queryByText(/^Describe a photo/)).toBeNull()
   })
 

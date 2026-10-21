@@ -4,11 +4,17 @@ import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
-import { formatDay, queryLabel } from '../utils/format'
+import { formatDay, plural, queryLabel } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, back, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious, go} = useAppContext()
+    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious, go, loading} = useAppContext()
+  const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
+  const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
+    `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
+  const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${plural(page.total, 'photo')}` : ''
+  const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
+    (title || (route.category ? '' : 'Photos')) + count
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (menu || panel || selectMode)) {
@@ -27,17 +33,16 @@ export function NavBar({children}: {children?: ReactNode}) {
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   }, [panel, canSearch, selectMode, menu, searchHome])
+  useEffect(() => {
+    document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
+  }, [text, config.title])
   if (selectMode && panel === 'tag') return null
-  const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
-  const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
-    `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
     {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
       {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" onClick={back}><Icon name="back" /></button>}
       {(!route.home || route.query) && <button className="icon" aria-label="Home" onClick={home}><Icon name="home" /></button>}
     </>}
-    {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{route.shared ? 'Single photo' :
-      route.viewer ? caption : route.home ? config.title : title || (route.category ? '' : 'Photos')}</span>}
+    {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>
       <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>
