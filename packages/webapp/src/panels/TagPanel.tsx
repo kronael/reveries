@@ -13,7 +13,7 @@ function uuid() {
 }
 
 export function TagPanel() {
-  const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved} = useAppContext()
+  const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved, phone} = useAppContext()
   const {data, error} = useSuggestions('', 1000)
   const [text, setText] = useState('')
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
@@ -39,7 +39,7 @@ export function TagPanel() {
     <div className="tag-targets" aria-label="Tag targets">{targets.slice(0, 8).map(item =>
       <img key={item.id} src={getHigherPreviewUrl(item.previews, 80) || undefined} alt={item.date} />)}</div>
     <form className="tag-input" onSubmit={event => { event.preventDefault(); commitText(text) }}>
-      <input aria-label="Add tag" placeholder="Add tag" value={text} disabled={!targets.length}
+      <input aria-label="Add tag" placeholder="Add tag" autoFocus={!phone} value={text} disabled={!targets.length}
         list="tag-suggestions" onChange={event => {
           const value = event.target.value
           if (value.includes(',')) commitText(value)

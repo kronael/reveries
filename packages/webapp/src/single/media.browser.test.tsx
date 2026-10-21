@@ -1,8 +1,8 @@
 /** Thin items render media while full entries supply details, actions, and downloads. */
 import { act, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 import { findTile, renderGallery, menuAction, tile } from '../test/gallery'
@@ -17,6 +17,8 @@ function seedViewer() {
 }
 
 describe('media elements', () => {
+  afterEach(async () => { await page.viewport(1000, 700) })
+
   it.each(['/view/one', '/share/one'])('RV102: direct %s ignores a stored excluding query', async path => {
     localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'tag:excluded'}}))
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
@@ -90,20 +92,47 @@ describe('media elements', () => {
       .toContain('/map?lat=0&lng=0&zoom=14'))
   })
 
-  it('RV103: panel focus suppresses viewer navigation and closed panels restore it', async () => {
+  it('RV103: typing in the tag input keeps the photo and a closed panel keeps the keys', async () => {
     seedViewer()
     renderGallery('/view/one')
     await menuAction('Edit tags')
-    ;(document.activeElement as HTMLElement)?.blur()
-    await userEvent.keyboard('{ArrowRight}')
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
     const input = await screen.findByRole('combobox', {name: 'Add tag'})
     await userEvent.fill(input, 'jks')
+    await userEvent.keyboard('{ArrowRight}')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+  })
+
+  it('steps with the arrow keys beside Details and closes the panel before leaving', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    await menuAction('Show details')
+    await screen.findByRole('complementary')
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    expect(screen.getByRole('complementary')).toBeTruthy()
+    act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})) })
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/three'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+  })
+
+  it('focuses Add tag on a desktop viewport and leaves it unfocused on a phone', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await menuAction('Edit tags')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', {name: 'Add tag'})))
+    await userEvent.click(screen.getByRole('button', {name: 'Done'}))
+    await page.viewport(390, 844)
+    await menuAction('Edit tags')
+    expect(document.activeElement).not.toBe(await screen.findByRole('combobox', {name: 'Add tag'}))
   })
 
   it('returns to the last viewed photo after stepping in the viewer', async () => {

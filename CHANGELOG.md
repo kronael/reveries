@@ -46,6 +46,7 @@
 ### Fixed
 
 - Return from the viewer, Escape in it and Back land on the last photo viewed, not the one opened.
+- The viewer keeps its arrow, Home and End keys while Details or Edit tags is open, and Escape closes the panel before it leaves the viewer. Edit tags puts the cursor in Add tag on a wide screen.
 - A source directory that is a symlink indexes the files of its target. The index no longer reports every entry as removed.
 - The index skips a file that disappears during a scan, and it skips a name that is not valid UTF-8 with one warning per update.
 - `maxFilesize` applies to files and no longer prunes directories. A symlink has its own creation time.

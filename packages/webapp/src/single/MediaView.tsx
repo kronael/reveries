@@ -68,7 +68,7 @@ export function MediaView() {
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if (app.panel || menu) return
+      if (menu || app.panel && event.key === 'Escape') return
       const editing = (event.target as HTMLElement)
         .closest('input, textarea, select, button, a, video, [contenteditable="true"]')
       if (editing) return
