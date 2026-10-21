@@ -46,6 +46,7 @@
 
 ### Fixed
 
+- PageDown, Space, Home and End scroll the photo grid as soon as it opens, before a tile has focus.
 - Return from the viewer, Escape in it and Back land on the last photo viewed, not the one opened.
 - The viewer keeps its arrow, Home and End keys while Details or Edit tags is open, and Escape closes the panel before it leaves the viewer. Edit tags puts the cursor in Add tag on a wide screen.
 - A source directory that is a symlink indexes the files of its target. The index no longer reports every entry as removed.

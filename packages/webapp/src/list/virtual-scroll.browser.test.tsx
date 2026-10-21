@@ -1,6 +1,7 @@
 /** Viewport resizing and prepending keep virtual rows visible and anchored. */
 import { render, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { userEvent } from 'vitest/browser'
 import { VirtualScroll } from './VirtualScroll'
 
 const rows = (start = 0) => Array.from({length: 100}, (_, index) => ({
@@ -16,6 +17,23 @@ describe('virtual scroll', () => {
     const before = container.querySelectorAll('span').length
     rerender(view(1600))
     await waitFor(() => expect(container.querySelectorAll('span').length).toBeGreaterThan(before + 10))
+  })
+
+  it('scrolls with PageDown and End before any tile has focus', async () => {
+    const {container} = render(<div style={{height: 300}}><VirtualScroll items={rows()}
+      onVisible={() => {}}>{row => <span>row {row.columns[0].item.id}</span>}</VirtualScroll></div>)
+    const scroll = container.querySelector('.stream-scroll')!
+    await userEvent.keyboard('{PageDown}')
+    await waitFor(() => expect(scroll.scrollTop).toBeGreaterThan(0))
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(scroll.scrollTop).toBe(scroll.scrollHeight - scroll.clientHeight),
+      {timeout: 5000})
+  })
+
+  it('leaves focus on the element that already has it', () => {
+    const {container} = render(<div style={{height: 300}}><input aria-label="Search" autoFocus />
+      <VirtualScroll items={rows()} onVisible={() => {}}>{row => <span>row {row.columns[0].item.id}</span>}</VirtualScroll></div>)
+    expect(document.activeElement).toBe(container.querySelector('input'))
   })
 
   it('keeps the visible photo in place after rows prepend', async () => {

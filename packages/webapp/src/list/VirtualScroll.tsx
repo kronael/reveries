@@ -31,6 +31,7 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
       widthCallback.current?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
     }
     report()
+    if (document.activeElement === document.body) (element.firstElementChild as HTMLElement).focus({preventScroll: true})
     const observer = new ResizeObserver(report)
     observer.observe(element)
     return () => observer.disconnect()
@@ -67,7 +68,7 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
 
   const last = items.at(-1)
   return <div ref={ref} className="stream-scroll" data-position="photos" onScroll={onScroll} aria-label="Photo stream">
-    <div style={{position: 'relative', height: last ? last.top + last.height : 0}}>
+    <div tabIndex={-1} style={{position: 'relative', height: last ? last.top + last.height : 0}}>
       {items.slice(Math.max(0, start - 2), end + 3).map(row =>
         <div key={row.columns[0].item.id} style={{position: 'absolute', top: row.top,
           height: row.height, width: '100%'}}>{children(row)}</div>)}

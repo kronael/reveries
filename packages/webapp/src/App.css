@@ -95,6 +95,7 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .stream, .viewer, .map-view { flex: 1; min-width: 0; min-height: 0; position: relative; }
 .stream, .browse { container-type: inline-size; }
 .stream-scroll { height: 100%; overflow-y: auto; }
+.stream-scroll > :focus { outline: none; }
 .categories, .search-caption, .stream-scroll, .year-sections, .browse > .inline-search {
   padding-inline: var(--gutter);
 }
