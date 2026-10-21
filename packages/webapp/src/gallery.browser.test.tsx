@@ -243,6 +243,25 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 
+  it('has one tab stop per tile', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    const one = await findTile('one')
+    one.focus()
+    await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(await findTile('two'))
+  })
+
+  it('selects a tile from the keyboard after Select photos', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    const one = await findTile('one')
+    one.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('button', {name: 'Select one'}).getAttribute('aria-pressed')).toBe('true')
+  })
+
   it.each([['/', ''], ['/search/beach', 'beach'], ['/photos?q=tag%3Asummer', 'tag:summer'],
     ['/photos?q=year%3A2024', 'year:2024']])('plays the list on %s', async (path, query) => {
     seed()

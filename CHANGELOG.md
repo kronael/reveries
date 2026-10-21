@@ -14,6 +14,7 @@
 
 ### Changed
 
+- Tab moves between photos in one stop each. After Select photos, Enter or Space on a photo selects it, so the keyboard needs no corner circle.
 - A group page shows its photo count in the bar. A tag search heading reads `Tag food`, not `tag:"food"`. The browser tab title names the page, such as `Summer · 2 photos · Reveries`.
 - The slideshow bar holds Previous, Pause or Play, Next and Open, and the details line ends with the position, such as `2 of 3`. A show started from a search is titled by its query.
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.

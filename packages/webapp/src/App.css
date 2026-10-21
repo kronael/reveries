@@ -120,7 +120,7 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .select-tile path { fill: none; stroke: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .select-tile[aria-pressed="true"] circle { fill: var(--accent); stroke: var(--accent); }
 .select-tile[aria-pressed="true"] path { stroke: var(--bg); }
-.tile:hover .select-tile, .select-tile:focus-visible, .tile.selected .select-tile,
+.tile:hover .select-tile, .tile.selected .select-tile,
 .select-mode .select-tile { opacity: 1; }
 .video-badge { position: absolute; bottom: 4px; right: 4px; background: var(--viewer); padding: 2px 4px; }
 .panel {
