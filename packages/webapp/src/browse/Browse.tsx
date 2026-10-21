@@ -256,7 +256,7 @@ export function Browse() {
       {(route.query || suggestions) && <div className="inline-search"><SearchInput />{suggestions}</div>}
       <div className="search-caption"><h2>{route.query || 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
-        {editable && !selectMode && page.total > 0 && route.query &&
+        {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} />
     </> : <div className="year-sections" ref={ref} data-position="sections" data-offset={offset}>

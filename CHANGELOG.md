@@ -5,6 +5,7 @@
 ### Added
 
 - The viewer bar has a Play slideshow button that starts the show at the viewed photo. A shared page and a one-photo list do not show it.
+- The Home stream shows Select photos when editing is allowed, as the search and group pages do.
 - `reveries <command> --help` lists the options of the command. `reveries storage` and `reveries run` without a subcommand name the subcommands.
 - A configuration file can use YAML merge keys (`<<`) from one alias or a list of aliases. A key set in the file itself wins over a merged one.
 - A search that needs more than 50,000 parse states gets 400 `query too complex`, over HTTP and over MCP.

@@ -234,6 +234,16 @@ describe('basic browse', () => {
     expect(tile('other')).toBeNull()
   })
 
+  /** The Home stream offers Select photos, and pressing it starts a selection. */
+  it('selects photos on the Home stream', async () => {
+    renderGallery('/')
+    await findTile('photo-1')
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
+    await userEvent.click(tile('photo-1')!)
+    expect(screen.getByText('1 selected')).toBeTruthy()
+  })
+
   /** Phone Clear search keeps the draft and Escape closes the current task first. */
   it('keeps a phone draft after clearing submitted results and closes selection with Escape', async () => {
     await page.viewport(390, 844)
@@ -263,7 +273,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:summer')
     await userEvent.keyboard('{Enter}')
-    await screen.findByRole('button', {name: 'Select photos'})
+    await screen.findByRole('button', {name: 'Return'})
     const contained = () => {
       for (const button of document.querySelectorAll<HTMLElement>('.gallery-bar button')) {
         const box = button.getBoundingClientRect()
