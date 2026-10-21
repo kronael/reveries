@@ -248,8 +248,27 @@ describe('gallery routes', () => {
     seed()
     renderGallery(path)
     await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
-    expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
+  })
+
+  it('plays from the viewed photo, titled by its query', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    renderGallery('/view/two?q=tag%3Asummer')
+    await userEvent.click(await screen.findByRole('button', {name: 'Play slideshow'}))
+    expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
+    expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt).toMatch(/ two$/)
+    expect(document.querySelector('.page-title')?.textContent).toBe('Tag summer')
+  })
+
+  it.each([['/share/one', 2], ['/view/one', 1]])('has no Play slideshow in the viewer on %s', async (path, total) => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage(['one', 'two'].slice(0, total).map(id => item({id})))}
+    renderGallery(path)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
   })
 
   it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {

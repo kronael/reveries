@@ -77,7 +77,7 @@ basic slideshow remain planned advanced requirements.
 | `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home, known Return |
 | `/browse/:category` | Vertical years with horizontal group rails | Return, Home, real group tiles, strip arrows where needed |
 | `/photos?q=<query>` | Scoped group photos | Return, Home, Select photos when editable |
-| `/view/:id?q=<query>` | Photo or video viewer | Return, Home, contextual Actions, movement when possible |
+| `/view/:id?q=<query>` | Photo or video viewer | Return, Home, Play slideshow from this photo, contextual Actions, movement when possible |
 | `/similar/:id` and `/faces/:id/:index` | Existing query photos | Return, Home, no Search field |
 | `/map?q=<query>` | Existing map | Return, Home, map controls, View photos with query preserved |
 | `/share/:id` | Single visible photo | Restricted photo Actions, no Home/search/debug/adjacent movement |

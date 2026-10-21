@@ -35,12 +35,13 @@ Default is off, legacy true preferences do not grant consent, and shared scope
 never expands into diagnostic or global navigation. Existing zoom, video,
 originals and ordinary copied-link behavior remain.
 
-Play: choose the Play icon in the bar on Home, Photos, search results or a
-category screen. The slideshow plays that list on black, each photo for the
+Play: choose the Play icon in the bar on Home, Photos, search results, a
+category screen or the viewer. The slideshow plays that list on black, each photo for the
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
-Pause or Play, Next and Open, which opens the viewer in the same query. Return
-leaves, and so does Escape while no button has focus. To make a photo play longer, give it the tag `favorite` in
+Pause or Play, Next and Open, which opens the viewer in the same query. From the
+viewer it starts at the viewed photo, and a single photo or a shared page has no
+Play icon. Return leaves, and so does Escape while no button has focus. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 
 Sign in: a request without credentials gets the sign-in page. Choose Continue
