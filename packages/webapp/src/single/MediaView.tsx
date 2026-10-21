@@ -10,7 +10,7 @@ import { Icon } from '../navbar/Icon'
 export function MediaView() {
   const app = useAppContext()
   const {page, route, loading, error, disabled, fullEntry, entryError, reset, more, before,
-    firstVisible, lastViewed, chrome, setChrome, showAnnotations} = app
+    firstVisible, lastViewed, positions, chrome, setChrome, showAnnotations} = app
   const navigate = useNavigate()
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
@@ -29,6 +29,8 @@ export function MediaView() {
     if (item) {
       lastViewed.current = item.id
       firstVisible.current = page.offset + index
+      const origin = positions.current.get(location.state?.previous)
+      if (origin) Object.assign(origin, {photo: item.id, focus: item.id, offset: firstVisible.current, photoDelta: 0})
     }
   }, [item, index, page.offset])
 

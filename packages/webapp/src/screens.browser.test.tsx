@@ -110,7 +110,6 @@ describe('responsive screens', () => {
       const view = scroll.getBoundingClientRect()
       return box.top >= view.top && box.bottom <= view.bottom
     })!
-    const id = button.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     await userEvent.click(button)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     ;(document.activeElement as HTMLElement)?.blur()
@@ -119,7 +118,7 @@ describe('responsive screens', () => {
       .toBe('/view/photo-799?q=tag%3Asummer'))
     await userEvent.click(screen.getByRole('button', {name: /Return/}))
     await waitFor(() => {
-      const restored = tile(id)!
+      const restored = tile('photo-799')!
       const box = restored.getBoundingClientRect()
       const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
       expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)

@@ -44,6 +44,7 @@
 
 ### Fixed
 
+- Return from the viewer, Escape in it and Back land on the last photo viewed, not the one opened.
 - A source directory that is a symlink indexes the files of its target. The index no longer reports every entry as removed.
 - The index skips a file that disappears during a scan, and it skips a name that is not valid UTF-8 with one warning per update.
 - `maxFilesize` applies to files and no longer prunes directories. A symlink has its own creation time.

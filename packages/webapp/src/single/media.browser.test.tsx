@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
-import { renderGallery, menuAction } from '../test/gallery'
+import { findTile, renderGallery, menuAction, tile } from '../test/gallery'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
 import { getHigherPreviewUrl, getLowerPreviewUrl } from '../utils/preview'
@@ -104,6 +104,23 @@ describe('media elements', () => {
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+  })
+
+  it('returns to the last viewed photo after stepping in the viewer', async () => {
+    const photos = searchPage(['one', 'two', 'three', 'four', 'five'].map(id => item({id})))
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: photos}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(photos)))
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/three'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+    await waitFor(() => expect(document.activeElement).toBe(tile('three')))
   })
 
   it('refreshes the viewer around its ID when earlier photos disappear', async () => {

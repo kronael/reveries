@@ -122,6 +122,22 @@ describe('slideshow', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one?q=tag%3Asummer'))
   })
 
+  it('resumes at the last photo viewed after opening the viewer and stepping', async () => {
+    const photos = ['one', 'two', 'three'].map(id => item({id, play: 10}))
+    let reads = 0
+    worker.use(http.get('*/api/search.json', () => { reads++; return HttpResponse.json(searchPage(photos)) }))
+    play(photos)
+    await userEvent.click(screen.getByRole('button', {name: 'Open'}))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two?q=tag%3Asummer'))
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await waitFor(() => expect(reads).toBe(1))
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(slide()).toBe('two')
+  })
+
   it('keeps its keys while a button has focus and leaves on Escape', async () => {
     play(['one', 'two', 'three'].map(id => item({id, play: 10})))
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
