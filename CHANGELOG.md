@@ -1,73 +1,57 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.3] — 20261022
+
+> Reveries v0.1.3 — viewer slideshow and server fixes
+>
+> A slideshow can start at the photo you are viewing, and the Go build now has a crypto/x509 security fix.
+>
+> • Play slideshow in the viewer starts the show at the photo you are looking at.
+> • PageDown, Space, Home and End scroll the grid, and Escape and arrows work in the slideshow.
+> • Security: Go 1.27.3 replaces 1.27.2, which has a crypto/x509 vulnerability.
+> • Breaking: `/ready` hides the error text, and a path like `//x` gets 404, not a redirect.
+> • Breaking: `reveries run import` rejects two sources that share an index file.
+> • Breaking: the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, not `PORT`.
+>
+> Full notes: CHANGELOG.md
 
 ### Added
 
-- The viewer bar has a Play slideshow button that starts the show at the viewed photo. A shared page and a one-photo list do not show it.
-- The Home stream shows Select photos when editing is allowed, as the search and group pages do.
-- `reveries <command> --help` lists the options of the command. `reveries storage` and `reveries run` without a subcommand name the subcommands.
-- A configuration file can use YAML merge keys (`<<`) from one alias or a list of aliases. A key set in the file itself wins over a merged one.
-- A search that needs more than 50,000 parse states gets 400 `query too complex`, over HTTP and over MCP.
-- The server rejects `q[]`, `q[0]` and `q[x]` on `/api/database.json` with the 400 that a repeated `q` gets.
-- `POST /text-embed` answers 415 to a charset that is not `utf-*` and to a `Content-Encoding` other than identity.
+- The viewer bar has Play slideshow, and Home has Select photos when editing is allowed.
+- `reveries <command> --help` lists the options. `reveries storage` and `reveries run` name their subcommands.
+- A configuration file can use YAML merge keys (`<<`). A key set in the file wins over a merged one.
+- A search that needs over 50,000 parse states gets 400 `query too complex`, over HTTP and MCP.
+- `/api/database.json` answers 400 to `q[]`, `q[0]` and `q[x]`, and `POST /text-embed` answers 415 to a bad charset or encoding.
 
 ### Changed
 
-- Icon buttons show their name as a tooltip on hover.
-- Tab moves between photos in one stop each. After Select photos, Enter or Space on a photo selects it, so the keyboard needs no corner circle.
-- A group page shows its photo count in the bar. A tag search heading reads `Tag food`, not `tag:"food"`. The browser tab title names the page, such as `Summer · 2 photos · Reveries`.
-- The slideshow bar holds Previous, Pause or Play, Next and Open, and the details line ends with the position, such as `2 of 3`. A show started from a search is titled by its query.
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.
 - **Breaking:** a request path that cleaning would change, such as `//x`, gets 404 instead of a redirect.
 - **Breaking:** `reveries run import` checks the configuration, and it rejects two sources that share an index file before it writes.
 - **Breaking:** the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, default `127.0.0.1` and 49180, and its health check reads `UVICORN_PORT`. The image no longer reads `PORT` and no longer takes the `--port` argument. `config.py` still reads `PORT`.
-- The gallery image health check reads `REVERIES_PORT`, default 49179. The port in the configuration file stays the port the server uses.
-- The compose health checks come from the images and no longer repeat the port.
-- The HTTP shutdown waits at most 5 seconds, below the 10 second Docker grace, and then closes the downloads still running. The waits for the sources and the database build have no limit.
-- The server closes a connection that stays idle for 120 seconds and a request that takes more than 60 seconds to arrive. Event streams stay open.
-- `--log-level warn` and `--log-level error` show failures: a failed import, a failed plugin service, a failed reload. JSON log lines of a failure carry `"level":"error"`.
-- An option on the command line beats its environment variable. The environment fills only the options that the command line leaves unset.
-- A new storage file, index, `database.db`, `events.db` or `.xmp` sidecar gets the mode that the umask allows, not 0600 or 0666. A rewrite keeps the mode of the existing file and clears its world-write bit, so a 0666 file becomes 0664 and a 0600 file stays 0600. `users.yml` stays 0600.
+- A new storage file gets the mode that the umask allows. A rewrite keeps the mode and clears the world-write bit. `users.yml` stays 0600.
 - **Upgrade:** a storage file that v0.1.2 wrote and Reveries has not rewritten keeps its mode, which can be 0666. Run `chmod -R o-w <storageDir>` to clear the world-write bit of these files.
-- The extractor sends the largest preview of 800 px or less to the inference and plugin services. When every preview is larger, it sends the smallest one.
-- The extractor and the database build match `extractor.excludes` and `database.excludes` like gitignore: `*.png` reaches nested files, `dir/` matches a directory and `!pattern` re-includes. An invalid pattern stops the run.
-- A video transcode runs without the tool timeout, and it renders into a temporary file in the storage directory instead of memory.
-- A group in a section shows its newest photo as the cover. When an earlier group shows that photo, the group shows its second newest photo, unless an earlier group shows that one too. A section drops All photos when the only other group has as many photos.
-- `!=` on `iso`, `width`, `height`, `latitude`, `longitude` and `duration` matches an entry that has no value.
-- A shared page names the largest preview as its image, and `og:image:width` and `og:image:height` are the width and height of the entry.
-- A read of `events.db` needs no write access and leaves no `.lock` file.
-- The configuration schema states the defaults the code applies: `extractor.apiServer.concurrent` 5, `extractor.geoReverse.addressLanguage` `"en"` and `extractor.video.maxVideoBitRate` 4000.
-- The schema and the `--print-entry` help say that Reveries accepts `database.maxMemory`, `server.openBrowser` and `extractor.stream.printEntry` and ignores them.
-- The README says that a path starting with `./` resolves against the directory of the configuration file.
-- `INSTALL.md` starts the inference service, runs the extraction, and then starts the gallery, so two importers never work on the same files.
-- `docker-compose.yml` and the Ansible template set `memswap_limit` equal to `mem_limit`, so a container cannot use swap.
-- `QUERIES.md` says that range bounds compare as text and that the ratio shortcuts accept only `=` and `:`.
-- The inference app decodes an image off the event loop and admits one image per model at a time. A queue of requests holds no decoded image.
-- A route without its model answers 503 before it reads the body.
-- The inference app keeps the 20 objects with the highest scores, and the face detector keeps every candidate for non-maximum suppression, so group photos find more faces.
+- The gallery image health check reads `REVERIES_PORT`, default 49179, and the compose health checks come from the images.
+- HTTP shutdown waits at most 5 seconds. The server closes a connection idle for 120 seconds, and a request that takes over 60 seconds to arrive. Event streams stay open.
+- `--log-level warn` and `error` show failures, and an option on the command line beats its environment variable.
+- The extractor sends the largest preview of 800 px or less to the services, and its excludes match like gitignore. A video transcode has no tool timeout.
+- A group in a section shows a cover that an earlier group does not show. `!=` on `iso`, `width`, `height`, `latitude`, `longitude` and `duration` matches an entry with no value.
+- Icon buttons show their name on hover, Tab stops once per photo, and the page title names the page. The slideshow bar holds Previous, Pause or Play, Next and Open.
+- The inference app decodes off the event loop, admits one image per model, keeps the 20 best objects and finds more faces in group photos.
+- The schema, README, `INSTALL.md`, `QUERIES.md`, compose file and Ansible template state the real defaults, and `memswap_limit` equals `mem_limit`.
 
 ### Fixed
 
-- An unknown photo shows the server's message, such as `entry not found`, not its JSON body. A category the gallery does not offer, such as `/browse/places` without a map, goes Home.
-- PageDown, Space, Home and End scroll the photo grid when nothing else has focus.
-- Return from the viewer, Escape in it and Back land on the last photo viewed, not the one opened.
-- The viewer keeps its arrow, Home and End keys while Details or Edit tags is open, and Escape closes the panel before it leaves the viewer. Edit tags puts the cursor in Add tag on a wide screen.
-- A source directory that is a symlink indexes the files of its target. The index no longer reports every entry as removed.
-- The index skips a file that disappears during a scan, and it skips a name that is not valid UTF-8 with one warning per update.
-- `maxFilesize` applies to files and no longer prunes directories. A symlink has its own creation time.
-- An empty `events.db` loads as no events, and the first append writes it so that a crash cannot leave 0 bytes.
-- A failed import removes the journals that it created. A failed import, at startup or later, is logged at error level, the server keeps answering, and the next poll tries again.
-- A save by the server itself does not reload the database. An event stream ends only when its own user changes, not when another user changes.
-- Storage purge removes the temporary files that an interrupted write leaves.
-- A configuration with a semantic term in a user filter or in the public filter fails at load and names the user.
-- An `extractor.apiServer.timeout` of 0 means the default of 30 seconds. A negative value fails the configuration load.
-- A range request `bytes=-0` gets 416.
-- `--remote-console-token` turns on the debug route.
-- A plugin dependency named `@scope/pkg`, `@scope/pkg@1.2` or `name@1` resolves, and an empty dependency counts as missing. A camelCase spelling of a reserved entry suffix cannot take a reserved key or the key of another service.
-- The inference app accepts multi-picture JPEG (MPO) files, and it reads a media type in any case, with spaces and parameters.
-- The inference app answers routing errors, such as 404 and 405, with `{"error":{"code","message"}}`.
-- In the slideshow, Escape and the arrow keys work while a button has focus, and Space on a focused button presses the button.
+- **Security:** the Go build uses 1.27.3, which fixes the `crypto/x509` standard library vulnerability that `govulncheck` reports in 1.27.2.
+- Return from the viewer, Escape and Back land on the last photo viewed, and PageDown, Space, Home and End scroll the grid.
+- The viewer keeps its arrow keys beside Details and Edit tags, and the slideshow takes Escape and arrows while a button has focus.
+- An unknown photo shows the server's message, and a category the gallery does not offer goes Home.
+- A symlinked source directory indexes its target, and the index skips files that vanish or have a non-UTF-8 name.
+- An empty `events.db` loads as no events. A save by the server itself does not reload the database.
+- A failed import removes its journals, is logged at error level, and the next poll tries again. Storage purge removes interrupted-write leftovers.
+- A semantic term in a user or public filter fails at load. An `extractor.apiServer.timeout` of 0 means 30 seconds, and a negative one fails.
+- `bytes=-0` gets 416, `--remote-console-token` turns on the debug route, and scoped plugin dependencies resolve.
+- The inference app accepts MPO files and any-case media types, and answers routing errors as `{"error":{"code","message"}}`.
 
 ## [v0.1.2] — 20261018
 
