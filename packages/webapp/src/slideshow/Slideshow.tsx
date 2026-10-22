@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
 import { entry } from '../api/api'
 import type { Entry } from '../api/models'
@@ -9,8 +10,9 @@ import { formatDay } from '../utils/format'
 import { getLowerPreviewUrl } from '../utils/preview'
 
 export function Slideshow() {
-  const {page, loading, error, firstVisible, more, reset, route, config, back, go} = useAppContext()
-  const [playing, setPlaying] = useState(true)
+  const {page, loading, error, firstVisible, more, reset, route, config, back, go, positions, position} = useAppContext()
+  const location = useLocation()
+  const [playing, setPlaying] = useState(!position?.paused)
   const [, setPosition] = useState(0)
   const [fullEntry, setFullEntry] = useState<Entry | null>(null)
   const [entryError, setEntryError] = useState('')
@@ -30,7 +32,10 @@ export function Slideshow() {
     if (index > page.offset) show(index - 1)
   }
   function open() {
-    if (item) go(viewerPath(item.id, route.query))
+    if (!item) return
+    go(viewerPath(item.id, route.query))
+    const saved = positions.current.get(location.key)
+    if (saved) saved.paused = !playing
   }
 
   useEffect(() => {

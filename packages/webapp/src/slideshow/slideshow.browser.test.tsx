@@ -138,6 +138,27 @@ describe('slideshow', () => {
     expect(slide()).toBe('two')
   })
 
+  it('stays paused after Open and Return, and keeps playing when it was playing', async () => {
+    const photos = ['one', 'two', 'three'].map(id => item({id, play: 1}))
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(photos))))
+    play(photos)
+    await userEvent.click(screen.getByRole('button', {name: 'Pause'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Open'}))
+    await screen.findByRole('button', {name: 'Return'})
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    expect(await screen.findByRole('button', {name: 'Play'})).toBeTruthy()
+    await waitFor(() => expect(slide()).toBe('two'))
+    await new Promise(resolve => setTimeout(resolve, 1300))
+    expect(slide()).toBe('two')
+    await userEvent.click(screen.getByRole('button', {name: 'Play'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Open'}))
+    await screen.findByRole('button', {name: 'Return'})
+    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    expect(await screen.findByRole('button', {name: 'Pause'})).toBeTruthy()
+    await waitFor(() => expect(slide()).toBe('two'))
+  })
+
   it('keeps its keys while a button has focus and leaves on Escape', async () => {
     play(['one', 'two', 'three'].map(id => item({id, play: 10})))
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))

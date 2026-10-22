@@ -25,6 +25,7 @@ interface Position {
   sectionDelta: number
   sectionOffset: number
   rails: Record<string, {key: string, offset: number, delta: number}>
+  paused?: boolean
 }
 
 
