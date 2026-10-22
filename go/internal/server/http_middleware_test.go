@@ -9,46 +9,6 @@ import (
 	"testing"
 )
 
-func TestAllowedHostsPassesThePublicHostLocalhostAndIPLiterals(t *testing.T) {
-	handler := AllowedHosts("https://krons.cx/reveries/", http.HandlerFunc(
-		func(writer http.ResponseWriter, _ *http.Request) {
-			writer.WriteHeader(http.StatusNoContent)
-		}))
-	for host, want := range map[string]int{
-		"krons.cx":                 http.StatusNoContent,
-		"KRONS.cx:443":             http.StatusNoContent,
-		"localhost":                http.StatusNoContent,
-		"localhost:3000":           http.StatusNoContent,
-		"127.0.0.1:49179":          http.StatusNoContent,
-		"[::1]:3000":               http.StatusNoContent,
-		"[::1]":                    http.StatusNoContent,
-		"192.168.1.20":             http.StatusNoContent,
-		"rebind.evil.example":      http.StatusMisdirectedRequest,
-		"rebind.evil.example:3000": http.StatusMisdirectedRequest,
-		"krons.cx.evil.example":    http.StatusMisdirectedRequest,
-		"":                         http.StatusMisdirectedRequest,
-	} {
-		request := httptest.NewRequest(http.MethodGet, "/", nil)
-		request.Host = host
-		response := httptest.NewRecorder()
-		handler.ServeHTTP(response, request)
-		if response.Code != want {
-			t.Errorf("Host %q: status %d, want %d", host, response.Code, want)
-		}
-	}
-}
-
-func TestAllowedHostsWithoutAPublicURLStillRefusesNames(t *testing.T) {
-	handler := AllowedHosts("", http.NotFoundHandler())
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	request.Host = "krons.cx"
-	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request)
-	if response.Code != http.StatusMisdirectedRequest {
-		t.Errorf("status %d, want 421", response.Code)
-	}
-}
-
 func TestPublicOrigin(t *testing.T) {
 	for url, want := range map[string]string{
 		"":                           "",

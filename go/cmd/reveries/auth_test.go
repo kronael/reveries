@@ -383,13 +383,22 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 	}
 }
 
-func TestAForeignHostIsRefused(t *testing.T) {
+func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
 	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
-	for _, path := range []string{"/", "/api/database.json", "/mcp", "/health"} {
-		recorder := serveBrowser(routes, http.MethodGet, path, "", "",
-			map[string]string{"Host": "rebind.evil.example:3000"})
-		if recorder.Code != http.StatusMisdirectedRequest {
-			t.Errorf("Host rebind.evil.example %s: status %d, want 421", path, recorder.Code)
+	for path, want := range map[string]int{
+		"/":                  http.StatusOK,
+		"/api/database.json": http.StatusOK,
+		"/mcp":               http.StatusMethodNotAllowed,
+		"/health":            http.StatusOK,
+	} {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.RemoteAddr = remote
+		request.Host = "rebind.evil.example:3000"
+		request.SetBasicAuth("alice", "secret")
+		recorder := httptest.NewRecorder()
+		routes.ServeHTTP(recorder, request)
+		if recorder.Code != want {
+			t.Errorf("Host rebind.evil.example %s: status %d, want %d", path, recorder.Code, want)
 		}
 	}
 }

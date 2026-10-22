@@ -210,14 +210,12 @@ through a session cookie. See [the gate](go/internal/server/auth.go),
 [user filters](go/internal/server/user_filter.go), and
 [the users file](go/cmd/reveries/users.go).
 
-### A request passes the Host check, then the gate in a fixed order
+### Sign-in is the gate for requests with any Host
+
+The server answers requests with any Host header. The sign-in gate applies
+independently of the Host, in this order:
 
 ```text
-┌────────────────┐
-│ Host check     ├── foreign Host ──────────────────► 421
-└───────┬────────┘
-        │
-        ▼
 ┌────────────────┐
 │ session cookie ├── live session, listed user ─────► the user
 └───────┬────────┘
@@ -236,10 +234,6 @@ through a session cookie. See [the gate](go/internal/server/auth.go),
 401, Basic challenge, sign-in page
 ```
 
-- The Host check runs on every request, gated or not. With the port removed,
-  the Host has to be the host of `server.publicUrl`, `localhost` or an IP
-  literal, or the answer is 421. Without `publicUrl` only the last two pass.
-  A DNS-rebinding page can send only its own domain name.
 - A session names its user only while that user is still listed. A Basic
   header names a user only when the password matches, so a wrong name from an
   allowed address stays anonymous. A malformed Authorization header is 500

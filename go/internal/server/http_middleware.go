@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -27,32 +26,6 @@ func PublicOrigin(publicURL string) (string, error) {
 		return "", fmt.Errorf("%q is not an absolute http or https URL", publicURL)
 	}
 	return parsed.Scheme + "://" + parsed.Host, nil
-}
-
-// AllowedHosts answers 421 to a request whose Host, port stripped, is not the
-// host of publicURL, localhost or an IP literal. A DNS-rebinding page can only
-// send its own domain name.
-func AllowedHosts(publicURL string, next http.Handler) http.Handler {
-	publicHost := ""
-	if parsed, err := url.Parse(publicURL); err == nil {
-		publicHost = strings.ToLower(parsed.Hostname())
-	}
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		host := strings.ToLower(requestHostName(request.Host))
-		if host == "localhost" || net.ParseIP(host) != nil ||
-			(publicHost != "" && host == publicHost) {
-			next.ServeHTTP(writer, request)
-			return
-		}
-		WriteError(writer, http.StatusMisdirectedRequest, "Host is not allowed")
-	})
-}
-
-func requestHostName(host string) string {
-	if name, _, err := net.SplitHostPort(host); err == nil {
-		return name
-	}
-	return strings.Trim(host, "[]")
 }
 
 // Compression sends compressible responses through gzip when the client
