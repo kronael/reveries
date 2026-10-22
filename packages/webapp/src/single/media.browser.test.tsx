@@ -269,6 +269,29 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
+  it('keeps the viewer keys after clicking an arrow', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    await userEvent.click(await screen.findByRole('button', {name: 'Next photo'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/three'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+  })
+
+  it('presses the focused arrow once on Space', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
+    renderGallery('/view/one')
+    screen.getByRole('button', {name: 'Next photo'}).focus()
+    await userEvent.keyboard(' ')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    expect(screen.getByLabelText('Current URL').textContent).not.toBe('/view/three')
+  })
+
   it('keeps prefix-relative API, preview, download, and share URLs', async () => {
     const base = document.createElement('base')
     base.dataset.testBase = ''

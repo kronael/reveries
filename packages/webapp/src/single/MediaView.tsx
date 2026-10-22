@@ -70,9 +70,9 @@ export function MediaView() {
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (menu || app.panel && event.key === 'Escape') return
-      const editing = (event.target as HTMLElement)
-        .closest('input, textarea, select, button, a, video, [contenteditable="true"]')
-      if (editing) return
+      const target = event.target as HTMLElement
+      if (target.closest('input, textarea, select, video, [contenteditable="true"]')) return
+      if (event.key === ' ' && target.closest('button, a')) return
       const key = event.key.toLowerCase()
       const step = event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
       if (!disabled('nav') && !route.shared) {

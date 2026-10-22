@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.
+
 ## [v0.1.3] — 20261022
 
 > Reveries v0.1.3 — easier to steer
