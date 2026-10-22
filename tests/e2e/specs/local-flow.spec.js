@@ -414,6 +414,8 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await mobilePage.screenshot({path: '/tmp/reveries-minimize-phone-tags.png'})
   await mobilePage.getByRole('button', {name: 'Done', exact: true}).click()
   await search(mobilePage, 'tag:phone-trip')
+  await expect(mobilePage).toHaveURL(/\/search\/tag%3Aphone-trip$/)
+  await expect(mobilePage.getByText('3 photos', {exact: true})).toBeVisible()
   await menuAction(mobilePage, 'Select photos')
   await photo(mobilePage, 'city-night.jpg').click()
   await expect(mobilePage.getByText('1 selected', {exact: true})).toBeVisible()
