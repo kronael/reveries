@@ -5,6 +5,7 @@
 ### Changed
 
 - Cards in a year row sort by their newest photo, newest first.
+- Home shows year rows, newest year on top, with each year's albums newest first. Search results on Home stay a photo grid.
 
 ## [v0.1.3] — 20261022
 

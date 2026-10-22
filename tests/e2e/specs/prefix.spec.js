@@ -37,7 +37,7 @@ test.describe('a gallery served below a path prefix', () => {
 
   test('every request of the front page stays under the prefix', async ({ page }) => {
     const seen = record(page)
-    await page.goto('./')
+    await page.goto('photos?q=')
     await expect(firstPhoto(page)).toBeVisible({ timeout: 20000 })
 
     expect(seen.requests.length, 'requests made').toBeGreaterThan(3)

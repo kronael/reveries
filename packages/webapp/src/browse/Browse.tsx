@@ -52,7 +52,7 @@ function useBrowse(category: string, section = '', offset = 0, enabled = true, a
   return {data, error, retry: () => setRetry(value => value + 1)}
 }
 
-function Categories({rows}: {rows: BrowseRow[]}) {
+function Categories({rows, category}: {rows: BrowseRow[], category: string}) {
   const {route, go, position, locationKey, finishRestore} = useAppContext()
   const ref = useRef<HTMLElement>(null)
   const focused = useRef('')
@@ -63,15 +63,16 @@ function Categories({rows}: {rows: BrowseRow[]}) {
     if (button) { button.focus({preventScroll: true}); focused.current = locationKey; finishRestore() }
   }, [rows, locationKey])
   return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">{rows.map(row =>
-    <button key={row.key} data-focus={`category:${row.key}`} aria-current={route.category === row.key ? 'page' : undefined}
+    <button key={row.key} data-focus={`category:${row.key}`} aria-current={category === row.key ? 'page' : undefined}
       onClick={() => go(row.key === 'all' ? photosPath(route.category ? route.query : row.query) :
-        `/browse/${row.key}${route.category && route.query ? `?${new URLSearchParams({q: route.query})}` : ''}`)}>
+        row.key === 'years' && !(route.category && route.query) ? '/' :
+          `/browse/${row.key}${route.category && route.query ? `?${new URLSearchParams({q: route.query})}` : ''}`)}>
       {row.title}
     </button>)}</nav>
 }
 
-function Rail({section, active, restoreFocus}: {section: BrowseRow, active: boolean, restoreFocus: boolean}) {
-  const {route, go, position, finishRestore, disabled, refresh} = useAppContext()
+function Rail({category, section, active, restoreFocus}: {category: string, section: BrowseRow, active: boolean, restoreFocus: boolean}) {
+  const {go, position, finishRestore, disabled, refresh} = useAppContext()
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
   const [offset, setOffset] = useState(() => {
@@ -88,7 +89,7 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
   const lastRefresh = useRef(refresh)
   if (lastRefresh.current !== refresh) { restored.current = false; lastRefresh.current = refresh }
   const pendingLeft = useRef<number | null>(null)
-  const {data, error, retry} = useBrowse(route.category, section.key, offset, active,
+  const {data, error, retry} = useBrowse(category, section.key, offset, active,
     !restored.current ? position?.rails[key]?.key || '' : '')
   useEffect(() => { if (!active) restored.current = false }, [active])
   if (data) total.current = data.total
@@ -195,11 +196,17 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
 export function Browse() {
   const {route, panel, openPanel, page, position, disabled, loading, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
+  const categories = (home.data?.categories || []).filter(row =>
+    !(row.key === 'years' && disabled('date') || row.key === 'people' &&
+      (disabled('people') || disabled('tag')) || row.key === 'trips' &&
+      (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
+  const category = route.category || (route.home && !route.query &&
+    categories.some(row => row.key === 'years') ? 'years' : '')
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
   const lastRefresh = useRef(refresh)
   if (lastRefresh.current !== refresh) { sectionRestored.current = false; lastRefresh.current = refresh }
-  const sections = useBrowse(route.category, '', offset, !route.home,
+  const sections = useBrowse(category, '', offset, !!category,
     !sectionRestored.current ? position?.section || '' : '')
   const ref = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<string[]>([])
@@ -222,7 +229,7 @@ export function Browse() {
     observer.observe(node)
     return () => observer.disconnect()
   }, [sections.data])
-  useEffect(() => { setOffset(position?.sectionOffset || 0); setActive([]); sectionRestored.current = false }, [route.category])
+  useEffect(() => { setOffset(position?.sectionOffset || 0); setActive([]); sectionRestored.current = false }, [category])
   useEffect(() => {
     if (!ref.current) return
     const observer = new IntersectionObserver(entries => {
@@ -240,10 +247,6 @@ export function Browse() {
   }, [sections.data])
   if (home.error) return <main className="empty-state" role="alert">{home.error}
     <button onClick={home.retry}>Retry</button></main>
-  const categories = (home.data?.categories || []).filter(row =>
-    !(row.key === 'years' && disabled('date') || row.key === 'people' &&
-      (disabled('people') || disabled('tag')) || row.key === 'trips' &&
-      (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
   if (home.data && route.category && !categories.some(row => row.key === route.category))
     return <Navigate to="/" replace />
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
@@ -253,9 +256,9 @@ export function Browse() {
   return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
     if (panel === 'search' && !(event.target as Element).closest('.inline-search')) openPanel(null)
   }}>
-    <Categories rows={categories} />
-    {route.home ? <>
-      {(route.query || suggestions) && <div className="inline-search"><SearchInput />{suggestions}</div>}
+    <Categories rows={categories} category={category} />
+    {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
+    {!category ? (home.data || route.query) && <>
       <div className="search-caption"><h2>{route.query ? queryLabel(route.query) : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
         {editable && !selectMode && page.total > 0 &&
@@ -265,9 +268,9 @@ export function Browse() {
       {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
       {sections.error && <p role="alert">{sections.error}
         <button onClick={sections.retry}>Retry</button></p>}
-      {sections.data?.sections?.map(section => <section key={`${route.category}:${route.query}:${section.key}`}
+      {sections.data?.sections?.map(section => <section key={`${category}:${route.query}:${section.key}`}
         data-section={section.key} className="year-section">
-        <Rail section={section} active={active.includes(section.key)}
+        <Rail category={category} section={section} active={active.includes(section.key)}
           restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
       {sections.data && !sections.data.total && <p>No photos in this category</p>}

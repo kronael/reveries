@@ -9,7 +9,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, then the whole photo stream under "Recent photos" and its count | Home-only Search, Play, Settings, Select photos when editable, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
@@ -20,6 +20,8 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
 | Admin `/admin/` | One section per user with name, filter, admin flag, provider state, invite link and the count of photos the user sees, then Add a user and a Who sees what table that scrolls sideways | Save, Invite, Cancel the invite, Unlink, Delete, Add user |
+
+Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 
 The sign-in, account and admin pages are server-rendered HTML with no script.
 They hold one 720 px column at 16 px gutters, with form controls of 48 px
@@ -37,7 +39,7 @@ Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
 
-Home in the bar reaches category choices and the photo stream. Browser Back restores
+Home in the bar reaches category choices and the year rows. Browser Back restores
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.

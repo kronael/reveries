@@ -15,7 +15,7 @@ supplied tags; automatic grouping remains deferred.
 Find: Home Search, one inline input, submit, photos beneath it, open a photo.
 Browser Back or viewer Escape restores query, draft and photo position. An empty submission opens All
 photos, not the Home root. Home from a photo shows category choices and the
-photo stream. Browser Back on that Home restores the previous exact photo/query.
+year rows. Browser Back on that Home restores the previous exact photo/query.
 Category, group, viewer and map have no global Search control.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at

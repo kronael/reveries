@@ -101,7 +101,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await page.getByRole('button', { name: 'Save' }).click()
           await expect(page.getByText(`Owner ${view}`, { exact: true })).toBeVisible()
 
-          await page.goto('./')
+          await page.goto('photos?q=')
           const tile = page.locator('[data-photo]').first()
           const id = await tile.getAttribute('data-photo')
           await tile.getByRole('button', { name: /^Open / }).click()

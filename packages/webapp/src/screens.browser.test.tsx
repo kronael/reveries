@@ -97,7 +97,7 @@ describe('responsive screens', () => {
     expect(document.activeElement).toBe(input)
     expect(screen.getAllByRole('textbox')).toHaveLength(1)
     expect(screen.queryByRole('complementary')).toBeNull()
-    expect(screen.getAllByRole('button', {name: /^Open /}).length).toBeGreaterThan(6)
+    expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
   })
 
   it('keeps phone viewer tools above the photo and supports sheet drag and keyboard-size viewports', async () => {
@@ -239,7 +239,7 @@ describe('responsive screens', () => {
     expect(anchors.some(id => Number(id.split('-')[1]) >= 400)).toBe(true)
   })
 
-  /** Home's own stream load cannot supersede restoration of a deep bounded stream. */
+  /** Home's load cannot supersede restoration of a deep bounded stream. */
   it.each([false, true])('returns from Home to a deep stream (different search: %s)', async changedQuery => {
     await page.viewport(1000, 700)
     seed(600)
@@ -267,14 +267,14 @@ describe('responsive screens', () => {
     const id = card.closest<HTMLElement>('[data-photo]')!.dataset.photo!
     card.focus()
     act(() => { fireEvent.click(screen.getByRole('button', {name: 'Home'})) })
-    await screen.findByRole('heading', {name: 'Recent photos'})
+    await screen.findByRole('heading', {name: '2024'})
     if (changedQuery) {
       await userEvent.click(screen.getByRole('button', {name: 'Search'}))
       await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
       await userEvent.keyboard('{Enter}')
       await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
       await act(() => router.navigate(-1))
-      await screen.findByRole('heading', {name: 'Recent photos'})
+      await screen.findByRole('heading', {name: '2024'})
     }
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
@@ -290,8 +290,8 @@ describe('responsive screens', () => {
       Number(params.get('around')?.split('-')[1]) >= 400)).toBe(true)
   })
 
-  /** Home continues into the whole stream; Back restores its 300th photo, also after a different query. */
-  it('returns to the 300th photo opened from Home', async () => {
+  /** Search restores its 300th photo, also after a different query. */
+  it('returns to the 300th photo opened from Home search', async () => {
     await page.viewport(1000, 700)
     window.__homeGallery = {disabled: ['serverEvents']}
     worker.use(http.get('*/api/search.json', ({request}) => {
@@ -301,7 +301,7 @@ describe('responsive screens', () => {
       return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
         item({id: `photo-${offset + index}`})), offset, 1000))
     }))
-    const {router} = renderGallery('/')
+    const {router} = renderGallery('/search/tag%3Asummer')
     await findTile('photo-0')
     const scroll = screen.getByLabelText('Photo stream')
     while (!tile('photo-299')) {
@@ -315,10 +315,10 @@ describe('responsive screens', () => {
         fireEvent.scroll(stream)
       })
       act(() => tile('photo-299')!.click())
-      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-299'))
+      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-299?q=tag%3Asummer'))
     }
     const inView = (id: string) => waitFor(() => {
-      expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+      expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
       const box = tile(id)!.getBoundingClientRect()
       const viewport = screen.getByLabelText('Photo stream').getBoundingClientRect()
       expect(box.top).toBeGreaterThanOrEqual(viewport.top - 2)
@@ -327,7 +327,7 @@ describe('responsive screens', () => {
     await open()
     await userEvent.keyboard('{Escape}')
     await inView('photo-299')
-    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.click(screen.getByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
     const top = screen.getByLabelText('Photo stream').getBoundingClientRect().top
     const first = tiles('photo-').find(button => button.getBoundingClientRect().top >= top)!

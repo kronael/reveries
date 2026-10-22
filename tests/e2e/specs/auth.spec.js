@@ -111,7 +111,7 @@ test.describe('a gallery with users', () => {
       httpCredentials: { ...owner, send: 'always' },
     })
     const page = await context.newPage()
-    await page.goto('./')
+    await page.goto('photos?q=')
 
     const state = await page.evaluate(() => window.__homeGallery)
     expect(state.searchPage.items.length).toBeGreaterThan(0)
