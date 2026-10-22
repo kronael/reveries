@@ -4,6 +4,7 @@
 
 ### Added
 
+- `make bundle` packages the standalone Linux CLI and checks it outside the checkout.
 - Admins can create and remove album share links for filtered users without admin access.
 - An admin can send a share link that opens one album, read-only, without an account.
 - `/api/zip?q=` downloads a query's originals as one zip.

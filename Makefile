@@ -1,4 +1,4 @@
-.PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build test \
+.PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build bundle test \
 	test-contract test-pipeline test-harness test-all test-models \
 	test-model-pipeline test-components right right-webapp image clean \
 	e2e e2e-local smoke test-demo test-demo-unit
@@ -34,6 +34,9 @@ build:
 	$(MAKE) -C go build
 	pnpm build
 	$(MAKE) -C inference-api build
+
+bundle:
+	./scripts/bundle.sh
 
 test:
 	$(MAKE) test-harness
