@@ -305,7 +305,7 @@ gates use 176 licensed photos and verify complete artifacts, model identity,
 and retrieval quality. Image tests enforce runtime memory limits and clean
 shutdown. `make smoke` checks a deployed gallery without changing its data.
 
-GitHub pull requests, branch pushes, and version tags run these checks
+Pull requests, pushes to master, and version tags run these checks
 automatically. The workflow runs real-model and image checks in sequence.
 Both image publishing workflows require all checks to pass.
 Publishing runs only on the default branch and version tags.
