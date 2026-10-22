@@ -1,122 +1,79 @@
 ---
-status: draft
+status: planned
 ---
 
 # Zip export
 
-A zip export is one archive, written while it streams, of the files one
-query result lets the requesting user download.
+A zip export streams one query result as a stored zip of downloadable originals under the requester's filter.
 
 ## Problem
 
 The viewer downloads one original at a time from a downloadable source
-(`go/cmd/reveries/sources.go:10-50`, `packages/webapp/src/navbar/Menu.tsx:44`).
-The owner wants a section, a year, a trip, a folder or a search as one zip,
-and wants to share that zip by link the way a photo is shared. A section is
-a query (ARCHITECTURE.md, Query paths: the complete ready `query`; `go/cmd/reveries/suggest.go:19`),
-what a user may see is their filter
-([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route)), and a
-share is a query with an audience ([spec 2/1](1-share-links.md)); the
-archive is what remains.
+(`go/cmd/reveries/sources.go:11-72`). The owner wants an album as one download,
+including for the read-only user of an [album link](1-share-links.md).
+The user's filter already gates file access (`go/cmd/reveries/sources.go:38-55`).
 
-The repository has no archive code. The `zip` identifiers in
-`go/internal/server/http_middleware.go:55` are compress/gzip response
-compression (`go/internal/server/http_middleware.go:5`).
+Searching `go/cmd/reveries` and `go/internal/server` for `/api/zip` and
+the Go archive/zip package finds no archive endpoint. Unknown API requests use the catch-all
+at `go/cmd/reveries/main.go:592-593`.
 
 ## Approach
 
-The zip is built on request and streamed, never stored. archive/zip writes
-each member with the `Store` method, because JPEG, HEIC and MP4 do not
-compress, so the cost is one read and a CRC-32 per byte and the memory is one
-copy buffer. The writer switches to ZIP64 on its own past 4 GiB or 65,535
-members. A stored zip would double the originals on disk, go stale on every
-database or event reload and need a purge; the catalogue's per-file `size`
-(`go/internal/database/build.go:911`) gives the total before the first byte,
-so a stored copy buys only a resumable download, which is the smaller thing
-not built.
+Build the zip on request and write it while it streams, without keeping an
+archive on disk. Use stored members without compression, because JPEG, HEIC
+and MP4 do not shrink. Every member is an original the requester can download
+individually; the zip grants no additional access.
 
-What goes in: for each entry of the result, the original when its source is
-downloadable (`go/internal/server/sources.go:33-45`), else the largest image
-preview (`previewSize`, `go/cmd/reveries/search.go:167`; 1920 is the largest
-default, `go/internal/extractor/pipeline.go:236`), and for a video without a
-downloadable original its video preview. An entry with neither, such as a
-failed extraction, adds no member. A zip holds exactly what the same user
-fetches one by one under the same gate and the same filter; it grants
-nothing, and it cannot reach a file that the filter hides, because every
-member comes from a queried entry.
+## Route and members (proposed)
 
-## Route (proposed)
+`GET /api/zip?q=<query>` sits inside the gate before the API catch-all
+(`go/cmd/reveries/main.go:592-593`). Any signed-in user can use it, including a
+share user. It runs the complete query result through the requester's filter
+using the search query path (`go/cmd/reveries/search.go:77-88`).
 
-| Request | Behavior |
-| --- | --- |
-| `GET /api/zip?q=<query>&name=<file name>` | Runs `q` through the request's filter as `/api/search.json` does, decides every member, then streams application/zip as `attachment; filename="<name>.zip"`. `name` is optional, kept to `[A-Za-z0-9 ._-]`, default `photos` |
-| `GET /share/{token}/api/zip` | The same under a share link: the share's effective query of spec 2/1 applies as on every route under the prefix, and `q` is optional, defaulting to the share's query |
+For each result entry, in query order, include each `files` item whose `index`
+names a source in `gallery.sources`. That list contains the downloadable
+sources (`go/internal/server/sources.go:33-46`). Each member is
+`<index>/<filename>`, with its original bytes and file modification time.
+Files from non-downloadable sources contribute no member; there is no preview
+fallback.
 
-Before the first byte every member is stated and stat-ed: an empty result is
-404, and a file the catalogue names that the disk lacks is 500 naming the
-entry id and filename, so a moved source is one loud answer instead of a
-silent hole. After the first byte a read error ends the connection and the
-client sees a truncated file; the status is already sent and nothing hides
-that.
+Before sending success headers or zip bytes, open and close every member with
+`server.OpenRegularFileInRoot` (`go/internal/server/serve_file.go:29-45`). No
+members returns 404 with "No downloadable photos". An open failure returns 500
+with "File <filename> of <entry id> is missing" and no zip bytes.
 
-Member paths: an original is `<index name>/<filename>` as the catalogue
-records it (`go/internal/database/build.go:908-913`), unique within a source;
-a preview is the same path with `.jpg` or `.mp4` appended, so a `.CR2` name
-never holds JPEG bytes. Member order is the query order.
+The successful response carries:
 
-Cut: a `maxBytes` bound. A user downloads what their filter shows, which they
-can fetch today one file at a time; a bound would be a new key for no case
-that exists.
+- `Content-Type: application/zip`
+- `Content-Disposition: attachment; filename="photos.zip"`
+- `Cache-Control: <cacheScope>, no-store`, using the requester's cache scope
+  (`go/cmd/reveries/sources.go:68`).
 
-## Browser (proposed)
+Each member uses `zip.Store`. A read error after streaming starts ends the
+response and logs through `gallery.errorf`; the client receives a truncated
+archive.
 
-Download zip joins the Actions of a `/photos?q=` list and of a section share
-page as a plain `<a href="api/zip?q=..." download>`; the viewer keeps
-Download original. A zip is shared by sharing its query: the share link of
-spec 2/1 on a section carries Download zip, so there is no second share. It is
-a few hundred bytes of the 450,000-byte budget at 446,393
-(`specs/2/5-server-owned-search.md:135`), measured by `scripts/webapp-size.sh`.
+## Browser link (proposed)
 
-## Cost
+A `/photos?q=` list's Actions menu offers Download album after Select photos
+(`packages/webapp/src/navbar/Menu.tsx:36-42`). It appears when the list has
+results and the gallery has a downloadable source, using the existing download
+availability check without a new fetch. The link is a plain anchor with
+`download` and a relative `api/zip?` URL whose `q` is the list query encoded by
+`URLSearchParams`.
 
-A 10,000-photo section of 5 MB originals is 50 GB: the server reads it once
-at disk speed and sends it at line speed, one goroutine, one buffer. The
-request stays inside `http.Server`, which has `ReadHeaderTimeout` only
-(`go/cmd/reveries/main.go:267`), so nothing cuts a long stream. 10,000 `stat`
-calls before the first byte are tens of milliseconds. CRC-32 at memory speed
-is the only CPU. Concurrent zips multiply that; there is no concurrency cap,
-the same exposure `/files/` has today.
+An album link opens that list. Home, the viewer and `/share/<entry id>` pages
+do not offer Download album.
 
 ## Acceptance
 
-1. A zip of a query over a downloadable source and a non-downloadable one
-   holds originals for the first and previews for the second, in query order,
-   with the stated paths, and `unzip -t` passes.
-2. A filtered user's zip holds no hidden entry; the same query under a share
-   prefix holds only the share's entries.
-3. A catalogued file missing on disk is 500 naming the entry before any byte;
-   an entry with no original and no preview is absent without error.
-4. A result past 65,535 members or 4 GiB opens with `unzip` and Go's reader,
-   with synthetic sizes in the test, not real files.
-
-## Unverified
-
-- The ZIP64 switch of archive/zip in the Go 1.27.2 toolchain of
-  `go/go.mod:3`; the host runs 1.25.5. Probe: acceptance 4 on the build
-  toolchain.
-- CRC-32 and copy throughput on the gallery host under the 512 MiB limit.
-  Probe: a benchmark of `zip.Writer` with `Store` over 1 GB of fixture bytes.
-
-## Code pointers
-
-- `go/cmd/reveries/sources.go`, `go/internal/server/sources.go` — downloadable
-  sources and the file resolution the members reuse.
-- `go/cmd/reveries/main.go` — `handleFiles` and `routes()`: where the route
-  mounts.
-- `go/cmd/reveries/search.go` — `previewSize`: the preview order the fallback
-  reuses.
-- `go/internal/server/serve_file.go` — `OpenRegularFileInRoot`: the open that
-  keeps a member inside its root.
-- `packages/webapp/src/navbar/Menu.tsx` — Download original; Download zip sits
-  beside it.
-- `specs/2/1-share-links.md` — the prefix the shared zip serves under.
+1. A source named `photos` holds downloadable `a.jpg` and `b.jpg`; another,
+   non-downloadable source holds `c.jpg`. A user filtered to hide `b.jpg` gets
+   exactly "photos/a.jpg", with matching bytes and method Store. An unfiltered
+   user gets `a.jpg` and `b.jpg`, never `c.jpg`, in query order.
+2. A query with no downloadable members returns 404. Removing `a.jpg` from disk
+   returns 500 naming the file and entry before any zip bytes.
+3. On `/photos?q=tag%3Asummer` with results and a downloadable source, Actions
+   contains Download album with an `href` ending in `api/zip?q=tag%3Asummer`.
+   Without a downloadable source the link is absent.
