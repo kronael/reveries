@@ -4,7 +4,7 @@ interface Point { x: number, y: number }
 interface Props {
   childWidth: number
   childHeight: number
-  onSwipe: (direction: 'left' | 'right') => void
+  onSwipe: (direction: 'left' | 'right' | 'up' | 'down') => void
   onZoom: (zoom: number) => void
   children: ReactElement
 }
@@ -40,7 +40,10 @@ export function Zoomable({childWidth, childHeight, onSwipe, onZoom, children}: P
     update(scale, (box.width / 2 - (event.clientX - box.left)) * scale,
       (box.height / 2 - (event.clientY - box.top)) * scale)
   }} onWheel={event => {
-    if (current.current.scale === 1 && !event.shiftKey) return
+    if (current.current.scale === 1 && !event.shiftKey) {
+      if (event.deltaY > 0 && !event.ctrlKey) onSwipe('up')
+      return
+    }
     update(Math.min(5, current.current.scale * (event.deltaY > 0 ? .8 : 1.2)),
       current.current.x, current.current.y)
   }} onPointerDown={event => {
@@ -65,8 +68,11 @@ export function Zoomable({childWidth, childHeight, onSwipe, onZoom, children}: P
     if (points.current.size === 1 && !pinched.current && current.current.scale === 1) {
       const dx = event.clientX - initial.x
       const dy = event.clientY - initial.y
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5 &&
-        performance.now() - initial.time < 700) onSwipe(dx < 0 ? 'left' : 'right')
+      const fast = performance.now() - initial.time < 700
+      if (fast && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5)
+        onSwipe(dx < 0 ? 'left' : 'right')
+      else if (fast && Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx) * 1.5)
+        onSwipe(dy < 0 ? 'up' : 'down')
     }
     if (event.pointerType === 'touch' && points.current.size === 1 && !pinched.current &&
       Math.hypot(event.clientX - initial.x, event.clientY - initial.y) < 10) {

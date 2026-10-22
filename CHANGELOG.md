@@ -4,6 +4,7 @@
 
 ### Added
 
+- In the viewer, swipe up or scroll down to open Details, and swipe down to close a panel or go back.
 - The viewer shows Previous and Next on touch screens.
 
 ### Changed

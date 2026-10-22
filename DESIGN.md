@@ -295,7 +295,10 @@ photo on a top scrim, black at 70 percent fading out below the bar, with the
 date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
 48 px translucent black circle at the media's vertical centre, shown with the
 chrome. One result has
-no arrows. Swipes and keyboard movement share the same query. Native video
+no arrows. Swipes and keyboard movement share the same query. At fit a vertical
+swipe uses the sideways thresholds, over 40 px, 1.5 times the other axis and
+under 700 ms: up opens Details, down closes an open panel or goes back.
+Wheel down at fit opens Details; wheel up does nothing. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 
 Fine-pointer chrome fades after two idle seconds. Focus and open panels

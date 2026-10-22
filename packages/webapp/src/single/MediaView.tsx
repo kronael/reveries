@@ -68,6 +68,15 @@ export function MediaView() {
     }
   }
 
+  function swipe(direction: 'left' | 'right' | 'up' | 'down') {
+    if (direction === 'up') {
+      if (!app.panel && !disabled('detail')) app.openPanel('info')
+    } else if (direction === 'down') {
+      if (app.panel) app.openPanel(null)
+      else if (!disabled('nav')) app.back()
+    } else dispatch({type: direction === 'left' ? 'next' : 'prev'})
+  }
+
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (menu || app.panel && event.key === 'Escape') return
@@ -119,7 +128,7 @@ export function MediaView() {
     }}>
       {media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
-          onSwipe={direction => dispatch({type: direction === 'left' ? 'next' : 'prev'})}>
+          onSwipe={swipe}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
             zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
         </Zoomable>}

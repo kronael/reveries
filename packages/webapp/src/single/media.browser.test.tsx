@@ -1,5 +1,5 @@
 /** Thin items render media while full entries supply details, actions, and downloads. */
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -324,6 +324,40 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/three'))
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+  })
+
+  /** Swipe up opens Details; successive downward swipes close it and return to the list. */
+  it('opens Details on a swipe up and goes back on swipe down', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+    const node = document.querySelector<HTMLElement>('.zoomable')!
+    const swipe = (from: number, to: number) => act(() => {
+      fireEvent.pointerDown(node, {pointerId: 1, pointerType: 'touch', clientX: 200, clientY: from})
+      fireEvent.pointerUp(node, {pointerId: 1, pointerType: 'touch', clientX: 200, clientY: to})
+    })
+    swipe(500, 300)
+    expect(await screen.findByRole('complementary', {name: 'Details panel'})).toBeTruthy()
+    act(() => {
+      fireEvent.wheel(node, {deltaY: 100})
+      fireEvent.wheel(node, {deltaY: 100})
+    })
+    expect(screen.getByRole('complementary', {name: 'Details panel'})).toBeTruthy()
+    swipe(300, 500)
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
+    swipe(300, 500)
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+    await userEvent.click(await findTile('one'))
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    act(() => fireEvent.wheel(document.querySelector('.zoomable')!, {deltaY: 100}))
+    expect(await screen.findByRole('complementary', {name: 'Details panel'})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    act(() => fireEvent.wheel(document.querySelector('.zoomable')!, {deltaY: 100}))
+    expect(screen.getByRole('complementary', {name: 'Edit tags panel'})).toBeTruthy()
   })
 
   it('presses the focused arrow once on Space', async () => {

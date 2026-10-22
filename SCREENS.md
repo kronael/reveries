@@ -14,7 +14,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button has focus; arrows and Escape always |
-| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, Escape to go back, Use as my picture for a signed-in user outside a shared page |
+| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to go back, Use as my picture for a signed-in user outside a shared page |
 | Settings | Tag changes after a failed tag write, Account for a signed-in user, Enable animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
@@ -184,7 +184,10 @@ The bar overlays the photo on a dark top scrim and names the date and the
 position in the query, "12 of 340"; hiding it never moves the photo. An open
 panel keeps the photo between the bar and the panel; on phone the photo
 re-centres above the sheet. Multi-result viewers have arrows,
-swipes and keyboard movement. Arrows and swipes keep working while Details or
+swipes and keyboard movement. At fit, a swipe up or a wheel scroll down opens
+Details. A swipe down closes an open panel, otherwise goes back like Escape.
+A zoomed photo pans instead. Videos keep sideways swipes only.
+Arrows and swipes keep working while Details or
 Edit tags is open, and the editor follows the current photo. One result
 has no arrows. Loading and failed movement keep the current target explicit.
 Zoom and pan keep their established semantics. Native video controls remain.
