@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- Video duration labels show the correct seconds for ExifTool values such as `5.00 s`.
 - Images built with tracked changes include `-dirty` in their source commit label.
 - Image tests name timed-out Docker commands, keep container logs, and use the configured timeout for inference requests.
 - Storage purge keeps write temporaries younger than one hour, and new extraction failure reports follow the umask.

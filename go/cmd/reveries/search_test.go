@@ -127,6 +127,22 @@ func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
 	}
 }
 
+func TestThinItemVideoDurationFormats(t *testing.T) {
+	for _, duration := range []string{"5.00 s", "00:00:05.000000000"} {
+		t.Run(duration, func(t *testing.T) {
+			item := thinItem(&query.Entry{Fields: map[string]any{
+				"type": "video", "duration": duration,
+			}})
+			if item.Seconds == nil {
+				t.Fatal("video seconds are absent")
+			}
+			if *item.Seconds != 5 {
+				t.Fatalf("seconds = %v, want 5", *item.Seconds)
+			}
+		})
+	}
+}
+
 func TestSearchAndEntryEnforceVisibility(t *testing.T) {
 	gallery := searchTestGallery(t)
 	filterSearchGallery(t, gallery, "tag:visible")

@@ -181,6 +181,7 @@ func thinItem(entry *query.Entry) searchItem {
 	if item.Type == "video" {
 		seconds, _ := fields["duration"].(float64)
 		if duration, ok := fields["duration"].(string); ok {
+			duration = strings.TrimSuffix(duration, " s")
 			for _, part := range strings.Split(duration, ":") {
 				value, err := strconv.ParseFloat(part, 64)
 				if err != nil || value < 0 {
