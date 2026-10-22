@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -88,6 +89,44 @@ const (
 )
 
 const withUsers = "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}secret'}]\n"
+
+func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
+	for _, level := range []string{"error", "info"} {
+		t.Run(level, func(t *testing.T) {
+			gallery := newGallery(t, withUsers)
+			var console bytes.Buffer
+			if _, err := configureServerLogger(gallery, []loggerConfig{
+				{Type: "console", Level: level, Format: "json"},
+			}, &console); err != nil {
+				t.Fatal(err)
+			}
+			request := call{
+				path: "/api/database.json", peer: remote,
+				headers: basicHeader("alice:wrong"),
+			}
+			if got := request.serve(gallery.routes()).Code; got != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want 401", got)
+			}
+			var line map[string]any
+			if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
+				t.Fatalf("console log %q: %v", console.String(), err)
+			}
+			want := "[reveries] invalid credentials for user \"alice\". " +
+				"Block client with ip \"10.0.0.5\". Request authentication"
+			if line["level"] != "error" || line["message"] != want {
+				t.Errorf("console log = %v, want error level and %q", line, want)
+			}
+			console.Reset()
+			gallery.logf("info only")
+			if level == "error" && console.Len() != 0 {
+				t.Errorf("error console contains info log: %q", console.String())
+			}
+			if level == "info" && !strings.Contains(console.String(), `"level":"info"`) {
+				t.Errorf("info console log = %q, want info level", console.String())
+			}
+		})
+	}
+}
 
 func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 	routes := newRoutes(t, withUsers)

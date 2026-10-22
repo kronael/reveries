@@ -522,24 +522,6 @@ applies the umask and keeps the mode of an existing target.
 - **Fix:** create the temporary with `atomicfile.Create`.
 - **Test:** none yet; the entry records the defect without code.
 
-## RV186 — Auth and text-embed failure lines are logged at info level (2026-10-19, open)
-
-`newAccess` gives `server.NewAuth` `gallery.logger`
-(`go/cmd/reveries/users.go:37`), and `Auth.Allow` logs a refused credential
-through it (`go/internal/server/auth.go:299`). The `/text-embed`
-route gets `gallery.logf` and logs `Failed to call ML API` through it
-(`go/cmd/reveries/main.go:552`, `go/internal/server/text_embed.go:100`).
-Both lines are failures, but `--log-level warn` drops them.
-
-- **Severity:** low
-- **Scope:** server logging
-- **Affected:** an operator who runs at `--log-level warn`
-- **Source:** `go/internal/server/auth.go:299`, `go/internal/server/text_embed.go:100`, `go/cmd/reveries/users.go:37`, `go/cmd/reveries/main.go:552`
-- **Status:** open
-- **Fix:** give `NewAuth` an error log function next to its logger, and pass
-  `gallery.errorf` to `TextEmbedHandler`.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV187 — A foreign event append next to the server's own save never refreshes the streams (2026-10-20, open)
 
 `acceptEvent` appends one event and then rebuilds the generation from the whole

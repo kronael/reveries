@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Refused credentials and text-embedding failures use the server's error logger.
 - Indexing skips source subdirectories that vanish during a scan, and the source watcher reports a repeated scan error only once until a scan succeeds.
 - Page routes reject bracketed search parameters such as `q[]`, `q[0]` and `q[x]` with HTTP 400.
 - The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.

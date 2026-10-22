@@ -283,7 +283,7 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 	var console bytes.Buffer
 	logFile := filepath.Join(t.TempDir(), "logs", "reveries.ndjson")
-	gallery := &Gallery{}
+	gallery := newGallery(t, "")
 	closer, err := configureServerLogger(gallery, []loggerConfig{
 		{Type: "console", Level: "info", Format: "json"},
 		{Type: "file", Level: "debug", File: logFile},
@@ -417,7 +417,7 @@ func TestWarnConsoleStillShowsFailures(t *testing.T) {
 }
 
 func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
-	gallery := &Gallery{}
+	gallery := newGallery(t, "")
 	var console bytes.Buffer
 	if _, err := configureServerLogger(
 		gallery, []loggerConfig{{Type: "console", Level: "info", Format: "json"}}, &console,

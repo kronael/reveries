@@ -49,10 +49,10 @@ type password struct {
 
 // Auth decides which requests need credentials and whether they match.
 type Auth struct {
-	users   map[string]password
-	rules   []WhitelistRule
-	trusted []WhitelistRule
-	log     *log.Logger
+	users       map[string]password
+	rules       []WhitelistRule
+	trusted     []WhitelistRule
+	errorLogger *log.Logger
 }
 
 // NewAuth builds the basic auth gate, or returns nil when there are no users:
@@ -63,7 +63,8 @@ type Auth struct {
 // The later of two users with one name wins. The trusted networks are the
 // proxies whose X-Forwarded-For header names the client (see ClientIP).
 func NewAuth(
-	users []User, rules []Rule, trusted []WhitelistRule, logger *log.Logger,
+	users []User, rules []Rule, trusted []WhitelistRule,
+	logger, errorLogger *log.Logger,
 ) *Auth {
 	if len(users) == 0 {
 		if len(rules) > 0 {
@@ -81,10 +82,10 @@ func NewAuth(
 	}
 
 	auth := &Auth{
-		users:   map[string]password{},
-		rules:   CompileRules(rules),
-		trusted: trusted,
-		log:     logger,
+		users:       map[string]password{},
+		rules:       CompileRules(rules),
+		trusted:     trusted,
+		errorLogger: errorLogger,
 	}
 	names := []string{}
 	for _, user := range users {
@@ -296,7 +297,7 @@ func (auth *Auth) Allow(
 		return admitted(request, "", true), true
 	}
 	if username != "" {
-		auth.log.Printf(
+		auth.errorLogger.Printf(
 			"invalid credentials for user %q. Block client with ip %q. "+
 				"Request authentication",
 			username, clientIP,

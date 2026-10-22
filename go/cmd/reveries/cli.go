@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"math"
 	"os"
 	"os/signal"
@@ -734,8 +733,12 @@ func configureServerLogger(
 			infoWriters = append(infoWriters, lineWriter(writer, jsonFormat, "info"))
 		}
 	}
-	gallery.logger = newServerLogger(infoWriters)
-	gallery.errorLogger = newServerLogger(errorWriters)
+	gallery.logger.SetOutput(io.MultiWriter(infoWriters...))
+	gallery.logger.SetPrefix("[reveries] ")
+	gallery.logger.SetFlags(0)
+	gallery.errorLogger.SetOutput(io.MultiWriter(errorWriters...))
+	gallery.errorLogger.SetPrefix("[reveries] ")
+	gallery.errorLogger.SetFlags(0)
 	if len(closers) == 0 {
 		return nil, nil
 	}
@@ -747,14 +750,6 @@ func lineWriter(target io.Writer, jsonFormat bool, level string) io.Writer {
 		return &jsonLineWriter{target: target, level: level}
 	}
 	return target
-}
-
-func newServerLogger(writers []io.Writer) *log.Logger {
-	writer := io.Writer(io.Discard)
-	if len(writers) > 0 {
-		writer = io.MultiWriter(writers...)
-	}
-	return log.New(writer, "[reveries] ", 0)
 }
 
 func logsInfo(level string) bool {

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -139,6 +141,26 @@ func TestTextEmbedAnswers502WhenTheServiceCannotAnswer(t *testing.T) {
 		if recorder.Code != 502 || recorder.Body.String() != unavailable {
 			t.Errorf("%s: answered %d %s", name, recorder.Code, recorder.Body)
 		}
+	}
+}
+
+func TestTextEmbedFailuresLogAsErrors(t *testing.T) {
+	closed := newUpstream(t, 200, embedding)
+	closed.Close()
+	gallery := newGallery(t, apiServer(closed.URL, "5"))
+	var info, errors bytes.Buffer
+	gallery.logger = log.New(&info, "", 0)
+	gallery.errorLogger = log.New(&errors, "", 0)
+
+	recorder := postEmbed(gallery.routes(), "application/json", `{"text":"dog"}`)
+	if recorder.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want 502", recorder.Code)
+	}
+	if got := errors.String(); !strings.Contains(got, "Failed to call ML API: ") {
+		t.Errorf("error log = %q, want Failed to call ML API", got)
+	}
+	if got := info.String(); got != "" {
+		t.Errorf("info log = %q, want empty", got)
 	}
 }
 

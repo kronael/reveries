@@ -167,7 +167,7 @@ func loadConfiguredGallery(
 		CertFile:    config.Server.Cert,
 		config:      config,
 		logger:      logger,
-		errorLogger: logger,
+		errorLogger: log.New(logger.Writer(), logger.Prefix(), logger.Flags()),
 		trusted:     trusted,
 		sources:     downloadableSources,
 		plugins:     registry,
@@ -548,7 +548,7 @@ func (gallery *Gallery) routes() http.Handler {
 	apiServerURL, apiServerTimeout := gallery.config.apiServer()
 	protected := http.NewServeMux()
 	protected.Handle("/text-embed", methods(server.TextEmbedHandler(
-		apiServerURL, apiServerTimeout, gallery.logf,
+		apiServerURL, apiServerTimeout, gallery.errorf,
 	), http.MethodPost))
 	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
 	protected.Handle("/api/search.json", methods(

@@ -30,7 +30,7 @@ func TestPasswordSchemesMatchTheirStoredForms(t *testing.T) {
 		{Username: "plain", Password: "{PLAIN}pw"},
 		{Username: "bare", Password: "bare"},
 		{Username: "nodot", Password: "{SHA256-salted}nodot"},
-	}, nil, nil, discardLog())
+	}, nil, nil, discardLog(), discardLog())
 
 	cases := []struct {
 		user, password string
@@ -69,7 +69,7 @@ func TestAHashedPasswordIsReadBackAndSaltedPerCall(t *testing.T) {
 		}
 		auth := NewAuth([]User{
 			{Username: "a", Password: first}, {Username: "none"},
-		}, nil, nil, discardLog())
+		}, nil, nil, discardLog(), discardLog())
 		if !auth.Matches("a", secret) || auth.Matches("a", secret+"x") ||
 			auth.Matches("a", "") || auth.Matches("none", secret) {
 			t.Errorf("%q: the stored form %q does not match as it should", secret, first)
@@ -101,7 +101,7 @@ func TestTheLastUserOfAMultiplyNamedUserWins(t *testing.T) {
 	auth := NewAuth([]User{
 		{Username: "a", Password: "one"},
 		{Username: "a", Password: "two"},
-	}, nil, nil, discardLog())
+	}, nil, nil, discardLog(), discardLog())
 	if auth.Matches("a", "one") || !auth.Matches("a", "two") {
 		t.Error("the later user did not replace the earlier one")
 	}
@@ -227,7 +227,9 @@ func toText(value any) string {
 }
 
 func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
-	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog(), discardLog(),
+	)
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	withAuth := func(userinfo string) http.Header {
 		return http.Header{"Authorization": {basic(userinfo)}}
@@ -269,10 +271,30 @@ func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
 	}
 }
 
+func TestRefusedCredentialsLogAsErrors(t *testing.T) {
+	var info, errors bytes.Buffer
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil,
+		log.New(&info, "", 0), log.New(&errors, "", 0),
+	)
+	header := http.Header{"Authorization": {basic("alice:wrong")}}
+	if got := serveAuth(auth, header, "203.0.113.9:1").Code; got != 401 {
+		t.Fatalf("status = %d, want 401", got)
+	}
+	want := "invalid credentials for user \"alice\". Block client with ip " +
+		"\"203.0.113.9\". Request authentication\n"
+	if got := errors.String(); got != want {
+		t.Errorf("error log = %q, want %q", got, want)
+	}
+	if got := info.String(); got != "set basic auth for users: alice\n" {
+		t.Errorf("info log = %q, want only auth setup", got)
+	}
+}
+
 func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 	auth := NewAuth(
 		[]User{{Username: "alice", Password: "secret"}, {Username: "", Password: "x"}},
-		nil, nil, discardLog(),
+		nil, nil, discardLog(), discardLog(),
 	)
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	header := func(userinfo string) http.Header {
@@ -323,7 +345,8 @@ func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
 	trusted := CompileTrusted([]string{"10/8"})
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, trusted, discardLog(),
+		[]User{{Username: "alice", Password: "secret"}}, nil, trusted,
+		discardLog(), discardLog(),
 	)
 	const proxy = "10.0.0.5:40000"
 
@@ -347,13 +370,13 @@ func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
 func TestRulesDecideWhoNeedsCredentials(t *testing.T) {
 	users := []User{{Username: "alice", Password: "secret"}}
 
-	denyAll := NewAuth(users, []Rule{{Type: "deny", Value: "all"}}, nil, discardLog())
+	denyAll := NewAuth(users, []Rule{{Type: "deny", Value: "all"}}, nil, discardLog(), discardLog())
 	if got := serveAuth(denyAll, nil, "127.0.0.1:1").Code; got != 401 {
 		t.Errorf("deny all from loopback = %d, want 401", got)
 	}
 
 	var logs bytes.Buffer
-	open := NewAuth(users, []Rule{}, nil, log.New(&logs, "", 0))
+	open := NewAuth(users, []Rule{}, nil, log.New(&logs, "", 0), discardLog())
 	if got := serveAuth(open, nil, "10.0.0.5:1").Code; got != 200 {
 		t.Errorf("empty rules = %d, want 200", got)
 	}
@@ -364,7 +387,7 @@ func TestRulesDecideWhoNeedsCredentials(t *testing.T) {
 
 func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 	var logs bytes.Buffer
-	auth := NewAuth(nil, []Rule{{Type: "deny", Value: "all"}}, nil, log.New(&logs, "", 0))
+	auth := NewAuth(nil, []Rule{{Type: "deny", Value: "all"}}, nil, log.New(&logs, "", 0), discardLog())
 	if auth != nil {
 		t.Fatal("NewAuth without users returned a gate")
 	}
@@ -380,7 +403,9 @@ func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 }
 
 func TestABasicHeaderWithoutPayloadIsAServerError(t *testing.T) {
-	auth := NewAuth([]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog())
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog(), discardLog(),
+	)
 	recorder := serveAuth(auth, http.Header{"Authorization": {"Basic"}}, "127.0.0.1:1")
 	if recorder.Code != 500 {
 		t.Errorf("status = %d, want 500", recorder.Code)
@@ -392,7 +417,7 @@ func TestAUserNameCannotForgeALogLine(t *testing.T) {
 	var out bytes.Buffer
 	auth := NewAuth(
 		[]User{{Username: "alice", Password: "secret"}}, nil, nil,
-		log.New(&out, "[reveries] ", 0),
+		discardLog(), log.New(&out, "[reveries] ", 0),
 	)
 	out.Reset()
 	forged := "x'. Block client with ip 1.2.3.4. Request authentication\n" +
