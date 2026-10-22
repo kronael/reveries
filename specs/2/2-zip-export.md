@@ -1,5 +1,5 @@
 ---
-status: planned
+status: shipped
 ---
 
 # Zip export
@@ -13,10 +13,6 @@ The viewer downloads one original at a time from a downloadable source
 including for the read-only user of an [album link](1-share-links.md).
 The user's filter already gates file access (`go/cmd/reveries/sources.go:38-55`).
 
-Searching `go/cmd/reveries` and `go/internal/server` for `/api/zip` and
-the Go archive/zip package finds no archive endpoint. Unknown API requests use the catch-all
-at `go/cmd/reveries/main.go:592-593`.
-
 ## Approach
 
 Build the zip on request and write it while it streams, without keeping an
@@ -24,12 +20,12 @@ archive on disk. Use stored members without compression, because JPEG, HEIC
 and MP4 do not shrink. Every member is an original the requester can download
 individually; the zip grants no additional access.
 
-## Route and members (proposed)
+## Route and members
 
 `GET /api/zip?q=<query>` sits inside the gate before the API catch-all
-(`go/cmd/reveries/main.go:592-593`). Any signed-in user can use it, including a
+(`go/cmd/reveries/main.go:586-588`). Any signed-in user can use it, including a
 share user. It runs the complete query result through the requester's filter
-using the search query path (`go/cmd/reveries/search.go:77-88`).
+using the query executor (`go/cmd/reveries/zip.go:17-32`).
 
 For each result entry, in query order, include each `files` item whose `index`
 names a source in `gallery.sources`. That list contains the downloadable
@@ -54,7 +50,7 @@ Each member uses `zip.Store`. A read error after streaming starts ends the
 response and logs through `gallery.errorf`; the client receives a truncated
 archive.
 
-## Browser link (proposed)
+## Browser link
 
 A `/photos?q=` list's Actions menu offers Download album after Select photos
 (`packages/webapp/src/navbar/Menu.tsx:36-42`). It appears when the list has

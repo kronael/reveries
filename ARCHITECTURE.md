@@ -168,6 +168,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
+| `GET /api/zip?q=` | Streams the visible query results as a zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
@@ -175,9 +176,10 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
 | `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
+| `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password`, `POST /auth/logout` | The signed-in user's account page, its two saves and sign-out | [account routes](go/cmd/reveries/account.go) |
-| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
+| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 
 The routes work at `/` and behind a proxy that strips `/reveries/`, and
@@ -235,9 +237,16 @@ independently of the Host, in this order:
 401, Basic challenge, sign-in page
 ```
 
-`GET /auth/share/<token>` starts a session for the share user that holds the
-token and opens its album. A share user cannot write events or open account
-pages. Its browser page state omits the user and disables editing.
+An album link signs its opener in as one read-only user filtered to an album.
+It reuses the user's filter and session to keep one visibility mechanism.
+`GET /auth/share/<token>` starts a session for the user that holds the token
+without a password or provider sign-in. It returns 303 to
+`photos?q=<URL-encoded filter>` under the public base. An unknown token returns
+404 with "This share link is not valid" and sets no session cookie.
+The token has no expiry. Opening a valid link starts a fresh session.
+A share user's event writes return 403 with "A share link cannot change tags".
+Account routes also return 403. Its browser page state omits `user` and adds
+`edit` to `disabled`, hiding Account and Use as my picture and disabling editing.
 
 - A session names its user only while that user is still listed. A Basic
   header names a user only when the password matches, so a wrong name from an
@@ -301,6 +310,33 @@ Original downloads at `/api/sources/<index>/<file>` use `private, max-age=7200`
 with users, plus `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
 Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
 
+### Album downloads stream originals under the user's filter
+
+`GET /api/zip?q=<query>` uses the query executor and the requester's filter.
+Any signed-in user can use it, including a share user.
+The complete result supplies members in query order. Each member is a file
+from a downloadable source, named `<index>/<filename>`, with its original bytes
+and modification time. Sources without downloads contribute no members.
+There is no preview fallback.
+
+The [zip handler](go/cmd/reveries/zip.go) opens and closes every member through
+`server.OpenRegularFileInRoot` before sending success headers or zip bytes.
+No members returns 404 with "No downloadable photos". An open failure returns
+500 with "File <filename> of <entry id> is missing" before any zip bytes.
+
+The response uses `Content-Type: application/zip`,
+`Content-Disposition: attachment; filename="photos.zip"` and
+`Cache-Control: <cacheScope>, no-store` for the requester.
+The archive streams directly to the response without a copy on disk.
+Members use `zip.Store` without compression because JPEG, HEIC and MP4 do not shrink.
+A read error during streaming logs through `gallery.errorf` and leaves a truncated archive.
+
+On a photo list with results and a downloadable source, Actions offers
+Download album after Select photos. The [menu](packages/webapp/src/navbar/Menu.tsx)
+uses a plain anchor with `download` and a relative `api/zip?` URL.
+`URLSearchParams` encodes the list query. Home, category pages, the map,
+the viewer and `/share/<entry id>` pages do not offer this action.
+
 ### Users live in one file the server owns
 
 `server.auth.usersFile` names a YAML list of users. It excludes
@@ -329,8 +365,8 @@ in this order:
    takes. Every request reads the current pair, so a removed user is 401 on
    the next request and a changed filter applies to the next query.
 
-A save that removes a user, or changes or clears a set password or provider
-id, ends that user's sessions. Setting a first password or binding a first
+A save that removes a user, or changes or clears a set password, provider id
+or share token, ends that user's sessions. Setting a first password or binding a first
 provider id does not. An open event stream ends at its next message or
 keep-alive when a save replaced the gate or its session ended, and the browser
 reconnects.
@@ -344,7 +380,18 @@ The admin page lists one stacked form per user with the filter, admin flag, new
 password, provider state, invite link, and the count of photos the user sees.
 A table below it counts, per source, directory and tag, the photos each user
 and `anonymous` sees; each group stops at 200 rows. The page is server HTML
-with forms and no script. The account page at `/auth/` shows the username,
+with forms and no script.
+
+For a filtered user without admin access, Create share link posts to
+`/admin/users/{name}/share` and saves a `rand.Text()` token in `share`.
+The page then shows `<publicUrl>/auth/share/<token>` and Remove share link.
+Remove share link posts to `/admin/users/{name}/cancel-share` and clears the token.
+The routes require `server.auth.usersFile`. Inline users cannot be edited.
+Validation rejects an admin or unfiltered share user with 400 before writing the file.
+An empty `share` is omitted from YAML. The album query stays live, so photos
+added to its folder or tag join the link. Revocation cannot remove downloaded files.
+
+The account page at `/auth/` shows the username,
 name, picture and provider state. It saves the name and picture, and changes the
 password. The current password is needed when one is set. A user who signed in
 through a provider and has no password sets a first one without it. After a
@@ -589,7 +636,7 @@ The editor and Details share one panel slot: a 400 px side panel on desktop and
 a sheet on a phone. A shared viewer shows one visible entry and has no Home,
 search, adjacent movement or query-expanding link.
 
-For a signed-in user the page state carries `user`: the username, the name,
+For a signed-in user without a share token, the page state carries `user`: the username, the name,
 and the storage name of the 128 px preview of the chosen picture, present only
 while the user's filter shows that entry. On Home the Settings control shows
 the picture as a 32 px circle, and its menu includes Account, a link to
