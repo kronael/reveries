@@ -32,6 +32,7 @@ type browseGroup struct {
 	Kind     string        `json:"kind"`
 	Covers   []browseCover `json:"covers"`
 	identity string
+	newest   string
 	member   *entryMetadata
 	runnerUp *entryMetadata
 	last     *entryMetadata
@@ -361,6 +362,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			if row.last != metadata {
 				row.Count++
 				row.last = metadata
+				if metadata.item.Date > row.newest {
+					row.newest = metadata.item.Date
+				}
 				if metadata.hasStill {
 					row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
 				}
@@ -406,8 +410,8 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			if right.Kind == "all" && left.Kind != "all" {
 				return 1
 			}
-			if left.Count != right.Count {
-				return right.Count - left.Count
+			if left.newest != right.newest {
+				return strings.Compare(right.newest, left.newest)
 			}
 			return strings.Compare(left.Key, right.Key)
 		})

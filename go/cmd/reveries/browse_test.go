@@ -249,7 +249,7 @@ func TestBrowsePagesReachAllGroupsAndRestoreStableAnchors(t *testing.T) {
 	}
 	searchResponse(t, gallery,
 		"/api/suggest.json?browse=albums&section=2024&limit=48&around=tag:album1200", &page)
-	if page.Offset != 0 || page.Total != 1201 || len(page.Groups) != 48 ||
+	if page.Offset != 1200 || page.Total != 1201 || len(page.Groups) != 1 ||
 		page.Groups[0].Key != "tag:album1200" || page.Groups[0].Count != 2 {
 		t.Fatalf("reranked anchor = %+v", page)
 	}
@@ -465,6 +465,25 @@ func browseCoverGallery(t *testing.T, entries ...string) *Gallery {
 		raws = append(raws, json.RawMessage(fmt.Sprintf(`{"id":"%040x",%s}`, index+1, entry)))
 	}
 	return stateTestGallery(t, raws)
+}
+
+func TestBrowseGroupsSortNewestFirst(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-02-01","files":[{"filename":"a/first.jpg"}]`,
+		`"date":"2024-01-02","files":[{"filename":"a/second.jpg"}]`,
+		`"date":"2024-01-01","files":[{"filename":"a/third.jpg"}]`,
+		`"date":"2024-11-01","tags":["late"]`)
+	var page browsePage
+	searchResponse(t, gallery,
+		"/api/suggest.json?browse=years&section=2024", &page)
+	keys := []string{}
+	for _, group := range page.Groups {
+		keys = append(keys, group.Key)
+	}
+	want := []string{"all:2024", "tag:late", "folder:a"}
+	if !slices.Equal(keys, want) {
+		t.Fatalf("groups = %v, want %v", keys, want)
+	}
 }
 
 func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {

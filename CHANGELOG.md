@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Cards in a year row sort by their newest photo, newest first.
+
 ## [v0.1.3] — 20261022
 
 > Reveries v0.1.3 — viewer controls, browser caching and licensed demos

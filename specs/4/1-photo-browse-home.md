@@ -322,8 +322,8 @@ paths, vectors or descriptors. The browser chooses preview size for the cell
 and device pixel ratio through the existing preview utility.
 
 Sections sort by year descending with Without a date last. Years puts All
-photos in the year first. Remaining groups sort by count descending, then kind
-and exact identity ascending. Category sections and group pages use a default
+photos in the year first. Remaining groups sort by their newest member's date
+descending, then key ascending. Category sections and group pages use a default
 limit of 12, maximum 48, and nonnegative offset. A request retains one generation
 for counts, covers, ordering and queries. Pages can shift between generations.
 SSE refresh and key-based restoration handle that change without a page cache.
