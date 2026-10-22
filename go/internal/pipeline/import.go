@@ -45,6 +45,7 @@ type ImportOptions struct {
 	DatabaseExcludeFromFile string
 	DatabaseSupportedTypes  []string
 	Now                     func() time.Time
+	Logf                    func(string, ...any)
 }
 
 // ImportResult summarizes one completed import.
@@ -115,6 +116,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (Impor
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent, MaxFileSize: source.MaxFileSize,
 			AddLimits: source.AddLimits, KeepKnown: true, Now: options.Now,
+			Logf: options.Logf,
 		})
 		if err != nil {
 			return result, fmt.Errorf("index %s: %w", source.Directory, err)

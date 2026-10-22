@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Warnings about filenames that are not valid UTF-8 use the server's configured logger during imports.
 - Refused credentials and text-embedding failures use the server's error logger.
 - Indexing skips source subdirectories that vanish during a scan, and the source watcher reports a repeated scan error only once until a scan succeeds.
 - Page routes reject bracketed search parameters such as `q[]`, `q[0]` and `q[x]` with HTTP 400.

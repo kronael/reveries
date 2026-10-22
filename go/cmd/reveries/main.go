@@ -365,6 +365,7 @@ func runSourceLifecycle(
 		return fmt.Errorf("prepare source import: %w", err)
 	}
 	options := launch.Options
+	options.Logf = gallery.logf
 	report := func(result gallerypipeline.ImportResult, runErr error) error {
 		if runErr != nil {
 			return runErr

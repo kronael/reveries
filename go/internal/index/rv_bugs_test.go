@@ -226,6 +226,30 @@ func TestInvalidUTF8FilenameIsStableAcrossUpdates(t *testing.T) {
 	}
 }
 
+func TestInvalidUTF8FilenameWarningUsesLogf(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "src")
+	if err := os.Mkdir(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "bad\xff.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var messages []string
+	_, err := Update(context.Background(), source, filepath.Join(root, "i.idx"), Options{
+		Logf: func(format string, args ...any) {
+			messages = append(messages, fmt.Sprintf(format, args...))
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `Skipped 1 names that are not valid UTF-8, first "bad\xff.jpg"`
+	if len(messages) != 1 || messages[0] != want {
+		t.Fatalf("warnings = %q, want [%q]", messages, want)
+	}
+}
+
 // maxFilesize limits files only; the walk compares every entry's size,
 // including a 4 KiB directory entry, so a 1K limit prunes the whole subtree.
 func TestMaxFileSizeDoesNotPruneDirectories(t *testing.T) {

@@ -97,6 +97,7 @@ type Options struct {
 	KeepKnown        bool
 	AddLimits        string
 	Now              func() time.Time
+	Logf             func(string, ...any)
 }
 
 type Result struct {
@@ -140,7 +141,12 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		return Result{}, err
 	}
 	if len(invalid) > 0 {
-		fmt.Fprintf(os.Stderr, "Skipped %d names that are not valid UTF-8, first %q\n", len(invalid), invalid[0])
+		message := fmt.Sprintf("Skipped %d names that are not valid UTF-8, first %q", len(invalid), invalid[0])
+		if options.Logf != nil {
+			options.Logf("%s", message)
+		} else {
+			fmt.Fprintln(os.Stderr, message)
+		}
 	}
 	entries, changes := merge(current.Data, entries, options.Matcher)
 	if options.Checksum {

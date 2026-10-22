@@ -3,6 +3,7 @@ package pipeline
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -11,6 +12,33 @@ import (
 	"testing/synctest"
 	"time"
 )
+
+func TestImportInvalidUTF8FilenameWarningUsesLogf(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "photos")
+	if err := os.Mkdir(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "bad\xff.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var messages []string
+	_, err := Import(context.Background(), ImportOptions{
+		Sources:    []Source{{Directory: source, IndexFile: filepath.Join(root, "photos.idx")}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: importRunner{},
+		Logf: func(format string, args ...any) {
+			messages = append(messages, fmt.Sprintf(format, args...))
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `Skipped 1 names that are not valid UTF-8, first "bad\xff.jpg"`
+	if len(messages) != 1 || messages[0] != want {
+		t.Fatalf("warnings = %q, want [%q]", messages, want)
+	}
+}
 
 func TestWatchReportsAMissingSourceOnceUntilASuccessfulScan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -472,22 +472,6 @@ which of several parses `Parse` selects for existing queries.
 - **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
   as one token, and compare every contract query result.
 
-## RV182 — The non-UTF-8 name warning goes to stderr, not to the server log (2026-10-19, open)
-
-`Update` prints `Skipped N names that are not valid UTF-8` with
-`fmt.Fprintf(os.Stderr, ...)` (`go/internal/index/index.go:143`). The server
-runs the update in its watch loop, so the line bypasses the log level, the
-JSON format and the log file that the `logger` configuration sets up.
-
-- **Severity:** low
-- **Scope:** index update, logging
-- **Affected:** a server that indexes a tree with a name that is not valid UTF-8
-- **Source:** `go/internal/index/index.go:143`
-- **Status:** open
-- **Fix:** return the skipped names in the update result, and let the caller
-  log them through `gallery.logf`.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV183 — `events.MergeAt` fails on a 0-byte events file (2026-10-19, open)
 
 `Accept` treats a 0-byte events file as a missing one (`isMissingOrEmpty`,
