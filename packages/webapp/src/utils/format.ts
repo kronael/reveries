@@ -94,8 +94,9 @@ const termNames: Record<string, string> = {year: 'Year', path: 'Folder', tag: 'T
 
 export function queryLabel(query: string) {
   const labels = query.split(') (').map(term => {
-    const [, key, , value] = term.match(queryTerm) || []
-    return key ? `${termNames[key]} ${value}` : ''
+    const [, key, quote, value] = term.match(queryTerm) || []
+    const isOneValue = quote ? !value.includes(quote) : !/\s/.test(value)
+    return key && isOneValue ? `${termNames[key]} ${value}` : ''
   })
   return labels.every(Boolean) ? labels.join(' · ') : query
 }

@@ -98,6 +98,16 @@ describe('media elements', () => {
     await waitFor(() => expect(saved).toMatchObject({targetIds: ['one'], actions: [{action: 'removeTag', value: 'summer'}]}))
   })
 
+  it('shows the api error message when a tag change is refused', async () => {
+    seedViewer()
+    worker.use(http.post('*/api/events', () => HttpResponse.json(
+      {error: {code: 400, message: 'tag must not be empty'}}, {status: 400})))
+    renderGallery('/view/one')
+    await menuAction('Edit tags')
+    await userEvent.click(await screen.findByRole('button', {name: 'Remove tag summer'}))
+    expect((await screen.findByRole('alert')).textContent).toBe('tag must not be empty')
+  })
+
   it('RV168: shows zero latitude and longitude with a map action', async () => {
     seedViewer()
     renderGallery('/view/one')

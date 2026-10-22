@@ -59,6 +59,9 @@ test('query labels name the group', () => {
     ['year:2024', 'Year 2024'],
     ['dog and cat', 'dog and cat'],
     ['(year:2026) and (tag:x)', '(year:2026) and (tag:x)'],
+    ['year:2024 tag:x', 'year:2024 tag:x'],
+    ['path:"a" tag:"b"', 'path:"a" tag:"b"'],
+    ['path:"My trips"', 'Folder My trips'],
   ]) {
     assert.equal(queryLabel(query), expected)
   }

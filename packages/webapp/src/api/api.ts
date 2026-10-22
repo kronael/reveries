@@ -39,7 +39,7 @@ export async function pushEvent(event: TagEvent) {
     body: JSON.stringify(event),
   })
   if (!response.ok)
-    throw new Error(await response.text() || `HTTP ${response.status}`)
+    throw new Error(errorMessage(await response.text()) || `HTTP ${response.status}`)
 }
 
 export function eventStream(refresh: () => void) {

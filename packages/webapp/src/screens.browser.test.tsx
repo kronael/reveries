@@ -86,6 +86,25 @@ describe('responsive screens', () => {
     expect(restored.bottom).toBeLessThanOrEqual(viewport.bottom)
   })
 
+  it('restores the grid scroll exactly when the viewer closes without stepping', async () => {
+    seed(100)
+    renderGallery('/photos?q=')
+    const scroll = await screen.findByLabelText('Photo stream')
+    await findTile('photo-0')
+    act(() => { scroll.scrollTop = 1637; fireEvent.scroll(scroll) })
+    const before = scroll.scrollTop
+    const box = scroll.getBoundingClientRect()
+    const middle = tiles('photo-').find(button => {
+      const {top} = button.getBoundingClientRect()
+      return top > box.top + box.height / 3 && top < box.bottom - box.height / 3
+    })!
+    await userEvent.click(middle)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+    await waitFor(() => expect(Math.abs(screen.getByLabelText('Photo stream').scrollTop - before)).toBeLessThanOrEqual(1))
+  })
+
   /** Returning from a paged viewer restores an ID inside a different bounded window. */
   it('returns to a late photo after the server replaces its six-hundred item window', async () => {
     await page.viewport(1000, 700)

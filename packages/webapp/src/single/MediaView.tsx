@@ -27,10 +27,11 @@ export function MediaView() {
   }, [route.id])
   useEffect(() => {
     if (item) {
-      lastViewed.current = item.id
       firstVisible.current = page.offset + index
       const origin = positions.current.get(location.state?.previous)
-      if (origin) Object.assign(origin, {photo: item.id, focus: item.id, offset: firstVisible.current, photoDelta: 0})
+      if (origin && lastViewed.current !== item.id)
+        Object.assign(origin, {photo: item.id, focus: item.id, offset: firstVisible.current, photoDelta: 0})
+      lastViewed.current = item.id
     }
   }, [item, index, page.offset])
 
