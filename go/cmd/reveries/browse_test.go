@@ -96,6 +96,73 @@ func TestBrowseGroupsKeepCompleteQueriesCaseAndStillCovers(t *testing.T) {
 	}
 }
 
+func TestBrowseFolderTitlesKeepFullPathsAndExactMembership(t *testing.T) {
+	const tagOnlyID = "dddddddddddddddddddddddddddddddddddddddd"
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","date":"2024-06-01","files":[{"filename":"trips/beach/a.jpg"}],"tags":["beach"]}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","date":"2024-06-01","files":[{"filename":"family/beach/b.jpg"}]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","date":"2024-06-01","files":[{"filename":"trips/beach/day2/c.jpg"}]}`),
+		json.RawMessage(`{"id":"` + tagOnlyID + `","date":"2024-06-01","tags":["beach"]}`),
+	})
+	for _, category := range []string{"albums", "years"} {
+		t.Run(category, func(t *testing.T) {
+			want := []struct {
+				key, kind, title, query string
+				ids                     []string
+			}{
+				{"folder:trips/beach", "folder", "trips/beach",
+					`(year:2024) (path:"trips/beach")`, []string{searchFirstID}},
+				{"folder:family/beach", "folder", "family/beach",
+					`(year:2024) (path:"family/beach")`, []string{searchSecondID}},
+				{"folder:trips/beach/day2", "folder", "trips/beach/day2",
+					`(year:2024) (path:"trips/beach/day2")`, []string{searchThirdID}},
+				{"tag:beach", "tag", "beach",
+					`(year:2024) (tag:"beach")`, []string{searchFirstID, tagOnlyID}},
+			}
+			var page browsePage
+			searchResponse(t, gallery,
+				"/api/suggest.json?browse="+category+"&section=2024", &page)
+			groups := map[string]browseGroup{}
+			for _, group := range page.Groups {
+				groups[group.Key] = group
+			}
+			total := len(want)
+			if category == "years" {
+				total++
+				if group, found := groups["all:2024"]; !found || group.Count != 4 {
+					t.Errorf("all photos = %+v, found %v", group, found)
+				}
+			}
+			if page.Count != 4 || page.Total != total || len(page.Groups) != total {
+				t.Fatalf("page = %+v", page)
+			}
+			for _, test := range want {
+				t.Run(test.key, func(t *testing.T) {
+					group, found := groups[test.key]
+					if !found {
+						t.Fatalf("missing group %s", test.key)
+					}
+					if group.Kind != test.kind || group.Title != test.title ||
+						group.Query != test.query || group.Count != len(test.ids) {
+						t.Errorf("group = %+v, want %+v", group, test)
+					}
+					var photos searchPage
+					searchResponse(t, gallery, "/api/search.json?q="+
+						url.QueryEscape(group.Query), &photos)
+					ids := []string{}
+					for _, item := range photos.Items {
+						ids = append(ids, item.ID)
+					}
+					slices.Sort(ids)
+					if photos.Total != len(test.ids) || !slices.Equal(ids, test.ids) {
+						t.Errorf("query %q returned %v, want %v", group.Query, ids, test.ids)
+					}
+				})
+			}
+		})
+	}
+}
+
 func TestBrowseSectionsKeepUndatedAndCrossYearMembership(t *testing.T) {
 	gallery := browseTestGallery(t)
 	var page browsePage

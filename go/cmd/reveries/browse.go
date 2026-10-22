@@ -135,7 +135,7 @@ func browseEligible(metadata *entryMetadata, category string, tags bool) bool {
 
 func browseIdentity(row *suggestion) (kind, identity, title string) {
 	if row.Path != "" {
-		return "folder", row.Path, query.Basename(row.Path)
+		return "folder", row.Path, row.Path
 	}
 	if strings.HasPrefix(row.Query, "city:") {
 		return "city", query.ToLower(row.Name), row.Name

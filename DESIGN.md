@@ -48,7 +48,7 @@ and native videos keep native controls. Details remains a plain panel/sheet.
 
 Search suggestions are one-line chips, the name and then the count in
 `--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
-cover, name and count, in a horizontal rail. A suggestion with a zero count is
+cover, full relative path and count, in a horizontal rail. A suggestion with a zero count is
 not shown. The input's placeholder is Search. On search results the input stays
 above the photos, the query heading carries the count, and the bar has no
 magnifier; a click outside the input and suggestions closes them. Select photos
