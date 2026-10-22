@@ -216,7 +216,7 @@ results below one input. Draft and submitted query remain visibly distinct.
 Selection outlines tiles and shows one count, Edit tags and Done. Opening the
 editor hides that strip. The editor owns its thumbnails, count, Add and Done.
 Desktop editing/Details uses a 400 px side panel. Phone uses a sheet with a
-sticky heading. Input focus can expand it. Add and Done target reachability above the phone keyboard. Browser acceptance
+sticky heading. Add and Done target reachability above the phone keyboard. Browser acceptance
 checks focused inputs and reduced visual-viewport height. Physical keyboard
 behavior remains unverified without device access. Sheet drag has an equivalent handle button.
 Success names the tag and target count. Sending and Retry name pending events.

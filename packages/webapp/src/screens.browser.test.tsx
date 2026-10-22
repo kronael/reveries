@@ -56,6 +56,26 @@ describe('responsive screens', () => {
     expect(document.activeElement).toBe(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
   })
 
+  it('keeps the phone tag sheet at half height while typing', async () => {
+    await page.viewport(390, 844)
+    seed()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await menuAction('Edit tags')
+    const panel = screen.getByRole('complementary', {name: 'Edit tags panel'})
+    await waitFor(() => expect(Math.round(panel.getBoundingClientRect().height)).toBe(422))
+    await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
+    expect(Math.round(panel.getBoundingClientRect().height)).toBe(422)
+    expect(document.querySelector('.viewer-media')!.getBoundingClientRect().height).toBeGreaterThan(0)
+    await page.viewport(390, 430)
+    await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
+    for (const name of ['Add', 'Done']) {
+      const box = screen.getByRole('button', {name}).getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(56)
+      expect(box.bottom).toBeLessThanOrEqual(430)
+    }
+  })
+
   it('returns to the viewed row and its query after browsing a photo', async () => {
     seed(100)
     const photos = window.__homeGallery!.searchPage!
