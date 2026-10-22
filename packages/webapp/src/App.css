@@ -169,7 +169,6 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .viewer-controls > button:hover { background: rgb(0 0 0 / .6); }
 .previous { left: var(--space-3); }
 .next { right: var(--space-3); }
-@media not (pointer: fine) { .viewer-controls { display: none; } }
 .chrome-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
 .slideshow {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The viewer shows Previous and Next on touch screens.
+
 ### Fixed
 
 - The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.

@@ -180,7 +180,7 @@ metadata. Show in all photos appears only for a limiting query.
 The bar overlays the photo on a dark top scrim and names the date and the
 position in the query, "12 of 340"; hiding it never moves the photo. An open
 panel keeps the photo between the bar and the panel; on phone the photo
-re-centres above the sheet. Multi-result viewers have arrows on a fine pointer,
+re-centres above the sheet. Multi-result viewers have arrows,
 swipes and keyboard movement. Arrows and swipes keep working while Details or
 Edit tags is open, and the editor follows the current photo. One result
 has no arrows. Loading and failed movement keep the current target explicit.

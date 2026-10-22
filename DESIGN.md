@@ -286,7 +286,7 @@ One contextual Actions control provides photo tasks. The bar overlays the
 photo on a top scrim, black at 70 percent fading out below the bar, with the
 date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
 48 px translucent black circle at the media's vertical centre, shown with the
-chrome on a fine pointer and absent on touch. One result has
+chrome. One result has
 no arrows. Swipes and keyboard movement share the same query. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 
