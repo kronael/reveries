@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Image tests name timed-out Docker commands, keep container logs, and use the configured timeout for inference requests.
 - Storage purge keeps write temporaries younger than one hour, and new extraction failure reports follow the umask.
 - Live streams refresh when another process appends an event just before a tag save.
 - Event merges accept empty files. Appends preserve symlinks and bind mounts to empty files. Reads use the locked handle.

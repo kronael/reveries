@@ -37,7 +37,8 @@ def get_json(
         headers=headers,
         method=method,
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
+    timeout = int(os.environ.get("IMAGE_TEST_TIMEOUT_SECONDS", "120"))
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         assert response.status == 200, f"{path} returned {response.status}"
         document = json.load(response)
     assert isinstance(document, dict), f"{path} did not return an object"

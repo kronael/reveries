@@ -51,14 +51,21 @@ docker_cmd() {
 }
 
 docker_timed() {
+  local status=0
   if [[ -n "$DOCKER_PRIVILEGE" ]]
   then
     timeout --foreground "${IMAGE_TEST_TIMEOUT_SECONDS}s" \
-      "$DOCKER_PRIVILEGE" "$DOCKER_BIN" "$@"
+      "$DOCKER_PRIVILEGE" "$DOCKER_BIN" "$@" || status=$?
   else
     timeout --foreground "${IMAGE_TEST_TIMEOUT_SECONDS}s" \
-      "$DOCKER_BIN" "$@"
+      "$DOCKER_BIN" "$@" || status=$?
   fi
+  if [[ "$status" -eq 124 ]]
+  then
+    printf 'Failed: docker %s timed out after %ss\n' \
+      "$*" "$IMAGE_TEST_TIMEOUT_SECONDS" >&2
+  fi
+  return "$status"
 }
 
 tmp=$(mktemp -d)
@@ -114,6 +121,7 @@ start_server() {
   fi
   containers+=("$name")
   docker_timed run --detach --name "$name" --init --memory 512m \
+    --log-driver json-file \
     --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
     --env HOME=/work/data/home \
     --publish 127.0.0.1::49179 \
@@ -154,6 +162,7 @@ run_inference() {
   local restart_count
   containers+=("$name")
   docker_timed run --detach --name "$name" --init --memory 3g \
+    --log-driver json-file \
     --network none \
     --volume "$INFERENCE_CORPUS_DIR:/work/corpus:ro" \
     --volume "$PWD/inference-api/tests/models/corpus.json:/work/corpus.json:ro" \
