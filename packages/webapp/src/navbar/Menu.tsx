@@ -5,7 +5,7 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 
 export function Menu() {
-  const {route, disabled, editable, openPanel, go, startSelection, tagWrites, menu, setMenu,
+  const {route, config, page, disabled, editable, openPanel, go, startSelection, tagWrites, menu, setMenu,
     showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const label = route.home ? 'Settings' : 'Actions'
@@ -36,6 +36,8 @@ export function Menu() {
       </details></> : <>
         {tagChanges}
         {editable && route.name !== 'map' && !route.category && <button onClick={startSelection}>Select photos</button>}
+        {route.name !== 'map' && !route.category && page.total > 0 && config.sources?.some(source => source.downloadable) &&
+          <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>Download album</a>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

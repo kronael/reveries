@@ -266,6 +266,44 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 
+  /** A list with downloadable originals offers its query as a zip, including read-only lists. */
+  it.each([false, true])('offers Download album with editing disabled: %s', async readOnly => {
+    window.__homeGallery = {disabled: readOnly ? ['serverEvents', 'edit'] : ['serverEvents'],
+      sources: [{indexName: 'Camera roll', downloadable: true}],
+      searchQuery: 'tag:summer', searchPage: searchPage()}
+    renderGallery('/photos?q=tag%3Asummer')
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    const link = screen.getByRole('link', {name: 'Download album'})
+    expect(link.getAttribute('href')).toBe('api/zip?q=tag%3Asummer')
+    expect(link.hasAttribute('download')).toBe(true)
+  })
+
+  /** Empty lists and sources without downloadable originals offer no album download. */
+  it.each(['no sources', 'not downloadable', 'no results'])(
+    'omits Download album with %s', async condition => {
+      const results = searchPage(condition === 'no results' ? [] : [item()])
+      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+        sources: condition === 'no sources' ? [] : [{indexName: 'Camera roll',
+          downloadable: condition !== 'not downloadable'}], searchPage: results}
+      worker.use(http.get('*/api/search.json', () => HttpResponse.json(results)))
+      renderGallery('/photos?q=tag%3Asummer')
+      await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+      expect(screen.queryByRole('link', {name: 'Download album'})).toBeNull()
+    })
+
+  /** Home, map, category and single-photo routes offer no album download. */
+  it.each(['/', '/search/tag%3Asummer', '/map?q=tag%3Asummer',
+    '/browse/albums', '/view/one', '/share/one'])(
+    'omits Download album on %s', async path => {
+      seed()
+      window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
+      renderGallery(path)
+      const menu = screen.queryByRole('button', {name: 'Actions'}) ||
+        screen.queryByRole('button', {name: 'Settings'})
+      if (menu) await userEvent.click(menu)
+      expect(screen.queryByRole('link', {name: 'Download album'})).toBeNull()
+    })
+
   it('has one tab stop per tile', async () => {
     seed()
     renderGallery('/photos?q=')

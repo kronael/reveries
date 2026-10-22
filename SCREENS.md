@@ -11,7 +11,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | --- | --- | --- |
 | Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Download album when originals are downloadable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button or link has focus; arrows and Escape always |
 | Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to close a panel first, then go back, Use as my picture for a signed-in user outside a shared page |
