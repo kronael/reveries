@@ -58,6 +58,23 @@ describe('media elements', () => {
     expect(container.querySelector('source')?.src).toBe(toAbsoluteUrl('files/video-preview-720.mp4'))
   })
 
+  it('requests the original only when zoomed past the previews', async () => {
+    const originals: string[] = []
+    worker.use(http.get('*/api/sources/*', ({request}) => {
+      originals.push(new URL(request.url).pathname)
+      return new HttpResponse(null, {status: 404})
+    }))
+    window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
+    const entry = imageEntry({previews: ['image-preview-320.jpg']})
+    const viewer = (zoomFactor: number) => <div style={{width: 1000, height: 700}}>
+      <MediaViewImage media={entry} showAnnotations={false} zoomFactor={zoomFactor} /></div>
+    const view = render(viewer(1))
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(originals).toEqual([])
+    view.rerender(viewer(2))
+    await waitFor(() => expect(originals).toEqual(['/api/sources/Camera%20roll/Trips/Summer%20image.jpg']))
+  })
+
   it('chooses nearest previews independent of server ordering', () => {
     const previews = ['image-preview-128.jpg', 'image-preview-512.jpg', 'image-preview-1920.jpg']
     for (const input of [previews, [...previews].reverse()]) {

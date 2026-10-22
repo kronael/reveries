@@ -6,6 +6,10 @@
 
 - The viewer shows Previous and Next on touch screens.
 
+### Changed
+
+- The viewer downloads the original photo only when you zoom in, not at fit size.
+
 ### Fixed
 
 - The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.

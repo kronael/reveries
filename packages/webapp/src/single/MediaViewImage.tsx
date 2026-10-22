@@ -112,7 +112,7 @@ function useZoomableSrc(imgRect: DOMRect | null, media: any, downloadableIndices
     }
 
     const requiredSize = getRequiredSize(imgRect, media, zoomFactor)
-    const previews = getMediaPreviews(media, downloadableIndices)
+    const previews = getMediaPreviews(media, zoomFactor > 1 ? downloadableIndices : [])
     const preview = getRequiredMediaPreview(previews, requiredSize)
     if (!preview || preview.url == src) {
       return
