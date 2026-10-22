@@ -338,9 +338,9 @@ func TestASameOriginEventMustBeJSON(t *testing.T) {
 }
 
 func TestThePublicOriginMayWrite(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
 	headers := map[string]string{
-		"Origin":        "https://krons.cx",
+		"Origin":        "https://example.com",
 		"Authorization": basicHeader("alice:secret")["Authorization"],
 	}
 	got := serveBrowser(routes, http.MethodPost, "/api/events", "application/json",
@@ -384,7 +384,7 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 }
 
 func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
+	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
 	for path, want := range map[string]int{
 		"/":                  http.StatusOK,
 		"/api/database.json": http.StatusOK,
@@ -404,8 +404,8 @@ func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
 }
 
 func TestTheGalleryAnswersItsOwnHosts(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://krons.cx/reveries/\n")
-	for _, host := range []string{"krons.cx", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
+	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
+	for _, host := range []string{"example.com", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
 		for _, path := range []string{"/", "/api/database.json", "/health"} {
 			request := httptest.NewRequest(http.MethodGet, path, nil)
 			request.RemoteAddr = loopback

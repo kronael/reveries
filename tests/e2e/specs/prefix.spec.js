@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 
 /**
  * The gallery behind a proxy that strips a path prefix, as it is served at
- * https://krons.cx/reveries/. A root-absolute URL anywhere would leave the
+ * https://example.com/reveries/. A root-absolute URL anywhere would leave the
  * prefix and answer from the wrong place, so every request the page makes is
  * recorded and checked.
  *

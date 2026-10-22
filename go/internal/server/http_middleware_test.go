@@ -11,16 +11,16 @@ import (
 
 func TestPublicOrigin(t *testing.T) {
 	for url, want := range map[string]string{
-		"":                           "",
-		"https://krons.cx/reveries/": "https://krons.cx",
-		"http://localhost:3000":      "http://localhost:3000",
+		"":                              "",
+		"https://example.com/reveries/": "https://example.com",
+		"http://localhost:3000":         "http://localhost:3000",
 	} {
 		got, err := PublicOrigin(url)
 		if err != nil || got != want {
 			t.Errorf("PublicOrigin(%q) = %q, %v; want %q", url, got, err, want)
 		}
 	}
-	for _, url := range []string{"krons.cx/reveries", "ftp://krons.cx", "https://"} {
+	for _, url := range []string{"example.com/reveries", "ftp://example.com", "https://"} {
 		if got, err := PublicOrigin(url); err == nil {
 			t.Errorf("PublicOrigin(%q) = %q, want an error", url, got)
 		}

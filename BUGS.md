@@ -242,28 +242,6 @@ a `required` set reaches the example only through a manual
 - **Fix:** compute presence downward from the root instead of propagating
   `required` upward, then add `required` to the source schemas.
 
-## RV74 — The TypeScript server emits root-absolute URLs (2026-10-04, ruled)
-
-`packages/server/src/webapp.js:38` keeps the shipped `<base href="/">` and
-`:41` injects `<script src="/remote-console.js">`, and the webapp manifest named
-`/` as its scope and every icon. Behind a proxy that strips a path prefix (the
-gallery at `https://krons.cx/reveries/`) each of them resolves against the
-origin and misses the prefix. The owner ruled on 2026-10-04 that every URL the
-gallery emits resolves against the page, so the same build works at `/` and
-under any prefix.
-
-- **Severity:** medium
-- **Scope:** index page, webapp manifest, e2e paths
-- **Affected:** the TypeScript server only; it is frozen
-- **Source:** `go/internal/server/webapp.go` `RelativeBase`
-- **Status:** ruled
-- **Fix:** none in the oracle. The Go server sends `<base href="./">` at the
-  root and one `../` per further path segment, injects `remote-console.js`
-  relative, and rewrites the first base tag whatever it holds. The webapp
-  source carries `<base href="./">` and a manifest whose `id`, `scope` and icons
-  are relative. `go/cmd/reveries/auth_test.go` pins the relative base, and
-  `prefix.spec.js` runs the gallery behind a prefix-stripping proxy.
-
 ## RV111 — All entry metadata is held until extraction ends (2026-10-12, open)
 
 The pipeline keeps every entry's result, `Meta` included, until the end, and

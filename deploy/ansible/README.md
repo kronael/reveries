@@ -2,8 +2,8 @@
 
 This playbook manages the `reveries_dev.service` Compose owner at
 `/srv/data/reveries_dev`. It does not manage the two proxies in front of it:
-the public route is `https://hive.fiu.wtf/` through hel1 nginx and the hel1v5 nginx role.
-The hel1v5 proxy forwards `/` to `http://127.0.0.1:49179`.
+the public route goes through two nginx proxies in front of the host; the inner
+one forwards `/` to `http://127.0.0.1:49179`.
 `reveries_public_url` supplies provider callback URLs, the session-cookie path and the trusted origin for writes.
 The server accepts any Host header; its sign-in gate controls gallery access.
 See [installation](../../INSTALL.md) for general setup and
@@ -88,23 +88,23 @@ Add `-e "reveries_admin_password_hash=$REVERIES_ADMIN_HASH"` to both applies.
 Google and Facebook sign-in appear when `reveries_google_client_id` and
 `reveries_google_client_secret`, or the corresponding Facebook pair, are set.
 They need an HTTPS `reveries_public_url`.
-Register `https://hive.fiu.wtf/auth/google/callback` or
-`https://hive.fiu.wtf/auth/facebook/callback` with the provider.
+Register `https://gallery.example.com/auth/google/callback` or
+`https://gallery.example.com/auth/facebook/callback` with the provider.
 
 Run the live checks after both applies succeed:
 
 ```sh
 export REVERIES_USER=admin REVERIES_PASSWORD='<password>'
-make smoke REVERIES_URL=https://hive.fiu.wtf/ EXPECT_ML=1
+make smoke REVERIES_URL=https://gallery.example.com/ EXPECT_ML=1
 sudo systemctl restart reveries_dev.service
-make smoke REVERIES_URL=https://hive.fiu.wtf/ EXPECT_ML=1
+make smoke REVERIES_URL=https://gallery.example.com/ EXPECT_ML=1
 ```
 
 Without credentials the gallery answers 401, also to a forged
 `X-Forwarded-For: 127.0.0.1`:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://hive.fiu.wtf/api/database.json
+curl -s -o /dev/null -w '%{http_code}\n' https://gallery.example.com/api/database.json
 curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 127.0.0.1' \
-  https://hive.fiu.wtf/api/database.json
+  https://gallery.example.com/api/database.json
 ```

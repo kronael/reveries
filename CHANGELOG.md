@@ -14,6 +14,7 @@
 - Cards in a year row sort by their newest photo, newest first.
 - Home shows year rows, newest year on top, with each year's albums newest first. Search results on Home stay a photo grid.
 - The installation guide explains how GPS fills Places and how to disable address lookups.
+- Deployment and test instructions use example.com addresses.
 
 ## [v0.1.3] — 20261022
 
@@ -53,7 +54,7 @@
 - Fit-size views use previews; zoomed photos can load permitted originals.
 - Storage files use `no-cache` and an ETag from size and modification time; unchanged files return 304 after validation.
 - **Upgrade:** storage responses cached before the upgrade can remain fresh for two days.
-- The development gallery uses `https://hive.fiu.wtf/` through the hel1 and hel1v5 nginx proxies.
+- The development gallery is served through two nginx proxies.
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.
 - **Breaking:** a request path that cleaning would change, such as `//x`, gets 404 instead of a redirect.
 - **Breaking:** `reveries run import` checks the configuration, and it rejects two sources that share an index file before it writes.

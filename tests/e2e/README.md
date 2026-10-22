@@ -23,7 +23,7 @@ phone-viewer, and phone-tags PNG suffixes.
 Run the deployed smoke check with its prefixed address:
 
 ```sh
-REVERIES_URL=https://krons.cx/reveries/ make smoke
+REVERIES_URL=https://example.com/reveries/ make smoke
 ```
 
 `make e2e-local` needs a built webapp: `packages/webapp/dist`, or the directory
