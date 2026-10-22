@@ -61,6 +61,13 @@ webapp:
 
 `reveries.config.schema.json` describes every supported field.
 
+Places fill on their own. During extraction, a photo with GPS coordinates gets
+an address from `extractor.geoReverse.url`, by default
+`https://nominatim.openstreetmap.org`, one request per second. Its city, or else
+its town, village or hamlet, names the photo's place, and Places groups photos
+by it per year. Photos without GPS have no place. Setting the URL to `''` keeps
+positions private and leaves Places empty.
+
 ## Import and run
 
 The checked-in `docker-compose.yml` uses host networking. The gallery server
