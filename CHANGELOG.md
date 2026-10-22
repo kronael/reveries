@@ -50,7 +50,7 @@
 ### Fixed
 
 - An unknown photo shows the server's message, such as `entry not found`, not its JSON body. A category the gallery does not offer, such as `/browse/places` without a map, goes Home.
-- PageDown, Space, Home and End scroll the photo grid as soon as it opens, before a tile has focus.
+- PageDown, Space, Home and End scroll the photo grid when nothing else has focus.
 - Return from the viewer, Escape in it and Back land on the last photo viewed, not the one opened.
 - The viewer keeps its arrow, Home and End keys while Details or Edit tags is open, and Escape closes the panel before it leaves the viewer. Edit tags puts the cursor in Add tag on a wide screen.
 - A source directory that is a symlink indexes the files of its target. The index no longer reports every entry as removed.
@@ -67,7 +67,7 @@
 - A plugin dependency named `@scope/pkg`, `@scope/pkg@1.2` or `name@1` resolves, and an empty dependency counts as missing. A camelCase spelling of a reserved entry suffix cannot take a reserved key or the key of another service.
 - The inference app accepts multi-picture JPEG (MPO) files, and it reads a media type in any case, with spaces and parameters.
 - The inference app answers routing errors, such as 404 and 405, with `{"error":{"code","message"}}`.
-- In the slideshow, Escape and the arrow keys work while a button has focus. Escape closes an open Actions menu before it leaves the slideshow, and Space on a focused button presses the button.
+- In the slideshow, Escape and the arrow keys work while a button has focus, and Space on a focused button presses the button.
 
 ## [v0.1.2] — 20261018
 
