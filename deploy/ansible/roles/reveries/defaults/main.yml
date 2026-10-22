@@ -13,7 +13,7 @@ reveries_inference_image: reveries-inference:local
 reveries_inference_image_id: ""
 reveries_inference_source_commit: ""
 
-reveries_public_url: https://krons.cx/reveries/
+reveries_public_url: http://hel1v5.quantblue.tech/
 reveries_admin_username: admin
 reveries_admin_password_hash: ""
 reveries_google_client_id: ""

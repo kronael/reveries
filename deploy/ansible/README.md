@@ -1,7 +1,9 @@
 # Reveries development deployment
 
 This playbook manages the existing `reveries_dev.service` Compose owner at
-`/srv/data/reveries_dev`. It does not manage the public prefix-stripping proxy.
+`/srv/data/reveries_dev`. It does not manage the port 80 proxy: the azrael
+`nginx` role on hel1v5 passes `/` to port `49179` with the Host unchanged, and
+`reveries_public_url` names that host so the Host check passes.
 
 The role preserves the existing photo source, credits, index, database, events,
 and storage paths. Collections and tags remain in `events.db`. The role refuses
@@ -80,23 +82,24 @@ export REVERIES_ADMIN_HASH="$(node -e "pw=process.argv[1];const {createHash,rand
 
 Add `-e "reveries_admin_password_hash=$REVERIES_ADMIN_HASH"` to both applies.
 Google and Facebook sign-in appear when `reveries_google_client_id` and
-`reveries_google_client_secret` (or the `facebook` pair) are set; register
-`https://krons.cx/reveries/auth/<provider>/callback` with the provider.
+`reveries_google_client_secret` (or the `facebook` pair) are set. They need an
+https `reveries_public_url`; register `<publicUrl>auth/<provider>/callback`
+with the provider.
 
 Run the S23b live gates only after both applies succeed:
 
 ```sh
 export REVERIES_USER=admin REVERIES_PASSWORD='<password>'
-make smoke REVERIES_URL=https://krons.cx/reveries/ EXPECT_ML=1
+make smoke REVERIES_URL=http://hel1v5.quantblue.tech/ EXPECT_ML=1
 sudo systemctl restart reveries_dev.service
-make smoke REVERIES_URL=https://krons.cx/reveries/ EXPECT_ML=1
+make smoke REVERIES_URL=http://hel1v5.quantblue.tech/ EXPECT_ML=1
 ```
 
 Without credentials the gallery answers 401, also to a forged
 `X-Forwarded-For: 127.0.0.1`:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://krons.cx/reveries/api/database.json
+curl -s -o /dev/null -w '%{http_code}\n' http://hel1v5.quantblue.tech/api/database.json
 curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 127.0.0.1' \
-  https://krons.cx/reveries/api/database.json
+  http://hel1v5.quantblue.tech/api/database.json
 ```
