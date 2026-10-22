@@ -8,7 +8,7 @@ import (
 )
 
 func (gallery *Gallery) bootstrapPage(request *http.Request, generation *galleryGeneration, share sharedPage) (searchPage, string, int, error) {
-	text, _, err := server.QueryText(request.URL.Query()["q"])
+	text, _, err := server.RequestQueryText(request.URL.Query())
 	if err != nil {
 		return searchPage{}, "", http.StatusBadRequest, err
 	}

@@ -562,22 +562,6 @@ applies the umask and keeps the mode of an existing target.
 - **Fix:** create the temporary with `atomicfile.Create`.
 - **Test:** none yet; the entry records the defect without code.
 
-## RV185 — The webapp page route ignores a bracketed `q` (2026-10-19, open)
-
-`/api/database.json` answers 400 to `q[]=a`, `q[0]=a` and `q[x]=y`, as a
-repeated `q` does. `bootstrapPage` reads only `Query()["q"]` through
-`server.QueryText` (`go/cmd/reveries/bootstrap.go:11`), so the page routes,
-for example `/?q[x]=y`, ignore the bracketed key and answer 200 with the
-unfiltered first page.
-
-- **Severity:** low
-- **Scope:** webapp page route, query text
-- **Affected:** a link with a bracketed `q`
-- **Source:** `go/cmd/reveries/bootstrap.go:11`
-- **Status:** open
-- **Fix:** call `server.RequestQueryText(request.URL.Query())`.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV186 — Auth and text-embed failure lines are logged at info level (2026-10-19, open)
 
 `newAccess` gives `server.NewAuth` `gallery.logger`

@@ -67,6 +67,29 @@ func TestBootstrapMatchesSearchPageAndViewQuery(t *testing.T) {
 	}
 }
 
+func TestBootstrapRejectsBracketedQueryParameters(t *testing.T) {
+	gallery := searchTestGallery(t)
+	for _, query := range []string{"q[x]=y", "q[]=a", "q[0]=a"} {
+		t.Run(query, func(t *testing.T) {
+			response := webappResponse(gallery, "/?"+query)
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("%s = %d, want 400", query, response.Code)
+			}
+			message := errorMessage(t, response)
+			if !strings.HasSuffix(message, "TypeError: text?.trim is not a function") {
+				t.Fatalf("%s: message = %q", query, message)
+			}
+			api := searchResponse(t, gallery, "/api/database.json?"+query, nil)
+			if api.Code != http.StatusBadRequest || !strings.HasSuffix(errorMessage(t, api), message) {
+				t.Fatalf("%s: page = %s, API = %d %s", query, response.Body, api.Code, api.Body)
+			}
+		})
+	}
+	if response := webappResponse(gallery, "/?other[]=a"); response.Code != http.StatusOK {
+		t.Fatalf("other[] = %d %s", response.Code, response.Body)
+	}
+}
+
 func TestShareBootstrapContainsOnlyTheVisibleAddressedEntry(t *testing.T) {
 	gallery := searchTestGallery(t)
 	filterSearchGallery(t, gallery, "tag:visible")

@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Page routes reject bracketed search parameters such as `q[]`, `q[0]` and `q[x]` with HTTP 400.
 - The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.
 - Leaving the viewer closes its tag editor.
 - On a phone, typing in the tag editor keeps the sheet at half height, so the photo stays visible.
