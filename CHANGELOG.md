@@ -13,6 +13,7 @@
 - On a phone, typing in the tag editor keeps the sheet at half height, so the photo stays visible.
 - A paused slideshow stays paused when you press Open and then Return.
 - When a photo's details fail to load, the viewer offers Retry.
+- A failed tag change can be retried from Home Settings.
 
 ## [v0.1.3] — 20261022
 

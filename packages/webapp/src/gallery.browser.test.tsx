@@ -167,6 +167,29 @@ describe('gallery routes', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
+  it('reaches a failed tag change from Home Settings', async () => {
+    seed()
+    const events: TagEvent[] = []
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return events.length === 1 ? new HttpResponse('storage unavailable', {status: 503}) : new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'holiday')
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', {name: 'Done'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Tag changes (1)'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Retry holiday'}))
+    await waitFor(() => expect(events).toHaveLength(2))
+    expect(events[1]).toEqual(events[0])
+  })
+
   it('creates tag event IDs when crypto.randomUUID is unavailable on an HTTP origin', async () => {
     seed()
     const getRandomValues = crypto.getRandomValues.bind(crypto)

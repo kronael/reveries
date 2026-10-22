@@ -31,13 +31,15 @@ export function Menu() {
       setMessage('Link copied. The recipient needs gallery access.')
     } catch (reason) { setError((reason as Error).message) }
   }
+  const tagChanges = editable && tagWrites.length > 0 &&
+    <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>
   return <div className="menu" ref={ref}>
     <button className="icon" aria-label={label} title={label} aria-expanded={menu}
       onClick={() => setMenu(!menu)}>{route.home && user?.picture
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {route.home ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
+      {route.home ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
@@ -56,7 +58,7 @@ export function Menu() {
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </> : <>
-        {editable && tagWrites.length > 0 && <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>}
+        {tagChanges}
         {editable && route.name !== 'map' && !route.category && <button onClick={startSelection}>Select photos</button>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
