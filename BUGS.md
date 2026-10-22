@@ -486,3 +486,17 @@ nonce. Then the server sends the header set from the `tsx` skill's
 - **Source:** `go/internal/server/webapp.go` (inline `__homeGallery`), `go/internal/server/pages/pages.go` `render` (the existing CSP)
 - **Status:** proposed
 - **Fix:**
+
+## RV196 — The phone search-selection flow can wait two minutes on a detaching button (2026-10-22, open)
+
+In one full `make e2e-local` run at 442a9a6c, `local-flow.spec.js:420`
+clicked Select photos on `/search/tag:phone-trip`, and Playwright reported
+"element was detached from the DOM, retrying" until the 120 s test limit.
+The test passed alone in 3.4 s and the next full run passed 25/25 in 51 s.
+Something re-renders the search caption repeatedly in that state.
+
+- **Severity:** low
+- **Scope:** Home search caption, e2e flow
+- **Affected:** `tests/e2e/specs/local-flow.spec.js:420`, `packages/webapp/src/browse/Browse.tsx` search caption
+- **Source:** `tmp/p06final/e2e.log` in the work tree
+- **Status:** open
