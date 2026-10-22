@@ -2,15 +2,15 @@
 
 ## [v0.1.3] — 20261022
 
-> Reveries v0.1.3 — viewer slideshow and server fixes
+> Reveries v0.1.3 — easier to steer
 >
-> A slideshow can start at the photo you are viewing, and the Go build now has a crypto/x509 security fix.
+> The gallery is easier to drive: controls sit where you look for them, and Return goes where you were.
 >
-> • Play slideshow in the viewer starts the show at the photo you are looking at.
-> • PageDown, Space, Home and End scroll the grid, and Escape and arrows work in the slideshow.
-> • Security: Go 1.27.3 replaces 1.27.2, which has a crypto/x509 vulnerability.
-> • Breaking: `/ready` hides the error text, and a path like `//x` gets 404, not a redirect.
-> • Breaking: `reveries run import` rejects two sources that share an index file.
+> • The slideshow bar shows Previous, Pause, Next and a count, and Play starts from the viewed photo.
+> • Return from a photo lands on the last one you viewed; keys scroll the grid and step beside panels.
+> • Pages name themselves in the bar and the browser tab, and errors read as sentences, not JSON.
+> • Security: the Go build uses 1.27.3, which fixes a crypto/x509 vulnerability in 1.27.2.
+> • Breaking: `/ready` hides error text, `//x` gets 404, and import rejects sources that share an index.
 > • Breaking: the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, not `PORT`.
 >
 > Full notes: CHANGELOG.md
@@ -46,6 +46,7 @@
 - Return from the viewer, Escape and Back land on the last photo viewed, and PageDown, Space, Home and End scroll the grid.
 - The viewer keeps its arrow keys beside Details and Edit tags, and the slideshow takes Escape and arrows while a button has focus.
 - An unknown photo shows the server's message, and a category the gallery does not offer goes Home.
+- A refused tag change shows the server's message, and closing the viewer without stepping keeps the grid scroll.
 - A symlinked source directory indexes its target, and the index skips files that vanish or have a non-UTF-8 name.
 - An empty `events.db` loads as no events. A save by the server itself does not reload the database.
 - A failed import removes its journals, is logged at error level, and the next poll tries again. Storage purge removes interrupted-write leftovers.
