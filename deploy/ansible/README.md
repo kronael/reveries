@@ -2,7 +2,7 @@
 
 This playbook manages the existing `reveries_dev.service` Compose owner at
 `/srv/data/reveries_dev`. It does not manage the two proxies in front of it:
-hel1's nginx passes `/v5/` to the hel1v5 VM, and the azrael `nginx` role on
+hel1's nginx passes `hive.fiu.wtf` to the hel1v5 VM, and the azrael `nginx` role on
 hel1v5 passes `/` to port `49179` with the Host unchanged.
 `reveries_public_url` is the public address, so its host passes the Host check.
 
@@ -91,16 +91,16 @@ Run the S23b live gates only after both applies succeed:
 
 ```sh
 export REVERIES_USER=admin REVERIES_PASSWORD='<password>'
-make smoke REVERIES_URL=http://hel1.quantblue.tech/v5/ EXPECT_ML=1
+make smoke REVERIES_URL=https://hive.fiu.wtf/ EXPECT_ML=1
 sudo systemctl restart reveries_dev.service
-make smoke REVERIES_URL=http://hel1.quantblue.tech/v5/ EXPECT_ML=1
+make smoke REVERIES_URL=https://hive.fiu.wtf/ EXPECT_ML=1
 ```
 
 Without credentials the gallery answers 401, also to a forged
 `X-Forwarded-For: 127.0.0.1`:
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' http://hel1.quantblue.tech/v5/api/database.json
+curl -s -o /dev/null -w '%{http_code}\n' https://hive.fiu.wtf/api/database.json
 curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Forwarded-For: 127.0.0.1' \
-  http://hel1.quantblue.tech/v5/api/database.json
+  https://hive.fiu.wtf/api/database.json
 ```
