@@ -44,7 +44,7 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		t.Fatalf("version = %q", output)
 	}
 	full := runGalleryProcess(t, binary, processDir, nil, "--full-version")
-	for _, part := range []string{"Build version: 1.20.0", "commit ", "created by go1.27.2", " at "} {
+	for _, part := range []string{"Build version: 1.20.0", "commit ", "created by go1.27.3", " at "} {
 		if !strings.Contains(full, part) {
 			t.Fatalf("full version %q omits %q", full, part)
 		}

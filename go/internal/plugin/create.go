@@ -88,7 +88,7 @@ func Create(options CreateOptions) (string, error) {
 		files["register_test.go"] = compiledTestSource(packageName, modules)
 		files["README.md"] = compiledReadme(name, options.SourceType)
 	} else {
-		files["go.mod"] = "module example.com/gallery-plugin/" + strings.ToLower(name) + "\n\ngo 1.27.2\n"
+		files["go.mod"] = "module example.com/gallery-plugin/" + strings.ToLower(name) + "\n\ngo 1.27.3\n"
 		files["main.go"] = serviceSource(name, modules)
 		files["README.md"] = serviceReadme(name)
 	}
@@ -166,7 +166,7 @@ func findGalleryModule(baseDir string) (string, error) {
 
 func compiledModuleSource(packageName, replacement string) string {
 	return "module " + galleryModule + "/plugins/" + packageName + "\n\n" +
-		"go 1.27.2\n\nrequire " + galleryModule + " v0.0.0\n\n" +
+		"go 1.27.3\n\nrequire " + galleryModule + " v0.0.0\n\n" +
 		"replace " + galleryModule + " => " + filepath.ToSlash(replacement) + "\n"
 }
 
