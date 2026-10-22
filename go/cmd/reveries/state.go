@@ -98,6 +98,10 @@ func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
 	}
 	gallery.refreshMutex.Lock()
 	defer gallery.refreshMutex.Unlock()
+	eventCount := 0
+	if generation := gallery.snapshot(); generation != nil {
+		eventCount = len(generation.events)
+	}
 	accepted, err := events.AcceptOne(gallery.EventsFile, event)
 	if err != nil {
 		return false, err
@@ -107,6 +111,10 @@ func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
 	}
 	if accepted {
 		gallery.streams.publish(message)
+		eventCount++
+	}
+	if len(gallery.snapshot().events) > eventCount {
+		gallery.streams.publish(databaseReloadMessage)
 	}
 	return accepted, nil
 }

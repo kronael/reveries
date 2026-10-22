@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Live streams refresh when another process appends an event just before a tag save.
 - Event merges accept empty files. Appends preserve symlinks and bind mounts to empty files. Reads use the locked handle.
 - Warnings about filenames that are not valid UTF-8 use the server's configured logger during imports.
 - Refused credentials and text-embedding failures use the server's error logger.

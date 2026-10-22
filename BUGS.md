@@ -488,27 +488,6 @@ applies the umask and keeps the mode of an existing target.
 - **Fix:** create the temporary with `atomicfile.Create`.
 - **Test:** none yet; the entry records the defect without code.
 
-## RV187 — A foreign event append next to the server's own save never refreshes the streams (2026-10-20, open)
-
-`acceptEvent` appends one event and then rebuilds the generation from the whole
-events file (`go/cmd/reveries/state.go:86`), so an event that another process
-appended just before the save is projected too. The watcher then sees a file
-version that the generation already holds and skips the reload
-(`go/cmd/reveries/reload.go:55-56`). Only the server's own event is published.
-A stream client whose filter hides the targets of that event gets no message,
-so it never refreshes and misses the foreign change until it reconnects. The
-window is the 100 ms reload interval.
-
-- **Severity:** low
-- **Scope:** event streams, reload
-- **Affected:** a gallery where `fetch` or another process appends to `events.db` while the server accepts an event
-- **Source:** `go/cmd/reveries/reload.go:55`, `go/cmd/reveries/state.go:86`
-- **Status:** open
-- **Fix:** in `reloadEventsLocked`, publish `databaseReloadMessage` when the
-  rebuilt generation holds more events than the previous generation plus the
-  accepted one.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV188 — Storage purge can delete the temporary file of a running video transcode (2026-10-20, open)
 
 `removeOrphan` deletes every `.gallery-write-*` file at depth 3 without an age
