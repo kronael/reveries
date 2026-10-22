@@ -35,7 +35,7 @@ describe('media elements', () => {
       {error: {code: 404, message: 'entry not found'}}, {status: 404})))
     renderGallery('/view/missing')
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('entry not found')
+    expect(alert.textContent).toBe('entry not foundRetry')
   })
 
   it('titles the browser tab with the viewer position', async () => {
@@ -96,6 +96,19 @@ describe('media elements', () => {
     await menuAction('Edit tags')
     await userEvent.click(await screen.findByRole('button', {name: 'Remove tag summer'}))
     await waitFor(() => expect(saved).toMatchObject({targetIds: ['one'], actions: [{action: 'removeTag', value: 'summer'}]}))
+  })
+
+  it('offers Retry when the photo details fail to load', async () => {
+    seedViewer()
+    let calls = 0
+    worker.use(http.get('*/api/entry/:id', () => ++calls === 1
+      ? HttpResponse.error()
+      : HttpResponse.json(imageEntry({id: 'one'}))))
+    renderGallery('/view/one')
+    await userEvent.click(await screen.findByRole('button', {name: 'Retry'}))
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    await menuAction('Edit tags')
+    expect((await screen.findByRole('combobox', {name: 'Add tag'}) as HTMLInputElement).disabled).toBe(false)
   })
 
   it('shows the api error message when a tag change is refused', async () => {

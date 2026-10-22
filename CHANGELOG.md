@@ -12,6 +12,7 @@
 - Leaving the viewer closes its tag editor.
 - On a phone, typing in the tag editor keeps the sheet at half height, so the photo stays visible.
 - A paused slideshow stays paused when you press Open and then Return.
+- When a photo's details fail to load, the viewer offers Retry.
 
 ## [v0.1.3] — 20261022
 

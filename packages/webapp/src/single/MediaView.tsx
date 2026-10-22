@@ -110,7 +110,8 @@ export function MediaView() {
   }, [route.id, app.panel, menu])
 
   return <main className="viewer">
-    {(error || entryError) && <p role="alert">{error || entryError}</p>}
+    {(error || entryError) && <p role="alert">{error || entryError}
+      {entryError && <button onClick={app.retryEntry}>Retry</button>}</p>}
     {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
     {media && <div className="viewer-media" onClick={event => {
       if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, video')) setChrome(!chrome)

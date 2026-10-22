@@ -149,8 +149,9 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .empty-state { text-align: center; padding: 48px 16px; }
 .viewer { background: var(--viewer); }
 .viewer > [role="alert"] {
-  position: absolute; top: 8px; left: 8px; z-index: 10; background: var(--surface); padding: 8px;
+  position: absolute; top: calc(var(--bar-height) + 8px); left: 8px; z-index: 10; background: var(--surface); padding: 8px;
 }
+.viewer > [role="alert"] button { margin-left: 8px; min-height: 48px; min-width: 48px; }
 .viewer-media, .viewer-controls { position: absolute; inset: 0; }
 .viewer-media { overflow: hidden; transition: top 200ms, bottom 200ms; }
 .gallery-content:has(> .panel) :is(.viewer-media, .viewer-controls) { top: var(--bar-height); }
