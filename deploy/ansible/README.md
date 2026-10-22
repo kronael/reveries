@@ -3,8 +3,8 @@
 This playbook manages the existing `reveries_dev.service` Compose owner at
 `/srv/data/reveries_dev`. It does not manage the two proxies in front of it:
 hel1's nginx passes `/v5/` to the hel1v5 VM, and the azrael `nginx` role on
-hel1v5 passes `/` to port `49179` with Host `127.0.0.1`, so every public name
-passes the Host check. `reveries_public_url` is the public address.
+hel1v5 passes `/` to port `49179` with the Host unchanged.
+`reveries_public_url` is the public address, so its host passes the Host check.
 
 The role preserves the existing photo source, credits, index, database, events,
 and storage paths. Collections and tags remain in `events.db`. The role refuses
