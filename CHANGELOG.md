@@ -5,6 +5,7 @@
 ### Fixed
 
 - The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.
+- Leaving the viewer closes its tag editor.
 
 ## [v0.1.3] — 20261022
 

@@ -203,7 +203,7 @@ function useGallery() {
     (!item.viewerOnly || route.viewer))
 
   useEffect(() => {
-    if (!availablePanels.some(item => item.id === panel)) setPanel(null)
+    if (!availablePanels.some(item => item.id === panel) || (panel === 'tag' && !route.viewer)) setPanel(null)
     if (selectMode) {
       setSelected(new Set())
       setSelectMode(false)

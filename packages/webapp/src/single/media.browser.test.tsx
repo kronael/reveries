@@ -269,6 +269,17 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
+  it.each(['Home', 'Return'])('closes Edit tags when leaving the viewer with %s', async name => {
+    seedViewer()
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    await menuAction('Edit tags')
+    await screen.findByRole('complementary', {name: 'Edit tags panel'})
+    await userEvent.click(screen.getByRole('button', {name}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(name === 'Home' ? '/' : '/photos?q='))
+    expect(screen.queryByRole('complementary', {name: 'Edit tags panel'})).toBeNull()
+  })
+
   it('keeps the viewer keys after clicking an arrow', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
