@@ -14,6 +14,7 @@
 - A paused slideshow stays paused when you press Open and then Return.
 - When a photo's details fail to load, the viewer offers Retry.
 - A failed tag change can be retried from Home Settings.
+- An empty search or list shows no Play button.
 
 ## [v0.1.3] — 20261022
 

@@ -50,6 +50,20 @@ describe('slideshow', () => {
     expect(document.querySelector('.page-title')!.textContent).toBe('Tag summer')
   })
 
+  it('offers no Play for an empty search', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch', searchPage: searchPage([])}
+    renderGallery('/search/nomatch')
+    expect(await screen.findByRole('status')).toBeTruthy()
+    expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
+  })
+
+  it('disables Pause when a direct link plays an empty list', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch', searchPage: searchPage([])}
+    renderGallery('/play?q=nomatch')
+    expect(await screen.findByText('No photos to play')).toBeTruthy()
+    expect((screen.getByRole('button', {name: 'Pause'}) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('loads the next page when three items remain and waits for it at the page end', async () => {
     const offsets: string[] = []
     let release = () => {}

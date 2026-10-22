@@ -40,8 +40,8 @@ category screen or the viewer. The slideshow plays that list on black, each phot
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
 Pause or Play, Next and Open, which opens the viewer in the same query. From the
-viewer it starts at the viewed photo, and a single photo or a shared page has no
-Play icon. Return leaves, and so does Escape. To make a photo play longer, give it the tag `favorite` in
+viewer it starts at the viewed photo, and a single photo, an empty list or a shared page
+has no Play icon. Return leaves, and so does Escape. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 
 Sign in: a request without credentials gets the sign-in page. Choose Continue

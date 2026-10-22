@@ -289,7 +289,7 @@ describe('gallery routes', () => {
     ['/photos?q=year%3A2024', 'year:2024']])('plays the list on %s', async (path, query) => {
     seed()
     renderGallery(path)
-    await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Play slideshow'}))
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
   })

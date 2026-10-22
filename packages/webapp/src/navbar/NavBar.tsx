@@ -52,7 +52,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     </div> : <>
       {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
-      {!route.shared && !['map', 'play'].includes(route.name) && (!route.viewer || page.total > 1) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
+      {!route.shared && !['map', 'play'].includes(route.name) && page.total > (route.viewer ? 1 : 0) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query), title || queryLabel(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && <Menu />}
     </>}
