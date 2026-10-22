@@ -192,6 +192,39 @@ def test_face_adapter_normalizes_the_sface_descriptor() -> None:
     )
 
 
+def test_face_adapter_describes_only_faces_the_database_keeps() -> None:
+    faces = np.array(
+        [
+            [2, 3, 10, 20, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0.9],
+            [2, 3, 10, 20, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0.3],
+        ],
+        dtype=np.float32,
+    )
+    detector = Mock()
+    detector.detect.return_value = (1, faces)
+    recognizer = Mock()
+    recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
+    recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
+    adapter = Faces(
+        detector,
+        recognizer,
+        "yunet-sface",
+        "detector+recognizer",
+        "detector-revision+recognizer-revision",
+        "recognizer@revision",
+    )
+
+    result = adapter.detect(Image.new("RGB", (20, 10)))
+
+    assert len(result) == 1
+    assert result[0]["alignedRect"] == {
+        "box": {"x": 2.0, "y": 3.0, "width": 10.0, "height": 20.0},
+        "score": pytest.approx(0.9),
+    }
+    recognizer.alignCrop.assert_called_once()
+    recognizer.feature.assert_called_once()
+
+
 def test_face_load_keeps_every_yunet_candidate_for_nms(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

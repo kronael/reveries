@@ -15,6 +15,9 @@ type FaceArray = npt.NDArray[np.float32]
 # YuNet memory grows with the input area; 1280 px keeps a request near 0.5 GB.
 MAX_DETECT_SIDE = 1280
 
+# Match the face score cutoff in go/internal/database/build.go.
+MIN_FACE_SCORE = 0.7
+
 
 class Faces:
     model_name = "face-api"
@@ -80,7 +83,11 @@ class Faces:
                 return []
             # box, landmarks back to the original pixels; the score stays
             faces[:, :-1] /= scale
-            return [self._map_face(bgr, face) for face in faces]
+            return [
+                self._map_face(bgr, face)
+                for face in faces
+                if float(face[-1]) >= MIN_FACE_SCORE
+            ]
 
     def _map_face(
         self,

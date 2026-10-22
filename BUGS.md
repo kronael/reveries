@@ -488,23 +488,6 @@ container as unhealthy.
   configuration and probes its port.
 - **Test:** none — ops.
 
-## RV191 — The face detector builds a crop and a descriptor for every box above score 0.1 (2026-10-20, open)
-
-The YuNet detector has no `top_k` and a score threshold of 0.1
-(`inference-api/faces.py:43-49`), so every surviving box gets a crop and an
-SFace descriptor. The database build drops a face with a score under 0.7
-(`go/internal/database/build.go:758`). The extra boxes cost inference time and
-memory on a group photo and never reach the gallery.
-
-- **Severity:** low
-- **Scope:** inference vision, face extraction
-- **Affected:** extraction of photos with many faces or many weak boxes
-- **Source:** `inference-api/faces.py:43`, `go/internal/database/build.go:758`
-- **Status:** open
-- **Fix:** keep only the boxes with a score of 0.7 or more before `_map_face`
-  in `detect`.
-- **Test:** none — perf.
-
 ## RV192 — The webapp page sends no Content-Security-Policy or security headers (2026-10-21, proposed)
 
 The server-rendered sign-in, account and admin pages send a strict
