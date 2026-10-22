@@ -1,12 +1,13 @@
-.PHONY: prepare prepare-browser prepare-models prepare-corpus build test \
+.PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build test \
 	test-contract test-pipeline test-harness test-all test-models \
 	test-model-pipeline test-components right right-webapp image clean \
-	e2e e2e-local smoke
+	e2e e2e-local smoke test-demo test-demo-unit
 
 REVERIES_URL ?= http://127.0.0.1:49179
 PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
 E2E_SPECS ?= $(patsubst tests/e2e/%,%,$(filter-out \
-	tests/e2e/specs/local-flow.spec.js tests/e2e/specs/smoke.spec.js,\
+	tests/e2e/specs/local-flow.spec.js tests/e2e/specs/smoke.spec.js \
+	tests/e2e/specs/demo.spec.js,\
 	$(wildcard tests/e2e/specs/*.spec.js)))
 REVERIES_BIN ?=
 REVERIES_WEBAPP_DIR ?= packages/webapp/dist
@@ -26,6 +27,9 @@ prepare-models:
 prepare-corpus:
 	python3 scripts/download-corpus.py
 
+demo-set:
+	python3 scripts/create-demo.py
+
 build:
 	$(MAKE) -C go build
 	pnpm build
@@ -33,6 +37,7 @@ build:
 
 test:
 	$(MAKE) test-harness
+	$(MAKE) test-demo-unit
 	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
@@ -46,6 +51,17 @@ test-pipeline:
 
 test-harness:
 	node --test tests/e2e/local-harness.test.mjs
+
+test-demo-unit:
+	python3 -X dev -W error tests/fixtures/demo/manifest-test.py
+	python3 -X dev -W error scripts/create-demo-test.py
+
+test-demo:
+	PYTHONPATH=inference-api REVERIES_BIN="$(REVERIES_BIN)" \
+		REVERIES_WEBAPP_DIR="$(REVERIES_WEBAPP_DIR)" \
+		PLAYWRIGHT_BIN="$(PLAYWRIGHT_BIN)" \
+		timeout --foreground $${DEMO_TIMEOUT:-60m} \
+		inference-api/.venv/bin/python tests/e2e/run-demo.py
 
 test-components:
 	pnpm --filter @home-gallery/webapp test:components

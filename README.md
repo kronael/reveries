@@ -73,6 +73,65 @@ The root `reveries.config.schema.json` is generated. Its sources are
 pnpm build:config
 ```
 
+## Build an isolated demo gallery
+
+`make demo-set` creates a gallery from [licensed Wikimedia Commons media](tests/fixtures/demo/manifest.json).
+Run from the repository root with standard-library Python, ExifTool, FFmpeg,
+and libvips with a HEIC encoder. Full coverage needs real embedding, face, and object models.
+Start inference and your own compatible geocoder or caching proxy.
+Set `DEMO_GEO_URL` to its base URL. Places needs city names. No public geocoder is configured.
+
+```sh
+DEMO_GEO_URL=http://127.0.0.1:49181 DEMO_DIR=/path/to/demo make demo-set
+reveries run import --config /path/to/demo/reveries.config.json
+reveries serve --config /path/to/demo/reveries.config.json
+```
+
+Open `http://127.0.0.1:49189`. `DEMO_PORT` changes the port.
+`DEMO_INFERENCE_URL` defaults to `http://127.0.0.1:49180` for `/embeddings`
+and `/vision`. Import runs manually. The server does not import or watch sources.
+`DEMO_DIR` defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/reveries/demo`.
+Photos, indexes, storage, database, events, configuration, logs, and runtime cache
+stay there. `DEMO_CACHE` defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/reveries/demo`.
+Budgets are 50 MB for sources, 65 MB for photos, and 16 MB per temporary file.
+Model weights and runtime previews need separate space.
+Reruns verify cached sources and outputs. `DEMO_OFFLINE=1 make demo-set` needs
+a complete source cache. The script also accepts `--offline` directly.
+Changed photos or configuration stop the run. Use a new directory for another
+profile. `manifest.json` records hashes and transformations. `ATTRIBUTION.md`
+records each output's source, author, license, and changes.
+
+- Open Years and Albums. Compare `trips/beach` and `family/beach`, People
+  Demo A/B, Trips Paris, and Places. Compare Paris clusters and distant beach map markers.
+- Search `tag:beach`, `semantic:"dog"`, and `type:video`. Try similar and face searches.
+- Open Details, zoom into the panorama, and download originals. Enable
+  Home → Settings → Debug → Show annotations for face and object overlays.
+- Select photos and edit tags. Check server-sent event updates in a second tab and saved tags after reload.
+- Play a slideshow. Compare favorite pizza and near-variant timing. Open both video posters and play the videos.
+
+The two `Undated/` files lack capture dates. Import uses filesystem modification times,
+so undated examples remain blocked. The generator does not forge timestamps.
+Photos do not cover authentication, accounts, access filters, MCP, plugin contracts,
+URL prefixes, watch/import, export/fetch, or recovery. Use `make e2e-local` for those flows.
+Run the disposable import and browser gate with prepared source and model caches:
+
+```sh
+MODEL_DIR=/path/to/models DEMO_CACHE=/path/to/source-cache make test-demo
+```
+
+The gate requires `go/dist/reveries`, `packages/webapp/dist`, the inference
+virtual environment, and Playwright Chromium. `REVERIES_BIN`,
+`REVERIES_WEBAPP_DIR`, and `PLAYWRIGHT_BIN` can select existing builds.
+It creates a fresh temporary gallery and starts real inference plus a local
+geocoder with fixed city responses. It downloads no media or model weights.
+The browser uses blank local map tiles and real photo markers.
+Import, model queries, desktop and phone flows, and restart persistence must pass.
+Gallery memory stays below 512 MiB; inference memory stays below 3 GiB.
+`DEMO_TIMEOUT` sets the outer deadline, which defaults to `60m`.
+The command prints the temporary gallery path and retains its logs.
+`make test-demo-unit` checks the manifest and generator without Internet access.
+The ordinary `make test` target includes these unit checks.
+
 ## Configuration
 
 The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`

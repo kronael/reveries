@@ -508,3 +508,42 @@ nonce. Then the server sends the header set from the `tsx` skill's
 - **Source:** `go/internal/server/webapp.go` (inline `__homeGallery`), `go/internal/server/pages/pages.go` `render` (the existing CSP)
 - **Status:** proposed
 - **Fix:**
+
+## RV195 — The phone selection flow can time out after search (2026-10-22, open)
+
+The local browser test submits `tag:phone-trip` and immediately opens selection.
+Its `Select photos` button detaches during the click, and the test waits until
+its two-minute timeout. The trace shows the photo list with the Actions menu
+closed. The cause needs investigation; this result does not establish a product
+defect.
+
+- **Severity:** low
+- **Scope:** local browser test, search followed by selection
+- **Affected:** `make e2e-local`
+- **Source:** `tests/e2e/specs/local-flow.spec.js:88`,
+  `tests/e2e/specs/local-flow.spec.js:417`
+- **Status:** open, record only; confirmed at `643e3ac574fba71ce9170dd537f4220863ac7be8`.
+- **Test:** `tests/e2e/specs/local-flow.spec.js`,
+  `authenticated, prefixed, and mobile browsers expose the required search controls`;
+  24 other checks pass.
+- **Fix:** establish whether navigation closes the menu before changing the test or product.
+
+## RV194 — MP4 duration labels can show zero seconds (2026-10-22, open)
+
+The demo MP4 lasts five seconds according to FFprobe. The catalogue stores
+ExifTool's `5.00 s` value. The search response parses duration strings as
+colon-separated numbers, so this value produces `seconds: 0` and the grid shows
+`00:00`. The WebM value `00:00:05.000000000` produces five seconds. Both files
+play correctly.
+
+- **Severity:** low
+- **Scope:** video duration in search results and grid labels
+- **Affected:** videos whose ExifTool duration includes a unit suffix
+- **Source:** `go/internal/database/build.go:504`, `go/cmd/reveries/search.go:182`
+- **Status:** open, record only; product behavior is outside the demo-set change.
+- **Reproduction:** FFprobe reports `duration=5.000000` for the imported demo MP4.
+  `api/search.json?q=type:video` returns `seconds: 0` for that file.
+- **Evidence:** the desktop/phone demo browser flow plays the MP4.
+  Its grid snapshot shows `00:00`.
+- **Fix:** accept ExifTool's seconds suffix when constructing the search result.
+  Add a regression that expects five seconds.
