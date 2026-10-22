@@ -58,13 +58,25 @@ func AppendOne(filename string, event Event) error {
 }
 
 func Read(filename string) (Database, error) {
-	var database Database
-	err := withSharedEventLock(filename, func() error {
-		var err error
-		database, err = readUnlocked(filename)
-		return err
-	})
-	return database, err
+	file, err := os.Open(filename)
+	if err != nil {
+		return Database{}, err
+	}
+	if err := lockEventFile(file, false); err != nil {
+		return Database{}, errors.Join(
+			fmt.Errorf("%s: acquire event lock: %w", filename, err),
+			file.Close(),
+		)
+	}
+	database, err := readDatabase(filename, file, compatibleDatabaseRead)
+	closeErr := file.Close()
+	if err != nil {
+		return Database{}, errors.Join(err, closeErr)
+	}
+	if closeErr != nil {
+		return Database{}, fmt.Errorf("%s: close after read: %w", filename, closeErr)
+	}
+	return database, nil
 }
 
 func writeAtUnlocked(filename string, source []Event, now time.Time) error {
@@ -92,14 +104,14 @@ func readUnlocked(filename string) (Database, error) {
 }
 
 func appendUnlocked(filename string, eventsData []byte, now time.Time) error {
-	if isMissingOrEmpty(filename) {
+	file, err := os.OpenFile(filename, os.O_RDWR, 0o666)
+	if errors.Is(err, os.ErrNotExist) {
 		headerData, err := encodeHeader(now)
 		if err != nil {
 			return err
 		}
 		return replaceFile(filename, append(headerData, eventsData...))
 	}
-	file, err := os.OpenFile(filename, os.O_RDWR, 0o666)
 	if err != nil {
 		return err
 	}
@@ -113,7 +125,13 @@ func appendUnlocked(filename string, eventsData []byte, now time.Time) error {
 	if err != nil {
 		return errors.Join(err, file.Close())
 	}
-	if _, err := readDatabase(filename, file, strictDatabaseRead); err != nil {
+	if stat.Size() == 0 {
+		headerData, err := encodeHeader(now)
+		if err != nil {
+			return errors.Join(err, file.Close())
+		}
+		eventsData = append(headerData, eventsData...)
+	} else if _, err := readDatabase(filename, file, strictDatabaseRead); err != nil {
 		return errors.Join(err, file.Close())
 	}
 

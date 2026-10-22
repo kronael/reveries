@@ -37,20 +37,6 @@ func withEventLock(filename string, action func() error) error {
 	return nil
 }
 
-func withSharedEventLock(filename string, action func() error) error {
-	file, err := os.Open(filename)
-	if err != nil {
-		return err
-	}
-	if err := lockEventFile(file, false); err != nil {
-		return errors.Join(
-			fmt.Errorf("%s: acquire event lock: %w", filename, err),
-			file.Close(),
-		)
-	}
-	return errors.Join(action(), file.Close())
-}
-
 func lockEventFile(file *os.File, exclusive bool) error {
 	operation := syscall.LOCK_SH
 	if exclusive {

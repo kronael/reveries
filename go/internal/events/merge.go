@@ -2,7 +2,7 @@ package events
 
 import (
 	"errors"
-	"os"
+	"fmt"
 	"sort"
 	"time"
 )
@@ -18,11 +18,15 @@ func MergeAt(filename string, source []Event, now time.Time) ([]Event, error) {
 	var unique []Event
 	sortUnique := false
 	err := withEventLock(filename, func() error {
-		database, err := readUnlocked(filename)
-		if errors.Is(err, os.ErrNotExist) {
+		if isMissingOrEmpty(filename) {
 			unique = source
-			return writeAtUnlocked(filename, source, now)
+			data, err := encodeEvents(source)
+			if err != nil {
+				return fmt.Errorf("%s: encode events: %w", filename, err)
+			}
+			return appendUnlocked(filename, data, now)
 		}
+		database, err := readUnlocked(filename)
 		if err != nil {
 			return err
 		}

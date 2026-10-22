@@ -472,24 +472,6 @@ which of several parses `Parse` selects for existing queries.
 - **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
   as one token, and compare every contract query result.
 
-## RV183 — `events.MergeAt` fails on a 0-byte events file (2026-10-19, open)
-
-`Accept` treats a 0-byte events file as a missing one (`isMissingOrEmpty`,
-`go/internal/events/accept.go:120`). `MergeAt` tests only for `os.ErrNotExist`
-and otherwise reads the file (`go/internal/events/merge.go:21`), so a 0-byte
-file fails with `No event header found`. `fetch` merges remote events through
-`events.Merge` (`go/internal/fetch/fetch.go:465`), so it fails on such a file
-where the server's own append succeeds.
-
-- **Severity:** low
-- **Scope:** events merge, `fetch`
-- **Affected:** a gallery whose `events.db` has 0 bytes, for example after an outside tool truncated it
-- **Source:** `go/internal/events/merge.go:21`
-- **Status:** open
-- **Fix:** test `isMissingOrEmpty(filename)` before `readUnlocked`, and write
-  the source events as `Accept` does.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV184 — Extractor `.failures-*` temporaries are created with mode 0600 (2026-10-19, open)
 
 The extractor writes `extraction-failures.ndjson` through `os.CreateTemp`,
@@ -544,25 +526,6 @@ unlinked inode: the stat after the tool fails and the transcode is lost.
 - **Status:** open
 - **Fix:** skip a `.gallery-write-*` file whose modification time is under an
   hour old.
-- **Test:** none yet; the entry records the defect without code.
-
-## RV189 — The events read lock and the read use two opens of `events.db` (2026-10-20, open)
-
-`Read` takes the shared lock on one open file (`go/internal/events/lock.go:40-52`)
-and `readUnlocked` then opens the name again (`go/internal/events/file.go:78`).
-A writer that replaces the file by rename between the two opens leaves the read
-on the new file without a lock, so it can see a partial append. Also, an
-`events.db` of 0 bytes counts as empty, and the writer replaces it by rename
-(`go/internal/events/file.go:95`). A symlink or a bind mount at that name is
-replaced by a regular file, or the rename fails with `EBUSY`.
-
-- **Severity:** low
-- **Scope:** events file
-- **Affected:** a reader that overlaps a rename, and a gallery whose `events.db` is an empty symlink or bind mount
-- **Source:** `go/internal/events/lock.go:40`, `go/internal/events/file.go:78`, `go/internal/events/file.go:95`
-- **Status:** open
-- **Fix:** read through the file that holds the lock, and write an empty
-  `events.db` in place instead of by rename.
 - **Test:** none yet; the entry records the defect without code.
 
 ## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
