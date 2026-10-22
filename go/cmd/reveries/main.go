@@ -583,6 +583,9 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/api/plugins.json", methods(
 		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
 	))
+	protected.Handle("/api/zip", methods(
+		http.HandlerFunc(gallery.handleZip), http.MethodGet,
+	))
 	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
 	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))
 	if gallery.debugToken != "" {

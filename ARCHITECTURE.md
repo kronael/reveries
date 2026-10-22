@@ -289,6 +289,7 @@ filter sees everything. There is no grant record and no per-photo permission.
 | `/api/entry/{id}`, MCP `get_entry` | 404, MCP error |
 | `/files/<name>`, `/view/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
 | `/api/sources/<index>/<file>` | 404 |
+| `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
 | `POST /api/events`, MCP `tag` | 403 for a share user; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
 | `POST /auth/account` with `picture` | 400 |
