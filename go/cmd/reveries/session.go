@@ -172,6 +172,25 @@ func (gallery *Gallery) handleSignIn(writer http.ResponseWriter, request *http.R
 	gallery.renderSignIn(writer, http.StatusOK, returnTo, returnTo, query.Get("invite"))
 }
 
+func shareIndex(users []userConfig, token string) int {
+	return slices.IndexFunc(users, func(user userConfig) bool {
+		return user.Share != "" && user.Share == token
+	})
+}
+
+func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *http.Request) {
+	users := gallery.access().users
+	index := shareIndex(users, request.PathValue("token"))
+	if index < 0 {
+		writeError(writer, http.StatusNotFound, "This share link is not valid")
+		return
+	}
+	user := users[index]
+	gallery.startSession(writer, user.Username)
+	http.Redirect(writer, request, gallery.publicBase()+"photos?q="+url.QueryEscape(*user.Filter),
+		http.StatusSeeOther)
+}
+
 func (gallery *Gallery) refuse(writer http.ResponseWriter, request *http.Request) {
 	base := gallery.publicBase()
 	requested := safeReturn(base, strings.TrimSuffix(base, "/")+request.URL.RequestURI())

@@ -36,12 +36,17 @@ func (gallery *Gallery) accountRoutes() map[string]http.Handler {
 
 func (gallery *Gallery) signedIn(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		if _, found := gallery.requestUser(request); !found {
+		if _, found := gallery.requestUser(request); !found || gallery.isShareUser(request) {
 			writeError(writer, http.StatusForbidden, "Only a signed-in user may open this page")
 			return
 		}
 		next.ServeHTTP(writer, request)
 	})
+}
+
+func (gallery *Gallery) isShareUser(request *http.Request) bool {
+	user, found := gallery.requestUser(request)
+	return found && user.Share != ""
 }
 
 func (gallery *Gallery) requestUser(request *http.Request) (userConfig, bool) {

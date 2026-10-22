@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -629,6 +630,7 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/auth/sign-in", methods(
 		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead,
 	))
+	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
 	for pattern, handler := range gallery.oauthRoutes() {
 		outer.Handle(pattern, handler)
 	}
@@ -728,7 +730,9 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 			"Failed to read the user's picture. Please see server logs for details")
 		return
 	}
-	if user != nil {
+	if gallery.isShareUser(request) {
+		appendDisabled(state, "edit")
+	} else if user != nil {
 		state.Properties = append(state.Properties, common.Property{Name: "user", Value: user})
 	}
 	if share.disableFeatures {
@@ -761,6 +765,18 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	if request.Method != http.MethodHead {
 		_, _ = writer.Write([]byte(page))
 	}
+}
+
+func appendDisabled(state *common.JSObject, name string) {
+	for index, property := range state.Properties {
+		if property.Name == "disabled" {
+			disabled, _ := property.Value.([]string)
+			state.Properties[index].Value = append(slices.Clone(disabled), name)
+			return
+		}
+	}
+	state.Properties = append(state.Properties,
+		common.Property{Name: "disabled", Value: []string{name}})
 }
 
 func (gallery *Gallery) logf(format string, args ...any) {

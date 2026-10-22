@@ -235,6 +235,10 @@ independently of the Host, in this order:
 401, Basic challenge, sign-in page
 ```
 
+`GET /auth/share/<token>` starts a session for the share user that holds the
+token and opens its album. A share user cannot write events or open account
+pages. Its browser page state omits the user and disables editing.
+
 - A session names its user only while that user is still listed. A Basic
   header names a user only when the password matches, so a wrong name from an
   allowed address stays anonymous. A malformed Authorization header is 500
@@ -286,7 +290,7 @@ filter sees everything. There is no grant record and no per-photo permission.
 | `/files/<name>`, `/view/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
 | `/api/sources/<index>/<file>` | 404 |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
-| `POST /api/events`, MCP `tag` | 403 unless every target is visible; an id that names no entry is hidden too |
+| `POST /api/events`, MCP `tag` | 403 for a share user; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
 | `POST /auth/account` with `picture` | 400 |
 
 An id that names no entry is hidden from every user. With users configured,

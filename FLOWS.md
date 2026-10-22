@@ -61,6 +61,11 @@ password or sends an invite, unlinks a provider, deletes a user, and reads the
 Who sees what table. A saved change holds on the next request. A user who is
 deleted, or whose existing password or provider link changes, loses their sessions.
 
+Share an album: an admin adds a user with the album's query as its filter,
+then chooses Create share link and sends the link. Opening the link signs the
+recipient in and shows that album, read-only, without an account. Remove share
+link ends the recipient's sessions and makes the link invalid.
+
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior

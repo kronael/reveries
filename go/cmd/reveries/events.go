@@ -116,6 +116,10 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 }
 
 func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *http.Request) {
+	if gallery.isShareUser(request) {
+		writeError(writer, http.StatusForbidden, "A share link cannot change tags")
+		return
+	}
 	mediaType, _, _ := mime.ParseMediaType(request.Header.Get("Content-Type"))
 	if mediaType != "application/json" {
 		writeError(writer, http.StatusUnsupportedMediaType,
