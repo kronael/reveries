@@ -15,6 +15,7 @@
 - Home shows year rows, newest year on top, with each year's albums newest first. Search results on Home stay a photo grid.
 - The installation guide explains how GPS fills Places and how to disable address lookups.
 - Deployment and test instructions use example.com addresses.
+- Deployment requires a public URL from inventory or an external vars file; owner and group defaults are `reveries`.
 
 ## [v0.1.3] — 20261022
 

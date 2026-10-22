@@ -4,8 +4,8 @@ services:
     image: "{{ reveries_inference_image_id }}"
     pull_policy: never
     labels:
-      cx.krons.reveries.expected-image-id: "{{ reveries_inference_image_id }}"
-      cx.krons.reveries.expected-source: >-
+      reveries.expected-image-id: "{{ reveries_inference_image_id }}"
+      reveries.expected-source: >-
         {{ reveries_inference_source_commit }}
     init: true
     network_mode: host
@@ -33,8 +33,8 @@ services:
     image: "{{ reveries_image_id }}"
     pull_policy: never
     labels:
-      cx.krons.reveries.expected-image-id: "{{ reveries_image_id }}"
-      cx.krons.reveries.expected-source: "{{ reveries_source_commit }}"
+      reveries.expected-image-id: "{{ reveries_image_id }}"
+      reveries.expected-source: "{{ reveries_source_commit }}"
     init: true
     depends_on:
       inference:

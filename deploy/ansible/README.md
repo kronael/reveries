@@ -23,6 +23,7 @@ container is limited to 3 GiB (`reveries_inference_memory`).
 
 Both images require their full immutable IDs and the same source commit.
 The role verifies the IDs, source labels, and entrypoints before it changes a file.
+Keep host-specific values (owner, group, public URL) in a vars file outside the repository.
 
 Run the syntax check without changing the host:
 
@@ -54,11 +55,13 @@ Apply the same reviewed values twice. The second recap must report
 
 ```sh
 sudo ansible-playbook -i localhost, -c local deploy/ansible/reveries.yml \
+  -e @"$HOME/.config/reveries/deploy-dev.yml" \
   -e "reveries_image_id=$REVERIES_IMAGE_ID" \
   -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" \
   -e "reveries_inference_image_id=$REVERIES_INFERENCE_IMAGE_ID" \
   -e "reveries_inference_source_commit=$REVERIES_INFERENCE_SOURCE_COMMIT" --diff
 sudo ansible-playbook -i localhost, -c local deploy/ansible/reveries.yml \
+  -e @"$HOME/.config/reveries/deploy-dev.yml" \
   -e "reveries_image_id=$REVERIES_IMAGE_ID" \
   -e "reveries_source_commit=$REVERIES_SOURCE_COMMIT" \
   -e "reveries_inference_image_id=$REVERIES_INFERENCE_IMAGE_ID" \

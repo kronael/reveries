@@ -1,8 +1,8 @@
 ---
 reveries_service_name: reveries_dev
 reveries_data_dir: /srv/data/reveries_dev
-reveries_owner: onvos
-reveries_group: onvos
+reveries_owner: reveries
+reveries_group: reveries
 reveries_uid: 1001
 reveries_gid: 1001
 
@@ -13,7 +13,7 @@ reveries_inference_image: reveries-inference:local
 reveries_inference_image_id: ""
 reveries_inference_source_commit: ""
 
-reveries_public_url: https://hive.fiu.wtf/
+reveries_public_url: ""
 reveries_admin_username: admin
 reveries_admin_password_hash: ""
 reveries_google_client_id: ""

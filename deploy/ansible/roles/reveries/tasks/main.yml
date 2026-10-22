@@ -1,5 +1,5 @@
 ---
-- name: Validate the final runtime image identities
+- name: Validate the final runtime image identities and public URL
   ansible.builtin.assert:
     that:
       - reveries_image == "reveries:local"
@@ -8,8 +8,10 @@
       - reveries_inference_image == "reveries-inference:local"
       - reveries_inference_image_id is match('^sha256:[0-9a-f]{64}$')
       - reveries_inference_source_commit == reveries_source_commit
+      - reveries_public_url is match('^https?://')
     fail_msg: >-
       Set both full local image IDs and their shared source commit.
+      Set reveries_public_url in your inventory or with -e @vars.yml
     quiet: true
 
 - name: Inspect the gallery image
