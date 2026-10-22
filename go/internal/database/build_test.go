@@ -199,6 +199,44 @@ func TestBuildMapsNormalizedNativeAndLegacyMetadata(t *testing.T) {
 	}
 }
 
+func TestBuildMapsTownOrVillageToCity(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		geo  string
+		city any
+	}{
+		{"village", `{"address":{"country":"PT","village":"Azenhas do Mar"}}`, "Azenhas do Mar"},
+		{"town", `{"address":{"country":"PT","town":"Sintra"}}`, "Sintra"},
+		{"country only", `{"address":{"country":"PT"}}`, nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			indexFile, item := createIndexedMedia(t, root, "photo.jpg", "image")
+			storageDir := filepath.Join(root, "storage")
+			stored := storage.Entry{
+				IndexName: "photos", Filename: item.Filename,
+				SHA1Sum: item.SHA1Sum, Meta: storage.NewMetadata(),
+			}
+			name := storage.EntryStorageName(item.SHA1Sum, "geo-reverse.json")
+			if err := storage.WriteStorageFile(&stored, storageDir, name, []byte(test.geo)); err != nil {
+				t.Fatal(err)
+			}
+			databaseFile := filepath.Join(root, "database.db")
+			if _, err := Build(context.Background(), BuildOptions{
+				IndexFiles: []string{indexFile}, StorageDir: storageDir,
+				DatabaseFile: databaseFile,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			entry := readBuildMaps(t, databaseFile)[0]
+			city, exists := entry["city"]
+			if city != test.city || exists != (test.city != nil) {
+				t.Fatalf("city=%#v present=%v, want %#v", city, exists, test.city)
+			}
+		})
+	}
+}
+
 func TestBuildGroupsSidecarsAndPublishesMediaCache(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
