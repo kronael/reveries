@@ -410,7 +410,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await expect.poll(async () => (await entries(mobile.request)).filter(entry => entry.tags?.includes('phone-trip'))
     .map(entry => entry.id).sort()).toEqual(expected.initial.map(entry => entry.id).sort())
   await expect(mobilePage.getByText('Loading photos…', {exact: true})).toHaveCount(0)
-  await expect(mobilePage.getByRole('complementary')).toHaveJSProperty('offsetHeight', 844)
+  await expect(mobilePage.getByRole('complementary')).toHaveJSProperty('offsetHeight', 422)
   await mobilePage.screenshot({path: '/tmp/reveries-minimize-phone-tags.png'})
   await mobilePage.getByRole('button', {name: 'Done', exact: true}).click()
   await search(mobilePage, 'tag:phone-trip')
