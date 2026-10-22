@@ -347,6 +347,22 @@ describe('responsive screens', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('titles every icon button with its label on the group page and in the viewer', async () => {
+    seed()
+    const titled = () => {
+      const buttons = Array.from(document.querySelectorAll('button.icon'))
+      expect(buttons.length).toBeGreaterThan(2)
+      buttons.forEach(button => expect(button.getAttribute('title')).toBe(button.getAttribute('aria-label')))
+    }
+    const {unmount} = renderGallery('/photos')
+    await screen.findAllByRole('button', {name: /^Open /})
+    titled()
+    unmount()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    titled()
+  })
+
   it('links a signed-in user to the account page and shows their picture on Settings', async () => {
     seed()
     window.__homeGallery!.user = {username: 'anna', picture: 'ab/cd/abcd-image-preview-128.jpg'}

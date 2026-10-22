@@ -154,8 +154,8 @@ function Rail({section, active, restoreFocus}: {section: BrowseRow, active: bool
     <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
       <span>{plural(section.count, 'photo')}</span>
       {layout.overflow && <div className="rail-buttons"><button className="icon"
-        aria-label={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
-      <button className="icon" aria-label={`Next groups in ${section.title}`}
+        aria-label={`Previous groups in ${section.title}`} title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
+      <button className="icon" aria-label={`Next groups in ${section.title}`} title={`Next groups in ${section.title}`}
         onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}

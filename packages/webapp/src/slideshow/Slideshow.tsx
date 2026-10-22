@@ -64,6 +64,7 @@ export function Slideshow() {
     return () => window.removeEventListener('keydown', keydown)
   })
 
+  const label = playing ? 'Pause' : 'Play'
   const shown = fullEntry?.id === item?.id ? fullEntry : null
   const camera = [shown?.make, shown?.model].filter(value => value && !/^unknown$/i.test(value))
   const details = [item && formatDay(item.date, config.format?.date),
@@ -71,10 +72,10 @@ export function Slideshow() {
     item && `${(index + 1).toLocaleString()} of ${page.total.toLocaleString()}`].filter(Boolean).join(' · ')
   return <>
     <NavBar>
-      <button className="icon" aria-label="Previous" disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
-      <button className="icon" aria-label={playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!playing)}>
+      <button className="icon" aria-label="Previous" title="Previous" disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
+      <button className="icon" aria-label={label} title={label} onClick={() => setPlaying(!playing)}>
         <Icon name={playing ? 'pause' : 'play'} /></button>
-      <button className="icon" aria-label="Next" disabled={!item} onClick={next}><Icon name="next" /></button>
+      <button className="icon" aria-label="Next" title="Next" disabled={!item} onClick={next}><Icon name="next" /></button>
       <button disabled={!item} onClick={open}>Open</button>
     </NavBar>
     <main className="slideshow" aria-label="Slideshow">

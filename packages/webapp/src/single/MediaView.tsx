@@ -123,10 +123,10 @@ export function MediaView() {
     </div>}
     <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
       {!disabled('nav') && !route.shared && page.total > 1 && <>
-        <button className="icon previous" aria-label="Previous photo"
+        <button className="icon previous" aria-label="Previous photo" title="Previous photo"
           disabled={loading || !!error || index < 0 || page.offset + index <= 0}
           onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
-        <button className="icon next" aria-label="Next photo"
+        <button className="icon next" aria-label="Next photo" title="Next photo"
           disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
           onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
       </>}

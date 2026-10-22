@@ -39,8 +39,8 @@ export function NavBar({children}: {children?: ReactNode}) {
   if (selectMode && panel === 'tag') return null
   return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
     {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
-      {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" onClick={back}><Icon name="back" /></button>}
-      {(!route.home || route.query) && <button className="icon" aria-label="Home" onClick={home}><Icon name="home" /></button>}
+      {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" title="Return" onClick={back}><Icon name="back" /></button>}
+      {(!route.home || route.query) && <button className="icon" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     </>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">
@@ -50,9 +50,9 @@ export function NavBar({children}: {children?: ReactNode}) {
       {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
-      {canSearch && !route.query && <button className="icon" aria-label="Search"
+      {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
-      {!route.shared && !['map', 'play'].includes(route.name) && (!route.viewer || page.total > 1) && <button className="icon" aria-label="Play slideshow"
+      {!route.shared && !['map', 'play'].includes(route.name) && (!route.viewer || page.total > 1) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query), title || queryLabel(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && <Menu />}
     </>}

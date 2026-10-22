@@ -9,6 +9,7 @@ export function Menu() {
   const {route, disabled, editable, fullEntry, config, panel, openPanel,
     go, startSelection, tagWrites, menu, setMenu, showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion} = useAppContext()
   const user = window.__homeGallery?.user
+  const label = route.home ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -31,7 +32,7 @@ export function Menu() {
     } catch (reason) { setError((reason as Error).message) }
   }
   return <div className="menu" ref={ref}>
-    <button className="icon" aria-label={route.home ? 'Settings' : 'Actions'} aria-expanded={menu}
+    <button className="icon" aria-label={label} title={label} aria-expanded={menu}
       onClick={() => setMenu(!menu)}>{route.home && user?.picture
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
