@@ -4,7 +4,8 @@ SigLIP semantic embeddings supplement the existing MobileNet similarity data.
 The migration does not delete legacy metadata: visual-similarity queries keep
 working while new image/text vectors are generated.
 
-Start the local inference service on port 49180, then inspect the configured storage:
+Start the local inference service on port 49180. Set `extractor.apiServer.url`
+to `http://127.0.0.1:49180/embeddings` in the gallery configuration, then inspect storage:
 
 ```sh
 ./scripts/migrate-to-siglip.sh
@@ -27,8 +28,8 @@ During the mixed state:
 
 - `similar:<id>` uses a compatible SigLIP vector when present and otherwise
   falls back to the legacy similarity hash.
-- semantic text searches use only image vectors with the same model, revision,
-  and dimension as the text vector.
+- semantic text searches require the same model, version, revision and dimensions
+  as the text vector. A stored semantic embedding with a different identity fails the query.
 - face search compares only matching descriptor models.
 
 Keep a normal backup of gallery storage before any large extraction. Do not

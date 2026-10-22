@@ -55,7 +55,7 @@ serving path. The semantic service client caches text embeddings. RV169 in
 The pipeline is index → extract → database → server.
 
 1. `index` walks source directories and creates or updates source indices.
-2. `extract` reads indices and writes content-addressed previews and metadata.
+2. `extract` reads indices and writes previews and metadata under each source file's ID.
 3. `database create` groups media with sidecars and writes the catalogue.
 4. `serve` reads the catalogue, projects events, and serves the browser.
 
@@ -87,7 +87,7 @@ storage artifacts, XMP sidecars and `fetch` use
 [`atomicfile.Create`](go/internal/atomicfile/atomicfile.go). It opens a
 temporary in the directory of the target with mode 0666, so the umask decides
 the mode, and the caller renames the temporary over the target. A rewrite keeps
-the mode of an existing target. `users.yml` stays mode 0600.
+the mode of an existing target, with the world-write bit cleared. `users.yml` stays mode 0600.
 
 ## Persisted contracts
 
@@ -124,10 +124,11 @@ A semantic vector uses this shape:
 ```
 
 The native SigLIP adapter includes the checkpoint revision in `version`.
-Semantic and similar-image comparisons require equal model, version, optional
-revision, and dimensions. Two absent revision fields match. A stored embedding
-with a different identity fails the query with an error naming the entry and
-both identities; an entry without an embedding does not match. A failed
+Embedding comparisons require equal model, version, optional revision, and
+dimensions. Two absent revision fields match. For semantic queries, a stored
+embedding with a different identity fails the query with an error naming the entry and
+both identities; an entry without an embedding does not match. Similar-image
+queries fall back to paired legacy hashes when embeddings are absent or incompatible. A failed
 embedding service fails the query, never returning the unranked library, and
 the legacy `similarityHash` is never compared with a SigLIP vector. See the
 [SigLIP identity](inference-api/siglip.py),
@@ -289,9 +290,11 @@ filter sees everything. There is no grant record and no per-photo permission.
 | `POST /auth/account` with `picture` | 400 |
 
 An id that names no entry is hidden from every user. With users configured,
-`/files` and `/api/sources` answer `Cache-Control: private`, and the sources
-route adds `X-Content-Type-Options: nosniff` and `Content-Disposition:
-attachment`.
+storage downloads use `Cache-Control: private, no-cache` and an ETag from file
+size and nanosecond modification time. Without users, they use `public, no-cache`.
+Original downloads at `/api/sources/<index>/<file>` use `private, max-age=7200`
+with users, plus `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
+Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
 
 ### Users live in one file the server owns
 
@@ -347,8 +350,8 @@ credentials.
 ### Sessions live in memory
 
 A session is a random value of at least 256 bits mapped to a username and an
-expiry, held in memory for 30 days. A restart signs every browser out, and the
-provider remembers the account, so signing in again is one click. The cookie
+expiry, held in memory for 30 days. A restart ends these sessions.
+A provider sign-in redirects to the provider for authentication. The cookie
 `reveries_session` is `HttpOnly`, `Secure` and `SameSite=Lax`, with `Path` the
 path of `server.publicUrl`, or the browser base path without one. The server
 draws every session value fresh and never adopts a value that arrives in a
@@ -422,7 +425,7 @@ user.
 ### Cross-origin writes are refused
 
 The gated routes sit behind Go's `http.CrossOriginProtection`, which trusts the
-origin of `server.publicUrl`. A request other than GET, HEAD or OPTIONS is 403
+origin of `server.publicUrl`. Unless its Origin is trusted, a request other than GET, HEAD or OPTIONS is 403
 when its `Sec-Fetch-Site` is not `same-origin` or `none`, or, without that
 header, when its `Origin` is not the request's Host. A client that sends
 neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
@@ -471,9 +474,9 @@ one, and starts again at offset 0 after the last item. Each slide fetches `GET /
 caption, the entry `description`, and one line of date, place and camera. A
 video shows its poster. The bar stays at the top, with Pause or Play,
 Previous, Next and Open, which leaves for the viewer in the same query. Space
-pauses or plays, except on a focused button or link, where it presses that
-control. The arrow keys show the next or previous item. Escape closes an open
-Actions menu, and when no menu is open it leaves the slideshow. See
+pauses or plays unless a button or link has focus, when the slideshow leaves Space
+to that control. The arrow keys show the next or previous item. Escape leaves
+the slideshow. See
 [the slideshow](packages/webapp/src/slideshow/Slideshow.tsx).
 
 The server fills `play` on every item of `GET /api/search.json`, against the
@@ -583,14 +586,14 @@ search, adjacent movement or query-expanding link.
 For a signed-in user the page state carries `user`: the username, the name,
 and the storage name of the 128 px preview of the chosen picture, present only
 while the user's filter shows that entry. On Home the Settings control shows
-the picture as a 32 px circle, and its menu leads with Account, a link to
-`auth/`. The viewer's Actions list Use as my picture, a link to
+the picture as a 32 px circle, and its menu includes Account, a link to
+`auth/`. The viewer's toolbox includes Use as my picture, a link to
 `auth/?picture=<id>`, except on a shared page.
 
 Pending and failed tag events live in application memory across panel changes.
 A retry sends the same event ID and targets. The server response clears a
 successful request, and SSE refreshes projected tags. There is no durable
-write queue. Local storage keeps only the annotation preference under
+write queue. Local storage keeps annotation, animation and tool-label preferences under
 `gallery-single-view`. There is no browser catalogue, event replay, IndexedDB,
 service worker, or offline mode.
 

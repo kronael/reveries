@@ -13,9 +13,9 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button has focus; arrows and Escape always |
-| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to go back, Use as my picture for a signed-in user outside a shared page |
-| Settings | Tag changes after a failed tag write, Account for a signed-in user, Enable animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button or link has focus; arrows and Escape always |
+| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to close a panel first, then go back, Use as my picture for a signed-in user outside a shared page |
+| Settings | Tag changes after a failed tag write, Account for a signed-in user, Animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
@@ -60,7 +60,7 @@ The slideshow plays the list the bar belongs to. Each photo stays for the
 search item's `play` seconds; a video shows its poster. The next page loads
 when three photos remain, and the show starts over after the last photo. The
 bar stays at the top for the whole show. Space pauses or plays, except on a
-focused button or link, where it presses that control. The arrow keys show the
+focused button or link, where the slideshow leaves Space to that control. The arrow keys show the
 next or previous photo. Escape leaves the slideshow.
 
 ## Later advanced screen target
@@ -221,11 +221,11 @@ single visible photo and scopes suggestions to that ID.
 
 ### Settings and detection
 
-Home Settings opens a small panel with Debug detection off by default.
-The switch is a session opt-in. Reload resets it. A legacy annotation preference
+Home Settings offers Debug → Show annotations, off by default.
+The explicit choice persists across reloads. A legacy annotation preference
 does not enable debug. The annotation feature flag overrides local consent.
-Debug detection gates both overlays and raw face/object rows. Diagnostic Details
-states Debug detection. Model labels, age/gender estimates, confidence and
+Show annotations gates both overlays and raw face/object rows. Diagnostic Details
+states Debug annotations. Model labels, age/gender estimates, confidence and
 object classes appear only there. Normal Details contains none of those rows.
 People tiles use named supplied tags and have no dependency on debug overlays.
 

@@ -221,7 +221,7 @@ Go embeds `red boat` and keeps the tag filter. Database-route bare text searches
 flattened metadata: short ID, type, date, camera and location text, first
 filename, tags, objects, face expressions, and face age decades.
 
-Semantic and similar-image comparisons require equal model, version, optional
+Semantic and similar-image embedding comparisons require equal model, version, optional
 revision, and dimensions. Both absent revision fields match. Python's native
 SigLIP `version` contains the checkpoint revision. See
 [persisted compatibility](ARCHITECTURE.md#persisted-contracts).

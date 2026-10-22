@@ -62,7 +62,7 @@ suggestion rail has no arrows and keeps a thin scrollbar on a fine pointer. V1 a
 programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
 native and tall sections stay readable. Photo/search grids do not use year snap.
 
-Animations default off. Settings exposes Enable animations for retained fades
+Animations default off. Settings exposes Animations for retained fades
 and panel motion. The operating system’s reduced-motion preference overrides
 this switch.
 
@@ -130,7 +130,7 @@ default because variable photo brightness must not decide legibility. If a
 category label moves onto its lower scrim, test the same ink against the actual
 lightest and darkest rendered backgrounds. Every active state has a text or
 shape channel as well as teal. Selection uses the outline and filled check
-circle. Debug status uses visible Debug detection text. Error text states the
+circle. Diagnostic Details uses visible Debug annotations text. Error text states the
 failure and Retry; red alone never carries the message.
 
 Measured source-token pairs on `#171717` are main ink 16.44:1 and APCA Lc -100.3,
@@ -307,10 +307,10 @@ order. Reduced motion disables those opacity transitions as well as spatial
 motion. Normal Details omits empty camera fields and negative sentinel values.
 It leads with useful date, location, files and dimensions. Technical ID is last.
 
-Settings belongs to Home. For a signed-in user it leads with Account, a link to
-`auth/`. It contains the Debug detection session switch, off by default. Raw object/face boxes, classes, model labels, confidence and
-age/gender estimates appear only after explicit consent and show Debug detection.
-Legacy annotation preference does not count as consent. Reload resets the switch.
+Settings belongs to Home. For a signed-in user it includes Account, a link to
+`auth/`. It contains Debug → Show annotations, off by default. Raw object/face boxes, classes, model labels, confidence and
+age/gender estimates appear only after explicit consent; Details labels them Debug annotations.
+Legacy annotation preference does not count as consent. The explicit choice persists across reloads.
 The annotation feature flag and shared scope suppress debug. People uses
 supplied named tags, not diagnostic face rectangles. Normal user-facing views
 contain no raw detection output.

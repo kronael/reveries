@@ -209,10 +209,9 @@ server:
   of the gallery. Only their `X-Forwarded-For` is read, and `all` is refused. A
   proxy on the same host needs this key or `deny: all`, else every visitor is
   anonymous.
-- `server.publicUrl` is the address people type. A request with another `Host`
-  than its host, `localhost` or an IP literal gets 421, so a gallery reached by
-  a LAN hostname sets it. A session cookie is `Secure` and has the path of this
-  URL.
+- `server.publicUrl` is the address people type. The server accepts any `Host`
+  header. This URL supplies provider callbacks and a trusted origin for writes.
+  A session cookie is `Secure` and has the path of this URL.
 - `server.auth.google` and `server.auth.facebook` take `clientId` and
   `clientSecret`. Each turns that provider on and needs an https `publicUrl`.
   The redirect URI to register at the provider is
@@ -235,8 +234,8 @@ person sign in with Google or Facebook, choose Invite on their form and send
 the link once. The link works for seven days and binds the first account that
 uses it.
 
-Two limits are open in [BUGS.md](BUGS.md). A request from an allowed address
-is never challenged, so it cannot sign in from that address (RV174). Nothing
+Two limits are open in [BUGS.md](BUGS.md). A request without credentials from an
+allowed address receives no sign-in challenge (RV174). Nothing
 limits password guesses (RV176).
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy

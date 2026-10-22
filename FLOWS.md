@@ -40,11 +40,11 @@ category screen or the viewer. The slideshow plays that list on black, each phot
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
 Pause or Play, Next, Home and Open, which opens the viewer in the same query. From the
-viewer it starts at the viewed photo, and a single photo, an empty list or a shared page
+viewer it starts at the viewed photo, and a single-result viewer, an empty list or a shared page
 has no Play icon. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 
-Sign in: a request without credentials gets the sign-in page. Choose Continue
+Sign in: when address rules require credentials, a request without them gets the sign-in page. Choose Continue
 with Google or Facebook, or Sign in with a password, which raises the browser's
 Basic dialog. A person without an account at the gallery opens the invite link
 an admin sends, which binds the provider account to their user at the first
@@ -59,7 +59,7 @@ when one is set.
 Administer: an admin opens `/admin/`, adds a user with a filter, sets a
 password or sends an invite, unlinks a provider, deletes a user, and reads the
 Who sees what table. A saved change holds on the next request. A user who is
-deleted, or whose password or provider link changes, loses their sessions.
+deleted, or whose existing password or provider link changes, loses their sessions.
 
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
@@ -203,13 +203,13 @@ in People, normal Details, category covers or photo overlays.
 
 ### Inspect extraction in Debug detection
 
-1. Open Settings on Home and explicitly enable Debug detection.
+1. Open Home Settings → Debug and enable Show annotations.
 2. Return to a photo and inspect diagnostic Details and overlays.
-3. Disable Debug detection to return to normal photo presentation.
+3. Disable Show annotations to return to normal photo presentation.
 
-Debug is off by default and resets on reload. The annotation feature flag
+Debug is off by default. The explicit choice persists across reloads. The annotation feature flag
 suppresses it. The legacy overlay preference does not count as debug consent.
-The diagnostic view labels itself Debug detection. It owns raw model classes,
+The diagnostic view labels itself Debug annotations. It owns raw model classes,
 confidence, estimates and existing face-search diagnostic actions. Graphics
 context failures appear here for diagnosis when navigation itself succeeds.
 Shared viewers expose no Settings or debug. The switch changes display only,
@@ -271,8 +271,8 @@ file watcher loads the new database as one generation. Sources:
 [source fingerprint](go/internal/pipeline/import.go) and
 [database watcher](go/cmd/reveries/reload.go).
 
-**Failure:** A source import failure stops the server lifecycle when the server
-owns the watcher. A corrupt database replacement keeps the last valid
+**Failure:** The server logs a watched source import failure and keeps the import
+pending for retry. A corrupt database replacement keeps the last valid
 generation and makes readiness fail.
 
 ### Register and inspect a service plugin

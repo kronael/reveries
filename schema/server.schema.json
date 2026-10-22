@@ -46,7 +46,7 @@
           ]
         },
         "publicUrl": {
-          "description": "The public URL of the gallery instance. Its host is, besides localhost and IP literals, the only Host the server answers; any other Host gets 421. Its path is the path of the session cookie, and sign-in providers need an https URL.",
+          "description": "The public URL of the gallery instance. The server accepts any Host header. This URL supplies provider callbacks, the session cookie path and a trusted origin for writes. Sign-in providers need an https URL.",
           "examples": [
             "https://acme.com/gallery"
           ],
