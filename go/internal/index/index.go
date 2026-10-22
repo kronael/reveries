@@ -333,6 +333,14 @@ func RemoveJournal(indexFilename, journal string, dryRun bool) error {
 	return nil
 }
 
+// SkipVanished skips a missing child during a directory walk, preserving root errors.
+func SkipVanished(root, filename string, err error) error {
+	if filename != root && errors.Is(err, fs.ErrNotExist) {
+		return filepath.SkipDir
+	}
+	return err
+}
+
 func walk(
 	ctx context.Context,
 	base string,
@@ -346,7 +354,7 @@ func walk(
 	invalid := []string{}
 	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return walkErr
+			return SkipVanished(base, filename, walkErr)
 		}
 		if err := ctx.Err(); err != nil {
 			return err

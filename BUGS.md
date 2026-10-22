@@ -472,46 +472,6 @@ which of several parses `Parse` selects for existing queries.
 - **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
   as one token, and compare every contract query result.
 
-## RV180 — A source directory that goes missing logs one error line per poll (2026-10-19, open)
-
-`Watch` fingerprints the sources on every poll, 1 s by default. When a source
-directory is missing, `sourceFingerprint` fails and `Watch` reports the error
-and continues (`go/internal/pipeline/import.go:198-205`). The server callback
-logs each report as `Failed to import sources` at error level
-(`go/cmd/reveries/main.go:397`), so an unmounted disk writes 3,600 identical
-lines an hour.
-
-- **Severity:** low
-- **Scope:** server source watch, logging
-- **Affected:** a server whose source directory is unmounted or removed
-- **Source:** `go/internal/pipeline/import.go:198`, `go/cmd/reveries/main.go:397`
-- **Status:** open
-- **Fix:** report a scan error only when its text differs from the last one
-  reported, and report once when the scan works again.
-- **Test:** none yet; the entry records the defect without code.
-
-## RV181 — A directory that vanishes mid-scan still fails the index run (2026-10-19, open)
-
-The walk skips a file that is gone at its stat, but a directory that is
-removed between its listing and its read makes `WalkDir` call the callback
-with the read error, and the callback returns it
-(`go/internal/index/index.go:348`). The index update fails, and so does
-`run import`. `sourceFingerprint` has the same return
-(`go/internal/pipeline/import.go:266`). `Watch` tolerates the error only in its
-poll loop, where it reports it and tries again on the next poll. At startup
-(`go/internal/pipeline/import.go:170-173`) and after the startup import
-(`go/internal/pipeline/import.go:181-184`) the error ends `Watch`, and the
-server stops.
-
-- **Severity:** low
-- **Scope:** index walk, source fingerprint
-- **Affected:** a source tree that loses a directory while an update runs
-- **Source:** `go/internal/index/index.go:348`, `go/internal/pipeline/import.go:266`, `go/internal/pipeline/import.go:170`, `go/internal/pipeline/import.go:181`
-- **Status:** open
-- **Fix:** return `filepath.SkipDir` when `walkErr` is `fs.ErrNotExist` for a
-  path other than the root, in both walks.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV182 — The non-UTF-8 name warning goes to stderr, not to the server log (2026-10-19, open)
 
 `Update` prints `Skipped N names that are not valid UTF-8` with

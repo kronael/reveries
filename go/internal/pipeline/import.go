@@ -190,6 +190,7 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	}
 	ticker := time.NewTicker(watch.PollInterval)
 	defer ticker.Stop()
+	lastScanError := ""
 	for {
 		select {
 		case <-ctx.Done():
@@ -197,13 +198,15 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 		case now := <-ticker.C:
 			current, scanErr := sourceFingerprint(options.Sources)
 			if scanErr != nil {
-				if report != nil {
+				if scanErr.Error() != lastScanError && report != nil {
 					if err := report(ImportResult{}, scanErr); err != nil {
 						return err
 					}
 				}
+				lastScanError = scanErr.Error()
 				continue
 			}
+			lastScanError = ""
 			if current != observed {
 				observed = current
 				lastChange = now
@@ -264,7 +267,7 @@ func sourceFingerprint(sources []Source) (string, error) {
 		}
 		err = filepath.WalkDir(root, func(filename string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
-				return walkErr
+				return galleryindex.SkipVanished(root, filename, walkErr)
 			}
 			if entry.IsDir() {
 				return nil

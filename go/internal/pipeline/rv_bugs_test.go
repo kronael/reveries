@@ -8,8 +8,63 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
+
+func TestWatchReportsAMissingSourceOnceUntilASuccessfulScan(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		root := t.TempDir()
+		source := filepath.Join(root, "photos")
+		if err := os.Mkdir(source, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		options := ImportOptions{Sources: []Source{{Directory: source}}}
+		var reports atomic.Int32
+		var watchErr error
+		go func() {
+			watchErr = Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond},
+				func(_ ImportResult, err error) error {
+					if err != nil {
+						reports.Add(1)
+					}
+					return nil
+				})
+		}()
+		synctest.Wait()
+		if err := os.Remove(source); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(300 * time.Millisecond)
+		synctest.Wait()
+		if got := reports.Load(); got != 1 {
+			t.Errorf("missing source reports = %d, want 1 after 30 polls", got)
+		}
+		if err := os.Mkdir(source, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Millisecond)
+		synctest.Wait()
+		if got := reports.Load(); got != 1 {
+			t.Errorf("recovered source reports = %d, want 1", got)
+		}
+		if err := os.Remove(source); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(300 * time.Millisecond)
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		if got := reports.Load(); got != 2 {
+			t.Errorf("source missing again reports = %d, want 2", got)
+		}
+		if !errors.Is(watchErr, context.Canceled) {
+			t.Fatalf("Watch = %v, want cancellation", watchErr)
+		}
+	})
+}
 
 // Two sources that share one IndexFile are rejected before anything is
 // published.

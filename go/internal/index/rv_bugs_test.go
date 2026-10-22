@@ -2,12 +2,74 @@ package index
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
 	"time"
 )
+
+func TestSkipVanished(t *testing.T) {
+	missing := fmt.Errorf("read directory: %w", fs.ErrNotExist)
+	for _, test := range []struct {
+		name     string
+		filename string
+		err      error
+		want     error
+	}{
+		{"vanished child", "photos/gone", missing, filepath.SkipDir},
+		{"vanished root", "photos", missing, missing},
+		{"another error", "photos/gone", fs.ErrPermission, fs.ErrPermission},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := SkipVanished("photos", test.filename, test.err); !errors.Is(got, test.want) {
+				t.Fatalf("SkipVanished = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+type removeDirectoryContext struct {
+	context.Context
+	t         *testing.T
+	directory string
+	calls     int
+}
+
+func (ctx *removeDirectoryContext) Err() error {
+	ctx.calls++
+	if ctx.calls == 2 {
+		if err := os.Remove(ctx.directory); err != nil {
+			ctx.t.Fatal(err)
+		}
+	}
+	return ctx.Context.Err()
+}
+
+func TestUpdateSkipsADirectoryRemovedBetweenListingAndRead(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "photos")
+	gone := filepath.Join(source, "gone")
+	if err := os.MkdirAll(gone, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "kept.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := &removeDirectoryContext{
+		Context: context.Background(), t: t, directory: gone,
+	}
+	result, err := Update(ctx, source, filepath.Join(root, "i.idx"), Options{})
+	if err != nil {
+		t.Fatalf("vanished directory failed the index: %v", err)
+	}
+	if len(result.Index.Data) != 1 || result.Index.Data[0].Filename != "kept.jpg" {
+		t.Fatalf("index = %+v, want only kept.jpg", result.Index.Data)
+	}
+}
 
 // A source directory that is a symlink indexes its target's files;
 // filepath.WalkDir does not follow a symlinked root, so the walk yields
