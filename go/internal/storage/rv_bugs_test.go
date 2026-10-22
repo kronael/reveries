@@ -5,6 +5,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // A storage artifact is not world-writable under umask 022.
@@ -32,10 +33,34 @@ func TestPurgeRemovesLeftoverWriteTemporaries(t *testing.T) {
 	fixture := newPurgeFixture(t, base)
 	databaseFile := fixture.writeGzip("database.json.gz", []byte(`{"data":[]}`))
 	temporary := fixture.writeRelative("ab/cd/.gallery-write-123456", []byte("partial"))
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(temporary, old, old); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := PurgeOrphanFiles(PurgeOptions{StorageDir: fixture.storageDir, DatabaseFile: databaseFile}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(temporary); !os.IsNotExist(err) {
 		t.Fatalf("crash-leftover temporary survives purge: stat err=%v", err)
+	}
+}
+
+// Purge keeps a fresh write temporary that can belong to a running transcode.
+func TestPurgeKeepsYoungWriteTemporaries(t *testing.T) {
+	base := newStorageTestRoot(t)
+	fixture := newPurgeFixture(t, base)
+	databaseFile := fixture.writeGzip("database.json.gz", []byte(`{"data":[]}`))
+	temporary := fixture.writeRelative("ab/cd/.gallery-write-123456", []byte("partial"))
+	stats, err := PurgeOrphanFiles(PurgeOptions{
+		StorageDir: fixture.storageDir, DatabaseFile: databaseFile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(temporary); err != nil {
+		t.Fatalf("fresh write temporary missing after purge: %v", err)
+	}
+	if stats.RemovedFiles != 0 {
+		t.Fatalf("removed %d files, want 0", stats.RemovedFiles)
 	}
 }

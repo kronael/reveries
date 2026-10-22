@@ -472,41 +472,6 @@ which of several parses `Parse` selects for existing queries.
 - **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
   as one token, and compare every contract query result.
 
-## RV184 — Extractor `.failures-*` temporaries are created with mode 0600 (2026-10-19, open)
-
-The extractor writes `extraction-failures.ndjson` through `os.CreateTemp`,
-which opens the temporary with mode 0600, and renames it into place
-(`go/internal/extractor/pipeline.go:1206`). The file keeps 0600 whatever the
-umask, where every other storage writer uses `atomicfile.Create`, which
-applies the umask and keeps the mode of an existing target.
-
-- **Severity:** low
-- **Scope:** extractor, file modes
-- **Affected:** a second account that reads the storage directory, such as a backup job
-- **Source:** `go/internal/extractor/pipeline.go:1206`
-- **Status:** open
-- **Fix:** create the temporary with `atomicfile.Create`.
-- **Test:** none yet; the entry records the defect without code.
-
-## RV188 — Storage purge can delete the temporary file of a running video transcode (2026-10-20, open)
-
-`removeOrphan` deletes every `.gallery-write-*` file at depth 3 without an age
-check (`go/internal/storage/purge_orphan_files.go:223`). `renderTranscode`
-creates its output file with that prefix
-(`go/internal/extractor/pipeline.go:1112`) and runs the tool without a timeout,
-so a transcode can hold the file for as long as it runs. A `storage purge` that
-starts during the transcode unlinks the file, and the tool then writes into an
-unlinked inode: the stat after the tool fails and the transcode is lost.
-
-- **Severity:** low
-- **Scope:** storage purge, video extraction
-- **Affected:** an operator who runs `storage purge` while an extraction transcodes a video
-- **Source:** `go/internal/storage/purge_orphan_files.go:223`, `go/internal/extractor/pipeline.go:1112`
-- **Status:** open
-- **Fix:** skip a `.gallery-write-*` file whose modification time is under an
-  hour old.
-- **Test:** none yet; the entry records the defect without code.
-
 ## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
 
 The check probes `127.0.0.1:${REVERIES_PORT:-49179}` (`Dockerfile:72`). A

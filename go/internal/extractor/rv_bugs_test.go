@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"strconv"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -23,6 +24,23 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/storage"
 )
+
+// The extraction failures file follows the umask so another account can read it.
+func TestFailuresFilePermissionsFollowUmask(t *testing.T) {
+	old := syscall.Umask(0o022)
+	defer syscall.Umask(old)
+	dir := t.TempDir()
+	if err := writeFailures(dir, []Failure{{Entry: "one.jpg"}}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dir, "extraction-failures.ndjson"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o644 {
+		t.Fatalf("failures file mode = %v, want 0644 under umask 022", info.Mode().Perm())
+	}
+}
 
 // A video transcode through renderTranscode gets at least a ten-minute
 // budget, not the 30 s default ToolTimeout that nothing configures.

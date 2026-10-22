@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 var storageFilenamePattern = regexp.MustCompile(`^[a-z0-9]{36}-.*`)
@@ -220,7 +221,11 @@ func removeOrphan(
 	}
 	stats.Files++
 	stats.FileSize += float64(info.Size())
-	if !strings.HasPrefix(filename, writeTemporaryPrefix) {
+	if strings.HasPrefix(filename, writeTemporaryPrefix) {
+		if time.Since(info.ModTime()) < time.Hour {
+			return nil
+		}
+	} else {
 		if !storageFilenamePattern.MatchString(filename) {
 			return nil
 		}

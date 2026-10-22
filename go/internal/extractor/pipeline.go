@@ -1210,7 +1210,9 @@ func writeFailures(storageDir string, failures []Failure) error {
 	if err := os.MkdirAll(storageDir, 0o755); err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(storageDir, ".failures-*")
+	temporary, err := atomicfile.Create(
+		filepath.Join(storageDir, "extraction-failures.ndjson"), ".failures-",
+	)
 	if err != nil {
 		return err
 	}
