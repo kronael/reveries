@@ -83,13 +83,14 @@ const menuAction = async (page, name) => {
   }
   if (!(await page.getByRole('button', {name: 'Actions', exact: true}).isVisible()) && name === 'Select photos')
     await page.getByRole('button', {name: 'All photos', exact: true}).click()
-  await page.getByRole('button', {name: 'Actions', exact: true}).click()
+  const actions = page.getByRole('button', {name: 'Actions', exact: true})
+  if (await actions.isVisible()) await actions.click()
   await page.getByRole('button', {name, exact: true}).click()
 }
 
 const openDetails = async page => {
   if (!(await page.getByRole('complementary', { name: 'Details panel' }).isVisible())) {
-    await menuAction(page, 'Show details')
+    await menuAction(page, 'Details')
   }
   await expect(page.getByRole('complementary', { name: 'Details panel' })).toBeVisible()
 }
@@ -350,7 +351,6 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await expect(photo(prefixPage, 'city-night.jpg')).toBeVisible()
   await expect(photo(prefixPage, 'golden-retriever.jpg')).toHaveCount(0)
   await photo(prefixPage, 'city-night.jpg').click()
-  await prefixPage.getByRole('button', { name: 'Actions', exact: true }).click()
   await prefixPage.getByRole('button', { name: 'Copy link' }).click()
   await expect.poll(() => prefixPage.evaluate(() => navigator.clipboard.readText())).toBe(sharedURL)
   await prefixPage.goto(sharedURL)
@@ -497,8 +497,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
   await expect(page).toHaveURL(new RegExp(`/view/${initial.get('golden-retriever.jpg').id}$`))
   await expect(page.getByRole('img', { name: 'golden-retriever.jpg' })).toBeVisible()
   await openDetails(page)
-  await page.getByRole('button', {name: 'Actions', exact: true}).click()
-  const download = page.getByRole('link', { name: 'Download original', exact: true })
+  const download = page.getByRole('link', { name: 'Download', exact: true })
   const downloadURL = await download.getAttribute('href')
   expect(downloadURL).toContain('sources/source/golden-retriever.jpg')
   const source = await request.get(downloadURL)
@@ -523,8 +522,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
   const videoSource = video.locator('source')
   await expect(videoSource).toHaveAttribute('src', /video-preview-720\.mp4$/)
   await openDetails(page)
-  await page.getByRole('button', {name: 'Actions', exact: true}).click()
-  await expect(page.getByRole('link', { name: 'Download original', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Download', exact: true })).toBeVisible()
   await expect(page.getByText('Duration 00:01', { exact: true })).toBeVisible()
   await expect(page.getByText(/NaN/)).toHaveCount(0)
 

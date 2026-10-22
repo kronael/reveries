@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The viewer shows its tools (Edit tags, Details, Similar, Download, Copy link) in an open toolbox at the bottom edge, with labels. Settings → Tool labels off shows icons only.
 - The webapp bar offers Home. Browser Back, or Escape in the viewer and slideshow, goes back.
 - The server accepts any Host header. Sign-in controls gallery access.
 - Face extraction skips crops and descriptors for detections below the gallery's 0.7 score cutoff.

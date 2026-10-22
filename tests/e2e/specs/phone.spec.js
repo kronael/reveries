@@ -105,7 +105,6 @@ test.describe('sign-in, admin, account and slideshow', () => {
           const tile = page.locator('[data-photo]').first()
           const id = await tile.getAttribute('data-photo')
           await tile.getByRole('button', { name: /^Open / }).click()
-          await page.getByRole('button', { name: 'Actions' }).click()
           await page.getByRole('link', { name: 'Use as my picture' }).click()
           await expect(page.getByLabel(/^Picture/)).toHaveValue(id)
           await page.getByRole('button', { name: 'Save' }).click()

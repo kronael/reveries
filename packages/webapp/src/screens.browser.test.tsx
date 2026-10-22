@@ -1,5 +1,5 @@
 /** Responsive tools preserve photo space, focus, query context, and visible position. */
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
@@ -15,6 +15,58 @@ function seed(count = 2) {
 }
 
 describe('responsive screens', () => {
+  /** The phone toolbox clears the sheet and retains accessible names without labels. */
+  it('shows the viewer tools in an open toolbox and icons only without Tool labels', async () => {
+    await page.viewport(390, 844)
+    seed()
+    const viewer = renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
+    expect(screen.queryByRole('button', {name: 'Actions'})).toBeNull()
+    const buttons = within(toolbar).getAllByRole('button')
+    expect(buttons.map(button => button.textContent)).toEqual(['Edit tags', 'Details', 'Similar', 'Copy link'])
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect()
+      expect(box.width).toBeGreaterThanOrEqual(48)
+      expect(box.height).toBeGreaterThanOrEqual(48)
+      expect(box.left).toBeGreaterThanOrEqual(0)
+      expect(box.right).toBeLessThanOrEqual(390)
+      expect(box.top).toBeGreaterThan(422)
+    }
+    expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
+    await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
+    const panel = screen.getByRole('complementary', {name: 'Details panel'})
+    await waitFor(() => expect(toolbar.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(panel.getBoundingClientRect().top))
+    viewer.unmount()
+    const home = renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    const labels = screen.getByRole('checkbox', {name: 'Tool labels'}) as HTMLInputElement
+    expect(labels.checked).toBe(true)
+    await userEvent.click(labels)
+    expect(JSON.parse(localStorage.getItem('gallery-single-view')!).state.toolLabels).toBe(false)
+    home.unmount()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    const box = screen.getByRole('button', {name: 'Similar'}).getBoundingClientRect()
+    expect(box.width).toBe(48)
+    expect(box.height).toBe(48)
+  })
+
+  /** Video tools clear the native controls at the bottom edge. */
+  it('keeps the open toolbox above native video controls', async () => {
+    await page.viewport(390, 844)
+    seed()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({
+      id: 'photo-0', type: 'video', duration: 1, previews: ['video-preview-720.mp4'],
+    }))))
+    renderGallery('/view/photo-0')
+    await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
+    const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
+    expect(document.querySelector('.viewer')!.getBoundingClientRect().bottom -
+      toolbar.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(72)
+  })
+
   /** List, viewer and slideshow bars omit Return; viewer Escape restores the list. */
   it('keeps Home without Return in the bar and leaves the viewer with Escape', async () => {
     seed()
@@ -108,11 +160,11 @@ describe('responsive screens', () => {
     await userEvent.click(await findTile('photo-20'))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     const viewer = screen.getByLabelText('Current URL').textContent
-    await menuAction('Find similar photos')
+    await menuAction('Similar')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/similar/photo-20'))
     await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
-    await menuAction('Show details')
+    await menuAction('Details')
     await userEvent.click(await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer'))
     await act(() => router.navigate(-1))
@@ -393,16 +445,15 @@ describe('responsive screens', () => {
     expect(screen.queryByRole('button', {name: 'Open map'})).toBeNull()
   })
 
-  it('renders Menu after a fileless entry arrives', async () => {
+  it('renders tools after a fileless entry arrives', async () => {
     seed()
     worker.use(http.get('*/api/entry/:id', () =>
       HttpResponse.json(imageEntry({id: 'photo-0', files: undefined, description: 'Fileless entry loaded'}))))
     renderGallery('/view/photo-0')
-    await menuAction('Show details')
+    await menuAction('Details')
     await screen.findByText('Fileless entry loaded')
-    await userEvent.click(screen.getByRole('button', {name: /^Actions$/}))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
-    expect(screen.queryByRole('link', {name: /Download original/})).toBeNull()
+    expect(screen.queryByRole('link', {name: /Download/})).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -433,13 +484,11 @@ describe('responsive screens', () => {
     home.unmount()
     const viewer = renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.getByRole('link', {name: 'Use as my picture'}).getAttribute('href'))
       .toMatch(/\/auth\/\?picture=photo-0$/)
     viewer.unmount()
     renderGallery('/share/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
@@ -454,7 +503,6 @@ describe('responsive screens', () => {
     home.unmount()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
@@ -465,7 +513,7 @@ describe('responsive screens', () => {
       id: 'photo-0', type: 'video', duration, previews: ['video-preview-720.mp4'],
     }))))
     renderGallery('/view/photo-0')
-    await menuAction('Show details')
+    await menuAction('Details')
     expect(await screen.findByText('Duration 00:01')).toBeTruthy()
   })
 
@@ -478,11 +526,11 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
     act(() => fireEvent.play(document.querySelector('video')!))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull())
     await userEvent.keyboard('{ArrowRight}')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Actions$/})).toBeTruthy())
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Copy link$/})).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull(), {timeout: 3000})
   })
 
   it('fades idle viewer chrome, removes its focus targets, and restores it by keyboard', async () => {
@@ -491,12 +539,14 @@ describe('responsive screens', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-1'))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Actions$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull(), {timeout: 3000})
     await userEvent.keyboard('/')
     expect(screen.queryByRole('textbox')).toBeNull()
     await userEvent.keyboard('t')
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Actions$/})).toBeTruthy())
-    await userEvent.click(screen.getByRole('button', {name: /^Actions$/}))
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Copy link$/})).toBeTruthy())
+    const copy = screen.getByRole('button', {name: 'Copy link'})
+    for (let i = 0; i < 10 && document.activeElement !== copy; i++) await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(copy)
     await new Promise(resolve => setTimeout(resolve, 2100))
     expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
   })

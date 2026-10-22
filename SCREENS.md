@@ -14,8 +14,8 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button has focus; arrows and Escape always |
-| Viewer | Contained photo or native video, useful contextual Actions | Home, tap/swipe/keyboard movement when possible, Escape to go back, Use as my picture for a signed-in user outside a shared page |
-| Settings | Tag changes after a failed tag write, Account for a signed-in user, Enable animations and Debug → Show annotations, both off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle either preference and Close |
+| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, Escape to go back, Use as my picture for a signed-in user outside a shared page |
+| Settings | Tag changes after a failed tag write, Account for a signed-in user, Enable animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
@@ -78,10 +78,10 @@ basic slideshow remain planned advanced requirements.
 | `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home |
 | `/browse/:category` | Vertical years with horizontal group rails | Home, real group tiles, strip arrows where needed |
 | `/photos?q=<query>` | Scoped group photos | Home, Select photos when editable |
-| `/view/:id?q=<query>` | Photo or video viewer | Home, Play slideshow from this photo, contextual Actions, movement when possible, Escape to go back |
+| `/view/:id?q=<query>` | Photo or video viewer | Home, Play slideshow from this photo, the toolbox, movement when possible, Escape to go back |
 | `/similar/:id` and `/faces/:id/:index` | Existing query photos | Home, no Search field |
 | `/map?q=<query>` | Existing map | Home, map controls, View photos with query preserved |
-| `/share/:id` | Single visible photo | Restricted photo Actions, no Home/search/debug/adjacent movement |
+| `/share/:id` | Single visible photo | Restricted photo tools, no Home/search/debug/adjacent movement |
 
 All paths respect the configured deployment prefix. Unknown or disabled
 category routes replace history with Home. Existing `/years` opens Years
@@ -169,13 +169,15 @@ resuming submitted results. Search and browsing never enable selection.
 Structured filters, semantic descriptions and explicit query order remain
 server-owned. Date-descending remains the default, not relevance ranking.
 
-### Viewer and contextual photo actions
+### Viewer and photo tools
 
 The viewer uses black behind a contained image. Home stays in the bar; browser Back or Escape goes back.
-Actions lists only Edit tags, Details, Find similar photos, permitted originals
-and Copy link, plus Use as my picture (`auth/?picture=<id>`) for a signed-in
-user outside a shared page. It has no category catalogue or Search. Multiple originals expand
-inside the same Actions surface. Details owns the location link and useful
+An open toolbox at the bottom edge of the photo holds only Edit tags, Details,
+Similar, Download for permitted originals and Copy link, plus Use as my picture
+(`auth/?picture=<id>`) for a signed-in user outside a shared page. Each tool shows
+its icon over its name; Settings → Tool labels off shows icons only. It has no
+category catalogue or Search. Multiple originals expand inside Download. The
+viewer bar has no Actions menu. Details owns the location link and useful
 metadata. Show in all photos appears only for a limiting query.
 
 The bar overlays the photo on a dark top scrim and names the date and the

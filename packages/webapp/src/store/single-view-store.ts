@@ -5,17 +5,19 @@ export function useSingleView() {
     try {
       const state = JSON.parse(localStorage.getItem('gallery-single-view') || '{}').state
       return {showAnnotations: state?.debugAnnotations === true,
-        reduceMotion: state?.reduceMotion !== false}
+        reduceMotion: state?.reduceMotion !== false, toolLabels: state?.toolLabels !== false}
     } catch {
-      return {showAnnotations: false, reduceMotion: true}
+      return {showAnnotations: false, reduceMotion: true, toolLabels: true}
     }
   })
   function save(next: typeof preferences) {
     setPreferences(next)
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {
-      debugAnnotations: next.showAnnotations, reduceMotion: next.reduceMotion}, version: 0}))
+      debugAnnotations: next.showAnnotations, reduceMotion: next.reduceMotion,
+      toolLabels: next.toolLabels}, version: 0}))
   }
   return {...preferences,
     setShowAnnotations: (show: boolean) => save({...preferences, showAnnotations: show}),
-    setReduceMotion: (reduce: boolean) => save({...preferences, reduceMotion: reduce})}
+    setReduceMotion: (reduce: boolean) => save({...preferences, reduceMotion: reduce}),
+    setToolLabels: (toolLabels: boolean) => save({...preferences, toolLabels})}
 }

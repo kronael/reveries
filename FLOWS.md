@@ -149,7 +149,7 @@ A shared viewer provides no Home excursion or query-expanding Escape action.
 1. Open a photo tile within its query.
 2. Use arrows, swipes or keyboard movement when adjacent results exist.
 3. Zoom or pan a photo, or use native video playback controls.
-4. Open Actions for Details, tags, similar photos, originals, Copy link or,
+4. Use the toolbox for Details, tags, similar photos, originals, Copy link or,
    signed in, Use as my picture.
 5. Use browser Back or Escape to restore the query photos and viewed row.
 
@@ -169,7 +169,7 @@ No overlay can block a link, input or native video control.
 
 ### Tag a selected group or one photo
 
-1. Choose Select photos in a photo stream, or Edit tags in a photo's Actions.
+1. Choose Select photos in a photo stream, or Edit tags in a photo's toolbox.
 2. Select loaded target photos when editing a group.
 3. Open Edit tags and check the target count and thumbnails.
 4. Type a tag and choose Add, or choose a recent tag.

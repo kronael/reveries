@@ -170,6 +170,20 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .viewer-controls > button:hover { background: rgb(0 0 0 / .6); }
 .previous { left: var(--space-3); }
 .next { right: var(--space-3); }
+.toolbox {
+  position: absolute; left: var(--space-3); right: var(--space-3); bottom: var(--space-3);
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: var(--space-1);
+}
+.viewer:has(video) .toolbox { bottom: 72px; }
+.toolbox > * { pointer-events: auto; }
+.toolbox :is(button, a, summary) {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 48px; min-height: 48px; padding: 4px 8px; border: 0; border-radius: 8px;
+  background: rgb(0 0 0 / .4); color: #fff; font-size: 14px; text-decoration: none;
+}
+.toolbox :is(button, a, summary):hover { background: rgb(0 0 0 / .6); }
+.toolbox details a { display: block; min-height: 44px; padding: 12px; margin-top: var(--space-1); }
+.toolbox p { flex-basis: 100%; margin: 0; padding: var(--space-2); background: var(--surface); text-align: center; }
 .chrome-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
 .slideshow {
   flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;

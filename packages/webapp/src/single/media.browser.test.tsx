@@ -91,7 +91,7 @@ describe('media elements', () => {
       {gender: 'female', age: 22.3, descriptorModel: 'face-api'},
     ], tagQueries: [{name: 'summer trip', query: 'tag:"summer trip"'}, {name: 'unrepresentable', error: 'cannot quote tag'}]}))))
     renderGallery('/view/one')
-    await menuAction('Show details')
+    await menuAction('Details')
     expect(screen.queryByText('Face')).toBeNull()
     expect(screen.queryByText('female (~22y)')).toBeNull()
     expect(screen.queryByText(/Debug annotations/)).toBeNull()
@@ -141,7 +141,7 @@ describe('media elements', () => {
   it('RV168: shows zero latitude and longitude with a map action', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await menuAction('Show details')
+    await menuAction('Details')
     const button = await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'})
     await userEvent.click(button)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
@@ -166,7 +166,7 @@ describe('media elements', () => {
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
-    await menuAction('Show details')
+    await menuAction('Details')
     await screen.findByRole('complementary')
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
@@ -182,11 +182,13 @@ describe('media elements', () => {
 
   it('focuses Add tag on a desktop viewport and leaves it unfocused on a phone', async () => {
     seedViewer()
-    renderGallery('/view/one')
+    const viewer = renderGallery('/view/one')
     await menuAction('Edit tags')
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox', {name: 'Add tag'})))
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
+    viewer.unmount()
     await page.viewport(390, 844)
+    renderGallery('/view/one')
     await menuAction('Edit tags')
     expect(document.activeElement).not.toBe(await screen.findByRole('combobox', {name: 'Add tag'}))
   })
@@ -261,7 +263,7 @@ describe('media elements', () => {
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', date: 'not-a-date'}))))
     renderGallery('/view/one')
     expect(await screen.findByText('not-a-date · 1 of 1')).toBeTruthy()
-    await menuAction('Show details')
+    await menuAction('Details')
     expect(await screen.findByRole('link', {name: 'not-a-date'})).toBeTruthy()
   })
 
@@ -274,7 +276,7 @@ describe('media elements', () => {
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
       files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 468787, type: 'image'}]}))))
     renderGallery('/view/one')
-    await menuAction('Show details')
+    await menuAction('Details')
     const day = await screen.findByRole('link', {name: date})
     expect(screen.getByText('Summer image.jpg · 457.8 KB').getAttribute('title')).toBe('Trips/Summer image.jpg')
     await userEvent.click(day)
@@ -282,7 +284,7 @@ describe('media elements', () => {
       .toBe('/photos?q=year%3A2024+month%3A06+day%3A01'))
   })
 
-  it.each(['Show details', 'Edit tags'])('moves to the next photo while %s is open', async action => {
+  it.each(['Details', 'Edit tags'])('moves to the next photo while %s is open', async action => {
     seedViewer()
     renderGallery('/view/one')
     await menuAction(action)
@@ -343,8 +345,7 @@ describe('media elements', () => {
     window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
     renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    const link = await screen.findByRole('link', {name: 'Download original'})
+    const link = await screen.findByRole('link', {name: 'Download'})
     expect(link.getAttribute('href')).toBe(`${location.origin}/reveries/api/sources/Camera%20roll/Trips/Summer%20image.jpg`)
     expect(getHigherPreviewUrl(item().previews, 100)).toBe(`${location.origin}/reveries/files/image-preview-128.jpg`)
     expect(toAbsoluteUrl('share/one')).toBe(`${location.origin}/reveries/share/one`)
@@ -356,10 +357,9 @@ describe('media elements', () => {
     renderGallery('/view/one')
     expect(screen.queryByRole('button', {name: /Return/})).toBeNull()
     expect(screen.queryByRole('button', {name: 'Next photo'})).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    for (const name of ['Show details', 'Edit tags', 'Find similar photos'])
+    for (const name of ['Details', 'Edit tags', 'Similar'])
       expect(screen.queryByRole('button', {name})).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.getByRole('toolbar', {name: 'Tools'}).textContent).toBe('Copy link')
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}isam')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')

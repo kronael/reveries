@@ -5,6 +5,7 @@ import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
+import { Tools } from './Tools'
 import { Icon } from '../navbar/Icon'
 
 export function MediaView() {
@@ -132,6 +133,7 @@ export function MediaView() {
           disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
           onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
       </>}
+      {media && <Tools />}
     </div>
   </main>
 }

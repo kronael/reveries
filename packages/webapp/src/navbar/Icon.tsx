@@ -4,6 +4,12 @@ const paths = {
   home: 'M4 11 12 4l8 7M6 9.5V20h12V9.5',
   play: 'M7 4v16l13-8z',
   pause: 'M8 5v14M16 5v14',
+  tag: 'M3 3h8l10 10-8 8L3 11zm4.5 4.5h.01',
+  details: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 8v5m0-8v.01',
+  similar: 'M8 8h12v12H8zM4 16V4h12',
+  download: 'M12 4v12m-5-5 5 5 5-5M5 20h14',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8M4 21a8 8 0 0 1 16 0',
   search: 'M10 4a6 6 0 1 0 0 12 6 6 0 1 0 0-12m5 11 5 5',
   more: 'M11 5a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 7a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
   settings: 'M19.3 9.8 21.9 10.4 21.9 13.6 19.3 14.2 18.7 15.6 20.1 17.9 17.9 20.1 15.6 18.7 14.2 19.3 ' +
@@ -12,7 +18,9 @@ const paths = {
     'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
 }
 
-export function Icon({name}: {name: keyof typeof paths}) {
+export type IconName = keyof typeof paths
+
+export function Icon({name}: {name: IconName}) {
   return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
 }

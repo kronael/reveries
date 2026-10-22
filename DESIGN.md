@@ -23,8 +23,8 @@ in a horizontal strip with a visible active underline/border and focus.
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
 with at least a 48 px target; it expands inline. Home stays in the bar.
 Browser Back goes back. Escape also goes back in the viewer and slideshow.
-Useful photo actions remain one contextual Actions surface. There is no
-new floating toolbar or generic route menu.
+Useful photo actions sit in one open viewer toolbox. There is no generic
+route menu.
 
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
 `--surface-2` on hover and while their menu is open, and the teal focus ring.
@@ -33,8 +33,8 @@ Home, a magnifier is Search, a gear is Settings, three dots are Actions. A
 signed-in user's picture replaces the gear as a 32 px circle. Every
 screen orders them Home, title, Search, Settings or Actions; the title
 takes the free width, so Settings or Actions sits at the right edge on desktop
-and phone alike. Menu items are full-width, left-aligned 48 px rows in `--ink`,
-Download original included. The category strip uses the same ghost buttons:
+and phone alike. The viewer bar has no Actions. Menu items are full-width,
+left-aligned 48 px rows in `--ink`. The category strip uses the same ghost buttons:
 the current category in `--ink` with a 3 px teal underline, the others in
 `--ink-2`. Rail arrows are ghost chevrons, shown only on a fine pointer and
 only when the rail overflows. The one filled style, `.primary`, is teal with
@@ -65,6 +65,9 @@ native and tall sections stay readable. Photo/search grids do not use year snap.
 Animations default off. Settings exposes Enable animations for retained fades
 and panel motion. The operating system’s reduced-motion preference overrides
 this switch.
+
+Tool labels default on. Settings → Tool labels off shows the viewer toolbox as
+icons only. The choice persists through the same preference module.
 
 Annotations default off. Settings then Debug then Show annotations gates boxes
 and raw confidence/model rows together. Off immediately removes both. Explicit
@@ -283,7 +286,11 @@ choices that require runtime verification.
 ### Viewer, metadata and diagnostics
 
 The viewer uses pure black and object-fit contain. Home stays in the bar; browser Back or Escape goes back.
-One contextual Actions control provides photo tasks. The bar overlays the
+One toolbox at the bottom edge provides photo tasks: 48 px targets on the
+arrows' translucent black, each a 24 px icon over its 14 px name, or the icon
+alone with Tool labels off. It wraps to a second row when the width runs out,
+sits 72 px up over a video so the native controls stay free, stays above the
+phone sheet and beside the desktop panel, and hides with the chrome. The bar overlays the
 photo on a top scrim, black at 70 percent fading out below the bar, with the
 date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
 48 px translucent black circle at the media's vertical centre, shown with the
@@ -291,8 +298,8 @@ chrome. One result has
 no arrows. Swipes and keyboard movement share the same query. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 
-Fine-pointer chrome fades after two idle seconds. Focus, open panels and
-Actions keep it visible. A media tap restores it. Hidden chrome leaves the focus
+Fine-pointer chrome fades after two idle seconds. Focus and open panels
+keep it visible. A media tap restores it. Hidden chrome leaves the focus
 order. Reduced motion disables those opacity transitions as well as spatial
 motion. Normal Details omits empty camera fields and negative sentinel values.
 It leads with useful date, location, files and dimensions. Technical ID is last.
