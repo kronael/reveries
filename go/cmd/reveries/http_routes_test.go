@@ -145,6 +145,40 @@ func httpCall(
 	return response.StatusCode, response.Header, data
 }
 
+func TestHashedAssetsAreImmutable(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	for _, name := range []string{"assets/index-AbC123xy.js", "favicon.ico"} {
+		if err := os.WriteFile(filepath.Join(gallery.webapp, name), []byte("asset"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := startHTTPTestGallery(t, gallery)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		for _, test := range []struct {
+			path   string
+			status int
+			cache  string
+		}{
+			{"/assets/index-AbC123xy.js", http.StatusOK, "public, max-age=31536000, immutable"},
+			{"/favicon.ico", http.StatusOK, "public, max-age=3600"},
+			{"/assets/index-none.js", http.StatusNotFound, ""},
+			{"/", http.StatusOK, "no-store, no-cache"},
+			{"/index.html", http.StatusOK, "no-store, no-cache"},
+			{"/view/" + searchFirstID, http.StatusOK, "no-store, no-cache"},
+		} {
+			t.Run(method+test.path, func(t *testing.T) {
+				status, header, _ := httpCall(
+					t, server.Client(), method, server.URL+test.path, "", nil,
+				)
+				if status != test.status || header.Get("Cache-Control") != test.cache {
+					t.Fatalf("status = %d, Cache-Control = %q; want %d, %q",
+						status, header.Get("Cache-Control"), test.status, test.cache)
+				}
+			})
+		}
+	}
+}
+
 func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
 	server := startHTTPTestGallery(t, gallery)

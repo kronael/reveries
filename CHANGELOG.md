@@ -8,6 +8,7 @@
 
 ### Changed
 
+- Browsers cache content-hashed webapp assets for a year to speed up repeat visits.
 - The viewer downloads the original photo only when you zoom in, not at fit size.
 - Previews and other storage files are checked with the server on each visit (a 304 when unchanged) instead of being cached for two days, so a re-extracted preview no longer shows stale. Copies cached before the upgrade can still show for up to two days.
 

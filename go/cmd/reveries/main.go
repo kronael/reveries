@@ -660,6 +660,10 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				// Response completion makes a close error unactionable.
 				defer handle.Close() //nolint:errcheck
 				writer.Header().Set("Cache-Control", "public, max-age=3600")
+				// Vite writes only content-hashed names into assets/.
+				if strings.HasPrefix(request.URL.Path, "/assets/") {
+					writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
 				server.ServeOpenFile(writer, request, handle, info)
 				return
 			}
