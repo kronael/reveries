@@ -94,6 +94,7 @@ type userConfig struct {
 	Facebook string  `json:"facebook" yaml:"facebook,omitempty"`
 	Invite   string  `json:"invite" yaml:"invite,omitempty"`
 	Invited  string  `json:"invited" yaml:"invited,omitempty"`
+	Share    string  `json:"share" yaml:"share,omitempty"`
 }
 
 type ruleConfig struct {

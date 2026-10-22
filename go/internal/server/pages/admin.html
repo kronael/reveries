@@ -16,7 +16,13 @@
   </form>{{end}}
   {{end}}
   {{if .InviteLink}}<label>Invite link, {{.InviteNote}}<input readonly value="{{.InviteLink}}"></label>{{end}}
+  {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
   {{if $.Editable}}
+  {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-share">
+    <button type="submit">Remove share link for {{$username}}</button>
+  </form>{{else if .CanShare}}<form method="post" action="{{$.Base}}users/{{$username}}/share">
+    <button type="submit">Create share link for {{$username}}</button>
+  </form>{{end}}
   {{if .CanInvite}}<form method="post" action="{{$.Base}}users/{{$username}}/invite">
     <button type="submit">Invite {{$username}}</button>
   </form>{{end}}

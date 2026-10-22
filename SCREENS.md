@@ -19,7 +19,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
-| Admin `/admin/` | One section per user with name, filter, admin flag, provider state, invite link and the count of photos the user sees, then Add a user and a Who sees what table that scrolls sideways | Save, Invite, Cancel the invite, Unlink, Delete, Add user |
+| Admin `/admin/` | One section per user with name, filter, admin flag, provider state, invite link, share link and the count of photos the user sees, then Add a user and a Who sees what table that scrolls sideways | Save, Invite, Cancel the invite, Create share link, Remove share link, Unlink, Delete, Add user |
 
 Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 

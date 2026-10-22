@@ -73,6 +73,8 @@ type AdminUser struct {
 	CanInvite    bool
 	InviteLink   string
 	InviteNote   string
+	CanShare     bool
+	ShareLink    string
 }
 
 // AdminGroup is one kind of row of the table; Omitted counts the rows left out.

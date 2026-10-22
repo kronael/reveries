@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/plugins"
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -137,6 +138,14 @@ func validateUsers(users []userConfig) error {
 			return fmt.Errorf("user %q is listed twice", name)
 		}
 		seen[name] = true
+		if user.Share != "" {
+			if user.Admin {
+				return fmt.Errorf("share user %q cannot be an admin", name)
+			}
+			if user.Filter == nil || strings.TrimSpace(*user.Filter) == "" {
+				return fmt.Errorf("share user %q needs a filter", name)
+			}
+		}
 		admin = admin || user.Admin
 		for provider := range providers {
 			id := *user.link(provider)
@@ -223,7 +232,8 @@ func lostCredential(before userConfig, users []userConfig) bool {
 	after := users[index]
 	return replaced(before.Password, after.Password) ||
 		replaced(before.Google, after.Google) ||
-		replaced(before.Facebook, after.Facebook)
+		replaced(before.Facebook, after.Facebook) ||
+		replaced(before.Share, after.Share)
 }
 
 func replaced(before, after string) bool {

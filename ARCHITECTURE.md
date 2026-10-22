@@ -301,11 +301,12 @@ Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
 `server.auth.usersFile` names a YAML list of users. It excludes
 `server.auth.users`, and setting both is a startup error. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
-`facebook`, `invite` and `invited`. A username matches
+`facebook`, `invite`, `invited` and `share`. A user with `share` is a share user:
+it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. A password is
 `{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
 `{SHA256-salted}`. A user
-with no password, no provider id and no invite cannot sign in, and the admin
+with no password, no provider id, no invite and no share token cannot sign in, and the admin
 page says so. Inline `server.auth.users` stay for a static setup: their admin
 and account pages are read-only.
 

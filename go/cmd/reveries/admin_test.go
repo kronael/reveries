@@ -285,6 +285,78 @@ func TestAdminPageOfInlineUsersIsReadOnly(t *testing.T) {
 	}
 }
 
+func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+
+		"- username: anna\n  filter: tag:wedding\n")
+	gallery.config.Server.PublicURL = "https://example.com/reveries/"
+	routes := gallery.routes()
+	page := getPage(routes, "/admin/", "root:rootpw")
+	if !strings.Contains(page, "Create share link for anna") ||
+		strings.Contains(page, "Create share link for root") {
+		t.Fatal("share creation is not limited to a filtered non-admin user")
+	}
+
+	created := postAs("root:rootpw", "/admin/users/anna/share", nil).serve(routes)
+	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "../../" {
+		t.Fatalf("create share: status %d to %q, want 303 to ../../",
+			created.Code, created.Header().Get("Location"))
+	}
+	share := regexp.MustCompile(`(?m)^\s+share: ([A-Z2-7]{26})$`).FindSubmatch(readBytes(t, file))
+	if share == nil {
+		t.Fatalf("users file lacks a 26-character share token: %s", readBytes(t, file))
+	}
+	page = getPage(routes, "/admin/", "root:rootpw")
+	link := `value="https://example.com/reveries/auth/share/` + string(share[1]) + `"`
+	if !strings.Contains(page, link) || !strings.Contains(page, "Remove share link for anna") ||
+		strings.Contains(page, "Create share link for anna") ||
+		strings.Contains(page, "this user cannot sign in") {
+		t.Fatal("admin page lacks the share link or shows the wrong sign-in state")
+	}
+
+	token := gallery.sessions.start("anna")
+	request := adminCall{path: "/api/database.json", headers: sessionHeader(token)}
+	if got := request.serve(routes).Code; got != http.StatusOK {
+		t.Fatalf("anna's session: status %d, want 200", got)
+	}
+	cancelled := postAs("root:rootpw", "/admin/users/anna/cancel-share", nil).serve(routes)
+	if cancelled.Code != http.StatusSeeOther ||
+		cancelled.Header().Get("Location") != "../../" {
+		t.Fatalf("cancel share: status %d to %q", cancelled.Code, cancelled.Header().Get("Location"))
+	}
+	if strings.Contains(string(readBytes(t, file)), "share:") {
+		t.Error("the users file keeps the cancelled share token")
+	}
+	if got := request.serve(routes).Code; got != http.StatusUnauthorized {
+		t.Errorf("anna's revoked session: status %d, want 401", got)
+	}
+	page = getPage(routes, "/admin/", "root:rootpw")
+	if strings.Contains(page, "/auth/share/") || !strings.Contains(page, "Create share link for anna") {
+		t.Error("the admin page keeps the cancelled share link")
+	}
+}
+
+func TestAdminRefusesAlbumShareLinksWithoutAFilterOrForAnAdmin(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+
+		"- username: anna\n- username: empty\n  filter: '  '\n"+
+		"- username: boss\n  admin: true\n  filter: tag:wedding\n")
+	routes := gallery.routes()
+	before := string(readBytes(t, file))
+	page := getPage(routes, "/admin/", "root:rootpw")
+	if strings.Contains(page, "Create share link") {
+		t.Error("the admin page offers share creation for an ineligible user")
+	}
+	for _, name := range []string{"root", "boss", "anna", "empty", "nobody"} {
+		path := "/admin/users/" + name + "/share"
+		recorder := postAs("root:rootpw", path, nil).serve(routes)
+		if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), name) {
+			t.Errorf("share for %s: status %d, want 400 naming the user", name, recorder.Code)
+		}
+		if string(readBytes(t, file)) != before {
+			t.Errorf("share for %s changed the users file", name)
+		}
+	}
+}
+
 const (
 	familyEntry  = "1111111111111111111111111111111111111111"
 	sharedEntry  = "2222222222222222222222222222222222222222"
@@ -525,6 +597,8 @@ func TestAnAdminErrorPageKeepsItsFormsPointingAtTheAdminRoutes(t *testing.T) {
 		"/admin/users/root/delete",
 		"/admin/users/nobody/invite",
 		"/admin/users/nobody/cancel-invite",
+		"/admin/users/nobody/share",
+		"/admin/users/nobody/cancel-share",
 		"/admin/users/bob/unlink/google",
 	} {
 		recorder := adminCall{

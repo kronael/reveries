@@ -61,6 +61,7 @@ func TestUsersFileHoldsEveryPasswordSchemeAndRoundTrips(t *testing.T) {
 		},
 		{Username: "provider", Google: "1234567890", Facebook: "42", Picture: "abc"},
 		{Username: "invited", Invite: "token", Invited: "2026-10-18T10:00:00Z"},
+		{Username: "shared", Share: "share-token", Filter: text("tag:wedding")},
 	}
 	file := filepath.Join(t.TempDir(), "users.yml")
 	if err := writeUsersFile(file, users); err != nil {
@@ -72,6 +73,70 @@ func TestUsersFileHoldsEveryPasswordSchemeAndRoundTrips(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, users) {
 		t.Errorf("read back %+v, want %+v", got, users)
+	}
+}
+
+func TestUsersFileWithoutShareSavesByteIdentical(t *testing.T) {
+	const original = rootUsers + "- username: anna\n  filter: tag:wedding\n"
+	gallery, file := newUsersGallery(t, original)
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		return users, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(readBytes(t, file)); got != original {
+		t.Errorf("users file changed on save:\n%s\nwant:\n%s", got, original)
+	}
+}
+
+func TestUsersFileRefusesAShareUserWithAdminOrWithoutAFilter(t *testing.T) {
+	for name, fields := range map[string]string{
+		"admin":      "  admin: true\n  filter: tag:wedding\n",
+		"no-filter":  "",
+		"empty":      "  filter: ''\n",
+		"whitespace": "  filter: '  '\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "users.yml")
+			data := rootUsers + "- username: anna\n  share: token\n" + fields
+			if err := os.WriteFile(file, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			config := newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+			_, err := loadGallery(config)
+			if err == nil || !strings.Contains(err.Error(), "anna") {
+				t.Errorf("startup error = %v, want one naming anna", err)
+			}
+		})
+	}
+}
+
+func TestUsersShareTokenReplacementEndsSessions(t *testing.T) {
+	for _, after := range []string{"first", "second", ""} {
+		t.Run("token="+after, func(t *testing.T) {
+			gallery, _ := newUsersGallery(t, rootUsers+
+				"- username: anna\n  filter: tag:wedding\n  share: first\n")
+			token := gallery.sessions.start("anna")
+			routes := gallery.routes()
+			err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+				users[1].Share = after
+				return users, nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := http.StatusUnauthorized
+			if after == "first" {
+				want = http.StatusOK
+			}
+			got := adminCall{
+				path: "/api/database.json", headers: sessionHeader(token),
+			}.serve(routes).Code
+			if got != want {
+				t.Errorf("session after token %q: status %d, want %d", after, got, want)
+			}
+		})
 	}
 }
 

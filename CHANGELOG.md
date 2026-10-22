@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Admins can create and remove album share links for filtered users without admin access.
+
 ### Changed
 
 - Cards in a year row sort by their newest photo, newest first.

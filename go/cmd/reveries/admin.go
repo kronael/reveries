@@ -38,6 +38,12 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		"/admin/users/{name}/cancel-invite": methods(
 			http.HandlerFunc(gallery.handleAdminCancelInvite), http.MethodPost,
 		),
+		"/admin/users/{name}/share": methods(
+			http.HandlerFunc(gallery.handleAdminShare), http.MethodPost,
+		),
+		"/admin/users/{name}/cancel-share": methods(
+			http.HandlerFunc(gallery.handleAdminCancelShare), http.MethodPost,
+		),
 		"/admin/users/{name}/unlink/{provider}": methods(
 			http.HandlerFunc(gallery.handleAdminUnlink), http.MethodPost,
 		),
@@ -168,6 +174,20 @@ func (gallery *Gallery) handleAdminCancelInvite(writer http.ResponseWriter, requ
 	})
 }
 
+func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
+	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+		user.Share = rand.Text()
+		return nil
+	})
+}
+
+func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, request *http.Request) {
+	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+		user.Share = ""
+		return nil
+	})
+}
+
 func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("provider")
 	gallery.editAdminUser(writer, request, "../../../", func(user *userConfig) error {
@@ -248,14 +268,19 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			Filter:   filter,
 			Admin:    user.Admin,
 			Count:    len(seen[column]),
+			CanShare: !user.Admin && strings.TrimSpace(filter) != "",
 			CannotSignIn: user.Password == "" && user.Google == "" &&
-				user.Facebook == "" && user.Invite == "",
+				user.Facebook == "" && user.Invite == "" && user.Share == "",
 			Links:     links,
 			CanInvite: slices.ContainsFunc(links, func(link pages.Link) bool { return !link.Linked }),
 		}
 		if user.Invite != "" && len(links) > 0 {
 			shown.InviteLink = gallery.inviteLink(user.Invite)
 			shown.InviteNote = inviteNote(user)
+		}
+		if user.Share != "" {
+			shown.ShareLink = strings.TrimSuffix(gallery.config.Server.PublicURL, "/") +
+				"/auth/share/" + user.Share
 		}
 		data.Users = append(data.Users, shown)
 	}
