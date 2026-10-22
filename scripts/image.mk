@@ -3,7 +3,7 @@ DOCKER_PRIVILEGE ?=
 REVERIES_IMAGE ?= reveries:local
 INFERENCE_IMAGE ?= reveries-inference:local
 INFERENCE_CORPUS_DIR ?= /srv/data/reveries_dev/photos
-SOURCE_COMMIT ?= $(shell git rev-parse --verify HEAD)
+SOURCE_COMMIT ?= $(shell git rev-parse --verify HEAD)$(shell git diff --quiet HEAD -- || echo -dirty)
 
 DOCKER_IMAGE_COMMAND := $(strip $(DOCKER_PRIVILEGE) $(DOCKER_BIN))
 

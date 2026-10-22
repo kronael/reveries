@@ -321,9 +321,8 @@ code.
 
 ## RV167 — Image and build provenance gaps (2026-10-12, open)
 
-`scripts/image.mk` labels the image with `git rev-parse HEAD` whatever the
-tree holds, so a dirty tree is labelled as the commit. The base images are
-pinned by tag (`node:22.23.2-bookworm-slim`, `golang:1.27.2-bookworm`,
+The base images are pinned by tag
+(`node:22.23.2-bookworm-slim`, `golang:1.27.2-bookworm`,
 `debian:bookworm-slim`, `python:3.13.5-slim-bookworm`), not by digest, and the
 apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 `build-inference-image.yml` push `:latest` on every master push.
@@ -331,11 +330,11 @@ apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 - **Severity:** low
 - **Scope:** images, CI
 - **Affected:** every image build
-- **Source:** `scripts/image.mk` (`SOURCE_COMMIT`), `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`
+- **Source:** `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`
 - **Measured:** no test — ops
 - **Status:** open
-- **Fix:** label a dirty tree as dirty, pin the bases by digest and the apt
-  packages by version, push `:latest` from tags only.
+- **Fix:** pin the bases by digest and the apt packages by version, push
+  `:latest` from tags only.
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 

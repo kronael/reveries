@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- Images built with tracked changes include `-dirty` in their source commit label.
 - Image tests name timed-out Docker commands, keep container logs, and use the configured timeout for inference requests.
 - Storage purge keeps write temporaries younger than one hour, and new extraction failure reports follow the umask.
 - Live streams refresh when another process appends an event just before a tag save.
