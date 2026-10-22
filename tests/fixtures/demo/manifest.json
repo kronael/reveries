@@ -1,0 +1,1419 @@
+{
+  "schema": 1,
+  "reviewed": "2026-10-22",
+  "budgets": {
+    "source_bytes": 50000000,
+    "output_bytes": 65000000,
+    "temporary_bytes": 16000000
+  },
+  "blocked_features": [
+    {
+      "feature": "undated",
+      "reason": "Normal import uses filesystem mtime when capture dates are absent; the undated-import contract is rejected."
+    }
+  ],
+  "sources": [
+    {
+      "id": "boats/boat-in-alanya",
+      "file": "boats/boat-in-alanya.jpg",
+      "title": "File:Boat in Alanya.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Boat_in_Alanya.jpg/1920px-Boat_in_Alanya.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Boat_in_Alanya.jpg",
+      "author": "kallerna",
+      "attribution_text": "kallerna",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2010-10-01T07:21:37Z",
+      "bytes": 509055,
+      "sha256": "fe7a8ff9e0053457afd1768d46427a59f05848835f3dc0d2d764e9cfb768831e",
+      "width": 1920,
+      "height": 1058,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "beaches/wenduine-beach-r02",
+      "file": "beaches/wenduine-beach-r02.jpg",
+      "title": "File:Wenduine beach R02.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Wenduine_beach_R02.jpg/1920px-Wenduine_beach_R02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Wenduine_beach_R02.jpg",
+      "author": "Marc Ryckaert (MJJR)",
+      "attribution_text": "Marc Ryckaert (MJJR)",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2010-10-24T21:10:57Z",
+      "bytes": 270053,
+      "sha256": "8a0977b599d37c640b8f425c5bdb0471426a19b688fd5ca16c5cc5bb32cf7cf5",
+      "width": 1920,
+      "height": 1104,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "dogs/german-shepherd-dog-rainbow-shake",
+      "file": "dogs/german-shepherd-dog-rainbow-shake.jpg",
+      "title": "File:German-Shepherd-dog-rainbow-shake.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/German-Shepherd-dog-rainbow-shake.jpg/1920px-German-Shepherd-dog-rainbow-shake.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:German-Shepherd-dog-rainbow-shake.jpg",
+      "author": "Kreuzschnabel",
+      "attribution_text": "Kreuzschnabel",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2013-05-26T19:07:38Z",
+      "bytes": 1095449,
+      "sha256": "133aba2cc3778eb060ae16d19b13bf5aa8b11168ecc9738df378d42a82f55f6f",
+      "width": 1920,
+      "height": 1440,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi",
+      "file": "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi.jpg",
+      "title": "File:High rise view of Capitol Hill at night, looking east from Pine and 9th.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/High_rise_view_of_Capitol_Hill_at_night%2C_looking_east_from_Pine_and_9th.jpg/1920px-High_rise_view_of_Capitol_Hill_at_night%2C_looking_east_from_Pine_and_9th.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:High_rise_view_of_Capitol_Hill_at_night,_looking_east_from_Pine_and_9th.jpg",
+      "author": "Dllu",
+      "attribution_text": "Dllu",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2015-07-25T19:45:26Z",
+      "bytes": 656716,
+      "sha256": "d5a468af930268822d2cb80b65c0ce19cc2829b8ae137ef462f4d5f1805e2433",
+      "width": 1920,
+      "height": 1278,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "boats/durres-ship-in-bay",
+      "file": "boats/durres-ship-in-bay.jpg",
+      "title": "File:Durres ship in bay.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Durres_ship_in_bay.jpg/1920px-Durres_ship_in_bay.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Durres_ship_in_bay.jpg",
+      "author": "Albinfo",
+      "attribution_text": "Albinfo",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2016-06-05T19:37:50Z",
+      "bytes": 355731,
+      "sha256": "2c395cec8b78d2c90932a0c8858ced14edc4f4d533f81d54bde52469abb16a66",
+      "width": 1920,
+      "height": 1076,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "forests/birch-forest-gullmarsskogen-12",
+      "file": "forests/birch-forest-gullmarsskogen-12.jpg",
+      "title": "File:Birch forest Gullmarsskogen 12.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Birch_forest_Gullmarsskogen_12.jpg/1920px-Birch_forest_Gullmarsskogen_12.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Birch_forest_Gullmarsskogen_12.jpg",
+      "author": "W.carter",
+      "attribution_text": "W.carter",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2017-05-01T22:02:31Z",
+      "bytes": 1295499,
+      "sha256": "ce5817012dacb6891ad9faaa9784e67d2f1f8043c1619d442c0238b6ca12ddc3",
+      "width": 1920,
+      "height": 1314,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "city-night/manhattan-at-night-north-of-rockefeller-center-11226",
+      "file": "city-night/manhattan-at-night-north-of-rockefeller-center-11226.jpg",
+      "title": "File:Manhattan at night north of Rockefeller Center (11226).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Manhattan_at_night_north_of_Rockefeller_Center_%2811226%29.jpg/1920px-Manhattan_at_night_north_of_Rockefeller_Center_%2811226%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Manhattan_at_night_north_of_Rockefeller_Center_(11226).jpg",
+      "author": "Rhododendrites",
+      "attribution_text": "Rhododendrites",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2021-02-01T18:36:52Z",
+      "bytes": 830690,
+      "sha256": "e401fe2844c905fe817a8ceb3d431f83a5e46ab65e9261ea785b25511cb546bd",
+      "width": 1920,
+      "height": 1626,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98",
+      "file": "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98.jpg",
+      "title": "File:Dülmen, Automeile auf dem Kartoffelmarkt, Ford Mustang -- 2019 -- 9897.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/D%C3%BClmen%2C_Automeile_auf_dem_Kartoffelmarkt%2C_Ford_Mustang_--_2019_--_9897.jpg/1920px-D%C3%BClmen%2C_Automeile_auf_dem_Kartoffelmarkt%2C_Ford_Mustang_--_2019_--_9897.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:D%C3%BClmen,_Automeile_auf_dem_Kartoffelmarkt,_Ford_Mustang_--_2019_--_9897.jpg",
+      "author": "Dietmar Rabich",
+      "attribution_text": "Dietmar Rabich / Wikimedia Commons / “Dülmen, Automeile auf dem Kartoffelmarkt, Ford Mustang -- 2019 -- 9897” / CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2019-09-08T06:04:35Z",
+      "bytes": 452857,
+      "sha256": "2214a816fea2a0a70e5d52fc45f078ebf20aa522a4023e74068c171a91c29d0f",
+      "width": 1920,
+      "height": 1280,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "forests/beech-forest-au-great-otway-national-park-2019-1385",
+      "file": "forests/beech-forest-au-great-otway-national-park-2019-1385.jpg",
+      "title": "File:Beech Forest (AU), Great Otway National Park -- 2019 -- 1385.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Beech_Forest_%28AU%29%2C_Great_Otway_National_Park_--_2019_--_1385.jpg/1920px-Beech_Forest_%28AU%29%2C_Great_Otway_National_Park_--_2019_--_1385.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Beech_Forest_(AU),_Great_Otway_National_Park_--_2019_--_1385.jpg",
+      "author": "Dietmar Rabich",
+      "attribution_text": "Dietmar Rabich / Wikimedia Commons / “Beech Forest (AU), Great Otway National Park -- 2019 -- 1385” / CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2019-11-28T06:02:37Z",
+      "bytes": 2911296,
+      "sha256": "92926ba832f301c3ef7437e1f86334ce4de38a684ad39eabbb46d45c439a9895",
+      "width": 1920,
+      "height": 2880,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "file": "beaches/melbourne-au-st-kilda-beach-2019-1590.jpg",
+      "title": "File:Melbourne (AU), St Kilda Beach -- 2019 -- 1590.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Melbourne_%28AU%29%2C_St_Kilda_Beach_--_2019_--_1590.jpg/1920px-Melbourne_%28AU%29%2C_St_Kilda_Beach_--_2019_--_1590.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Melbourne_(AU),_St_Kilda_Beach_--_2019_--_1590.jpg",
+      "author": "Dietmar Rabich",
+      "attribution_text": "Dietmar Rabich / Wikimedia Commons / “Melbourne (AU), St Kilda Beach -- 2019 -- 1590” / CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2019-12-13T16:09:51Z",
+      "bytes": 470140,
+      "sha256": "c7891734e32fe946df454be6fa6a5fdba335c58835e47cd4c496efe1279249d5",
+      "width": 1920,
+      "height": 1280,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "food/pizza-food",
+      "file": "food/pizza-food.jpg",
+      "title": "File:Pizza food.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Pizza_food.jpg/1920px-Pizza_food.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Pizza_food.jpg",
+      "author": "Arungupta408",
+      "attribution_text": "Arungupta408",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2022-11-29T09:56:02Z",
+      "bytes": 1175037,
+      "sha256": "f74f88ab2949897ffc280649898bc4b1f019a03c9b189392eb195e34f7618e04",
+      "width": 1920,
+      "height": 2320,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522",
+      "file": "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522.jpg",
+      "title": "File:Dog, Helgafell, Snæfellsnes peninsula, Iceland, 20230505 1507 5224.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/86/Dog%2C_Helgafell%2C_Sn%C3%A6fellsnes_peninsula%2C_Iceland%2C_20230505_1507_5224.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "source": "https://commons.wikimedia.org/wiki/File:Dog,_Helgafell,_Sn%C3%A6fellsnes_peninsula,_Iceland,_20230505_1507_5224.jpg",
+      "author": "Jakub Hałun",
+      "attribution_text": "Jakub Hałun",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2023-07-05T17:17:53Z",
+      "bytes": 5003564,
+      "sha256": "868f37ba96a420e454db502bf51be5bf5b20ce61d61cf3a0f6a56be11b2e1b7a",
+      "width": 1724,
+      "height": 2583,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at",
+      "file": "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at.jpg",
+      "title": "File:Mountains clouds Mekong and dwellings from Mount Phou Si at sunrise in Luang Prabang Laos.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Mountains_clouds_Mekong_and_dwellings_from_Mount_Phou_Si_at_sunrise_in_Luang_Prabang_Laos.jpg/1920px-Mountains_clouds_Mekong_and_dwellings_from_Mount_Phou_Si_at_sunrise_in_Luang_Prabang_Laos.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Mountains_clouds_Mekong_and_dwellings_from_Mount_Phou_Si_at_sunrise_in_Luang_Prabang_Laos.jpg",
+      "author": "Basile Morin",
+      "attribution_text": "Basile Morin",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2023-12-01T02:48:35Z",
+      "bytes": 426697,
+      "sha256": "62ed99b7f153efadf7608acb146894fb9bca7cb6021f1d6ca63c08f34a2e8d3d",
+      "width": 1920,
+      "height": 1080,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "food/lh-meal-lrm-20240206-172252-rr",
+      "file": "food/lh-meal-lrm-20240206-172252-rr.jpg",
+      "title": "File:LH meal (LRM 20240206 172252-RR).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/LH_meal_%28LRM_20240206_172252-RR%29.jpg/1920px-LH_meal_%28LRM_20240206_172252-RR%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:LH_meal_(LRM_20240206_172252-RR).jpg",
+      "author": "Matti Blume",
+      "attribution_text": "Matti Blume",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2024-04-09T19:35:36Z",
+      "bytes": 470166,
+      "sha256": "96d2c9af3d29737d976faffb84eadeeee5b589f7233ab2b383bf715c682e98b9",
+      "width": 1920,
+      "height": 1438,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile",
+      "file": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile.jpg",
+      "title": "File:001 Greater flamingo in flight in the Camargue Photo by Giles Laurent.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/001_Greater_flamingo_in_flight_in_the_Camargue_Photo_by_Giles_Laurent.jpg/1920px-001_Greater_flamingo_in_flight_in_the_Camargue_Photo_by_Giles_Laurent.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:001_Greater_flamingo_in_flight_in_the_Camargue_Photo_by_Giles_Laurent.jpg",
+      "author": "Giles Laurent",
+      "attribution_text": "© Giles Laurent, gileslaurent.com, License CC BY-SA",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2024-11-06T01:19:45Z",
+      "bytes": 207744,
+      "sha256": "8b0b1c640fe55939c06c13cbf08cf199f2bb7563f18fb3f01d97cd5d76d83344",
+      "width": 1920,
+      "height": 1280,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d",
+      "file": "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d.jpg",
+      "title": "File:Black cat with yellow collar looking at the camera, Passeio do Tejo, Lisbon, Portugal julesvernex2.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Black_cat_with_yellow_collar_looking_at_the_camera%2C_Passeio_do_Tejo%2C_Lisbon%2C_Portugal_julesvernex2.jpg/1920px-Black_cat_with_yellow_collar_looking_at_the_camera%2C_Passeio_do_Tejo%2C_Lisbon%2C_Portugal_julesvernex2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Black_cat_with_yellow_collar_looking_at_the_camera,_Passeio_do_Tejo,_Lisbon,_Portugal_julesvernex2.jpg",
+      "author": "Jules Verne Times Two",
+      "attribution_text": "Photo: Jules Verne Times Two / julesvernex2.com / CC-BY-SA-4.0 / https://creativecommons.org/licenses/by-sa/4.0/deed.en",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2025-12-07T18:43:03Z",
+      "bytes": 575116,
+      "sha256": "85291fa972ca47d052286f31c0defa66e127c749df74aff361d480264db159c7",
+      "width": 1920,
+      "height": 3330,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "cats/cat-in-izmir-04092026-01",
+      "file": "cats/cat-in-izmir-04092026-01.jpg",
+      "title": "File:Cat in İzmir (04092026) 01.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Cat_in_%C4%B0zmir_%2804092026%29_01.jpg/1920px-Cat_in_%C4%B0zmir_%2804092026%29_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Cat_in_%C4%B0zmir_(04092026)_01.jpg",
+      "author": "Kadı",
+      "attribution_text": "Kadı",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2026-09-04T12:56:19Z",
+      "bytes": 996394,
+      "sha256": "c8a2b27b943a7a2e08b2793a5c181147a697b0cb94cb303f8274065aca9932e6",
+      "width": 1920,
+      "height": 1553,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "paris/eiffel-1",
+      "file": "paris/eiffel-1.jpg",
+      "title": "File:EiffelTowerdayshootbyedwintan.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/6b/EiffelTowerdayshootbyedwintan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "source": "https://commons.wikimedia.org/wiki/File:EiffelTowerdayshootbyedwintan.jpg",
+      "author": "Edwintcg",
+      "attribution_text": "Edwintcg",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2009-10-28T05:15:00Z",
+      "bytes": 343862,
+      "sha256": "0a8f65034adf2ff0d4fb80276d4385e22ce81dea31c8044f73c12c8fb0a0be89",
+      "width": 547,
+      "height": 800,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "paris/eiffel-2",
+      "file": "paris/eiffel-2.jpg",
+      "title": "File:Paris - The Eiffel Tower in spring - 2307.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg/1920px-Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Paris_-_The_Eiffel_Tower_in_spring_-_2307.jpg",
+      "author": "Jorge Royan",
+      "attribution_text": "© Jorge Royan / http://www.royan.com.ar",
+      "license": "CC BY-SA 3.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2013-07-24T18:01:49Z",
+      "bytes": 1448708,
+      "sha256": "51797aab3e4a2c476babdf92248281b12f73f4ed1bb036796e0e195211f704b9",
+      "width": 1920,
+      "height": 1280,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "paris/seine-1",
+      "file": "paris/seine-1.jpg",
+      "title": "File:Paris, Seine -- 2014 -- 1246.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Paris%2C_Seine_--_2014_--_1246.jpg/1920px-Paris%2C_Seine_--_2014_--_1246.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Paris,_Seine_--_2014_--_1246.jpg",
+      "author": "Dietmar Rabich",
+      "attribution_text": "Dietmar Rabich / Wikimedia Commons / “Paris, Seine -- 2014 -- 1246” / CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2017-01-13T14:43:00Z",
+      "bytes": 450604,
+      "sha256": "a82c03e6ca3a7c263ff805e3a0a26fed6d19e926e01901e5e4792a245310f846",
+      "width": 1920,
+      "height": 987,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "paris/seine-2",
+      "file": "paris/seine-2.jpg",
+      "title": "File:Paris, Seine -- 2014 -- 1321.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Paris%2C_Seine_--_2014_--_1321.jpg/1920px-Paris%2C_Seine_--_2014_--_1321.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Paris,_Seine_--_2014_--_1321.jpg",
+      "author": "Dietmar Rabich",
+      "attribution_text": "Dietmar Rabich / Wikimedia Commons / “Paris, Seine -- 2014 -- 1321” / CC BY-SA 4.0",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2017-04-10T07:31:20Z",
+      "bytes": 568141,
+      "sha256": "c2606b41289303307bcfe6701a0aa104b7dcb3b259e613bbdc449946cca1d30d",
+      "width": 1920,
+      "height": 1074,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "video/waves",
+      "file": "video/waves.webm",
+      "title": "File:Ocean waves at Lækjavik beach, Iceland.webm",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Ocean_waves_at_L%C3%A6kjavik_beach%2C_Iceland.webm?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "source": "https://commons.wikimedia.org/wiki/File:Ocean_waves_at_L%C3%A6kjavik_beach,_Iceland.webm",
+      "author": "Alexander Grebenkov",
+      "attribution_text": "Alexander Grebenkov",
+      "license": "CC BY 3.0",
+      "license_url": "https://creativecommons.org/licenses/by/3.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-11-05T10:29:09Z",
+      "bytes": 2206099,
+      "sha256": "538fb3999c7426fd32e49aec4329cf88cd8fb1a36c81484bbc8297bedce61e4b",
+      "width": 1920,
+      "height": 1080,
+      "mime": "video/webm"
+    },
+    {
+      "id": "mountains/panorama",
+      "file": "mountains/panorama.jpg",
+      "title": "File:Lady Peak panorama2.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/6/62/Lady_Peak_panorama2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "source": "https://commons.wikimedia.org/wiki/File:Lady_Peak_panorama2.jpg",
+      "author": "The Cosmonaut",
+      "attribution_text": "The Cosmonaut",
+      "license": "CC BY-SA 2.5 ca",
+      "license_url": "https://creativecommons.org/licenses/by-sa/2.5/ca/deed.en",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": true
+      },
+      "revision": "2023-08-27T01:29:22Z",
+      "bytes": 14930995,
+      "sha256": "6aae3b8950d490aa3c4de3927ea20218b67a76290f0e3aee632b68a7669cd1d7",
+      "width": 8520,
+      "height": 4020,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/couple",
+      "file": "people/couple.jpg",
+      "title": "File:Couple enjoying quiet moment together indoors.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Couple_enjoying_quiet_moment_together_indoors.jpg/1920px-Couple_enjoying_quiet_moment_together_indoors.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Couple_enjoying_quiet_moment_together_indoors.jpg",
+      "author": "Shixart1985",
+      "attribution_text": "Shixart1985",
+      "license": "CC BY 2.0",
+      "license_url": "https://creativecommons.org/licenses/by/2.0",
+      "attribution": {
+        "credit_author": true,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2026-03-14T20:08:13Z",
+      "bytes": 322332,
+      "sha256": "67d98d7e4e6dd3e5cbcc19d171a9503a377170335f367a4f1a90f92ecee50d42",
+      "width": 1920,
+      "height": 1280,
+      "mime": "image/jpeg"
+    }
+  ],
+  "placements": [
+    {
+      "destination": "2019/Paris/eiffel-1.jpg",
+      "source": "paris/eiffel-1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "holiday",
+          "journey/demo/Paris"
+        ],
+        "gps": {
+          "latitude": 48.8584,
+          "longitude": 2.2945
+        },
+        "caption": "Eiffel Tower in Paris; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Paris/seine-1.jpg",
+      "source": "paris/seine-1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "holiday",
+          "journey/demo/Paris"
+        ],
+        "gps": {
+          "latitude": 48.857,
+          "longitude": 2.352
+        },
+        "caption": "Seine river in Paris; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2019/Paris/eiffel-2.jpg",
+      "source": "paris/eiffel-2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "holiday",
+          "journey/demo/Paris"
+        ],
+        "gps": {
+          "latitude": 48.8584,
+          "longitude": 2.2945
+        },
+        "caption": "Eiffel Tower in Paris; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Paris/seine-2.jpg",
+      "source": "paris/seine-2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "holiday",
+          "journey/demo/Paris"
+        ],
+        "gps": {
+          "latitude": 48.857,
+          "longitude": 2.352
+        },
+        "caption": "Seine river in Paris; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Paris/seine-detail.jpg",
+      "source": "paris/seine-2",
+      "transform": {
+        "kind": "crop",
+        "left": 20,
+        "top": 20,
+        "width": 1880,
+        "height": 1034
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:01Z",
+        "tags": ["city", "holiday", "journey/demo/Paris"],
+        "gps": {"latitude": 48.857, "longitude": 2.352},
+        "caption": "Seine river in Paris; cropped demo variant."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Cropped by twenty pixels on each edge."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "trips/beach/st-kilda.jpg",
+      "source": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "beach",
+          "holiday"
+        ],
+        "gps": {
+          "latitude": -37.864,
+          "longitude": 144.974
+        },
+        "caption": "St Kilda Beach; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "family/beach/wenduine.jpg",
+      "source": "beaches/wenduine-beach-r02",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "beach",
+          "family"
+        ],
+        "gps": {
+          "latitude": 51.3,
+          "longitude": 3.084
+        },
+        "caption": "Wenduine beach; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2019/Animals/dog-1.jpg",
+      "source": "dogs/dog-helgafell-snfellsnes-peninsula-iceland-20230505-1507-522",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "animals",
+          "dogs"
+        ],
+        "gps": null,
+        "caption": "Dog on the Iceland coast."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2019/Animals/dog-2.jpg",
+      "source": "dogs/german-shepherd-dog-rainbow-shake",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "animals",
+          "dogs"
+        ],
+        "gps": null,
+        "caption": "German shepherd shaking water from its coat."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Animals/cat-1.jpg",
+      "source": "cats/black-cat-with-yellow-collar-looking-at-the-camera-passeio-d",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "animals",
+          "cats"
+        ],
+        "gps": null,
+        "caption": "Black cat by a white fence."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Animals/cat-2.jpg",
+      "source": "cats/cat-in-izmir-04092026-01",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "animals",
+          "cats"
+        ],
+        "gps": null,
+        "caption": "Cat resting beside flowers in Izmir."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2021/Food/pizza.jpg",
+      "source": "food/pizza-food",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "food",
+          "favorite"
+        ],
+        "gps": null,
+        "caption": "Pizza on a wooden table."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2021/Food/meal.jpg",
+      "source": "food/lh-meal-lrm-20240206-172252-rr",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "food"
+        ],
+        "gps": null,
+        "caption": "Meal served on an aircraft tray."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/City/seattle.jpg",
+      "source": "city-night/high-rise-view-of-capitol-hill-at-night-looking-east-from-pi",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "night"
+        ],
+        "gps": null,
+        "caption": "Seattle streets at night."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/City/manhattan.jpg",
+      "source": "city-night/manhattan-at-night-north-of-rockefeller-center-11226",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "city",
+          "night"
+        ],
+        "gps": null,
+        "caption": "Manhattan skyline at night."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2021/Mountains/laos.jpg",
+      "source": "mountains/mountains-clouds-mekong-and-dwellings-from-mount-phou-si-at",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "mountains"
+        ],
+        "gps": null,
+        "caption": "Mekong river and mountains at sunrise in Laos."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2021/Mountains/panorama.jpg",
+      "source": "mountains/panorama",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "mountains"
+        ],
+        "gps": null,
+        "caption": "Lady Peak panorama at full source dimensions."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Objects/car.jpg",
+      "source": "cars/dulmen-automeile-auf-dem-kartoffelmarkt-ford-mustang-2019-98",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "cars"
+        ],
+        "gps": null,
+        "caption": "Ford Mustang on a town street."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Objects/bird.jpg",
+      "source": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "birds"
+        ],
+        "gps": null,
+        "caption": "Flamingo flying above a flock."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2019/Nature/birch.jpg",
+      "source": "forests/birch-forest-gullmarsskogen-12",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "forest"
+        ],
+        "gps": null,
+        "caption": "Birch forest in sunlight."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2019/Nature/beech.jpg",
+      "source": "forests/beech-forest-au-great-otway-national-park-2019-1385",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2019-06-15T12:00:00Z",
+        "tags": [
+          "forest"
+        ],
+        "gps": null,
+        "caption": "Ferns and beech trees in an Australian forest."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Harbour/ship.jpg",
+      "source": "boats/durres-ship-in-bay",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "boats"
+        ],
+        "gps": null,
+        "caption": "Ship in Durres bay."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Harbour/boat.jpg",
+      "source": "boats/boat-in-alanya",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "boats"
+        ],
+        "gps": null,
+        "caption": "Sailing boat below a coastal hill at Alanya."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/together.jpg",
+      "source": "people/couple",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "person/Demo A",
+          "person/Demo B"
+        ],
+        "gps": null,
+        "caption": "Two people together indoors."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/person-a.jpg",
+      "source": "people/couple",
+      "transform": {
+        "kind": "crop",
+        "left": 500,
+        "top": 150,
+        "width": 850,
+        "height": 1050
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "person/Demo A"
+        ],
+        "gps": null,
+        "caption": "Demo person A; crop from the joint photograph."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Cropped from the source photograph."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/person-a-bright.jpg",
+      "source": "people/couple",
+      "transform": {
+        "kind": "crop",
+        "left": 500,
+        "top": 150,
+        "width": 850,
+        "height": 1050,
+        "brightness": 0.06
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "person/Demo A"
+        ],
+        "gps": null,
+        "caption": "Demo person A; cropped with increased exposure."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Cropped from the source photograph.",
+        "Exposure increased by 6 percent."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/person-b.jpg",
+      "source": "people/couple",
+      "transform": {
+        "kind": "crop",
+        "left": 1180,
+        "top": 0,
+        "width": 740,
+        "height": 1100
+      },
+      "metadata": {
+        "date": "2021-06-15T12:00:00Z",
+        "tags": [
+          "person/Demo B"
+        ],
+        "gps": null,
+        "caption": "Demo person B; crop from the joint photograph."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Cropped from the source photograph."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "trips/beach/st-kilda-near.jpg",
+      "source": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "transform": {
+        "kind": "crop",
+        "left": 20,
+        "top": 20,
+        "width": 1880,
+        "height": 1240
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:01Z",
+        "tags": [
+          "beach",
+          "holiday"
+        ],
+        "gps": {
+          "latitude": -37.864,
+          "longitude": 144.974
+        },
+        "caption": "St Kilda Beach; near demo variant."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Slight crop."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "trips/beach/st-kilda-bright.jpg",
+      "source": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "transform": {
+        "kind": "exposure",
+        "brightness": 0.06
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:02Z",
+        "tags": [
+          "beach",
+          "holiday"
+        ],
+        "gps": {
+          "latitude": -37.864,
+          "longitude": 144.974
+        },
+        "caption": "St Kilda Beach; bright demo variant."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Exposure increased by 6 percent."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "family/beach/st-kilda-copy.jpg",
+      "source": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "transform": {
+        "kind": "duplicate",
+        "from": "trips/beach/st-kilda.jpg"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "beach",
+          "holiday"
+        ],
+        "gps": {
+          "latitude": -37.864,
+          "longitude": 144.974
+        },
+        "caption": "St Kilda Beach; demo capture date and coordinates."
+      },
+      "modifications": [
+        "Exact byte copy of trips/beach/st-kilda.jpg after all metadata writes."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "Undated/no-exif.jpg",
+      "source": "food/pizza-food",
+      "transform": {
+        "kind": "strip",
+        "keep_tags": false
+      },
+      "metadata": {
+        "date": null,
+        "tags": [],
+        "gps": null,
+        "caption": "Metadata removed from the pizza photograph."
+      },
+      "modifications": [
+        "All metadata removed."
+      ],
+      "status": "blocked",
+      "blocked_reason": "Normal import uses filesystem mtime when capture dates are absent; the undated-import contract is rejected."
+    },
+    {
+      "destination": "Undated/scan.jpg",
+      "source": "forests/birch-forest-gullmarsskogen-12",
+      "transform": {
+        "kind": "strip",
+        "keep_tags": true
+      },
+      "metadata": {
+        "date": null,
+        "tags": [
+          "archive"
+        ],
+        "gps": null,
+        "caption": "Capture dates and GPS removed; archive tag retained."
+      },
+      "modifications": [
+        "All metadata removed, then XMP Subject set to archive."
+      ],
+      "status": "blocked",
+      "blocked_reason": "Normal import uses filesystem mtime when capture dates are absent; the undated-import contract is rejected."
+    },
+    {
+      "destination": "2023/Formats/coast.heic",
+      "source": "beaches/melbourne-au-st-kilda-beach-2019-1590",
+      "transform": {
+        "kind": "heic",
+        "quality": 70
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "formats",
+          "beach"
+        ],
+        "gps": null,
+        "caption": "St Kilda Beach encoded as HEIC."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Encoded as HEIC at quality 70."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Names/café 東京 [1] #?.jpg",
+      "source": "birds/001-greater-flamingo-in-flight-in-the-camargue-photo-by-gile",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "birds",
+          "unusual"
+        ],
+        "gps": null,
+        "caption": "Flamingo with Unicode and punctuation in its filename."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Video/waves-h264.mp4",
+      "source": "video/waves",
+      "transform": {
+        "kind": "video",
+        "codec": "h264",
+        "seconds": 5,
+        "max_width": 1280,
+        "max_height": 720
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "video",
+          "beach"
+        ],
+        "gps": null,
+        "caption": "Ocean waves at Lækjavik beach; five-second demo trim."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "First five seconds, scaled to fit 1280 by 720, encoded with h264."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "2023/Video/waves-vp9.webm",
+      "source": "video/waves",
+      "transform": {
+        "kind": "video",
+        "codec": "vp9",
+        "seconds": 5,
+        "max_width": 1280,
+        "max_height": 720
+      },
+      "metadata": {
+        "date": "2023-06-15T12:00:00Z",
+        "tags": [
+          "video",
+          "beach"
+        ],
+        "gps": null,
+        "caption": "Ocean waves at Lækjavik beach; five-second demo trim."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "First five seconds, scaled to fit 1280 by 720, encoded with vp9."
+      ],
+      "status": "ready"
+    }
+  ],
+  "semantic_cases": [
+    {
+      "query": "a dog",
+      "positives": [
+        "2019/Animals/dog-1.jpg",
+        "2019/Animals/dog-2.jpg"
+      ]
+    },
+    {
+      "query": "a cat",
+      "positives": [
+        "2023/Animals/cat-1.jpg",
+        "2023/Animals/cat-2.jpg"
+      ]
+    },
+    {
+      "query": "pizza and food",
+      "positives": [
+        "2021/Food/pizza.jpg",
+        "Undated/no-exif.jpg"
+      ]
+    },
+    {
+      "query": "an airplane meal",
+      "positives": [
+        "2021/Food/meal.jpg"
+      ]
+    },
+    {
+      "query": "a city at night",
+      "positives": [
+        "2023/City/seattle.jpg",
+        "2023/City/manhattan.jpg"
+      ]
+    }
+  ],
+  "face_cases": {
+    "joint": "People/together.jpg",
+    "same_person": [
+      "People/person-a.jpg",
+      "People/person-a-bright.jpg"
+    ],
+    "other_person": "People/person-b.jpg",
+    "minimum_score": 0.7,
+    "maximum_distance": 1.128
+  }
+}
