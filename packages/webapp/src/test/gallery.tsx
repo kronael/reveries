@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { AppContextProvider } from '../AppContext'
 import { AppRoutes } from '../AppRoutes'
 import { userEvent } from 'vitest/browser'
@@ -11,9 +11,10 @@ function Location() {
 }
 
 export function renderGallery(path = '/') {
-  return render(<MemoryRouter initialEntries={[path]}>
+  const router = createMemoryRouter([{path: '*', element:
     <AppContextProvider><AppRoutes /><Location /></AppContextProvider>
-  </MemoryRouter>)
+  }], {initialEntries: [path]})
+  return {...render(<RouterProvider router={router} />), router}
 }
 
 const tileSelector = (match: string) =>

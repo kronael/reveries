@@ -299,13 +299,14 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
-  it.each(['Home', 'Return'])('closes Edit tags when leaving the viewer with %s', async name => {
+  it.each(['Home', 'Back'])('closes Edit tags when leaving the viewer with %s', async name => {
     seedViewer()
-    renderGallery('/photos?q=')
+    const {router} = renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
     await menuAction('Edit tags')
     await screen.findByRole('complementary', {name: 'Edit tags panel'})
-    await userEvent.click(screen.getByRole('button', {name}))
+    if (name === 'Home') await userEvent.click(screen.getByRole('button', {name}))
+    else await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(name === 'Home' ? '/' : '/photos?q='))
     expect(screen.queryByRole('complementary', {name: 'Edit tags panel'})).toBeNull()
   })

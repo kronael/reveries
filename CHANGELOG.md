@@ -8,6 +8,7 @@
 
 ### Changed
 
+- The webapp bar offers Home. Browser Back, or Escape in the viewer and slideshow, goes back.
 - The server accepts any Host header. Sign-in controls gallery access.
 - Face extraction skips crops and descriptors for detections below the gallery's 0.7 score cutoff.
 - Browsers cache content-hashed webapp assets for a year to speed up repeat visits.

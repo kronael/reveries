@@ -15,6 +15,26 @@ function seed(count = 2) {
 }
 
 describe('responsive screens', () => {
+  /** List, viewer and slideshow bars omit Return; viewer Escape restores the list. */
+  it('keeps Home without Return in the bar and leaves the viewer with Escape', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    await userEvent.click(tile('photo-0')!)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+    await findTile('photo-0')
+    await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
+    await screen.findByRole('main', {name: 'Slideshow'})
+    expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
+    expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
+  })
+
   it('opens one inline Home search field at desktop width', async () => {
     await page.viewport(1200, 800)
     seed(30)
@@ -41,7 +61,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(Math.round(panel.getBoundingClientRect().height)).toBe(422))
     expect(document.querySelector('.viewer')!.getBoundingClientRect().height).toBe(height)
     await userEvent.dragAndDrop(screen.getByRole('button', {name: 'Expand panel'}),
-      screen.getByRole('button', {name: /Return/}))
+      screen.getByRole('button', {name: 'Home'}))
     await waitFor(() => expect(panel.getBoundingClientRect().height).toBeGreaterThan(700))
     await userEvent.click(screen.getByRole('combobox', {name: 'Add tag'}))
     await page.viewport(390, 430)
@@ -82,7 +102,7 @@ describe('responsive screens', () => {
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
       new URL(request.url).searchParams.get('q') === 'tag:summer' ? photos : searchPage([item()]))))
     window.__homeGallery!.searchQuery = 'tag:summer'
-    renderGallery('/search/tag%3Asummer')
+    const {router} = renderGallery('/search/tag%3Asummer')
     const scroll = screen.getByLabelText('Photo stream')
     act(() => { scroll.scrollTop = 1600; fireEvent.scroll(scroll) })
     await userEvent.click(await findTile('photo-20'))
@@ -90,14 +110,14 @@ describe('responsive screens', () => {
     const viewer = screen.getByLabelText('Current URL').textContent
     await menuAction('Find similar photos')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/similar/photo-20'))
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
     await menuAction('Show details')
     await userEvent.click(await screen.findByRole('button', {name: 'Show on map (0.0000, 0.0000)'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?lat=0&lng=0&zoom=14&q=tag%3Asummer'))
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(viewer))
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
     await waitFor(() => expect(screen.getByLabelText('Photo stream').scrollTop).toBeGreaterThan(0))
     const restored = tile('photo-20')!.getBoundingClientRect()
@@ -155,7 +175,7 @@ describe('responsive screens', () => {
     await userEvent.keyboard('{End}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/photo-799?q=tag%3Asummer'))
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => {
       const restored = tile('photo-799')!
       const box = restored.getBoundingClientRect()
@@ -184,7 +204,7 @@ describe('responsive screens', () => {
       return HttpResponse.json(searchPage(Array.from({length: limit}, (_, index) =>
         item({id: `photo-${offset + index}`})), offset, 1000))
     }))
-    renderGallery('/photos?q=tag%3Asummer')
+    const {router} = renderGallery('/photos?q=tag%3Asummer')
     const scroll = screen.getByLabelText('Photo stream')
     act(() => { scroll.scrollTop = scroll.scrollHeight * .85; fireEvent.scroll(scroll) })
     const card = Array.from(screen.getAllByRole('button', {name: /^Open /})).find(button => {
@@ -201,10 +221,10 @@ describe('responsive screens', () => {
       await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
       await userEvent.keyboard('{Enter}')
       await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
-      await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+      await act(() => router.navigate(-1))
       await screen.findByRole('heading', {name: 'Recent photos'})
     }
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
     await waitFor(() => {
       const restored = tile(id)!
@@ -218,7 +238,7 @@ describe('responsive screens', () => {
       Number(params.get('around')?.split('-')[1]) >= 400)).toBe(true)
   })
 
-  /** Home continues into the whole stream; Return restores its 300th photo, also after a different query. */
+  /** Home continues into the whole stream; Back restores its 300th photo, also after a different query. */
   it('returns to the 300th photo opened from Home', async () => {
     await page.viewport(1000, 700)
     window.__homeGallery = {disabled: ['serverEvents']}
@@ -229,7 +249,7 @@ describe('responsive screens', () => {
       return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
         item({id: `photo-${offset + index}`})), offset, 1000))
     }))
-    renderGallery('/')
+    const {router} = renderGallery('/')
     await findTile('photo-0')
     const scroll = screen.getByLabelText('Photo stream')
     while (!tile('photo-299')) {
@@ -253,7 +273,7 @@ describe('responsive screens', () => {
       expect(box.bottom).toBeLessThanOrEqual(viewport.bottom + 2)
     })
     await open()
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await userEvent.keyboard('{Escape}')
     await inView('photo-299')
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:winter')
@@ -262,7 +282,7 @@ describe('responsive screens', () => {
       .closest<HTMLElement>('[data-photo]')!.dataset.photo!
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await inView(first)
   })
 
@@ -282,7 +302,7 @@ describe('responsive screens', () => {
       return HttpResponse.json(searchPage(Array.from({length: 200}, (_, index) =>
         item({id: `${first ? 'a' : 'b'}-${offset + index}`})), offset, first ? 1000 : 200))
     }))
-    renderGallery('/search/tag%3AA')
+    const {router} = renderGallery('/search/tag%3AA')
     const stream = screen.getByLabelText('Photo stream')
     act(() => { stream.scrollTop = stream.scrollHeight * .85; fireEvent.scroll(stream) })
     await userEvent.click(screen.getByRole('textbox'))
@@ -298,7 +318,7 @@ describe('responsive screens', () => {
     act(() => { fireEvent.submit(document.querySelector('.search-form')!) })
     await findTile('b-0')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AB')
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await waitFor(() => {
       expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3AA')
       const current = tile(id)!

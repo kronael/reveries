@@ -7,8 +7,8 @@ import { Icon } from './Icon'
 import { formatDay, plural, queryLabel } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
-  const {config, route, back, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, hasPrevious, go, loading} = useAppContext()
+  const {config, route, panel, openPanel, disabled, chrome,
+    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, go, loading} = useAppContext()
   const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
@@ -38,10 +38,8 @@ export function NavBar({children}: {children?: ReactNode}) {
   }, [text, config.title])
   if (selectMode && panel === 'tag') return null
   return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''}`}>
-    {!selectMode && !route.shared && (!route.home || hasPrevious || route.query) && !disabled('nav') && <>
-      {(!route.home || hasPrevious) && <button className="icon" aria-label="Return" title="Return" onClick={back}><Icon name="back" /></button>}
-      {(!route.home || route.query) && <button className="icon" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
-    </>}
+    {!selectMode && !route.shared && (!route.home || route.query) && !disabled('nav') &&
+      <button className="icon" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>

@@ -77,7 +77,7 @@ describe('minimal gallery tasks', () => {
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'boat')
     await userEvent.keyboard('{Enter}')
     await userEvent.click(await findTile('result'))
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/boat'))
     expect(queries).toContain('boat')
     expect(queries).not.toContain('tag:old boat')

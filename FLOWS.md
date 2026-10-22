@@ -13,9 +13,9 @@ reach photos. All photos opens `/photos?q=` directly. Real People/Trips need
 supplied tags; automatic grouping remains deferred.
 
 Find: Home Search, one inline input, submit, photos beneath it, open a photo.
-Return restores query, draft and photo position. An empty submission opens All
+Browser Back or viewer Escape restores query, draft and photo position. An empty submission opens All
 photos, not the Home root. Home from a photo shows category choices and the
-photo stream. Return on that Home restores the previous exact photo/query.
+photo stream. Browser Back on that Home restores the previous exact photo/query.
 Category, group, viewer and map have no global Search control.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at
@@ -39,9 +39,9 @@ Play: choose the Play icon in the bar on Home, Photos, search results, a
 category screen or the viewer. The slideshow plays that list on black, each photo for the
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
-Pause or Play, Next and Open, which opens the viewer in the same query. From the
+Pause or Play, Next, Home and Open, which opens the viewer in the same query. From the
 viewer it starts at the viewed photo, and a single photo, an empty list or a shared page
-has no Play icon. Return leaves, and so does Escape. To make a photo play longer, give it the tag `favorite` in
+has no Play icon. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 
 Sign in: a request without credentials gets the sign-in page. Choose Continue
@@ -78,7 +78,7 @@ not expand V1 implementation scope.
 2. Scroll the vertical year sections and the horizontal group strip.
 3. Choose a group tile to open its exact scoped photos.
 4. Open a photo and move through that query.
-5. Choose Return to restore the photos, then Return to restore the year and rail.
+5. Press Escape to restore the photos, then use browser Back to restore the year and rail.
 
 The category and group are the two tile selections that reach photos. Years
 contains All photos in each year plus real folders and ordinary tags. Places
@@ -104,7 +104,7 @@ viewport and preserve the year. No timer moves the person's position.
 1. Open Home and activate the large Search icon.
 2. Enter a description or choose a tag, folder, date, place or video suggestion.
 3. Submit with Enter or Search to show matching photos below the input.
-4. Open a result, then Return to its search results and position.
+4. Open a result, then press Escape to restore its search results and position.
 5. Choose Clear search to show Home categories while retaining the draft.
 
 Search is a mode of Home. `/search/:term` represents its submitted results.
@@ -125,24 +125,24 @@ renderer. They do not create a global search toolbar or plugin framework.
 
 1. Open a photo from Home search or a category group.
 2. Activate Home to reach the category mosaic root.
-3. Activate Return on Home to restore the exact photo and its origin query.
-4. Activate Return from the photo to restore its photos and anchor.
+3. Use browser Back on Home to restore the exact photo and its origin query.
+4. Press Escape in the viewer to restore its photos and anchor.
 
-Home and Return have separate icons and destination labels. Home never silently
+Home stays in the bar. Browser Back or viewer Escape goes back. Home never silently
 opens retained search results. The search draft remains separate from the Home
 root. Search on Home restores the retained draft and can resume submitted results.
 Home excursions preserve vertical position, horizontal rail position and photo
-anchor. Return pops an in-app history entry rather than pushing a duplicate.
-Repeated Home and Return do not create a navigation loop.
+anchor. Browser Back pops a history entry.
+Repeated Home and browser Back do not create a navigation loop.
 
-Browser Back and Forward follow those same meaningful entries. Scrolling,
+Browser Back and Forward follow meaningful entries. Scrolling,
 opening a panel and editing a draft do not add entries. Native history owns the
 navigation chain; a bounded map keeps at most 32 anchor snapshots. The map holds
 route/query, draft and position keys, not full pages or photographs. Restoring
 photos refetches around the anchor ID. Restoring groups pages around the group
 key. Missing anchors use the nearest valid position and preserve access filters.
-Direct deep links return to a named internal parent rather than leaving the site.
-A shared viewer provides no Home excursion or query-expanding Return.
+Escape from a direct viewer or slideshow link opens a named internal parent.
+A shared viewer provides no Home excursion or query-expanding Escape action.
 
 ### View photos and videos
 
@@ -151,7 +151,7 @@ A shared viewer provides no Home excursion or query-expanding Return.
 3. Zoom or pan a photo, or use native video playback controls.
 4. Open Actions for Details, tags, similar photos, originals, Copy link or,
    signed in, Use as my picture.
-5. Choose Return to restore the query photos and viewed row.
+5. Use browser Back or Escape to restore the query photos and viewed row.
 
 A one-result viewer has no movement arrows. Home remains a distinct action.
 Details prioritizes date, location, filenames, dimensions and available camera
@@ -185,7 +185,7 @@ A completed write names the tag and count. Only selected loaded IDs receive it.
 Pending and failed requests keep their fixed event ID and targets in memory
 across panel changes and Home excursions. Retry sends the same event. Reload
 discards pending state. SSE refreshes projected server results. There is no
-offline write queue. Home, Return and route changes clear selection. A failed
+offline write queue. Home, browser Back and route changes clear selection. A failed
 write remains reachable through Edit tags or the contextual Tag changes action.
 A share edit targets only its visible entry and scoped tag suggestions.
 
@@ -222,8 +222,8 @@ not extraction, authentication or server visibility.
 4. Choose a preview or View photos to return to the same scoped query.
 
 The existing map retains bounds, active query and its 1000-item display limit.
-The map asks for a closer zoom when more items exist. Home and Return stay
-separate from View photos. The map has no global search field. OpenStreetMap
+The map asks for a closer zoom when more items exist. Home stays in the bar,
+separate from View photos. Browser Back restores the previous view. The map has no global search field. OpenStreetMap
 requests retain their external behavior. Missing location naming does not
 create a fake Places category. Offline names and personal-place derivation
 remain the separate Places draft.

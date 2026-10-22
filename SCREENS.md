@@ -10,11 +10,11 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
 | Home `/` | Labelled category strip, then the whole photo stream under "Recent photos" and its count | Home-only Search, Play, Settings, Select photos when editable, Years/People/Trips/Albums/Places when real, All photos |
-| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Return, Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Photos `/photos?q=` | Ordinary justified grid, title and count | Return, Home, Play, Select photos when editable |
-| Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home and known Return, Play and Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Return, Home, Previous, Pause or Play, Next and Open in the bar; Space while no button has focus; arrows and Escape always |
-| Viewer | Contained photo or native video, useful contextual Actions | Return, Home, tap/swipe/keyboard movement when possible, Use as my picture for a signed-in user outside a shared page |
+| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable |
+| Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button has focus; arrows and Escape always |
+| Viewer | Contained photo or native video, useful contextual Actions | Home, tap/swipe/keyboard movement when possible, Escape to go back, Use as my picture for a signed-in user outside a shared page |
 | Settings | Tag changes after a failed tag write, Account for a signed-in user, Enable animations and Debug → Show annotations, both off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle either preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
@@ -37,10 +37,11 @@ Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
 
-Home always reaches category choices and the photo stream. Return restores
+Home in the bar reaches category choices and the photo stream. Browser Back restores
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.
+Escape goes back from the viewer and slideshow.
 
 Native year/card snap uses mandatory alignment and normal stops. Flings may
 pass intermediate cards before settling. Rail buttons move by a viewport and
@@ -74,12 +75,12 @@ basic slideshow remain planned advanced requirements.
 | --- | --- | --- |
 | `/` | Photo-mosaic Home | Large Search, Settings, real category tiles, All photos |
 | Home Search opened | Inline input in Home content | One input, Search, suggestion tiles, Clear search |
-| `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home, known Return |
-| `/browse/:category` | Vertical years with horizontal group rails | Return, Home, real group tiles, strip arrows where needed |
-| `/photos?q=<query>` | Scoped group photos | Return, Home, Select photos when editable |
-| `/view/:id?q=<query>` | Photo or video viewer | Return, Home, Play slideshow from this photo, contextual Actions, movement when possible |
-| `/similar/:id` and `/faces/:id/:index` | Existing query photos | Return, Home, no Search field |
-| `/map?q=<query>` | Existing map | Return, Home, map controls, View photos with query preserved |
+| `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home |
+| `/browse/:category` | Vertical years with horizontal group rails | Home, real group tiles, strip arrows where needed |
+| `/photos?q=<query>` | Scoped group photos | Home, Select photos when editable |
+| `/view/:id?q=<query>` | Photo or video viewer | Home, Play slideshow from this photo, contextual Actions, movement when possible, Escape to go back |
+| `/similar/:id` and `/faces/:id/:index` | Existing query photos | Home, no Search field |
+| `/map?q=<query>` | Existing map | Home, map controls, View photos with query preserved |
 | `/share/:id` | Single visible photo | Restricted photo Actions, no Home/search/debug/adjacent movement |
 
 All paths respect the configured deployment prefix. Unknown or disabled
@@ -100,8 +101,8 @@ There is no sidebar, bottom tab bar, persistent query field or route menu.
 Phone at 390 by 844 has 16 px outer padding, two columns and 12 px gaps. Category
 image footprints are square. Titles and counts fit beneath the image. The
 whole tile is one activation target. Home scrolls vertically. Search has a
-72 px target and a visible Search label. Settings has a 48 px target. A known
-Return-to-previous-view icon appears after a Home excursion from a deeper view.
+72 px target and a visible Search label. Settings has a 48 px target.
+Browser Back restores the previous view after a Home excursion from a deeper view.
 The Home root always shows categories, even after leaving a searched photo.
 
 Zero-member or feature-disabled categories stay absent. Years needs valid date
@@ -113,8 +114,8 @@ An empty library says No photos yet with Refresh. It has no decorative groups.
 
 ### Category and horizontal rails
 
-Return and Home sit at the leading edge above the category heading. Their
-accessible names state the destinations. The heading retains a small mosaic
+Home sits at the leading edge above the category heading. Its
+accessible name states the destination. The heading retains a small mosaic
 identity from the selected Home tile. Vertically stacked year sections sort
 newest first. Eligible non-year categories append Without a date when needed.
 When dates are disabled, those categories use one All dates section.
@@ -144,13 +145,13 @@ load only for visible and adjacent sections; offscreen rows retain anchors.
 
 ### Group photos and Home search
 
-Group photos use the justified stream. A compact heading carries Return, Home,
+Group photos use the justified stream. A compact heading carries Home,
 selected cover identity, group name and count. Select photos appears when edits
 are enabled. The filter chip names a group query by its terms, "Year 2026 ·
 Folder cars", and keeps the query text in its title; any other query shows as
 typed. A tile is named "Open photo from 4 Oct 2026, tagged summer", and opens
 its viewer inside the exact query. Photo paging has a bounded contiguous
-window. Return restores the anchor photo and pixel delta.
+window. Browser Back or viewer Escape restores the anchor photo and pixel delta.
 There is no Search control in group photos, categories, viewer or map.
 
 Search expands inline on Home. One input and Search action sit above suggestions
@@ -162,7 +163,7 @@ submitted result heading remains distinct from the draft. A failed search
 shows the error and Retry. No matches shows Edit search and Clear search.
 
 Clear search returns to Home mosaics and retains the draft separately. Home
-from a searched photo also reaches mosaics. Return on that Home restores the
+from a searched photo also reaches mosaics. Browser Back on that Home restores the
 photo, query and exact origin. Reopening Search restores its draft and allows
 resuming submitted results. Search and browsing never enable selection.
 Structured filters, semantic descriptions and explicit query order remain
@@ -170,7 +171,7 @@ server-owned. Date-descending remains the default, not relevance ranking.
 
 ### Viewer and contextual photo actions
 
-The viewer uses black behind a contained image. Return and Home stay separate.
+The viewer uses black behind a contained image. Home stays in the bar; browser Back or Escape goes back.
 Actions lists only Edit tags, Details, Find similar photos, permitted originals
 and Copy link, plus Use as my picture (`auth/?picture=<id>`) for a signed-in
 user outside a shared page. It has no category catalogue or Search. Multiple originals expand
@@ -208,7 +209,7 @@ fraction. It contains no All tags or folder navigation.
 Add, Enter and comma commit distinct names immediately. Sending names the
 pending tag. Success names the tag and target count. Failure exposes its reason
 and exact Retry. A retry keeps the event ID and target IDs. Done exits the task
-without implying another save. Home or Return clears selection, not pending
+without implying another save. Home or browser Back clears selection, not pending
 requests. Reopening Edit tags or Tag changes exposes retained failed requests.
 Only selected loaded photos receive a bulk mutation. A share edit targets its
 single visible photo and scopes suggestions to that ID.
@@ -230,10 +231,10 @@ for server authorization.
 
 ### Restoration, keyboard and failure states
 
-Native history owns Back/Forward. Return pops a known in-app entry. Home opens
+Native history owns Back/Forward. Escape in the viewer or slideshow pops a known in-app entry. Home opens
 the root once; pressing Home on Home adds no entry. Closing panels, scrolling
-and editing drafts do not push history. Direct links use a named internal
-parent, not arbitrary external browser history. Reload keeps URL meaning but
+and editing drafts do not push history. Escape from a direct viewer or slideshow link uses a named internal
+parent. Browser Back follows browser history. Reload keeps URL meaning but
 not exact positions or drafts. At most 32 keyed position snapshots remain in
 memory. Snapshots hold route/query, focus keys, stable anchors, numeric offsets and
 pixel deltas, not entries or pages. Eviction preserves visible/focused rows.

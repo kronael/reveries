@@ -21,16 +21,17 @@ Group cover/title is one target. Category choices are ordinary labelled buttons
 in a horizontal strip with a visible active underline/border and focus.
 
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
-with at least a 48 px target; it expands inline. Home/Return stay separate when
-needed. Useful photo actions remain one contextual Actions surface. There is no
+with at least a 48 px target; it expands inline. Home stays in the bar.
+Browser Back goes back. Escape also goes back in the viewer and slideshow.
+Useful photo actions remain one contextual Actions surface. There is no
 new floating toolbar or generic route menu.
 
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
 `--surface-2` on hover and while their menu is open, and the teal focus ring.
-Each names itself through `aria-label`: a back chevron is Return, a house is
+Each names itself through `aria-label`: a house is
 Home, a magnifier is Search, a gear is Settings, three dots are Actions. A
 signed-in user's picture replaces the gear as a 32 px circle. Every
-screen orders them Return, Home, title, Search, Settings or Actions; the title
+screen orders them Home, title, Search, Settings or Actions; the title
 takes the free width, so Settings or Actions sits at the right edge on desktop
 and phone alike. Menu items are full-width, left-aligned 48 px rows in `--ink`,
 Download original included. The category strip uses the same ghost buttons:
@@ -168,7 +169,7 @@ a 2 px teal outline and never depends on a decorative shadow.
 ### Year sections and horizontal rails
 
 Category headings retain a small 64 by 48 px selected mosaic identity.
-Home and Return are separate 48 px controls with destination labels. Category
+Home is a 48 px control with a destination label. Browser Back restores the previous view. Category
 content scrolls vertically through real years. Each heading names the year and
 exact category count. There is no year-detail page before the group tile.
 
@@ -208,7 +209,7 @@ object-fit cover. Desktop gaps are 4 px and phone gaps 2 px. Desktop row fitting
 uses the existing 150 to 260 px height guidance and 320 px portrait target.
 Phone uses 90 to 150 px guidance and a 200 px portrait target.
 
-A group header contains Return, Home, a 64 by 48 px selected cover identity,
+A group header contains Home, a 64 by 48 px selected cover identity,
 group title and exact count. The media stays the main surface. Search is absent
 from category photos, viewer and map. Home search expands inline and puts its
 results below one input. Draft and submitted query remain visibly distinct.
@@ -244,7 +245,7 @@ mean zero animation duration or a timing guarantee across hardware.
 | Mosaic level unpack | 200 ms | Up to four cells separate, then settle into matching destination covers/photos |
 | Reverse mosaic pack | 180 ms | Matching cells return to restored tile positions |
 | Photo to viewer | 240 ms | Selected photo resolves to destination bounds/crop |
-| Viewer Return | 180 ms | Same photo resolves into restored tile |
+| Viewer exit through browser Back or Escape | 180 ms | Same photo resolves into restored tile |
 | Previous or next photo | 160 ms | Texture crossfade with at most 20 CSS px directional travel |
 | Destination labels | 120 ms | Opacity only |
 
@@ -281,7 +282,7 @@ choices that require runtime verification.
 
 ### Viewer, metadata and diagnostics
 
-The viewer uses pure black and object-fit contain. Return and Home stay separate.
+The viewer uses pure black and object-fit contain. Home stays in the bar; browser Back or Escape goes back.
 One contextual Actions control provides photo tasks. The bar overlays the
 photo on a top scrim, black at 70 percent fading out below the bar, with the
 date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a

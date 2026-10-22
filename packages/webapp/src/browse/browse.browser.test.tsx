@@ -14,7 +14,7 @@ describe('basic browse', () => {
     await page.viewport(width, height)
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage(Array.from({length: 200}, (_, index) => item({id: String(index)})))}
-    renderGallery('/')
+    const {router} = renderGallery('/')
     expect(screen.getAllByRole('button', {name: /^Open /}).length).toBeGreaterThan(6)
     await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
     const card = await screen.findByRole('link', {name: /Summer/})
@@ -30,7 +30,7 @@ describe('basic browse', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/photos?q=year%3A2024+tag%3Asummer'))
     expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await act(() => router.navigate(-1))
     const restored = await screen.findByRole('link', {name: /Summer/})
     await waitFor(() => expect(document.activeElement).toBe(restored))
   })
@@ -173,12 +173,12 @@ describe('basic browse', () => {
   it('returns from Home to the exact viewer and query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
       searchPage: searchPage([item({id: 'one'})])}
-    renderGallery('/photos?q=tag%3Asummer')
+    const {router} = renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(tile('one')!)
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     expect(await screen.findByRole('heading', {name: 'Recent photos'})).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/one?q=tag%3Asummer'))
   })
@@ -216,7 +216,7 @@ describe('basic browse', () => {
 
   /** Each history entry restores its submitted query and its separate unfinished draft. */
   it('restores two search histories without overwriting their drafts', async () => {
-    renderGallery('/search/tag%3Asummer')
+    const {router} = renderGallery('/search/tag%3Asummer')
     await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
     await userEvent.click(await screen.findByRole('button', {name: /^Open /}))
@@ -231,16 +231,16 @@ describe('basic browse', () => {
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await screen.findByRole('heading', {name: 'Recent photos'})
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Awinter'))
     await userEvent.click(await screen.findByRole('textbox'))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished winter draft')
     await userEvent.keyboard('{Escape}')
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await act(() => router.navigate(-1))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await userEvent.click(screen.getByRole('button', {name: 'Return'}))
+    await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer'))
     await userEvent.click(await screen.findByRole('textbox'))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unfinished summer draft')
@@ -301,7 +301,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox'), 'tag:summer')
     await userEvent.keyboard('{Enter}')
-    await screen.findByRole('button', {name: 'Return'})
+    await screen.findByRole('button', {name: 'Home'})
     const contained = () => {
       for (const button of document.querySelectorAll<HTMLElement>('.gallery-bar button')) {
         const box = button.getBoundingClientRect()
@@ -310,7 +310,7 @@ describe('basic browse', () => {
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320)
     }
-    expect(screen.getByRole('button', {name: 'Return'})).toBeTruthy()
+    expect(screen.queryByRole('button', {name: 'Return'})).toBeNull()
     expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
     contained()
     await page.screenshot({path: '.vitest/attachments/reveries-v1-search-320.png'})
@@ -398,7 +398,7 @@ describe('basic browse', () => {
         title: `Album ${year}${removed ? ' replacement' : ''}`, count: 1,
         query: `year:${year} tag:album`, covers: [item()]}]})
     }))
-    renderGallery('/browse/years')
+    const {router} = renderGallery('/browse/years')
     await screen.findByRole('heading', {name: '2015'})
     const years = document.querySelector<HTMLElement>('.year-sections')!
     const section = document.querySelector<HTMLElement>('[data-section="2015"]')!
@@ -406,7 +406,7 @@ describe('basic browse', () => {
       fireEvent.scroll(years) })
     await userEvent.click(await screen.findByRole('link', {name: /Album 2015 /}))
     removed = true
-    await userEvent.click(screen.getByRole('button', {name: /Return/}))
+    await act(() => router.navigate(-1))
     const replacement = await screen.findByRole('link', {name: removeYear ? /Album 2014 replacement/ : /Album 2015 replacement/})
     await waitFor(() => expect(document.activeElement).toBe(replacement))
     expect(requests.some(params => params.get('around') === '2015')).toBe(true)
