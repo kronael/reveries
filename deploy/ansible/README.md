@@ -1,12 +1,15 @@
 # Reveries development deployment
 
-This playbook manages the existing `reveries_dev.service` Compose owner at
+This playbook manages the `reveries_dev.service` Compose owner at
 `/srv/data/reveries_dev`. It does not manage the two proxies in front of it:
-hel1's nginx passes `hive.fiu.wtf` to the hel1v5 VM, and the azrael `nginx` role on
-hel1v5 passes `/` to port `49179` with the Host unchanged.
-`reveries_public_url` is the public address, so its host passes the Host check.
+the public route is `https://hive.fiu.wtf/` through hel1 nginx and the hel1v5 nginx role.
+The hel1v5 proxy forwards `/` to `http://127.0.0.1:49179`.
+`reveries_public_url` supplies provider callback URLs, the session-cookie path and the trusted origin for writes.
+The server accepts any Host header; its sign-in gate controls gallery access.
+See [installation](../../INSTALL.md) for general setup and
+[authentication](../../ARCHITECTURE.md#authentication-and-access-scope) for access rules.
 
-The role preserves the existing photo source, credits, index, database, events,
+The role preserves the photo source, credits, index, database, events,
 and storage paths. Collections and tags remain in `events.db`. The role refuses
 to continue if the durable files or the 176-photo source library are absent.
 
@@ -73,7 +76,7 @@ sudo docker inspect reveries_dev-reveries-1 reveries_dev-inference-1
 The gallery requires sign-in: `server.auth.rules` is `deny: all`, and the
 users live in `/srv/data/reveries_dev/config/users.yml`, which the server owns
 and rewrites from its admin page. The role writes that file only when it is
-absent, with one admin named by `reveries_admin_username` (default `admin`).
+absent, with one admin named by `reveries_admin_username`, which defaults to `admin`.
 The first apply needs the admin's salted hash; later applies leave the file
 alone:
 
@@ -83,11 +86,12 @@ export REVERIES_ADMIN_HASH="$(node -e "pw=process.argv[1];const {createHash,rand
 
 Add `-e "reveries_admin_password_hash=$REVERIES_ADMIN_HASH"` to both applies.
 Google and Facebook sign-in appear when `reveries_google_client_id` and
-`reveries_google_client_secret` (or the `facebook` pair) are set. They need an
-https `reveries_public_url`; register `<publicUrl>auth/<provider>/callback`
-with the provider.
+`reveries_google_client_secret`, or the corresponding Facebook pair, are set.
+They need an HTTPS `reveries_public_url`.
+Register `https://hive.fiu.wtf/auth/google/callback` or
+`https://hive.fiu.wtf/auth/facebook/callback` with the provider.
 
-Run the S23b live gates only after both applies succeed:
+Run the live checks after both applies succeed:
 
 ```sh
 export REVERIES_USER=admin REVERIES_PASSWORD='<password>'

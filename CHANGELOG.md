@@ -1,68 +1,44 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.3] — 20261022
+
+> Reveries v0.1.3 — viewer controls, browser caching and licensed demos
+>
+> The viewer keeps photo tools open. Browser Back and Escape return to the preceding view.
+>
+> • Swipe up or scroll down for Details; swipe down to close a panel or go back.
+> • Storage files revalidate with an ETag, and hashed browser assets cache for a year.
+> • `make demo-set` builds licensed demo media; `make test-demo` checks import, models and browser tasks.
+> • The server accepts any Host header, with gallery access controlled by sign-in and user filters.
+> • Security: the Go build uses 1.27.3, which fixes a crypto/x509 vulnerability in 1.27.2.
+> • Breaking: `/ready` hides error text, `//x` gets 404, and import rejects sources that share an index.
+> • Breaking: the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, not `PORT`.
 
 ### Added
 
 - In the viewer, swipe up or scroll down to open Details, and swipe down to close a panel or go back.
 - The viewer shows Previous and Next on touch screens.
+- `make demo-set` builds a licensed demo gallery from verified media, and `make test-demo` checks import, real models, browser tasks and restart persistence.
+- The viewer bar has Play slideshow.
+- Home has Select photos when editing is allowed.
+- `reveries <command> --help` lists the options. `reveries storage` and `reveries run` name their subcommands.
+- A configuration file can use YAML merge keys (`<<`). A key set in the file wins over a merged one.
+- A search that needs over 50,000 parse states gets 400 `query too complex`, over HTTP and MCP.
+- `/api/database.json` answers 400 to `q[]`, `q[0]` and `q[x]`.
+- `POST /text-embed` answers 415 to a bad charset or encoding.
 
 ### Changed
 
 - Folder cards in Albums and Years show their full relative paths.
-- The viewer shows its tools (Edit tags, Details, Similar, Download, Copy link) in an open toolbox at the bottom edge, with labels. Settings → Tool labels off shows icons only.
-- The webapp bar offers Home. Browser Back, or Escape in the viewer and slideshow, goes back.
-- The server accepts any Host header. Sign-in controls gallery access.
+- The viewer keeps Edit tags, Details, Similar, Download and Copy link in an open toolbox; Tool labels in Settings controls the visible names.
+- The bar offers Home; browser Back, or Escape in the viewer and slideshow, goes back.
+- The server accepts any Host header; sign-in and user filters control gallery access.
 - Face extraction skips crops and descriptors for detections below the gallery's 0.7 score cutoff.
-- Browsers cache content-hashed webapp assets for a year to speed up repeat visits.
-- The viewer downloads the original photo only when you zoom in, not at fit size.
-- Previews and other storage files are checked with the server on each visit (a 304 when unchanged) instead of being cached for two days, so a re-extracted preview no longer shows stale. Copies cached before the upgrade can still show for up to two days.
-
-### Fixed
-
-- Video duration labels show the correct seconds for ExifTool values such as `5.00 s`.
-- Images built with tracked changes include `-dirty` in their source commit label.
-- Image tests name timed-out Docker commands, keep container logs, and use the configured timeout for inference requests.
-- Storage purge keeps write temporaries younger than one hour, and new extraction failure reports follow the umask.
-- Live streams refresh when another process appends an event just before a tag save.
-- Event merges accept empty files. Appends preserve symlinks and bind mounts to empty files. Reads use the locked handle.
-- Warnings about filenames that are not valid UTF-8 use the server's configured logger during imports.
-- Refused credentials and text-embedding failures use the server's error logger.
-- Indexing skips source subdirectories that vanish during a scan, and the source watcher reports a repeated scan error only once until a scan succeeds.
-- Page routes reject bracketed search parameters such as `q[]`, `q[0]` and `q[x]` with HTTP 400.
-- The viewer keeps its arrow keys, Backspace and Escape after you click Previous or Next.
-- Leaving the viewer closes its tag editor.
-- On a phone, typing in the tag editor keeps the sheet at half height, so the photo stays visible.
-- A paused slideshow stays paused when you press Open and then Return.
-- When a photo's details fail to load, the viewer offers Retry.
-- A failed tag change can be retried from Home Settings.
-- An empty search or list shows no Play button.
-
-## [v0.1.3] — 20261022
-
-> Reveries v0.1.3 — easier to steer
->
-> The gallery is easier to drive: controls sit where you look for them, and Return goes where you were.
->
-> • The slideshow bar shows Previous, Pause, Next and a count, and Play starts from the viewed photo.
-> • Return from a photo lands on the last one you viewed; keys scroll the grid and step beside panels.
-> • Pages name themselves in the bar and the browser tab, and errors read as sentences, not JSON.
-> • Security: the Go build uses 1.27.3, which fixes a crypto/x509 vulnerability in 1.27.2.
-> • Breaking: `/ready` hides error text, `//x` gets 404, and import rejects sources that share an index.
-> • Breaking: the inference image reads `UVICORN_HOST` and `UVICORN_PORT`, not `PORT`.
->
-> Full notes: CHANGELOG.md
-
-### Added
-
-- The viewer bar has Play slideshow, and Home has Select photos when editing is allowed.
-- `reveries <command> --help` lists the options. `reveries storage` and `reveries run` name their subcommands.
-- A configuration file can use YAML merge keys (`<<`). A key set in the file wins over a merged one.
-- A search that needs over 50,000 parse states gets 400 `query too complex`, over HTTP and MCP.
-- `/api/database.json` answers 400 to `q[]`, `q[0]` and `q[x]`, and `POST /text-embed` answers 415 to a bad charset or encoding.
-
-### Changed
-
+- Browsers cache content-hashed webapp assets for a year.
+- Fit-size views use previews; zoomed photos can load permitted originals.
+- Storage files use `no-cache` and an ETag from size and modification time; unchanged files return 304 after validation.
+- **Upgrade:** storage responses cached before the upgrade can remain fresh for two days.
+- The development gallery uses `https://hive.fiu.wtf/` through the hel1 and hel1v5 nginx proxies.
 - **Breaking:** `/ready` answers 503 `{"status":"reload failed"}` and logs the error. It no longer sends the error text.
 - **Breaking:** a request path that cleaning would change, such as `//x`, gets 404 instead of a redirect.
 - **Breaking:** `reveries run import` checks the configuration, and it rejects two sources that share an index file before it writes.
@@ -71,26 +47,65 @@
 - **Upgrade:** a storage file that v0.1.2 wrote and Reveries has not rewritten keeps its mode, which can be 0666. Run `chmod -R o-w <storageDir>` to clear the world-write bit of these files.
 - The gallery image health check reads `REVERIES_PORT`, default 49179, and the compose health checks come from the images.
 - HTTP shutdown waits at most 5 seconds. The server closes a connection idle for 120 seconds, and a request that takes over 60 seconds to arrive. Event streams stay open.
-- `--log-level warn` and `error` show failures, and an option on the command line beats its environment variable.
-- The extractor sends the largest preview of 800 px or less to the services, and its excludes match like gitignore. A video transcode has no tool timeout.
-- A group in a section shows a cover that an earlier group does not show. `!=` on `iso`, `width`, `height`, `latitude`, `longitude` and `duration` matches an entry with no value.
-- Icon buttons show their name on hover, Tab stops once per photo, and the page title names the page. The slideshow bar holds Previous, Pause or Play, Next and Open.
-- The inference app decodes off the event loop, admits one image per model, keeps the 20 best objects and finds more faces in group photos.
-- The schema, README, `INSTALL.md`, `QUERIES.md`, compose file and Ansible template state the real defaults, and `memswap_limit` equals `mem_limit`.
+- `--log-level warn` and `error` show failures.
+- A command-line option takes precedence over its environment variable.
+- The extractor sends the largest preview of 800 px or less to services.
+- Extractor excludes match like gitignore.
+- Video transcoding has no tool timeout.
+- Groups within a section use distinct covers.
+- `!=` on `iso`, `width`, `height`, `latitude`, `longitude` and `duration` matches an entry with no value.
+- Icon buttons show their names on hover.
+- Tab stops once per photo.
+- The bar and browser tab name the current page.
+- The slideshow bar holds Previous, Pause or Play, Next and Open.
+- Inference decodes images off the event loop and admits one image per model.
+- Object detection keeps the 20 best objects.
+- Face detection finds more faces in group photos.
+- Container `memswap_limit` equals `mem_limit`.
 
 ### Fixed
 
+- Video duration labels read ExifTool values such as `5.00 s` as seconds.
+- Images built with tracked changes include `-dirty` in their source commit label.
+- Image tests name timed-out Docker commands, retain container logs and honor the inference request timeout.
+- New extraction failure reports follow the umask.
+- Live streams refresh when another process appends an event just before a tag save.
+- Event merges accept empty files; appends preserve symlinks and bind mounts, and reads use the locked handle.
+- Warnings about filenames that are not valid UTF-8 use the configured logger during imports.
+- Refused named credentials use the error logger.
+- Text-embedding failures use the error logger.
+- Indexing skips disappearing subdirectories.
+- The watcher suppresses repeated scan errors until the error changes or a scan succeeds.
+- Page routes reject bracketed search parameters such as `q[]`, `q[0]` and `q[x]` with HTTP 400.
+- Leaving the viewer closes its tag editor.
+- Typing in the phone tag editor keeps the sheet at half height.
+- A paused slideshow stays paused after Open and a return through Escape or browser Back.
+- A failed photo-details request offers Retry.
+- Home Settings can reopen failed tag changes.
+- An empty search or list has no Play button.
 - **Security:** the Go build uses 1.27.3, which fixes the `crypto/x509` standard library vulnerability that `govulncheck` reports in 1.27.2.
-- Return from the viewer, Escape and Back land on the last photo viewed, and PageDown, Space, Home and End scroll the grid.
-- The viewer keeps its arrow keys beside Details and Edit tags, and the slideshow takes Escape and arrows while a button has focus.
-- An unknown photo shows the server's message, and a category the gallery does not offer goes Home.
-- A refused tag change shows the server's message, and closing the viewer without stepping keeps the grid scroll.
-- A symlinked source directory indexes its target, and the index skips files that vanish or have a non-UTF-8 name.
-- An empty `events.db` loads as no events. A save by the server itself does not reload the database.
-- A failed import removes its journals, is logged at error level, and the next poll tries again. Storage purge removes interrupted-write leftovers.
-- A semantic term in a user or public filter fails at load. An `extractor.apiServer.timeout` of 0 means 30 seconds, and a negative one fails.
-- `bytes=-0` gets 416, `--remote-console-token` turns on the debug route, and scoped plugin dependencies resolve.
-- The inference app accepts MPO files and any-case media types, and answers routing errors as `{"error":{"code","message"}}`.
+- Escape and browser Back from the viewer restore the last photo viewed.
+- PageDown, Space, Home and End scroll the grid.
+- Viewer keys work beside panels and after clicking an arrow.
+- The slideshow handles Escape and arrows while a button has focus.
+- An unknown photo shows the server's message.
+- A category the gallery does not offer goes Home.
+- A refused tag change shows the server's message.
+- Closing the viewer without stepping keeps the grid scroll.
+- A symlinked source directory indexes its target.
+- The index skips files that vanish or have a non-UTF-8 name.
+- An empty `events.db` loads as no events.
+- A save by the server itself does not reload the database.
+- A failed watched import removes its journals, logs at error level and retries.
+- Storage purge removes write temporaries at least one hour old.
+- A semantic term in a user or public filter fails at load.
+- An `extractor.apiServer.timeout` of 0 means 30 seconds, and a negative value fails.
+- `bytes=-0` gets HTTP 416.
+- `--remote-console-token` enables the debug route.
+- Scoped plugin dependencies resolve.
+- Inference accepts MPO image files.
+- Inference accepts media types with any letter case.
+- Inference routing errors use the `error` object with `code` and `message` fields.
 
 ## [v0.1.2] — 20261018
 
