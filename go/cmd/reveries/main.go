@@ -519,9 +519,8 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	}
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
-	writer.Header().Set(
-		"Cache-Control", gallery.cacheScope(request)+", max-age=172800, immutable",
-	)
+	writer.Header().Set("Cache-Control", gallery.cacheScope(request)+", no-cache")
+	writer.Header().Set("ETag", fmt.Sprintf("\"%x-%x\"", info.Size(), info.ModTime().UnixNano()))
 	server.ServeOpenFile(writer, request, handle, info)
 }
 

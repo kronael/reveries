@@ -219,6 +219,43 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	}
 }
 
+func TestStorageFilesRevalidate(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	server := startHTTPTestGallery(t, gallery)
+	client := server.Client()
+	file := filepath.Join(gallery.storage, "file.txt")
+	for _, route := range []string{"/files/file.txt", "/view/files/file.txt"} {
+		status, header, body := httpCall(t, client, http.MethodGet, server.URL+route, "", nil)
+		etag := header.Get("ETag")
+		if status != http.StatusOK || string(body) != "0123456789" || etag == "" ||
+			header.Get("Cache-Control") != "public, no-cache" {
+			t.Fatalf("%s = %d %q %v", route, status, body, header)
+		}
+		status, _, body = httpCall(
+			t, client, http.MethodGet, server.URL+route, "", map[string]string{"If-None-Match": etag},
+		)
+		if status != http.StatusNotModified || len(body) != 0 {
+			t.Fatalf("%s with its ETag = %d %q", route, status, body)
+		}
+		if err := os.WriteFile(file, []byte("abcdefghij"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		later := time.Now().Add(time.Hour)
+		if err := os.Chtimes(file, later, later); err != nil {
+			t.Fatal(err)
+		}
+		status, header, body = httpCall(
+			t, client, http.MethodGet, server.URL+route, "", map[string]string{"If-None-Match": etag},
+		)
+		if status != http.StatusOK || string(body) != "abcdefghij" || header.Get("ETag") == etag {
+			t.Fatalf("%s after a rewrite = %d %q %v", route, status, body, header)
+		}
+		if err := os.WriteFile(file, []byte("0123456789"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestHTTPRejectsTraversalSymlinksMethodsAndUnknownAPIs(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
 	if err := os.Symlink(

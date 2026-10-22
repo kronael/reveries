@@ -169,6 +169,17 @@ func TestAClimbingPathDoesNotReachAnotherUsersFile(t *testing.T) {
 	}
 }
 
+func TestStorageFilesAreRevalidatedPrivately(t *testing.T) {
+	server := newAccessServer(t)
+	for _, path := range []string{"/files/", "/view/files/"} {
+		status, header, _ := accessGet(t, server, path+previewName(aliceEntry), alicePass)
+		if status != http.StatusOK || header.Get("ETag") == "" ||
+			header.Get("Cache-Control") != "private, no-cache" {
+			t.Errorf("%s = %d %v", path, status, header)
+		}
+	}
+}
+
 func TestSourceFilesAreDownloadsNotPages(t *testing.T) {
 	server := newAccessServer(t)
 	status, header, _ := accessGet(t, server, "/api/sources/photos/page.html", alicePass)
