@@ -27,7 +27,7 @@ using the shared panel slot in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 | Title from place and month | Google Photos, Apple Photos | "Lisbon June 2024" |
 | A user sets the home address | Google Photos memory settings | A configured place named `Home` wins over inference |
 | Themed trip memories by scene | Apple Photos Memories | A fixed list of six scene types, scored against the photos |
-| Faces on the trip card | Apple Photos, Google Photos | Up to three faces per journey, each a link to the person or the face group of [People](3-people.md) |
+| Faces on the trip card | Apple Photos, Google Photos | Up to three faces per journey, each a link to the person or the face group of [People](../4/3-people.md) |
 | Everything is a label the user can edit | PhotoPrism labels | A journey is a tag; a correction is a tag edit |
 
 ## Approach
@@ -71,7 +71,7 @@ database + events file + journey-prompts.json + config places
 | Title is `<Place> <Month Year>`. Place is the `city` shared by at least half of the located members, else `state`, else `country`, else absent. A span over two months reads `June to July 2024` | Reads like the products users know. Address fields already exist on every geocoded entry | unit test: 60 % Lisbon gives `Lisbon June 2024`; a split gives `Portugal June 2024`; no address gives `June 2024` |
 | Type is one of `beach`, `city`, `mountains`, `snow`, `countryside`, `celebration`, or `trip`: the prompt with the highest mean cosine similarity over members with a compatible embedding, when that mean is at least 0.05 and leads the runner-up by 0.01; otherwise `trip` | Six prompts and one dot product per photo. The 0.05 floor is the semantic plugin's own cutoff, so the same corpus tunes both | unit test with unit vectors; `inference-api/tests/models/test_pipeline.py`: the corpus photos labeled relevant to its beach query type as `beach` |
 | Prompt vectors come from `journey-prompts.json` under the storage directory, written by extraction once per model identity | The server must not call inference at startup. Extraction already talks to the embeddings service, and a storage-level file has precedent in `extraction-failures.ndjson` | `go/internal/extractor/pipeline_test.go`: the file is written once, rewritten on a new model identity, absent without the embeddings capability |
-| People are the face groups of [People](3-people.md) with the most entries among the journey's members, at least 2 each, at most three | One grouping for the library, built once per generation with the face search's thresholds. A named group shows the name, so the card says who was there | `go/cmd/reveries/http_routes_test.go`: a journey lists its three largest groups, a group with one entry in it is left out, and a named group carries its name |
+| People are the face groups of [People](../4/3-people.md) with the most entries among the journey's members, at least 2 each, at most three | One grouping for the library, built once per generation with the face search's thresholds. A named group shows the name, so the card says who was there | `go/cmd/reveries/http_routes_test.go`: a journey lists its three largest groups, a group with one entry in it is left out, and a named group carries its name |
 | Cover is the member with the highest score for the chosen type prompt; `trip` uses the first member | The score exists already; the most typical photo is the best cover | unit test: the top-scoring member is the cover |
 | The tag reads `journey/<type>/<title>` | One string carries both facts. `tag ~ "journey/beach/"` lists every beach journey with the existing contains operator | `go/internal/query` parser test: the tag value parses quoted |
 | Inside a journey, members in date order split into experiences at a gap over 3 h, a jump over 2 km between located photos, or a pause over 30 min whose two photos have a SigLIP similarity below 0.3 | The journey rule with smaller numbers, plus one scene cut. The scene cut needs a pause so a burst of a child and the sea in one afternoon stays together; 0.3 is well under the 0.5 the similar-photo search calls "similar" | the experiences table test in `go/internal/server`: a 3 h gap splits; a 2 km jump splits; a 40 min pause at similarity 0.2 splits; a 10 min pause at 0.2 does not; equal photos never split |
@@ -88,7 +88,7 @@ people, experiences}`. `query` is the ready `tag:"…"` string the browser
 submits, as every suggestion row carries one. `start` and `end` are the dates
 of the first and last member, `count` is the number of entries that carry the
 tag after events, `cover` is a relative preview URL, and `people` holds up to
-three people rows of [People](3-people.md), with the name when the group has
+three people rows of [People](../4/3-people.md), with the name when the group has
 one. The counts and the pictures cover the user's visible entries only. `experiences` holds
 `{tag, query, type, start, end, count, cover}` rows in date order, grouped
 from the `experience/` tags of the journey's members, so a user-made
@@ -117,9 +117,9 @@ The Journeys panel is a registry entry from the screen simplification: id
   then shows the journey's header row and its experience cards: cover, type,
   date, and count, in date order. A Back row returns to the journey list.
 - A tap on an experience card submits its `query`.
-- A tap on a face opens the person view of spec 3/3, or the group view when
-  the group has no name.
-- Spec 3/3 puts a People row above the cards.
+- A tap on a face opens the person view of [People](../4/3-people.md), or
+  the group view when the group has no name.
+- People puts a People row above the cards.
 - In the viewer the panel shows the card whose tag the current item carries,
   and the card of its experience, or "No journey".
 - Empty: "No journeys yet. Journeys need photos with a location."

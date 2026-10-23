@@ -18,7 +18,6 @@
 |------|--------|---------|
 | [3/1-places.md](3/1-places.md) | draft | Offline place names and configured personal places |
 | [3/2-journeys.md](3/2-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
-| [3/3-people.md](3/3-people.md) | draft | Persons as tags on library face groups, with their journeys |
 
 ## Graphics
 
@@ -26,3 +25,5 @@
 |------|--------|---------|
 | [4/1-photo-browse-home.md](4/1-photo-browse-home.md) | planned | Later advanced mosaic/WebGL, fullscreen-scroll Details, TV/help and basic slideshow |
 | [4/2-html-fragments.md](4/2-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
+| [4/3-people.md](4/3-people.md) | planned | Face groups recomputed per database, named once through person tags |
+| [4/4-user-tags.md](4/4-user-tags.md) | planned | Tags named @user/<name>, hidden until followed, browsed as Users rows |

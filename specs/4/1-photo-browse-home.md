@@ -38,8 +38,8 @@ labels below are design judgments for Reveries, not findings from a user study.
 
 [Apple's Trips](https://support.apple.com/guide/iphone/find-your-travel-photos-and-videos-iph7cce5d7a2/26/ios/26)
 illustrates a useful travel grouping. Reveries does not infer trips in this
-contract. [Journeys](../3/2-journeys.md), [Places](../3/1-places.md) and
-[People](../3/3-people.md) retain draft status. Their automatic derivation,
+contract. [Journeys](../3/2-journeys.md) and [Places](../3/1-places.md) retain
+draft status. [People](3-people.md) is planned. Their automatic derivation,
 face grouping, geographic naming and proposed panels are not activated.
 
 The first pass uses existing dates, city metadata, source folders and tags.
