@@ -12,6 +12,7 @@
 
 ### Changed
 
+- The webapp's shipped JavaScript limit is 452000 bytes; the source limit stays 3500 lines.
 - Cards in a year row sort by their newest photo, newest first.
 - Home shows year rows, newest year on top, with each year's albums newest first. Search results on Home stay a photo grid.
 - The installation guide explains how GPS fills Places and how to disable address lookups.

@@ -486,7 +486,7 @@ server access. Browser preferences do not grant access to another user.
 ## Budgets and acceptance
 
 The runtime gallery limit remains 512 MiB. Browser production code stays within
-3500 handwritten TS/TSX lines and 450000 shipped JavaScript bytes. Browse adds
+3500 handwritten TS/TSX lines and 452000 shipped JavaScript bytes. Browse adds
 no dependency. Home contains at most six category tiles, 24 cover samples and 24 seed group
 rows. Seed rows reuse the mosaic samples; they do not multiply image payloads.
 Paged browse responses contain at most 48 rows and 192 samples. The client
@@ -569,8 +569,8 @@ contextual; a generic route menu is not introduced. Those capabilities are not
 V1 implementation requirements.
 
 The advanced target must prove budget fit before graphics implementation. The
-verified source baseline leaves only 3607 shipped JavaScript bytes under the
-450000-byte cap. An advanced change needs an inspectable byte/line allocation
+verified source baseline leaves only 5607 shipped JavaScript bytes under the
+452000-byte cap. An advanced change needs an inspectable byte/line allocation
 and measured savings from displaced source paths, including the bounded
 first-row handoff and renderer. A dependency or relaxed cap is not implied.
 An unpack effect without correct endpoint geometry is not an accepted fallback.

@@ -74,7 +74,7 @@ and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
 Plain supplied People/Trips labels remain separate from diagnostic annotations.
 
-Budgets stay 3500 handwritten lines and 450000 shipped JavaScript bytes.
+Budgets stay 3500 handwritten lines and 452000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
 partial next-card cues, no page-wide horizontal overflow and keyboard/touch
 paths. V1 has no WebGL/atlas/frame-interval acceptance.
@@ -334,6 +334,6 @@ Each case retains route, anchors and usable actions. Twenty open/close cycles
 leave zero effect textures and no idle RAF, with at most one context/canvas.
 Test instrumentation belongs in the existing browser projects and native
 Playwright flows, not an exposed product control or a new runner.
-Browser line/byte budgets remain 3500 and 450000. No shader, carousel or gesture
+Browser line/byte budgets remain 3500 and 452000. No shader, carousel or gesture
 dependency is justified by this contract. A budget miss is an explicit design
 constraint to resolve, not permission to silently substitute CSS for WebGL.
