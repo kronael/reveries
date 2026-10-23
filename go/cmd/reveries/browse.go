@@ -25,6 +25,7 @@ type browseRow struct {
 	Title string `json:"title"`
 	Count int    `json:"count"`
 	Query string `json:"query"`
+	Cover string `json:"cover,omitempty"`
 }
 
 type browseGroup struct {
@@ -65,11 +66,16 @@ var browseCategories = []browseRow{
 	{Key: "people", Title: "People"},
 	{Key: "trips", Title: "Trips"},
 	{Key: "albums", Title: "Albums"},
+	{Key: "users", Title: "Users"},
 	{Key: "places", Title: "Places"},
 	{Key: "all", Title: "All photos"},
 }
 
-func (gallery *Gallery) browseDisabled(category string) bool {
+func (gallery *Gallery) browseDisabled(request *http.Request, category string) bool {
+	if category == "users" {
+		_, found := gallery.requestUser(request)
+		return !found
+	}
 	if gallery.config.Webapp == nil || gallery.config.Webapp.Pages == nil {
 		return false
 	}
@@ -239,6 +245,35 @@ func browseSectionQuery(section string) string {
 	return "year:" + section
 }
 
+func addBrowseGroup(groups map[string]*browseGroup, template *suggestion,
+	metadata *entryMetadata, text string,
+) (*browseGroup, error) {
+	if template.queryError != nil {
+		return nil, template.queryError
+	}
+	row := groups[template.browseKey]
+	if row == nil {
+		row = &browseGroup{browseRow: browseRow{
+			Key: template.browseKey, Title: template.browseTitle, Query: text,
+		}, Kind: template.browseKind, Covers: []browseCover{}, identity: template.name}
+		groups[template.browseKey] = row
+	}
+	if row.last != metadata {
+		row.Count++
+		row.last = metadata
+		if metadata.item.Date > row.newest {
+			row.newest = metadata.item.Date
+		}
+		if metadata.hasStill {
+			row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
+		}
+	}
+	if template.name < row.identity {
+		row.identity, row.Title, row.Query = template.name, template.browseTitle, text
+	}
+	return row, nil
+}
+
 func (gallery *Gallery) browse(request *http.Request, generation *galleryGeneration,
 	entries []*query.Entry, text string, limit int,
 ) (browsePage, int, error) {
@@ -252,7 +287,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	if category != "home" && !slices.ContainsFunc(browseCategories, func(row browseRow) bool { return row.Key == category }) {
 		return browsePage{}, 400, errors.New("invalid browse category")
 	}
-	if gallery.browseDisabled(category) {
+	if gallery.browseDisabled(request, category) {
 		return browsePage{}, 400, errors.New("browse category is disabled")
 	}
 	offset, err := pageParameter(params, "offset", 0, 0, 0)
@@ -267,13 +302,20 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{}}
 	section := params.Get("section")
 	if params.Has("section") {
-		if section != "all" && section != "undated" {
+		if category == "users" {
+			if !slices.ContainsFunc(gallery.listedUsers(request), func(user userConfig) bool {
+				return user.Username == section
+			}) {
+				return browsePage{}, 400, errors.New("invalid browse user")
+			}
+		} else if section != "all" && section != "undated" {
 			year, err := strconv.Atoi(section)
 			if err != nil || year < 1000 || year > 9999 || strconv.Itoa(year) != section {
 				return browsePage{}, 400, errors.New("invalid browse section")
 			}
 		}
-		if gallery.browseFlag("date") != (section == "all") || category == "years" && section == "undated" {
+		if category != "users" && (gallery.browseFlag("date") != (section == "all") ||
+			category == "years" && section == "undated") {
 			return browsePage{}, 400, errors.New("invalid browse section for category")
 		}
 		page.Level = "groups"
@@ -284,13 +326,22 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	categories := []browseRow{}
 	if category == "home" {
 		for _, row := range browseCategories {
-			if !gallery.browseDisabled(row.Key) {
+			if !gallery.browseDisabled(request, row.Key) {
+				if row.Key == "users" {
+					row.Count = len(gallery.listedUsers(request))
+				}
 				categories = append(categories, row)
 			}
 		}
 	}
 	sections := make(map[string]*browseRow)
 	groups := make(map[string]*browseGroup)
+	if category == "users" {
+		if err := gallery.browseUsers(request, generation, entries,
+			scope, order, &page, groups); err != nil {
+			return browsePage{}, 500, err
+		}
+	}
 	seenIDs := make(map[string]bool, len(entries))
 	tagsEnabled := !gallery.browseFlag("tag")
 	datesEnabled := !gallery.browseFlag("date")
@@ -384,26 +435,10 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			}
 		}
 		for _, template := range templates {
-			key := template.browseKey
-			if template.queryError != nil {
-				return browsePage{}, 500, template.queryError
-			}
-			row := groups[key]
-			if row == nil {
-				row = &browseGroup{browseRow: browseRow{Key: key, Title: template.browseTitle,
-					Query: browseQuery(scope, order, browseSectionQuery(section), template.Query)}, Kind: template.browseKind,
-					Covers: []browseCover{}, identity: template.name}
-				groups[key] = row
-			}
-			if row.last != metadata {
-				row.Count++
-				row.last = metadata
-				if metadata.item.Date > row.newest {
-					row.newest = metadata.item.Date
-				}
-				if metadata.hasStill {
-					row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
-				}
+			row, err := addBrowseGroup(groups, template, metadata,
+				browseQuery(scope, order, browseSectionQuery(section), template.Query))
+			if err != nil {
+				return browsePage{}, 500, err
 			}
 			if row.Kind == "person" && metadata.hasStill {
 				for _, face := range metadata.faces {
@@ -424,10 +459,6 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 					}
 				}
 			}
-			if template.name < row.identity {
-				row.identity, row.Title = template.name, template.browseTitle
-				row.Query = browseQuery(scope, order, browseSectionQuery(section), template.Query)
-			}
 		}
 	}
 	if category == "home" {
@@ -444,13 +475,15 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		}
 		return page, 200, nil
 	}
-	rows := []browseRow{}
+	rows := page.Sections
 	if page.Level == "sections" {
 		for _, row := range sections {
 			rows = append(rows, *row)
 		}
-		slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(right.Key, left.Key) })
-		if len(rows) > 0 && rows[0].Key == "undated" {
+		if category != "users" {
+			slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(right.Key, left.Key) })
+		}
+		if category != "users" && len(rows) > 0 && rows[0].Key == "undated" {
 			rows = append(rows[1:], rows[0])
 		}
 	} else {

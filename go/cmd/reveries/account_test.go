@@ -5,9 +5,69 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestFollowAddsAndRemovesOneUser(t *testing.T) {
+	const alice = "- username: alice\n  password: '{PLAIN}pa'\n  name: Alice\n"
+	const share = "- username: share\n  share: token\n  filter: year:2024\n"
+	gallery, file := newUsersGallery(t, rootUsers+alice+share+bobUsers+
+		"  follows: [deleted]\n")
+	routes := gallery.routes()
+	before, err := readUsersFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, show := range []string{"1", "1", "", ""} {
+		response := postAs("bob:bobpw", "/auth/follow",
+			url.Values{"user": {"alice"}, "show": {show}}).serve(routes)
+		if response.Code != http.StatusNoContent || response.Body.Len() != 0 {
+			t.Fatalf("follow show=%q = %d %s", show, response.Code, response.Body)
+		}
+		after, err := readUsersFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index, user := range after {
+			if user.Username != "bob" {
+				if !reflect.DeepEqual(user, before[index]) {
+					t.Errorf("follow changed %s: %+v", user.Username, user)
+				}
+				continue
+			}
+			want := []string{"deleted"}
+			if show != "" {
+				want = append(want, "alice")
+			}
+			if !slices.Equal(user.Follows, want) {
+				t.Errorf("follows = %v, want %v", user.Follows, want)
+			}
+			user.Follows = before[index].Follows
+			if !reflect.DeepEqual(user, before[index]) {
+				t.Errorf("follow changed bob's other fields: %+v", user)
+			}
+		}
+		if !reflect.DeepEqual(gallery.access().users, after) {
+			t.Error("follow did not update the active users")
+		}
+	}
+	unchanged := string(readBytes(t, file))
+	for _, name := range []string{"share", "bob", "nobody", ""} {
+		response := postAs("bob:bobpw", "/auth/follow",
+			url.Values{"user": {name}, "show": {"1"}}).serve(routes)
+		if response.Code != http.StatusBadRequest || string(readBytes(t, file)) != unchanged {
+			t.Errorf("follow %q = %d; want 400 and the file unchanged", name, response.Code)
+		}
+	}
+	response := adminCall{method: http.MethodPost, path: "/auth/follow",
+		peer: loopback, form: url.Values{"user": {"alice"}, "show": {"1"}}}.serve(routes)
+	if response.Code != http.StatusForbidden || string(readBytes(t, file)) != unchanged {
+		t.Errorf("anonymous follow = %d; want 403 and the file unchanged", response.Code)
+	}
+}
 
 type accountEntry struct {
 	ID       string   `json:"id"`

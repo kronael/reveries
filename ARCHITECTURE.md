@@ -165,6 +165,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
 | `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets. An `around` that names a missing or hidden entry selects the page at `offset` | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
+| `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
@@ -179,6 +180,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password`, `POST /auth/logout` | The signed-in user's account page, its two saves and sign-out | [account routes](go/cmd/reveries/account.go) |
+| `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
 | `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 

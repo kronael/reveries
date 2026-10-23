@@ -24,6 +24,183 @@ func browseTestGallery(t *testing.T) *Gallery {
 	})
 }
 
+func usersBrowseGallery(t *testing.T) *Gallery {
+	t.Helper()
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","date":"2024-07-01","tags":["@alice/summer","@alice/Summer"],"previews":["alice-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-07-01","tags":["@alice/print these"],"previews":["print-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2023-07-01","tags":["@bob/fishing"]}`),
+		json.RawMessage(`{"id":"dddddddddddddddddddddddddddddddddddddddd","type":"image","date":"2026-07-01","tags":["@alice/hidden"]}`),
+	})
+	current, err := gallery.newAccess([]userConfig{
+		{Username: "bob", Password: "{PLAIN}pb", Filter: text("not id:dddddddddd")},
+		{Username: "share", Share: "token", Filter: text("year:2024")},
+		{Username: "alice", Password: "{PLAIN}pa", Admin: true,
+			Name: "Alice", Picture: searchFirstID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	return gallery
+}
+
+func TestUsersRowsListUsersWithPicturesAndCounts(t *testing.T) {
+	gallery := usersBrowseGallery(t)
+	routes := gallery.routes()
+	get := func(path, login string) browsePage {
+		t.Helper()
+		response := adminCall{path: path, login: login, peer: loopback}.serve(routes)
+		var page browsePage
+		if response.Code != http.StatusOK {
+			t.Fatalf("%s as %q = %d %s", path, login, response.Code, response.Body)
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	page := get("/api/suggest.json?browse=users", bobPass)
+	if page.Total != 2 || page.Count != 3 || len(page.Sections) != 2 ||
+		page.Sections[0].Key != "alice" || page.Sections[0].Title != "Alice" ||
+		page.Sections[0].Count != 2 || page.Sections[1].Key != "bob" ||
+		page.Sections[1].Title != "bob" || page.Sections[1].Count != 1 {
+		t.Fatalf("users rows = %+v", page)
+	}
+	response := adminCall{path: "/api/suggest.json?browse=users", login: bobPass}.serve(routes)
+	var pictures struct {
+		Sections []map[string]json.RawMessage
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &pictures); err != nil {
+		t.Fatal(err)
+	}
+	if string(pictures.Sections[0]["cover"]) != `"alice-image-preview-128.jpg"` ||
+		pictures.Sections[1]["cover"] != nil {
+		t.Fatalf("user pictures = %s", response.Body)
+	}
+	for _, row := range page.Sections {
+		var photos searchPage
+		response := adminCall{path: "/api/search.json?q=" +
+			url.QueryEscape(row.Query), login: bobPass}.serve(routes)
+		if err := json.Unmarshal(response.Body.Bytes(), &photos); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || photos.Total != row.Count {
+			t.Fatalf("row %+v opens %d: %s", row, response.Code, response.Body)
+		}
+	}
+	page = get("/api/suggest.json?browse=users&section=alice", bobPass)
+	if page.Level != "groups" || page.Count != 2 || len(page.Groups) != 2 ||
+		page.Groups[0].Title != "print these" || page.Groups[1].Title != "Summer" {
+		t.Fatalf("alice's groups = %+v", page)
+	}
+	for _, group := range page.Groups {
+		var photos searchPage
+		response := adminCall{path: "/api/search.json?q=" +
+			url.QueryEscape(group.Query), login: bobPass}.serve(routes)
+		if err := json.Unmarshal(response.Body.Bytes(), &photos); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || group.Kind != "tag" ||
+			photos.Total != group.Count || group.Count != 1 || len(group.Covers) != 1 {
+			t.Fatalf("group %+v opens %d: %s", group, response.Code, response.Body)
+		}
+	}
+	for _, login := range []string{bobPass, ""} {
+		page = get("/api/suggest.json?browse=home", login)
+		index := slices.IndexFunc(page.Categories, func(row browseRow) bool {
+			return row.Key == "users"
+		})
+		if login == "" && index >= 0 || login != "" &&
+			(index < 0 || page.Categories[index].Count != 2 ||
+				index == 0 || page.Categories[index-1].Key != "albums") {
+			t.Fatalf("home as %q = %+v", login, page.Categories)
+		}
+	}
+	for _, test := range []struct{ path, login string }{
+		{"/api/suggest.json?browse=users&section=nobody", bobPass},
+		{"/api/suggest.json?browse=users&section=share", bobPass},
+		{"/api/suggest.json?browse=users", ""},
+	} {
+		response := adminCall{path: test.path, login: test.login, peer: loopback}.serve(routes)
+		if response.Code != http.StatusBadRequest {
+			t.Errorf("%s as %q = %d %s", test.path, test.login, response.Code, response.Body)
+		}
+	}
+	page = get("/api/suggest.json?browse=users&limit=1&around=bob", bobPass)
+	if page.Offset != 1 || page.Total != 2 || len(page.Sections) != 1 ||
+		page.Sections[0].Key != "bob" {
+		t.Fatalf("users paging = %+v", page)
+	}
+	page = get("/api/suggest.json?browse=users&section=alice&q="+
+		url.QueryEscape("year:2024 order by date asc"), bobPass)
+	if page.Count != 1 || len(page.Groups) != 1 ||
+		!strings.Contains(page.Groups[0].Query, "order by date asc") {
+		t.Fatalf("scoped users = %+v", page)
+	}
+}
+
+func TestAnOwnedPersonTagIsAnAlbumNotAPerson(t *testing.T) {
+	gallery := usersBrowseGallery(t)
+	accepted, err := gallery.acceptEvent(events.Event{
+		Type: "userAction", ID: "personal-person", TargetIDs: []string{searchFirstID},
+		Actions: []events.Action{{Action: "addTag", Value: "@alice/person/Bob"}},
+	})
+	if err != nil || !accepted {
+		t.Fatalf("personal person tag = %v, %v", accepted, err)
+	}
+	routes := gallery.routes()
+	for _, category := range []string{"albums", "people"} {
+		response := adminCall{path: "/api/suggest.json?browse=" + category +
+			"&section=2024", login: alicePass}.serve(routes)
+		var page browsePage
+		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		found := slices.ContainsFunc(page.Groups, func(group browseGroup) bool {
+			return group.Title == "@alice/person/Bob" && group.Kind == "tag"
+		})
+		if response.Code != http.StatusOK || found != (category == "albums") ||
+			category == "people" && len(page.Groups) != 0 {
+			t.Fatalf("owned person in %s = %d %s", category, response.Code, response.Body)
+		}
+	}
+}
+
+func TestUsersRowsKeepEmptyUsersAndHideInvisiblePictures(t *testing.T) {
+	gallery := usersBrowseGallery(t)
+	current, err := gallery.newAccess([]userConfig{
+		{Username: "zoo", Password: "{PLAIN}pb", Filter: text("not id:" + searchFirstID)},
+		{Username: "undated", Admin: true, Picture: searchFirstID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{"date"}}}
+	routes := gallery.routes()
+	for _, section := range []string{"", "&section=undated"} {
+		response := adminCall{path: "/api/suggest.json?browse=users" + section,
+			login: "zoo:pb"}.serve(routes)
+		var page browsePage
+		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != http.StatusOK || page.Count != 0 ||
+			strings.Contains(response.Body.String(), `"cover"`) {
+			t.Fatalf("empty users = %d %s", response.Code, response.Body)
+		}
+		if section == "" && (page.Total != 2 || len(page.Sections) != 2 ||
+			page.Sections[0].Key != "undated" || page.Sections[1].Key != "zoo") {
+			t.Fatalf("username order = %+v", page)
+		}
+		if section != "" && (page.Total != 0 || len(page.Groups) != 0 ||
+			len(page.Sections) != 0) {
+			t.Fatalf("empty user's rail = %+v", page)
+		}
+	}
+}
+
 func peopleBrowseGallery(t *testing.T) *Gallery {
 	t.Helper()
 	var raw []json.RawMessage
@@ -214,8 +391,9 @@ func TestBrowseHomeCountsDistinctVisibleMembersAndRealCategories(t *testing.T) {
 		t.Fatalf("home = %+v", home)
 	}
 	want := []int{3, 3, 3, 4, 3, 5}
+	keys := []string{"years", "people", "trips", "albums", "places", "all"}
 	for index, row := range home.Categories {
-		if row.Key != browseCategories[index].Key || row.Count != want[index] {
+		if row.Key != keys[index] || row.Count != want[index] {
 			t.Fatalf("category = %+v", row)
 		}
 	}

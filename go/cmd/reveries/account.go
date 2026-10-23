@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
@@ -26,6 +27,9 @@ func (gallery *Gallery) accountRoutes() map[string]http.Handler {
 		),
 		"/auth/password": methods(
 			http.HandlerFunc(gallery.handlePasswordSave), http.MethodPost,
+		),
+		"/auth/follow": methods(
+			http.HandlerFunc(gallery.handleFollow), http.MethodPost,
 		),
 		"/auth/logout": methods(
 			http.HandlerFunc(gallery.handleLogout), http.MethodPost,
@@ -136,6 +140,43 @@ func (gallery *Gallery) handleAccountSave(writer http.ResponseWriter, request *h
 		return
 	}
 	redirect(writer, "./")
+}
+
+func (gallery *Gallery) handleFollow(writer http.ResponseWriter, request *http.Request) {
+	if err := parseForm(writer, request); err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	user, _ := gallery.requestUser(request)
+	name := request.PostFormValue("user")
+	show := request.PostFormValue("show") != ""
+	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+		target := userIndex(users, name)
+		if target < 0 || users[target].Share != "" || name == user.Username {
+			return nil, errors.New("choose another listed user")
+		}
+		index := userIndex(users, user.Username)
+		if index < 0 {
+			return nil, errors.New("this user is gone")
+		}
+		follows := slices.Clone(users[index].Follows)
+		if show {
+			if !slices.Contains(follows, name) {
+				follows = append(follows, name)
+			}
+		} else {
+			follows = slices.DeleteFunc(follows, func(followed string) bool {
+				return followed == name
+			})
+		}
+		users[index].Follows = follows
+		return users, nil
+	})
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *http.Request) {
