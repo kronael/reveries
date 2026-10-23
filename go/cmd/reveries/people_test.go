@@ -1,0 +1,288 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"slices"
+	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/query"
+)
+
+const peopleModel = "opencv/face_recognition_sface@test"
+
+func peopleFace(model string, value, width, height float64) map[string]any {
+	vector := make([]float64, 128)
+	vector[0] = value
+	return map[string]any{
+		"descriptorModel": model, "descriptor": vector,
+		"width": width, "height": height,
+	}
+}
+
+func peopleEntry(t *testing.T, id int, faces ...map[string]any) *query.Entry {
+	t.Helper()
+	raw, err := json.Marshal(map[string]any{
+		"id": fmt.Sprintf("%040x", id), "type": "image",
+		"width": 1000, "height": 1000, "faces": faces,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := query.DecodeEntry(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return entry
+}
+
+func peopleEntries(t *testing.T) []*query.Entry {
+	t.Helper()
+	var entries []*query.Entry
+	for index := range 9 {
+		value := float64(index) / 10
+		if index >= 5 {
+			value += 3
+		}
+		width := 0.1
+		if index == 1 {
+			width = 0.3
+		} else if index == 6 {
+			width = 0.25
+		}
+		entries = append(entries, peopleEntry(t, index+1,
+			peopleFace(peopleModel, value, width, width)))
+	}
+	for index, model := range []string{
+		"face-api", "face-api", "opencv/face_recognition_sface@other",
+		"opencv/face_recognition_sface@other", "unknown",
+	} {
+		entries = append(entries, peopleEntry(t, index+10,
+			peopleFace(model, 0, 0.2, 0.2)))
+	}
+	short := peopleFace(peopleModel, 0, 0.2, 0.2)
+	short["descriptor"] = []float64{0}
+	empty := peopleFace(peopleModel, 0, 0.2, 0.2)
+	empty["descriptor"] = []float64{}
+	return append(entries, peopleEntry(t, 15, short), peopleEntry(t, 16, empty))
+}
+
+func TestGroupFacesSeparatesTwoPersonsAndKeepsModelsApart(t *testing.T) {
+	entries := peopleEntries(t)
+	groups := groupFaces(entries)
+	if len(groups) != 2 {
+		t.Fatalf("groups = %d, want 2", len(groups))
+	}
+	for index, want := range []struct {
+		seed    int
+		members []*query.Entry
+	}{{1, entries[:5]}, {6, entries[5:9]}} {
+		group := groups[index]
+		if group.seed != entries[want.seed] || group.seedIndex != 0 {
+			t.Fatalf("group %d seed = %s.%d", index, entryID(group.seed), group.seedIndex)
+		}
+		expected := map[*query.Entry]int{}
+		for _, entry := range want.members {
+			expected[entry] = 0
+		}
+		if !reflect.DeepEqual(group.members, expected) {
+			t.Fatalf("group %d members = %v, want %v", index, group.members, expected)
+		}
+	}
+}
+
+func TestGroupFacesListsThreePhotosNotTwo(t *testing.T) {
+	entries := peopleEntries(t)[:3]
+	entries[0].Fields["faces"] = []any{
+		peopleFace(peopleModel, 0, 0.1, 0.1),
+		peopleFace(peopleModel, 0.1, 0.1, 0.1),
+		peopleFace(peopleModel, 0.2, 0.1, 0.1),
+	}
+	if groups := groupFaces(entries[:2]); len(groups) != 0 {
+		t.Fatalf("two photos give %d groups", len(groups))
+	}
+	if groups := groupFaces(entries); len(groups) != 1 || len(groups[0].members) != 3 {
+		t.Fatalf("three photos give %v", groups)
+	}
+	if groups := groupFaces(entries[:1]); len(groups) != 0 {
+		t.Fatalf("one photo gives %d groups", len(groups))
+	}
+}
+
+func TestASmallFaceIsNoSeedButJoins(t *testing.T) {
+	small := peopleEntry(t, 20, peopleFace(peopleModel, 0.1, 0.04, 1))
+	small.Fields["width"], small.Fields["height"] = float64(10000), float64(10000)
+	entries := append(peopleEntries(t)[:2], small)
+	groups := groupFaces(entries)
+	if len(groups) != 1 || groups[0].seed == small || len(groups[0].members) != 3 {
+		t.Fatalf("group with small face = %v", groups)
+	}
+	if _, found := groups[0].members[small]; !found {
+		t.Fatal("small face did not join")
+	}
+	if groups := groupFaces([]*query.Entry{small}); len(groups) != 0 {
+		t.Fatalf("small face alone gives %d groups", len(groups))
+	}
+	if groups := groupFaces([]*query.Entry{
+		small,
+		peopleEntry(t, 21, peopleFace(peopleModel, 0.2, 0.04, 1)),
+		peopleEntry(t, 22, peopleFace(peopleModel, 0.3, 0.04, 1)),
+	}); len(groups) != 0 {
+		t.Fatalf("only small faces give %d groups", len(groups))
+	}
+}
+
+func TestGroupMembersEqualTheFaceSearch(t *testing.T) {
+	entries := peopleEntries(t)
+	entries = append(entries, peopleEntry(t, 20,
+		peopleFace(peopleModel, 3.6, 0.04, 0.04),
+		peopleFace(peopleModel, 0.3, 0.04, 0.04),
+		peopleFace(peopleModel, 0.1, 0.04, 0.04)))
+	gallery := stateTestGallery(t, nil)
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	groups := groupFaces(entries)
+	if len(groups) != 2 {
+		t.Fatalf("groups = %d, want 2", len(groups))
+	}
+	for _, group := range groups {
+		text := fmt.Sprintf("face:%s.%d", entryID(group.seed), group.seedIndex)
+		found, err := gallery.query(request, entries, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != len(group.members) {
+			t.Fatalf("%s finds %d entries, group has %d", text, len(found), len(group.members))
+		}
+		for _, entry := range found {
+			if _, ok := group.members[entry]; !ok {
+				t.Fatalf("%s finds an entry outside the group: %s", text, entryID(entry))
+			}
+		}
+		wantIndex := 0
+		if group.seed == entries[1] {
+			wantIndex = 2
+		}
+		if got := group.members[entries[len(entries)-1]]; got != wantIndex {
+			t.Fatalf("nearest face = %d, want %d", got, wantIndex)
+		}
+	}
+}
+
+func TestGroupFacesIsDeterministic(t *testing.T) {
+	entries := peopleEntries(t)
+	entries[0].Fields["width"], entries[0].Fields["height"] = float64(2000), float64(2000)
+	entries[0].Fields["faces"] = []any{
+		peopleFace(peopleModel, 0, 0.125, 0.125),
+		peopleFace(peopleModel, 0, 0.125, 0.125),
+	}
+	entries[1].Fields["faces"] = []any{
+		peopleFace(peopleModel, 0.1, 0.25, 0.25),
+	}
+	want := groupFaces(entries)
+	if len(want) != 2 || want[0].seed != entries[0] || want[0].seedIndex != 0 {
+		t.Fatalf("equal-area seeds = %v", want)
+	}
+	shuffled := slices.Clone(entries)
+	random := rand.New(rand.NewPCG(7, 3))
+	for range 10 {
+		random.Shuffle(len(shuffled), func(i, j int) {
+			shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
+		})
+		if got := groupFaces(shuffled); !reflect.DeepEqual(got, want) {
+			t.Fatalf("shuffled groups = %v, want %v", got, want)
+		}
+	}
+}
+
+func TestGroupFacesUsesTheSearchDistance(t *testing.T) {
+	gallery := stateTestGallery(t, nil)
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, test := range []struct {
+		model     string
+		threshold float64
+	}{{peopleModel, 1.128}, {"face-api@revision", 0.55}} {
+		t.Run(test.model, func(t *testing.T) {
+			entries := []*query.Entry{
+				peopleEntry(t, 1, peopleFace(test.model, 0, 0.05, 0.05)),
+				peopleEntry(t, 2, peopleFace(test.model, 0, 0.04, 0.04)),
+				peopleEntry(t, 3, peopleFace(test.model,
+					math.Nextafter(test.threshold, 0), 0.04, 0.04)),
+				peopleEntry(t, 4, peopleFace(test.model, test.threshold, 0.04, 0.04)),
+				peopleEntry(t, 5, peopleFace(test.model,
+					math.Nextafter(test.threshold, math.Inf(1)), 0.04, 0.04)),
+			}
+			groups := groupFaces(entries)
+			if len(groups) != 1 || len(groups[0].members) != 3 {
+				t.Fatalf("distance %g gives groups %v", test.threshold, groups)
+			}
+			text := fmt.Sprintf("face:%s.0", entryID(entries[0]))
+			found, err := gallery.query(request, entries, text)
+			if err != nil || !reflect.DeepEqual(found, entries[:3]) {
+				t.Fatalf("%s = %v, %v; want first three photos", text, found, err)
+			}
+			for _, entry := range entries[:3] {
+				if _, ok := groups[0].members[entry]; !ok {
+					t.Fatalf("missing member %s", entryID(entry))
+				}
+			}
+		})
+	}
+}
+
+func TestGroupFacesOnlySeedsSuppressLaterSeeds(t *testing.T) {
+	var entries []*query.Entry
+	for index, value := range []float64{0, 0.9, 1.8, 0.2, 1.7} {
+		width := 0.5 - float64(index)/20
+		entries = append(entries, peopleEntry(t, index+1,
+			peopleFace(peopleModel, value, width, width)))
+	}
+	groups := groupFaces(entries)
+	if len(groups) != 2 || groups[0].seed != entries[0] || groups[1].seed != entries[2] {
+		t.Fatalf("seeds = %v, want first and third photos", groups)
+	}
+	for _, group := range groups {
+		if _, found := group.members[entries[1]]; !found {
+			t.Fatal("the middle face must join both seeds")
+		}
+	}
+}
+
+func TestGroupFacesSurvivesEventReloadAndRebuildsOnDatabaseReload(t *testing.T) {
+	entries := peopleEntries(t)[:3]
+	raw := make([]json.RawMessage, len(entries))
+	for index, entry := range entries {
+		raw[index] = entry.Raw
+	}
+	gallery := stateTestGallery(t, raw)
+	before := gallery.snapshot()
+	if len(before.groups) != 1 || before.groups[0].seed != before.baseEntries[1] {
+		t.Fatalf("loaded groups = %v", before.groups)
+	}
+	_, err := gallery.acceptEvent(events.Event{
+		Type: "userAction", ID: "name", TargetIDs: []string{entryID(entries[0])},
+		Actions: []events.Action{{Action: "addTag", Value: "person/Anna"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := gallery.snapshot()
+	if after == before || after.groups[0] != before.groups[0] {
+		t.Fatal("event reload did not carry the groups into a new generation")
+	}
+	if _, found := after.groups[0].members[after.baseEntries[0]]; !found {
+		t.Fatal("members do not point at base entries")
+	}
+	mustReplaceDatabase(t, gallery.DatabaseFile, raw[:2])
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if groups := gallery.snapshot().groups; len(groups) != 0 {
+		t.Fatalf("two-photo database reload gives %d groups", len(groups))
+	}
+}

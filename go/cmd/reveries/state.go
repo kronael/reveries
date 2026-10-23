@@ -14,6 +14,7 @@ import (
 type galleryGeneration struct {
 	header        *common.JSObject
 	baseEntries   []*query.Entry
+	groups        []*faceGroup
 	entries       []*query.Entry
 	metadata      map[*query.Entry]*entryMetadata
 	events        []events.Event
@@ -40,6 +41,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
+	groups := groupFaces(baseEntries)
 	version := versionOf(gallery.EventsFile)
 	source, err := readEvents(gallery.EventsFile)
 	if err != nil {
@@ -52,6 +54,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		return err
 	}
 	generation := newGeneration(header, baseEntries, entries, source)
+	generation.groups = groups
 	generation.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
@@ -83,6 +86,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 	}
 	updated := newGeneration(generation.header, generation.baseEntries,
 		entries, source)
+	updated.groups = generation.groups
 	updated.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = updated

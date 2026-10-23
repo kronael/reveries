@@ -87,15 +87,11 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 					continue
 				}
 				face := faces[faceIndex]
-				model, _, _ := strings.Cut(face.Model, "@")
-				switch model {
-				case "face-api":
-					score.threshold = 0.55
-				case "opencv/face_recognition_sface":
-					score.threshold = 1.128
-				default:
+				threshold, ok := FaceDistance(face.Model)
+				if !ok {
 					return fmt.Errorf("unsupported face descriptor model %q", face.Model)
 				}
+				score.threshold = threshold
 				if len(face.Vector.Data) == 0 {
 					continue
 				}
@@ -108,6 +104,18 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 	}
 	current.Plugin[plugin.key] = state
 	return nil
+}
+
+func FaceDistance(model string) (float64, bool) {
+	model, _, _ = strings.Cut(model, "@")
+	switch model {
+	case "face-api":
+		return 0.55, true
+	case "opencv/face_recognition_sface":
+		return 1.128, true
+	default:
+		return 0, false
+	}
 }
 
 func (plugin mediaQuery) HandleQuery(node *query.Node, current *query.Context, _ string) (bool, error) {

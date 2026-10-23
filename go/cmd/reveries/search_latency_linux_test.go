@@ -76,6 +76,7 @@ func TestSearchLatency(t *testing.T) {
 			}
 			fields["faces"] = []map[string]any{{
 				"descriptorModel": "face-api", "descriptor": make([]float64, 128),
+				"width": 0.1, "height": 0.1,
 			}}
 		}
 		raw, err := json.Marshal(fields)
@@ -87,8 +88,19 @@ func TestSearchLatency(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	start := time.Now()
+	groups := groupFaces(entries)
+	elapsed := time.Since(start)
+	t.Logf("face grouping: %s", elapsed)
+	if elapsed > 5*time.Second {
+		t.Errorf("face grouping %s exceeds 5s", elapsed)
+	}
+	if len(groups) != 1 || len(groups[0].members) != 10000 {
+		t.Fatalf("face groups = %v, want one group with 10000 members", groups)
+	}
 	gallery.generation = newGeneration(gallery.generation.header, entries,
 		entries, nil)
+	gallery.generation.groups = groups
 	runtime.GC()
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
