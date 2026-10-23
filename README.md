@@ -45,6 +45,10 @@ tags, and a slideshow that plays any photo list. Tags and exact source
 directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
 `search`, `get_entry`, `tag`, and `plugins`.
 
+- People groups faces automatically and lets you name a group once.
+- Users shows each user's tags and lets you choose whose tags appear elsewhere.
+  The Tag panel's Only for me adds personal tags.
+
 ## Development
 
 Use Node 22.23.2, pnpm 10.14.0, Go 1.27.3, and the Python version managed by
@@ -102,7 +106,8 @@ profile. `manifest.json` records hashes and transformations. `ATTRIBUTION.md`
 records each output's source, author, license, and changes.
 
 - Open Years and Albums. Compare `trips/beach` and `family/beach`, People
-  Demo A/B and three recurring astronauts, Trips Paris, and Places.
+  Demo A/B and automatic face groups from the recurring astronauts, Trips Paris,
+  and Places. Open an Unnamed person card and use Name this person.
   Compare Paris clusters and distant beach map markers.
 - Search `tag:beach`, `semantic:"dog"`, and `type:video`. Try similar and face searches.
 - Open Details, zoom into the panorama, and download originals. Enable
@@ -114,6 +119,7 @@ The two `Undated/` files lack capture dates. Import uses filesystem modification
 so undated examples remain blocked. The generator does not forge timestamps.
 Photos do not cover authentication, accounts, access filters, MCP, plugin contracts,
 URL prefixes, watch/import, export/fetch, or recovery. Use `make e2e-local` for those flows.
+That suite also checks Users, personal tags and following with two signed-in users.
 Run the disposable import and browser gate with prepared source and model caches:
 
 ```sh

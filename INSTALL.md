@@ -61,6 +61,12 @@ webapp:
 
 `reveries.config.schema.json` describes every supported field.
 
+People needs no separate configuration. It groups the face descriptors supplied
+by the faces plugin during extraction. Users uses the existing
+`server.auth.usersFile`; following saves a `follows` list in that file.
+The file must be writable to change follows. Inline users can browse tags,
+but their follow settings are read-only.
+
 Places fill on their own. During extraction, a photo with GPS coordinates gets
 an address from `extractor.geoReverse.url`, by default
 `https://nominatim.openstreetmap.org`, one request per second. Its city, or else

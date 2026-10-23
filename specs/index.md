@@ -25,5 +25,5 @@
 |------|--------|---------|
 | [4/1-photo-browse-home.md](4/1-photo-browse-home.md) | planned | Later advanced mosaic/WebGL, fullscreen-scroll Details, TV/help and basic slideshow |
 | [4/2-html-fragments.md](4/2-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
-| [4/3-people.md](4/3-people.md) | planned | Face groups recomputed per database, named once through person tags |
-| [4/4-user-tags.md](4/4-user-tags.md) | planned | Tags named @user/<name>, hidden until followed, browsed as Users rows |
+| [4/3-people.md](4/3-people.md) | shipped | Face groups recomputed per database, named once through person tags |
+| [4/4-user-tags.md](4/4-user-tags.md) | shipped | Tags named @user/<name>, hidden until followed, browsed as Users rows |

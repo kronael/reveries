@@ -173,7 +173,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
-| `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 unless the user sees every target | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
+| `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
 | `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
@@ -379,6 +379,29 @@ a comment does not survive a save. The configuration file is not the store,
 because it holds comments, environment references and command-line overlays.
 A database is not the store, because there are five to fifty users.
 
+Users appears after Albums for signed-in users. Its rows list non-share users
+in username order, with their display name or username and personal tag cards.
+The row count is the number of visible photos with that user's tags.
+The optional `browseRow.cover` uses a visible 128 px preview. Card titles omit
+`@<username>/` only in that user's row. Users exposes the tags before following
+so the viewer can choose whose tags to show elsewhere.
+
+```text
+Users row ──► POST /auth/follow ──► users file: follows
+                                         │
+                                         ▼
+                          tag visibility ──► refreshed browser pages
+```
+
+`POST /auth/follow` takes form fields `user` and `show`. A nonempty `show`
+adds the username; an empty value removes it. The route returns 204 on success
+and 400 for an unknown user, a share target or oneself. The account gate
+refuses anonymous and share callers with 403. Inline users cannot save follows.
+The initial page state includes the signed-in user's `follows` list.
+The browser refreshes loaded pages after a change; another tab sees the change
+on its next request. See [Users browse](go/cmd/reveries/browse_users.go) and
+[follow writes](go/cmd/reveries/account.go).
+
 The admin page lists one stacked form per user with the filter, admin flag, new
 password, provider state, invite link, and the count of photos the user sees.
 A table below it counts, per source, directory and tag, the photos each user
@@ -509,8 +532,20 @@ SSE. Tags remain in `events.db`; source media stay unchanged.
 A tag named `@<username>/<name>` belongs to that user. Only that user writes
 it, through `POST /api/events` and MCP `tag`. Search items,
 `GET /api/entry/{id}`, `GET /api/suggest.json` and the browse rails show it to
-the owner and to users whose `follows` lists the owner. `GET /api/database.json`,
+the owner and to users whose `follows` lists the owner, except the Users rails
+described above. Anonymous viewers see shared tags. Ownership uses the
+case-sensitive username pattern `^[A-Za-z0-9._-]{1,64}$` before the first `/`.
+Other names are shared tags. A personal `@alice/person/Bob` tag stays an album
+tag and never names a People group. `GET /api/database.json`,
 `GET /api/events.json`, the event stream and MCP `search` carry every tag.
+Following controls display, not query matching or access to tag data. Sidecar
+export preserves personal tag prefixes. A deleted user's tags keep their
+prefix and remain visible to followers.
+
+The Tag panel's Only for me prefixes unowned names with `@<username>/`.
+The checkbox defaults to off and persists with browser preferences. Current
+and Recent tags keep their stored names. Only the owner can add or remove
+a personal tag; anyone who sees a photo can change its shared tags.
 
 The write boundary accepts only `addTag` and `removeTag`. Historical collection
 records remain readable and retain their raw JSON on read and append.
@@ -520,19 +555,61 @@ See [event acceptance](go/internal/events/accept.go),
 [event JSON](go/internal/events/json.go), and
 [history coverage](go/internal/events/history_test.go).
 
-A listed face group of three or more photos takes its name from the
+Source directories provide implicit groups through exact, case-sensitive
+`path:` queries. They are derived from `files[].filename`, do not appear in
+`tags`, and cannot be removed by a tag event. Query order defines the order
+within a group. There is no separate collection model; renaming a tag means
+retagging its members, and collection REST paths return 404.
+
+### People groups faces once per database generation
+
+[Face grouping](go/cmd/reveries/people.go) chooses seeds by face area in image
+pixels, largest first, then entry ID and face index. A face narrower than 5%
+of the image width can join a group but cannot seed one. A face becomes a seed
+when no earlier compatible seed matches it. Each group's members are the photos
+matching its seed's face search. Comparisons require the same full descriptor
+model, revision and dimensions. Grouping shares the face search's distance
+table: below 0.55 for `face-api`, below 1.128 for `opencv/face_recognition_sface`.
+Groups list at three photos across the library. Cards count only visible
+members in the requested scope.
+
+```text
+database faces ──► seeds and groups
+                         │
+events file ──► projection 1 ──► group names ──► derived events
+                                                     │
+database + derived events + events file ──► projection 2 ──► People cards
+```
+
+A listed face group takes its name from the
 `person/<name>` tag carried by the most members. Names match without case;
 a tie leaves the group unnamed. The spelling carried by the most members
 wins, with bytewise order breaking a spelling tie. The other members receive
 a derived `addTag` before the events file applies. A stored `removeTag` of
 the same spelling wins. Derived tags stay in memory and reach neither the
 events file, `GET /api/events.json` nor XMP sidecars.
+The Recent tags list also reads only the events file. Personal tags never name a group.
+Each derived event has ID `person/<seed id>.<face index>`. Projected entries
+include that ID in `appliedEventIds` and recompute their hash.
+The [reload paths](go/cmd/reveries/state.go) derive names after projecting the
+stored events, then project again with derived events first when needed.
+Event reloads reuse the groups; database reloads rebuild them. Group IDs,
+seeds and assignments are not persisted.
 
-Source directories provide implicit groups through exact, case-sensitive
-`path:` queries. They are derived from `files[].filename`, do not appear in
-`tags`, and cannot be removed by a tag event. Query order defines the order
-within a group. There is no separate collection model; renaming a tag means
-retagging its members, and collection REST paths return 404.
+An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
+The card appears only if the viewer can see the seed photo. A named group uses
+its `person/<name>` card. The cover uses the largest matching face among visible
+members in scope; a named card without a face uses its newest member.
+The optional `browseGroup.face` supplies CSS background size and position for
+a square crop, 1.5 times the larger face side, capped at the shorter image side
+and clamped inside the image.
+The browser uses an existing preview and needs no crop endpoint.
+
+Name this person sends one ordinary `addTag person/<name>` event for the
+loaded photos of a face search. Giving two groups the same name combines
+their tag cards. Removing a name from one photo uses `removeTag` with that
+stored spelling. RV197 and RV198 in [BUGS.md](BUGS.md) record the spelling
+limit and the demo's split Aldrin group.
 
 ### The slideshow plays any list the stream can show
 

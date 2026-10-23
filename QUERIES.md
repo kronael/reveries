@@ -81,6 +81,10 @@ Plugins define their own operators. Semantic search requires `semantic:`.
 | `tag` | Any tag on the entry. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `object` | Any detected object class. Comparisons are case-insensitive | `=`, `!=`, `~` |
 
+A tag named `@<user>/<name>` belongs to that user. Query it with its full
+stored name, for example `tag:"@alice/summer"`. Following controls which tags
+the browser shows, not which tags a query can match.
+
 The `ratio` shortcuts are `panorama` for greater than 2, `landscape` for greater than 1,
 `square` for exactly 1, and `portrait` for less than 1.
 A shortcut accepts only `:` and `=`. With `!=`, `<`, `<=`, `>` or `>=` it returns HTTP 400.
@@ -210,6 +214,9 @@ See [ordering](go/internal/query/order_by.go) and
 | `semantic:"text"` | Requests a text vector and keeps compatible entries with similarity at least `0.05` |
 | `similar:<entry-id-prefix>` | Compares compatible embeddings or paired legacy hashes, with score at least `0.5` |
 | `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
+
+An Unnamed person card in People opens the face search of its seed. A named
+People card opens its `person/<name>` tag query.
 
 These keys run on server query routes. Browser routes supply the seed terms
 for similar-image and face searches. The seed resolves through the same user
