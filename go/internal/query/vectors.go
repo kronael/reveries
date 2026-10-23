@@ -23,6 +23,10 @@ type Embedding struct {
 type Face struct {
 	Model  string
 	Vector Vector
+	X      float64
+	Y      float64
+	Width  float64
+	Height float64
 }
 
 func ParseVector(value any) (Vector, bool) {
@@ -115,7 +119,14 @@ func facesOf(fields map[string]any) []Face {
 			model = "face-api"
 		}
 		vector, _ := ParseVector(value["descriptor"])
-		faces[index] = Face{Model: model, Vector: vector}
+		x, _ := value["x"].(float64)
+		y, _ := value["y"].(float64)
+		width, _ := value["width"].(float64)
+		height, _ := value["height"].(float64)
+		faces[index] = Face{
+			Model: model, Vector: vector,
+			X: x, Y: y, Width: width, Height: height,
+		}
 	}
 	return faces
 }
