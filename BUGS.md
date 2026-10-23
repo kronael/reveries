@@ -518,3 +518,25 @@ two-projection algorithm does not cover this spelling case.
 - **Status:** open; exact stored-event semantics kept, so remove the tag in the group's spelling
 - **Options:** (a) make the People projection honor removals of every folded spelling
   while preserving stored events; (b) limit the correction contract to exact spelling.
+
+## RV198 — The demo's Buzz Aldrin photos have no listed People group (2026-10-23, open)
+
+The real-weights demo has four Buzz Aldrin portraits, but People lists no
+Buzz Aldrin card. The largest eligible seed matches two photos, below the
+three-photo minimum. The first portrait's face search matches three photos,
+but that face does not seed a group. The four portraits' pairwise SFace
+distances are 1.057753, 1.335175, 1.355720, 1.334555, 1.351275 and 1.428445;
+the search cutoff is 1.128.
+
+- **Severity:** medium
+- **Scope:** demo fixture and automatic People acceptance
+- **Source:** `tests/fixtures/demo/manifest.json` `people_cases`, `go/cmd/reveries/people.go` `groupFaces`
+- **Measured:** `inference-api/tests/models/test_demo.py::test_demo_import_models_queries_and_artifacts`
+  fails with `No automatic People card for buzz-aldrin` after a real-weights
+  import of 51 files into 50 entries. Armstrong's largest card covers 2/4
+  portraits. Logs: `tmp/p07-8-models-final.log`, `tmp/p07-8-distances.log`.
+- **Status:** open; the gate requires no mixed group and at least one listed
+  person, so this recall limit does not block it. Grouping keeps the face-search
+  distance (precision first).
+- **Options:** (a) fixture photos that form a listed group for every person;
+  (b) a looser grouping distance, measured against cross-person joins.

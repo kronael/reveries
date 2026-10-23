@@ -7,6 +7,7 @@ if (!process.env.DEMO_DIR || !process.env.DEMO_PHASE) {
 }
 const expected = JSON.parse(readFileSync(`${process.env.DEMO_DIR}/expected.json`, 'utf8'))
 const ids = expected.ids
+const people = JSON.parse(readFileSync('tests/fixtures/demo/manifest.json', 'utf8')).people_cases
 const photo = (page, name) => page.locator(`[data-photo="${ids[name]}"] > button[aria-label^="Open "]`)
 
 async function settled(page) {
@@ -64,12 +65,33 @@ if (process.env.DEMO_PHASE === 'restart') {
       await details(page)
       await expect(page.getByRole('button', { name: 'demo-persist', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'demo-persist-phone', exact: true })).toBeVisible()
+      await page.goto('browse/people')
+      for (const title of [expected.people.named, 'Demo C']) {
+        await expect(page.locator('.group-card').getByText(title, { exact: true }).first()).toBeVisible()
+      }
       await context.close()
     }
   })
 } else {
   test('Commons demo covers categories, real media, edits and slideshow on desktop and phone', async ({ browser, baseURL, request }) => {
     test.setTimeout(220_000)
+    const unnamed = {}
+    const sections = await (await request.get('api/suggest.json?browse=people&limit=48')).json()
+    expect(sections.sections).toHaveLength(sections.total)
+    for (const section of sections.sections) {
+      const groups = await (await request.get(`api/suggest.json?${new URLSearchParams({
+        browse: 'people', section: section.key, limit: 48,
+      })}`)).json()
+      expect(groups.groups).toHaveLength(groups.total)
+      for (const card of groups.groups.filter(card => card.title === 'Unnamed person')) {
+        const result = await (await request.get(`api/search.json?${new URLSearchParams({ q: card.query, limit: 1000 })}`)).json()
+        for (const [slug, names] of Object.entries(people.identities)) {
+          if (names.some(name => result.items.some(item => item.id === ids[name]))) unnamed[slug] ??= card.key
+        }
+      }
+    }
+    const unnamedCard = Object.entries(unnamed).find(([slug]) => slug !== expected.people.named)?.[1]
+    expect(unnamedCard).toBeTruthy()
     for (const mobile of [false, true]) {
       const context = await contextFor(browser, baseURL, mobile)
       const page = await context.newPage()
@@ -84,7 +106,7 @@ if (process.env.DEMO_PHASE === 'restart') {
         await expect(categories.getByRole('button', { name, exact: true })).toBeVisible()
       }
       for (const [category, titles] of [
-        ['people', ['Demo A', 'Demo B']], ['trips', ['Paris']],
+        ['people', ['Demo A', 'Demo B', expected.people.named]], ['trips', ['Paris']],
         ['places', ['Paris', 'Melbourne', 'Wenduine']],
       ]) {
         await page.goto(`browse/${category}`)
@@ -92,6 +114,28 @@ if (process.env.DEMO_PHASE === 'restart') {
           await expect(page.locator('.group-card').getByText(title, { exact: true }).first()).toBeVisible()
         }
       }
+      await page.goto('browse/people')
+      if (!mobile) {
+        const card = page.locator(`[data-group="${unnamedCard}"]`)
+        await expect(card).toContainText('Unnamed person')
+        await card.click()
+        await settled(page)
+        page.once('dialog', dialog => dialog.accept('Demo C'))
+        const saved = page.waitForResponse(response =>
+          response.url().endsWith('/api/events') && response.request().method() === 'POST')
+        await action(page, 'Name this person')
+        expect((await saved).status()).toBe(201)
+        await page.getByRole('button', { name: 'Actions', exact: true }).click()
+        await expect(page.getByRole('button', { name: /^Tag changes/ })).toHaveCount(0)
+        await page.getByRole('button', { name: 'Actions', exact: true }).click()
+        await page.locator('[data-photo] > button[aria-label^="Open "]').first().click()
+        await action(page, 'Edit tags')
+        const tags = page.getByRole('complementary', { name: 'Edit tags panel' })
+        await expect(tags).toBeVisible()
+        await expect(tags.locator('.chips button').filter({ hasText: /^(Sending|Retry) / })).toHaveCount(0)
+        await page.goto('browse/people')
+      }
+      await expect(page.locator('.group-card').getByText('Demo C', { exact: true }).first()).toBeVisible()
       await page.goto('./')
       await categories.getByRole('button', { name: 'Albums', exact: true }).click()
       const folder = page.locator('[data-group="folder:family/beach"]')

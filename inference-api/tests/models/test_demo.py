@@ -4,8 +4,10 @@ import hashlib
 import json
 import math
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 from conftest import verify_model
@@ -22,6 +24,19 @@ def get_json(path, **params):
 
 def search(query):
     return get_json("api/search.json", q=query, limit=1000)
+
+
+def people_groups():
+    sections = get_json("api/suggest.json", browse="people", limit=48)
+    assert len(sections["sections"]) == sections["total"]
+    groups = []
+    for section in sections["sections"]:
+        page = get_json(
+            "api/suggest.json", browse="people", section=section["key"], limit=48
+        )
+        assert len(page["groups"]) == page["total"]
+        groups.extend(page["groups"])
+    return groups
 
 
 def assert_vector(vector, dimensions, tolerance=0.002):
@@ -107,7 +122,7 @@ def test_demo_import_models_queries_and_artifacts(settings):
             assert entry["date"], "Normal import retains the mtime fallback"
     assert {
         item["metadata"]["date"][:4] for item in placements if item["metadata"]["date"]
-    } == {"2019", "2021", "2023"}
+    } == {"2019", "2021", "2022", "2023"}
     assert len(entries[ids["trips/beach/st-kilda.jpg"]]["files"]) == 2
     assert {item["id"] for item in search("type:video")["items"]} == {
         ids["2023/Video/waves-h264.mp4"],
@@ -124,7 +139,9 @@ def test_demo_import_models_queries_and_artifacts(settings):
         result = search(f'path:"{folder}"')
         assert result["total"] == count
         assert {item["id"] for item in result["items"]} == expected
-        groups = get_json("api/suggest.json", browse="albums", section="2023")["groups"]
+        groups = get_json(
+            "api/suggest.json", browse="albums", section="2023", limit=48
+        )["groups"]
         group = next(group for group in groups if group["key"] == f"folder:{folder}")
         assert group["title"] == folder
         assert group["count"] == count
@@ -225,4 +242,86 @@ def test_demo_import_models_queries_and_artifacts(settings):
     assert ids[faces["other_person"]] not in matched
     for name in [faces["joint"], *faces["same_person"], faces["other_person"]]:
         assert search(f"id:{ids[name]}")["items"][0]["play"] == 6
-    (root / "expected.json").write_text(json.dumps({"ids": ids, "count": len(entries)}))
+    cases = manifest["people_cases"]
+    identities = {slug: set(names) for slug, names in cases["identities"].items()}
+    paths = {entry_id: name for name, entry_id in ids.items()}
+    cards = {slug: [] for slug in identities}
+    for group in people_groups():
+        if group["title"] != "Unnamed person":
+            continue
+        result = search(group["query"])
+        assert group["count"] == result["total"] == len(result["items"])
+        members = {paths[item["id"]] for item in result["items"]}
+        portraits = members - {cases["together"]}
+        owners = [slug for slug, names in identities.items() if portraits & names]
+        if len(owners) != 1 or not portraits <= identities[owners[0]]:
+            seed_id, index = group["key"].removeprefix("face:").split(".")
+            seed_face = entries[seed_id]["faces"][int(index)]
+            for name in sorted(members):
+                for index, face in enumerate(entries[ids[name]]["faces"]):
+                    if face["descriptorModel"] == seed_face["descriptorModel"]:
+                        distance = math.dist(
+                            seed_face["descriptor"], face["descriptor"]
+                        )
+                        print(
+                            f"{group['key']} -> {name}.{index}: {distance:.6f}",
+                            flush=True,
+                        )
+        assert len(owners) == 1, (group, sorted(members))
+        slug = owners[0]
+        assert portraits <= identities[slug], (slug, sorted(members))
+        assert not members & set(cases["strangers"]), sorted(members)
+        if cases["together"] in members:
+            assert slug in cases["together_identities"], (slug, sorted(members))
+        cards[slug].append((group, portraits))
+    largest = {}
+    for slug, matches in cards.items():
+        if not matches:
+            print(f"{slug}: no card", flush=True)
+            continue
+        largest[slug] = max(matches, key=lambda match: len(match[1]))
+        print(
+            f"{slug}: largest card covers {len(largest[slug][1])}/"
+            f"{len(identities[slug])} portraits",
+            flush=True,
+        )
+    assert largest, "No automatic People card"
+    named = max(largest, key=lambda slug: len(largest[slug][1]))
+    group, portraits = largest[named]
+    assert len(portraits) >= 2, (named, portraits)
+    target, another = sorted(portraits)[:2]
+    try:
+        before = get_json("api/events.json")["data"]
+    except urllib.error.HTTPError as error:
+        if error.code != 404:
+            raise
+        before = []
+    event = {
+        "type": "userAction",
+        "id": str(uuid.uuid4()),
+        "targetIds": [ids[target]],
+        "actions": [{"action": "addTag", "value": f"person/{named}"}],
+    }
+    request = urllib.request.Request(
+        os.environ["DEMO_URL"] + "api/events",
+        data=json.dumps(event).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        assert response.status == 201
+    groups = people_groups()
+    named_cards = [card for card in groups if card["title"] == named]
+    assert named_cards
+    assert max(card["count"] for card in named_cards) >= group["count"]
+    for card in groups:
+        if card["title"] == "Unnamed person":
+            members = {paths[item["id"]] for item in search(card["query"])["items"]}
+            assert not members & identities[named], (card, sorted(members))
+    assert f"person/{named}" in get_json(f"api/entry/{ids[another]}")["tags"]
+    after = get_json("api/events.json")["data"]
+    assert len(after) == len(before) + 1
+    assert [item for item in after if item["id"] != event["id"]] == before
+    assert next(item for item in after if item["id"] == event["id"]) == event
+    (root / "expected.json").write_text(
+        json.dumps({"ids": ids, "count": len(entries), "people": {"named": named}})
+    )
