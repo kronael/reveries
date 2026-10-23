@@ -28,7 +28,7 @@ class ManifestTest(unittest.TestCase):
 
     def test_sources_have_frozen_credits_and_approved_licenses(self):
         self.assertEqual(self.manifest["schema"], 1)
-        self.assertEqual(len(self.sources), 24)
+        self.assertEqual(len(self.sources), 39)
         self.assertEqual(len(self.sources), len(self.manifest["sources"]))
         files = []
         for row in self.sources.values():
@@ -74,7 +74,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(len(files), len(set(files)))
 
     def test_paths_are_safe_unique_and_all_sources_are_used(self):
-        self.assertEqual(len(self.placements), 36)
+        self.assertEqual(len(self.placements), 51)
         self.assertEqual(len(self.placements), len(self.manifest["placements"]))
         paths = [row["file"] for row in self.sources.values()]
         paths.extend(self.placements)
@@ -257,6 +257,43 @@ class ManifestTest(unittest.TestCase):
             self.assertTrue(case["query"].strip())
             self.assertTrue(case["positives"])
             self.assertLessEqual(set(case["positives"]), set(self.placements))
+
+    def test_people_cases_have_recurring_untagged_identities_and_strangers(
+        self,
+    ):
+        cases = self.manifest["people_cases"]
+        identities = cases["identities"]
+        self.assertEqual(len(identities), 3)
+        self.assertEqual(cases["minimum_listed"], 3)
+        self.assertEqual(len(set(cases["together_identities"])), 2)
+        self.assertLessEqual(set(cases["together_identities"]), set(identities))
+        self.assertEqual(cases["together"], "People/together-2.jpg")
+        self.assertEqual(
+            cases["strangers"],
+            ["People/stranger-1.jpg", "People/stranger-2.jpg"],
+        )
+        paths = [cases["together"], *cases["strangers"]]
+        for name, photos in identities.items():
+            self.assertGreaterEqual(len(photos), 4)
+            for n, path in enumerate(photos, 1):
+                self.assertEqual(path, f"People/{name}/{n}.jpg")
+            paths.extend(photos)
+        self.assertEqual(len(paths), len(set(paths)))
+        sources = []
+        for path in paths:
+            with self.subTest(path=path):
+                row = self.placements[path]
+                self.assertEqual(row["transform"], {"kind": "copy"})
+                self.assertEqual(row["status"], "ready")
+                self.assertEqual(row["metadata"]["tags"], [])
+                self.assertIsNone(row["metadata"]["gps"])
+                date = datetime.datetime.fromisoformat(row["metadata"]["date"])
+                self.assertEqual(date.year, 2022)
+                sources.append(row["source"])
+                self.assertEqual(
+                    self.sources[row["source"]]["license"], "Public domain"
+                )
+        self.assertEqual(len(sources), len(set(sources)))
 
 
 if __name__ == "__main__":

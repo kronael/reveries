@@ -102,7 +102,8 @@ profile. `manifest.json` records hashes and transformations. `ATTRIBUTION.md`
 records each output's source, author, license, and changes.
 
 - Open Years and Albums. Compare `trips/beach` and `family/beach`, People
-  Demo A/B, Trips Paris, and Places. Compare Paris clusters and distant beach map markers.
+  Demo A/B and three recurring astronauts, Trips Paris, and Places.
+  Compare Paris clusters and distant beach map markers.
 - Search `tag:beach`, `semantic:"dog"`, and `type:video`. Try similar and face searches.
 - Open Details, zoom into the panorama, and download originals. Enable
   Home → Settings → Debug → Show annotations for face and object overlays.

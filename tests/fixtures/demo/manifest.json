@@ -588,6 +588,366 @@
       "width": 1920,
       "height": 1280,
       "mime": "image/jpeg"
+    },
+    {
+      "id": "people/neil-armstrong/1",
+      "file": "people/neil-armstrong/1.jpg",
+      "title": "File:Neil Armstrong pose.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Neil_Armstrong_pose.jpg/1920px-Neil_Armstrong_pose.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong_pose.jpg",
+      "author": "Unknown author",
+      "attribution_text": "Unknown author",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-20T21:55:28Z",
+      "bytes": 894298,
+      "sha256": "eb7535628e2220d3e8a9ca453764cbfc9d1b80bc264bef5d9926049a89a351ef",
+      "width": 1920,
+      "height": 2400,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/neil-armstrong/2",
+      "file": "people/neil-armstrong/2.jpg",
+      "title": "File:Neil Armstrong.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Neil_Armstrong.jpg/1920px-Neil_Armstrong.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong.jpg",
+      "author": "NASA / Edwin E. Aldrin, Jr.",
+      "attribution_text": "NASA / Edwin E. Aldrin, Jr.",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2007-03-21T22:45:42Z",
+      "bytes": 341694,
+      "sha256": "412e3a7578ce79655cba53fd02a0db7ab4600e4ad380d3c6fb5af24a93882223",
+      "width": 1920,
+      "height": 1954,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/neil-armstrong/3",
+      "file": "people/neil-armstrong/3.jpg",
+      "title": "File:Neil Armstrong in the Command Module.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Neil_Armstrong_in_the_Command_Module.jpg/1920px-Neil_Armstrong_in_the_Command_Module.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong_in_the_Command_Module.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2016-03-05T12:15:06Z",
+      "bytes": 377809,
+      "sha256": "1fc3c767d45330c65bc1c52e45b25da71d44bcd4fd037693283989b37c38c9d2",
+      "width": 1920,
+      "height": 1936,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/neil-armstrong/4",
+      "file": "people/neil-armstrong/4.jpg",
+      "title": "File:Neil Armstrong reviewing Apollo 11 flight plan (48293562382).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Neil_Armstrong_reviewing_Apollo_11_flight_plan_%2848293562382%29.jpg/1920px-Neil_Armstrong_reviewing_Apollo_11_flight_plan_%2848293562382%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Neil_Armstrong_reviewing_Apollo_11_flight_plan_(48293562382).jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-28T17:42:29Z",
+      "bytes": 682879,
+      "sha256": "d8d2f035301b20abc1c52fdf2c5fba879fce453fbfa9a75f49af23cd75b90be5",
+      "width": 1920,
+      "height": 2438,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/buzz-aldrin/1",
+      "file": "people/buzz-aldrin/1.jpg",
+      "title": "File:Buzz Aldrin.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Buzz_Aldrin.jpg/1920px-Buzz_Aldrin.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Buzz_Aldrin.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-17T23:11:21Z",
+      "bytes": 1011635,
+      "sha256": "787aa20960598643beaec37f55c0af0366ec039c8b768e74852465672edcb928",
+      "width": 1920,
+      "height": 2400,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/buzz-aldrin/2",
+      "file": "people/buzz-aldrin/2.jpg",
+      "title": "File:Buzz Aldrin in the Lunar Module during Apollo 11 LM checkout (48322616012).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Buzz_Aldrin_in_the_Lunar_Module_during_Apollo_11_LM_checkout_%2848322616012%29.jpg/1920px-Buzz_Aldrin_in_the_Lunar_Module_during_Apollo_11_LM_checkout_%2848322616012%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Buzz_Aldrin_in_the_Lunar_Module_during_Apollo_11_LM_checkout_(48322616012).jpg",
+      "author": "Project Apollo Archive",
+      "attribution_text": "Project Apollo Archive",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-28T17:41:59Z",
+      "bytes": 466067,
+      "sha256": "991ca2dfe6d0e7b531712d0498119d3ae5dd1d6051b0e569bb395081ccaa9da2",
+      "width": 1920,
+      "height": 1927,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/buzz-aldrin/3",
+      "file": "people/buzz-aldrin/3.jpg",
+      "title": "File:Buzz Aldrin during suit-up prior to a Countdown Demonstration Test.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Buzz_Aldrin_during_suit-up_prior_to_a_Countdown_Demonstration_Test.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "source": "https://commons.wikimedia.org/wiki/File:Buzz_Aldrin_during_suit-up_prior_to_a_Countdown_Demonstration_Test.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2016-03-05T11:03:21Z",
+      "bytes": 74011,
+      "sha256": "047a1d67fd46727757e2cbb45b2467ee5e74b8c3235f8ed60433d8b8ca06db64",
+      "width": 610,
+      "height": 900,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/buzz-aldrin/4",
+      "file": "people/buzz-aldrin/4.jpg",
+      "title": "File:Buzz Aldrin photographed in hatch of the Gemini 12 spacecraft.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Buzz_Aldrin_photographed_in_hatch_of_the_Gemini_12_spacecraft.jpg/1920px-Buzz_Aldrin_photographed_in_hatch_of_the_Gemini_12_spacecraft.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Buzz_Aldrin_photographed_in_hatch_of_the_Gemini_12_spacecraft.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2021-01-22T17:19:42Z",
+      "bytes": 589663,
+      "sha256": "966ca6b7e242e8d9a4f22a64707cca94d9952f11e700a894e274f7ee06bf8e58",
+      "width": 1920,
+      "height": 1920,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/michael-collins/1",
+      "file": "people/michael-collins/1.jpg",
+      "title": "File:Michael Collins (S69-31742, restoration).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Michael_Collins_%28S69-31742%2C_restoration%29.jpg/1920px-Michael_Collins_%28S69-31742%2C_restoration%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Michael_Collins_(S69-31742,_restoration).jpg",
+      "author": "NASA; restored by Coffeeandcrumbs",
+      "attribution_text": "NASA; restored by Coffeeandcrumbs",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-07T16:28:28Z",
+      "bytes": 834482,
+      "sha256": "c9f8c942678f7a7d92071d9219df8cba0b3de34a17dde546b4d3e819fe263938",
+      "width": 1920,
+      "height": 2400,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/michael-collins/2",
+      "file": "people/michael-collins/2.jpg",
+      "title": "File:Michael Collins inside the Gemini 10 spacecraft.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b9/Michael_Collins_inside_the_Gemini_10_spacecraft.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "source": "https://commons.wikimedia.org/wiki/File:Michael_Collins_inside_the_Gemini_10_spacecraft.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2020-07-05T18:14:34Z",
+      "bytes": 127807,
+      "sha256": "429446ed7ef46f72973b6ce36fc6cd83ca3d3611cc2b078dae3f612257a43a3b",
+      "width": 1435,
+      "height": 1451,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/michael-collins/3",
+      "file": "people/michael-collins/3.jpg",
+      "title": "File:Mike Collins during suit-up prior to a Countdown Demonstration Test.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/8/89/Mike_Collins_during_suit-up_prior_to_a_Countdown_Demonstration_Test.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "source": "https://commons.wikimedia.org/wiki/File:Mike_Collins_during_suit-up_prior_to_a_Countdown_Demonstration_Test.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2016-03-05T11:02:14Z",
+      "bytes": 120645,
+      "sha256": "26dbd9d74edac8297aa68b536e19969229feb868cb3c43cc7d431cbba64928b1",
+      "width": 710,
+      "height": 900,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/michael-collins/4",
+      "file": "people/michael-collins/4.jpg",
+      "title": "File:Michael Collins w\u00e4hrend einer Apollo 11 Pressekonferenz.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Michael_Collins_w%C3%A4hrend_einer_Apollo_11_Pressekonferenz.jpg/1920px-Michael_Collins_w%C3%A4hrend_einer_Apollo_11_Pressekonferenz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Michael_Collins_w%C3%A4hrend_einer_Apollo_11_Pressekonferenz.jpg",
+      "author": "NASA, scanned by Kipp Teague",
+      "attribution_text": "NASA, scanned by Kipp Teague",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-04-10T06:52:28Z",
+      "bytes": 389193,
+      "sha256": "2005c27e7ad93e5bb51e27202c343c5367504d293aad99e6d4547836ed621a3c",
+      "width": 1920,
+      "height": 1308,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/together-2",
+      "file": "people/together-2.jpg",
+      "title": "File:Apollo 11 astronauts Aldrin and Armstrong on launch morning (48293465271).jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Apollo_11_astronauts_Aldrin_and_Armstrong_on_launch_morning_%2848293465271%29.jpg/1920px-Apollo_11_astronauts_Aldrin_and_Armstrong_on_launch_morning_%2848293465271%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Apollo_11_astronauts_Aldrin_and_Armstrong_on_launch_morning_(48293465271).jpg",
+      "author": "Project Apollo Archive",
+      "attribution_text": "Project Apollo Archive",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2019-07-28T17:42:38Z",
+      "bytes": 549345,
+      "sha256": "37e3b4e31714870539727b47b5ba36995dd3bfa1f3a3c85e31c6b63bcd008954",
+      "width": 1920,
+      "height": 1454,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/stranger-1",
+      "file": "people/stranger-1.jpg",
+      "title": "File:Alan Shepard 1962 NASA portrait.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Alan_Shepard_1962_NASA_portrait.jpg/1920px-Alan_Shepard_1962_NASA_portrait.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Alan_Shepard_1962_NASA_portrait.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2021-05-10T21:38:29Z",
+      "bytes": 926979,
+      "sha256": "6c89cf5f0ce9e2458d7b83797b9b17ee1a3e2d2ffd774aee9bf57228697a59e4",
+      "width": 1920,
+      "height": 2534,
+      "mime": "image/jpeg"
+    },
+    {
+      "id": "people/stranger-2",
+      "file": "people/stranger-2.jpg",
+      "title": "File:Astronaut John Young official portrait.jpg",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Astronaut_John_Young_official_portrait.jpg/1920px-Astronaut_John_Young_official_portrait.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "source": "https://commons.wikimedia.org/wiki/File:Astronaut_John_Young_official_portrait.jpg",
+      "author": "NASA",
+      "attribution_text": "NASA",
+      "license": "Public domain",
+      "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+      "attribution": {
+        "credit_author": false,
+        "link_source": true,
+        "link_license": true,
+        "indicate_changes": true,
+        "share_alike": false
+      },
+      "revision": "2023-03-10T15:13:52Z",
+      "bytes": 810622,
+      "sha256": "57b544f6c411d802e2c8a9f6e9519ea26f3610080aeadaa60039542d8e1c0843",
+      "width": 1920,
+      "height": 2419,
+      "mime": "image/jpeg"
     }
   ],
   "placements": [
@@ -1368,6 +1728,261 @@
         "First five seconds, scaled to fit 1280 by 720, encoded with vp9."
       ],
       "status": "ready"
+    },
+    {
+      "destination": "People/neil-armstrong/1.jpg",
+      "source": "people/neil-armstrong/1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-01T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Neil Armstrong in an Apollo spacesuit portrait."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/neil-armstrong/2.jpg",
+      "source": "people/neil-armstrong/2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-02T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Neil Armstrong inside the Lunar Module after the moonwalk."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/neil-armstrong/3.jpg",
+      "source": "people/neil-armstrong/3",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-03T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Neil Armstrong in the Apollo 11 Command Module."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/neil-armstrong/4.jpg",
+      "source": "people/neil-armstrong/4",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-04T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Neil Armstrong reviewing the Apollo 11 flight plan."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/buzz-aldrin/1.jpg",
+      "source": "people/buzz-aldrin/1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-05T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Buzz Aldrin in an Apollo spacesuit portrait."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/buzz-aldrin/2.jpg",
+      "source": "people/buzz-aldrin/2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-06T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Buzz Aldrin checking the Apollo 11 Lunar Module."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/buzz-aldrin/3.jpg",
+      "source": "people/buzz-aldrin/3",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-07T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Buzz Aldrin during Countdown Demonstration Test suit-up."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/buzz-aldrin/4.jpg",
+      "source": "people/buzz-aldrin/4",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-08T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Buzz Aldrin in the Gemini 12 hatch during an EVA."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/michael-collins/1.jpg",
+      "source": "people/michael-collins/1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-09T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Michael Collins in an Apollo spacesuit portrait."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/michael-collins/2.jpg",
+      "source": "people/michael-collins/2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-10T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Michael Collins inside the Gemini 10 spacecraft."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/michael-collins/3.jpg",
+      "source": "people/michael-collins/3",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-11T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Michael Collins during Countdown Demonstration Test suit-up."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/michael-collins/4.jpg",
+      "source": "people/michael-collins/4",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-12T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Michael Collins at an Apollo 11 press conference."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/together-2.jpg",
+      "source": "people/together-2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-13T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Buzz Aldrin and Neil Armstrong at breakfast on Apollo 11 launch morning."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/stranger-1.jpg",
+      "source": "people/stranger-1",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-14T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Alan Shepard in a 1962 NASA portrait."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
+    },
+    {
+      "destination": "People/stranger-2.jpg",
+      "source": "people/stranger-2",
+      "transform": {
+        "kind": "copy"
+      },
+      "metadata": {
+        "date": "2022-06-15T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "John Young in an official NASA portrait."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed."
+      ],
+      "status": "ready"
     }
   ],
   "semantic_cases": [
@@ -1415,5 +2030,37 @@
     "other_person": "People/person-b.jpg",
     "minimum_score": 0.7,
     "maximum_distance": 1.128
+  },
+  "people_cases": {
+    "identities": {
+      "neil-armstrong": [
+        "People/neil-armstrong/1.jpg",
+        "People/neil-armstrong/2.jpg",
+        "People/neil-armstrong/3.jpg",
+        "People/neil-armstrong/4.jpg"
+      ],
+      "buzz-aldrin": [
+        "People/buzz-aldrin/1.jpg",
+        "People/buzz-aldrin/2.jpg",
+        "People/buzz-aldrin/3.jpg",
+        "People/buzz-aldrin/4.jpg"
+      ],
+      "michael-collins": [
+        "People/michael-collins/1.jpg",
+        "People/michael-collins/2.jpg",
+        "People/michael-collins/3.jpg",
+        "People/michael-collins/4.jpg"
+      ]
+    },
+    "together": "People/together-2.jpg",
+    "together_identities": [
+      "neil-armstrong",
+      "buzz-aldrin"
+    ],
+    "strangers": [
+      "People/stranger-1.jpg",
+      "People/stranger-2.jpg"
+    ],
+    "minimum_listed": 3
   }
 }

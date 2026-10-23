@@ -4,6 +4,7 @@
 
 ### Added
 
+- The demo set includes three recurring astronauts, a shared photo, and two strangers for automatic People.
 - People cards show a face; Name this person names a face group.
 - People groups faces automatically, with Unnamed person cards and face covers.
 - A person tag on one photo names its face group.
