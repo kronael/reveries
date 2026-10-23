@@ -4,6 +4,7 @@
 
 ### Added
 
+- A tag named `@<user>/<name>` belongs to that user and shows to others only after they follow the user.
 - The demo set includes three recurring astronauts, a shared photo, and two strangers for automatic People.
 - People cards show a face; Name this person names a face group.
 - People groups faces automatically, with Unnamed person cards and face covers.

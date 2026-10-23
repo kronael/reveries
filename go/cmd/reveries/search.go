@@ -117,12 +117,17 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	}
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
+	user, _ := gallery.requestUser(request)
+	hidesTag := func(name string) bool { return !user.showsTag(name) }
 	for index := start; index < end; index++ {
 		var previous *query.Entry
 		if index > 0 {
 			previous = entries[index-1]
 		}
 		item := generation.metadata[entries[index]].item
+		if slices.ContainsFunc(item.Tags, hidesTag) {
+			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), hidesTag)
+		}
 		item.Play = playSeconds(entries[index], previous)
 		page.Items = append(page.Items, item)
 	}
@@ -265,13 +270,30 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusInternalServerError, "Could not render entry")
 		return
 	}
+	user, _ := gallery.requestUser(request)
 	tags := []tagQuery{}
+	names := []string{}
 	for _, tag := range generation.metadata[entries[0]].tags {
+		if !user.showsTag(tag.Name) {
+			continue
+		}
+		names = append(names, tag.Name)
 		row := tagQuery{Name: tag.Name, Query: tag.Query}
 		if tag.queryError != nil {
 			row.Error = tag.queryError.Error()
 		}
 		tags = append(tags, row)
+	}
+	if len(names) != len(generation.metadata[entries[0]].tags) {
+		if len(names) == 0 {
+			delete(fields, "tags")
+		} else {
+			fields["tags"], err = json.Marshal(names)
+			if err != nil {
+				writeError(writer, http.StatusInternalServerError, "Could not render tags")
+				return
+			}
+		}
 	}
 	fields["tagQueries"], err = json.Marshal(tags)
 	if err != nil {

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -51,9 +52,63 @@ func addUser(user userConfig) func([]userConfig) ([]userConfig, error) {
 
 func text(value string) *string { return &value }
 
+func TestTagOwner(t *testing.T) {
+	for _, test := range []struct{ name, owner string }{
+		{"@alice/summer", "alice"},
+		{"@Alice._-09/person/Bob", "Alice._-09"},
+		{"@alice/", "alice"},
+		{"@" + strings.Repeat("a", 64) + "/x", strings.Repeat("a", 64)},
+		{"@" + strings.Repeat("a", 65) + "/x", ""},
+		{"@alice", ""}, {"@al ice/x", ""}, {"@/x", ""},
+		{"@@alice/x", ""}, {"summer", ""}, {"person/Alice", ""},
+		{" @alice/x", ""}, {"@alice\n/x", ""}, {"", ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := tagOwner(test.name); got != test.owner {
+				t.Errorf("tagOwner(%q) = %q, want %q", test.name, got, test.owner)
+			}
+		})
+	}
+}
+
+func TestPersonalTagVisibility(t *testing.T) {
+	for _, test := range []struct {
+		user *userConfig
+		tag  string
+		want bool
+	}{
+		{nil, "summer", true},
+		{nil, "@alice", true},
+		{nil, "@alice/summer", false},
+		{&userConfig{Username: "alice"}, "@alice/summer", true},
+		{&userConfig{Username: "bob"}, "@alice/summer", false},
+		{&userConfig{Username: "bob", Follows: []string{"alice"}}, "@alice/summer", true},
+		{&userConfig{Username: "bob", Follows: []string{"Alice"}}, "@alice/summer", false},
+		{&userConfig{Username: "bob", Follows: []string{"deleted"}}, "@deleted/x", true},
+	} {
+		if got := test.user.showsTag(test.tag); got != test.want {
+			t.Errorf("%+v showsTag(%q) = %v, want %v",
+				test.user, test.tag, got, test.want)
+		}
+	}
+}
+
+func TestUsersValidateFollows(t *testing.T) {
+	for _, name := range []string{"alice", "deleted", "Alice._-09", "anonymous",
+		"", "al ice", "alice/bob", strings.Repeat("a", 65)} {
+		users := []userConfig{{Username: "root", Admin: true, Follows: []string{name}}}
+		err := validateUsers(users)
+		valid := slices.Contains([]string{"alice", "deleted", "Alice._-09", "anonymous"}, name)
+		if (err == nil) != valid {
+			t.Errorf("follows %q: %v, valid=%v", name, err, valid)
+		}
+	}
+}
+
 func TestUsersFileHoldsEveryPasswordSchemeAndRoundTrips(t *testing.T) {
 	users := []userConfig{
-		{Username: "root", Password: "{PLAIN}secret", Admin: true},
+		{Username: "root", Password: "{PLAIN}secret", Admin: true,
+			Follows: []string{"alice", "deleted"}},
 		{Username: "sha", Password: "{SHA}W6ph5Mm5Pz8GgiULbPgzG37mj9g="},
 		{
 			Username: "salted", Filter: text("tag:family"), Name: "Sal",

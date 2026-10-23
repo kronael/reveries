@@ -148,6 +148,15 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		writeError(writer, http.StatusBadRequest, "Invalid event: "+message)
 		return
 	}
+	user, found := gallery.requestUser(request)
+	for _, action := range event.Actions {
+		owner := tagOwner(action.Value)
+		if owner != "" && (!found || user.Username != owner) {
+			writeError(writer, http.StatusForbidden,
+				"Only "+owner+" may change the tag "+action.Value)
+			return
+		}
+	}
 	message, err := json.Marshal(event)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, "Could not encode the event")

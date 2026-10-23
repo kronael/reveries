@@ -73,6 +73,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		return
 	}
 	prefix := strings.ToLower(params.Get("text"))
+	user, _ := gallery.requestUser(request)
 	tags := map[*suggestion]*suggestion{}
 	directories := map[*suggestion]*suggestion{}
 	years := map[*suggestion]*suggestion{}
@@ -89,7 +90,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			visible[metadata.item.ID] = true
 		}
 		for _, tag := range metadata.tags {
-			if strings.HasPrefix(tag.lower, prefix) {
+			if user.showsTag(tag.Name) && strings.HasPrefix(tag.lower, prefix) {
 				addSuggestion(tags, tag, metadata)
 			}
 		}
@@ -129,7 +130,8 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			continue
 		}
 		for _, action := range event.Actions {
-			if action.Action == "addTag" && !slices.Contains(body.Recent, action.Value) {
+			if action.Action == "addTag" && user.showsTag(action.Value) &&
+				!slices.Contains(body.Recent, action.Value) {
 				body.Recent = append(body.Recent, action.Value)
 				if len(body.Recent) == 10 {
 					break

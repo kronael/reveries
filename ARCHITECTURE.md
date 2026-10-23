@@ -300,7 +300,7 @@ filter sees everything. There is no grant record and no per-photo permission.
 | `/api/sources/<index>/<file>` | 404 |
 | `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
-| `POST /api/events`, MCP `tag` | 403 for a share user; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
+| `POST /api/events`, MCP `tag` | 403 for a share user or another user's `@` tag; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
 | `POST /auth/account` with `picture` | 400 |
 
 An id that names no entry is hidden from every user. With users configured,
@@ -342,7 +342,8 @@ the viewer and `/share/<entry id>` pages do not offer this action.
 `server.auth.usersFile` names a YAML list of users. It excludes
 `server.auth.users`, and setting both is a startup error. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
-`facebook`, `invite`, `invited` and `share`. A user with `share` is a share user:
+`facebook`, `invite`, `invited`, `share` and `follows`. Each name in `follows`
+matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. A password is
 `{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
@@ -502,6 +503,12 @@ Tag acceptance uses a file lock, validates the full event, rejects an ID with
 different content, and accepts an identical retry without a second append.
 The server reprojects entries before it publishes the accepted event through
 SSE. Tags remain in `events.db`; source media stay unchanged.
+
+A tag named `@<username>/<name>` belongs to that user. Only that user writes
+it, through `POST /api/events` and MCP `tag`. Search items,
+`GET /api/entry/{id}`, `GET /api/suggest.json` and the browse rails show it to
+the owner and to users whose `follows` lists the owner. `GET /api/database.json`,
+`GET /api/events.json`, the event stream and MCP `search` carry every tag.
 
 The write boundary accepts only `addTag` and `removeTag`. Historical collection
 records remain readable and retain their raw JSON on read and append.

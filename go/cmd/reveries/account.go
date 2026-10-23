@@ -77,9 +77,10 @@ func (gallery *Gallery) pictureName(request *http.Request, id string) (string, e
 }
 
 type webappUser struct {
-	Username string `json:"username"`
-	Name     string `json:"name,omitempty"`
-	Picture  string `json:"picture,omitempty"`
+	Username string   `json:"username"`
+	Name     string   `json:"name,omitempty"`
+	Picture  string   `json:"picture,omitempty"`
+	Follows  []string `json:"follows,omitempty"`
 }
 
 func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
@@ -91,7 +92,10 @@ func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &webappUser{Username: user.Username, Name: user.Name, Picture: picture}, nil
+	return &webappUser{
+		Username: user.Username, Name: user.Name, Picture: picture,
+		Follows: user.Follows,
+	}, nil
 }
 
 func (gallery *Gallery) handleAccount(writer http.ResponseWriter, request *http.Request) {

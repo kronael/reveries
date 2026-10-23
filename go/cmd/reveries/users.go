@@ -19,6 +19,23 @@ import (
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
+func tagOwner(name string) string {
+	if !strings.HasPrefix(name, "@") {
+		return ""
+	}
+	owner, _, found := strings.Cut(name[1:], "/")
+	if !found || !usernamePattern.MatchString(owner) {
+		return ""
+	}
+	return owner
+}
+
+func (user *userConfig) showsTag(name string) bool {
+	owner := tagOwner(name)
+	return owner == "" || user != nil &&
+		(owner == user.Username || slices.Contains(user.Follows, owner))
+}
+
 var errUsersInline = errors.New(
 	"users live in the configuration file: set server.auth.usersFile to edit them",
 )
@@ -138,6 +155,11 @@ func validateUsers(users []userConfig) error {
 			return fmt.Errorf("user %q is listed twice", name)
 		}
 		seen[name] = true
+		for _, followed := range user.Follows {
+			if !usernamePattern.MatchString(followed) {
+				return fmt.Errorf("user %q follows invalid username %q", name, followed)
+			}
+		}
 		if user.Share != "" {
 			if user.Admin {
 				return fmt.Errorf("share user %q cannot be an admin", name)

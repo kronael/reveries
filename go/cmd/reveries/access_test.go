@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -418,6 +420,245 @@ func TestMCPToolsFollowTheUsersFilter(t *testing.T) {
 		if !result.IsError || len(result.Content) == 0 ||
 			!strings.Contains(result.Content[0].Text, "403") {
 			t.Errorf("alice tagging %v = %+v, want the 403 error", ids, result)
+		}
+	}
+}
+
+func newPersonalTagServer(t *testing.T, follows bool) *httptest.Server {
+	t.Helper()
+	users := "- {username: alice, password: '{PLAIN}pa', admin: true}\n" +
+		"- {username: bob, password: '{PLAIN}pb'"
+	if follows {
+		users += ", follows: [alice]"
+	}
+	users += "}\n"
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(t.TempDir(), "database.db")
+	if err := replaceDatabase(database, []json.RawMessage{
+		json.RawMessage(`{"id":"` + aliceEntry +
+			`","type":"image","date":"2024-07-01T12:00:00Z"}`),
+		json.RawMessage(`{"id":"` + bobEntry +
+			`","type":"image","date":"2024-07-02T12:00:00Z"}`),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	config := newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+
+		file+"\n    public: {filter: ''}\n")
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.DatabaseFile = database
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(gallery.routes())
+	t.Cleanup(server.Close)
+	return server
+}
+
+func personalTagPush(t *testing.T, server *httptest.Server,
+	user, id, action, tag string,
+) (int, string) {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{
+		"type": "userAction", "id": id, "targetIds": []string{aliceEntry},
+		"actions": []map[string]string{{"action": action, "value": tag}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := map[string]string{"Content-Type": "application/json"}
+	if user != "" {
+		for name, value := range basicHeader(user) {
+			headers[name] = value
+		}
+	}
+	status, _, response := httpCall(t, server.Client(), http.MethodPost,
+		server.URL+"/api/events", string(body), headers)
+	return status, string(response)
+}
+
+func TestAPersonalTagIsWrittenByItsOwnerOnly(t *testing.T) {
+	server := newPersonalTagServer(t, false)
+	for _, test := range []struct {
+		id, user, action, tag, owner string
+	}{
+		{"own-add", alicePass, "addTag", "@alice/summer", ""},
+		{"own-remove", alicePass, "removeTag", "@alice/summer", ""},
+		{"other-add", alicePass, "addTag", "@bob/x", "bob"},
+		{"other-remove", alicePass, "removeTag", "@bob/x", "bob"},
+		{"anonymous", "", "addTag", "@alice/x", "alice"},
+		{"shared", bobPass, "addTag", "summer", ""},
+	} {
+		t.Run(test.id, func(t *testing.T) {
+			status, body := personalTagPush(t, server, test.user,
+				test.id, test.action, test.tag)
+			want := http.StatusCreated
+			if test.owner != "" {
+				want = http.StatusForbidden
+				message := "Only " + test.owner + " may change the tag " + test.tag
+				if !strings.Contains(body, message) {
+					t.Errorf("response = %s, want %q", body, message)
+				}
+			}
+			if status != want {
+				t.Errorf("status = %d, want %d: %s", status, want, body)
+			}
+		})
+	}
+	result := mcpTool(t, server, "", alicePass, "tag", map[string]any{
+		"entry_ids": []string{aliceEntry}, "tag": "@bob/x", "action": "add",
+	})
+	if !result.IsError || len(result.Content) == 0 ||
+		!strings.Contains(result.Content[0].Text,
+			"Only bob may change the tag @bob/x") {
+		t.Errorf("MCP tag = %+v", result)
+	}
+}
+
+func TestAPersonalTagHidesUntilFollowed(t *testing.T) {
+	for _, follows := range []bool{false, true} {
+		name := "unfollowed"
+		if follows {
+			name = "followed"
+		}
+		t.Run(name, func(t *testing.T) {
+			server := newPersonalTagServer(t, follows)
+			status, body := personalTagPush(t, server, alicePass,
+				"summer", "addTag", "@alice/summer")
+			if status != http.StatusCreated {
+				t.Fatalf("tag = %d %s", status, body)
+			}
+			for _, user := range []string{bobPass, alicePass, "", alicePass} {
+				shown := user == alicePass || user == bobPass && follows
+				for _, path := range []string{
+					"/api/search.json?q=id:" + aliceEntry,
+					"/api/entry/" + aliceEntry,
+					"/api/suggest.json",
+					"/api/suggest.json?browse=albums&section=2024",
+				} {
+					status, _, body := accessGet(t, server, path, user)
+					if status != http.StatusOK ||
+						strings.Contains(body, "@alice/summer") != shown {
+						t.Errorf("%s as %q = %d %s; shown=%v",
+							path, user, status, body, shown)
+					}
+					if strings.HasPrefix(path, "/api/entry/") && !shown {
+						var entry struct {
+							Tags       []string
+							TagQueries []tagQuery
+						}
+						if err := json.Unmarshal([]byte(body), &entry); err != nil {
+							t.Fatal(err)
+						}
+						if len(entry.Tags) != 0 || len(entry.TagQueries) != 0 {
+							t.Errorf("hidden entry tags = %+v", entry)
+						}
+					}
+					if path == "/api/suggest.json" && !shown {
+						var suggestions suggestions
+						if err := json.Unmarshal([]byte(body), &suggestions); err != nil {
+							t.Fatal(err)
+						}
+						if len(suggestions.Tags) != 0 || len(suggestions.Recent) != 0 {
+							t.Errorf("hidden suggestions = %+v", suggestions)
+						}
+					}
+					if strings.Contains(path, "browse=albums") && shown {
+						var page browsePage
+						if err := json.Unmarshal([]byte(body), &page); err != nil {
+							t.Fatal(err)
+						}
+						index := slices.IndexFunc(page.Groups, func(group browseGroup) bool {
+							return group.Key == "tag:@alice/summer"
+						})
+						if index < 0 {
+							t.Fatalf("no personal tag card: %s", body)
+						}
+						group := page.Groups[index]
+						_, _, result := accessGet(t, server,
+							"/api/search.json?q="+url.QueryEscape(group.Query), user)
+						var search searchPage
+						if err := json.Unmarshal([]byte(result), &search); err != nil {
+							t.Fatal(err)
+						}
+						if search.Total != 1 || group.Count != 1 {
+							t.Errorf("card count=%d, search total=%d", group.Count, search.Total)
+						}
+					}
+				}
+			}
+			for _, path := range []string{"/api/database.json", "/api/events.json"} {
+				status, _, body := accessGet(t, server, path, bobPass)
+				if status != http.StatusOK || !strings.Contains(body, "@alice/summer") {
+					t.Errorf("raw %s = %d %s", path, status, body)
+				}
+			}
+			_, _, page := accessGet(t, server, "/", bobPass)
+			_, state, found := strings.Cut(page, "window.__homeGallery=")
+			if !found {
+				t.Fatal("no page state")
+			}
+			var decoded struct{ User webappUser }
+			if err := json.NewDecoder(strings.NewReader(state)).Decode(&decoded); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Contains(decoded.User.Follows, "alice") != follows {
+				t.Errorf("page user = %+v, follows=%v", decoded.User, follows)
+			}
+		})
+	}
+}
+
+func TestPersonalTagsKeepSharedTagsAndGeneration(t *testing.T) {
+	server := newPersonalTagServer(t, false)
+	for _, tag := range []string{"first", "@alice/summer", "last", "@bob/x"} {
+		user := alicePass
+		if tag == "@bob/x" {
+			user = bobPass
+		}
+		if status, body := personalTagPush(t, server, user, tag, "addTag", tag); status != http.StatusCreated {
+			t.Fatalf("add %s = %d %s", tag, status, body)
+		}
+	}
+	for _, test := range []struct {
+		user string
+		tags []string
+	}{
+		{alicePass, []string{"first", "@alice/summer", "last"}},
+		{bobPass, []string{"first", "last", "@bob/x"}},
+		{"", []string{"first", "last"}},
+		{alicePass, []string{"first", "@alice/summer", "last"}},
+	} {
+		status, _, body := accessGet(t, server, "/api/search.json", test.user)
+		var search searchPage
+		if err := json.Unmarshal([]byte(body), &search); err != nil {
+			t.Fatal(err)
+		}
+		if status != http.StatusOK || len(search.Items) != 2 {
+			t.Fatalf("search = %d %s", status, body)
+		}
+		for _, item := range search.Items {
+			if item.ID == aliceEntry && !slices.Equal(item.Tags, test.tags) ||
+				item.ID == bobEntry && item.Tags != nil {
+				t.Errorf("%q item tags = %+v, want %v", test.user, item, test.tags)
+			}
+		}
+		status, _, body = accessGet(t, server, "/api/entry/"+aliceEntry, test.user)
+		var entry struct {
+			Tags       []string
+			TagQueries []tagQuery
+		}
+		if err := json.Unmarshal([]byte(body), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if status != http.StatusOK || !slices.Equal(entry.Tags, test.tags) ||
+			len(entry.TagQueries) != len(test.tags) {
+			t.Errorf("%q entry = %d %s, want %v", test.user, status, body, test.tags)
 		}
 	}
 }

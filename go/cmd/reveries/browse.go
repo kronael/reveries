@@ -297,6 +297,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: "All photos"}
 	templates := []*suggestion{}
 	visibleSeeds := map[string]bool{}
+	user, _ := gallery.requestUser(request)
 	if category == "people" && len(generation.groups) > 0 {
 		seeds := make([]*query.Entry, 0, len(generation.groups))
 		for _, group := range generation.groups {
@@ -364,6 +365,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		}
 		if tagsEnabled {
 			for _, row := range metadata.tags {
+				if !user.showsTag(row.Name) {
+					continue
+				}
 				if (category == "years" || category == "albums") && row.browseKind == "tag" ||
 					category == "people" && row.browseKind == "person" || category == "trips" && row.browseKind == "journey" {
 					templates = append(templates, row)
