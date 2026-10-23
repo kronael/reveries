@@ -9,8 +9,8 @@ retain their existing CLI/server boundary.
 
 Browse: Home category choice, vertical year section, horizontal group card,
 ordinary photo grid, then viewer. A category and group are two selections to
-reach photos. All photos opens `/photos?q=` directly. Real People/Trips need
-supplied tags; automatic grouping remains deferred.
+reach photos. All photos opens `/photos?q=` directly. People groups faces on its
+own; Trips needs supplied tags.
 
 Find: Home Search, one inline input, submit, photos beneath it, open a photo.
 Browser Back or viewer Escape restores query, draft and photo position. An empty submission opens All
@@ -27,6 +27,8 @@ numeric offsets and pixel deltas. No GPU or animation is part of V1 movement.
 Edit: Select photos, check loaded targets, Edit tags, Add/remove and Done. The
 editor owns one count and one exit. Failed exact events remain retryable across
 Home/panel changes. Browsing a group never activates selection.
+Name this person on an Unnamed person list tags every loaded photo
+`person/<name>`, and the group's other photos follow.
 
 Inspect: normal photo/Details shows no raw detection output. Settings then Debug
 then Show annotations explicitly enables supported diagnostic boxes/rows.

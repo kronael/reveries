@@ -3,13 +3,22 @@ import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
+import { uuid } from '../panels/useTagWrites'
 
 export function Menu() {
-  const {route, config, page, disabled, editable, openPanel, go, startSelection, tagWrites, menu, setMenu,
+  const {route, config, page, disabled, editable, openPanel, go, startSelection, tagWrites, sendTag, menu, setMenu,
     showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const label = route.home ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
+  function name() {
+    setMenu(false)
+    const name = window.prompt('Name this person')?.trim()
+    if (!name) return
+    void sendTag({type: 'userAction', id: uuid(),
+      targetIds: page.items.map(item => item.id),
+      actions: [{action: 'addTag', value: `person/${name}`}]})
+  }
   useEffect(() => {
     if (!menu) return
     const close = (event: PointerEvent) => {
@@ -36,6 +45,7 @@ export function Menu() {
       </details></> : <>
         {tagChanges}
         {editable && route.name !== 'map' && !route.category && <button onClick={startSelection}>Select photos</button>}
+        {editable && /\bface:/.test(route.query) && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 && config.sources?.some(source => source.downloadable) &&
           <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>Download album</a>}
         {!disabled('map') && <button onClick={() => {

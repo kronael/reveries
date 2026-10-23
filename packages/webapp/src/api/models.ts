@@ -86,6 +86,7 @@ export interface BrowseRow {
 export interface BrowseGroup extends BrowseRow {
   kind: string
   covers: Pick<Item, 'id' | 'type' | 'width' | 'height' | 'previews'>[]
+  face?: {size: string, position: string}
 }
 
 export interface BrowsePage {

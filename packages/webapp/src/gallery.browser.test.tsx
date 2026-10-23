@@ -14,6 +14,49 @@ function seed() {
 }
 
 describe('gallery routes', () => {
+  /** Naming a face list sends one tag event for all loaded photos and closes Actions. */
+  it('names a person from the list Actions', async () => {
+    seed()
+    window.__homeGallery!.searchQuery = 'face:abc.0'
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue(' Anna ')
+    const events: TagEvent[] = []
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return new HttpResponse(null, {status: 201})
+    }))
+    renderGallery('/photos?q=face%3Aabc.0')
+    await menuAction('Name this person')
+    await waitFor(() => expect(events).toHaveLength(1))
+    expect(prompt).toHaveBeenCalledWith('Name this person')
+    expect(events[0]).toEqual({type: 'userAction',
+      id: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+      targetIds: ['one', 'two'], actions: [{action: 'addTag', value: 'person/Anna'}]})
+    expect(screen.getByRole('button', {name: 'Actions'}).getAttribute('aria-expanded')).toBe('false')
+  })
+
+  /** Empty or cancelled names leave the event log unchanged. */
+  it.each(['', '   ', null])('does not name a person with prompt result %s', async name => {
+    seed()
+    window.__homeGallery!.searchQuery = 'face:abc.0'
+    vi.spyOn(window, 'prompt').mockReturnValue(name)
+    const post = vi.fn(() => new HttpResponse(null, {status: 201}))
+    worker.use(http.post('*/api/events', post))
+    renderGallery('/photos?q=face%3Aabc.0')
+    await menuAction('Name this person')
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  /** Ordinary lists and lists with editing disabled offer no naming action. */
+  it.each([['tag:summer', false], ['face:abc.0', true]])(
+    'omits Name this person for %s with editing disabled: %s', async (query, readOnly) => {
+      seed()
+      window.__homeGallery!.searchQuery = query
+      if (readOnly) window.__homeGallery!.disabled = ['serverEvents', 'edit']
+      renderGallery(`/photos?q=${encodeURIComponent(query)}`)
+      await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+      expect(screen.queryByRole('button', {name: 'Name this person'})).toBeNull()
+    })
+
   it.each(['100%', 'a/b', 'a%2Fb', '#hash?', 'tag:"summer trip"'])('RV101/RV117: sends literal query %s once decoded', async term => {
     const queries: string[] = []
     worker.use(http.get('*/api/search.json', ({request}) => {

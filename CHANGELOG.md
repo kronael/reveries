@@ -4,6 +4,7 @@
 
 ### Added
 
+- People cards show a face; Name this person names a face group.
 - People groups faces automatically, with Unnamed person cards and face covers.
 - A person tag on one photo names its face group.
 - `make bundle` packages the standalone Linux CLI and checks it outside the checkout.

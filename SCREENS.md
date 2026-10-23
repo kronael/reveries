@@ -11,7 +11,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | --- | --- | --- |
 | Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Download album when originals are downloadable |
+| Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button or link has focus; arrows and Escape always |
 | Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to close a panel first, then go back, Use as my picture for a signed-in user outside a shared page |
@@ -27,13 +27,15 @@ The sign-in, account and admin pages are server-rendered HTML with no script.
 They hold one 720 px column at 16 px gutters, with form controls of 48 px
 height, and they never scroll the page sideways.
 
-Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single 3:2 covers.
+Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single covers.
+Face covers are square; other covers are 3:2.
 Cards use 80 to 85 percent of available width with names/counts below the image.
 Desktop at 1440 by 900 has a 1200 px maximum column and 240 to 280 px card covers.
 Only designated strips scroll horizontally. A small library stays compact.
 V1 has no mosaic hero, shader/canvas, unpack effect or animation machinery.
 
-People and Trips need supplied person/journey tags. Missing groups stay absent.
+People shows face groups, named through `person/` tags, and Trips needs supplied journey tags.
+Missing groups stay absent.
 All queries, totals and covers remain server-owned and visibility-filtered.
 Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.

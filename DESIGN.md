@@ -8,8 +8,9 @@ SCREENS owns composition and FLOWS owns tasks.
 ## V1 release graphics
 
 Use ordinary DOM images and CSS layout with the existing dark surfaces,
-system font and teal focus/selection treatment. A real group has one 3:2 cover,
-a plain name and a count below it. No cover text scrim, decorative depth, blur/glass,
+system font and teal focus/selection treatment. A real group has one cover,
+a plain name and a count below it. Face covers are square; other covers are 3:2.
+No cover text scrim, decorative depth, blur/glass,
 hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
 to V1. Loading reserves image geometry with a static neutral placeholder.
 
@@ -72,7 +73,7 @@ icons only. The choice persists through the same preference module.
 Annotations default off. Settings then Debug then Show annotations gates boxes
 and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
-Plain supplied People/Trips labels remain separate from diagnostic annotations.
+Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
 
 Budgets stay 3500 handwritten lines and 452000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,

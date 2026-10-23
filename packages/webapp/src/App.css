@@ -265,6 +265,7 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
 .group-card small { color: var(--ink-2); }
 .group-cover { aspect-ratio: 3 / 2; background: var(--surface-2); border-radius: var(--tile-radius); overflow: hidden; }
 .group-cover img { width: 100%; height: 100%; object-fit: cover; }
+.group-cover.face { aspect-ratio: 1; background-repeat: no-repeat; }
 .rail-space { flex-shrink: 0; }
 .rail-space:empty { margin-right: -16px; }
 .browse > .inline-search { flex-shrink: 0; max-height: 45%; overflow-y: auto; }

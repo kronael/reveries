@@ -5,6 +5,7 @@ import { browse } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
 import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { SearchPanel } from '../panels/SearchPanel'
 import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
@@ -175,10 +176,15 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map(group => {
         const cover = group.covers[0]
-        const src = cover && getHigherPreviewUrl(cover.previews, 512)
+        const src = cover && (group.face
+          ? toAbsoluteUrl(`files/${cover.previews.at(-1)}`)
+          : getHigherPreviewUrl(cover.previews, 512))
         return <Link className="group-card" key={group.key} data-group={group.key} data-offset={data.offset + data.groups!.indexOf(group)} to={photosPath(group.query)}
           onClick={event => { event.preventDefault(); go(photosPath(group.query), group.title) }}>
-          <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>
+          {group.face ? <div className="group-cover face" style={{
+            backgroundImage: src ? `url(${src})` : undefined,
+            backgroundSize: group.face.size, backgroundPosition: group.face.position,
+          }} /> : <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>}
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
             {plural(group.count, 'photo')}</small>

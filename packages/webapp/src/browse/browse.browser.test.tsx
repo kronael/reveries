@@ -10,6 +10,38 @@ afterEach(async () => { await page.viewport(1000, 700) })
 
 /** Home's year rails preserve exact group queries on small screens. */
 describe('basic browse', () => {
+  /** Person cards crop the largest preview; tag cards keep their image cover. */
+  it('shows a face cover for a person card', async () => {
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'people', title: 'People', count: 2, query: ''}]})
+      if (!params.has('section')) return HttpResponse.json({offset: 0, total: 1,
+        sections: [{key: '2024', title: '2024', count: 2, query: 'year:2024'}]})
+      const covers = [item({previews: ['image-preview-128.jpg',
+        'image-preview-1024.jpg', 'image-preview-1920.jpg']})]
+      return HttpResponse.json({offset: 0, total: 2, groups: [
+        {key: 'face:abc.0', kind: 'person', title: 'Unnamed person', count: 1,
+          query: 'face:abc.0', covers,
+          face: {size: '300% 300%', position: '40% 20%'}},
+        {key: 'tag:summer', kind: 'tag', title: 'Summer', count: 1,
+          query: 'tag:summer', covers},
+      ]})
+    }))
+    renderGallery('/browse/people')
+    const card = await screen.findByRole('link', {name: /Unnamed person/})
+    const cover = card.querySelector<HTMLElement>('.group-cover')!
+    expect(cover.style.backgroundSize).toBe('300% 300%')
+    expect(cover.style.backgroundPosition).toBe('40% 20%')
+    expect(cover.style.backgroundImage).toContain('/files/image-preview-1920.jpg')
+    expect(getComputedStyle(cover).aspectRatio).toBe('1 / 1')
+    expect(getComputedStyle(cover).backgroundRepeat).toBe('no-repeat')
+    expect(cover.querySelector('img')).toBeNull()
+    const tag = screen.getByRole('link', {name: /Summer/})
+    expect(tag.querySelector('img')?.getAttribute('src'))
+      .toContain('/files/image-preview-1024.jpg')
+  })
+
   /** Home lists years and albums; submitting Search opens matching photos. */
   it('shows year rows with albums on Home', async () => {
     window.__homeGallery = {disabled: ['serverEvents']}
