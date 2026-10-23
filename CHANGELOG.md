@@ -4,6 +4,7 @@
 
 ### Added
 
+- The Tag panel's Only for me makes a tag yours.
 - Users lists each user with their picture and tags; Show their tags follows a user.
 - Users shows each user with their picture and their tags.
 - A tag named `@<user>/<name>` belongs to that user and shows to others only after they follow the user.

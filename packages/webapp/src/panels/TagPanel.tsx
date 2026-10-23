@@ -6,7 +6,9 @@ import { useSuggestions } from './useSuggestions'
 import { uuid } from './useTagWrites'
 
 export function TagPanel() {
-  const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved, phone} = useAppContext()
+  const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved,
+    phone, personalTags, setPersonalTags} = useAppContext()
+  const user = window.__homeGallery?.user
   const {data, error} = useSuggestions('', 1000)
   const [text, setText] = useState('')
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
@@ -14,10 +16,12 @@ export function TagPanel() {
   const savedHere = saved && saved.targetIds.every(id =>
     targets.some(item => item.id === id))
 
-  function commit(value: string, remove = false) {
-    const name = value.trim()
+  function commit(value: string, remove = false, personal = personalTags) {
+    let name = value.trim()
     const targetIds = targets.filter(item => !remove || item.tags?.includes(name)).map(item => item.id)
     if (!name || !targetIds.length) return
+    if (user && personal && !remove && !/^@[A-Za-z0-9._-]{1,64}\//.test(name))
+      name = `@${user.username}/${name}`
     void sendTag({type: 'userAction', id: uuid(), targetIds,
       actions: [{action: remove ? 'removeTag' : 'addTag', value: name}]})
   }
@@ -41,6 +45,8 @@ export function TagPanel() {
       <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
       <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
     </form>
+    {user && <label><input type="checkbox" checked={personalTags}
+      onChange={event => setPersonalTags(event.target.checked)} /> Only for me</label>}
     {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     <div className="chips">{chips.map(chip => <div key={chip.event.id}>
@@ -60,6 +66,6 @@ export function TagPanel() {
     })}</div></section>}
     {error && <p role="alert">{error}</p>}
     {!!data?.recent.length && <section><h3>Recent tags</h3><div className="chips">{data.recent.map(name =>
-      <button key={name} disabled={!targets.length} onClick={() => commit(name)}>{name}</button>)}</div></section>}
+      <button key={name} disabled={!targets.length} onClick={() => commit(name, false, false)}>{name}</button>)}</div></section>}
   </>
 }

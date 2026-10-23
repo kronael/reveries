@@ -145,6 +145,80 @@ describe('gallery routes', () => {
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
   })
 
+  /** Personal additions gain the user's prefix; existing tag names stay unchanged across a remount. */
+  it('adds a tag only for me', async () => {
+    seed()
+    window.__homeGallery!.user = {username: 'alice'}
+    const events: TagEvent[] = []
+    worker.use(
+      http.get('*/api/suggest.json', () => HttpResponse.json({...suggested,
+        recent: ['@alice/beach', 'summer']})),
+      http.post('*/api/events', async ({request}) => {
+        events.push(await request.json() as TagEvent)
+        return new HttpResponse(null, {status: 204})
+      }),
+    )
+    const {unmount} = renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    const checkbox = screen.getByRole('checkbox', {name: 'Only for me'})
+    expect((checkbox as HTMLInputElement).checked).toBe(false)
+    await userEvent.click(checkbox)
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')
+    await userEvent.click(screen.getByRole('button', {name: 'Add'}))
+    await waitFor(() => expect(events).toHaveLength(1))
+    await userEvent.click(await screen.findByRole('button', {name: '@alice/beach'}))
+    await waitFor(() => expect(events).toHaveLength(2))
+    await userEvent.click(screen.getByRole('button', {name: 'summer'}))
+    await waitFor(() => expect(events).toHaveLength(3))
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), '@alice/typed')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events).toHaveLength(4))
+    await userEvent.click(screen.getByRole('button', {name: 'Remove tag summer'}))
+    await waitFor(() => expect(events).toHaveLength(5))
+    expect(events.map(event => event.actions[0])).toEqual([
+      {action: 'addTag', value: '@alice/summer'},
+      {action: 'addTag', value: '@alice/beach'},
+      {action: 'addTag', value: 'summer'},
+      {action: 'addTag', value: '@alice/typed'},
+      {action: 'removeTag', value: 'summer'},
+    ])
+    expect(events.every(event => event.targetIds.length === 1 && event.targetIds[0] === 'one')).toBe(true)
+    unmount()
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    const remembered = screen.getByRole('checkbox', {name: 'Only for me'})
+    expect((remembered as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(remembered)
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events).toHaveLength(6))
+    expect(events[5].actions).toEqual([{action: 'addTag', value: 'summer'}])
+  })
+
+  /** Anonymous additions stay shared even when the browser remembers personal tags. */
+  it('omits Only for me without a user', async () => {
+    seed()
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {personalTags: true}}))
+    const events: TagEvent[] = []
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return new HttpResponse(null, {status: 204})
+    }))
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    expect(screen.queryByRole('checkbox', {name: 'Only for me'})).toBeNull()
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events).toHaveLength(1))
+    expect(events[0].actions).toEqual([{action: 'addTag', value: 'summer'}])
+  })
+
   /** The editor names an untagged target and Done is its primary action. */
   it('shows an empty tag state and a primary Done', async () => {
     seed()
