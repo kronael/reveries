@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -19,9 +20,197 @@ import (
 	"time"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/reveries-gallery/reveries/go/internal/export"
+	"github.com/reveries-gallery/reveries/go/internal/index"
 )
 
 const stateEntryID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+func personTestGallery(t *testing.T, tags [][]string) *Gallery {
+	t.Helper()
+	var raw []json.RawMessage
+	for i := range 6 {
+		entry := peopleEntry(t, i+1, peopleFace(peopleModel, float64(i)/10, 0.2, 0.2))
+		entry.Fields["date"] = "2024-01-01T00:00:00Z"
+		entry.Fields["files"] = []map[string]any{{
+			"index": "photos", "filename": fmt.Sprintf("%d.jpg", i+1),
+		}}
+		if i < len(tags) {
+			entry.Fields["tags"] = tags[i]
+		}
+		data, err := json.Marshal(entry.Fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(raw, data)
+	}
+	return stateTestGallery(t, raw)
+}
+
+func postPersonTag(t *testing.T, gallery *Gallery, eventID, action, name string, member int) {
+	t.Helper()
+	data, err := json.Marshal(events.Event{
+		Type: "userAction", ID: eventID,
+		TargetIDs: []string{fmt.Sprintf("%040x", member)},
+		Actions:   []events.Action{{Action: action, Value: name}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := pushEvent(gallery, string(data))
+	if response.Code != http.StatusCreated {
+		t.Fatalf("push = %d %s", response.Code, response.Body)
+	}
+}
+
+func assertPersonCount(t *testing.T, gallery *Gallery, name string, count int) {
+	t.Helper()
+	var page searchPage
+	path := "/api/search.json?q=" + url.QueryEscape(`tag:"person/`+name+`"`)
+	searchResponse(t, gallery, path, &page)
+	if page.Total != count {
+		t.Fatalf("person/%s count = %d, want %d", name, page.Total, count)
+	}
+}
+
+func TestNamingOnePhotoNamesTheGroup(t *testing.T) {
+	gallery := personTestGallery(t, nil)
+	postPersonTag(t, gallery, "name", "addTag", "person/Anna", 1)
+	assertPersonCount(t, gallery, "Anna", 6)
+	const sixth = "0000000000000000000000000000000000000006"
+	var entry map[string]any
+	searchResponse(t, gallery, "/api/entry/"+sixth, &entry)
+	assertEntryTags(t, []map[string]any{entry}, sixth, []string{"person/Anna"},
+		[]string{"person/0000000000000000000000000000000000000001.0"})
+	var source struct {
+		Data []events.Event `json:"data"`
+	}
+	searchResponse(t, gallery, "/api/events.json", &source)
+	if len(source.Data) != 1 || source.Data[0].ID != "name" {
+		t.Fatalf("stored events = %+v", source.Data)
+	}
+	var suggested suggestions
+	searchResponse(t, gallery, "/api/suggest.json", &suggested)
+	if !reflect.DeepEqual(suggested.Recent, []string{"person/Anna"}) {
+		t.Fatalf("recent = %v", suggested.Recent)
+	}
+	root := t.TempDir()
+	for i := range 6 {
+		filename := filepath.Join(root, fmt.Sprintf("%d.jpg", i+1))
+		if err := os.WriteFile(filename, []byte("photo"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	indexFile := filepath.Join(t.TempDir(), "photos.idx")
+	if err := index.Write(indexFile, index.File{
+		Type: index.Type, Base: root, Data: []index.Entry{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := export.ExportMeta(export.MetaOptions{
+		DatabaseFile: gallery.DatabaseFile, EventsFile: gallery.EventsFile,
+		IndexFiles: []string{indexFile},
+	})
+	if err != nil || result.Selected != 1 || result.Written != 1 {
+		t.Fatalf("export = %+v, %v", result, err)
+	}
+	data, err := os.ReadFile(filepath.Join(root, "1.jpg.xmp"))
+	if err != nil || !strings.Contains(string(data), "person/Anna") {
+		t.Fatalf("named sidecar = %s, %v", data, err)
+	}
+	for i := 2; i <= 6; i++ {
+		_, err := os.Stat(filepath.Join(root, fmt.Sprintf("%d.jpg.xmp", i)))
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("derived sidecar %d: %v", i, err)
+		}
+	}
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	assertPersonCount(t, gallery, "Anna", 6)
+}
+
+func TestARemovedDerivedNameStaysRemoved(t *testing.T) {
+	gallery := personTestGallery(t, nil)
+	postPersonTag(t, gallery, "name", "addTag", "person/Anna", 1)
+	assertPersonCount(t, gallery, "Anna", 6)
+	postPersonTag(t, gallery, "remove", "removeTag", "person/Anna", 6)
+	assertPersonCount(t, gallery, "Anna", 5)
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	assertPersonCount(t, gallery, "Anna", 5)
+}
+
+func TestATieLeavesAGroupUnnamed(t *testing.T) {
+	gallery := personTestGallery(t, [][]string{
+		{"person/Anna"}, {"person/Anna"}, {"person/Bob"}, {"person/Bob"},
+	})
+	assertPersonCount(t, gallery, "Anna", 2)
+	assertPersonCount(t, gallery, "Bob", 2)
+	postPersonTag(t, gallery, "name", "addTag", "person/Anna", 5)
+	assertPersonCount(t, gallery, "Anna", 6)
+	assertPersonCount(t, gallery, "Bob", 2)
+}
+
+func TestSpellingFollowsTheMajority(t *testing.T) {
+	gallery := personTestGallery(t, [][]string{
+		{"person/anna"}, {"person/Anna"}, {"person/Anna"},
+	})
+	assertPersonCount(t, gallery, "Anna", 6)
+	const sixth = "0000000000000000000000000000000000000006"
+	var entry map[string]any
+	searchResponse(t, gallery, "/api/entry/"+sixth, &entry)
+	assertEntryTags(t, []map[string]any{entry}, sixth, []string{"person/Anna"},
+		[]string{"person/0000000000000000000000000000000000000001.0"})
+}
+
+func TestNamingLatency(t *testing.T) {
+	if os.Getenv("REVERIES_LATENCY") != "1" {
+		t.Skip("set REVERIES_LATENCY=1 to measure 1000 named groups")
+	}
+	var raw []json.RawMessage
+	var source []events.Event
+	for group := range 1000 {
+		for member := range 3 {
+			entry := peopleEntry(t, group*3+member+1,
+				peopleFace(peopleModel+fmt.Sprint(group), 0, 0.2, 0.2))
+			raw = append(raw, entry.Raw)
+			if member == 0 {
+				source = append(source, events.Event{
+					Type: "userAction", ID: fmt.Sprintf("name-%d", group),
+					TargetIDs: []string{entryID(entry)},
+					Actions: []events.Action{{
+						Action: "addTag", Value: fmt.Sprintf("person/Name %d", group),
+					}},
+				})
+			}
+		}
+	}
+	gallery := stateTestGallery(t, raw)
+	if err := events.Write(gallery.EventsFile, source); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	if err := gallery.reloadEventsLocked(); err != nil {
+		t.Fatal(err)
+	}
+	elapsed := time.Since(start)
+	t.Logf("1000 named groups, two projections: %s", elapsed)
+	if elapsed > 5*time.Second {
+		t.Errorf("two projections %s exceeds 5s", elapsed)
+	}
+	generation := gallery.snapshot()
+	if len(generation.groups) != 1000 || len(generation.events) != 1000 {
+		t.Fatalf("groups = %d, stored events = %d",
+			len(generation.groups), len(generation.events))
+	}
+	for _, entry := range generation.entries {
+		if tags := stringValues(entry.Fields["tags"]); len(tags) != 1 {
+			t.Fatalf("entry %s tags = %v", entryID(entry), tags)
+		}
+	}
+}
 
 func TestStartupReplayProjectsTagsAcrossAllServedViewsAndRestart(t *testing.T) {
 	directory := t.TempDir()

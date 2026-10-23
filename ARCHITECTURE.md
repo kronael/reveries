@@ -511,6 +511,14 @@ See [event acceptance](go/internal/events/accept.go),
 [event JSON](go/internal/events/json.go), and
 [history coverage](go/internal/events/history_test.go).
 
+A listed face group of three or more photos takes its name from the
+`person/<name>` tag carried by the most members. Names match without case;
+a tie leaves the group unnamed. The spelling carried by the most members
+wins, with bytewise order breaking a spelling tie. The other members receive
+a derived `addTag` before the events file applies. A stored `removeTag` of
+the same spelling wins. Derived tags stay in memory and reach neither the
+events file, `GET /api/events.json` nor XMP sidecars.
+
 Source directories provide implicit groups through exact, case-sensitive
 `path:` queries. They are derived from `files[].filename`, do not appear in
 `tags`, and cannot be removed by a tag event. Query order defines the order

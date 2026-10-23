@@ -500,3 +500,21 @@ Something re-renders the search caption repeatedly in that state.
 - **Affected:** `tests/e2e/specs/local-flow.spec.js:420`, `packages/webapp/src/browse/Browse.tsx` search caption
 - **Source:** `tmp/p06final/e2e.log` in the work tree
 - **Status:** open
+
+## RV197 — Removing a person's minority spelling restores the majority spelling (2026-10-23, open)
+
+Group names fold case, but stored tag removals match exact spelling. When a
+group carries `person/anna`, `person/Anna`, `person/Anna`, removing
+`person/anna` from its photo gives that photo the derived `person/Anna`.
+The stored removal leaves the derived tag intact, including after reload.
+The People contract says removing the tag corrects a wrong photo, but its
+two-projection algorithm does not cover this spelling case.
+
+- **Severity:** medium
+- **Scope:** People derived names and stored removals
+- **Affected:** a group member whose removed tag differs from the winning spelling
+- **Source:** `go/cmd/reveries/people.go` `personEvents`, `go/internal/events/apply.go` `applyAction`
+- **Measured:** a probe test gave `person/Anna count = 6, want 5`.
+- **Status:** open; exact stored-event semantics kept, so remove the tag in the group's spelling
+- **Options:** (a) make the People projection honor removals of every folded spelling
+  while preserving stored events; (b) limit the correction contract to exact spelling.

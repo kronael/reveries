@@ -17,6 +17,78 @@ import (
 
 const peopleModel = "opencv/face_recognition_sface@test"
 
+func TestPersonNamesCountMembersAndResolveSpelling(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		tags [][]string
+		want string
+	}{
+		{"no names", nil, ""},
+		{"empty and owned", [][]string{
+			{"person/", "person/  ", "@alice/person/Anna"},
+		}, ""},
+		{"one member", [][]string{{"PERSON/Anna"}}, "Anna"},
+		{"folded votes", [][]string{
+			{"person/anna"}, {"person/Anna"}, {"person/Bob"},
+		}, "Anna"},
+		{"spelling majority", [][]string{
+			{"person/anna"}, {"person/Anna"}, {"person/anna"},
+		}, "anna"},
+		{"duplicate votes", [][]string{
+			{"person/Anna", "person/anna", "person/Anna"}, {"person/Bob"},
+		}, ""},
+		{"duplicate spelling", [][]string{
+			{"person/anna", "person/anna"}, {"person/Anna"},
+		}, "Anna"},
+		{"three way tie", [][]string{
+			{"person/Anna"}, {"person/Bob"}, {"person/Clara"},
+		}, ""},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			entries := peopleEntries(t)[:5]
+			groups := groupFaces(entries)
+			for i, tags := range test.tags {
+				values := make([]any, len(tags))
+				for j, tag := range tags {
+					values[j] = tag
+				}
+				entries[i].Fields["tags"] = values
+			}
+			for range 10 {
+				if got := personNames(groups, entries); !reflect.DeepEqual(got, []string{test.want}) {
+					t.Fatalf("names = %v, want %q", got, test.want)
+				}
+			}
+		})
+	}
+}
+
+func TestPersonEventsSkipExistingFoldedNamesAndEmptyGroups(t *testing.T) {
+	entries := peopleEntries(t)
+	groups := groupFaces(entries)
+	entries[0].Fields["tags"] = []any{"PERSON/anna"}
+	derived := personEvents(groups, []string{"Anna", ""}, entries)
+	want := []events.Event{{
+		Type: "userAction", ID: "person/0000000000000000000000000000000000000002.0",
+		TargetIDs: []string{
+			"0000000000000000000000000000000000000002",
+			"0000000000000000000000000000000000000003",
+			"0000000000000000000000000000000000000004",
+			"0000000000000000000000000000000000000005",
+		},
+		Actions: []events.Action{{Action: "addTag", Value: "person/Anna"}},
+	}}
+	if !reflect.DeepEqual(derived, want) {
+		t.Fatalf("events = %+v, want %+v", derived, want)
+	}
+	for _, entry := range entries[:5] {
+		entry.Fields["tags"] = []any{"person/Anna"}
+	}
+	if got := personEvents(groups, []string{"Anna", ""}, entries); len(got) != 0 {
+		t.Fatalf("already tagged group events = %+v", got)
+	}
+}
+
 func peopleFace(model string, value, width, height float64) map[string]any {
 	vector := make([]float64, 128)
 	vector[0] = value

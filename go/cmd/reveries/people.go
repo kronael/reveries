@@ -2,9 +2,11 @@ package main
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"slices"
 
+	"github.com/reveries-gallery/reveries/go/internal/events"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
@@ -13,6 +15,101 @@ type faceGroup struct {
 	seed      *query.Entry
 	seedIndex int
 	members   map[*query.Entry]int
+}
+
+func personNames(groups []*faceGroup, entries []*query.Entry) []string {
+	if len(groups) == 0 {
+		return nil
+	}
+	byID := make(map[string]*query.Entry, len(entries))
+	for _, entry := range entries {
+		byID[entryID(entry)] = entry
+	}
+	names := make([]string, len(groups))
+	for i, group := range groups {
+		counts := map[string]int{}
+		spellings := map[string]int{}
+		for member := range group.members {
+			seenNames := map[string]bool{}
+			seenSpellings := map[string]bool{}
+			for _, tag := range stringValues(byID[entryID(member)].Fields["tags"]) {
+				kind, name := browseTag(tag)
+				if kind != "person" {
+					continue
+				}
+				lower := query.ToLower(name)
+				if !seenNames[lower] {
+					counts[lower]++
+					seenNames[lower] = true
+				}
+				if !seenSpellings[name] {
+					spellings[name]++
+					seenSpellings[name] = true
+				}
+			}
+		}
+		winner, maximum := "", 0
+		for name, count := range counts {
+			if count > maximum {
+				winner, maximum = name, count
+			} else if count == maximum {
+				winner = ""
+			}
+		}
+		best := 0
+		for name, count := range spellings {
+			if query.ToLower(name) == winner &&
+				(count > best || (count == best && name < names[i])) {
+				names[i], best = name, count
+			}
+		}
+	}
+	return names
+}
+
+func personEvents(
+	groups []*faceGroup, names []string, entries []*query.Entry,
+) []events.Event {
+	if len(groups) == 0 {
+		return nil
+	}
+	byID := make(map[string]*query.Entry, len(entries))
+	for _, entry := range entries {
+		byID[entryID(entry)] = entry
+	}
+	var derived []events.Event
+	for i, group := range groups {
+		if names[i] == "" {
+			continue
+		}
+		tag := "person/" + names[i]
+		lower := query.ToLower(tag)
+		var targets []string
+		for member := range group.members {
+			id := entryID(member)
+			found := false
+			for _, name := range stringValues(byID[id].Fields["tags"]) {
+				if query.ToLower(name) == lower {
+					found = true
+					break
+				}
+			}
+			if !found {
+				targets = append(targets, id)
+			}
+		}
+		if len(targets) > 0 {
+			slices.Sort(targets)
+			derived = append(derived, events.Event{
+				Type: "userAction",
+				ID: fmt.Sprintf("person/%s.%d", entryID(group.seed),
+					group.seedIndex),
+				TargetIDs: targets,
+				Actions:   []events.Action{{Action: "addTag", Value: tag}},
+			})
+		}
+	}
+	return derived
 }
 
 func groupFaces(entries []*query.Entry) []*faceGroup {
