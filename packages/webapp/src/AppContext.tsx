@@ -311,7 +311,7 @@ function useGallery() {
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
     entryError, retryEntry: () => setRefresh(value => value + 1), refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position, title: location.state?.title || '',
-    lastViewed, submit, openItem, back}
+    lastViewed, submit, openItem, back, refreshAll: () => refreshWindow.current()}
 }
 
 const GalleryContext = createContext<ReturnType<typeof useGallery> | null>(null)

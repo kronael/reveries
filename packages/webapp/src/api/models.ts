@@ -81,6 +81,7 @@ export interface BrowseRow {
   title: string
   count: number
   query: string
+  cover?: string
 }
 
 export interface BrowseGroup extends BrowseRow {

@@ -16,6 +16,7 @@ export function AppRoutes() {
     route.category === 'years' && disabled('date') ||
     route.category === 'people' && (disabled('people') || disabled('tag')) ||
     route.category === 'trips' && (disabled('journey') || disabled('tag')) ||
+    route.category === 'users' && !window.__homeGallery?.user ||
     route.category === 'places' && disabled('map'))
     return <Navigate to="/" replace />
   if (route.name === 'years') return <Navigate to={route.query ? photosPath(route.query) : '/browse/years'} replace />

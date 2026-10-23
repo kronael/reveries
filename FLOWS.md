@@ -30,6 +30,9 @@ Home/panel changes. Browsing a group never activates selection.
 Name this person on an Unnamed person list tags every loaded photo
 `person/<name>`, and the group's other photos follow.
 
+Follow a user's tags: Open Users, then tick Show their tags on that user's row.
+Their tags join Albums, Details and the Tag panel.
+
 Inspect: normal photo/Details shows no raw detection output. Settings then Debug
 then Show annotations explicitly enables supported diagnostic boxes/rows.
 Turning it off immediately removes them and persists the explicit off choice.

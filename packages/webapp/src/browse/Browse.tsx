@@ -73,7 +73,18 @@ function Categories({rows, category}: {rows: BrowseRow[], category: string}) {
 }
 
 function Rail({category, section, active, restoreFocus}: {category: string, section: BrowseRow, active: boolean, restoreFocus: boolean}) {
-  const {go, position, finishRestore, disabled, refresh} = useAppContext()
+  const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
+  const user: {username: string, follows?: string[]} | undefined = window.__homeGallery?.user
+  const [followError, setFollowError] = useState('')
+  function follow(user: string, checked: boolean) {
+    setFollowError('')
+    fetch(toAbsoluteUrl('auth/follow'), {method: 'POST',
+      body: new URLSearchParams({user, show: checked ? '1' : ''}),
+    }).then(async response => {
+      if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
+      refreshAll()
+    }).catch(reason => setFollowError(reason.message))
+  }
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
   const [offset, setOffset] = useState(() => {
@@ -153,8 +164,15 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
       step.current + direction * cards * step.current)
   }
   return <>
-    <div className="rail-heading">{!disabled('date') && <h2>{section.title}</h2>}
+    <div className="rail-heading">
+      {category === 'users' && section.cover && <img className="avatar" src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
+      {(category === 'users' || !disabled('date')) && <h2>{section.title}</h2>}
       <span>{plural(section.count, 'photo')}</span>
+      {category === 'users' && section.key !== user?.username && <label>
+        <input type="checkbox" defaultChecked={user?.follows?.includes(section.key)}
+          onChange={event => follow(section.key, event.target.checked)} /> Show {section.title}'s tags
+      </label>}
+      {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
         aria-label={`Previous groups in ${section.title}`} title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
       <button className="icon" aria-label={`Next groups in ${section.title}`} title={`Next groups in ${section.title}`}
@@ -192,6 +210,7 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
         <span role="status">Loading groups…</span></div>}
+      {category === 'users' && data?.total === 0 && <p>No tags yet</p>}
       <div className="rail-space" style={{width: data ?
         Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
         Math.max(0, total.current - offset - 1) * layout.step}} />

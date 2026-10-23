@@ -10,6 +10,97 @@ afterEach(async () => { await page.viewport(1000, 700) })
 
 /** Home's year rails preserve exact group queries on small screens. */
 describe('basic browse', () => {
+  /** Users show pictures and follow controls; following refreshes their tag rails. */
+  it('shows users with pictures and follows one', async () => {
+    const user = {username: 'bob', follows: []}
+    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}, user}
+    let sections = 0
+    let groups = 0
+    const posts: string[] = []
+    worker.use(
+      http.get('*/api/suggest.json', ({request}) => {
+        const params = new URL(request.url).searchParams
+        if (params.get('browse') === 'home') return HttpResponse.json({
+          categories: [{key: 'users', title: 'Users', count: 2, query: ''}]})
+        if (params.get('browse') !== 'users') return HttpResponse.json(suggested)
+        if (!params.has('section')) {
+          sections++
+          return HttpResponse.json({offset: 0, total: 2, sections: [
+            {key: 'alice', title: 'Alice', count: 1, query: '',
+              cover: 'a-image-preview-128.jpg'},
+            {key: 'bob', title: 'Bob', count: 0, query: ''},
+          ]})
+        }
+        groups++
+        return HttpResponse.json({offset: 0,
+          total: params.get('section') === 'alice' ? 1 : 0,
+          groups: params.get('section') === 'alice' ? [{key: 'tag:@alice/summer',
+            title: 'summer', kind: 'tag', count: 1,
+            query: 'tag:"@alice/summer"', covers: []}] : []})
+      }),
+      http.post('*/auth/follow', async ({request}) => {
+        posts.push(await request.text())
+        return new HttpResponse(null, {status: 204})
+      }),
+    )
+    renderGallery('/browse/users')
+    const checkbox = await screen.findByRole('checkbox', {name: "Show Alice's tags"})
+    const alice = screen.getByRole('heading', {name: 'Alice'}).closest('section')!
+    const bob = screen.getByRole('heading', {name: 'Bob'}).closest('section')!
+    expect(document.querySelectorAll('[data-section]')).toHaveLength(2)
+    expect(alice.querySelector('img.avatar')?.getAttribute('src'))
+      .toContain('/files/a-image-preview-128.jpg')
+    expect(bob.querySelector('input')).toBeNull()
+    await screen.findByRole('link', {name: /summer/})
+    await waitFor(() => expect(bob.textContent).toContain('No tags yet'))
+    expect((checkbox as HTMLInputElement).checked).toBe(false)
+    const before = {sections, groups}
+    await userEvent.click(checkbox)
+    await waitFor(() => expect(posts).toEqual(['user=alice&show=1']))
+    await waitFor(() => {
+      expect(sections).toBeGreaterThan(before.sections)
+      expect(groups).toBeGreaterThan(before.groups)
+    })
+    expect((checkbox as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(checkbox)
+    await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
+  })
+
+  /** A failed follow shows the server's message beside a checked follow control. */
+  it('shows a follow error beside the user', async () => {
+    const user = {username: 'bob', follows: ['alice']}
+    window.__homeGallery = {disabled: ['serverEvents'], user}
+    let sections = 0
+    worker.use(
+      http.get('*/api/suggest.json', ({request}) => {
+        const params = new URL(request.url).searchParams
+        if (params.get('browse') === 'home') return HttpResponse.json({
+          categories: [{key: 'users', title: 'Users', count: 1, query: ''}]})
+        if (params.has('section')) return HttpResponse.json({offset: 0, total: 0, groups: []})
+        sections++
+        return HttpResponse.json({offset: 0, total: 1,
+          sections: [{key: 'alice', title: 'Alice', count: 0, query: ''}]})
+      }),
+      http.post('*/auth/follow', () => new HttpResponse('Could not save follows', {status: 500})),
+    )
+    renderGallery('/browse/users')
+    const checkbox = await screen.findByRole('checkbox', {name: "Show Alice's tags"})
+    expect((checkbox as HTMLInputElement).checked).toBe(true)
+    await userEvent.click(checkbox)
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe('Could not save follows')
+    expect(alert.closest('.rail-heading')?.contains(checkbox)).toBe(true)
+    expect(sections).toBe(1)
+  })
+
+  /** Users requires a signed-in user, including on a copied category URL. */
+  it('sends an anonymous Users visit to Home', async () => {
+    renderGallery('/browse/users')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    await screen.findByRole('heading', {name: '2024'})
+    expect(screen.queryByRole('checkbox')).toBeNull()
+  })
+
   /** Person cards crop the largest preview; tag cards keep their image cover. */
   it('shows a face cover for a person card', async () => {
     worker.use(http.get('*/api/suggest.json', ({request}) => {
