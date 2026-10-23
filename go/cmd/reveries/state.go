@@ -62,9 +62,8 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 			return err
 		}
 	}
-	generation := newGeneration(header, baseEntries, entries, source)
-	generation.groups = groups
-	generation.names = names
+	generation := newGeneration(header, baseEntries, entries, source,
+		groups, names)
 	generation.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
@@ -103,9 +102,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		}
 	}
 	updated := newGeneration(generation.header, generation.baseEntries,
-		entries, source)
-	updated.groups = generation.groups
-	updated.names = names
+		entries, source, generation.groups, names)
 	updated.eventsVersion = version
 	gallery.stateMutex.Lock()
 	gallery.generation = updated

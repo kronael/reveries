@@ -164,7 +164,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [main routes](go/cmd/reveries/main.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
 | `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets. An `around` that names a missing or hidden entry selects the page at `offset` | [search handler](go/cmd/reveries/search.go) |
-| `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions | [suggestions](go/cmd/reveries/suggest.go) |
+| `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |

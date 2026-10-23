@@ -29,13 +29,22 @@ type browseRow struct {
 
 type browseGroup struct {
 	browseRow
-	Kind     string        `json:"kind"`
-	Covers   []browseCover `json:"covers"`
-	identity string
-	newest   string
-	member   *entryMetadata
-	runnerUp *entryMetadata
-	last     *entryMetadata
+	Kind      string        `json:"kind"`
+	Covers    []browseCover `json:"covers"`
+	Face      *browseFace   `json:"face,omitempty"`
+	identity  string
+	newest    string
+	member    *entryMetadata
+	runnerUp  *entryMetadata
+	last      *entryMetadata
+	face      *entryMetadata
+	faceIndex int
+	faceArea  float64
+}
+
+type browseFace struct {
+	Size     string `json:"size"`
+	Position string `json:"position"`
 }
 
 type browsePage struct {
@@ -287,6 +296,20 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	datesEnabled := !gallery.browseFlag("date")
 	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: "All photos"}
 	templates := []*suggestion{}
+	visibleSeeds := map[string]bool{}
+	if category == "people" && len(generation.groups) > 0 {
+		seeds := make([]*query.Entry, 0, len(generation.groups))
+		for _, group := range generation.groups {
+			seeds = append(seeds, generation.byID[entryID(group.seed)])
+		}
+		visible, err := gallery.query(request, seeds, "")
+		if err != nil {
+			return browsePage{}, 500, err
+		}
+		for _, seed := range visible {
+			visibleSeeds[entryID(seed)] = true
+		}
+	}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
 		if seenIDs[metadata.item.ID] {
@@ -346,6 +369,15 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 					templates = append(templates, row)
 				}
 			}
+			if category == "people" {
+				for _, face := range metadata.faces {
+					group := generation.groups[face.group]
+					if generation.names[face.group] == "" &&
+						visibleSeeds[entryID(group.seed)] {
+						templates = append(templates, metadata.people[face.group])
+					}
+				}
+			}
 		}
 		for _, template := range templates {
 			key := template.browseKey
@@ -367,6 +399,25 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 				}
 				if metadata.hasStill {
 					row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
+				}
+			}
+			if row.Kind == "person" && metadata.hasStill {
+				for _, face := range metadata.faces {
+					name := generation.names[face.group]
+					if template.name == "" && template != metadata.people[face.group] {
+						continue
+					}
+					if template.name != "" &&
+						(name == "" || query.ToLower(name) != query.ToLower(row.Title)) {
+						continue
+					}
+					box := entry.Faces()[face.index]
+					area := box.Width * box.Height *
+						metadata.item.Width * metadata.item.Height
+					if area > row.faceArea || area == row.faceArea &&
+						row.face != nil && metadata.item.ID < row.face.item.ID {
+						row.face, row.faceIndex, row.faceArea = metadata, face.index, area
+					}
 				}
 			}
 			if template.name < row.identity {
@@ -449,8 +500,16 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	} else {
 		page.Groups = page.Groups[start:end]
 		for index := range page.Groups {
-			if member := page.Groups[index].member; member != nil {
-				page.Groups[index].Covers = browseCoverOf(member.item)
+			row := &page.Groups[index]
+			if row.face != nil {
+				row.Covers = browseCoverOf(row.face.item)
+				entry := generation.byID[row.face.item.ID]
+				box := entry.Faces()[row.faceIndex]
+				size, position := faceCrop(box.X, box.Y, box.Width, box.Height,
+					row.face.item.Width, row.face.item.Height)
+				row.Face = &browseFace{Size: size, Position: position}
+			} else if row.member != nil {
+				row.Covers = browseCoverOf(row.member.item)
 			}
 		}
 	}

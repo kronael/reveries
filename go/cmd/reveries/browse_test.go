@@ -24,6 +24,188 @@ func browseTestGallery(t *testing.T) *Gallery {
 	})
 }
 
+func peopleBrowseGallery(t *testing.T) *Gallery {
+	t.Helper()
+	var raw []json.RawMessage
+	for index := range 9 {
+		value, width := float64(index)/10, 0.1
+		if index >= 5 {
+			value += 3
+		}
+		if index >= 7 {
+			value += 3
+		}
+		if index == 1 {
+			width = 0.3
+		} else if index == 6 {
+			width = 0.25
+		}
+		face := peopleFace(peopleModel, value, width, width)
+		face["x"], face["y"] = (1-width)/2, (1-width)/2
+		faces := []map[string]any{face}
+		if index == 0 {
+			faces = append(faces, peopleFace(peopleModel, 3.5, 0.08, 0.08))
+		}
+		entry := peopleEntry(t, index+1, faces...)
+		entry.Fields["date"] = "2025-01-01"
+		if index == 0 || index == 1 || index == 6 {
+			entry.Fields["date"] = "2024-01-01"
+		}
+		entry.Fields["previews"] = []string{
+			fmt.Sprintf("%d-image-preview-128.jpg", index+1),
+		}
+		encoded, err := json.Marshal(entry.Fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(raw, encoded)
+	}
+	return stateTestGallery(t, raw)
+}
+
+func TestPeopleListsUnnamedGroupsWhoseQueryMatchesTheirCount(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people", &page)
+	if page.Count != 7 || len(page.Sections) != 2 ||
+		page.Sections[0].Key != "2025" || page.Sections[1].Key != "2024" {
+		t.Fatalf("people sections = %+v", page)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=home", &page)
+	if index := slices.IndexFunc(page.Categories, func(row browseRow) bool {
+		return row.Key == "people"
+	}); index < 0 || page.Categories[index].Count != 7 {
+		t.Fatalf("people category = %+v", page.Categories)
+	}
+	for _, year := range []string{"2024", "2025"} {
+		searchResponse(t, gallery,
+			"/api/suggest.json?browse=people&section="+year+
+				"&q="+url.QueryEscape("year:"+year+" order by date asc"), &page)
+		if len(page.Groups) != 2 {
+			t.Fatalf("people %s groups = %+v", year, page.Groups)
+		}
+		for _, group := range page.Groups {
+			if group.Kind != "person" || group.Title != "Unnamed person" {
+				t.Fatalf("unnamed card = %+v", group)
+			}
+			var photos searchPage
+			searchResponse(t, gallery, "/api/search.json?q="+
+				url.QueryEscape(group.Query), &photos)
+			if photos.Total != group.Count || len(group.Covers) != 1 ||
+				!slices.ContainsFunc(photos.Items, func(item searchItem) bool {
+					return item.ID == group.Covers[0].ID
+				}) {
+				t.Fatalf("card = %+v; photos = %+v", group, photos)
+			}
+			coverID, count := 2, 2
+			size := "222.2% 222.2%"
+			if strings.Contains(group.Key, fmt.Sprintf("%040x", 7)) {
+				coverID, size = 7, "266.7% 266.7%"
+			}
+			if year == "2025" {
+				coverID, count, size = 3, 3, "666.7% 666.7%"
+				if strings.Contains(group.Key, fmt.Sprintf("%040x", 7)) {
+					coverID, count = 6, 1
+				}
+			}
+			if group.Count != count || group.Covers[0].ID != fmt.Sprintf("%040x", coverID) ||
+				group.Face == nil || group.Face.Size != size ||
+				group.Face.Position != "50.0% 50.0%" {
+				t.Fatalf("face cover %s = %+v, crop = %+v", year, group, group.Face)
+			}
+		}
+	}
+}
+
+func TestPeopleNamedCoverUsesVisibleFacesAcrossFoldedGroups(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	for index, name := range []string{"Anna", "anna"} {
+		id := 3
+		if index == 1 {
+			id = 7
+		}
+		accepted, err := gallery.acceptEvent(events.Event{
+			Type: "userAction", ID: fmt.Sprintf("name-%d", index),
+			TargetIDs: []string{fmt.Sprintf("%040x", id)},
+			Actions:   []events.Action{{Action: "addTag", Value: "person/" + name}},
+		})
+		if err != nil || !accepted {
+			t.Fatalf("accept = %v, %v", accepted, err)
+		}
+	}
+	filterSearchGallery(t, gallery, "not id:"+fmt.Sprintf("%040x", 2))
+	var page browsePage
+	searchResponse(t, gallery,
+		"/api/suggest.json?browse=people&section=2024", &page)
+	if len(page.Groups) != 1 || page.Groups[0].Count != 2 {
+		t.Fatalf("folded cards = %+v", page.Groups)
+	}
+	group := page.Groups[0]
+	if len(group.Covers) != 1 || group.Covers[0].ID != fmt.Sprintf("%040x", 7) ||
+		group.Face == nil || group.Face.Size != "266.7% 266.7%" ||
+		group.Face.Position != "50.0% 50.0%" {
+		t.Fatalf("visible folded cover = %+v, crop = %+v", group, group.Face)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+
+		url.QueryEscape(group.Query), &photos)
+	if photos.Total != group.Count {
+		t.Fatalf("folded count = %d; query returned %d", group.Count, photos.Total)
+	}
+}
+
+func TestANamedGroupHasOneCardWithAFaceCover(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	accepted, err := gallery.acceptEvent(events.Event{
+		Type: "userAction", ID: "name-anna",
+		TargetIDs: []string{fmt.Sprintf("%040x", 3)},
+		Actions:   []events.Action{{Action: "addTag", Value: "person/Anna"}},
+	})
+	if err != nil || !accepted {
+		t.Fatalf("accept = %v, %v", accepted, err)
+	}
+	var page browsePage
+	searchResponse(t, gallery,
+		"/api/suggest.json?browse=people&section=2024", &page)
+	anna := slices.IndexFunc(page.Groups, func(group browseGroup) bool {
+		return group.Title == "Anna"
+	})
+	if len(page.Groups) != 2 || anna < 0 || page.Groups[anna].Count != 2 ||
+		page.Groups[1-anna].Key != "face:"+fmt.Sprintf("%040x", 7)+".0" {
+		t.Fatalf("named cards = %+v", page.Groups)
+	}
+	group := page.Groups[anna]
+	if group.Face == nil || group.Face.Size != "222.2% 222.2%" ||
+		group.Face.Position != "50.0% 50.0%" ||
+		len(group.Covers) != 1 || group.Covers[0].ID != fmt.Sprintf("%040x", 2) {
+		t.Fatalf("named face cover = %+v", group)
+	}
+}
+
+func TestAHiddenSeedHidesTheUnnamedCard(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	filterSearchGallery(t, gallery, "not id:"+fmt.Sprintf("%040x", 2))
+	var page browsePage
+	searchResponse(t, gallery,
+		"/api/suggest.json?browse=people&section=2024", &page)
+	if len(page.Groups) != 1 ||
+		page.Groups[0].Key != "face:"+fmt.Sprintf("%040x", 7)+".0" ||
+		page.Groups[0].Count != 2 {
+		t.Fatalf("visible cards = %+v", page.Groups)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+
+		url.QueryEscape(page.Groups[0].Query), &photos)
+	if photos.Total != 2 {
+		t.Fatalf("visible card query = %+v", photos)
+	}
+	if len(page.Groups[0].Covers) != 1 ||
+		page.Groups[0].Covers[0].ID != fmt.Sprintf("%040x", 7) ||
+		page.Groups[0].Face == nil {
+		t.Fatalf("visible face cover = %+v", page.Groups[0])
+	}
+}
+
 func TestBrowseHomeCountsDistinctVisibleMembersAndRealCategories(t *testing.T) {
 	gallery := browseTestGallery(t)
 	var home browsePage

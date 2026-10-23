@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,11 +24,19 @@ type entryMetadata struct {
 	hasPerson   bool
 	hasJourney  bool
 	hasStill    bool
+	faces       []entryFace
+	people      []*suggestion
+}
+
+type entryFace struct {
+	group int
+	index int
 }
 
 func newGeneration(
 	header *common.JSObject, base, entries []*query.Entry,
 	source []events.Event,
+	groups []*faceGroup, names []string,
 ) *galleryGeneration {
 	generation := &galleryGeneration{
 		header: header, baseEntries: base,
@@ -35,6 +44,7 @@ func newGeneration(
 		metadata: make(map[*query.Entry]*entryMetadata, len(entries)),
 		byID:     make(map[string]*query.Entry, len(entries)),
 		bySource: make(map[string]*query.Entry, len(entries)),
+		groups:   groups, names: names,
 	}
 	tags := map[string]*suggestion{}
 	directories := map[string]*suggestion{}
@@ -81,6 +91,23 @@ func newGeneration(
 			metadata.place = prepareSuggestion(places, place, "city:")
 		}
 		generation.metadata[entry] = metadata
+	}
+	people := make([]*suggestion, len(groups))
+	for index, group := range groups {
+		if names[index] == "" {
+			key := fmt.Sprintf("face:%s.%d", entryID(group.seed), group.seedIndex)
+			people[index] = &suggestion{
+				Name: "Unnamed person", Query: key,
+				browseKind: "person", browseKey: key, browseTitle: "Unnamed person",
+			}
+		}
+		for member, faceIndex := range group.members {
+			entry := generation.byID[entryID(member)]
+			metadata := generation.metadata[entry]
+			metadata.faces = append(metadata.faces, entryFace{group: index, index: faceIndex})
+			metadata.people = people
+			metadata.hasPerson = true
+		}
 	}
 	return generation
 }

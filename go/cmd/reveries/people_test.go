@@ -17,6 +17,34 @@ import (
 
 const peopleModel = "opencv/face_recognition_sface@test"
 
+func TestFaceCrop(t *testing.T) {
+	for _, test := range []struct {
+		name                      string
+		x, y, w, h, width, height float64
+		size, position            string
+	}{
+		{"center", 0.4, 0.4, 0.2, 0.2, 1000, 1000,
+			"333.3% 333.3%", "50.0% 50.0%"},
+		{"corner", 0, 0, 0.2, 0.2, 1000, 1000,
+			"333.3% 333.3%", "0.0% 0.0%"},
+		{"portrait", 0.25, 0.25, 0.5, 0.5, 600, 1000,
+			"100.0% 166.7%", "0.0% 50.0%"},
+		{"bottom right", 0.8, 0.8, 0.2, 0.2, 1000, 1000,
+			"333.3% 333.3%", "100.0% 100.0%"},
+		{"whole image", 0, 0, 1, 1, 1000, 1000,
+			"100.0% 100.0%", "0.0% 0.0%"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			size, position := faceCrop(test.x, test.y, test.w, test.h,
+				test.width, test.height)
+			if size != test.size || position != test.position {
+				t.Fatalf("crop = %q %q, want %q %q",
+					size, position, test.size, test.position)
+			}
+		})
+	}
+}
+
 func TestPersonNamesCountMembersAndResolveSpelling(t *testing.T) {
 	for _, test := range []struct {
 		name string

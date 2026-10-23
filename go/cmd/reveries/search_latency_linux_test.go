@@ -99,8 +99,7 @@ func TestSearchLatency(t *testing.T) {
 		t.Fatalf("face groups = %v, want one group with 10000 members", groups)
 	}
 	gallery.generation = newGeneration(gallery.generation.header, entries,
-		entries, nil)
-	gallery.generation.groups = groups
+		entries, nil, groups, personNames(groups, entries))
 	runtime.GC()
 	var memory runtime.MemStats
 	runtime.ReadMemStats(&memory)
