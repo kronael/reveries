@@ -1,12 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [v0.1.4] — 20261025
+
+> Reveries v0.1.4 — years on Home, automatic People, personal tags and album links
+>
+> Home shows year rows with each year's albums. People groups faces without names.
+>
+> • People groups faces automatically; a person tag on one photo names the whole group.
+> • A tag named `@<user>/<name>` is personal; others see it after they follow that user on Users.
+> • An admin can send a read-only link that opens one album without an account.
+> • A photo list downloads its originals as one zip.
 
 ### Added
 
 - The Tag panel's Only for me makes a tag yours.
 - Users lists each user with their picture and tags; Show their tags follows a user.
-- Users shows each user with their picture and their tags.
 - A tag named `@<user>/<name>` belongs to that user and shows to others only after they follow the user.
 - The demo set includes three recurring astronauts, a shared photo, and two strangers for automatic People.
 - People cards show a face; Name this person names a face group.
@@ -27,6 +35,21 @@
 - The installation guide explains how GPS fills Places and how to disable address lookups.
 - Deployment and test instructions use example.com addresses.
 - Deployment requires a public URL from inventory or an external vars file; owner and group defaults are `reveries`.
+- Users section rows carry no query; each user's tag cards carry their own.
+- Usernames must differ in more than letter case; startup and saves reject `alice` next to `Alice`.
+
+### Fixed
+
+- Revoking a share link ends its sessions before the change takes effect, so no session keeps write access.
+- A share viewer can sign out from Settings.
+- People preserves a user's removal of a person tag.
+- The Users follow switch keeps its state after leaving and returning to Users.
+- The follow switch shows its new state at once.
+- Share viewers get no Users category.
+- Albums count only photos with a tag the user can see.
+- Name this person appears only for a face query, not for `face:` inside a quoted tag.
+- Removing `person/ Anna` also removes the derived `person/Anna`.
+- `make bundle` packages only the current build's assets and removes its temporary directories.
 
 ## [v0.1.3] — 20261022
 
