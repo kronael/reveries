@@ -99,6 +99,7 @@ e2e:
 	cd tests/e2e && REVERIES_URL=$(REVERIES_URL) "$(PLAYWRIGHT_BIN)" test $(E2E_SPECS)
 
 e2e-local:
+	pnpm --filter @home-gallery/webapp build
 	REVERIES_BIN="$(REVERIES_BIN)" REVERIES_WEBAPP_DIR="$(REVERIES_WEBAPP_DIR)" PLAYWRIGHT_BIN="$(PLAYWRIGHT_BIN)" ./tests/e2e/run-local.sh
 
 smoke:

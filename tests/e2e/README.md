@@ -26,9 +26,9 @@ Run the deployed smoke check with its prefixed address:
 REVERIES_URL=https://example.com/reveries/ make smoke
 ```
 
-`make e2e-local` needs a built webapp: `packages/webapp/dist`, or the directory
-named by `REVERIES_WEBAPP_DIR`. It uses `go/dist/reveries`, or `REVERIES_BIN`, and
-does not build the webapp. `PLAYWRIGHT_BIN` may name a shared Playwright
+`make e2e-local` builds the webapp into `packages/webapp/dist` and serves that
+directory, or the one named by `REVERIES_WEBAPP_DIR`. It uses
+`go/dist/reveries`, or `REVERIES_BIN`. `PLAYWRIGHT_BIN` may name a shared Playwright
 installation; the runner temporarily links its module directory when local
 dependencies are absent.
 
