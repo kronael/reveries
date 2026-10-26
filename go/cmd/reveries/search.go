@@ -118,15 +118,15 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
 	user, _ := gallery.requestUser(request)
-	hidesTag := func(name string) bool { return !user.showsTag(name) }
+	shouldHideTag := func(name string) bool { return !user.canShowTag(name) }
 	for index := start; index < end; index++ {
 		var previous *query.Entry
 		if index > 0 {
 			previous = entries[index-1]
 		}
 		item := generation.metadata[entries[index]].item
-		if slices.ContainsFunc(item.Tags, hidesTag) {
-			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), hidesTag)
+		if slices.ContainsFunc(item.Tags, shouldHideTag) {
+			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), shouldHideTag)
 		}
 		item.Play = playSeconds(entries[index], previous)
 		page.Items = append(page.Items, item)
@@ -236,7 +236,8 @@ func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value an
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(http.StatusOK)
 	if request.Method != http.MethodHead {
-		_, _ = writer.Write(data) // client disconnect; response is committed
+		// Client disconnected; the response is committed.
+		_, _ = writer.Write(data)
 	}
 }
 
@@ -274,7 +275,7 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 	tags := []tagQuery{}
 	names := []string{}
 	for _, tag := range generation.metadata[entries[0]].tags {
-		if !user.showsTag(tag.Name) {
+		if !user.canShowTag(tag.Name) {
 			continue
 		}
 		names = append(names, tag.Name)

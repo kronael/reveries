@@ -348,6 +348,8 @@ establish production latency or a cache guarantee.
 - **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`,
   `make -C go test-latency` at source `51d33c8e6665911401d8303a93e8772653089853`, 2026-10-14.
   Local log: `/tmp/reveries-v1-refine-latency.log`.
+  At source `10d90e41f517c5ffb5592e48d2e6c65ec24dca4c`, 2026-10-25, load 3-4: around 58.0 ms,
+  suggestions 112.4 ms and suggestions with text 79.5 ms fail 50 ms; the other cases pass.
 - **Status:** open; the owner accepts recording this gap and continuing the redesign.
 - **Fix:** evaluate the page cache in spec 2/4 under owner approval. Keep the existing bounds. Spec 2/5 adds no further query mechanism.
 
@@ -489,7 +491,7 @@ nonce. Then the server sends the header set from the `tsx` skill's
 
 ## RV196 — The phone search-selection flow can wait two minutes on a detaching button (2026-10-22, open)
 
-In one full `make e2e-local` run at 442a9a6c, `local-flow.spec.js:420`
+In one full `make e2e-local` run at 442a9a6cf355d5ec41204369e7aabf6c32ef3a7c, `local-flow.spec.js:420`
 clicked Select photos on `/search/tag:phone-trip`, and Playwright reported
 "element was detached from the DOM, retrying" until the 120 s test limit.
 The test passed alone in 3.4 s and the next full run passed 25/25 in 51 s.
@@ -500,24 +502,6 @@ Something re-renders the search caption repeatedly in that state.
 - **Affected:** `tests/e2e/specs/local-flow.spec.js:420`, `packages/webapp/src/browse/Browse.tsx` search caption
 - **Source:** `tmp/p06final/e2e.log` in the work tree
 - **Status:** open
-
-## RV197 — Removing a person's minority spelling restores the majority spelling (2026-10-23, open)
-
-Group names fold case, but stored tag removals match exact spelling. When a
-group carries `person/anna`, `person/Anna`, `person/Anna`, removing
-`person/anna` from its photo gives that photo the derived `person/Anna`.
-The stored removal leaves the derived tag intact, including after reload.
-The People contract says removing the tag corrects a wrong photo, but its
-two-projection algorithm does not cover this spelling case.
-
-- **Severity:** medium
-- **Scope:** People derived names and stored removals
-- **Affected:** a group member whose removed tag differs from the winning spelling
-- **Source:** `go/cmd/reveries/people.go` `personEvents`, `go/internal/events/apply.go` `applyAction`
-- **Measured:** a probe test gave `person/Anna count = 6, want 5`.
-- **Status:** open; exact stored-event semantics kept, so remove the tag in the group's spelling
-- **Options:** (a) make the People projection honor removals of every folded spelling
-  while preserving stored events; (b) limit the correction contract to exact spelling.
 
 ## RV198 — The demo's Buzz Aldrin photos have no listed People group (2026-10-23, open)
 

@@ -279,8 +279,6 @@ func userNamed(users []userConfig, name string) *userConfig {
 	return &users[index]
 }
 
-// streamVisible is true when the requesting user may see every entry the
-// message's event targets; a message without targets goes to everyone.
 func (gallery *Gallery) streamVisible(request *http.Request, message []byte) (bool, error) {
 	var event struct {
 		TargetIDs []string `json:"targetIds"`

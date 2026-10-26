@@ -86,8 +86,8 @@ func TestPersonalTagVisibility(t *testing.T) {
 		{&userConfig{Username: "bob", Follows: []string{"Alice"}}, "@alice/summer", false},
 		{&userConfig{Username: "bob", Follows: []string{"deleted"}}, "@deleted/x", true},
 	} {
-		if got := test.user.showsTag(test.tag); got != test.want {
-			t.Errorf("%+v showsTag(%q) = %v, want %v",
+		if got := test.user.canShowTag(test.tag); got != test.want {
+			t.Errorf("%+v canShowTag(%q) = %v, want %v",
 				test.user, test.tag, got, test.want)
 		}
 	}
@@ -102,6 +102,36 @@ func TestUsersValidateFollows(t *testing.T) {
 		if (err == nil) != valid {
 			t.Errorf("follows %q: %v, valid=%v", name, err, valid)
 		}
+	}
+}
+
+func TestUsersRejectCaseCollisionsAtStartupAndOnSave(t *testing.T) {
+	const users = rootUsers + "- username: alice\n"
+	for _, name := range []string{"alice", "Alice", "ALICE"} {
+		t.Run(name, func(t *testing.T) {
+			gallery, file := newUsersGallery(t, users)
+			before := gallery.access()
+			err := gallery.editUsers(addUser(userConfig{Username: name}))
+			if err == nil || !strings.Contains(err.Error(), name) {
+				t.Fatalf("save collision %q: %v", name, err)
+			}
+			if string(readBytes(t, file)) != users || gallery.access() != before {
+				t.Fatal("rejected collision changed the file or access state")
+			}
+			if err := os.WriteFile(file,
+				[]byte(users+"- username: "+name+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := loadUsers(gallery.config); err == nil {
+				t.Fatal("users file accepted a colliding username")
+			}
+			config := newGalleryConfig(t, "server:\n  auth:\n    users:\n"+
+				"      - {username: alice, password: x}\n"+
+				"      - {username: "+name+", password: x}\n")
+			if _, err := loadGallery(config); err == nil {
+				t.Fatal("inline users accepted a colliding username")
+			}
+		})
 	}
 }
 

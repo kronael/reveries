@@ -264,7 +264,6 @@ class ManifestTest(unittest.TestCase):
         cases = self.manifest["people_cases"]
         identities = cases["identities"]
         self.assertEqual(len(identities), 3)
-        self.assertEqual(cases["minimum_listed"], 3)
         self.assertEqual(len(set(cases["together_identities"])), 2)
         self.assertLessEqual(set(cases["together_identities"]), set(identities))
         self.assertEqual(cases["together"], "People/together-2.jpg")

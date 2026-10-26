@@ -3,7 +3,7 @@ import { useAppContext } from '../AppContext'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { plural } from '../utils/format'
 import { useSuggestions } from './useSuggestions'
-import { uuid } from './useTagWrites'
+import { createUuid } from './useTagWrites'
 
 export function TagPanel() {
   const {page, selected, route, fullEntry, tagWrites: chips, sendTag, saved,
@@ -22,7 +22,7 @@ export function TagPanel() {
     if (!name || !targetIds.length) return
     if (user && personal && !remove && !/^@[A-Za-z0-9._-]{1,64}\//.test(name))
       name = `@${user.username}/${name}`
-    void sendTag({type: 'userAction', id: uuid(), targetIds,
+    void sendTag({type: 'userAction', id: createUuid(), targetIds,
       actions: [{action: remove ? 'removeTag' : 'addTag', value: name}]})
   }
 
@@ -65,7 +65,10 @@ export function TagPanel() {
       </span>
     })}</div></section>}
     {error && <p role="alert">{error}</p>}
-    {!!data?.recent.length && <section><h3>Recent tags</h3><div className="chips">{data.recent.map(name =>
-      <button key={name} disabled={!targets.length} onClick={() => commit(name, false, false)}>{name}</button>)}</div></section>}
+    {!!data?.recent.length && <section><h3>Recent tags</h3>
+      <div className="chips">{data.recent.map(name =>
+        <button key={name} disabled={!targets.length}
+          onClick={() => commit(name, false, false)}>{name}</button>
+      )}</div></section>}
   </>
 }

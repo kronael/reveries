@@ -315,7 +315,8 @@ describe('responsive screens', () => {
         fireEvent.scroll(stream)
       })
       act(() => tile('photo-299')!.click())
-      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-299?q=tag%3Asummer'))
+      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+        .toBe('/view/photo-299?q=tag%3Asummer'))
     }
     const inView = (id: string) => waitFor(() => {
       expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
@@ -473,6 +474,7 @@ describe('responsive screens', () => {
     titled()
   })
 
+  /** A signed-in user gets account links and their picture on Settings. */
   it('links a signed-in user to the account page and shows their picture on Settings', async () => {
     seed()
     window.__homeGallery!.user = {username: 'anna', picture: 'ab/cd/abcd-image-preview-128.jpg'}
@@ -493,6 +495,19 @@ describe('responsive screens', () => {
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
 
+  /** A share viewer gets a sign-out form and no account link. */
+  it('offers a share viewer a sign out and no account link', async () => {
+    seed()
+    window.__homeGallery!.shareSession = true
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
+    const form = screen.getByRole('button', {name: 'Sign out'}).closest('form')!
+    expect(form.getAttribute('method')).toBe('post')
+    expect(form.getAttribute('action')).toMatch(/\/auth\/logout$/)
+    expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
+  })
+
+  /** An unsigned viewer gets no account, picture or sign-out links. */
   it('offers no account links without a signed-in user', async () => {
     seed()
     const home = renderGallery('/')
@@ -500,6 +515,7 @@ describe('responsive screens', () => {
     expect(settings.querySelector('img')).toBeNull()
     await userEvent.click(settings)
     expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Sign out'})).toBeNull()
     home.unmount()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})

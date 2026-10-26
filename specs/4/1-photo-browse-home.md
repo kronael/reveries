@@ -39,14 +39,14 @@ labels below are design judgments for Reveries, not findings from a user study.
 [Apple's Trips](https://support.apple.com/guide/iphone/find-your-travel-photos-and-videos-iph7cce5d7a2/26/ios/26)
 illustrates a useful travel grouping. Reveries does not infer trips in this
 contract. [Journeys](../3/2-journeys.md) and [Places](../3/1-places.md) retain
-draft status. [People](3-people.md) is planned. Their automatic derivation,
-face grouping, geographic naming and proposed panels are not activated.
+draft status. [People](3-people.md) groups faces automatically and supports
+names through `person/<name>` tags. Places uses GPS address metadata.
+Automatic trip derivation and the proposed journey panels are not active.
 
 The first pass uses existing dates, city metadata, source folders and tags.
-People requires supplied `person/<name>` tags. Trips requires supplied
-`journey/<type>/<title>` tags. No automatic claim appears on those categories.
-The detailed derivation question is outside this contract. Approving automatic
-grouping requires a separate scope decision and amendments to those drafts.
+People lists named people and unnamed face groups. Trips requires supplied
+`journey/<type>/<title>` tags. Automatic trip derivation is outside this contract
+and requires a separate scope decision and amendments to the Journeys draft.
 No page cache, new share scheme, htmx surface or collection model belongs here.
 Basic user-triggered slideshow is part of this later target. The
 server-computed adaptive slideshow of ARCHITECTURE.md (Events and tags) ships in V1.
@@ -69,7 +69,7 @@ There is no required year-detail screen between category and group.
 | Years | All photos in the year, then folders and ordinary tags | Real date years, newest first |
 | Albums | Folders and ordinary tags for the year | Albums are query groups, not persisted collections |
 | Places | City groups for the year | Existing `city` metadata only |
-| People | Supplied person tags for the year | `person/Anna` reads Anna |
+| People | Named people and unnamed face groups for the year | `person/Anna` reads Anna |
 | Trips | Supplied journey tags for the year | `journey/beach/Lisbon June 2024` reads Lisbon June 2024, with beach as optional subtitle |
 
 Albums and Years distinguish folder groups with a folder icon and the caption
@@ -448,7 +448,7 @@ timings and geometry above are the chosen Reveries contract.
 | State | Surface behavior |
 | --- | --- |
 | Empty library | Home says No photos yet; Refresh retries loading; no fake category tiles |
-| Category no longer has members | Heading remains; No photos in this category; Home and Return stay available |
+| Category has no members | Heading remains; No photos in this category; Home and Return stay available |
 | Empty search | No matching photos; Edit search and Clear search remain in Home search |
 | Category or rail request fails | Named inline error and Retry for that request; loaded independent rails remain usable |
 | Stale request finishes | Sequence/cancellation checks prevent it replacing the current route or draft |

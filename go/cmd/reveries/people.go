@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"math"
 	"slices"
 
 	"github.com/reveries-gallery/reveries/go/internal/events"
@@ -82,8 +81,31 @@ func personNames(groups []*faceGroup, entries []*query.Entry) []string {
 	return names
 }
 
+func removedTags(source []events.Event) map[string]bool {
+	removed := map[string]bool{}
+	for _, event := range source {
+		for _, action := range event.Actions {
+			value := action.Value
+			if kind, name := browseTag(value); kind == "person" {
+				value = "person/" + name
+			}
+			for _, id := range event.TargetIDs {
+				key := id + "\x00" + query.ToLower(value)
+				switch action.Action {
+				case "addTag":
+					removed[key] = false
+				case "removeTag":
+					removed[key] = true
+				}
+			}
+		}
+	}
+	return removed
+}
+
 func personEvents(
 	groups []*faceGroup, names []string, entries []*query.Entry,
+	source []events.Event,
 ) []events.Event {
 	if len(groups) == 0 {
 		return nil
@@ -92,6 +114,7 @@ func personEvents(
 	for _, entry := range entries {
 		byID[entryID(entry)] = entry
 	}
+	removed := removedTags(source)
 	var derived []events.Event
 	for i, group := range groups {
 		if names[i] == "" {
@@ -109,7 +132,7 @@ func personEvents(
 					break
 				}
 			}
-			if !found {
+			if !found && !removed[id+"\x00"+lower] {
 				targets = append(targets, id)
 			}
 		}
@@ -140,7 +163,7 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		width, _ := entry.Fields["width"].(float64)
 		height, _ := entry.Fields["height"].(float64)
 		for index, face := range entry.Faces() {
-			threshold, ok := server.FaceDistance(face.Model)
+			threshold, ok := server.LookupFaceThreshold(face.Model)
 			if !ok || len(face.Vector.Data) == 0 {
 				continue
 			}
@@ -167,7 +190,7 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 		matched := false
 		for _, seed := range seeds {
-			if faceDistance(face.face, seed.face) < face.threshold {
+			if server.CompareFaces(face.face, seed.face) < face.threshold {
 				matched = true
 				break
 			}
@@ -184,7 +207,7 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 		nearest := map[*query.Entry]float64{}
 		for _, face := range faces {
-			distance := faceDistance(face.face, seed.face)
+			distance := server.CompareFaces(face.face, seed.face)
 			if distance >= seed.threshold {
 				continue
 			}
@@ -200,16 +223,4 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 	}
 	return groups
-}
-
-func faceDistance(left, right query.Face) float64 {
-	if left.Model != right.Model || len(left.Vector.Data) != len(right.Vector.Data) {
-		return math.Inf(1)
-	}
-	var squared float64
-	for index, value := range left.Vector.Data {
-		difference := value - right.Vector.Data[index]
-		squared += float64(difference * difference)
-	}
-	return math.Sqrt(squared)
 }

@@ -179,7 +179,8 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
-| `GET /auth/`, `POST /auth/account`, `POST /auth/password`, `POST /auth/logout` | The signed-in user's account page, its two saves and sign-out | [account routes](go/cmd/reveries/account.go) |
+| `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
+| `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
 | `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
@@ -347,7 +348,10 @@ the viewer and `/share/<entry id>` pages do not offer this action.
 `facebook`, `invite`, `invited`, `share` and `follows`. Each name in `follows`
 matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
-`^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. A password is
+`^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. Usernames are unique ignoring
+case in inline configuration and the users file. Startup and saves reject
+collisions such as `alice` and `Alice`, because tag queries compare names
+ignoring case. Stored usernames keep their spelling. A password is
 `{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
 `{SHA256-salted}`. A user
 with no password, no provider id, no invite and no share token cannot sign in, and the admin
@@ -608,8 +612,8 @@ The browser uses an existing preview and needs no crop endpoint.
 Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
-stored spelling. RV197 and RV198 in [BUGS.md](BUGS.md) record the spelling
-limit and the demo's split Aldrin group.
+stored spelling. Derived names respect stored removals across case spellings.
+RV198 in [BUGS.md](BUGS.md) records the demo's split Aldrin group.
 
 ### The slideshow plays any list the stream can show
 

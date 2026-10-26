@@ -20,10 +20,8 @@ type galleryGeneration struct {
 	metadata      map[*query.Entry]*entryMetadata
 	events        []events.Event
 	eventsVersion fileVersion
-	// byID and bySource find the entry a request names without a query:
-	// bySource is keyed by sourceKey of the index name and file name.
-	byID     map[string]*query.Entry
-	bySource map[string]*query.Entry
+	byID          map[string]*query.Entry
+	bySource      map[string]*query.Entry
 }
 
 func (gallery *Gallery) reload() error {
@@ -55,7 +53,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		return err
 	}
 	names := personNames(groups, entries)
-	if derived := personEvents(groups, names, entries); len(derived) > 0 {
+	if derived := personEvents(groups, names, entries, source); len(derived) > 0 {
 		entries, err = query.ProjectEvents(baseEntries, append(derived, source...))
 		if err != nil {
 			gallery.setEventsError(err)
@@ -94,7 +92,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		return err
 	}
 	names := personNames(generation.groups, entries)
-	if derived := personEvents(generation.groups, names, entries); len(derived) > 0 {
+	if derived := personEvents(generation.groups, names, entries, source); len(derived) > 0 {
 		entries, err = query.ProjectEvents(generation.baseEntries, append(derived, source...))
 		if err != nil {
 			gallery.setEventsError(err)

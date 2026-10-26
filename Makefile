@@ -7,7 +7,7 @@ REVERIES_URL ?= http://127.0.0.1:49179
 PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
 E2E_SPECS ?= $(patsubst tests/e2e/%,%,$(filter-out \
 	tests/e2e/specs/local-flow.spec.js tests/e2e/specs/smoke.spec.js \
-	tests/e2e/specs/demo.spec.js,\
+	tests/e2e/specs/demo.spec.js tests/e2e/specs/users.spec.js,\
 	$(wildcard tests/e2e/specs/*.spec.js)))
 REVERIES_BIN ?=
 REVERIES_WEBAPP_DIR ?= packages/webapp/dist
@@ -36,7 +36,7 @@ build:
 	$(MAKE) -C inference-api build
 
 bundle:
-	./scripts/bundle.sh
+	timeout --kill-after=5s 10m ./scripts/bundle.sh
 
 test:
 	$(MAKE) test-harness

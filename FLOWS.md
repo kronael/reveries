@@ -92,10 +92,10 @@ not expand V1 implementation scope.
 
 The category and group are the two tile selections that reach photos. Years
 contains All photos in each year plus real folders and ordinary tags. Places
-contains city groups taken from each photo's GPS address. People and Trips appear
-only for supplied reserved tags. They do not imply automatic face grouping or
-trip detection. All photos on Home reaches the complete visible stream in one
-selection.
+contains city groups taken from each photo's GPS address. People lists named
+people and automatic face groups. Trips appears only for supplied reserved
+tags and does not imply trip detection. All photos on Home reaches the complete
+visible stream in one selection.
 
 A group tile contains only member photos in its mosaic. The count is the exact
 query total, including videos. A year's city or journey card opens only that

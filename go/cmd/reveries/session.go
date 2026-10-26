@@ -179,14 +179,17 @@ func shareIndex(users []userConfig, token string) int {
 }
 
 func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *http.Request) {
+	gallery.usersMutex.Lock()
 	users := gallery.access().users
 	index := shareIndex(users, request.PathValue("token"))
 	if index < 0 {
+		gallery.usersMutex.Unlock()
 		writeError(writer, http.StatusNotFound, "This share link is not valid")
 		return
 	}
 	user := users[index]
 	gallery.startSession(writer, user.Username)
+	gallery.usersMutex.Unlock()
 	http.Redirect(writer, request, gallery.publicBase()+"photos?q="+url.QueryEscape(*user.Filter),
 		http.StatusSeeOther)
 }

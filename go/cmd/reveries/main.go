@@ -1,4 +1,3 @@
-// Command reveries manages and serves a Reveries gallery.
 package main
 
 import (
@@ -14,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -526,9 +524,6 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	server.ServeOpenFile(writer, request, handle, info)
 }
 
-// storageEntryID reads the entry id out of a storage name
-// "<id[0:2]>/<id[2:4]>/<id[4:]>-<suffix>". A name of any other shape gives "",
-// which names no entry.
 func storageEntryID(name string) string {
 	first, rest, _ := strings.Cut(name, "/")
 	second, last, _ := strings.Cut(rest, "/")
@@ -619,6 +614,9 @@ func (gallery *Gallery) routes() http.Handler {
 	for pattern, handler := range gallery.accountRoutes() {
 		protected.Handle(pattern, gallery.signedIn(handler))
 	}
+	protected.Handle("/auth/logout", methods(
+		http.HandlerFunc(gallery.handleLogout), http.MethodPost,
+	))
 	protected.Handle("/", methods(
 		http.HandlerFunc(gallery.handleWebapp), http.MethodGet, http.MethodHead,
 	))
@@ -664,7 +662,6 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				// Response completion makes a close error unactionable.
 				defer handle.Close() //nolint:errcheck
 				writer.Header().Set("Cache-Control", "public, max-age=3600")
-				// Vite writes only content-hashed names into assets/.
 				if strings.HasPrefix(request.URL.Path, "/assets/") {
 					writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				}
@@ -734,7 +731,8 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 	if gallery.isShareUser(request) {
-		appendDisabled(state, "edit")
+		state = server.AppendDisabled(state, "edit")
+		state.Properties = append(state.Properties, common.Property{Name: "shareSession", Value: true})
 	} else if user != nil {
 		state.Properties = append(state.Properties, common.Property{Name: "user", Value: user})
 	}
@@ -768,18 +766,6 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 	if request.Method != http.MethodHead {
 		_, _ = writer.Write([]byte(page))
 	}
-}
-
-func appendDisabled(state *common.JSObject, name string) {
-	for index, property := range state.Properties {
-		if property.Name == "disabled" {
-			disabled, _ := property.Value.([]string)
-			state.Properties[index].Value = append(slices.Clone(disabled), name)
-			return
-		}
-	}
-	state.Properties = append(state.Properties,
-		common.Property{Name: "disabled", Value: []string{name}})
 }
 
 func (gallery *Gallery) logf(format string, args ...any) {

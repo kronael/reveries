@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
-import { browse } from '../api/api'
+import { browse, followUser } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
 import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
@@ -53,7 +53,12 @@ function useBrowse(category: string, section = '', offset = 0, enabled = true, a
   return {data, error, retry: () => setRetry(value => value + 1)}
 }
 
-function Categories({rows, category}: {rows: BrowseRow[], category: string}) {
+interface CategoriesProps {
+  rows: BrowseRow[]
+  category: string
+}
+
+function Categories({rows, category}: CategoriesProps) {
   const {route, go, position, locationKey, finishRestore} = useAppContext()
   const ref = useRef<HTMLElement>(null)
   const focused = useRef('')
@@ -72,18 +77,29 @@ function Categories({rows, category}: {rows: BrowseRow[], category: string}) {
     </button>)}</nav>
 }
 
-function Rail({category, section, active, restoreFocus}: {category: string, section: BrowseRow, active: boolean, restoreFocus: boolean}) {
+interface RailProps {
+  category: string
+  section: BrowseRow
+  active: boolean
+  restoreFocus: boolean
+}
+
+function Rail({category, section, active, restoreFocus}: RailProps) {
   const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
-  const user: {username: string, follows?: string[]} | undefined = window.__homeGallery?.user
+  const user = window.__homeGallery?.user
   const [followError, setFollowError] = useState('')
-  function follow(user: string, checked: boolean) {
+  const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
+  function follow(username: string, checked: boolean) {
     setFollowError('')
-    fetch(toAbsoluteUrl('auth/follow'), {method: 'POST',
-      body: new URLSearchParams({user, show: checked ? '1' : ''}),
-    }).then(async response => {
-      if (!response.ok) throw new Error(await response.text() || `HTTP ${response.status}`)
+    setFollowed(checked)
+    followUser(username, checked).then(() => {
+      const others = (user!.follows ?? []).filter(name => name !== username)
+      user!.follows = checked ? [...others, username] : others
       refreshAll()
-    }).catch(reason => setFollowError(reason.message))
+    }).catch(reason => {
+      setFollowed(!checked)
+      setFollowError(reason.message)
+    })
   }
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
@@ -165,16 +181,19 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
   }
   return <>
     <div className="rail-heading">
-      {category === 'users' && section.cover && <img className="avatar" src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
+      {category === 'users' && section.cover && <img className="avatar"
+        src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
       {(category === 'users' || !disabled('date')) && <h2>{section.title}</h2>}
       <span>{plural(section.count, 'photo')}</span>
       {category === 'users' && section.key !== user?.username && <label>
-        <input type="checkbox" defaultChecked={user?.follows?.includes(section.key)}
+        <input type="checkbox" checked={followed}
           onChange={event => follow(section.key, event.target.checked)} /> Show {section.title}'s tags
       </label>}
       {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
-        aria-label={`Previous groups in ${section.title}`} title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}><Icon name="back" /></button>
+        aria-label={`Previous groups in ${section.title}`}
+        title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>
+        <Icon name="back" /></button>
       <button className="icon" aria-label={`Next groups in ${section.title}`} title={`Next groups in ${section.title}`}
         onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
@@ -197,7 +216,9 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
         const src = cover && (group.face
           ? toAbsoluteUrl(`files/${cover.previews.at(-1)}`)
           : getHigherPreviewUrl(cover.previews, 512))
-        return <Link className="group-card" key={group.key} data-group={group.key} data-offset={data.offset + data.groups!.indexOf(group)} to={photosPath(group.query)}
+        return <Link className="group-card" key={group.key} data-group={group.key}
+          data-offset={data.offset + data.groups!.indexOf(group)}
+          to={photosPath(group.query)}
           onClick={event => { event.preventDefault(); go(photosPath(group.query), group.title) }}>
           {group.face ? <div className="group-cover face" style={{
             backgroundImage: src ? `url(${src})` : undefined,
@@ -219,7 +240,8 @@ function Rail({category, section, active, restoreFocus}: {category: string, sect
 }
 
 export function Browse() {
-  const {route, panel, openPanel, page, position, disabled, loading, editable, startSelection, selectMode, refresh, locationKey} = useAppContext()
+  const {route, panel, openPanel, page, position, disabled, loading, editable,
+    startSelection, selectMode, refresh, locationKey} = useAppContext()
   const home = useBrowse('home')
   const categories = (home.data?.categories || []).filter(row =>
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
@@ -254,7 +276,11 @@ export function Browse() {
     observer.observe(node)
     return () => observer.disconnect()
   }, [sections.data])
-  useEffect(() => { setOffset(position?.sectionOffset || 0); setActive([]); sectionRestored.current = false }, [category])
+  useEffect(() => {
+    setOffset(position?.sectionOffset || 0)
+    setActive([])
+    sectionRestored.current = false
+  }, [category])
   useEffect(() => {
     if (!ref.current) return
     const observer = new IntersectionObserver(entries => {

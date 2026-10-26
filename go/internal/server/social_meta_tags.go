@@ -164,23 +164,21 @@ func ShareWebappState(state *common.JSObject) *common.JSObject {
 	pages := objectProperty(state, "pages")
 	mediaView := objectProperty(pages, "mediaView")
 
-	mediaView = withProperty(mediaView, "disabled", appendDisabled(
+	mediaView = AppendDisabled(
 		mediaView, "nav", "edit", "map", "similar", "annotation",
-	))
-	pages = withProperty(pages, "disabled", appendDisabled(
+	)
+	pages = AppendDisabled(
 		pages, "date", "map", "edit", "video", "tag",
-	))
+	)
 	pages = withProperty(pages, "mediaView", mediaView)
 
-	state = withProperty(state, "disabled", appendDisabled(
-		state, "serverEvents", "edit",
-	))
+	state = AppendDisabled(state, "serverEvents", "edit")
 	return withProperty(state, "pages", pages)
 }
 
-func appendDisabled(object *common.JSObject, names ...string) []string {
+func AppendDisabled(object *common.JSObject, names ...string) *common.JSObject {
 	disabled, _ := propertyValue(object, "disabled").([]string)
-	return append(slices.Clone(disabled), names...)
+	return withProperty(object, "disabled", append(slices.Clone(disabled), names...))
 }
 
 func objectProperty(object *common.JSObject, name string) *common.JSObject {

@@ -57,6 +57,29 @@ describe('gallery routes', () => {
       expect(screen.queryByRole('button', {name: 'Name this person'})).toBeNull()
     })
 
+  /** Only a face predicate outside quoted values offers the naming action. */
+  it.each([
+    ['tag:"face:paint"', false],
+    ["tag:'face:paint'", false],
+    ['"face:abc.0"', false],
+    ['tag:"summer face:paint"', false],
+    ['tag:"a \\" face:paint"', false],
+    ["tag:'a \\' face:paint'", false],
+    ['tag:face:paint', false],
+    ['interface:paint', false],
+    ['face:abc.0', true],
+    ['(face:abc.0) and year:2024', true],
+    ['tag:"face:paint" and face:abc.0', true],
+    ["tag:'a \\\\ path' and face:abc.0", true],
+  ])('offers person naming for %s: %s', async (query, offered) => {
+    seed()
+    window.__homeGallery!.searchQuery = query
+    renderGallery(`/photos?q=${encodeURIComponent(query)}`)
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.queryByRole('button', {name: 'Name this person'}) != null)
+      .toBe(offered)
+  })
+
   it.each(['100%', 'a/b', 'a%2Fb', '#hash?', 'tag:"summer trip"'])('RV101/RV117: sends literal query %s once decoded', async term => {
     const queries: string[] = []
     worker.use(http.get('*/api/search.json', ({request}) => {

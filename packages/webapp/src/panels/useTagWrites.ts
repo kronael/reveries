@@ -4,7 +4,7 @@ import type { TagEvent } from '../api/models'
 
 type TagWrite = {event: TagEvent, error: string, sending: boolean}
 
-export function uuid() {
+export function createUuid() {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   bytes[6] = bytes[6] & 15 | 64
   bytes[8] = bytes[8] & 63 | 128

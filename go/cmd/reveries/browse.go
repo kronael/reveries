@@ -71,10 +71,10 @@ var browseCategories = []browseRow{
 	{Key: "all", Title: "All photos"},
 }
 
-func (gallery *Gallery) browseDisabled(request *http.Request, category string) bool {
+func (gallery *Gallery) isBrowseDisabled(request *http.Request, category string) bool {
 	if category == "users" {
-		_, found := gallery.requestUser(request)
-		return !found
+		user, found := gallery.requestUser(request)
+		return !found || user.Share != ""
 	}
 	if gallery.config.Webapp == nil || gallery.config.Webapp.Pages == nil {
 		return false
@@ -131,14 +131,26 @@ func browseTag(name string) (kind, title string) {
 	return "tag", name
 }
 
-func browseEligible(metadata *entryMetadata, category string, tags bool) bool {
+func browseEligible(metadata *entryMetadata, category string,
+	tags bool, user userConfig,
+) bool {
 	switch category {
 	case "years":
 		return metadata.browseYear != "undated"
 	case "all":
 		return true
 	case "albums":
-		return len(metadata.directories) > 0 || tags && metadata.hasTagAlbum
+		if len(metadata.directories) > 0 {
+			return true
+		}
+		if tags && metadata.hasTagAlbum {
+			for _, row := range metadata.tags {
+				if row.browseKind == "tag" && user.canShowTag(row.Name) {
+					return true
+				}
+			}
+		}
+		return false
 	case "people":
 		return tags && metadata.hasPerson
 	case "trips":
@@ -284,10 +296,13 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		}
 	}
 	category := params.Get("browse")
-	if category != "home" && !slices.ContainsFunc(browseCategories, func(row browseRow) bool { return row.Key == category }) {
+	isCategory := slices.ContainsFunc(browseCategories, func(row browseRow) bool {
+		return row.Key == category
+	})
+	if category != "home" && !isCategory {
 		return browsePage{}, 400, errors.New("invalid browse category")
 	}
-	if gallery.browseDisabled(request, category) {
+	if gallery.isBrowseDisabled(request, category) {
 		return browsePage{}, 400, errors.New("browse category is disabled")
 	}
 	offset, err := pageParameter(params, "offset", 0, 0, 0)
@@ -303,9 +318,10 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	section := params.Get("section")
 	if params.Has("section") {
 		if category == "users" {
-			if !slices.ContainsFunc(gallery.listedUsers(request), func(user userConfig) bool {
+			isUser := slices.ContainsFunc(gallery.listedUsers(request), func(user userConfig) bool {
 				return user.Username == section
-			}) {
+			})
+			if !isUser {
 				return browsePage{}, 400, errors.New("invalid browse user")
 			}
 		} else if section != "all" && section != "undated" {
@@ -326,7 +342,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	categories := []browseRow{}
 	if category == "home" {
 		for _, row := range browseCategories {
-			if !gallery.browseDisabled(request, row.Key) {
+			if !gallery.isBrowseDisabled(request, row.Key) {
 				if row.Key == "users" {
 					row.Count = len(gallery.listedUsers(request))
 				}
@@ -337,8 +353,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	sections := make(map[string]*browseRow)
 	groups := make(map[string]*browseGroup)
 	if category == "users" {
-		if err := gallery.browseUsers(request, generation, entries,
-			scope, order, &page, groups); err != nil {
+		err := gallery.browseUsers(request, generation, entries,
+			scope, order, &page, groups)
+		if err != nil {
 			return browsePage{}, 500, err
 		}
 	}
@@ -371,13 +388,13 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		if category == "home" {
 			page.Count++
 			for index := range categories {
-				if browseEligible(metadata, categories[index].Key, tagsEnabled) {
+				if browseEligible(metadata, categories[index].Key, tagsEnabled, user) {
 					categories[index].Count++
 				}
 			}
 			continue
 		}
-		if !browseEligible(metadata, category, tagsEnabled) {
+		if !browseEligible(metadata, category, tagsEnabled, user) {
 			continue
 		}
 		sectionKey := metadata.browseYear
@@ -416,7 +433,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		}
 		if tagsEnabled {
 			for _, row := range metadata.tags {
-				if !user.showsTag(row.Name) {
+				if !user.canShowTag(row.Name) {
 					continue
 				}
 				if (category == "years" || category == "albums") && row.browseKind == "tag" ||

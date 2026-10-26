@@ -3,12 +3,14 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 )
 
 func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
@@ -132,4 +134,195 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			}
 		})
 	}
+}
+
+const shareUsers = "- {username: owner, password: '{PLAIN}secret', admin: true}\n" +
+	"- {username: album, filter: 'tag:wedding', share: album-token}\n"
+
+func newShareGallery(t *testing.T) (*Gallery, http.Handler) {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(shareUsers), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery := newGallery(t, "server:\n  auth:\n    usersFile: "+file+"\n    rules: [{deny: all}]\n")
+	return gallery, gallery.routes()
+}
+
+func shareCookie(t *testing.T, routes http.Handler) *http.Cookie {
+	t.Helper()
+	opened := adminCall{path: "/auth/share/album-token"}.serve(routes)
+	if opened.Code != http.StatusSeeOther {
+		t.Fatalf("share sign-in = %d %s, want 303", opened.Code, opened.Body)
+	}
+	cookies := opened.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != sessionCookie ||
+		cookies[0].Value == "" {
+		t.Fatalf("share sign-in cookies = %v", cookies)
+	}
+	return cookies[0]
+}
+
+func revokeShare(users []userConfig) ([]userConfig, error) {
+	users[userIndex(users, "album")].Share = ""
+	return users, nil
+}
+
+func TestShareSessionSignsOut(t *testing.T) {
+	_, routes := newShareGallery(t)
+	cookie := shareCookie(t, routes)
+	headers := map[string]string{"Cookie": cookie.String()}
+
+	page := adminCall{path: "/", headers: headers}.serve(routes)
+	if !strings.Contains(page.Body.String(), `"shareSession":true`) {
+		t.Errorf("share page lacks shareSession: %s", page.Body)
+	}
+	owner := adminCall{path: "/", login: "owner:secret"}.serve(routes)
+	if strings.Contains(owner.Body.String(), "shareSession") {
+		t.Errorf("owner page has shareSession: %s", owner.Body)
+	}
+
+	out := adminCall{method: http.MethodPost, path: "/auth/logout", headers: headers}.serve(routes)
+	cleared := out.Result().Cookies()
+	if out.Code != http.StatusSeeOther || len(cleared) != 1 ||
+		cleared[0].Name != sessionCookie || cleared[0].MaxAge >= 0 {
+		t.Errorf("logout = %d, cookies %v", out.Code, cleared)
+	}
+	after := adminCall{path: "/api/search.json", headers: headers}.serve(routes)
+	if after.Code != http.StatusUnauthorized {
+		t.Errorf("signed-out session = %d, want 401", after.Code)
+	}
+}
+
+func TestRevokingAShareRejectsItsIssuedSessionWithOldAccess(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery, routes := newShareGallery(t)
+		old := gallery.access()
+		cookie := shareCookie(t, routes)
+		entered := make(chan struct{})
+		release := make(chan struct{})
+		done := make(chan error)
+		go func() {
+			done <- gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
+				close(entered)
+				<-release
+				return revokeShare(users)
+			})
+		}()
+		<-entered
+		close(release)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if gallery.sessions.user(cookie.Value) != "" {
+			t.Fatal("revoked session still names a user")
+		}
+		if old.users[userIndex(old.users, "album")].Share == "" {
+			t.Fatal("the captured access snapshot lost its share")
+		}
+		request := httptest.NewRequest(http.MethodPost, "/api/events", nil)
+		request.RemoteAddr = remote
+		request.AddCookie(cookie)
+		writer := httptest.NewRecorder()
+		_, allowed := old.auth.Allow(writer, request,
+			gallery.sessionUser(request), http.HandlerFunc(gallery.refuse))
+		if allowed || writer.Code != http.StatusUnauthorized {
+			t.Errorf("captured access admits revoked session: %v, %d",
+				allowed, writer.Code)
+		}
+		write := adminCall{
+			method: http.MethodPost, path: "/api/events",
+			headers: map[string]string{"Cookie": cookie.String()},
+		}.serve(routes)
+		if write.Code != http.StatusUnauthorized {
+			t.Errorf("write with the revoked session = %d, want 401", write.Code)
+		}
+	})
+}
+
+type pausedCookieWriter struct {
+	*httptest.ResponseRecorder
+	created chan struct{}
+	release chan struct{}
+}
+
+func (writer *pausedCookieWriter) Header() http.Header {
+	if writer.created != nil {
+		created := writer.created
+		writer.created = nil
+		close(created)
+		<-writer.release
+	}
+	return writer.ResponseRecorder.Header()
+}
+
+func TestShareSignInRacingARevokeLeavesNoSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery, routes := newShareGallery(t)
+		created := make(chan struct{})
+		release := make(chan struct{})
+		first := &pausedCookieWriter{httptest.NewRecorder(), created, release}
+		firstDone := make(chan struct{})
+		go func() {
+			request := httptest.NewRequest(http.MethodGet,
+				"/auth/share/album-token", nil)
+			routes.ServeHTTP(first, request)
+			close(firstDone)
+		}()
+		<-created
+		revoking := make(chan struct{})
+		revoked := make(chan error)
+		go func() {
+			close(revoking)
+			revoked <- gallery.editUsers(revokeShare)
+		}()
+		signingIn := make(chan struct{})
+		opened := make(chan *httptest.ResponseRecorder)
+		go func() {
+			close(signingIn)
+			opened <- adminCall{path: "/auth/share/album-token"}.serve(routes)
+		}()
+		<-revoking
+		<-signingIn
+		close(release)
+		<-firstDone
+		err := <-revoked
+		second := <-opened
+		if err != nil {
+			t.Fatal(err)
+		}
+		cookies := first.Result().Cookies()
+		if first.Code != http.StatusSeeOther || len(cookies) != 1 {
+			t.Fatalf("first sign-in = %d, cookies %v", first.Code, cookies)
+		}
+		switch second.Code {
+		case http.StatusSeeOther:
+			issued := second.Result().Cookies()
+			if len(issued) != 1 {
+				t.Fatalf("second sign-in cookies = %v", issued)
+			}
+			cookies = append(cookies, issued...)
+		case http.StatusNotFound:
+			if len(second.Result().Cookies()) != 0 {
+				t.Fatal("a refused sign-in issued a cookie")
+			}
+		default:
+			t.Fatalf("second sign-in = %d", second.Code)
+		}
+		for _, cookie := range cookies {
+			if cookie.Name != sessionCookie || cookie.Value == "" {
+				t.Fatalf("invalid issued session cookie: %v", cookie)
+			}
+			if gallery.sessions.user(cookie.Value) != "" {
+				t.Fatal("a racing sign-in retained its session")
+			}
+			write := adminCall{
+				method: http.MethodPost, path: "/api/events",
+				headers: map[string]string{"Cookie": cookie.String()},
+			}.serve(routes)
+			if write.Code != http.StatusUnauthorized {
+				t.Fatalf("write with a racing session = %d, want 401", write.Code)
+			}
+		}
+	})
 }

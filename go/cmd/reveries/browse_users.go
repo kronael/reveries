@@ -38,7 +38,6 @@ func (gallery *Gallery) browseUsers(request *http.Request,
 		}
 		rows = append(rows, browseRow{
 			Key: user.Username, Title: title, Cover: cover,
-			Query: browseQuery(scope, order, `tag ~ "@`+user.Username+`/"`),
 		})
 	}
 	for index := range rows {

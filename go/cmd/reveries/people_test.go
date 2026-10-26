@@ -95,7 +95,7 @@ func TestPersonEventsSkipExistingFoldedNamesAndEmptyGroups(t *testing.T) {
 	entries := peopleEntries(t)
 	groups := groupFaces(entries)
 	entries[0].Fields["tags"] = []any{"PERSON/anna"}
-	derived := personEvents(groups, []string{"Anna", ""}, entries)
+	derived := personEvents(groups, []string{"Anna", ""}, entries, nil)
 	want := []events.Event{{
 		Type: "userAction", ID: "person/0000000000000000000000000000000000000002.0",
 		TargetIDs: []string{
@@ -112,8 +112,89 @@ func TestPersonEventsSkipExistingFoldedNamesAndEmptyGroups(t *testing.T) {
 	for _, entry := range entries[:5] {
 		entry.Fields["tags"] = []any{"person/Anna"}
 	}
-	if got := personEvents(groups, []string{"Anna", ""}, entries); len(got) != 0 {
+	if got := personEvents(groups, []string{"Anna", ""}, entries, nil); len(got) != 0 {
 		t.Fatalf("already tagged group events = %+v", got)
+	}
+}
+
+func peopleProjection(
+	t *testing.T, source []events.Event, applied []any,
+) *query.Entry {
+	t.Helper()
+	entries := peopleEntries(t)[:5]
+	for _, entry := range entries[:4] {
+		entry.Fields["tags"] = []any{"person/Anna"}
+	}
+	if applied != nil {
+		entries[4].Fields["appliedEventIds"] = applied
+		raw, err := json.Marshal(entries[4].Fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if entries[4], err = query.DecodeEntry(raw); err != nil {
+			t.Fatal(err)
+		}
+	}
+	derived := personEvents(groupFaces(entries), []string{"Anna"}, entries, source)
+	projected, err := query.ProjectEvents(entries, append(derived, source...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return projected[4]
+}
+
+func TestAMemberKeepsAStoredRemoval(t *testing.T) {
+	removal := []events.Event{{
+		Type: "userAction", ID: "remove",
+		TargetIDs: []string{"0000000000000000000000000000000000000005"},
+		Actions:   []events.Action{{Action: "removeTag", Value: "person/Anna"}},
+	}}
+	for name, applied := range map[string][]any{
+		"applied": {"remove"}, "pending": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			entry := peopleProjection(t, removal, applied)
+			if tags := stringValues(entry.Fields["tags"]); len(tags) != 0 {
+				t.Fatalf("tags = %v, want none", tags)
+			}
+		})
+	}
+}
+
+func TestAMemberWithoutRemovalGetsTheDerivedName(t *testing.T) {
+	entry := peopleProjection(t, nil, nil)
+	tags := stringValues(entry.Fields["tags"])
+	if !reflect.DeepEqual(tags, []string{"person/Anna"}) {
+		t.Fatalf("tags = %v, want person/Anna", tags)
+	}
+}
+
+func TestPersonRemovalsNormalizeWhitespaceAndCase(t *testing.T) {
+	for _, value := range []string{
+		"person/ Anna", "PERSON/anna ", "person/\t Anna \t",
+	} {
+		t.Run(value, func(t *testing.T) {
+			source := []events.Event{{
+				Type: "userAction", ID: "remove",
+				TargetIDs: []string{"0000000000000000000000000000000000000005"},
+				Actions:   []events.Action{{Action: "removeTag", Value: value}},
+			}}
+			for _, applied := range [][]any{nil, {"remove"}} {
+				entry := peopleProjection(t, source, applied)
+				if tags := stringValues(entry.Fields["tags"]); len(tags) != 0 {
+					t.Fatalf("removed %q, applied %v: tags = %v", value, applied, tags)
+				}
+			}
+			source = append(source, events.Event{
+				Type: "userAction", ID: "add", TargetIDs: source[0].TargetIDs,
+				Actions: []events.Action{{Action: "addTag", Value: "person/Anna"}},
+			})
+			entry := peopleProjection(t, source, nil)
+			if tags := stringValues(entry.Fields["tags"]); !slices.Equal(tags,
+				[]string{"person/Anna"}) {
+				t.Fatalf("re-added name: tags = %v", tags)
+			}
+		})
 	}
 }
 
@@ -229,11 +310,12 @@ func TestASmallFaceIsNoSeedButJoins(t *testing.T) {
 	if groups := groupFaces([]*query.Entry{small}); len(groups) != 0 {
 		t.Fatalf("small face alone gives %d groups", len(groups))
 	}
-	if groups := groupFaces([]*query.Entry{
+	groups = groupFaces([]*query.Entry{
 		small,
 		peopleEntry(t, 21, peopleFace(peopleModel, 0.2, 0.04, 1)),
 		peopleEntry(t, 22, peopleFace(peopleModel, 0.3, 0.04, 1)),
-	}); len(groups) != 0 {
+	})
+	if len(groups) != 0 {
 		t.Fatalf("only small faces give %d groups", len(groups))
 	}
 }

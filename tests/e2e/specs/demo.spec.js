@@ -84,7 +84,9 @@ if (process.env.DEMO_PHASE === 'restart') {
       })}`)).json()
       expect(groups.groups).toHaveLength(groups.total)
       for (const card of groups.groups.filter(card => card.title === 'Unnamed person')) {
-        const result = await (await request.get(`api/search.json?${new URLSearchParams({ q: card.query, limit: 1000 })}`)).json()
+        const result = await (await request.get(`api/search.json?${
+          new URLSearchParams({ q: card.query, limit: 1000 })
+        }`)).json()
         for (const [slug, names] of Object.entries(people.identities)) {
           if (names.some(name => result.items.some(item => item.id === ids[name]))) unnamed[slug] ??= card.key
         }

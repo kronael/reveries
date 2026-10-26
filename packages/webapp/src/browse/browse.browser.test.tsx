@@ -66,6 +66,35 @@ describe('basic browse', () => {
     await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
   })
 
+  /** A follow outlives leaving the Users screen, and so does an unfollow. */
+  it('keeps the follow state when returning to Users', async () => {
+    const user = {username: 'bob', follows: []}
+    window.__homeGallery = {disabled: ['serverEvents'], user}
+    worker.use(
+      http.get('*/api/suggest.json', ({request}) => {
+        const params = new URL(request.url).searchParams
+        if (params.get('browse') === 'home') return HttpResponse.json({
+          categories: [{key: 'users', title: 'Users', count: 1, query: ''}]})
+        if (params.get('browse') !== 'users') return HttpResponse.json(suggested)
+        if (params.has('section')) return HttpResponse.json({offset: 0, total: 0, groups: []})
+        return HttpResponse.json({offset: 0, total: 1,
+          sections: [{key: 'alice', title: 'Alice', count: 0, query: ''}]})
+      }),
+      http.post('*/auth/follow', () => new HttpResponse(null, {status: 204})),
+    )
+    const {router} = renderGallery('/browse/users')
+    const label = "Show Alice's tags"
+    for (const checked of [true, false]) {
+      await userEvent.click(await screen.findByRole('checkbox', {name: label}))
+      await waitFor(() => expect(user.follows).toEqual(checked ? ['alice'] : []))
+      await act(() => router.navigate('/'))
+      await waitFor(() => expect(screen.queryByRole('checkbox', {name: label})).toBeNull())
+      await act(() => router.navigate('/browse/users'))
+      const checkbox = await screen.findByRole('checkbox', {name: label})
+      expect((checkbox as HTMLInputElement).checked).toBe(checked)
+    }
+  })
+
   /** A failed follow shows the server's message beside a checked follow control. */
   it('shows a follow error beside the user', async () => {
     const user = {username: 'bob', follows: ['alice']}
@@ -81,7 +110,9 @@ describe('basic browse', () => {
         return HttpResponse.json({offset: 0, total: 1,
           sections: [{key: 'alice', title: 'Alice', count: 0, query: ''}]})
       }),
-      http.post('*/auth/follow', () => new HttpResponse('Could not save follows', {status: 500})),
+      http.post('*/auth/follow', () => HttpResponse.json({
+        error: {message: 'Could not save follows'},
+      }, {status: 500})),
     )
     renderGallery('/browse/users')
     const checkbox = await screen.findByRole('checkbox', {name: "Show Alice's tags"})

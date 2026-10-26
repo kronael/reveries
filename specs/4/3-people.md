@@ -12,15 +12,13 @@ without being told who they are, and lets a user give a group a name once.
 The owner wants persons grouped by recognizing their faces automatically: the
 gallery does not know the names, but it can group, and a name given later stays.
 
-The data exists and nothing groups it. Extraction writes a face box and a
-unit-length SFace descriptor for every detected face (`inference-api/faces.py:97-102`),
-the database keeps boxes as fractions of the image with the descriptor model
-(`go/internal/database/build.go:740-784`), and the face search
-`face:<id>.<index>` finds the entries whose face lies within a model-specific
-distance of one seed face (`go/internal/server/media_query.go:85-104`, `:177-195`).
-The People rail lists only supplied `person/<name>` tags
-(`go/cmd/reveries/browse.go:96-104`, `:128`; `SCREENS.md:36`), so a library
-without hand-made person tags has no People.
+Extraction writes a face box and a unit-length SFace descriptor for each
+detected face. The database keeps boxes as fractions of the image with the
+descriptor model. People groups matching faces and lists groups with at least
+three photos, including groups without names. A user names a group through a
+`person/<name>` tag. The face search `face:<id>.<index>` and grouping use the
+same model-specific distance (`go/cmd/reveries/people.go`,
+`go/internal/server/media_query.go`).
 
 ## Approach
 
@@ -51,18 +49,129 @@ events file ──► projection 1 ──► name of each listed group = plurali
 
 ### Decisions
 
-| Decision | Why | Test |
-| --- | --- | --- |
-| A group is the set of entries the face search of its seed returns: an entry with a face of the seed's exact model and dimensions within the model's distance (`media_query.go:177-195`). The distance table is the face search's, 0.55 for `face-api` and 1.128 for `opencv/face_recognition_sface` (`media_query.go:91-98`), shared through one function | The card's query is `face:<seed>.<index>` and its count is the group's size; both come from one definition, so the count a card shows is the number of photos it opens. One table serves search and groups, so a future change moves both | `go/cmd/reveries/people_test.go`: for every listed group, the entries of `face:<seed>.<index>` equal the group's members; a face-api face never joins an SFace seed |
-| Seeds are chosen in one pass over faces sorted by box area descending, then entry id, then face index. A face narrower than 5 % of the image width is no seed; it joins a group as the face search finds it. A face becomes a seed when no earlier seed of its model lies within the distance | The largest face is the sharpest descriptor. Small faces are crowd faces with poor descriptors; each would be a seed and cost one comparison per later face. One pass needs no index and no tuning beyond the table | `people_test.go`: two persons' descriptors give two seeds; the seed is the largest face; a 0.04-wide face seeds no group and joins its person's group; the same input gives the same groups |
-| A group lists when it has three or more entries, counted over the whole library; a user's card shows the members that user sees | Bursts of a stranger make groups of one or two. Counting at generation keeps one pass per request and leaks nothing: a filtered user sees only visible members | `go/cmd/reveries/browse_test.go`: a two-photo group has no card; a three-photo group has one whose count is the user's visible members |
-| A listed group's name is the `person/<name>` tag, matched case-folded as tag queries are, that the most of its members carry; a tie leaves the group unnamed. Owned tags (`4-user-tags.md`) never name a group. The derived spelling is the spelling most members carry, bytewise smallest on a tie | One tagged photo names a whole group, which is the owner's "name once". Counting tagged members only means an import of untagged photos never removes a name. A photo of Anna and Bob carries both tags; the group of Anna's face has Anna on every tagged member and Bob on some, so the plurality is Anna | `go/cmd/reveries/state_test.go`: one `addTag person/Anna` on one member names a five-photo group; `person/anna` and `person/Anna` count together and the card reads the majority spelling; a group tagged Anna and Bob two each stays unnamed |
-| Every member of a named group without the tag receives a derived `addTag person/<name>` event, id `person/<seed id>.<face index>`, in memory, applied before the events file. Names derive again whenever the events project | `query.ProjectEvents` takes one list of events (`go/internal/query/event_state.go:15`), so derived events cost no new mechanism, and `events.Apply` runs them in order (`go/internal/events/apply.go:10-42`), so a stored `removeTag` wins over a derived name. `export meta` reads the events file (`go/internal/export/meta.go:140-143`), `GET /api/events.json` reads the file (`go/cmd/reveries/events.go:86-116`) and Recent tags read the file's events (`go/cmd/reveries/suggest.go:123-139`), so a derived tag reaches no sidecar, no event list and no suggestion of recent tags | `state_test.go`: the sixth photo of a named group carries the tag in `/api/search.json`, `/api/entry/{id}` and `/api/database.json`; a `removeTag` on it wins and survives a reload; `/api/events.json` and `export meta` carry no derived tag; the entry's `appliedEventIds` holds `person/<seed>.<index>` |
-| An Unnamed person card is a group card of kind `person`, title `Unnamed person`, key and query `face:<seed id>.<face index>` scoped like every card, listed in each year it has members. A user sees the card only when the seed photo is visible to that user | The card opens exactly what it counts. The face search resolves its seed among the user's visible entries (`media_query.go:68-73`), so a hidden seed would open an empty list | `browse_test.go`: the card's query returns its count; a user whose filter hides the seed gets no card and no hint of it |
-| A named person is the `person/<name>` tag card People shows today (`browse.go:96-104`, `:339-349`). A named group has no Unnamed person card | Tags belong to photos. `tag:`, the Tag panel, the Details chips, the MCP `tag` tool and Play cover a person with no new code | `browse_test.go`: after naming, People has one card for the name and none titled Unnamed person |
-| The cover of a person card is the largest face among the card's visible members in scope, cropped by CSS; a named card without a known face keeps the newest member. The server sends the crop as `face: {"size": "<w>% <h>%", "position": "<x>% <y>%"}` for a square cover with the largest image preview as its background. The square is 1.5 times the larger face side, at most the shorter image side, moved inside the image | The largest face is the sharpest. The browser sets two style properties and computes nothing; a server crop route needs image decoding and a cache for a 64 px picture, and the previews already exist under `/files/`. The square cover keeps the image proportions under percentage sizes | `go/cmd/reveries/people_test.go`: a centred face, a face at a corner and a portrait image give fixed strings; `browse_test.go`: a hidden member is never the cover |
-| Naming is Name this person in the Actions of a photo list whose query holds a face seed: one prompt for the name, then one `addTag person/<name>` on every loaded photo of the list. Merging two groups is naming both the same. Correcting a wrong photo is removing the tag on that photo | One event, the Tag panel's own mechanism, and the user sees the photos that get the tag. A removed tag stays removed because `removeTag` wins. Selecting photos and adding `person/<name>` by hand does the same | `packages/webapp/src/browse/browse.browser.test.tsx`: Name this person sends one event whose targets are the loaded photos and whose action is `addTag person/Anna`; the button is absent without a face seed and when editing is disabled |
-| People lists when a visible entry carries a person tag or belongs to a listed group; the `people` and `tag` page flags still hide it (`browse.go:71-73`) | The category stays absent from a library without faces or names | `browse_test.go`: a library with one listed group and no person tag shows People |
+1. A group contains the entries returned by its seed's face search. A matching
+   face has the seed's exact model and dimensions and lies within the model's
+   distance (`media_query.go:177-195`). Search and grouping share one threshold
+   function: 0.55 for `face-api` and 1.128 for `opencv/face_recognition_sface`
+   (`media_query.go:91-98`).
+
+   The card's query is `face:<seed>.<index>` and its count is the group's size.
+   One definition keeps the displayed count equal to the number of photos the
+   card opens. One table keeps threshold changes consistent in search and groups.
+
+   `go/cmd/reveries/people_test.go` checks every listed group's members against
+   `face:<seed>.<index>`. A face-api face never joins an SFace seed.
+
+2. Seeds are chosen in one pass over faces sorted by box area descending, then
+   entry id, then face index. A face narrower than 5 % of the image width cannot
+   seed a group. The face can join a group through face search. A face becomes
+   a seed when no earlier seed of its model lies within the distance.
+
+   The largest face is the sharpest descriptor. Small crowd faces have poor
+   descriptors. Making each a seed costs one comparison per later face. One
+   pass needs no index and no tuning beyond the table.
+
+   `people_test.go` checks that two persons' descriptors give two seeds, with
+   the largest face as the seed. A 0.04-wide face seeds no group and joins its
+   person's group. The same input gives the same groups.
+
+3. A group lists when it has three or more entries across the whole library.
+   A user's card shows the members that user sees.
+
+   Bursts of a stranger make groups of one or two. Counting at generation keeps
+   one pass per request. A filtered user sees only visible members.
+
+   `go/cmd/reveries/browse_test.go` checks that a two-photo group has no card.
+   A three-photo group has one whose count equals the user's visible members.
+
+4. A listed group's name is the `person/<name>` tag carried by the most members.
+   Matching ignores case, as tag queries do. A tie leaves the group unnamed.
+   Owned tags (`4-user-tags.md`) never name a group. The derived spelling is
+   the spelling most members carry, bytewise smallest on a tie.
+
+   One tagged photo names a whole group. Counting tagged members only keeps
+   imports of untagged photos from removing a name. A photo of Anna and Bob
+   carries both tags. Anna's face group carries Anna on every tagged member
+   and Bob on some, so Anna wins the plurality.
+
+   `go/cmd/reveries/state_test.go` checks that one `addTag person/Anna` on one
+   member names a five-photo group. `person/anna` and `person/Anna` count
+   together, with the majority spelling on the card. Equal counts stay unnamed.
+
+5. Every member of a named group without the tag receives a derived
+   `addTag person/<name>` event with id `person/<seed id>.<face index>`.
+   The event exists in memory and applies before the events file.
+   Names derive again whenever the events project.
+
+   `query.ProjectEvents` takes one event list (`go/internal/query/event_state.go:15`).
+   Derived events need no new mechanism. `events.Apply` runs events in order
+   (`go/internal/events/apply.go:10-42`), so a stored `removeTag` wins.
+   `export meta` reads the events file (`go/internal/export/meta.go:140-143`).
+   `GET /api/events.json` reads that file (`go/cmd/reveries/events.go:86-116`).
+   Recent tags read the file's events (`go/cmd/reveries/suggest.go:123-139`).
+   A derived tag reaches no sidecar, event list or Recent tags suggestion.
+
+   `state_test.go` checks the sixth photo's tag in `/api/search.json`,
+   `/api/entry/{id}` and `/api/database.json`. A `removeTag` wins and survives
+   a reload. `/api/events.json` and `export meta` carry no derived tag.
+   The entry's `appliedEventIds` holds `person/<seed>.<index>`.
+
+6. An Unnamed person card has kind `person`, title `Unnamed person`, and key
+   and query `face:<seed id>.<face index>`. The card uses the scope of every
+   card and lists in each year with members. A user sees the card only when
+   the seed photo is visible to that user.
+
+   The card opens exactly what it counts. Face search resolves its seed among
+   the user's visible entries (`media_query.go:68-73`). A hidden seed cannot
+   resolve and opens an empty list.
+
+   `browse_test.go` checks that the card's query returns its count. A user
+   whose filter hides the seed gets no card and no hint of the seed.
+
+7. A named person uses the `person/<name>` tag card
+   (`browse.go:96-104`, `:339-349`). A named group has no Unnamed person card.
+
+   Tags belong to photos. `tag:`, the Tag panel, Details chips, the MCP `tag`
+   tool and Play cover a person through the tag mechanism.
+
+   `browse_test.go` checks that naming leaves one card for the name and none
+   titled Unnamed person.
+
+8. A person card's cover is the largest face among its visible members in
+   scope, cropped by CSS. A named card without a known face keeps the newest
+   member. The crop is `face: {"size": "<w>% <h>%", "position": "<x>% <y>%"}`.
+   The square cover uses the largest image preview as its background. Its
+   side is 1.5 times the larger face side, at most the shorter image side.
+   The square stays inside the image.
+
+   The largest face is the sharpest. The browser sets two style properties
+   and computes nothing. A crop route needs image decoding and a cache for
+   a 64 px picture. Previews already exist under `/files/`. The square cover
+   keeps the image proportions under percentage sizes.
+
+   `go/cmd/reveries/people_test.go` checks fixed strings for a centred face,
+   a corner face and a portrait image. `browse_test.go` checks that a hidden
+   member is never the cover.
+
+9. Name this person appears in Actions for a photo list with a face seed in
+   its query. One prompt collects the name. One `addTag person/<name>` targets
+   every loaded photo in the list. Naming two groups the same merges them.
+   Removing the tag corrects a wrong photo.
+
+   Naming uses one event and the Tag panel's mechanism. The user sees the
+   photos that get the tag. A removed tag stays removed because `removeTag`
+   wins. Selecting photos and adding `person/<name>` by hand does the same.
+
+   `packages/webapp/src/browse/browse.browser.test.tsx` checks one event with
+   the loaded photos as targets and `addTag person/Anna` as its action.
+   The button is absent without a face seed and when editing is disabled.
+
+10. People lists when a visible entry carries a person tag or belongs to a
+    listed group. The `people` and `tag` page flags hide it (`browse.go:71-73`).
+
+    The category stays absent from a library without faces or names.
+
+    `browse_test.go` checks that one listed group with no person tag shows People.
 
 ### Proposed derived event
 

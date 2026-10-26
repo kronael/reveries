@@ -3,19 +3,23 @@ import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
-import { uuid } from '../panels/useTagWrites'
+import { createUuid } from '../panels/useTagWrites'
 
 export function Menu() {
-  const {route, config, page, disabled, editable, openPanel, go, startSelection, tagWrites, sendTag, menu, setMenu,
-    showAnnotations, setShowAnnotations, reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
+  const {route, config, page, disabled, editable, openPanel, go, startSelection,
+    tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
+    reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
+  const shareSession = window.__homeGallery?.shareSession
   const label = route.home ? 'Settings' : 'Actions'
+  const hasFace = /(?:^|[\s(])face:/i.test(
+    route.query.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ''))
   const ref = useRef<HTMLDivElement>(null)
   function name() {
     setMenu(false)
     const name = window.prompt('Name this person')?.trim()
     if (!name) return
-    void sendTag({type: 'userAction', id: uuid(),
+    void sendTag({type: 'userAction', id: createUuid(),
       targetIds: page.items.map(item => item.id),
       actions: [{action: 'addTag', value: `person/${name}`}]})
   }
@@ -35,7 +39,10 @@ export function Menu() {
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {route.home ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}<label><input type="checkbox" checked={!reduceMotion}
+      {route.home ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
+        {shareSession && <form method="post" action={toAbsoluteUrl('auth/logout')}>
+          <button type="submit">Sign out</button></form>}
+        <label><input type="checkbox" checked={!reduceMotion}
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <label><input type="checkbox" checked={toolLabels}
           onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
@@ -44,10 +51,13 @@ export function Menu() {
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
       </details></> : <>
         {tagChanges}
-        {editable && route.name !== 'map' && !route.category && <button onClick={startSelection}>Select photos</button>}
-        {editable && /\bface:/.test(route.query) && <button onClick={name}>Name this person</button>}
-        {route.name !== 'map' && !route.category && page.total > 0 && config.sources?.some(source => source.downloadable) &&
-          <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>Download album</a>}
+        {editable && route.name !== 'map' && !route.category &&
+          <button onClick={startSelection}>Select photos</button>}
+        {editable && hasFace && <button onClick={name}>Name this person</button>}
+        {route.name !== 'map' && !route.category && page.total > 0 &&
+          config.sources?.some(source => source.downloadable) &&
+          <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>
+            Download album</a>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

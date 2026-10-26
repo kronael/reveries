@@ -15,13 +15,13 @@ member's tags only after opting in: a new screen with the users and their
 avatars, then their tags in rows that scroll sideways. A home gallery has a
 handful of users, so the design has to stay small.
 
-Today every tag is shared. An event carries targets and actions and nothing else
-(`go/internal/events/events.go:10-19`), the write boundary accepts any non-empty
-tag name (`go/internal/events/accept.go:80-90`), and every route shows every tag
-of a visible entry. The users file already holds each user's name and picture
-(`go/cmd/reveries/config.go:86-98`), the account page edits them
-(`go/cmd/reveries/account.go:101-134`), and the browse rails already build
-year rows of tag cards (`go/cmd/reveries/browse.go:339-349`).
+Tags use `@<username>/<name>` to identify their owner. The write boundary
+accepts owned tags only from that owner. Search items, entry details,
+suggestions and ordinary browse rails show shared tags, the viewer's tags and
+followed users' tags. Users rows show each user's tags for discovery. The
+database and events API retain all tags on visible photos; ownership controls
+editing and display, not access to stored tags (`go/cmd/reveries/users.go`,
+`go/cmd/reveries/events.go`, `go/cmd/reveries/browse_users.go`).
 
 ## Approach
 
@@ -49,20 +49,138 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
 
 ### Decisions
 
-| Decision | Why | Test |
-| --- | --- | --- |
-| A user tag is `@<username>/<name>`, where the username matches `^[A-Za-z0-9._-]{1,64}$` (`go/cmd/reveries/users.go:19`). The owner of any other tag is nobody: a shared tag | The owner travels with the tag. No event field, no projection change, no second store, and a HomeGallery reader shows `@alice/summer` as a tag, which is true. `person/`, `journey/` and `experience/` already namespace tags this way (`go/cmd/reveries/browse.go:96-117`) | `go/cmd/reveries/users_test.go`: `tagOwner("@alice/summer")` is `alice`; `@alice` and `@al ice/x` and `summer` have no owner |
-| `POST /api/events` answers 403 when an action value has an owner other than the signed-in user, or has an owner and no user is signed in. The MCP `tag` tool posts there (`go/cmd/reveries/mcp.go:128-146`) | The server derives ownership from the gate, never from the body. One check in `handlePushEvent` (`go/cmd/reveries/events.go`), before the visibility check | `go/cmd/reveries/access_test.go`: alice adds `@alice/summer` 201 and removes it 201; alice posts `@bob/x` 403; anonymous posts `@alice/x` 403; the MCP `tag` tool gets the same answers |
-| A user sees a tag when it has no owner, when the owner is the user, or when the owner is in the user's `follows`. Anonymous sees unowned tags. The rule applies to search items, `GET /api/entry/{id}` (`tags` and `tagQueries`), suggestions with Recent tags, and browse rails | One predicate at four sites covers every surface the browser renders; the browser filters nothing | `access_test.go`: bob's `/api/search.json` items, `/api/entry/{id}`, `/api/suggest.json` and `browse=albums` omit `@alice/summer` until bob follows alice, then carry it; alice always sees it; the Albums card `@alice/summer` opens the same photos for both |
-| `GET /api/database.json`, `GET /api/events.json`, `GET /api/events/stream` and MCP `search` carry every tag | These return stored bytes for agents and operators. Rewriting raw entries per request is cost without a reader; a user tag is not a secret | `access_test.go`: bob's `/api/database.json` carries `@alice/summer` |
-| The user record gains `follows`, a list of usernames, after `share`, `omitempty`. `POST /auth/follow` with form fields `user` and `show` (`1` or empty) adds or removes one name through `editUsers` and answers 204; an unknown `user`, a share user or oneself is 400. The route sits with the account routes and needs a signed-in user (`go/cmd/reveries/account.go:16-45`) | The users file is where a user's settings live and the server already writes it atomically and swaps access (`go/cmd/reveries/users.go:183-216`). A removed user may stay in a list; the pattern rule still hides nothing from the follower | `go/cmd/reveries/account_test.go`: bob posts `user=alice&show=1`, the file holds `follows: [alice]` and is byte-identical for other users; `show=` removes it; `user=nobody` is 400; a request without a user is 403 |
-| The page state `user` gains `follows` (`go/cmd/reveries/account.go:74-90`) | The Users screen reads the switch state from the page it loaded with; a toggle refreshes the loaded pages | `account_test.go`: the page state of `/` carries `follows` |
-| `users` is a browse category after `albums` (`browse.go:54-61`), present for a signed-in user, absent and 400 otherwise. Its sections are the users that are not share users, by username: key the username, title the name or the username, count the visible entries with a tag of that user, query `tag ~ "@<username>/"` under the request scope, and `cover` the user's picture as the viewer sees it (`account.go:57-72`). Its groups for `section=<username>` are that user's tag cards: kind `tag`, title the name after the prefix, count, query under the scope without a year, covers as every card | The Users screen is the category layout the gallery already has: vertical rows with horizontal rails, paging and restoration included. One screen answers the users, their pictures and their tags | `go/cmd/reveries/browse_test.go`: sections list alice and bob with counts and covers and leave a share user out; `section=alice` lists `summer` whose query returns its count; `section=nobody` is 400; anonymous gets 400 |
-| `browseRow` gains `cover`, omitted when absent (`browse.go:23-28`) | A section row carries the picture; group covers stay as they are | `browse_test.go`: a user without a picture has no `cover` |
-| The Users screen `/browse/users` renders through the category page. A row heading shows the picture as a 32 px circle, the name, the count and, for another user, a checkbox Show <name>'s tags whose change posts `/auth/follow` and refreshes the loaded pages. The rail shows the user's tag cards; an empty rail reads No tags yet | No new React component; the rail and its heading exist (`packages/webapp/src/browse/Browse.tsx:74-194`) | `browse.browser.test.tsx`: the Users page shows two rows with pictures, the checkbox posts `user=bob&show=1`, the own row has no checkbox |
-| The Tag panel has a checkbox Only for me for a signed-in user, remembered with the other preferences (`packages/webapp/src/store/single-view-store.ts:3-23`), off by default. When on, a committed name without an owner is sent as `@<username>/<name>`; Recent tags and Current tags keep the names they show | One switch, the default is today's behaviour, and the Recent tags a user owns already carry the prefix | `packages/webapp/src/gallery.browser.test.tsx`: with Only for me on, Add `summer` sends `@alice/summer`; a Recent tag `@alice/beach` is sent unchanged; off sends `summer` |
-| Tag names show as stored everywhere: `@bob/fishing` in Albums, Details, the Tag panel and search; `fishing` only in bob's own Users row | One rule. The prefix says whose tag it is, which is the information a follower wants | `browse_test.go`: the Albums card for bob's tag is titled `@bob/fishing`; the Users row card is titled `fishing` |
-| An owned tag is kind `tag` whatever follows the prefix: `@alice/person/Bob` names no person and no journey | People and Trips are shared facts (`3-people.md`); a personal note about a person stays a note | `browse_test.go`: `@alice/person/Bob` is an Albums card, not a People card |
+1. A user tag is `@<username>/<name>`. The username matches
+   `^[A-Za-z0-9._-]{1,64}$` (`go/cmd/reveries/users.go:19`). Any other tag has
+   no owner and is shared.
+
+   The owner travels with the tag. Ownership needs no event field, projection
+   change or second store. A HomeGallery reader shows `@alice/summer` as a tag.
+   `person/`, `journey/` and `experience/` use the same namespace mechanism
+   (`go/cmd/reveries/browse.go:96-117`).
+
+   `go/cmd/reveries/users_test.go` checks that `tagOwner("@alice/summer")` is
+   `alice`. `@alice`, `@al ice/x` and `summer` have no owner.
+
+2. When an action value belongs to another user, `POST /api/events` answers 403.
+   An owned action value with no signed-in user also gets 403. The MCP `tag`
+   tool posts to that route (`go/cmd/reveries/mcp.go:128-146`).
+
+   The server derives ownership from the gate, never from the body.
+   `handlePushEvent` checks ownership before visibility
+   (`go/cmd/reveries/events.go`).
+
+   `go/cmd/reveries/access_test.go` checks alice's add and remove of
+   `@alice/summer`, both 201. Alice posting `@bob/x` gets 403. Anonymous
+   posting `@alice/x` gets 403. The MCP `tag` tool gets the same answers.
+
+3. A user sees tags with no owner, their own tags, and tags whose owner appears
+   in their `follows`. Anonymous sees unowned tags. The rule applies to search
+   items, `GET /api/entry/{id}` fields `tags` and `tagQueries`, suggestions,
+   Recent tags and browse rails.
+
+   One predicate at four sites covers every surface the browser renders.
+   The browser filters nothing.
+
+   `access_test.go` checks that bob's search items, entry, suggestions and
+   Albums omit `@alice/summer` until bob follows alice. Alice always sees
+   the tag. The Albums card opens the same photos for both users.
+
+4. `GET /api/database.json`, `GET /api/events.json`, `GET /api/events/stream`
+   and MCP `search` carry every tag.
+
+   These return stored bytes for agents and operators. Rewriting raw entries
+   per request adds cost without a reader. A user tag is not a secret.
+
+   `access_test.go` checks that bob's `/api/database.json` carries `@alice/summer`.
+
+5. The user record has `follows`, a username list after `share`, with
+   `omitempty`. `POST /auth/follow` accepts form fields `user` and `show`.
+   `show=1` adds a name and empty `show` removes it through `editUsers`.
+   Success answers 204. An unknown user, a share user or oneself gets 400.
+   The route needs a signed-in user (`go/cmd/reveries/account.go:16-45`).
+
+   The users file holds user settings. The server writes the file atomically
+   and swaps access (`go/cmd/reveries/users.go:183-216`). A removed user may
+   stay in a follows list. The pattern rule still shows that user's tags
+   to the follower.
+
+   `go/cmd/reveries/account_test.go` checks bob's `user=alice&show=1` write.
+   The file holds `follows: [alice]` and keeps other users byte-identical.
+   Empty `show` removes alice. `user=nobody` gets 400. An unsigned request
+   gets 403.
+
+6. The page state `user` contains `follows` (`go/cmd/reveries/account.go:74-90`).
+
+   The Users screen reads its switch state from the loaded page. A toggle
+   refreshes loaded pages.
+
+   `account_test.go` checks `follows` in the page state of `/`.
+
+7. `users` is a browse category after `albums` (`browse.go:54-61`). The category
+   exists for a signed-in user. Otherwise the category is absent and returns
+   400. Sections list non-share users by username. Each section has the
+   username as key, the name or username as title, no query, and a count of
+   visible entries with that user's tags. `cover` holds the user's picture
+   as the viewer sees it (`account.go:57-72`).
+
+   For `section=<username>`, groups are that user's tag cards. Each has kind
+   `tag`, the name after the prefix as title, a count, a query under the scope
+   without a year, and covers as every card.
+
+   The category layout provides vertical rows, horizontal rails, paging and
+   restoration. One screen shows the users, their pictures and their tags.
+
+   `go/cmd/reveries/browse_test.go` checks sections for alice and bob with
+   counts, covers and no query. Share users are absent. `section=alice`
+   lists `summer` with a query matching its count. `section=nobody` and
+   anonymous requests get 400.
+
+8. `browseRow` has `cover`, omitted when absent (`browse.go:23-28`).
+
+   A section row carries the picture. Group covers keep their shape.
+
+   `browse_test.go` checks that a user without a picture has no `cover`.
+
+9. `/browse/users` renders through the category page. A row heading shows
+   the picture as a 32 px circle, the name and the count. Another user's
+   row adds a Show <name>'s tags checkbox. A change posts `/auth/follow`
+   and refreshes loaded pages. The rail shows tag cards. An empty rail
+   reads No tags yet.
+
+   The rail and heading provide the component
+   (`packages/webapp/src/browse/Browse.tsx:74-194`).
+
+   `browse.browser.test.tsx` checks two rows with pictures and a checkbox
+   posting `user=bob&show=1`. The user's own row has no checkbox.
+
+10. The Tag panel shows Only for me to a signed-in user. The checkbox is off
+    by default and stays with the other preferences
+    (`packages/webapp/src/store/single-view-store.ts:3-23`). When on, a
+    committed name without an owner is sent as `@<username>/<name>`.
+    Recent tags and Current tags keep their displayed names.
+
+    One switch keeps shared tags as the default. Recent tags owned by a user
+    already carry the prefix.
+
+    `packages/webapp/src/gallery.browser.test.tsx` checks that Only for me
+    sends `summer` as `@alice/summer` and keeps `@alice/beach` unchanged.
+    With the checkbox off, Add sends `summer`.
+
+11. Tag names show as stored in Albums, Details, the Tag panel and search.
+    Bob's tag reads `@bob/fishing` there and `fishing` in bob's Users row.
+
+    The prefix identifies the owner to followers.
+
+    `browse_test.go` checks both card titles.
+
+12. An owned tag has kind `tag` whatever follows the prefix.
+    `@alice/person/Bob` names no person and no journey.
+
+    People and Trips are shared facts (`3-people.md`). A personal note about
+    a person stays a note.
+
+    `browse_test.go` checks that `@alice/person/Bob` appears in Albums and
+    not in People.
 
 ### Proposed Users screen
 
@@ -82,7 +200,7 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
 
 | Level | Row | Fields |
 | --- | --- | --- |
-| sections | one user | `key` username, `title`, `count`, `query` `tag ~ "@alice/"`, `cover` preview name or absent |
+| sections | one user | `key` username, `title`, `count`, `query` empty, `cover` preview name or absent |
 | groups, `section=alice` | one tag of alice | `key` `tag:@alice/summer`, `kind` `tag`, `title` `summer`, `count`, `query` `tag:"@alice/summer"`, `covers` |
 
 ### Screens
@@ -101,6 +219,9 @@ Nothing.
 
 ## Contract changes this spec authorizes
 
+- Usernames are unique ignoring case in inline configuration and the users file.
+  Startup and saves reject a collision such as `alice` and `Alice`, because tag
+  queries compare names ignoring case. The stored username keeps its spelling.
 - Tag names of the form `@<username>/<name>` carry an owner. The event format,
   `addTag` and `removeTag` are unchanged.
 - The users file gains `follows` (`go/cmd/reveries/config.go:86-97`).
@@ -137,12 +258,12 @@ Nothing.
 
 ## Code pointers
 
-- `go/cmd/reveries/users.go` — the username pattern; `tagOwner` and `showsTag`
+- `go/cmd/reveries/users.go` — the username pattern; `tagOwner` and `canShowTag`
   live beside it; `validateUsers` checks `follows`.
 - `go/cmd/reveries/events.go` — `handlePushEvent` refuses another owner's tag.
-- `go/cmd/reveries/search.go` — items and the entry route apply `showsTag`.
-- `go/cmd/reveries/suggest.go` — tags and Recent tags apply `showsTag`.
-- `go/cmd/reveries/browse.go` — tag templates apply `showsTag`; the `users` category.
+- `go/cmd/reveries/search.go` — items and the entry route apply `canShowTag`.
+- `go/cmd/reveries/suggest.go` — tags and Recent tags apply `canShowTag`.
+- `go/cmd/reveries/browse.go` — tag templates apply `canShowTag`; the `users` category.
 - `go/cmd/reveries/account.go` — `POST /auth/follow`; `webappUser.Follows`.
 - `go/cmd/reveries/config.go` — `userConfig.Follows`.
 - `packages/webapp/src/routes.ts`, `packages/webapp/src/AppRoutes.tsx` — the

@@ -10,7 +10,7 @@ Run every target from the repository root.
 | Target | Runs | Against |
 |---|---|---|
 | `make e2e` | the selected `E2E_SPECS`, or the checked-in 16-photo feature suite when empty | the server at `REVERIES_URL` |
-| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js` and `phone.spec.js` | disposable services on 127.0.0.1 |
+| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js`, `phone.spec.js` and `users.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
 
@@ -32,6 +32,11 @@ does not build the webapp. `PLAYWRIGHT_BIN` may name a shared Playwright
 installation; the runner temporarily links its module directory when local
 dependencies are absent.
 
+`make e2e` excludes `users.spec.js` by default. Select it with
+`E2E_SPECS=specs/users.spec.js` only against a disposable gallery. It requires
+`LOCAL_MUTATIONS=1`, `AUTH_REVERIES_URL`, and both users' names and passwords
+from the table below. Missing prerequisites fail test collection.
+
 ## Environment
 
 | Variable | Meaning |
@@ -43,6 +48,7 @@ dependencies are absent.
 | `AUTH_REVERIES_URL` | Gallery configured with users and `deny all` for `auth.spec.js`, `admin.spec.js` and `phone.spec.js`. Without it the specs skip. |
 | `AUTH_REVERIES_USER`, `AUTH_REVERIES_PASSWORD` | A user of that gallery; the index page is loaded as this user. |
 | `AUTH_AGENT_USER`, `AUTH_AGENT_PASSWORD` | A second user of that gallery. |
+| `LOCAL_MUTATIONS` | `1` permits the selected `users.spec.js` to write to a disposable gallery. |
 | `PREFIX_REVERIES_URL` | Address of the gallery behind a prefix-stripping proxy, with the prefix, for `prefix.spec.js`. Without it the specs skip. |
 | `REVERIES_BIN` | Existing Go gallery executable for the local gate. Empty builds `go/dist/reveries`. |
 | `REVERIES_WEBAPP_DIR` | Webapp build served by `make e2e-local`. Default `packages/webapp/dist`. |

@@ -87,7 +87,7 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 					continue
 				}
 				face := faces[faceIndex]
-				threshold, ok := FaceDistance(face.Model)
+				threshold, ok := LookupFaceThreshold(face.Model)
 				if !ok {
 					return fmt.Errorf("unsupported face descriptor model %q", face.Model)
 				}
@@ -106,7 +106,7 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 	return nil
 }
 
-func FaceDistance(model string) (float64, bool) {
+func LookupFaceThreshold(model string) (float64, bool) {
 	model, _, _ = strings.Cut(model, "@")
 	switch model {
 	case "face-api":
@@ -188,16 +188,20 @@ func (score *mediaScore) matchesFace(entry *query.Entry) bool {
 	}
 	best := math.Inf(1)
 	for _, face := range entry.Faces() {
-		if face.Model != score.face.Model || len(face.Vector.Data) != len(score.face.Vector.Data) {
-			continue
-		}
-		var squared float64
-		for index, value := range face.Vector.Data {
-			difference := value - score.face.Vector.Data[index]
-			squared += float64(difference * difference)
-		}
-		best = math.Min(best, math.Sqrt(squared))
+		best = math.Min(best, CompareFaces(face, *score.face))
 	}
 	score.scores[entry] = best
 	return best < score.threshold
+}
+
+func CompareFaces(left, right query.Face) float64 {
+	if left.Model != right.Model || len(left.Vector.Data) != len(right.Vector.Data) {
+		return math.Inf(1)
+	}
+	var squared float64
+	for index, value := range left.Vector.Data {
+		difference := value - right.Vector.Data[index]
+		squared += float64(difference * difference)
+	}
+	return math.Sqrt(squared)
 }

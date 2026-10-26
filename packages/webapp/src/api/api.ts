@@ -13,7 +13,13 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
     const message = errorMessage(await response.text())
     throw Object.assign(new Error(message || `HTTP ${response.status}`), {status: response.status})
   }
-  return response.json()
+  return response.status === 204 ? undefined as T : response.json()
+}
+
+export function followUser(username: string, show: boolean) {
+  return request<void>('auth/follow', {method: 'POST',
+    body: new URLSearchParams({user: username, show: show ? '1' : ''}),
+  })
 }
 
 export function search(query: string, offset = 0, around = '', signal?: AbortSignal, limit = 200) {

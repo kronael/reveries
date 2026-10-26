@@ -18,8 +18,6 @@ test.describe('a gallery served below a path prefix', () => {
   test.skip(!url, 'PREFIX_REVERIES_URL is not set')
   test.use({ baseURL })
 
-  // A gallery without events answers api/events.json with 404 by design, so
-  // that one 404 is not a lost prefix.
   const record = page => {
     const seen = { requests: [], missing: [] }
     page.on('request', request => {
@@ -92,9 +90,6 @@ test.describe('a gallery served below a path prefix', () => {
   test('text-embed is routed through the prefix', async ({ request }) => {
     const response = await request.post('text-embed', { data: { text: 'dog' } })
 
-    // The route, not the inference service, is under test: the proxy answers
-    // 404 for a path outside the prefix, so any answer from the gallery shows
-    // the request stayed inside it.
     expect(response.url()).toBe(`${baseURL}text-embed`)
     expect(response.status()).not.toBe(404)
   })

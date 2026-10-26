@@ -31,9 +31,6 @@ func (gallery *Gallery) accountRoutes() map[string]http.Handler {
 		"/auth/follow": methods(
 			http.HandlerFunc(gallery.handleFollow), http.MethodPost,
 		),
-		"/auth/logout": methods(
-			http.HandlerFunc(gallery.handleLogout), http.MethodPost,
-		),
 		"/auth/": http.NotFoundHandler(),
 	}
 }

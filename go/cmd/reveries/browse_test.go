@@ -27,10 +27,18 @@ func browseTestGallery(t *testing.T) *Gallery {
 func usersBrowseGallery(t *testing.T) *Gallery {
 	t.Helper()
 	gallery := stateTestGallery(t, []json.RawMessage{
-		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","date":"2024-07-01","tags":["@alice/summer","@alice/Summer"],"previews":["alice-image-preview-128.jpg"]}`),
-		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-07-01","tags":["@alice/print these"],"previews":["print-image-preview-128.jpg"]}`),
-		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2023-07-01","tags":["@bob/fishing"]}`),
-		json.RawMessage(`{"id":"dddddddddddddddddddddddddddddddddddddddd","type":"image","date":"2026-07-01","tags":["@alice/hidden"]}`),
+		json.RawMessage(`{"id":"` + searchFirstID + `",
+			"type":"image","date":"2024-07-01",
+			"tags":["@alice/summer","@alice/Summer"],
+			"previews":["alice-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"` + searchSecondID + `",
+			"type":"image","date":"2025-07-01",
+			"tags":["@alice/print these"],
+			"previews":["print-image-preview-128.jpg"]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `",
+			"type":"image","date":"2023-07-01","tags":["@bob/fishing"]}`),
+		json.RawMessage(`{"id":"dddddddddddddddddddddddddddddddddddddddd",
+			"type":"image","date":"2026-07-01","tags":["@alice/hidden"]}`),
 	})
 	current, err := gallery.newAccess([]userConfig{
 		{Username: "bob", Password: "{PLAIN}pb", Filter: text("not id:dddddddddd")},
@@ -79,14 +87,8 @@ func TestUsersRowsListUsersWithPicturesAndCounts(t *testing.T) {
 		t.Fatalf("user pictures = %s", response.Body)
 	}
 	for _, row := range page.Sections {
-		var photos searchPage
-		response := adminCall{path: "/api/search.json?q=" +
-			url.QueryEscape(row.Query), login: bobPass}.serve(routes)
-		if err := json.Unmarshal(response.Body.Bytes(), &photos); err != nil {
-			t.Fatal(err)
-		}
-		if response.Code != http.StatusOK || photos.Total != row.Count {
-			t.Fatalf("row %+v opens %d: %s", row, response.Code, response.Body)
+		if row.Query != "" {
+			t.Fatalf("row %+v carries a query", row)
 		}
 	}
 	page = get("/api/suggest.json?browse=users&section=alice", bobPass)

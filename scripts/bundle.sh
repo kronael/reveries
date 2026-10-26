@@ -5,7 +5,10 @@ BUILD_COMMIT=${BUILD_COMMIT:-$(git rev-parse HEAD)}
 BUILD_CREATED=${BUILD_CREATED:-$(git show -s --format=%cI HEAD)}
 ldflags="-s -w -X main.buildCommit=${BUILD_COMMIT}"
 ldflags+=" -X main.buildCreated=${BUILD_CREATED}"
-ldflags+=" -X main.buildCreatedBy=github-actions"
+if [[ "${GITHUB_ACTIONS:-}" == true ]]
+then
+  ldflags+=" -X main.buildCreatedBy=github-actions"
+fi
 
 (
   cd go
@@ -15,7 +18,9 @@ ldflags+=" -X main.buildCreatedBy=github-actions"
     -o dist/reveries ./cmd/reveries
 )
 
-bundle_dir=dist/reveries-linux-amd64
+staging_dir=$(mktemp -d)
+trap 'rm -rf -- "$staging_dir"' EXIT
+bundle_dir="$staging_dir/reveries-linux-amd64"
 mkdir -p \
   "$bundle_dir/public" \
   "$bundle_dir/licenses" \
@@ -32,10 +37,13 @@ install -m 0644 licenses/homegallery-MIT.txt "$bundle_dir/licenses/"
 install -m 0644 \
   go/internal/extractor/vibrant_LICENSE.md \
   "$bundle_dir/go/internal/extractor/"
-tar -C dist -czf dist/reveries-linux-amd64.tar.gz reveries-linux-amd64
+mkdir -p dist
+tar -C "$staging_dir" -czf dist/reveries-linux-amd64.tar.gz reveries-linux-amd64
 
 extract_dir=$(mktemp -d)
+trap 'rm -rf -- "$staging_dir" "$extract_dir"' EXIT
 runtime_dir=$(mktemp -d)
+trap 'rm -rf -- "$staging_dir" "$extract_dir" "$runtime_dir"' EXIT
 export REVERIES_CONFIG_DIR="$runtime_dir"
 export REVERIES_CACHE_DIR="$runtime_dir/cache"
 tar -xzf dist/reveries-linux-amd64.tar.gz -C "$extract_dir"
@@ -63,11 +71,13 @@ cd "$runtime_dir"
   --no-watch-sources \
   >"$runtime_dir/server.log" 2>&1 &
 server_pid=$!
-trap 'kill -TERM "$server_pid" 2>/dev/null || true' EXIT
+trap 'kill -TERM "$server_pid" 2>/dev/null || true
+  rm -rf -- "$staging_dir" "$extract_dir" "$runtime_dir"' EXIT
 ready=false
 for attempt in $(seq 1 100)
 do
-  if curl --fail --silent "http://127.0.0.1:$port/health" >/dev/null 2>&1
+  if curl --connect-timeout 1 --max-time 2 --fail --silent \
+    "http://127.0.0.1:$port/health" >/dev/null 2>&1
   then
     ready=true
     break
@@ -84,8 +94,9 @@ then
   cat "$runtime_dir/server.log"
   exit 1
 fi
-curl --fail --silent --show-error "http://127.0.0.1:$port/" >/dev/null
+curl --connect-timeout 1 --max-time 5 --fail --silent --show-error \
+  "http://127.0.0.1:$port/" >/dev/null
 kill -INT "$server_pid"
 wait "$server_pid"
-trap - EXIT
+trap 'rm -rf -- "$staging_dir" "$extract_dir" "$runtime_dir"' EXIT
 printf 'standalone /health and / smoke checks passed\n'

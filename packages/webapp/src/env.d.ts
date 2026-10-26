@@ -3,8 +3,8 @@ import type { Page } from './api/models'
 
 declare global {
   interface Window {
-    __homeGallery?: AppConfig & {searchPage?: Page, searchQuery?: string,
-      user?: {username: string, name?: string, picture?: string}}
+    __homeGallery?: AppConfig & {searchPage?: Page, searchQuery?: string, shareSession?: boolean,
+      user?: {username: string, name?: string, picture?: string, follows?: string[]}}
   }
 }
 

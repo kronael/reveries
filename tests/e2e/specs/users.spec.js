@@ -1,6 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 
+for (const name of [
+  'AUTH_REVERIES_URL', 'AUTH_REVERIES_USER', 'AUTH_REVERIES_PASSWORD',
+  'AUTH_AGENT_USER', 'AUTH_AGENT_PASSWORD',
+]) {
+  if (!process.env[name]) throw new Error(`${name} is required for users.spec.js`)
+}
+if (process.env.LOCAL_MUTATIONS !== '1') {
+  throw new Error('LOCAL_MUTATIONS=1 is required for a disposable local gallery')
+}
+
 const url = process.env.AUTH_REVERIES_URL
 const baseURL = url && (url.endsWith('/') ? url : `${url}/`)
 const owner = {
@@ -13,10 +23,6 @@ const agent = {
 }
 
 test.describe('personal tags in a gallery with users', () => {
-  test.skip(!url, 'AUTH_REVERIES_URL is not set')
-  test.skip(process.env.LOCAL_MUTATIONS !== '1',
-    'requires a disposable local gallery')
-
   /**
    * An agent's tag stays out of the owner's suggestions until the owner
    * follows the agent in Users; the photo's Tag panel shows Only for me.

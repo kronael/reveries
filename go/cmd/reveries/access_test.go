@@ -14,8 +14,6 @@ import (
 	"time"
 )
 
-// Two users whose filters do not overlap: alice sees tag a, bob sees tag b.
-// Every route that reaches an entry is asked by the owner and by the other.
 const (
 	aliceEntry = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	bobEntry   = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -339,7 +337,6 @@ func openStream(t *testing.T, server *httptest.Server, user string) <-chan strin
 			lines <- scanner.Text()
 		}
 	}()
-	// The reload message ends the preamble, so the listener is registered.
 	for line := range lines {
 		if strings.Contains(line, "databaseReloaded") {
 			return lines
@@ -349,7 +346,6 @@ func openStream(t *testing.T, server *httptest.Server, user string) <-chan strin
 	return nil
 }
 
-// readUntil collects stream lines up to the one that names marker.
 func readUntil(t *testing.T, lines <-chan string, marker string) string {
 	t.Helper()
 	var seen strings.Builder
@@ -370,8 +366,6 @@ func readUntil(t *testing.T, lines <-chan string, marker string) string {
 	}
 }
 
-// Events reach a listener in publish order, so once the second event has
-// arrived the first would have too, had it been sent.
 func TestTheStreamSkipsEventsOfEntriesTheUserCannotSee(t *testing.T) {
 	server := newAccessServer(t)
 	alice := openStream(t, server, alicePass)

@@ -90,7 +90,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			visible[metadata.item.ID] = true
 		}
 		for _, tag := range metadata.tags {
-			if user.showsTag(tag.Name) && strings.HasPrefix(tag.lower, prefix) {
+			if user.canShowTag(tag.Name) && strings.HasPrefix(tag.lower, prefix) {
 				addSuggestion(tags, tag, metadata)
 			}
 		}
@@ -130,7 +130,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			continue
 		}
 		for _, action := range event.Actions {
-			if action.Action == "addTag" && user.showsTag(action.Value) &&
+			if action.Action == "addTag" && user.canShowTag(action.Value) &&
 				!slices.Contains(body.Recent, action.Value) {
 				body.Recent = append(body.Recent, action.Value)
 				if len(body.Recent) == 10 {

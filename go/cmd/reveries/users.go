@@ -30,7 +30,7 @@ func tagOwner(name string) string {
 	return owner
 }
 
-func (user *userConfig) showsTag(name string) bool {
+func (user *userConfig) canShowTag(name string) bool {
 	owner := tagOwner(name)
 	return owner == "" || user != nil &&
 		(owner == user.Username || slices.Contains(user.Follows, owner))
@@ -104,7 +104,8 @@ func (gallery *Gallery) gate(next http.Handler) http.Handler {
 func loadUsers(config *galleryConfig) ([]userConfig, error) {
 	file := config.usersFile()
 	if file == "" {
-		return config.inlineUsers(), nil
+		users := config.inlineUsers()
+		return users, validateUniqueUsernames(users)
 	}
 	users, err := readUsersFile(file)
 	if err != nil {
@@ -136,11 +137,26 @@ func readUsersFile(file string) ([]userConfig, error) {
 	return users, nil
 }
 
+func validateUniqueUsernames(users []userConfig) error {
+	seen := map[string]string{}
+	for _, user := range users {
+		name := strings.ToLower(user.Username)
+		if previous, found := seen[name]; found {
+			return fmt.Errorf("user %q collides with %q ignoring case",
+				user.Username, previous)
+		}
+		seen[name] = user.Username
+	}
+	return nil
+}
+
 func validateUsers(users []userConfig) error {
 	if len(users) == 0 {
 		return errors.New("no user: an empty list would open the gallery")
 	}
-	seen := map[string]bool{}
+	if err := validateUniqueUsernames(users); err != nil {
+		return err
+	}
 	linked := map[string]string{}
 	admin := false
 	for _, user := range users {
@@ -151,10 +167,6 @@ func validateUsers(users []userConfig) error {
 				name, server.AnonymousUsername,
 			)
 		}
-		if seen[name] {
-			return fmt.Errorf("user %q is listed twice", name)
-		}
-		seen[name] = true
 		for _, followed := range user.Follows {
 			if !usernamePattern.MatchString(followed) {
 				return fmt.Errorf("user %q follows invalid username %q", name, followed)
@@ -235,14 +247,14 @@ func (gallery *Gallery) editUsers(
 	if err := writeUsersFile(file, next); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
-	gallery.stateMutex.Lock()
-	gallery.accessState = built
-	gallery.stateMutex.Unlock()
 	for _, user := range before {
 		if lostCredential(user, next) {
 			gallery.sessions.endUser(user.Username)
 		}
 	}
+	gallery.stateMutex.Lock()
+	gallery.accessState = built
+	gallery.stateMutex.Unlock()
 	return nil
 }
 
