@@ -37,7 +37,7 @@ test.describe('photo transitions', () => {
         const card = await readyCard(page)
         await Promise.all([frame(page, testInfo, `${view}-unpack`), press(card, device)])
         await expect(page).toHaveURL(/photos\?q=/)
-        const tile = page.locator('[data-photo] > button').first()
+        const tile = page.locator('[data-photo]:not(:has(.video-badge)) > button').first()
         await expect.poll(() => tile.locator('img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
         await Promise.all([frame(page, testInfo, `${view}-open`), press(tile, device)])
         await expect(page).toHaveURL(/view\//)

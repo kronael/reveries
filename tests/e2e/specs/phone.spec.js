@@ -122,7 +122,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
         await press(page.getByRole('button', { name: 'Play slideshow' }), device)
 
         const bar = page.locator('.gallery-bar')
-        const slide = page.locator('main.slideshow img')
+        const slide = page.locator('main.slideshow img').first()
         await expect(slide).toBeVisible()
         await expect(bar).toBeVisible()
         await pageFits(page)
