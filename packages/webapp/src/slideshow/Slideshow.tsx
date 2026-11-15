@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAppContext } from '../AppContext'
 import { entry } from '../api/api'
@@ -8,9 +8,16 @@ import { NavBar } from '../navbar/NavBar'
 import { viewerPath } from '../routes'
 import { formatDay } from '../utils/format'
 import { getLowerPreviewUrl } from '../utils/preview'
+import { isMotionAllowed } from '../graphics/lifecycle'
+import { cancel } from '../graphics/transition'
+import { run } from './effects'
 
 export function Slideshow() {
-  const {page, loading, error, firstVisible, more, reset, route, config, back, go, positions, position} = useAppContext()
+  const {page, loading, error, firstVisible, more, reset, route, config, back, go, positions, position,
+    reduceMotion} = useAppContext()
+  const image = useRef<HTMLImageElement>(null)
+  const outgoing = useRef<HTMLImageElement>(null)
+  const [leaving, setLeaving] = useState<{id: string, src: string, style: CSSProperties} | null>(null)
   const location = useLocation()
   const [playing, setPlaying] = useState(!position?.paused)
   const [, setPosition] = useState(0)
@@ -21,6 +28,10 @@ export function Slideshow() {
   const end = page.offset + page.items.length
 
   function show(next: number) {
+    cancel()
+    const current = image.current
+    if (item && current?.complete && current.naturalWidth) setLeaving({id: item.id, src: current.currentSrc, style:
+      {left: current.offsetLeft, top: current.offsetTop, width: current.offsetWidth, height: current.offsetHeight}})
     firstVisible.current = next
     setPosition(next)
   }
@@ -87,7 +98,20 @@ export function Slideshow() {
       {error && <p role="alert">{error}</p>}
       {!loading && !error && !page.total && <p role="status">No photos to play</p>}
       {item && <>
-        <img alt={`Photo ${item.date} ${item.id}`} src={getLowerPreviewUrl(item.previews, Infinity) || undefined} />
+        <img ref={image} alt={`Photo ${item.date} ${item.id}`} src={getLowerPreviewUrl(item.previews, Infinity) || undefined}
+          onError={() => setLeaving(null)} onLoad={event => {
+            const incoming = event.currentTarget
+            const from = outgoing.current
+            if (!from || !leaving) return
+            if (!isMotionAllowed(reduceMotion)) return setLeaving(null)
+            const plan = item.transition?.from === leaving.id ? item.transition : undefined
+            void run(plan, from, incoming, () => { incoming.style.visibility = 'hidden'; setLeaving(null) }).then(drawn => {
+              incoming.style.visibility = ''
+              if (!drawn) from.animate([{opacity: 1}, {opacity: 0}], plan?.id === 'fade' ? plan.ms : 200).finished
+                .finally(() => setLeaving(null))
+            })
+          }} />
+        {leaving && <img ref={outgoing} className="leaving" alt="" src={leaving.src} style={leaving.style} />}
         {shown?.description && <p className="caption">{shown.description}</p>}
         <p className="slide-details">{details}</p>
         {entryError && <p role="alert">{entryError}</p>}

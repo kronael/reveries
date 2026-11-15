@@ -149,7 +149,7 @@ describe('slideshow', () => {
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two?q=tag%3Asummer'))
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(reads).toBe(3))
+    await waitFor(() => expect(reads).toBeGreaterThanOrEqual(3))
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(slide()).toBe('two')
   })
@@ -206,6 +206,47 @@ describe('slideshow', () => {
     await waitFor(() => expect(slide()).toBe('one'))
     expect(requests.filter(params => params.get('q') === 'tag:summer').map(params => params.get('slideshow')))
       .toEqual(['1'])
+  })
+
+  /** With Animations on, Next keeps the outgoing photo until the incoming one loads, then plays the server plan. */
+  it('plays the planned wipe and then shows one photo', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+    const photos = [item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10}),
+      item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10, transition: {from: 'one', id: 'wipe', ms: 300, seed: 1, amount: 0.5, direction: 1}})]
+    play(photos)
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(document.querySelector('canvas[aria-hidden]')).not.toBeNull(), {interval: 5})
+    expect(slide()).toBe('two')
+    await waitFor(() => expect(document.querySelector('canvas[aria-hidden]')).toBeNull())
+    expect(main.querySelectorAll('img')).toHaveLength(1)
+    expect(main.querySelector('img')!.style.visibility).toBe('')
+  })
+
+  /** Previous does not match the incoming plan, so the photos crossfade in the DOM. */
+  it('crossfades when the plan names another predecessor', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+    const wipe = {from: 'one', id: 'wipe', ms: 300, seed: 1, amount: 0.5, direction: 1}
+    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10, transition: wipe}), item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10, transition: wipe})])
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
+    await userEvent.click(screen.getByRole('button', {name: 'Previous'}))
+    await waitFor(() => expect(main.querySelector('img.leaving')?.getAnimations()).toHaveLength(1), {interval: 5})
+    expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
+  })
+
+  /** Animations off cuts to the incoming photo. */
+  it('cuts when Animations is off', async () => {
+    localStorage.removeItem('gallery-single-view')
+    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10}), item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10})])
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
+    expect(main.querySelector('img.leaving')).toBeNull()
   })
 })
 

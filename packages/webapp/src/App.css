@@ -190,6 +190,8 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
   gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); background: var(--viewer); text-align: center;
 }
 .slideshow img { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; }
+.slideshow { position: relative; }
+.slideshow .leaving { position: absolute; }
 .slideshow p { flex-shrink: 0; margin: 0; max-width: var(--content); }
 .caption {
   font-size: clamp(24px, 3.5vw, 40px); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere;
