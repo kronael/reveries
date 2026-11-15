@@ -213,17 +213,17 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map(group => {
         const cover = group.covers[0]
-        const src = cover && (group.face
-          ? toAbsoluteUrl(`files/${cover.previews.at(-1)}`)
-          : getHigherPreviewUrl(cover.previews, 512))
+        const size = group.covers.length > 1 ? 320 : 512
         return <Link className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + data.groups!.indexOf(group)}
           to={photosPath(group.query)}
           onClick={event => { event.preventDefault(); go(photosPath(group.query), group.title) }}>
           {group.face ? <div className="group-cover face" style={{
-            backgroundImage: src ? `url(${src})` : undefined,
+            backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
             backgroundSize: group.face.size, backgroundPosition: group.face.position,
-          }} /> : <div className="group-cover">{src && <img src={src} alt="" loading="lazy" />}</div>}
+          }} /> : <div className="group-cover" data-count={group.covers.length}>
+            {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
+              src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
             {plural(group.count, 'photo')}</small>

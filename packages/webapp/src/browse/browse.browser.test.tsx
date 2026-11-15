@@ -164,6 +164,44 @@ describe('basic browse', () => {
       .toContain('/files/image-preview-1024.jpg')
   })
 
+  /** Ordinary covers place one to four photos in fixed cells that keep their size while images load. */
+  it('shows group mosaics in fixed cells', async () => {
+    const cell = (id: string) => item({id, previews: [`${id}-image-preview-320.jpg`, `${id}-image-preview-1024.jpg`]})
+    worker.use(
+      http.get('*/files/held-*', async () => { await delay('infinite') }),
+      http.get('*/api/suggest.json', ({request}) => {
+        const params = new URL(request.url).searchParams
+        if (params.get('browse') === 'home') return HttpResponse.json({
+          categories: [{key: 'albums', title: 'Albums', count: 4, query: ''}]})
+        if (!params.has('section')) return HttpResponse.json({offset: 0, total: 1,
+          sections: [{key: '2024', title: '2024', count: 4, query: 'year:2024'}]})
+        return HttpResponse.json({offset: 0, total: 4, groups: [1, 2, 3, 4].map(count => ({
+          key: `tag:${count}`, kind: 'tag', title: `Cells ${count}`, count, query: `tag:${count}`,
+          covers: ['a', 'held-b', 'c', 'd'].slice(0, count).map(cell)}))})
+      }),
+    )
+    renderGallery('/browse/albums')
+    const cells = async (count: number) => {
+      const link = await screen.findByRole('link', {name: new RegExp(`Cells ${count}`)})
+      const cover = link.querySelector('.group-cover')!.getBoundingClientRect()
+      return [...link.querySelectorAll('img')].map(image => {
+        const box = image.getBoundingClientRect()
+        return [image.dataset.id, Math.round((box.left - cover.left) / cover.width * 4),
+          Math.round((box.top - cover.top) / cover.height * 4),
+          Math.round(box.width / cover.width * 4), Math.round(box.height / cover.height * 4)]
+      })
+    }
+    expect(await cells(1)).toEqual([['a', 0, 0, 4, 4]])
+    expect(await cells(2)).toEqual([['a', 0, 0, 2, 4], ['held-b', 2, 0, 2, 4]])
+    expect(await cells(3)).toEqual([['a', 0, 0, 2, 4], ['held-b', 2, 0, 2, 2], ['c', 2, 2, 2, 2]])
+    expect(await cells(4)).toEqual([['a', 0, 0, 2, 2], ['held-b', 2, 0, 2, 2],
+      ['c', 0, 2, 2, 2], ['d', 2, 2, 2, 2]])
+    const single = screen.getByRole('link', {name: /Cells 1/}).querySelector('img')!
+    const mosaic = screen.getByRole('link', {name: /Cells 4/}).querySelector('img')!
+    expect(single.getAttribute('src')).toContain('/files/a-image-preview-1024.jpg')
+    expect(mosaic.getAttribute('src')).toContain('/files/a-image-preview-320.jpg')
+  })
+
   /** Home lists years and albums; submitting Search opens matching photos. */
   it('shows year rows with albums on Home', async () => {
     window.__homeGallery = {disabled: ['serverEvents']}
