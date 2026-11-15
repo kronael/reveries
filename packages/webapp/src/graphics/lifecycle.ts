@@ -1,4 +1,4 @@
-import { animate, cancel, coverCrop, FULL, warm, type Box, type Cell } from './transition'
+import { animate, cancel, coverCrop, FULL, OPEN, warm, type Box } from './transition'
 
 interface Source { image: HTMLImageElement, id: string, box: Box, crop: Box }
 
@@ -11,7 +11,7 @@ export function isMotionAllowed(reduceMotion: boolean) {
 const isDecoded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
 const isContained = (image: HTMLImageElement) => getComputedStyle(image).objectFit === 'contain'
 
-function endpoint(image: HTMLImageElement, width: number, height: number) {
+export function endpoint(image: HTMLImageElement, width: number, height: number) {
   const rect = image.getBoundingClientRect()
   if (!isContained(image)) return {box: rect, crop: coverCrop(width, height, rect)}
   const scale = Math.min(rect.width / width, rect.height / height)
@@ -34,19 +34,38 @@ function lift(box: Box, x: number, y: number): Box {
     width: box.width * 1.025, height: box.height * 1.025}
 }
 
+export const mix = (from: Box, to: Box, t: number): Box => ({x: from.x + (to.x - from.x) * t,
+  y: from.y + (to.y - from.y) * t, width: from.width + (to.width - from.width) * t,
+  height: from.height + (to.height - from.height) * t})
+
+const ease = (t: number) => 1 - (1 - t) ** 3
+
+interface Cell { from: Box, via?: Box, to: Box, fromCrop: Box, toCrop: Box }
+
+function place(cell: Cell, t: number): [Box, Box] {
+  if (!cell.via) return [mix(cell.from, cell.to, ease(t)), mix(cell.fromCrop, cell.toCrop, ease(t))]
+  if (t < 0.2) return [mix(cell.from, cell.via, t / 0.2), cell.fromCrop]
+  const settle = ease((t - 0.2) / 0.8)
+  return [mix(cell.via, cell.to, settle), mix(cell.fromCrop, cell.toCrop, settle)]
+}
+
 function play(pairs: {source: Source, target: HTMLImageElement}[], duration: number) {
   const boxes = pairs.map(pair => pair.source.box)
   const x = (Math.min(...boxes.map(box => box.x)) + Math.max(...boxes.map(box => box.x + box.width))) / 2
   const y = (Math.min(...boxes.map(box => box.y)) + Math.max(...boxes.map(box => box.y + box.height))) / 2
   const cells: Cell[] = pairs.map(({source, target}) => {
     const {box, crop} = endpoint(target, source.image.naturalWidth, source.image.naturalHeight)
-    return {image: source.image, from: source.box, via: pairs.length > 1 ? lift(source.box, x, y) : undefined,
+    return {from: source.box, via: pairs.length > 1 ? lift(source.box, x, y) : undefined,
       to: box, fromCrop: source.crop, toCrop: crop}
   })
   const targets = pairs.map(pair => pair.target.closest<HTMLElement>('[data-transition]') ?? pair.target)
   addEventListener('resize', cancel)
   addEventListener('scroll', cancel, true)
-  void animate(cells, duration, () => targets.forEach(target => { target.style.visibility = 'hidden' }))
+  const frame = (t: number) => cells.map((cell, region) => {
+    const [box, crop] = place(cell, t)
+    return {region, box, crop, alpha: 1, mask: OPEN}
+  })
+  void animate(pairs.map(pair => pair.source.image), duration, frame, () => targets.forEach(target => { target.style.visibility = 'hidden' }))
     .then(() => {
       targets.forEach(target => { target.style.visibility = '' })
       removeEventListener('resize', cancel)

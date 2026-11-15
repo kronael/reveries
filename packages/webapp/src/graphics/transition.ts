@@ -1,19 +1,21 @@
 export interface Box { x: number, y: number, width: number, height: number }
 
-export interface Cell { image: HTMLImageElement, from: Box, via?: Box, to: Box, fromCrop: Box, toCrop: Box }
+export interface Paint { region: number, box: Box, crop: Box, alpha: number, mask: number[] }
 
 const SIZE = 1024
 const GUTTER = 2
-const VERTEX = 'attribute vec4 a;varying vec2 v;void main(){v=a.zw;gl_Position=vec4(a.xy,0.,1.);}'
-const FRAGMENT = 'precision mediump float;uniform sampler2D t;varying vec2 v;void main(){gl_FragColor=texture2D(t,v);}'
+const VERTEX = 'attribute vec4 a;varying vec2 v,p;void main(){v=a.zw;p=a.xy;gl_Position=vec4(a.xy,0.,1.);}'
+const FRAGMENT = 'precision mediump float;uniform sampler2D t;uniform float a;uniform vec4 m;varying vec2 v,p;' +
+  'void main(){gl_FragColor=texture2D(t,v)*a*clamp((m.z-dot(p,m.xy))/m.w,0.,1.);}'
 
 let canvas: HTMLCanvasElement | null = null
 let gl: WebGLRenderingContext | null = null
 let program: WebGLProgram | null = null
-let current: {cells: Cell[], regions: Box[], texture: WebGLTexture, buffer: WebGLBuffer,
+let current: {regions: Box[], texture: WebGLTexture, buffer: WebGLBuffer,
   frame: number, resolve: (done: boolean) => void} | null = null
 
 export const FULL: Box = {x: 0, y: 0, width: 1, height: 1}
+export const OPEN = [0, 0, 1, 1]
 
 export function coverCrop(width: number, height: number, box: Box): Box {
   const scale = Math.max(box.width / width, box.height / height)
@@ -71,7 +73,7 @@ function upload(context: WebGLRenderingContext, images: HTMLImageElement[]) {
   return {texture, regions}
 }
 
-export function start(cells: Cell[]) {
+export function start(images: HTMLImageElement[]) {
   if (!warm()) return false
   const ratio = Math.min(1.5, devicePixelRatio, Math.sqrt(2_000_000 / (innerWidth * innerHeight)))
   canvas!.width = Math.round(innerWidth * ratio)
@@ -84,37 +86,27 @@ export function start(cells: Cell[]) {
   context.bindBuffer(context.ARRAY_BUFFER, buffer)
   context.enableVertexAttribArray(0)
   context.vertexAttribPointer(0, 4, context.FLOAT, false, 0, 0)
-  current = {cells, ...upload(context, cells.map(cell => cell.image)), buffer, frame: 0, resolve: () => {}}
+  context.enable(context.BLEND)
+  context.blendFunc(context.ONE, context.ONE_MINUS_SRC_ALPHA)
+  current = {...upload(context, images), buffer, frame: 0, resolve: () => {}}
   return true
 }
 
-const mix = (from: Box, to: Box, t: number): Box => ({x: from.x + (to.x - from.x) * t,
-  y: from.y + (to.y - from.y) * t, width: from.width + (to.width - from.width) * t,
-  height: from.height + (to.height - from.height) * t})
-
-const ease = (t: number) => 1 - (1 - t) ** 3
-
-function place(cell: Cell, t: number): [Box, Box] {
-  if (!cell.via) return [mix(cell.from, cell.to, ease(t)), mix(cell.fromCrop, cell.toCrop, ease(t))]
-  if (t < 0.2) return [mix(cell.from, cell.via, t / 0.2), cell.fromCrop]
-  const settle = ease((t - 0.2) / 0.8)
-  return [mix(cell.via, cell.to, settle), mix(cell.fromCrop, cell.toCrop, settle)]
-}
-
-export function draw(t: number) {
+export function draw(paints: Paint[]) {
   const context = gl!
   const corners = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]
-  const vertices = current!.cells.flatMap((cell, index) => {
-    const [box, crop] = place(cell, t)
-    const region = current!.regions[index]
-    return corners.flatMap(([x, y]) => [(box.x + x * box.width) / innerWidth * 2 - 1,
-      1 - (box.y + y * box.height) / innerHeight * 2,
-      region.x + (crop.x + x * crop.width) * region.width, region.y + (crop.y + y * crop.height) * region.height])
-  })
   context.clearColor(0, 0, 0, 0)
   context.clear(context.COLOR_BUFFER_BIT)
-  context.bufferData(context.ARRAY_BUFFER, new Float32Array(vertices), context.DYNAMIC_DRAW)
-  context.drawArrays(context.TRIANGLES, 0, vertices.length / 4)
+  for (const {region: index, box, crop, alpha, mask} of paints) {
+    const region = current!.regions[index]
+    const vertices = corners.flatMap(([x, y]) => [(box.x + x * box.width) / innerWidth * 2 - 1,
+      1 - (box.y + y * box.height) / innerHeight * 2,
+      region.x + (crop.x + x * crop.width) * region.width, region.y + (crop.y + y * crop.height) * region.height])
+    context.uniform1f(context.getUniformLocation(program!, 'a'), alpha)
+    context.uniform4fv(context.getUniformLocation(program!, 'm'), mask)
+    context.bufferData(context.ARRAY_BUFFER, new Float32Array(vertices), context.DYNAMIC_DRAW)
+    context.drawArrays(context.TRIANGLES, 0, 6)
+  }
 }
 
 export function cancel() {
@@ -131,16 +123,17 @@ export function cancel() {
   resolve(false)
 }
 
-export function animate(cells: Cell[], duration: number, shown: () => void) {
+export function animate(images: HTMLImageElement[], duration: number, frame: (t: number) => Paint[],
+  shown: () => void) {
   cancel()
-  if (!start(cells)) return Promise.resolve(false)
+  if (!start(images)) return Promise.resolve(false)
   const effect = current!
   return new Promise<boolean>(resolve => {
     let begin = 0
     const step = (now: number) => {
       begin ||= now
       const t = Math.min(1, (now - begin) / duration)
-      draw(t)
+      draw(frame(t))
       if (begin === now) shown()
       if (t < 1) effect.frame = requestAnimationFrame(step)
       else { effect.resolve = () => resolve(true); cancel() }
