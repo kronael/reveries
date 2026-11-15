@@ -20,7 +20,7 @@ People uses automatic face groups and shared person names under [People](3-peopl
 
 The graphics work uses existing previews and server queries. It adds no dependency, browser catalogue, query cache, persisted collection or inference call.
 
-The slideshow uses its existing ordered query and server-computed `play` durations. Go also computes the complete transition schedule before returning a slideshow page. The browser receives effect IDs, parameters and seeds.
+The slideshow uses its existing ordered query and server-computed `play` durations. Go also computes each returned photo's transition before returning a slideshow page. The browser receives effect IDs, parameters and seeds.
 
 ## Hierarchy and group meaning
 
@@ -252,7 +252,7 @@ No implementation acceptance claim exists until these checks run.
 
 The slideshow retains its ordered query, controls, captions, video posters, page window and server-computed `play` durations.
 
-Go computes the complete transition schedule after visibility filtering and ordering, before pagination. Each incoming item carries its predecessor ID and transition plan.
+Go computes transitions after visibility filtering and ordering. Each incoming item carries its predecessor ID and transition plan.
 
 The initial effects are:
 
@@ -310,7 +310,7 @@ transition:
 
 The destination is the item's own ID. These fields belong to the response only. Database, event, preview and configuration formats do not change.
 
-The server recomputes the complete deterministic schedule for each slideshow page request. It then returns only the requested slice. This keeps the existing browser window and avoids a query cache or playback session.
+A plan depends only on its photo and its predecessor in the whole ordered result, so the server computes the plans of the requested slice alone. Every page size gives the same plans. This keeps the existing browser window and avoids a query cache or playback session.
 
 Direct `/play` bootstrap, paging, retries and loop restart use the same request mode. Switching from Photos to Play cannot reuse an unscheduled page.
 
@@ -362,4 +362,8 @@ Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain 
 - `packages/webapp/src/App.css` — mosaic, section, rail and retained media styles.
 - `tests/e2e/specs/local-flow.spec.js` — existing native browser-flow harness.
 - `packages/webapp/src/graphics/transition.ts` — shared WebGL context, atlas and drawing.
-- `packages/webapp/src/graphics/lifecycle.ts` — browse unpack attempts, deadline and cancellation.
+- `packages/webapp/src/graphics/lifecycle.ts` — browse and viewer attempts, deadline and cancellation.
+- `go/internal/slideshow/effects.go` — deterministic effect table and chooser.
+- `go/internal/slideshow/schedule.go` — pair facts and the plan between two photos.
+- `packages/webapp/src/slideshow/effects.ts` — wipe and zoom paints on the shared surface.
+- `packages/webapp/src/slideshow/Slideshow.tsx` — outgoing photo, plan playback and DOM crossfade.

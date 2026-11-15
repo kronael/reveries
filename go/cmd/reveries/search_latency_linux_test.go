@@ -121,12 +121,13 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-home", "/api/suggest.json?browse=home"},
 		{"browse-sections", "/api/suggest.json?browse=years"},
 		{"browse-groups", "/api/suggest.json?browse=years&section=2024"},
+		{"slideshow", "/api/search.json?limit=200&slideshow=1"},
 	}
 	semanticMeasured := false
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			bound := 50 * time.Millisecond
-			if strings.HasPrefix(test.name, "browse-") {
+			if strings.HasPrefix(test.name, "browse-") || test.name == "slideshow" {
 				bound = 200 * time.Millisecond
 			}
 			if test.name == "semantic" || test.name == "similar" {

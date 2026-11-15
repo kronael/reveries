@@ -3,7 +3,6 @@ package slideshow
 import (
 	"encoding/json"
 	"fmt"
-	"runtime"
 	"testing"
 
 	"github.com/reveries-gallery/reveries/go/internal/query"
@@ -135,28 +134,18 @@ func TestClassifyPairs(t *testing.T) {
 	}
 }
 
-func TestScheduleChainsPlansAndLoops(t *testing.T) {
-	entries := []*query.Entry{
-		entryOf(t, map[string]any{"id": "a", "date": "2024-06-01T10:00:00Z", "semanticEmbedding": embedding("v1", 1, 0)}),
-		entryOf(t, map[string]any{"id": "b", "date": "2024-06-01T10:05:00Z", "semanticEmbedding": embedding("v1", 1, 0)}),
-		entryOf(t, map[string]any{"id": "c", "date": "2024-06-01T10:10:00Z"}),
+func TestBetweenUsesFactsOnlyForRelatedPairs(t *testing.T) {
+	first := entryOf(t, map[string]any{"id": "a", "date": "2024-06-01T10:00:00Z", "semanticEmbedding": embedding("v1", 1, 0)})
+	second := entryOf(t, map[string]any{"id": "b", "date": "2024-06-01T10:05:00Z", "semanticEmbedding": embedding("v1", 1, 0)})
+	if plan := Between(first, second, true); plan.From != "a" || plan.MS != 160 {
+		t.Fatalf("related = %+v", plan)
 	}
-	plans := Schedule(entries, true)
-	if len(plans) != 3 || plans[0].From != "c" || plans[1].From != "a" || plans[2].From != "b" {
-		t.Fatalf("plans = %+v", plans)
-	}
-	if plans[1].MS != 160 || plans[0] != choose("c", "a", changeNormal) {
-		t.Fatalf("plans = %+v", plans)
-	}
-	if unordered := Schedule(entries, false); unordered[1] != choose("a", "b", changeNormal) {
-		t.Fatalf("unordered = %+v", unordered[1])
-	}
-	if Schedule(entries[:1], true) != nil {
-		t.Fatal("one entry has a plan")
+	if plan := Between(first, second, false); plan != choose("a", "b", changeNormal) {
+		t.Fatalf("unrelated = %+v", plan)
 	}
 }
 
-func BenchmarkSchedule(b *testing.B) {
+func BenchmarkBetween(b *testing.B) {
 	entries := make([]*query.Entry, 100000)
 	data := make([]float64, 768)
 	for index := range entries {
@@ -165,14 +154,9 @@ func BenchmarkSchedule(b *testing.B) {
 			"date": fmt.Sprintf("2024-06-01T%02d:%02d:00Z", index/60%24, index%60), "latitude": 48.0, "longitude": 2.0,
 			"semanticEmbedding": embedding("v1", data...)})
 	}
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	plans := Schedule(entries, true)
-	runtime.ReadMemStats(&after)
-	b.ReportMetric(float64(after.TotalAlloc-before.TotalAlloc)/(1<<20), "MiB/schedule")
 	for b.Loop() {
-		Schedule(entries, true)
+		for index := 1; index < len(entries); index++ {
+			Between(entries[index-1], entries[index], true)
+		}
 	}
-	runtime.KeepAlive(plans)
 }

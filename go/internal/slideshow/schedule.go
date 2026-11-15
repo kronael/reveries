@@ -106,25 +106,14 @@ func classify(previous, next photo) change {
 	return changeNormal
 }
 
-// Schedule returns, for each entry, the plan that brings it on screen from the
-// entry before it; the first entry's plan starts from the last one. Content
-// facts count only when dateOrdered is true. Fewer than two entries get no plans.
-func Schedule(entries []*query.Entry, dateOrdered bool) []Plan {
-	if len(entries) < 2 {
-		return nil
+// Between returns the plan that brings next on screen after previous. Content
+// facts count only when related is true: the pair is consecutive in date order
+// and is not the loop edge from the last photo to the first.
+func Between(previous, next *query.Entry, related bool) Plan {
+	from, to := photoOf(previous), photoOf(next)
+	kind := changeNormal
+	if related {
+		kind = classify(from, to)
 	}
-	plans := make([]Plan, len(entries))
-	first := photoOf(entries[0])
-	previous := first
-	for index := 1; index < len(entries); index++ {
-		next := photoOf(entries[index])
-		kind := changeNormal
-		if dateOrdered {
-			kind = classify(previous, next)
-		}
-		plans[index] = choose(previous.id, next.id, kind)
-		previous = next
-	}
-	plans[0] = choose(previous.id, first.id, changeNormal)
-	return plans
+	return choose(from.id, to.id, kind)
 }

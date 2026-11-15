@@ -646,9 +646,10 @@ play = 4 + 4 × favorite + 2 × faces − 3 × duplicate
 
 A slideshow request, `slideshow=1`, also carries each item's `transition`: the
 predecessor's full id and the effect (`fade`, `wipe` or `zoom`), milliseconds,
-seed, amount and direction that bring the item on screen. The server computes
-the whole schedule after visibility and ordering, before the page slice, so a
-page boundary changes nothing; the first item's plan starts from the last. See
+seed, amount and direction that bring the item on screen. A plan depends only
+on the item and its predecessor in the whole visible, ordered result, so a page
+computes only its own plans and a page boundary changes nothing; the first
+item's plan starts from the last. See
 [slideshow](go/internal/slideshow/schedule.go) and
 [Photo browse home](specs/4/1-photo-browse-home.md) for the rules.
 

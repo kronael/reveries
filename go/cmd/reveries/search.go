@@ -126,10 +126,6 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			page.Months = &months
 		}
 	}
-	var plans []slideshow.Plan
-	if page.Slideshow {
-		plans = slideshow.Schedule(entries, isDateOrdered)
-	}
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
 	user, _ := gallery.requestUser(request)
@@ -144,8 +140,9 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), shouldHideTag)
 		}
 		item.Play = playSeconds(entries[index], previous)
-		if plans != nil {
-			item.Transition = &plans[index]
+		if page.Slideshow && len(entries) > 1 {
+			plan := slideshow.Between(entries[(index+len(entries)-1)%len(entries)], entries[index], isDateOrdered && index > 0)
+			item.Transition = &plan
 		}
 		page.Items = append(page.Items, item)
 	}
