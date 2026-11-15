@@ -8,12 +8,12 @@ export function isMotionAllowed(reduceMotion: boolean) {
   return !reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-const isReady = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
+const isDecoded = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
+const isContained = (image: HTMLImageElement) => getComputedStyle(image).objectFit === 'contain'
 
-function endpoint(image: HTMLImageElement) {
+function endpoint(image: HTMLImageElement, width: number, height: number) {
   const rect = image.getBoundingClientRect()
-  const {naturalWidth: width, naturalHeight: height} = image
-  if (getComputedStyle(image).objectFit !== 'contain') return {box: rect, crop: coverCrop(width, height, rect)}
+  if (!isContained(image)) return {box: rect, crop: coverCrop(width, height, rect)}
   const scale = Math.min(rect.width / width, rect.height / height)
   return {box: {x: rect.x + (rect.width - width * scale) / 2, y: rect.y + (rect.height - height * scale) / 2,
     width: width * scale, height: height * scale}, crop: FULL}
@@ -21,7 +21,8 @@ function endpoint(image: HTMLImageElement) {
 
 export function leave(images: HTMLImageElement[], key: string, duration: number) {
   cancel()
-  const sources = images.filter(isReady).map(image => ({image, id: image.dataset.id!, ...endpoint(image)}))
+  const sources = images.filter(isDecoded).map(image =>
+    ({image, id: image.dataset.id!, ...endpoint(image, image.naturalWidth, image.naturalHeight)}))
   pending = sources.length && warm() ? {sources, key, duration, deadline: performance.now() + 120} : null
 }
 
@@ -38,7 +39,7 @@ function play(pairs: {source: Source, target: HTMLImageElement}[], duration: num
   const x = (Math.min(...boxes.map(box => box.x)) + Math.max(...boxes.map(box => box.x + box.width))) / 2
   const y = (Math.min(...boxes.map(box => box.y)) + Math.max(...boxes.map(box => box.y + box.height))) / 2
   const cells: Cell[] = pairs.map(({source, target}) => {
-    const {box, crop} = endpoint(target)
+    const {box, crop} = endpoint(target, source.image.naturalWidth, source.image.naturalHeight)
     return {image: source.image, from: source.box, via: pairs.length > 1 ? lift(source.box, x, y) : undefined,
       to: box, fromCrop: source.crop, toCrop: crop}
   })
@@ -65,7 +66,7 @@ export function land(key: string, find: (id: string) => HTMLImageElement | null 
   if (!pairs.length) return
   pending = null
   const {duration, deadline} = attempt
-  const ready = () => pairs.filter(pair => isReady(pair.target))
+  const ready = () => pairs.filter(pair => isDecoded(pair.target) || isContained(pair.target))
   if (ready().length) return play(ready(), duration)
   const timer = setTimeout(() => pairs.forEach(pair => pair.target.removeEventListener('load', loaded)),
     deadline - performance.now())

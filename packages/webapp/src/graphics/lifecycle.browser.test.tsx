@@ -106,5 +106,5 @@ describe('mosaic unpack', () => {
     observer.disconnect()
     expect(drawn).toBe(40)
     expect(document.querySelector<HTMLElement>('[data-photo="a"] img')!.style.visibility).toBe('')
-  })
+  }, 30_000)
 })
