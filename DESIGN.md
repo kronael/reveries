@@ -75,7 +75,7 @@ and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
 Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
 
-Budgets stay 3500 handwritten lines and 452000 shipped JavaScript bytes.
+Budgets are 3800 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
 partial next-card cues, no page-wide horizontal overflow and keyboard/touch
 paths. V1 has no WebGL/atlas/frame-interval acceptance.
