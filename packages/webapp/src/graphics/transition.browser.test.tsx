@@ -44,7 +44,7 @@ describe('photo transition renderer', () => {
     expect(pixel(60, 35)).toEqual(RED)
     expect(pixel(600, 350)).toEqual(CLEAR)
     draw(0.5)
-    expect(pixel(330, 200)).toEqual(RED)
+    expect(pixel(530, 310)).toEqual(RED)
     expect(pixel(60, 35)).toEqual(CLEAR)
     draw(1)
     expect(pixel(600, 350)).toEqual(RED)

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAppContext } from './AppContext'
 import { NavBar } from './navbar/NavBar'
@@ -8,9 +9,11 @@ import { Map } from './map/Map'
 import { Browse } from './browse/Browse'
 import { Slideshow } from './slideshow/Slideshow'
 import { photosPath } from './routes'
+import { cancel } from './graphics/transition'
 
 export function AppRoutes() {
-  const {route, disabled, selectMode, panel, reduceMotion} = useAppContext()
+  const {route, disabled, selectMode, panel, reduceMotion, locationKey} = useAppContext()
+  useLayoutEffect(() => cancel(), [locationKey])
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
     route.category === 'years' && disabled('date') ||

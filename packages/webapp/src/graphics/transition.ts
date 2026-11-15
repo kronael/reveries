@@ -1,6 +1,6 @@
 export interface Box { x: number, y: number, width: number, height: number }
 
-export interface Cell { image: HTMLImageElement, from: Box, to: Box, fromCrop: Box, toCrop: Box }
+export interface Cell { image: HTMLImageElement, from: Box, via?: Box, to: Box, fromCrop: Box, toCrop: Box }
 
 const SIZE = 1024
 const GUTTER = 2
@@ -92,12 +92,20 @@ const mix = (from: Box, to: Box, t: number): Box => ({x: from.x + (to.x - from.x
   y: from.y + (to.y - from.y) * t, width: from.width + (to.width - from.width) * t,
   height: from.height + (to.height - from.height) * t})
 
+const ease = (t: number) => 1 - (1 - t) ** 3
+
+function place(cell: Cell, t: number): [Box, Box] {
+  if (!cell.via) return [mix(cell.from, cell.to, ease(t)), mix(cell.fromCrop, cell.toCrop, ease(t))]
+  if (t < 0.2) return [mix(cell.from, cell.via, t / 0.2), cell.fromCrop]
+  const settle = ease((t - 0.2) / 0.8)
+  return [mix(cell.via, cell.to, settle), mix(cell.fromCrop, cell.toCrop, settle)]
+}
+
 export function draw(t: number) {
   const context = gl!
   const corners = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]
   const vertices = current!.cells.flatMap((cell, index) => {
-    const box = mix(cell.from, cell.to, t)
-    const crop = mix(cell.fromCrop, cell.toCrop, t)
+    const [box, crop] = place(cell, t)
     const region = current!.regions[index]
     return corners.flatMap(([x, y]) => [(box.x + x * box.width) / innerWidth * 2 - 1,
       1 - (box.y + y * box.height) / innerHeight * 2,
@@ -132,7 +140,7 @@ export function animate(cells: Cell[], duration: number, shown: () => void) {
     const step = (now: number) => {
       begin ||= now
       const t = Math.min(1, (now - begin) / duration)
-      draw(1 - (1 - t) ** 3)
+      draw(t)
       if (begin === now) shown()
       if (t < 1) effect.frame = requestAnimationFrame(step)
       else { effect.resolve = () => resolve(true); cancel() }

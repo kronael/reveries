@@ -361,3 +361,5 @@ Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain 
 - `packages/webapp/src/store/single-view-store.ts` — legacy preference boundary, not debug consent.
 - `packages/webapp/src/App.css` — mosaic, section, rail and retained media styles.
 - `tests/e2e/specs/local-flow.spec.js` — existing native browser-flow harness.
+- `packages/webapp/src/graphics/transition.ts` — shared WebGL context, atlas and drawing.
+- `packages/webapp/src/graphics/lifecycle.ts` — browse unpack attempts, deadline and cancellation.

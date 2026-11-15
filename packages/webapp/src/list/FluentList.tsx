@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
+import { land } from '../graphics/lifecycle'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { formatDay, humanizeDuration } from '../utils/format'
@@ -47,7 +48,9 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
 export function FluentList({rows, onVisible, onScroll, onWidth}: {
   rows: IFluentRow[], onVisible?: (index: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
 }) {
-  const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto, restoreFocus} = useAppContext()
+  const {page, loading, error, firstVisible, accepted, more, before, lastViewed, position, restoringPhoto,
+    restoreFocus} = useAppContext()
+  useLayoutEffect(() => land(accepted.current), [page, accepted])
   return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)
