@@ -79,8 +79,9 @@ and TV help acceptance belong only to the later target.
 
 ## Later advanced user flows
 
-These flows describe the later mosaic and advanced interaction target. They do
-not expand V1 implementation scope.
+These flows describe the later graphics and advanced interaction target of
+[Photo browse home](specs/4/1-photo-browse-home.md). They do not expand V1
+implementation scope.
 
 ### Browse a category in two selections
 
@@ -97,7 +98,7 @@ people and automatic face groups. Trips appears only for supplied reserved
 tags and does not imply trip detection. All photos on Home reaches the complete
 visible stream in one selection.
 
-A group tile contains only member photos in its mosaic. The count is the exact
+A group card's mosaic contains only member photos. The count is the exact
 query total, including videos. A year's city or journey card opens only that
 year's subset. Exact folder albums exclude child folders. Overlapping tags do
 not inflate category counts. Cards retain group identity through paged rails.
@@ -171,9 +172,11 @@ values. Show in all photos appears only for a limiting query. Source flags
 control originals. Copy link creates an ordinary single-photo URL with no new
 permission; the recipient needs gallery access.
 
-Up to four ready mosaic thumbnails unpack into real destination covers using
-a WebGL atlas and shaders. A single selected photo uses the same rectangle/crop
-identity. No pending image or destination request delays acknowledgement.
+Up to four ready mosaic cells unpack into the matching photos of the stream
+using a WebGL atlas and shaders. Opening and closing the viewer moves the one
+photo between its tile and the painted image. No pending image or destination
+request delays acknowledgement; a destination not ready within 120 ms appears
+without the effect.
 The route, requests and focus commit immediately. A second action cancels the
 first effect. Unsupported graphics, missing decoded samples and reduced motion
 show the same usable DOM destination. No photo original is fetched for effects.
@@ -203,12 +206,12 @@ A share edit targets only its visible entry and scoped tag suggestions.
 
 ### Use useful People without showing diagnostics
 
-1. Choose People on Home when supplied person tags exist.
-2. Choose a named group in a year row to open that person's tagged photos.
-3. Use ordinary tag editing to correct that membership.
+1. Choose People on Home when named people or face groups exist.
+2. Choose a person or an unnamed face group in a year row to open its photos.
+3. Name a face group with Name this person, or correct membership with ordinary tag editing.
 
-A supplied `person/Anna` group reads Anna. The photos are the tag's real visible
-members. The gallery makes no identity or automatic face-matching claim.
+A `person/Anna` group reads Anna. Face groups come from automatic face
+grouping and stay unnamed until a person tag names them.
 No raw age/gender estimate, confidence number or object-detection label appears
 in People, normal Details, category covers or photo overlays.
 

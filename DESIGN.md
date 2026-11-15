@@ -82,8 +82,8 @@ paths. V1 has no WebGL/atlas/frame-interval acceptance.
 
 ## Later advanced visual target
 
-The following language includes planned mosaic unpack, genuine WebGL,
-fullscreen-scroll details, TV help and basic slideshow. It does not apply those
+The following language includes planned group mosaics, WebGL transitions,
+slideshow effects, fullscreen-scroll details and TV help. It does not apply those
 requirements to V1. Shared neutral tokens remain useful in both scopes.
 
 ### Color and type
@@ -143,32 +143,18 @@ contrast alone does not establish a usable control boundary.
 and [use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
 define minimum and redundant-channel requirements.
 
-### Photo mosaic Home
+### Group mosaics
 
-The gallery opens on real photo categories, not a control bar. At desktop
-widths, a 1200 CSS px maximum content column uses 24 px outer padding, three
-columns and 16 px gaps. At phone widths below 768 CSS px, use 16 px outer
-padding, two columns and 12 px gaps. At 320 CSS px, all tiles and labels remain
-inside the viewport. No fixed bottom toolbar occupies Home.
+Home keeps the bar, the category strip and year rows of album cards. It has no
+mosaic category tiles. An ordinary group cover holds one to four distinct
+member photos. One photo fills the cover. Two use equal columns. Three use a
+left half and two right quarters. Four use equal quarters. People covers stay
+one square face crop.
 
-The Search icon has a 72 px square target, a 32 px magnifier and visible Search
-label. It sits in the title/content area. Settings uses a quiet 48 px icon.
-No permanent input or navigation Menu competes with the category covers.
-Category order is Years, Places, People, Trips, Albums, All photos. Only real
-supported categories render. Empty categories do not consume layout cells.
-
-Each category uses a 16:9 mosaic image footprint on desktop and a square one
-on phone, with up to four distinct member samples. Two samples split the footprint into two cells. Three use one
-half and two quarter cells. Four use four quarters. One sample fills it.
-The same rule applies to group mosaics. Empty preview data uses the neutral
-surface and a simple photo glyph. Do not fabricate a trip, face crop or stock
-cover. All photos uses actual visible library previews. Videos use still images,
-with a video badge when a group tile itself represents only videos.
-
-Title and exact count sit below the photo footprint. A whole tile is one link
-or button. Visible category borders and gaps make the tiles discrete. Hover
-changes the neutral control treatment, not the photograph scale. Focus uses
-a 2 px teal outline and never depends on a decorative shadow.
+Cells keep their positions while images load, and a missing image leaves a
+neutral cell. Title, full folder path and exact count sit below the cover. The
+whole card is one link with one accessible name. Hover changes the neutral
+control treatment, not the photograph scale. Focus uses a 2 px teal outline.
 
 ### Year sections and horizontal rails
 
@@ -227,62 +213,28 @@ behavior remains unverified without device access. Sheet drag has an equivalent 
 Success names the tag and target count. Sending and Retry name pending events.
 No tag browser lives inside the editor.
 
-### Actual WebGL photo and level transitions
+### WebGL photo transitions
 
-A real WebGL enhancement unpacks mosaic thumbnails into the next level.
-Up to four already-decoded visible photo cells separate from the selected tile
-and settle into exact matching destination covers/photos. Every cell keeps its
-real photo ID and crop. One temporary pointer-transparent, aria-hidden canvas
-uses an RGBA texture atlas and shaders. Destination headings, controls and
-accessible images remain in DOM. CSS-only transforms do not satisfy WebGL.
+[Photo browse home](specs/4/1-photo-browse-home.md) owns the timings, the
+120 ms readiness deadline and the resource limits. A mosaic unpacks up to four
+decoded cells into the matching photos of its stream in 200 ms. Viewer open
+takes 240 ms and viewer close 180 ms. Each cell keeps its photo ID and crop.
+Ready cells never wait for pending ones, and a destination not ready within
+120 ms appears as plain DOM.
 
-Route, request and destination controls commit in the activation task. The first
-available frame uses ready source cells. Warm one small context/program when
-Home covers are ready and motion is enabled, without an idle RAF or pre-uploaded
-photo catalogue. Early clicks do not wait for compilation. Missing decoded
-cells never hold the ready cells or destination actions. Only matched endpoint
-images animate; no match produces direct DOM reveal. Instant response does not
-mean zero animation duration or a timing guarantee across hardware.
+One temporary pointer-transparent, aria-hidden canvas draws the effect.
+Headings, controls and accessible images stay in the DOM. One warmed context
+and program serve browse and slideshow effects with one atlas of at most 1024
+by 1024 RGBA pixels. Idle graphics hold no texture, RAF or overlay.
 
-| Transition | Duration | Spatial behavior |
-| --- | --- | --- |
-| Mosaic level unpack | 200 ms | Up to four cells separate, then settle into matching destination covers/photos |
-| Reverse mosaic pack | 180 ms | Matching cells return to restored tile positions |
-| Photo to viewer | 240 ms | Selected photo resolves to destination bounds/crop |
-| Viewer exit through browser Back or Escape | 180 ms | Same photo resolves into restored tile |
-| Previous or next photo | 160 ms | Texture crossfade with at most 20 CSS px directional travel |
-| Destination labels | 120 ms | Opacity only |
+Animations defaults off. Reduced motion, missing images, unavailable WebGL,
+shader failure and context loss show the destination without the effect.
+Reverse mosaic packing and adjacent-photo effects in the ordinary viewer stay
+deferred.
 
-The first 40 ms of unpack gives at most 8 CSS px outward separation and 1.025
-scale. The remaining time settles exact endpoints. All cells start and settle
-together. Use cubic-bezier .2, .8, .2, 1 without stagger, bounce, spring, spin
-or endless zoom. Source cells use actual rectangles, not a full-interface
-screenshot or virtual camera. No new preview/original fetch delays activation.
-A second click cancels current RAF/resources and immediately selects its route.
-Resize, orientation change and backgrounding reveal the current destination DOM.
-The section/tile anchor remains authoritative. No queued effect changes levels
-later, and no unpack runs on each scroll tick.
-
-Reduced motion disables spatial effects and smooth programmatic scrolling.
-Missing decoded images, unavailable WebGL, shader failure or context loss reveal
-the same usable DOM destination immediately. Canvas never owns navigation or
-receives focus. Context restoration permits a later effect but does not replay
-an interrupted one. Graphics failure appears only in Debug settings and logs,
-since normal gallery navigation still succeeds.
-
-One warmed context and program use at most two textures. The current atlas is
-at most 1024 by 1024 RGBA pixels and holds at most four bounded cells. A small
-gutter and UV clamping prevent bleed. The optional adjacent-photo crossfade
-texture has at most a 1024 px long edge. Canvas ratio is at most 1.5 and its
-backbuffer at most 2000000 pixels. Known owned allocations stay within 24 MiB,
-computed from textures and buffer dimensions. Avoid depth/stencil and unneeded
-multisampling. This does not claim browser/driver overhead is measurable VRAM.
-Delete effect textures and buffers and cancel RAF at completion/interruption.
-A warm context/program can remain, but idle has zero textures, queued RAF or
-overlay. Do not upload originals or offscreen photos. Do not call GPU readback
-or blocking status queries every frame. [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
-support explicit deletion and bounded resource use. Exact limits are design
-choices that require runtime verification.
+The server chooses each slideshow transition. Most changes use a quiet fade;
+a rare crossfade, wipe or zoom marks a scene change. The browser draws the
+named effect and keeps captions and controls in the DOM.
 
 ### Viewer, metadata and diagnostics
 
@@ -312,8 +264,8 @@ Settings belongs to Home. For a signed-in user it includes Account, a link to
 `auth/`. It contains Debug → Show annotations, off by default. Raw object/face boxes, classes, model labels, confidence and
 age/gender estimates appear only after explicit consent; Details labels them Debug annotations.
 Legacy annotation preference does not count as consent. The explicit choice persists across reloads.
-The annotation feature flag and shared scope suppress debug. People uses
-supplied named tags, not diagnostic face rectangles. Normal user-facing views
+The annotation feature flag and shared scope suppress debug. People shows
+automatic face groups and person names, not diagnostic face rectangles. Normal user-facing views
 contain no raw detection output.
 
 ### Verification
@@ -325,16 +277,11 @@ Reduced visual-viewport and keyboard-focus tests name their browser limits.
 Physical keyboard behavior remains unverified without device access. It does
 not create a separate approval gate.
 
-WebGL acceptance includes first/intermediate frames proving a real atlas, shader
-draw and up to four correctly mapped photo cells. Endpoints match within 2 CSS
-px and show no crop jump. Report observed response/draw timings on the named
-test environment. Hold destination requests and some decodes pending to prove
-ready cells and controls do not wait. Interrupt during lift with a second click.
-Force context loss mid-effect, disable WebGL, resize and enable reduced motion.
-Each case retains route, anchors and usable actions. Twenty open/close cycles
-leave zero effect textures and no idle RAF, with at most one context/canvas.
-Test instrumentation belongs in the existing browser projects and native
-Playwright flows, not an exposed product control or a new runner.
-Browser line/byte budgets remain 3500 and 452000. No shader, carousel or gesture
-dependency is justified by this contract. A budget miss is an explicit design
-constraint to resolve, not permission to silently substitute CSS for WebGL.
+WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
+§ Budgets and acceptance: real atlas uploads and shader draws, endpoints within
+2 CSS px, held responses that fall back to DOM, context loss, and twenty
+open/close cycles that leave no texture or idle RAF. Test instrumentation
+belongs in the existing browser projects and native Playwright flows. The
+browser limits are 3800 handwritten lines and 463000 shipped JavaScript bytes.
+A budget miss is a design constraint to resolve, not permission to substitute
+CSS for WebGL.

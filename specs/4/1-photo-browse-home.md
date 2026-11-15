@@ -6,347 +6,129 @@ status: planned
 
 ## Problem
 
-People need recognizable photo groups before they need a query field or an
-editing tool. Reveries serves a library's photos, dates, cities, folders and
-tags. Those facts support a home made from photos and a second level of
-horizontal groups inside vertical year sections.
+People browse the library through year rows, albums, categories and search. Home shows years with horizontal album rows. A group opens its scoped photo stream. A photo opens the viewer.
 
-The purpose is to browse a library, find media and tag useful groups. A person
-selects a category, then a group, to reach photos. Home search belongs in the
-same photo space. Search state survives a visit to a photo or another category.
+This contract adds mosaics and photo transitions to those surfaces. It also adds server-chosen effects to the existing slideshow. Navigation, image loading and controls work without graphics.
 
-This planned contract owns the later advanced target sections in
-[SCREENS.md](../../SCREENS.md), [FLOWS.md](../../FLOWS.md) and
-[DESIGN.md](../../DESIGN.md). Their V1 sections govern the active V1 release
-with plain photos and layout. The advanced graphics and interaction
-requirements here do not gate V1. Source conformance and acceptance are
-separate. The retained media and editing behavior in
-[SCREENS.md](../../SCREENS.md) and [ARCHITECTURE.md](../../ARCHITECTURE.md)
-stays. This contract owns home, category organization, navigation, search
-placement and detection visibility when those contracts differ.
+The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this contract. The retained media, editing and access rules still apply. Fullscreen photo-to-details scrolling and TV shortcut help remain separate planned work.
 
 ## Design basis and scope
 
-[Apple's collections](https://support.apple.com/guide/iphone/browse-your-photo-collections-iph4f36c4148/27/ios/27)
-use vertically arranged groups and horizontally browsed collections.
-[Netflix's category hub](https://about.netflix.com/en/news/a-one-stop-shop-to-find-all-your-favorite-categories-on-netflix)
-provides categories as an entry to grouped content.
-[Netflix's TV design](https://about.netflix.com/en/news/unveiling-our-innovative-new-tv-experience)
-prioritizes content discovery through recognizable imagery.
-These sources support the browsing pattern. The hierarchy, dimensions and
-labels below are design judgments for Reveries, not findings from a user study.
+Home uses year rows with horizontal groups. Categories use the existing category strip. Ordinary group cards gain mosaics of up to four photos.
 
-[Apple's Trips](https://support.apple.com/guide/iphone/find-your-travel-photos-and-videos-iph7cce5d7a2/26/ios/26)
-illustrates a useful travel grouping. Reveries does not infer trips in this
-contract. [Journeys](../3/2-journeys.md) and [Places](../3/1-places.md) retain
-draft status. [People](3-people.md) groups faces automatically and supports
-names through `person/<name>` tags. Places uses GPS address metadata.
-Automatic trip derivation and the proposed journey panels are not active.
+People uses automatic face groups and shared person names under [People](3-people.md). Personal tags and the Users category follow [User tags](4-user-tags.md). Trips uses supplied `journey/<type>/<title>` tags. This contract adds no trip inference.
 
-The first pass uses existing dates, city metadata, source folders and tags.
-People lists named people and unnamed face groups. Trips requires supplied
-`journey/<type>/<title>` tags. Automatic trip derivation is outside this contract
-and requires a separate scope decision and amendments to the Journeys draft.
-No page cache, new share scheme, htmx surface or collection model belongs here.
-Basic user-triggered slideshow is part of this later target. The
-server-computed adaptive slideshow of ARCHITECTURE.md (Events and tags) ships in V1.
+The graphics work uses existing previews and server queries. It adds no dependency, browser catalogue, query cache, persisted collection or inference call.
+
+The slideshow uses its existing ordered query and server-computed `play` durations. Go also computes the complete transition schedule before returning a slideshow page. The browser receives effect IDs, parameters and seeds.
 
 ## Hierarchy and group meaning
 
-| Depth | Surface | What selecting a tile does |
+| Surface | Content | Selecting an item |
 | --- | --- | --- |
-| Home | Mosaic category tiles | Opens that category's year sections |
-| Category | Vertical years containing horizontal group tiles | Opens the selected group's scoped photos |
-| Photos | Justified photo stream with one group heading | Opens a photo in the same ordered query |
-| Photo | Viewer | Return restores the photos and anchor |
+| Home | Year rows with horizontal album groups and the category strip | Opens a group or category |
+| Category | Year rows, or user rows in Users | Opens a scoped group |
+| Photos | Justified photo stream | Opens the photo in the same ordered query |
+| Viewer | Photo or video with the open toolbox | Uses the existing viewer actions |
+| Slideshow | Photos from the ordered query | Uses Previous, Next, Pause and Open |
 
-Home also contains an All photos tile. It opens the unfiltered stream directly.
-Two selections means category then group. Opening a photo is a separate action.
-There is no required year-detail screen between category and group.
+Home uses Recent photos when dated year rows are unavailable. All photos opens the unfiltered stream within the user's access scope.
 
-| Home category | Year-row contents | Membership and visible label |
-| --- | --- | --- |
-| Years | All photos in the year, then folders and ordinary tags | Real date years, newest first |
-| Albums | Folders and ordinary tags for the year | Albums are query groups, not persisted collections |
-| Places | City groups for the year | Existing `city` metadata only |
-| People | Named people and unnamed face groups for the year | `person/Anna` reads Anna |
-| Trips | Supplied journey tags for the year | `journey/beach/Lisbon June 2024` reads Lisbon June 2024, with beach as optional subtitle |
+| Category | Membership |
+| --- | --- |
+| Years | Dated photos, with All photos in the year and its album groups |
+| Albums | Exact folders and eligible tags |
+| Places | Existing city metadata |
+| People | Automatic face groups and shared person tags |
+| Trips | Valid shared journey tags |
+| Users | User rows and their personal tag groups |
+| All photos | All visible media in the current scope |
 
-Albums and Years distinguish folder groups with a folder icon and the caption
-Folder. Tags use the caption Tag. A shared title does not merge distinct groups.
-Exact folders exclude descendants. A group can overlap another group. Selecting
-a group applies its query, not a deduplicated union inferred by the browser.
-The special All photos in 2024 tile includes every visible item in that year,
-including items without an album.
+Folder cards show their full paths. Exact folder queries exclude descendants. Tags and folders remain distinct groups even when their titles match.
 
-`person/`, `journey/` and `experience/` tags do not appear as ordinary album
-tiles. Supplied experience tags remain searchable and editable. They do not
-produce a third level of trip organization in this cut. An incomplete reserved
-tag stays an ordinary searchable tag but creates no named category tile.
-Names keep stored spelling. Tag matching keeps the query executor's semantics.
-Malformed or unrepresentable names cause a visible request error, not a query
-that silently matches other photos.
+Reserved shared person, journey and experience tags do not become ordinary album groups. Personal tags follow spec 4/4. An owned tag does not name a person or journey.
 
-Years, Places, People, Trips and Albums appear only when eligible visible
-members exist and the related feature is enabled. No zero-count, disabled or
-promotional category occupies Home. All photos remains available for a nonempty
-library. Undated photos stay in All photos. Albums, Places, People and Trips
-append a Without a date section when such members exist. The server generates
-that scope using the existing negated valid-year range and verifies roundtrip
-membership. The Years category contains valid years only.
+Counts measure distinct visible media entries. Overlapping groups do not inflate section or category counts. Videos count as media and use still previews in covers.
 
-Every category count is the distinct number of visible member entries. A
-section count is the distinct number of category members in its year. A group
-count is the exact number of entries its complete query returns. Never sum
-folder, tag, city or person counts to obtain a library or category count.
-Counts include videos. Caption the count as photos and videos. Categories can
-cover different subsets of the library, so their counts need not agree.
-Trips spanning two years appear in both sections with year-scoped counts.
+Undated entries remain reachable through All photos and the existing undated sections. Feature flags control presentation. Server visibility controls every count, cover and query.
 
 ## Exact screen compositions
 
 ### Home
 
-Desktop at 1365 by 768 uses a centered content column with a 1200 CSS px maximum
-width and 24 px outer padding. A compact leading title establishes the gallery.
-The home-only Search control is a 72 px square with a 32 px magnifier and visible
-Search label. Settings is a 48 px icon control with an accessible label. Neither
-control occupies a navigation toolbar. Mosaic categories form three columns
-with 16 px gaps. Desktop category images use a 16:9 footprint with four mosaic
-cells above the title and count.
-The two-row arrangement can show six supported categories without a sidebar.
+Home keeps the current bar, category strip and year rows. It does not use mosaic category tiles.
 
-Phone at 390 by 844 uses 16 px outer padding, two category columns and 12 px
-gaps. Search has the same large target beside the title area. Category images
-use a square footprint. Titles and counts remain below the image. Home scrolls
-vertically and has no bottom tab bar. One available category occupies one tile,
-not a stretched full-screen feature card. All photos is always a real photo
-tile, not a text-only navigation button.
+Each year contains a horizontal row of album cards. Ordinary album covers contain one to four photos. Titles, full folder paths and counts remain below the cover.
 
-The fixed category order is Years, Places, People, Trips, Albums, All photos.
-Omitting an unavailable category closes the gap. Home owns no selected photos
-and no persistent action menu. A Return control appears only for a known
-in-app origin, such as a Home excursion from a photo.
+Search uses the existing inline Home search surface. Search drafts and submitted queries remain separate. Home opens the year rows or Recent photos.
 
 ### Category
 
-The leading edge contains Return and Home as distinct 48 px icon controls.
-The heading names the category. There is no Search control or Menu catalogue.
-The content area scrolls vertically through years, newest first. Each year
-heading names the year and the category's distinct photo/video count.
-Each year has one horizontal strip of group tiles. Desktop group covers use
-240 by 160 CSS px at the reference width. Phone uses 156 by 120 px and reveals
-part of the next tile. The cover is a mosaic of up to four matching photos. Horizontal gaps are 16 px
-on desktop and 12 px on phone. A partial next tile signals another discrete
-group. The category heading includes a 64 by 48 px mosaic identity image
-from the selected Home tile, not a separate hero section. This small identity
-is not a valid destination for the required mosaic unpack effect.
-Title, group kind where needed, and scoped count sit below the mosaic.
-Long titles occupy at most two visual lines. The full title remains accessible.
+Categories retain their existing row layout, paging and native scrolling. Users uses user rows with pictures and follow controls. People uses one face cover per card.
 
-Desktop strips expose Previous groups and Next groups buttons only when hidden
-groups exist in that direction. Phone supports horizontal touch scrolling and
-keyboard focus. Keyboard and pointer users have the same button path. The
-buttons move the strip, not the category or the photo query. No strip advances
-automatically. The year heading is not another required navigation step.
+Ordinary group covers retain their current footprint. Desktop cards are 260 CSS px wide. Phone cards occupy 82 percent of their rail. Ordinary covers use a 3:2 ratio. People covers remain square.
+
+One photo fills the cover. Two photos use equal columns. Three use a left half and two right quarters. Four use equal quarters.
+
+Cells retain their positions while images load. Missing images use neutral cells. The card remains one link with one accessible name.
+
+Previous groups and Next groups move the rail. Touch and keyboard scrolling remain native. A rail never advances automatically.
 
 ### Photos and Home search results
 
-A category group's photos use the retained justified stream. A compact heading
-shows Return, Home, group title and exact result count. Select photos is a
-contextual editing action when enabled. There is no permanent search field,
-Tag tab, Info tab or general navigation menu.
+Photo groups and search results retain the justified stream and exact server query. Graphics do not change selection, paging, search submission or result counts.
 
-Home Search is an inline Home mode, not a modal over the library. Activating
-the large icon reveals one input and Search submit button in the content area.
-The input label is Search photos. The hint reads Describe a photo, or choose a
-tag, folder or date. Suggestions occupy the same content column and use photo
-covers with readable labels. Submitting shows matching photos below the input.
-The route `/search/:term` represents this Home search-results mode. The input
-therefore belongs to Home search, not to every result surface.
+A mosaic opens the stream immediately. Only matching, visible destination photos can receive the unpack transition. A heading badge is not a destination.
 
-During editing, the last submitted photos remain visible with their submitted
-query heading. A changed input does not relabel those photos as new results.
-Enter or Search submits the draft. A suggestion submits its exact server query.
-A visible Clear search returns to Home categories without discarding the draft.
-Return from a photo restores the Home results, input and photo position.
-Category, album, viewer and map surfaces expose no search icon or input.
-Home always opens the category mosaic root. The retained search draft and
-submitted query stay separate from the Home destination. Activating Search on
-Home restores the draft and can resume its submitted results. Return on Home
-restores the exact preceding deeper view, including a search-opened photo.
+Browser Back restores the prior surface and position. Returning from a viewer preserves the submitted search, draft and photo anchor.
 
 ### Viewer, editor and Settings
 
-Viewer chrome contains Return and Home on the leading edge. Contextual photo
-actions use one compact Actions control at the trailing edge. Actions contains
-Edit tags, Details, Find similar photos, permitted originals and Copy link.
-It is not a catalogue of screens. Phone and desktop use the same meanings.
-A one-result viewer shows no movement arrows. A multi-result viewer supports
-tap arrows, keyboard movement and swipes. Zoom and native video controls stay.
-Panels preserve the current photo target. Playback hides optional chrome.
+The viewer keeps Home and its open toolbox. Tool labels controls the toolbox labels. The bar has no Return button.
 
-Selection shows one count, Edit tags and Done. Opening the editor hides that
-selection strip because the editor owns the count and Done. The editor has
-selected thumbnails, count, current tags, Add tag and Add, optional Recent tags,
-and named Sending, success or Retry state. No album navigation lives there.
-Only loaded selected IDs receive a write. Home or Return clears selection but
-retains exact pending events and retries in application memory.
+Browser Back goes back. Escape uses the existing back behavior. Swipe up or wheel down opens Details. Swipe down goes back. Zoom and native video controls retain their behavior.
 
-Settings is a small Home panel with one relevant switch: Debug detection,
-off by default. It is a local session preference, not server administration.
-Closing Settings returns to the same Home position and search draft. Enabling
-Debug detection explicitly opts into raw face/object overlays, model labels,
-estimates and confidence values in viewer Details. The active diagnostic view
-states Debug detection. Disabling the switch removes both overlays and raw
-rows. The legacy annotation preference does not grant this opt-in. The switch
-is absent when annotations are disabled, and shared viewers never show debug.
-User-facing People consists of named supplied tags and remains independent of
-Debug detection. Normal Details shows useful date, location, filename,
-dimensions and available camera values, with technical ID last. Raw object
-classes, face age/gender estimates and confidence numbers are diagnostic only.
+Selection and tag editing retain their current targets, pending events and retry behavior. Graphics never own editing state.
+
+Animations defaults off. The saved preference enables these effects. Reduced motion overrides the preference and uses cuts.
+
+Debug → Show annotations controls detection diagnostics. Graphics failures appear only in Debug and the console. They do not appear as photo-loading failures.
 
 ## Navigation and restoration
 
-The URL owns category, selected group query, submitted search and photo ID.
-The current group heading carries a 64 by 48 px matching cover sample beside
-the title. That identity gives a level transition a real photo endpoint.
-Use `/browse/:category` for category rails and `/photos?q=<complete-query>`
-for All photos and every dated/undated group stream. Nonempty Home search uses
-`/search/:term`. An empty search submission opens All photos at `/photos?q=`.
-Viewer, similar, face and map keep their existing query semantics. A copied
-photo-list link keeps its layout and query without a hidden in-app origin marker.
-Without saved group title metadata, its heading reads Photos with the query.
-No new query key or persisted album record is introduced.
+Routes retain the existing category, query, search and photo meanings. Group cards submit the complete server query unchanged.
 
-Home and Return are different operations. Home enters the category mosaic root
-with its retained vertical position. It never redirects to saved search results.
-Return visits the preceding in-app surface. Return pops a known browser entry
-rather than pushing another copy of its destination. Home on Home is a no-op.
-A Home excursion from a photo creates at most one Home entry. Returning from
-that Home restores the photo without creating a Home/photo history loop.
-Panel open/close, row scrolling and draft input do not push history entries.
-Ordinary category, group and photo selections do push meaningful entries.
-Browser Back and Forward restore the same snapshots as Return.
+Home opens the Home surface. Browser history owns Back and Forward. Escape retains the viewer and slideshow back behavior. A direct viewer or slideshow link uses the existing internal parent.
 
-Each saved view contains only route, query, submitted search, search draft,
-search expansion, focused control key, photo anchor ID with numeric result offset and pixel delta, vertical category
-anchor with numeric section offset, and up to eight nearby rail group anchors
-with numeric offsets and pixel deltas.
-A rail anchor uses group identity, not only its array index. Snapshots contain
-no Page objects, entries, covers, descriptors, event copies or whole catalogue.
-Native browser history owns Back and Forward. There is no parallel navigation
-stack. At most 32 keyed position snapshots remain in memory. Eviction discards position
-metadata only. URL semantics remain usable. The retained Home mosaic state,
-search draft and current view survive eviction. Reload preserves URL meaning
-but not unsubmitted drafts
-or exact positions. No session storage or browser catalogue cache is added.
+Graphics do not push history entries or keep a second navigation stack. The existing bounded position snapshots retain focus and scroll anchors. They do not retain images, entries, pages or graphics resources.
 
-Restoring photos requests the existing `around` page for the anchor. Restoring
-a rail requests the page containing its stable group key. A server reply
-supplies that page's offset. Deleted or hidden anchors use the nearest valid
-saved offset, then the first available item. No hidden photo is substituted.
-The UI states that the group is empty when its members disappear.
-SSE invalidates counts and visible rails and refetches current anchors.
-Selection never survives a route change. Pending tag events keep their original
-IDs and target lists. A bootstrap, authentication failure or shared-scope entry
-clears ordinary navigation snapshots. Every refetch applies server visibility.
+Photo restoration uses the existing `around` request. Rail restoration uses the stable group key. Missing anchors use the existing saved-offset fallback.
 
-A direct deep link has no external-history Return. Its Return icon uses a
-known internal parent: photo to its query photos, group photos to category when
-an origin exists, otherwise Home. The tooltip and accessible name state the
-actual destination. Home and Return never navigate outside the gallery.
-Shared viewers expose neither Home nor query-expanding Return, category links,
-search, similar/face destinations nor debug. Permitted originals, single-photo
-tag edits and ordinary copy-link behavior retain the server's access limits.
+SSE refresh, authentication changes and shared-scope entry cancel graphics. Every refreshed response applies server visibility. Selection and pending writes retain their existing lifecycle.
+
+Shared viewers keep their access restrictions. Graphics add no query-expanding destination.
 
 ## Server browse projection
 
-The current suggestion response is not a complete browse index. It has no
-paging offset or total. Lists stop at 1000 groups. Year covers are erased.
-Single smallest previews cannot guarantee a useful mosaic. A small additive
-browse projection on `/api/suggest.json` resolves these limits. It reuses the
-existing generation metadata, visibility executor and group aggregation.
-It adds no grouping engine, inference call, result cache or browser catalogue.
+`GET /api/suggest.json` retains its suggestion and opt-in browse modes.
 
-Requests without `browse` retain the suggestion contract of spec 2/5.
-Requests with `browse` return a `browse` object with exactly one requested
-level. Unknown categories, incompatible parameters and invalid group anchors
-return a visible 400. Feature-disabled categories are rejected, not expanded
-into a broader library query.
+Browse modes are `home`, `years`, `albums`, `places`, `people`, `trips` and `users`. Their existing visibility checks, feature flags, scopes, ordering and paging remain authoritative.
 
-| Request | Parameters | Browse object |
-| --- | --- | --- |
-| Home categories | `browse=home`, optional `q` | Visible categories in fixed order, library distinct count |
-| Category sections | `browse=years|albums|places|people|trips`, optional `q`, `offset`, `limit`, optional `around` section key | Section rows, total section count, actual offset and limit |
-| Section groups | Same category plus `section=<server-section-key>`, optional `q`, `offset`, `limit`, optional `around` group key | Group rows, total group count, actual offset and limit |
+Home returns category controls. It supplies no category mosaic or provisional first-row seed.
 
-The `q` parameter constrains visible members through the shared executor. Home
-uses empty `q` within the user's server filter. No client-supplied scope changes
-that access boundary. Section keys are stable identifiers for a year or the
-undated partition. Group keys combine kind and exact source identity. They are
-not numeric array offsets. `around` resolves a key after visibility filtering.
-A missing key returns 404, allowing the caller's explicit position fallback.
+Section pages describe years, undated sections or users. Group pages contain the existing keys, titles, kinds, counts and complete queries. Folder titles contain the full path. People retains its `face` crop. Users retains its section pictures and follow behavior.
 
-A category row contains `key`, `title`, `count`, `covers` and a bounded `seed`.
-The seed names its first section and at most four first group rows, each with
-one decoded-candidate cover sample. A category mosaic uses these destination
-member samples when available, avoiding duplicate IDs. This handoff fixes real first-rail cover slots while the category request is
-pending. Source and destination sample layouts remain frozen through the effect.
-A one-cover seed must not turn into a four-cell mosaic during or after settling. It is current-view
-data, not a reusable query-result cache. Later pages replace seed metadata
-through the usual request/SSE checks. All photos also
-contains its complete `query`. A section row contains `key`, `title`, `count`
-and its complete `query`. The seed section supplies its total group count,
-actual offset and limit so its provisional payload does not imply completeness. Case-insensitive tag/city equivalents form one group under the existing
-comparison rules. Their display spelling is the bytewise-smallest stored spelling.
-Folder identity stays exact and case-sensitive. A group row contains `key`, `kind`, `title`, optional
-`subtitle`, `count`, `query` and `covers`. Folder rows include the full path for
-accessible disambiguation. Count means matching media entries, never groups.
-`total` at a paged level means the number of section or group rows.
+Ordinary group `covers` contains up to four distinct visible members with valid still previews. Preserve the existing eligible first-cover choice. Fill remaining positions from the newest eligible members, with full ID as the tie-breaker.
 
-At every level, the browse object names `level` as home, sections or groups,
-its `category`, normalized `scope`, and `count` of distinct eligible entries.
-Home contains `categories`. Section pages contain `sections`. Group pages
-contain `groups`. Paged objects also contain `offset`, `limit` and row `total`.
-No standard suggestion list is required in an opt-in browse response.
+People retains one cover and its face crop. Category controls and user pictures do not become mosaics.
 
-`covers` contains up to four distinct member samples. Each sample contains its
-entry ID, type, dimensions and size-sorted image-preview paths. Members sort by
-date descending and full ID ascending for equal dates. Choose the first four
-members with valid image previews. Videos use existing still-image preview
-artifacts, never the playable file as an image source. Missing previews reduce
-the mosaic cells. With no previews, show the neutral photo placeholder and
-text; do not use a stock photograph. Samples expose no hidden members, original
-paths, vectors or descriptors. The browser chooses preview size for the cell
-and device pixel ratio through the existing preview utility.
+A sample contains its full entry ID, media type, dimensions and sorted preview paths. Videos use existing still previews. Samples contain no vectors, descriptors or original-file paths.
 
-Sections sort by year descending with Without a date last. Years puts All
-photos in the year first. Remaining groups sort by their newest member's date
-descending, then key ascending. Category sections and group pages use a default
-limit of 12, maximum 48, and nonnegative offset. A request retains one generation
-for counts, covers, ordering and queries. Pages can shift between generations.
-SSE refresh and key-based restoration handle that change without a page cache.
+Each response uses one database generation. Counts, covers and queries refer to that generation. The browser submits each returned query unchanged.
 
-The server constructs complete ready queries including `q`, year or undated
-scope and the group predicate. It composes parsed expressions using the existing
-query mechanism and validates membership. A scoped request's standalone tag
-query is not sufficient. The browser submits the returned query unchanged.
-Place labels reflect actual city fields; country hierarchy and personal-place
-derivation remain outside scope. A person tag is a named tag group, not evidence
-of face recognition. A journey tag is supplied membership, not an inferred trip.
+Existing limits remain: 48 rows per page, four concurrent browse requests, eight retained rails and 768 retained group rows. A group page has at most 192 cover samples. The photo window retains at most 600 items.
 
-The projection remains complete above 1000 groups through offset paging.
-Each visible rail has at most one current and one adjacent page loaded.
-Offscreen rails retain anchors, not group payloads. At most eight rails and
-768 group rows remain in memory, with at most four group requests in flight.
-Only visible and next-to-visible sections request group payloads. Home issues
-one category request and requests no per-tile entry details. A selected group
-uses normal paged thin search responses. At most three 200-item photo pages
-remain loaded; older pages are evicted while visible/focused row geometry and anchor position
-stay stable. Eviction never drops the visible/focused page. When a new page
-cannot fit safely, refetch/reset around the captured anchor and numeric offset.
-DOM virtualization alone does not satisfy this memory bound.
+No result cache, provisional query result or additional endpoint is introduced.
 
 ## Search boundary and extension
 
@@ -367,215 +149,200 @@ contract before any category claims that capability.
 
 ## Discrete scroll and real photo transitions
 
-Native category scrolling uses mandatory snap at whole year-section starts.
-Each section has start alignment and a normal stop. Native
-horizontal rails use mandatory card-start snap and normal stops. Native flings
-can pass intermediate cards and sections before settling at a defined stop. Scroll
-padding keeps a settled heading below the navigation controls. Programmatic
-rail arrows advance one viewport and align to a reachable card boundary. Smooth travel ends at a discrete position, but wheel
-and touch momentum remain browser-owned. Vertical wheel motion over a rail
-still scrolls the page. No wheel-axis remapping or custom gesture framework is
-introduced. A section taller than the scroll viewport permits native interior rests while
-its snap area covers that viewport. Its entry and exit remain discrete.
-Absolute jumps such as Tab, a scrollbar drag or history restoration can skip
-intervening stops. No contract promises one section per wheel event. A short library gains no
-empty padding that pretends more sections exist. Interrupted loading keeps the
-current section and tile anchor stable, not an obsolete numeric offset.
+Native year and rail snapping remain unchanged. Vertical wheel movement over a rail scrolls the page. Tall sections permit native interior rests. Photo streams and search results do not gain year snapping.
 
-Actual WebGL unpacks the clicked mosaic into the next level. One temporary
-canvas is pointer-transparent and hidden from the accessibility tree. Up to
-four already-decoded visible source cells separate and settle into matching
-destination covers or photos. Each cell keeps its actual member ID, source
-crop and destination crop. A shader samples one bounded texture atlas. A CSS
-transform alone does not satisfy the WebGL contract. Destination labels and
-controls remain DOM content throughout.
+An ordinary group mosaic can unpack into matching photos in its stream. The transition uses up to four decoded source cells. Each cell keeps its full member ID and its actual source and destination crop.
 
-The activation task commits the route, query request and destination controls.
-The effect starts at the next available frame from already-ready images.
-Instant means immediate acknowledgement and effect start, not a zero-duration
-animation or a hardware-independent latency promise. Warm one small context
-and program when Home covers are ready and motion is enabled. There is no idle
-RAF, pre-uploaded texture catalogue or wait for shader compilation on activation.
-An activation before warm-up reveals the destination DOM directly.
+The activation task commits the route, starts the query and exposes destination controls. One pending attempt can wait up to 120 ms for accepted destination data, layout and decoded images.
 
-Level unpack takes 200 ms and reverse pack 180 ms. The first 40 ms separates
-matching cells by at most 8 CSS px and scales them at most 1.025. The remaining
-time settles the cells into their exact rectangles and crops. All cells start
-and settle together. There is no sequential stagger, spring or oscillation.
-Photo open takes 240 ms, close 180 ms and adjacent-photo crossfade 160 ms with
-at most 20 CSS px directional travel. Labels reveal over 120 ms. The easing is
-cubic-bezier .2, .8, .2, 1. These values are design judgments. Cell endpoints,
-not a virtual camera, communicate the change of level.
+The attempt uses only the current route's accepted query response. Old results, guessed rectangles and offscreen destinations are ineligible.
 
-Only ready cells with matching destination positions animate. Tiny heading
-identity badges do not satisfy unpack success. Cold group pages need a bounded
-first-row handoff with stable photo IDs, layout dimensions and crops before
-any matched cell animates. An API wait cannot manufacture a known endpoint. Two ready cells
-never wait for two pending decodes. No matching endpoint means direct DOM
-reveal. No original, new preview fetch or destination request blocks navigation.
-A second activation cancels the effect and discards its resources immediately.
-It does not queue another animation. Loading below uses fixed geometry and
-static neutral placeholders. The effect is not applied on every scroll tick.
+Start as soon as any matching cells are ready. Ready cells do not wait for other cells. After 120 ms, reveal the destination DOM and discard the attempt. A later response does not replay it.
 
-Reduced motion disables spatial WebGL effects and smooth programmatic scrolling.
-The same DOM actions, route changes and focus restoration remain. WebGL failure,
-unsupported contexts or context loss immediately reveal the destination DOM.
-Graphics failure is logged and appears only in Debug settings. Navigation still
-succeeds, so there is no user-facing error that implies the photo failed.
-A restored context can serve a later transition but never replays an old one.
-Resize, orientation change, backgrounding and unmount cancel animation and
-restore the current DOM anchor. No queued animation chain survives interruption.
+Unpack takes 200 ms. During the first 40 ms, separation is at most 8 CSS px and scale is at most 1.025. Cells then settle together into their measured destinations.
 
-One warmed context and one shader program serve at most two textures. One
-RGBA atlas is at most 1024 by 1024 px and contains at most four decoded preview
-cells. Insets and UV clamping prevent bleeding between cells. A second texture,
-at most 1024 px on its long edge, is reserved for adjacent-photo crossfade.
-Canvas pixel ratio is at most 1.5 and its backbuffer at most 2000000 pixels.
-Known owned allocations have a 24 MiB budget, computed from atlas, textures and
-rendering-buffer sizes. Depth/stencil and unneeded multisampling are disabled.
-Browser/driver overhead is not measurable through WebGL and is not claimed as
-a proven process-wide GPU cap. Textures and per-effect buffers are deleted on
-completion. The warmed program/context can remain, but idle state has zero
-textures, queued RAF, upload or overlay. No originals, offscreen-photo catalogue
-or per-frame GPU readback/query is permitted.
-[WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)
-support bounded resources and explicit deletion. Native snap semantics follow
-[CSS scroll snap](https://drafts.csswg.org/css-scroll-snap-1/). Exact allocations,
-timings and geometry above are the chosen Reveries contract.
+Viewer open takes 240 ms. Viewer close takes 180 ms. Both use the same renderer with one photo. The destination uses the painted image rectangle, including its contained aspect ratio.
+
+Geometry uses `1 - (1 - t)^3` easing. There is no spring, stagger, gesture framework or virtual camera.
+
+Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain deferred. Slideshow transitions follow the separate contract below.
+
+One temporary overlay is pointer-transparent and hidden from accessibility APIs. Labels, controls and accessible images remain in the DOM.
+
+The DOM remains visible until the first successful graphics frame. Only participating image pixels are hidden during the effect. Cleanup restores those pixels before removing the overlay.
+
+A second navigation cancels the current attempt or effect. Scrolling, resize, orientation change, backgrounding, relevant panel changes and unmount also cancel it. Cancellation leaves the current DOM usable.
+
+Reduced motion or disabled Animations uses a cut. Missing images, unavailable WebGL, shader failure and context loss use the DOM fallback. A restored context serves only later effects.
+
+One warmed WebGL context and one linked shader program serve browsing and slideshow effects. The program contains one vertex shader and one fragment shader.
+
+One RGBA atlas is at most 1024 by 1024 pixels. Browse effects use up to four regions. Slideshow effects use two. The atlas contains complete downscaled images so crop interpolation remains possible. Gutters and clamped coordinates prevent bleeding. There are no mipmaps or additional effect textures.
+
+The staging canvas is also at most 1024 by 1024 pixels. Canvas pixel ratio is at most 1.5. The drawing buffer contains at most 2,000,000 pixels. Depth, stencil, antialiasing and preserved drawing buffers are disabled.
+
+Accounted allocations remain below 24 MiB:
+
+| Allocation | Maximum |
+| --- | ---: |
+| RGBA atlas | 4 MiB |
+| RGBA staging canvas | 4 MiB |
+| Two accounted RGBA drawing surfaces | 16,000,000 bytes |
+| Geometry buffer | 1 KiB |
+| Total | Less than 23.27 MiB |
+
+This is an allocation budget, not a process-wide GPU-memory claim. Browser image decodes and driver allocations remain outside that accounting.
+
+Warm the context after a visible image decodes and Animations is enabled. An activation never waits for compilation. Explicit resource deletion and bounded drawing buffers follow [WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices).
+
+Completion deletes the atlas and effect buffers, releases image references and reduces canvas dimensions to one pixel. The context and program may remain warm.
+
+Idle graphics code has no RAF, timer, texture upload or visible overlay. The slideshow retains its single dwell timer. Production code performs no per-frame GPU readback or status query.
 
 ## Empty, failure, privacy and input states
 
-| State | Surface behavior |
-| --- | --- |
-| Empty library | Home says No photos yet; Refresh retries loading; no fake category tiles |
-| Category has no members | Heading remains; No photos in this category; Home and Return stay available |
-| Empty search | No matching photos; Edit search and Clear search remain in Home search |
-| Category or rail request fails | Named inline error and Retry for that request; loaded independent rails remain usable |
-| Stale request finishes | Sequence/cancellation checks prevent it replacing the current route or draft |
-| Write fails | Named error and exact Retry remain reachable in tag editing; no false saved message |
-| Photo disappears | Photo not available; Return restores the origin without substituting a hidden member |
-| No preview | Neutral placeholder, real name and count; tile still opens the real query |
+Empty libraries, empty groups, missing photos and request failures retain their existing messages and actions. Graphics do not delay errors or retries.
 
-`date` hides Years. `tag` hides People, Trips and tag-based albums.
-`people` and `journey` suppress their corresponding supplied-tag categories.
-`map` hides Places and map actions. `edit` removes selection and tag mutation.
-`search` removes the Home Search control and input. `annotation` suppresses
-Debug detection even when local debug is on. `nav` suppresses viewer navigation
-and query-expanding links. Category flags affect presentation, not authorization.
-Unknown flags retain existing semantics. Empty filtered libraries cannot leak
-category counts, people names, trip titles, folder paths or mosaic samples.
-A disabled date feature uses a single All dates section for enabled non-year
-categories, without exposing hidden date headings.
+Missing previews use neutral placeholders. A failed effect reveals the destination DOM. It does not turn successful navigation into an error.
 
-Tiles are buttons or links with category/group name and count. Enter or Space
-activates a focused button. Tab order follows vertical sections and visual
-left-to-right tiles. Focusing an offscreen tile scrolls only the necessary rail.
-Touch horizontal movement never activates a tile or starts photo selection.
-Normal arrow keys scroll a focused rail; viewer movement shortcuts stay in the
-viewer. `/` opens or focuses Home search only on Home. Escape closes the active
-panel first, then exits selection, then returns from the viewer. It never
-silently clears the search draft. Return restores focus to the selected tile
-when it exists. Drag-only controls have button or keyboard alternatives.
+Feature flags retain their current behavior. People and personal tags follow specs 4/3 and 4/4. Graphics cannot expose a hidden member through a cover, transition endpoint or slideshow predecessor.
 
-No photos leave the gallery for browsing or debug. Semantic text follows the
-configured inference boundary. OpenStreetMap requests retain their existing
-external behavior only when the map is explicitly opened. Debug consent is
-session-local and resets on reload. It changes display, not extraction or
-server access. Browser preferences do not grant access to another user.
+Group cards remain links. Keyboard activation, focus restoration, native scrolling and viewer controls work without graphics. Text inputs and native video controls retain their keyboard behavior.
+
+Browse graphics send no photos outside the gallery. Slideshow planning makes no inference request. Existing semantic search and explicit map requests retain their boundaries.
 
 ## Budgets and acceptance
 
-The runtime gallery limit remains 512 MiB. Browser production code stays within
-3500 handwritten TS/TSX lines and 452000 shipped JavaScript bytes. Browse adds
-no dependency. Home contains at most six category tiles, 24 cover samples and 24 seed group
-rows. Seed rows reuse the mosaic samples; they do not multiply image payloads.
-Paged browse responses contain at most 48 rows and 192 samples. The client
-loads at most four browse requests concurrently and never requests the full
-catalogue, descriptors or all historical pages. The retained 100000-entry
-latency gate records browse projection p95 at a target of 200 ms for each
-level. A miss blocks an unqualified performance claim; it does not authorize a
-cache or weaker assertion. RV169 and spec 2/5's separate latency gaps stay named.
+The gallery retains its 512 MiB runtime limit. Graphics add no dependency.
 
-Acceptance examples cover real responses and actual rendered output:
+The browser limits are 463,000 shipped JavaScript bytes and 3,800 handwritten TS/TSX lines.
 
-1. A library with years, cities and folder albums shows real Home mosaics. Years
-   then a folder in 2024 reaches exactly that folder's 2024 photos in two selections.
-2. A parent folder excludes child-folder members. Overlapping tags do not inflate
-   section/category counts. Every mosaic entry belongs to the target query.
-3. A library with no supplied person/journey tags shows no People or Trips tile.
-   Adding a supplied person tag exposes only that tag's visible members.
-4. A category with 1201 groups reaches its final group through paging. Equal counts
-   have stable tie ordering. No caption claims that a truncated sample is complete.
-5. Home Search submits sunset at beach, opens a photo, and returns to the same
-   result anchor, query and draft. Home from that photo shows category mosaics.
-   Return restores the photo.
-6. Years is scrolled to 2019 and its rail is scrolled sideways. A group, photo,
-   Home excursion and Return restore both positions without a navigation loop.
-7. A missing or newly hidden anchor produces the documented fallback. API counts,
-   mosaic samples and restored pages reveal no hidden user-filtered member.
-8. Normal Details contains no raw detection labels or object/face boxes, including
-   when a legacy annotation preference is true. Explicit Debug detection exposes
-   diagnostics, marks the mode and resets on reload. Shared scope never exposes it.
-9. Three selected photos receive one exact tag event. The editor shows one target
-   count and one Done exit. Failed writes retain targets after a Home excursion.
-10. Desktop at 1365 by 768 and phone at 390 by 844 match SCREENS. At 320 CSS px,
-    titles, Home, Return, Search and editor Add/Done remain usable without page overflow.
-11. Keyboard-only category/rail/stream/viewer/search/editing paths work. Browser
-    tests exercise reduced visual-viewport height, focused inputs, scrolling and
-    resize events to keep Search, Add and Done reachable. Record tested browsers
-    and viewport limits. Those checks do not certify a physical phone keyboard.
-    Physical-device access is unavailable and remains a stated verification limit,
-    not an invented approval gate.
-12. A four-ready-cell fixture proves a real atlas, shader draw and member-ID mapping.
-    First/intermediate frames show mosaic separation and unpacking into matching
-    covers. Final rectangles/crops match within 2 CSS px, without a stuck duplicate.
-    Click-to-route/control response and first draw use one test clock, with observed
-    timings reported for the named environment. A held destination request does not
-    delay route/actions or ready-cell motion. Two ready cells do not wait for two
-    pending images. A second click during the lift ends on the second route.
-    Reduced motion has no spatial effect. Forced context loss and disabled WebGL
-    preserve the same tasks. Twenty opens/closes leave no transition textures or
-    idle RAF. Resize during a transition leaves no blank or stuck layer.
-13. Horizontal rails settle within 2 CSS px of a tile stop. With enough real year
-    sections to overflow, category scrolling settles within 2 CSS px of a year
-    start or clamped final position. A tall section at 200 percent text remains
-    readable at interior rests. Entry/exit reach adjacent sections. Tab can reach
-    later years directly. Vertical wheel over a rail still scrolls the page.
-    Focus and Return restore the same tile/section after loading and SSE.
-    Search-results and photo-grid scrollers have no mandatory year snap.
-14. Native local Playwright flows cover prefix, auth, share restrictions, history,
-    paging, video still covers, SSE and exact writes. Vitest checks state transitions,
-    memory bounds and flags. Spec lint, typecheck, build and size gates pass.
+Browse retains its paging, concurrency and memory bounds. Record browse projection p95 against the existing 100,000-entry fixture and 200 ms target.
 
-No acceptance claim exists until those checks run on the implementation.
+Measure complete slideshow scheduling on 100,000 entries. Include a related sequence with compatible 768-dimensional embeddings. Record incremental latency, allocations and gallery RSS. The initial incremental p95 target is 200 ms on the named test host.
+
+A missed target requires a reported scope or budget decision. It does not authorize a cache or an unqualified performance claim.
+
+Acceptance covers these cases:
+
+1. Home shows year rows and album groups. Without dated rows, Home shows Recent photos.
+2. Exact folders exclude descendants. Overlapping groups preserve distinct counts.
+3. Automatic People and personal tags retain the contracts of specs 4/3 and 4/4.
+4. More than 1,000 groups remain reachable through paging.
+5. Search, viewer visits and Back preserve query, draft and photo position.
+6. Category and rail restoration preserve stable anchors through paging and resize.
+7. Hidden or deleted members never appear as covers, endpoints or slideshow predecessors.
+8. Detection diagnostics remain separate from ordinary Details.
+9. Selection, tag writes and exact retries retain their current targets.
+10. Desktop, phone and 320 CSS px layouts keep controls and full folder paths usable.
+11. Keyboard navigation and reduced viewport height retain usable search and editing controls.
+12. Four ready mosaic cells produce real atlas uploads and shader draws. Intermediate frames prove member-ID mapping and crop interpolation. Final geometry differs by at most 2 CSS px. Two ready cells do not wait for pending images. A held response beyond 120 ms uses DOM fallback. A second activation ends on the second destination. Context loss, resize and twenty open/close cycles leave no stuck image, texture or idle RAF.
+13. Native rails and year sections settle within 2 CSS px of their valid snap positions. Tall sections remain readable at 200 percent text. Wheel, focus, Back and SSE restoration retain their behavior.
+14. Native local browser flows cover prefixes, authentication, shares, history, paging, videos, SSE and writes. Component tests, spec lint, typecheck, build and size checks pass.
+15. The same seed and photo facts produce the same slideshow plan. Page boundaries and `around` requests preserve that plan. Unrelated pairs use the default distribution. Similar related pairs use a quiet fade.
+16. Slideshow frames prove crossfade, wipe and zoom output. Unknown effects, disabled effects, reduced motion and WebGL failure retain playback and controls. Repeated browse/slideshow switches preserve the single-context resource limits.
+
+Record browser, viewport, device scale, graphics backend and build hash with visual results. Software-rendered browser tests do not prove physical-phone GPU performance.
+
+No implementation acceptance claim exists until these checks run.
 
 ## Later fullscreen, TV and slideshow interactions
 
-The later viewer initially gives the contained photo the available viewport.
-Ordinary vertical scrolling crosses the photo-to-details boundary and shrinks
-the photo into a stable visible region while useful Details continue below.
-Scrolling back restores the photo presentation. The boundary follows actual
-layout geometry and preserves photo ID, query, focus and scroll position. Raw
-detection output remains debug-only. Native scroll and reduced motion remain
-usable without a GPU or a gesture framework. V1 keeps its simple panel viewer.
+### The server chooses slideshow transitions
 
-The later target includes documented TV/keyboard photo navigation and visible
-shortcut help, with equivalent buttons and no keyboard interception while
-editing text or operating native video controls. A basic slideshow has both a
-shortcut and a visible start/pause button, operates the current ordered query,
-and pauses for user interaction. It adds no inference, adaptive duration engine,
-new collection model or automatic soundtrack. Useful top photo actions stay
-contextual; a generic route menu is not introduced. Those capabilities are not
-V1 implementation requirements.
+The slideshow retains its ordered query, controls, captions, video posters, page window and server-computed `play` durations.
 
-The advanced target must prove budget fit before graphics implementation. The
-verified source baseline leaves only 5607 shipped JavaScript bytes under the
-452000-byte cap. An advanced change needs an inspectable byte/line allocation
-and measured savings from displaced source paths, including the bounded
-first-row handoff and renderer. A dependency or relaxed cap is not implied.
-An unpack effect without correct endpoint geometry is not an accepted fallback.
-Direct usable DOM remains the unsupported-context behavior, not proof that the
-advanced visual contract is complete.
+Go computes the complete transition schedule after visibility filtering and ordering, before pagination. Each incoming item carries its predecessor ID and transition plan.
+
+The initial effects are:
+
+| ID | Appearance | Default duration | Strong duration |
+| --- | --- | ---: | ---: |
+| `fade` | Full-resolution DOM crossfade | 300 ms | 300 ms |
+| `wipe` | Soft diagonal reveal | 450 ms | 550 ms |
+| `zoom` | Short zoom dissolve | 500 ms | 600 ms |
+
+Zoom reaches at most four percent scale change normally and eight percent for a strong transition. Effects use no flash, particles, displacement map or additional texture.
+
+The normal distribution is 90 percent fade, seven percent wipe and three percent zoom. These are selection weights, not quotas.
+
+Content changes affect the choice only for related consecutive photos in date order. Date order can ascend or descend. Other orders use the normal distribution.
+
+A pair is related when both timestamps are valid and one condition holds:
+
+- The photos share a UTC day and are at most two hours apart.
+- The photos share a valid shared journey tag and are at most 36 hours apart.
+- The photos cross one UTC day boundary, are at most 18 hours apart, and share a place.
+
+A shared place means GPS positions within two kilometres. If either GPS position is unavailable, matching nonempty city and country values can establish the place.
+
+Within a related pair, compatible SigLIP similarity of at least 0.9 always chooses a 160 ms fade.
+
+Otherwise, a UTC day boundary, GPS movement of at least ten kilometres, or SigLIP similarity of at most 0.55 is a strong change. Strong changes use weights of 60 percent fade, 30 percent wipe and ten percent zoom.
+
+Other related pairs use the normal distribution. Missing facts do not imply a strong change.
+
+SigLIP comparisons require equal model, version, revision and dimensions. Empty, zero-length, zero-norm or invalid vectors provide no similarity fact. Face vectors and legacy similarity hashes do not substitute for SigLIP.
+
+The chooser uses timestamps, shared journey tags, GPS, city, country and existing SigLIP vectors. It adds no extraction field.
+
+Brightness is outside this cut. The existing palette colour is not a measured brightness value. The chooser does not claim to recognize night, day, indoors or outdoors. Embedding distance provides a rough signal for scene and lighting changes.
+
+The seed is a deterministic 32-bit hash of the policy version and both full photo IDs. Go selects the effect, duration, strength and direction. It uses no wall clock or global random state.
+
+The last-to-first loop edge uses the normal distribution. Initial entry into the slideshow has no outgoing photo and uses a cut.
+
+### Slideshow pages carry the chosen plan
+
+Slideshow requests add `slideshow=1` to `GET /api/search.json`. Other search requests retain their existing response.
+
+A slideshow page adds `slideshow: true`, including an empty page. Each item can contain:
+
+```text
+transition:
+  from: full predecessor photo ID
+  id: effect ID
+  ms: duration in milliseconds
+  seed: unsigned 32-bit integer
+  amount: strength from 0 to 1
+  direction: -1 or 1
+```
+
+The destination is the item's own ID. These fields belong to the response only. Database, event, preview and configuration formats do not change.
+
+The server recomputes the complete deterministic schedule for each slideshow page request. It then returns only the requested slice. This keeps the existing browser window and avoids a query cache or playback session.
+
+Direct `/play` bootstrap, paging, retries and loop restart use the same request mode. Switching from Photos to Play cannot reuse an unscheduled page.
+
+One isolated Go package owns fact extraction, sequence detection, weights, seeds and the chooser. Its effect table is plain data. One package-local switch makes every plan a fade.
+
+### The browser plays the named effect
+
+One isolated webapp module contains the effect renderers keyed by ID. Slideshow and browse code do not name individual effects.
+
+The module receives the shared graphics surface, the server plan and two image elements. It returns a cancellation function. Its shader code joins the shared program at warm-up. Effects do not compile programs or create contexts.
+
+The browser does not compare photo facts, choose weights or generate random effects. An unknown ID, invalid plan or mismatched predecessor uses a 200 ms DOM crossfade.
+
+Reduced motion or disabled Animations uses a cut. Unavailable WebGL or context loss uses the plain crossfade when motion is enabled.
+
+The player prepares only the next preview. During a transition, it retains only the outgoing and incoming images. It prepares the following image after cleanup.
+
+A late image keeps the current photo visible. Controls remain usable. A failed image uses the destination's error or placeholder state and retains playback.
+
+The incoming photo's `play` period starts when that photo is first presented. The transition occupies the start of that period. Transition durations never exceed 600 ms.
+
+Pause during an effect settles the destination and pauses its dwell timer. Navigation, visibility changes and unmount cancel effects. Backgrounding pauses playback and prevents catch-up bursts.
+
+Normal forward movement plays the server plan when the predecessor matches. Previous, jumps and stale pages use the plain fallback when it does not match.
+
+### Fullscreen scrolling and TV help remain planned
+
+The fullscreen target connects the contained photo to Details through native vertical scrolling. It preserves photo identity, query, focus and position.
+
+TV work adds visible shortcut help and equivalent buttons. It does not intercept text editing or native video controls.
+
+Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain deferred. Slideshow effects are part of this implementation.
 
 ## Code pointers
 
@@ -586,7 +353,7 @@ advanced visual contract is complete.
 - `packages/webapp/src/AppContext.tsx` — submit, route transitions and bounded view snapshots.
 - `packages/webapp/src/api/usePage.ts` — contiguous photo window and anchor refetch.
 - `packages/webapp/src/api/models.ts` — explicit response types without vectors.
-- `packages/webapp/src/navbar/NavBar.tsx` — surface-owned Home and Return controls.
+- `packages/webapp/src/navbar/NavBar.tsx` — surface controls and the open viewer toolbox.
 - `packages/webapp/src/panels/SearchPanel.tsx` — Home search discovery.
 - `packages/webapp/src/panels/TagPanel.tsx` — target ownership and exact writes.
 - `packages/webapp/src/single/Details.tsx` — useful metadata and gated diagnostics.

@@ -70,109 +70,25 @@ next or previous photo. Escape leaves the slideshow.
 
 ## Later advanced screen target
 
-The following compositions apply to the later advanced target, not the V1
-release. Mosaic Home, real WebGL unpack, fullscreen-photo scroll-to-details, TV shortcut help and
-basic slideshow remain planned advanced requirements.
+This target adds group mosaics, WebGL photo transitions and server-chosen
+slideshow effects to the V1 screens. [Photo browse home](specs/4/1-photo-browse-home.md)
+owns its timings and limits. Fullscreen scroll-to-details and TV shortcut help
+remain planned.
 
-### Screen map
+### Home, categories and photos
 
-| Route or state | Surface | Visible primary actions |
-| --- | --- | --- |
-| `/` | Photo-mosaic Home | Large Search, Settings, real category tiles, All photos |
-| Home Search opened | Inline input in Home content | One input, Search, suggestion tiles, Clear search |
-| `/search/:term` | Home search results | Inline search above matching photos, Clear search, Home |
-| `/browse/:category` | Vertical years with horizontal group rails | Home, real group tiles, strip arrows where needed |
-| `/photos?q=<query>` | Scoped group photos | Home, Select photos when editable |
-| `/view/:id?q=<query>` | Photo or video viewer | Home, Play slideshow from this photo, the toolbox, movement when possible, Escape to go back |
-| `/similar/:id` and `/faces/:id/:index` | Existing query photos | Home, no Search field |
-| `/map?q=<query>` | Existing map | Home, map controls, View photos with query preserved |
-| `/share/:id` | Single visible photo | Restricted photo tools, no Home/search/debug/adjacent movement |
+Home keeps the bar, the category strip and the year rows of album cards. It
+has no mosaic category tiles. Categories keep their rows, paging and native
+scrolling; Users keeps user rows with pictures and follow controls.
 
-All paths respect the configured deployment prefix. Unknown or disabled
-category routes replace history with Home. Existing `/years` opens Years
-rails. `/tags` opens Albums rails. Existing copied year/group links retain their
-query semantics. Copied dated/undated `/photos` links retain their photo-list layout and query. Query URLs never imply extra access.
+An ordinary group cover holds one to four member photos: one fills it, two
+split it into columns, three use a left half and two right quarters, four use
+quarters. People covers stay one square face crop. Cells keep their positions
+while images load. The card stays one link with one accessible name.
 
-### Home at desktop and phone widths
-
-Desktop at 1365 by 768 has a centered column, at most 1200 CSS px wide, with
-24 px outer padding. The title and large labelled Search icon sit in the
-content area. Settings stays quiet at the trailing edge. Up to six real
-category tiles form three columns with 16 px gaps. Category order is Years,
-Places, People, Trips, Albums, All photos. A category image uses a 16:9 mosaic of up to
-four visible member previews. A title and exact photo/video count follow it.
-There is no sidebar, bottom tab bar, persistent query field or route menu.
-
-Phone at 390 by 844 has 16 px outer padding, two columns and 12 px gaps. Category
-image footprints are square. Titles and counts fit beneath the image. The
-whole tile is one activation target. Home scrolls vertically. Search has a
-72 px target and a visible Search label. Settings has a 48 px target.
-Browser Back restores the previous view after a Home excursion from a deeper view.
-The Home root always shows categories, even after leaving a searched photo.
-
-Zero-member or feature-disabled categories stay absent. Years needs valid date
-years. Places needs existing city groups. People needs supplied `person/` tags.
-Trips needs supplied `journey/` tags. Albums uses exact folders and ordinary
-tags. Counts are distinct entries, not summed overlapping groups. No tile
-claims automatic people identification, inferred trips or location naming.
-An empty library says No photos yet with Refresh. It has no decorative groups.
-
-### Category and horizontal rails
-
-Home sits at the leading edge above the category heading. Its
-accessible name states the destination. The heading retains a small mosaic
-identity from the selected Home tile. Vertically stacked year sections sort
-newest first. Eligible non-year categories append Without a date when needed.
-When dates are disabled, those categories use one All dates section.
-
-Each year contains one horizontal group strip. Years puts All photos in 2024
-first, followed by folders and ordinary tags. Albums contains those album
-groups. Places contains cities. People contains supplied named person groups.
-Trips contains supplied journeys. Each tile's query includes the displayed
-year and request scope. Titles never hide that a group is only a year's subset.
-A journey spanning years can appear twice with different scoped counts.
-
-Desktop covers are 240 by 160 CSS px with 16 px gaps. Phone covers are 156 by
-120 px with 12 px gaps. A partial next tile signals horizontal continuation.
-All photo fragments belong to the tile query. Folder/Tag captions distinguish
-album kinds. A folder's full path remains available to assistive technology.
-Long titles wrap to two visible lines. The complete name remains accessible.
-
-Scrolling travels smoothly and rests at discrete positions. Vertical snap is
-mandatory on whole year sections with start alignment and normal stops. Horizontal
-snap is mandatory at card starts. Oversized sections permit interior rests.
-Horizontal buttons move one viewport and settle at a reachable card boundary. Normal wheel motion remains vertical over a
-rail. Touch gestures use native scrolling. Tall sections remain reachable.
-No section or strip advances automatically. Photo-grid and search-result
-scrollers do not use mandatory year snap. Loading retains tile geometry.
-Paging reaches every real group, including those beyond 1000. Group payloads
-load only for visible and adjacent sections; offscreen rows retain anchors.
-
-### Group photos and Home search
-
-Group photos use the justified stream. A compact heading carries Home,
-selected cover identity, group name and count. Select photos appears when edits
-are enabled. The filter chip names a group query by its terms, "Year 2026 ·
-Folder cars", and keeps the query text in its title; any other query shows as
-typed. A tile is named "Open photo from 4 Oct 2026, tagged summer", and opens
-its viewer inside the exact query. Photo paging has a bounded contiguous
-window. Browser Back or viewer Escape restores the anchor photo and pixel delta.
-There is no Search control in group photos, categories, viewer or map.
-
-Search expands inline on Home. One input and Search action sit above suggestions
-or results in the same content column. The hint reads Describe a photo, or
-choose a tag, folder or date. Enter or Search submits the current draft.
-Choosing a suggestion submits the server's complete query. Photos appear below
-the input on `/search/:term`, a Home search variant. During input edits, the
-submitted result heading remains distinct from the draft. A failed search
-shows the error and Retry. No matches shows Edit search and Clear search.
-
-Clear search returns to Home mosaics and retains the draft separately. Home
-from a searched photo also reaches mosaics. Browser Back on that Home restores the
-photo, query and exact origin. Reopening Search restores its draft and allows
-resuming submitted results. Search and browsing never enable selection.
-Structured filters, semantic descriptions and explicit query order remain
-server-owned. Date-descending remains the default, not relevance ranking.
+Photo groups and search results keep the justified stream and the exact server
+query. A mosaic opens its stream at once. Only matching, visible destination
+photos receive the unpack transition; a heading badge is not a destination.
 
 ### Viewer and photo tools
 
@@ -200,13 +116,16 @@ Optional chrome fades after two idle seconds on a fine pointer. Panels and
 keyboard focus keep controls visible. Hidden chrome leaves the focus order.
 A media tap restores it. Playback hides optional chrome; pause restores it.
 
-Up to four ready mosaic cells visibly unpack and settle into matching covers
-between hierarchy levels using an actual WebGL atlas when supported. A single
-photo uses its own matching rectangle/crop transition. Route and controls
-respond immediately; pending images never delay ready cells. DOM content remains authoritative and actionable.
-Interrupted animation immediately yields the destination. Reduced motion,
-missing decoded previews or unsupported graphics use the same DOM task without
-spatial motion. Details on this effect belong in DESIGN.
+Opening and closing the viewer resolves the photo between its tile and the
+painted image rectangle with WebGL when Animations is on. Route and controls
+respond at once; pending images never delay ready cells. DOM content remains
+authoritative and actionable. Interrupted animation yields the destination.
+Reduced motion, missing decoded previews or unsupported graphics use the same
+DOM task without spatial motion. Details on this effect belong in DESIGN.
+
+The slideshow plays the transition the server names for each change: mostly a
+quiet fade, rarely a crossfade, wipe or zoom. Captions and controls stay in the
+DOM, and an unknown or failed effect falls back to a plain change.
 
 ### Selection and tag editor
 
@@ -232,7 +151,7 @@ does not enable debug. The annotation feature flag overrides local consent.
 Show annotations gates both overlays and raw face/object rows. Diagnostic Details
 states Debug annotations. Model labels, age/gender estimates, confidence and
 object classes appear only there. Normal Details contains none of those rows.
-People tiles use named supplied tags and have no dependency on debug overlays.
+People cards show automatic face groups and person names, with no dependency on debug overlays.
 
 Shared viewers expose neither Settings nor debug, Home, search, category links,
 face/similar destinations or adjacent navigation. A copied photo link grants
