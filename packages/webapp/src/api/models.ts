@@ -11,6 +11,16 @@ export interface Item {
   play: number
   lat?: number
   lng?: number
+  transition?: Transition
+}
+
+export interface Transition {
+  from: string
+  id: string
+  ms: number
+  seed: number
+  amount: number
+  direction: number
 }
 
 export interface Page {
@@ -18,6 +28,7 @@ export interface Page {
   offset: number
   limit: number
   months?: {month: string, offset: number}[]
+  slideshow?: boolean
   items: Item[]
 }
 

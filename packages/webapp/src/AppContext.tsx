@@ -35,7 +35,7 @@ function useGallery() {
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768
-  const windowPage = usePage(route.query, route.id, route.shared)
+  const windowPage = usePage(route.query, route.id, route.shared, route.name === 'play')
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)

@@ -153,3 +153,16 @@ func TestBootstrapEscapesStoredTextAndEntrySuppliesTagQueries(t *testing.T) {
 		t.Fatalf("unrepresentable tag = %+v", entry)
 	}
 }
+
+func TestPlayBootstrapIsASlideshowPage(t *testing.T) {
+	gallery := searchTestGallery(t)
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?slideshow=1", &page)
+	bootstrap := readBootstrap(t, gallery, "/play")
+	if !bootstrap.Page.Slideshow || !reflect.DeepEqual(page, bootstrap.Page) {
+		t.Fatalf("play bootstrap = %+v, search = %+v", bootstrap.Page, page)
+	}
+	if bootstrap := readBootstrap(t, gallery, "/"); bootstrap.Page.Slideshow {
+		t.Fatalf("home bootstrap = %+v", bootstrap.Page)
+	}
+}

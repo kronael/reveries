@@ -11,7 +11,8 @@ import { worker } from '../test/server'
 const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
 
 function play(items: Item[], total = items.length) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage(items, 0, total)}
+  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+    searchPage: {...searchPage(items, 0, total), slideshow: true}}
   return renderGallery('/play?q=tag%3Asummer')
 }
 
@@ -58,7 +59,8 @@ describe('slideshow', () => {
   })
 
   it('disables Pause when a direct link plays an empty list', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch', searchPage: searchPage([])}
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch',
+      searchPage: {...searchPage([]), slideshow: true}}
     renderGallery('/play?q=nomatch')
     expect(await screen.findByText('No photos to play')).toBeTruthy()
     expect((screen.getByRole('button', {name: 'Pause'}) as HTMLButtonElement).disabled).toBe(true)
@@ -147,7 +149,7 @@ describe('slideshow', () => {
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two?q=tag%3Asummer'))
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(reads).toBe(1))
+    await waitFor(() => expect(reads).toBe(3))
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(slide()).toBe('two')
   })
@@ -191,4 +193,19 @@ describe('slideshow', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
   })
+
+  /** Play asks for slideshow pages and never reuses an ordinary page for the same query. */
+  it('requests slideshow pages for a direct link with an ordinary bootstrap page', async () => {
+    const requests: URLSearchParams[] = []
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      requests.push(new URL(request.url).searchParams)
+      return HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), slideshow: true})
+    }))
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([item({id: 'old'})])}
+    renderGallery('/play?q=tag%3Asummer')
+    await waitFor(() => expect(slide()).toBe('one'))
+    expect(requests.filter(params => params.get('q') === 'tag:summer').map(params => params.get('slideshow')))
+      .toEqual(['1'])
+  })
 })
+

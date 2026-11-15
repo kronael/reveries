@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
@@ -24,6 +25,9 @@ func (gallery *Gallery) bootstrapPage(request *http.Request, generation *gallery
 	params := url.Values{"q": {text}, "limit": {"200"}}
 	if kind == "view" {
 		params.Set("around", id)
+	}
+	if strings.EqualFold(strings.Trim(request.URL.EscapedPath(), "/"), "play") {
+		params.Set("slideshow", "1")
 	}
 	cloned := request.Clone(request.Context())
 	cloned.URL.RawQuery = params.Encode()

@@ -22,10 +22,12 @@ export function followUser(username: string, show: boolean) {
   })
 }
 
-export function search(query: string, offset = 0, around = '', signal?: AbortSignal, limit = 200) {
+export function search(query: string, offset = 0, around = '', signal?: AbortSignal, limit = 200, slideshow = false) {
   const params = new URLSearchParams({q: query, offset: String(offset), limit: String(limit)})
   if (around)
     params.set('around', around)
+  if (slideshow)
+    params.set('slideshow', '1')
   return request<Page>(`api/search.json?${params}`, {signal})
 }
 

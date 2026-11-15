@@ -8,7 +8,7 @@ import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
 function Window({query = '', shared = false}: {query?: string, shared?: boolean}) {
-  const {page, error, loading, reset, more, before} = usePage(query, 'photo-223', shared)
+  const {page, error, loading, reset, more, before} = usePage(query, 'photo-223', shared, false)
   return <>
     <output aria-label="Loaded IDs">{page.items.map(item => item.id).join(',')}</output>
     <output aria-label="Window offset">{page.offset}</output>
@@ -132,7 +132,7 @@ it('retains its safe six-hundred item window when focus conflicts with eviction'
       item({id: `photo-${600 + index}`})), 600, 1000))
   }))
   function Photos() {
-    const {page, loading, more, firstVisible} = usePage('', '', false)
+    const {page, loading, more, firstVisible} = usePage('', '', false, false)
     return <>
       <output aria-label="Count">{page.items.length}</output>
       <output aria-label="First">{page.items[0]?.id}</output>

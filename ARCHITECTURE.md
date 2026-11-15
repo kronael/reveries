@@ -163,7 +163,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
 | `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [main routes](go/cmd/reveries/main.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
-| `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets. An `around` that names a missing or hidden entry selects the page at `offset` | [search handler](go/cmd/reveries/search.go) |
+| `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets. An `around` that names a missing or hidden entry selects the page at `offset`. `slideshow=1` adds `slideshow: true` and each item's `transition` | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries | [entry handler](go/cmd/reveries/search.go) |
@@ -643,6 +643,14 @@ play = 4 + 4 × favorite + 2 × faces − 3 × duplicate
 | `favorite` | the entry has the tag `favorite`, in any case | The one explicit statement of worth; a tag, so the Tag panel and MCP `tag` already set it |
 | `faces` | the entry has a detected face | People hold the eye longer than scenery |
 | `duplicate` | the cosine similarity of the SigLIP embedding to the previous item is at least 0.9, and both embeddings have equal model, version, revision and dimensions | Bursts and retakes take one second each |
+
+A slideshow request, `slideshow=1`, also carries each item's `transition`: the
+predecessor's full id and the effect (`fade`, `wipe` or `zoom`), milliseconds,
+seed, amount and direction that bring the item on screen. The server computes
+the whole schedule after visibility and ordering, before the page slice, so a
+page boundary changes nothing; the first item's plan starts from the last. See
+[slideshow](go/internal/slideshow/schedule.go) and
+[Photo browse home](specs/4/1-photo-browse-home.md) for the rules.
 
 The seconds range from 1 to 10, so nothing clamps them. The first item and an
 entry without a compatible embedding are never duplicates. `seconds` stays the

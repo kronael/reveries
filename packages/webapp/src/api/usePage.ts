@@ -4,9 +4,10 @@ import type { Page } from './models'
 
 const empty: Page = {items: [], offset: 0, total: 0, limit: 200}
 
-export function usePage(query: string, around: string, shared: boolean) {
+export function usePage(query: string, around: string, shared: boolean, slideshow: boolean) {
   const injected = window.__homeGallery
-  const initial = injected?.searchQuery === query ? injected.searchPage : undefined
+  const initial = injected?.searchQuery === query && !!injected.searchPage?.slideshow === slideshow
+    ? injected.searchPage : undefined
   const [page, setPage] = useState(initial || empty)
   const [loading, setLoading] = useState(!initial)
   const [error, setError] = useState('')
@@ -29,9 +30,9 @@ export function usePage(query: string, around: string, shared: boolean) {
     setLoading(true)
     setError('')
     const scopedQuery = shared ? `id:${around} ${query}`.trim() : query
-    const task = search(scopedQuery, offset, id, controller.current.signal)
+    const task = search(scopedQuery, offset, id, controller.current.signal, 200, slideshow)
       .then(result => mode === 'reset' && result.total && !result.items.length
-        ? search(scopedQuery, Math.max(0, result.total - 200), '', controller.current!.signal)
+        ? search(scopedQuery, Math.max(0, result.total - 200), '', controller.current!.signal, 200, slideshow)
         : result)
       .then(async result => {
         if (sequence.current !== token)
@@ -72,7 +73,7 @@ export function usePage(query: string, around: string, shared: boolean) {
       })
     pending.current = task
     return task
-  }, [query, shared, shared ? around : ''])
+  }, [query, shared, shared ? around : '', slideshow])
 
   useEffect(() => {
     if (!initialized.current && initial) {

@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -438,5 +440,67 @@ func TestSearchItemsCarryPlayAcrossPageBoundaries(t *testing.T) {
 	}
 	if all.Items[1].Seconds != nil {
 		t.Fatalf("image seconds = %v", all.Items[1].Seconds)
+	}
+}
+
+func TestSlideshowPagesCarryTheCompleteSchedule(t *testing.T) {
+	gallery := searchTestGallery(t)
+	var whole searchPage
+	searchResponse(t, gallery, "/api/search.json?slideshow=1", &whole)
+	if !whole.Slideshow || len(whole.Items) < 2 {
+		t.Fatalf("slideshow page = %+v", whole)
+	}
+	for index, item := range whole.Items {
+		previous := whole.Items[(index+len(whole.Items)-1)%len(whole.Items)]
+		if item.Transition == nil || item.Transition.From != previous.ID {
+			t.Fatalf("item %d transition = %+v, want from %s", index, item.Transition, previous.ID)
+		}
+	}
+	for limit := 1; limit <= len(whole.Items); limit++ {
+		for offset := 0; offset < len(whole.Items); offset += limit {
+			var page searchPage
+			searchResponse(t, gallery, fmt.Sprintf("/api/search.json?slideshow=1&limit=%d&offset=%d", limit, offset), &page)
+			for index, item := range page.Items {
+				if !reflect.DeepEqual(item, whole.Items[offset+index]) {
+					t.Fatalf("limit %d offset %d item %d = %+v, want %+v", limit, offset, index, item, whole.Items[offset+index])
+				}
+			}
+		}
+	}
+	var around searchPage
+	searchResponse(t, gallery, "/api/search.json?slideshow=1&limit=1&around="+whole.Items[1].ID[:10], &around)
+	if !reflect.DeepEqual(around.Items, whole.Items[1:2]) {
+		t.Fatalf("around = %+v", around.Items)
+	}
+	var plain searchPage
+	searchResponse(t, gallery, "/api/search.json", &plain)
+	if plain.Slideshow || plain.Items[0].Transition != nil {
+		t.Fatalf("plain page = %+v", plain)
+	}
+	var empty map[string]json.RawMessage
+	searchResponse(t, gallery, "/api/search.json?slideshow=1&q=id:0", &empty)
+	if string(empty["slideshow"]) != "true" || string(empty["items"]) != "[]" {
+		t.Fatalf("empty slideshow page = %s", empty)
+	}
+	for _, query := range []string{"slideshow=0", "slideshow=1&slideshow=1", "slideshow="} {
+		if response := searchResponse(t, gallery, "/api/search.json?"+query, nil); response.Code != http.StatusBadRequest {
+			t.Fatalf("%s = %d", query, response.Code)
+		}
+	}
+}
+
+func TestSlideshowSkipsHiddenPredecessors(t *testing.T) {
+	gallery := searchTestGallery(t)
+	filterSearchGallery(t, gallery, "tag:visible")
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?slideshow=1", &page)
+	visible := map[string]bool{}
+	for _, item := range page.Items {
+		visible[item.ID] = true
+	}
+	for _, item := range page.Items {
+		if item.Transition != nil && !visible[item.Transition.From] {
+			t.Fatalf("hidden predecessor %s", item.Transition.From)
+		}
 	}
 }

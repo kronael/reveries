@@ -13,21 +13,23 @@ import (
 
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/reveries-gallery/reveries/go/internal/slideshow"
 )
 
 type searchItem struct {
-	ID       string   `json:"id"`
-	Type     string   `json:"type"`
-	Date     string   `json:"date"`
-	Width    float64  `json:"width"`
-	Height   float64  `json:"height"`
-	Previews []string `json:"previews"`
-	Color    string   `json:"color,omitempty"`
-	Tags     []string `json:"tags,omitempty"`
-	Seconds  *float64 `json:"seconds,omitempty"`
-	Play     int      `json:"play"`
-	Lat      float64  `json:"lat,omitempty"`
-	Lng      float64  `json:"lng,omitempty"`
+	ID         string          `json:"id"`
+	Type       string          `json:"type"`
+	Date       string          `json:"date"`
+	Width      float64         `json:"width"`
+	Height     float64         `json:"height"`
+	Previews   []string        `json:"previews"`
+	Color      string          `json:"color,omitempty"`
+	Tags       []string        `json:"tags,omitempty"`
+	Seconds    *float64        `json:"seconds,omitempty"`
+	Play       int             `json:"play"`
+	Lat        float64         `json:"lat,omitempty"`
+	Lng        float64         `json:"lng,omitempty"`
+	Transition *slideshow.Plan `json:"transition,omitempty"`
 }
 
 type searchMonth struct {
@@ -36,11 +38,12 @@ type searchMonth struct {
 }
 
 type searchPage struct {
-	Total  int            `json:"total"`
-	Offset int            `json:"offset"`
-	Limit  int            `json:"limit"`
-	Months *[]searchMonth `json:"months,omitempty"`
-	Items  []searchItem   `json:"items"`
+	Total     int            `json:"total"`
+	Offset    int            `json:"offset"`
+	Limit     int            `json:"limit"`
+	Months    *[]searchMonth `json:"months,omitempty"`
+	Slideshow bool           `json:"slideshow,omitempty"`
+	Items     []searchItem   `json:"items"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -78,6 +81,12 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
+	if values, found := params["slideshow"]; found {
+		if len(values) != 1 || values[0] != "1" {
+			return page, http.StatusBadRequest, errors.New("invalid slideshow")
+		}
+		page.Slideshow = true
+	}
 	if generation == nil || generation.header == nil {
 		return page, http.StatusServiceUnavailable, errors.New("database is not loaded")
 	}
@@ -99,9 +108,11 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 		}
 	}
 	order := result.QueryAST.OrderBy
+	isDateOrdered := order == nil
 	if order != nil {
 		key, _ := order.Value.(*query.Node)
-		if key != nil && key.Type == "orderKey" && key.Value == "date" {
+		isDateOrdered = key != nil && key.Type == "orderKey" && key.Value == "date"
+		if isDateOrdered {
 			months := []searchMonth{}
 			for index, entry := range entries {
 				month := generation.metadata[entry].month
@@ -114,6 +125,10 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			}
 			page.Months = &months
 		}
+	}
+	var plans []slideshow.Plan
+	if page.Slideshow {
+		plans = slideshow.Schedule(entries, isDateOrdered)
 	}
 	start := min(page.Offset, len(entries))
 	end := start + min(page.Limit, len(entries)-start)
@@ -129,6 +144,9 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), shouldHideTag)
 		}
 		item.Play = playSeconds(entries[index], previous)
+		if plans != nil {
+			item.Transition = &plans[index]
+		}
 		page.Items = append(page.Items, item)
 	}
 	return page, http.StatusOK, nil
