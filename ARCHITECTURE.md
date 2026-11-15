@@ -688,8 +688,10 @@ model thresholds, and errors. See [search transforms](go/internal/server/search_
 `GET /api/suggest.json?browse=home|<category>` pages the category strip, the
 year sections (`offset`, `limit`, `around`) and the group rails (`section`).
 Every row carries a distinct entry count and a complete ready `query`, scope,
-section and group included, which the browser submits unchanged. A cover is at
-most one visible still-image sample per row. Requests without `browse` keep the
+section and group included, which the browser submits unchanged. An ordinary
+group's covers are up to four visible still-image samples: the first-cover
+choice, then the newest members, ties broken by full ID. A People card keeps
+one face cover. Requests without `browse` keep the
 suggestion response. See [browse projection](go/cmd/reveries/suggest.go).
 
 ## Extension model

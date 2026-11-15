@@ -1,5 +1,5 @@
 ---
-status: planned
+status: partial
 ---
 
 # Photo browse home

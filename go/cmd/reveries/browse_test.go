@@ -426,12 +426,17 @@ func TestBrowseGroupsKeepCompleteQueriesCaseAndStillCovers(t *testing.T) {
 			if photos.Total != group.Count {
 				t.Fatalf("%s count=%d query=%q returned=%d", group.Key, group.Count, group.Query, photos.Total)
 			}
-			if len(group.Covers) != 1 || !slices.ContainsFunc(photos.Items, func(item searchItem) bool { return item.ID == group.Covers[0].ID }) {
-				t.Fatalf("cover outside query: %+v", group)
+			if len(group.Covers) == 0 || len(group.Covers) > browseCoverCount {
+				t.Fatalf("covers = %+v", group)
 			}
-			for _, preview := range group.Covers[0].Previews {
-				if !strings.Contains(preview, "-image-preview-") || strings.HasSuffix(preview, ".mp4") {
-					t.Fatal(preview)
+			for _, cover := range group.Covers {
+				if !slices.ContainsFunc(photos.Items, func(item searchItem) bool { return item.ID == cover.ID }) {
+					t.Fatalf("cover outside query: %+v", group)
+				}
+				for _, preview := range cover.Previews {
+					if !strings.Contains(preview, "-image-preview-") || strings.HasSuffix(preview, ".mp4") {
+						t.Fatal(preview)
+					}
 				}
 			}
 			if (group.Key == "tag:summer" || group.Kind == "person" || group.Kind == "journey" || group.Kind == "city") &&
@@ -784,7 +789,7 @@ func TestBrowseWireKeepsPlainPagesAndThinCovers(t *testing.T) {
 				if err := json.Unmarshal(row["covers"], &covers); err != nil {
 					t.Fatal(err)
 				}
-				if covers == nil || len(covers) > 1 {
+				if covers == nil || len(covers) > browseCoverCount {
 					t.Fatalf("covers = %s", row["covers"])
 				}
 				for _, cover := range covers {
@@ -896,5 +901,48 @@ func TestBrowseSectionDropsAllPhotosForOneFolderOfTheSameCount(t *testing.T) {
 	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
 	if page.Total != 1 || len(page.Groups) != 1 || page.Groups[0].Title != "Trips" {
 		t.Fatalf("groups = %+v", page.Groups)
+	}
+}
+
+func TestBrowseGroupsShowUpToFourNewestStillCovers(t *testing.T) {
+	for count := range 6 {
+		entries := []string{}
+		for index := range count {
+			entries = append(entries, fmt.Sprintf(`"date":"2024-06-0%d","tags":["cars"],"previews":["%d-image-preview-128.jpg"]`, index+1, index))
+		}
+		entries = append(entries,
+			`"date":"2024-06-09","tags":["cars"]`,
+			`"date":"2024-06-09","tags":["cars"],"type":"video","previews":["v-image-preview-128.jpg","v-video-preview.mp4"]`)
+		gallery := browseCoverGallery(t, entries...)
+		var page browsePage
+		searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024", &page)
+		ids := []string{}
+		for _, cover := range page.Groups[0].Covers {
+			ids = append(ids, cover.ID)
+		}
+		want := []string{fmt.Sprintf("%040x", count+2)}
+		for index := count; index > 0 && len(want) < browseCoverCount; index-- {
+			want = append(want, fmt.Sprintf("%040x", index))
+		}
+		if page.Groups[0].Count != count+2 || !slices.Equal(ids, want) {
+			t.Fatalf("%d members: covers = %v, want %v", count, ids, want)
+		}
+	}
+}
+
+func TestBrowseGroupsBreakEqualDatesByID(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-01","tags":["cars"],"previews":["a-image-preview-128.jpg"]`,
+		`"date":"2024-06-01","tags":["cars"],"previews":["b-image-preview-128.jpg"]`,
+		`"date":"2024-06-01","tags":["cars"],"previews":["c-image-preview-128.jpg"]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=2024", &page)
+	ids := []string{}
+	for _, cover := range page.Groups[0].Covers {
+		ids = append(ids, cover.ID)
+	}
+	want := []string{fmt.Sprintf("%040x", 1), fmt.Sprintf("%040x", 2), fmt.Sprintf("%040x", 3)}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("covers = %v, want %v", ids, want)
 	}
 }

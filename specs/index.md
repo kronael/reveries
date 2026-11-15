@@ -23,7 +23,7 @@
 
 | Spec | Status | Summary |
 |------|--------|---------|
-| [4/1-photo-browse-home.md](4/1-photo-browse-home.md) | planned | Group mosaics, WebGL photo transitions and server-chosen slideshow effects; fullscreen Details and TV help later |
+| [4/1-photo-browse-home.md](4/1-photo-browse-home.md) | partial | Group mosaics, WebGL photo transitions and server-chosen slideshow effects; fullscreen Details and TV help later |
 | [4/2-html-fragments.md](4/2-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
 | [4/3-people.md](4/3-people.md) | shipped | Face groups recomputed per database, named once through person tags |
 | [4/4-user-tags.md](4/4-user-tags.md) | shipped | Tags named @user/<name>, hidden until followed, browsed as Users rows |

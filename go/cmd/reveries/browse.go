@@ -12,6 +12,8 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
+const browseCoverCount = 4
+
 type browseCover struct {
 	ID       string   `json:"id"`
 	Type     string   `json:"type"`
@@ -35,8 +37,7 @@ type browseGroup struct {
 	Face      *browseFace   `json:"face,omitempty"`
 	identity  string
 	newest    string
-	member    *entryMetadata
-	runnerUp  *entryMetadata
+	stills    []*entryMetadata
 	last      *entryMetadata
 	face      *entryMetadata
 	faceIndex int
@@ -190,14 +191,12 @@ func browseNewer(left, right *entryMetadata) bool {
 		left.item.Date == right.item.Date && left.item.ID < right.item.ID
 }
 
-func browseNewest(first, second, metadata *entryMetadata) (*entryMetadata, *entryMetadata) {
-	if first == nil || browseNewer(metadata, first) {
-		return metadata, first
+func browseAddStill(stills []*entryMetadata, metadata *entryMetadata) []*entryMetadata {
+	index := len(stills)
+	for index > 0 && browseNewer(metadata, stills[index-1]) {
+		index--
 	}
-	if second == nil || browseNewer(metadata, second) {
-		return first, metadata
-	}
-	return first, second
+	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, browseCoverCount+1)]
 }
 
 func browseStill(preview string) bool {
@@ -277,7 +276,7 @@ func addBrowseGroup(groups map[string]*browseGroup, template *suggestion,
 			row.newest = metadata.item.Date
 		}
 		if metadata.hasStill {
-			row.member, row.runnerUp = browseNewest(row.member, row.runnerUp, metadata)
+			row.stills = browseAddStill(row.stills, metadata)
 		}
 	}
 	if template.name < row.identity {
@@ -526,12 +525,12 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		used := make(map[string]bool, len(groupRows))
 		for index := range groupRows {
 			group := &groupRows[index]
-			if group.member != nil && used[group.member.item.ID] &&
-				group.runnerUp != nil && !used[group.runnerUp.item.ID] {
-				group.member = group.runnerUp
+			stills := group.stills
+			if len(stills) > 1 && used[stills[0].item.ID] && !used[stills[1].item.ID] {
+				stills[0], stills[1] = stills[1], stills[0]
 			}
-			if group.member != nil {
-				used[group.member.item.ID] = true
+			if len(stills) > 0 {
+				used[stills[0].item.ID] = true
 			}
 		}
 		for _, row := range groupRows {
@@ -562,8 +561,10 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 				size, position := faceCrop(box.X, box.Y, box.Width, box.Height,
 					row.face.item.Width, row.face.item.Height)
 				row.Face = &browseFace{Size: size, Position: position}
-			} else if row.member != nil {
-				row.Covers = browseCoverOf(row.member.item)
+			} else {
+				for _, still := range row.stills[:min(len(row.stills), browseCoverCount)] {
+					row.Covers = append(row.Covers, browseCoverOf(still.item)...)
+				}
 			}
 		}
 	}
