@@ -13,7 +13,7 @@ import { cancel } from './graphics/transition'
 
 export function AppRoutes() {
   const {route, disabled, selectMode, panel, reduceMotion, locationKey} = useAppContext()
-  useLayoutEffect(() => cancel(), [locationKey])
+  useLayoutEffect(() => cancel, [locationKey])
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
     route.category === 'years' && disabled('date') ||

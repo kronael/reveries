@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
-import { land } from '../graphics/lifecycle'
+import { isMotionAllowed, land, leave } from '../graphics/lifecycle'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { formatDay, humanizeDuration } from '../utils/format'
@@ -15,7 +15,7 @@ function tileName(item: Item) {
 }
 
 function Cell({item, width, height}: {item: Item, width: number, height: number}) {
-  const {selected, selectMode, editable, toggle, openItem} = useAppContext()
+  const {selected, selectMode, editable, toggle, openItem, reduceMotion} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressed = useRef(false)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
@@ -31,10 +31,13 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
       onClick={event => {
         if (pressed.current) { pressed.current = false; return }
         if (selectMode || event.shiftKey && editable) toggle(item.id, event.shiftKey)
-        else openItem(item.id)
+        else {
+          if (isMotionAllowed(reduceMotion)) leave([event.currentTarget.querySelector('img')!], `view:${item.id}`, 240)
+          openItem(item.id)
+        }
       }}>
       <img alt="" src={getHigherPreviewUrl(item.previews, Math.max(width, height) * devicePixelRatio) || undefined}
-        width={width} height={height} loading="lazy" />
+        data-id={item.id} width={width} height={height} loading="lazy" />
       {item.type === 'video' && <span className="video-badge">▶ {humanizeDuration(item.seconds || 0)}</span>}
     </button>
     {editable && <button className="select-tile" tabIndex={-1} aria-label={`Select ${item.id}`}
@@ -50,7 +53,8 @@ export function FluentList({rows, onVisible, onScroll, onWidth}: {
 }) {
   const {page, loading, error, firstVisible, accepted, more, before, lastViewed, position, restoringPhoto,
     restoreFocus} = useAppContext()
-  useLayoutEffect(() => land(accepted.current), [page, accepted])
+  useLayoutEffect(() => land(accepted.current, id => document.querySelector<HTMLImageElement>(`[data-photo="${id}"] img`)),
+    [page, accepted])
   return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
     firstVisible.current = page.offset + first
     onVisible?.(first)

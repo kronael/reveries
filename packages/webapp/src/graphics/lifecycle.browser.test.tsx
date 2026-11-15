@@ -85,4 +85,26 @@ describe('mosaic unpack', () => {
     await new Promise(resolve => setTimeout(resolve, 100))
     expect(overlay()).toBeNull()
   })
+
+  /** A photo grows into the viewer and shrinks back into its tile, twenty times without leftovers. */
+  it('opens and closes the viewer with the photo', async () => {
+    album(['a', 'b'])
+    renderGallery('/photos?q=tag%3Atrip')
+    await findTile('a')
+    await waitFor(() => expect(document.querySelector<HTMLImageElement>('[data-photo="a"] img')!.naturalWidth).toBeGreaterThan(0))
+    let drawn = 0
+    const observer = new MutationObserver(() => { if (overlay()) drawn++ })
+    observer.observe(document.body, {childList: true})
+    for (let index = 0; index < 20; index++) {
+      await userEvent.click(await findTile('a'))
+      await screen.findByRole('img', {name: /Trips|Media image|photo/})
+      await waitFor(() => expect(overlay()).toBeNull())
+      await userEvent.keyboard('{Escape}')
+      await findTile('a')
+      await waitFor(() => expect(overlay()).toBeNull())
+    }
+    observer.disconnect()
+    expect(drawn).toBe(40)
+    expect(document.querySelector<HTMLElement>('[data-photo="a"] img')!.style.visibility).toBe('')
+  })
 })

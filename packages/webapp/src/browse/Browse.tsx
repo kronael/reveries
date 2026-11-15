@@ -221,7 +221,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
           to={photosPath(group.query)}
           onClick={event => {
             event.preventDefault()
-            if (isMotionAllowed(reduceMotion)) leave(event.currentTarget, group.query)
+            if (isMotionAllowed(reduceMotion)) leave([...event.currentTarget.querySelectorAll('img')], group.query, 200)
             go(photosPath(group.query), group.title)
           }}>
           {group.face ? <div className="group-cover face" style={{
