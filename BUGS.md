@@ -524,3 +524,16 @@ the search cutoff is 1.128.
   distance (precision first).
 - **Options:** (a) fixture photos that form a listed group for every person;
   (b) a looser grouping distance, measured against cross-person joins.
+
+## RV199 — The Go toolchain 1.27.3 carries a reachable net/http vulnerability (2026-11-15, open)
+
+`make -C go right` fails at govulncheck: GO-2026-6859 in `net/http@go1.27.3`,
+fixed in go1.27.4. The trace reaches it through ordinary server routes, for
+example `cmd/reveries/main.go:643` `http.CrossOriginProtection.AddTrustedOrigin`.
+vet and staticcheck pass.
+
+- **Severity:** medium
+- **Scope:** Go toolchain pin
+- **Affected:** `go/go.mod`, `go/tools/go.mod`, `Dockerfile` (`golang:1.27.3-bookworm`)
+- **Source:** `tmp/s2-right.log` in the work tree, run at plan-08 step 2
+- **Status:** open
