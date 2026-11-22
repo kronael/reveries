@@ -196,7 +196,7 @@ func browseAddStill(stills []*entryMetadata, metadata *entryMetadata) []*entryMe
 	for index > 0 && browseNewer(metadata, stills[index-1]) {
 		index--
 	}
-	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, browseCoverCount+1)]
+	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, browseCoverCount)]
 }
 
 func browseStill(preview string) bool {
@@ -562,7 +562,11 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 					row.face.item.Width, row.face.item.Height)
 				row.Face = &browseFace{Size: size, Position: position}
 			} else {
-				for _, still := range row.stills[:min(len(row.stills), browseCoverCount)] {
+				count := browseCoverCount
+				if row.Kind == "person" {
+					count = 1
+				}
+				for _, still := range row.stills[:min(len(row.stills), count)] {
 					row.Covers = append(row.Covers, browseCoverOf(still.item)...)
 				}
 			}

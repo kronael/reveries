@@ -946,3 +946,20 @@ func TestBrowseGroupsBreakEqualDatesByID(t *testing.T) {
 		t.Fatalf("covers = %v, want %v", ids, want)
 	}
 }
+
+func TestBrowsePersonWithoutFaceKeepsOneCover(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-01","tags":["person/Anna"],"previews":["a-image-preview-128.jpg"]`,
+		`"date":"2024-06-02","tags":["person/Anna"],"previews":["b-image-preview-128.jpg"]`,
+		`"date":"2024-06-03","tags":["person/Anna"],"previews":["c-image-preview-128.jpg"]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people&section=2024", &page)
+	for _, group := range page.Groups {
+		if group.Kind == "person" && len(group.Covers) != 1 {
+			t.Fatalf("person covers = %+v", group)
+		}
+	}
+	if !slices.ContainsFunc(page.Groups, func(group browseGroup) bool { return group.Kind == "person" }) {
+		t.Fatalf("no person group: %+v", page.Groups)
+	}
+}

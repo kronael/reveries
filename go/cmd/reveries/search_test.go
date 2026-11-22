@@ -498,9 +498,12 @@ func TestSlideshowSkipsHiddenPredecessors(t *testing.T) {
 	for _, item := range page.Items {
 		visible[item.ID] = true
 	}
+	if len(page.Items) < 2 {
+		t.Fatalf("filtered page = %+v", page.Items)
+	}
 	for _, item := range page.Items {
-		if item.Transition != nil && !visible[item.Transition.From] {
-			t.Fatalf("hidden predecessor %s", item.Transition.From)
+		if item.Transition == nil || !visible[item.Transition.From] {
+			t.Fatalf("item %s transition = %+v", item.ID, item.Transition)
 		}
 	}
 }
