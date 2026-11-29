@@ -566,3 +566,20 @@ stay in the photo and its container, with no external storage.
 - **Affected:** a gallery fetched from another gallery
 - **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
 - **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.
+
+## RV202 — The server sometimes stops when a watched source disappears (2026-11-29, open)
+
+`TestServeKeepsServingWhenAWatchScanFails` renames the watched source
+directory and expects the server to log the scan failure and keep serving.
+Sometimes `serveWithContext` returns instead:
+`watch sources: scan source <test dir>/photos: lstat <test dir>/photos: no such file or directory`
+(`go/cmd/reveries/server_sources_test.go:105`).
+
+- **Severity:** medium
+- **Scope:** `reveries server` source watching
+- **Affected:** a server whose import source goes away, such as an unmounted disk
+- **Source:** `go/cmd/reveries/main.go:405-406`, the error the source watcher returns
+- **Measured:** `go test -race -count=10 -run '^TestServeKeepsServingWhenAWatchScanFails$' ./cmd/reveries/`
+  fails 1 of 10 at source `6c02d05467894d710d688c12dfececa1ddbe4404` and 2 of 10 at
+  `31ef7eb252661dc2529d33e09aba372a75496731`, on 2026-11-29 at load 14-18.
+- **Status:** open
