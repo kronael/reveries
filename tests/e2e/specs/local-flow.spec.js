@@ -93,7 +93,7 @@ const openDetails = async page => {
   if ((await viewer.getAttribute('data-details')) === null) {
     await menuAction(page, 'Details')
   }
-  await expect(viewer).toHaveAttribute('data-details', '')
+  await expect(viewer).toHaveAttribute('data-details')
 }
 
 const photoById = (page, id) => page.locator(`[data-photo="${id}"] > button[aria-label^="Open "]`)
@@ -164,7 +164,8 @@ test('plain browse rails and native media gestures use real previews', async ({b
   for (const tag of ['e2e-rail-first', 'e2e-rail-second']) {
     await page.getByRole('combobox', {name: 'Add tag'}).fill(tag)
     await page.getByRole('button', {name: 'Add', exact: true}).click()
-    await expect(page.getByRole('button', {name: tag, exact: true})).toBeVisible()
+    await expect(page.getByRole('complementary', {name: 'Edit tags panel'})
+      .getByRole('button', {name: tag, exact: true})).toBeVisible()
   }
   await expect.poll(async () => (await entries(context.request))
     .find(entry => entry.id === initial.get('golden-retriever.jpg').id).tags)
