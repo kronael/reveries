@@ -1,5 +1,5 @@
 ---
-status: draft
+status: shipped
 ---
 
 # Page view cache
@@ -27,11 +27,19 @@ One decision: cache answers, not views. The generation is the whole
 catalogue in memory under the 512 MiB cap, so there is nothing to persist,
 index or repair; what costs time is computing the same answer twice. Each
 generation carries one map from a key to the answer bytes. A key is the
-principal, the username or the share token of
-[spec 2/1](1-share-links.md), with the method, the path and the raw
-query string, so a page, an `around`, a `text` prefix and a `limit` are each
-their own entry, and two users never share one because their filters differ.
-The value is the status, the content type and the body.
+access state the request was admitted under, the username, the method, the
+path and the raw query string, so a page, an `around`, a `text` prefix and a
+`limit` are each their own entry, and two users never share one because their
+filters differ. A share link signs in as its share user of
+[spec 2/1](1-share-links.md), so it gets its own entries too. The access state
+holds every user's filter, the requesting user's follows and the user list
+the Users category reads; a follow toggle or an admin edit replaces it
+(`go/cmd/reveries/users.go:256`) without a new generation, so the next
+request misses and computes the new answer. The query context reads only the
+username (`go/internal/server/user_filter.go:95`), so the client address and
+the sign-in rule are not part of the key. The value is the JSON body: both
+routes answer a cached request with status 200 and
+`application/json; charset=utf-8`.
 
 The map lives and dies with its generation. A database or event reload
 builds a new generation (`go/cmd/reveries/state.go:48-53`), so there is no
@@ -68,8 +76,10 @@ the owner does not want before review.
 
 ## Code pointers
 
+- `go/cmd/reveries/answers.go` — the map, its key and the two writers.
 - `go/cmd/reveries/state.go` — the generation the map hangs on.
 - `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go` — the two
   handlers that read and fill it.
-- `go/cmd/reveries/query.go` — `executeQuery`: the principal the key uses.
-- `go/cmd/reveries/search_latency_linux_test.go` — the gate.
+- `go/cmd/reveries/answers_test.go` — acceptance items 2, 3 and 4 and the
+  follow and filter edits.
+- `go/cmd/reveries/search_latency_linux_test.go` — the gate for items 1 and 5.

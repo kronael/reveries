@@ -46,9 +46,19 @@ returns a page, suggestions aggregate the matching entries, and the entry route
 returns metadata for one visible ID. HTML injects the first thin page and its
 query. React handles rendering, page requests, selection, and gestures.
 
-There is no separate page cache, query-result cache, or SQLite store in this
-serving path. The semantic service client caches text embeddings. RV169 in
-[BUGS.md](BUGS.md) records the measured latency misses at 100,000 entries.
+Each generation keeps one answer map
+([answers.go](go/cmd/reveries/answers.go)) for `GET /api/search.json` and
+`GET /api/suggest.json`, browse included. A repeated identical request is a
+lookup instead of a filter, sort, count and page. The key is the access state
+the request was admitted under, the username, the method, the path and the raw
+query. The access state carries every filter, the follows and the user list,
+and a follow toggle or an admin edit replaces it, so those edits miss the map
+without a new generation. Only 200 answers are kept, as JSON bodies. The map
+dies with its generation, so a reload or an accepted event needs no
+invalidation, and it is cleared when its bodies reach 16 MiB. A first or newly
+typed request computes in full. There is no query-result cache or SQLite
+store beside it. The semantic service client caches text embeddings. RV169 in
+[BUGS.md](BUGS.md) records the cold-request latency at 100,000 entries.
 
 ## Native data pipeline
 

@@ -9,7 +9,7 @@
 | [2/1-share-links.md](2/1-share-links.md) | shipped | An admin-made bearer link that signs its opener in as a read-only user filtered to one album |
 | [2/2-zip-export.md](2/2-zip-export.md) | shipped | A query result streams as one stored zip of downloadable originals, under the requester's filter |
 | [2/3-comments.md](2/3-comments.md) | draft | Comments as events on one photo, read and written in Details, dictated through a Whisper sub-app |
-| [2/4-page-view-cache.md](2/4-page-view-cache.md) | draft | One answer map per generation for repeated search and suggestion requests |
+| [2/4-page-view-cache.md](2/4-page-view-cache.md) | shipped | One answer map per generation for repeated search and suggestion requests |
 | [2/5-server-owned-search.md](2/5-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
 
 ## Places, journeys and people

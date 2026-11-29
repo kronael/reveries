@@ -316,10 +316,13 @@ apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
-The 100,000-entry route fixture exceeds the 50 ms bound in three cases.
-Generation metadata is precomputed once. Requests still filter, sort, and count
-entries. Fifty requests per case through the real route tree produce these p95
-results without race instrumentation on 2026-10-14:
+A first or newly typed request at 100,000 entries can exceed the 50 ms bound.
+Generation metadata is precomputed once, and each generation answers a
+repeated identical search or suggestion request from its answer map
+(`go/cmd/reveries/answers.go`). A cold request still filters, sorts, and counts
+entries. Fifty requests per case through the real route tree, before the
+answer map, produce these p95 results without race instrumentation on
+2026-10-14:
 
 | Request | Measured p95 | Bound |
 | --- | --- | --- |
@@ -341,17 +344,20 @@ the fixture measures 369.9 MiB live Go heap and 476.0 MiB peak RSS.
 Peak RSS passes the 512 MiB bound. These synthetic measurements do not
 establish production latency or a cache guarantee.
 
-- **Severity:** medium
+- **Severity:** low
 - **Scope:** server search latency
-- **Affected:** search and suggestions over large result lists
+- **Affected:** the first or newly typed search and suggestion request over large result lists
 - **Source:** `go/cmd/reveries/search.go`, `go/cmd/reveries/suggest.go`
 - **Measured:** `go/cmd/reveries/search_latency_linux_test.go::TestSearchLatency`,
   `make -C go test-latency` at source `51d33c8e6665911401d8303a93e8772653089853`, 2026-10-14.
   Local log: `/tmp/reveries-v1-refine-latency.log`.
   At source `10d90e41f517c5ffb5592e48d2e6c65ec24dca4c`, 2026-10-25, load 3-4: around 58.0 ms,
   suggestions 112.4 ms and suggestions with text 79.5 ms fail 50 ms; the other cases pass.
-- **Status:** open; the owner accepts recording this gap and continuing the redesign.
-- **Fix:** evaluate the page cache in spec 2/4 under owner approval. Keep the existing bounds. Spec 2/5 adds no further query mechanism.
+  At source `0974eca28de7a19d97576bb050984eb11e4ab004`, 2026-11-29, load 18-23, with the answer map:
+  every case passes, the largest p95 is tag search at 40.5 ms, and peak RSS is 505.8 MiB.
+  The gate measures repeated requests, so it no longer shows the cold cost.
+- **Status:** open at low severity for cold requests, as the owner accepted in question 6 of the redesign.
+- **Fix:** none planned. A cold request costs what the 2026-10-25 row measured. Keep the existing bounds.
 
 ## RV170 — Inference runs on a custom service where a stock model server may do (2026-10-17, open)
 
