@@ -517,7 +517,7 @@ func TestSearchPagesAndEntriesNameTheirLists(t *testing.T) {
 	}
 	seed := searchThirdID[:12]
 	searchResponse(t, gallery, "/api/search.json?q=face:"+seed+".0", &page)
-	if !page.Nameable || page.Title != "Faces like "+seed {
+	if !page.Nameable || page.Title != "Unnamed person" {
 		t.Fatalf("face page = %q %v", page.Title, page.Nameable)
 	}
 	var entry map[string]json.RawMessage

@@ -91,8 +91,7 @@ func termLabel(term *query.Node) string {
 	case "similar":
 		return "Similar to " + value
 	case "face":
-		seed, _, _ := strings.Cut(value, ".")
-		return "Faces like " + seed
+		return "Unnamed person"
 	}
 	return ""
 }
