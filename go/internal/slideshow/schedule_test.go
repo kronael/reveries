@@ -38,8 +38,8 @@ func TestChooseIsDeterministic(t *testing.T) {
 
 func TestChooseWeightsMatchTheirBuckets(t *testing.T) {
 	for kind, want := range map[change]map[string]int{
-		changeNormal: {"fade": 90, "wipe": 7, "zoom": 3},
-		changeStrong: {"fade": 60, "wipe": 30, "zoom": 10},
+		changeNormal: {"fade": 90, "wipe": 4, "zoom": 2, "aperture": 2, "dip": 2},
+		changeStrong: {"fade": 60, "wipe": 12, "zoom": 8, "aperture": 12, "dip": 8},
 	} {
 		counts := map[string]int{}
 		for index := range 100000 {
@@ -57,8 +57,11 @@ func TestChooseDurationsAndStrength(t *testing.T) {
 	for index := range 1000 {
 		normal := choose(fmt.Sprint(index), "x", changeNormal)
 		strong := choose(fmt.Sprint(index), "x", changeStrong)
-		want := map[string][2]int{"fade": {300, 300}, "wipe": {450, 550}, "zoom": {500, 600}}[normal.ID]
-		if normal.MS != want[0] || strong.MS != map[string]int{"fade": 300, "wipe": 550, "zoom": 600}[strong.ID] ||
+		durations := map[string][2]int{
+			"fade": {300, 300}, "wipe": {450, 550}, "zoom": {500, 600},
+			"aperture": {500, 600}, "dip": {450, 550},
+		}
+		if normal.MS != durations[normal.ID][0] || strong.MS != durations[strong.ID][1] ||
 			normal.Amount != 0.5 || strong.Amount != 1 || normal.Direction*normal.Direction != 1 {
 			t.Fatalf("plans = %+v %+v", normal, strong)
 		}

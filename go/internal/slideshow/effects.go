@@ -27,13 +27,16 @@ const (
 	changeSimilar
 )
 
-const policy = "slideshow/1"
+const policy = "slideshow/2"
 
 var experimental = true
 
-var effects = []effect{{"fade", 300, 300}, {"wipe", 450, 550}, {"zoom", 500, 600}}
+var effects = []effect{
+	{"fade", 300, 300}, {"wipe", 450, 550}, {"zoom", 500, 600},
+	{"aperture", 500, 600}, {"dip", 450, 550},
+}
 
-var weights = map[change][]uint32{changeNormal: {90, 7, 3}, changeStrong: {60, 30, 10}}
+var weights = map[change][]uint32{changeNormal: {90, 4, 2, 2, 2}, changeStrong: {60, 12, 8, 12, 8}}
 
 func seedOf(from, to string) uint32 {
 	seed := uint32(2166136261)

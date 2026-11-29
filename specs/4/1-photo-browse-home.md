@@ -240,7 +240,7 @@ Acceptance covers these cases:
 13. Native rails and year sections settle within 2 CSS px of their valid snap positions. Tall sections remain readable at 200 percent text. Wheel, focus, Back and SSE restoration retain their behavior.
 14. Native local browser flows cover prefixes, authentication, shares, history, paging, videos, SSE and writes. Component tests, spec lint, typecheck, build and size checks pass.
 15. The same seed and photo facts produce the same slideshow plan. Page boundaries and `around` requests preserve that plan. Unrelated pairs use the default distribution. Similar related pairs use a quiet fade.
-16. Slideshow frames prove crossfade, wipe and zoom output. Unknown effects, disabled effects, reduced motion and WebGL failure retain playback and controls. Repeated browse/slideshow switches preserve the single-context resource limits.
+16. Slideshow frames prove crossfade, wipe, zoom, aperture and dip output. Unknown effects, disabled effects, reduced motion and WebGL failure retain playback and controls. Repeated browse/slideshow switches preserve the single-context resource limits.
 
 Record browser, viewport, device scale, graphics backend and build hash with visual results. Software-rendered browser tests do not prove physical-phone GPU performance.
 
@@ -254,17 +254,19 @@ The slideshow retains its ordered query, controls, captions, video posters, page
 
 Go computes transitions after visibility filtering and ordering. Each incoming item carries its predecessor ID and transition plan.
 
-The initial effects are:
+The effects are:
 
 | ID | Appearance | Default duration | Strong duration |
 | --- | --- | ---: | ---: |
 | `fade` | Full-resolution DOM crossfade | 300 ms | 300 ms |
 | `wipe` | Soft diagonal reveal | 450 ms | 550 ms |
 | `zoom` | Short zoom dissolve | 500 ms | 600 ms |
+| `aperture` | Centre-out or edges-in reveal | 500 ms | 600 ms |
+| `dip` | Dissolve through a dim midpoint | 450 ms | 550 ms |
 
 Zoom reaches at most four percent scale change normally and eight percent for a strong transition. Effects use no flash, particles, displacement map or additional texture.
 
-The normal distribution is 90 percent fade, seven percent wipe and three percent zoom. These are selection weights, not quotas.
+The normal distribution is 90 percent fade, four percent wipe, two percent zoom, two percent aperture and two percent dip. These are selection weights, not quotas.
 
 Content changes affect the choice only for related consecutive photos in date order. Date order can ascend or descend. Other orders use the normal distribution.
 
@@ -278,7 +280,7 @@ A shared place means GPS positions within two kilometres. If either GPS position
 
 Within a related pair, compatible SigLIP similarity of at least 0.9 always chooses a 160 ms fade.
 
-Otherwise, a UTC day boundary, GPS movement of at least ten kilometres, or SigLIP similarity of at most 0.55 is a strong change. Strong changes use weights of 60 percent fade, 30 percent wipe and ten percent zoom.
+Otherwise, a UTC day boundary, GPS movement of at least ten kilometres, or SigLIP similarity of at most 0.55 is a strong change. Strong changes use weights of 60 percent fade, 12 percent wipe, eight percent zoom, 12 percent aperture and eight percent dip.
 
 Other related pairs use the normal distribution. Missing facts do not imply a strong change.
 
@@ -288,7 +290,7 @@ The chooser uses timestamps, shared journey tags, GPS, city, country and existin
 
 Brightness is outside this cut. The existing palette colour is not a measured brightness value. The chooser does not claim to recognize night, day, indoors or outdoors. Embedding distance provides a rough signal for scene and lighting changes.
 
-The seed is a deterministic 32-bit hash of the policy version and both full photo IDs. Go selects the effect, duration, strength and direction. It uses no wall clock or global random state.
+The seed is a deterministic 32-bit hash of policy `slideshow/2` and both full photo IDs. Go selects the effect, duration, strength and direction. It uses no wall clock or global random state.
 
 The last-to-first loop edge uses the normal distribution. Initial entry into the slideshow has no outgoing photo and uses a cut.
 
@@ -320,7 +322,7 @@ One isolated Go package owns fact extraction, sequence detection, weights, seeds
 
 One isolated webapp module contains the effect renderers keyed by ID. Slideshow and browse code do not name individual effects.
 
-The module receives the shared graphics surface, the server plan and two image elements. It returns a cancellation function. Its shader code joins the shared program at warm-up. Effects do not compile programs or create contexts.
+The module receives the server plan and two image elements. It uses the shared graphics surface and returns a completion outcome. The player cancels through the surface and the outgoing image's DOM animations. Effects do not compile programs or create contexts.
 
 The browser does not compare photo facts, choose weights or generate random effects. An unknown ID, invalid plan or mismatched predecessor uses a 200 ms DOM crossfade.
 
@@ -331,6 +333,8 @@ The player prepares only the next preview. During a transition, it retains only 
 A late image keeps the current photo visible. Controls remain usable. A failed image uses the destination's error or placeholder state and retains playback.
 
 The incoming photo's `play` period starts when that photo is first presented. The transition occupies the start of that period. Transition durations never exceed 600 ms.
+
+With motion enabled and a valid server plan, dwell slowly scales the full-resolution DOM photo from 100 to 97.5 percent toward a point selected by the server direction. The complete photo stays in frame. Motion starts after transition cleanup and stops at navigation. A finite Web Animation performs the drift without a JavaScript frame loop or another timer. The outgoing photo preserves its current transform at the next transition.
 
 Pause during an effect settles the destination and pauses its dwell timer. Navigation, visibility changes and unmount cancel effects. Backgrounding pauses playback and prevents catch-up bursts.
 
@@ -364,5 +368,5 @@ Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain 
 - `packages/webapp/src/graphics/lifecycle.ts` — browse and viewer attempts, deadline and cancellation.
 - `go/internal/slideshow/effects.go` — deterministic effect table and chooser.
 - `go/internal/slideshow/schedule.go` — pair facts and the plan between two photos.
-- `packages/webapp/src/slideshow/effects.ts` — wipe and zoom paints on the shared surface.
+- `packages/webapp/src/slideshow/effects.ts` — wipe, zoom, aperture and dip paints on the shared surface; bounded DOM dwell motion.
 - `packages/webapp/src/slideshow/Slideshow.tsx` — outgoing photo, plan playback and DOM crossfade.

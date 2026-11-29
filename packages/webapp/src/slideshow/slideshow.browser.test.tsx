@@ -1,5 +1,5 @@
 /** The slideshow shows each search item for its play seconds, pages ahead, loops and keeps its bar. */
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
@@ -18,7 +18,7 @@ function play(items: Item[], total = items.length) {
 }
 
 describe('slideshow', () => {
-  afterEach(() => { vi.useRealTimers() })
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
   it('shows each item for its play seconds and keeps the bar', async () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
@@ -260,6 +260,112 @@ describe('slideshow', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
     expect(main.querySelector('img.leaving')).toBeNull()
+  })
+
+  /** Dwell motion freezes for Pause, preserves its frame on Next, and releases animations on exit. */
+  it('preserves motion through pause and the outgoing handoff', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+    const transition = {from: 'one', id: 'fade', ms: 600, seed: 1, amount: 0.5, direction: 1}
+    const view = play(['one', 'two'].map(id => item({id, play: 10,
+      previews: [`${id}-image-preview-1024.jpg`], transition})))
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.getAnimations()).toHaveLength(1))
+    const animation = main.querySelector('img')!.getAnimations()[0]
+    await userEvent.click(screen.getByRole('button', {name: 'Pause'}))
+    expect(animation.playState).toBe('paused')
+    animation.currentTime = 5000
+    const before = main.querySelector('img')!.getBoundingClientRect()
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    const after = main.querySelector('img.leaving')!.getBoundingClientRect()
+    expect(after.x).toBeCloseTo(before.x)
+    expect(after.y).toBeCloseTo(before.y)
+    expect(after.width).toBeCloseTo(before.width)
+    expect(after.height).toBeCloseTo(before.height)
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
+    await waitFor(() => expect(main.querySelector('img')!.getAnimations()).toHaveLength(1))
+    const nextMotion = main.querySelector('img')!.getAnimations()[0]
+    expect(nextMotion.playState).toBe('paused')
+    await userEvent.click(screen.getByRole('button', {name: 'Play'}))
+    expect(nextMotion.playState).toBe('running')
+    view.unmount()
+    expect(nextMotion.playState).toBe('idle')
+    expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
+  })
+
+  /** Each loop through a one-photo result gets a full dwell and retains only one image. */
+  it('waits a full dwell before reloading a single-photo show', async () => {
+    const photos = [item({id: 'one', play: 1})]
+    const reads: number[] = []
+    worker.use(http.get('*/api/search.json', () => {
+      reads.push(performance.now())
+      return HttpResponse.json({...searchPage(photos), slideshow: true})
+    }))
+    play(photos)
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    await waitFor(() => expect(reads.length).toBeGreaterThanOrEqual(2), {timeout: 5000})
+    expect(reads[1] - reads[0]).toBeGreaterThanOrEqual(900)
+    expect(main.querySelectorAll('img')).toHaveLength(1)
+  })
+
+  /** Pause retains elapsed dwell time and creates only one replacement timer on resume. */
+  it('resumes the remaining dwell after Pause', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'performance']})
+    play(['one', 'two'].map(id => item({id, play: 1, previews: []})))
+    act(() => vi.advanceTimersByTime(400))
+    fireEvent.click(screen.getByRole('button', {name: 'Pause'}))
+    act(() => vi.advanceTimersByTime(10000))
+    expect(slide()).toBe('one')
+    fireEvent.click(screen.getByRole('button', {name: 'Play'}))
+    act(() => vi.advanceTimersByTime(599))
+    expect(slide()).toBe('one')
+    act(() => vi.advanceTimersByTime(1))
+    expect(slide()).toBe('two')
+  })
+
+  /** Leaving during a DOM crossfade cancels the animation before React removes its image ref. */
+  it('cancels an active DOM crossfade on unmount', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+    const view = play(['one', 'two'].map(id => item({id, play: 10, previews: [`${id}-image-preview-1024.jpg`],
+      transition: {from: 'one', id: 'fade', ms: 600, seed: 1, amount: 0.5, direction: 1}})))
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(main.querySelector('img.leaving')?.getAnimations()).toHaveLength(1))
+    const animation = main.querySelector('img.leaving')!.getAnimations()[0]
+    view.unmount()
+    expect(animation.playState).toBe('idle')
+  })
+
+  /** A hidden document keeps its current photograph and resumes with one dwell timer. */
+  it('pauses playback while the document is hidden', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    play(['one', 'two'].map(id => item({id, play: 0.2})))
+    await new Promise(resolve => setTimeout(resolve, 350))
+    expect(slide()).toBe('one')
+    hidden.mockReturnValue(false)
+    act(() => document.dispatchEvent(new Event('visibilitychange')))
+    await waitFor(() => expect(slide()).toBe('two'))
+  })
+
+  /** Reduced motion keeps both dwell and transitions still even with the saved animation preference enabled. */
+  it('cuts and keeps dwell still for system reduced motion', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+    const match = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation(query => {
+      const media = match(query)
+      if (query === '(prefers-reduced-motion: reduce)') Object.defineProperty(media, 'matches', {value: true})
+      return media
+    })
+    play(['one', 'two'].map(id => item({id, play: 10, previews: [`${id}-image-preview-1024.jpg`],
+      transition: {from: 'one', id: 'aperture', ms: 600, seed: 1, amount: 1, direction: 1}})))
+    const main = screen.getByRole('main', {name: 'Slideshow'})
+    await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    expect(main.querySelector('img')!.getAnimations()).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', {name: 'Next'}))
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
+    expect(main.querySelector('img')!.getAnimations()).toHaveLength(0)
+    expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
   })
 })
 
