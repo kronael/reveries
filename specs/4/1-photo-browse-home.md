@@ -10,7 +10,7 @@ People browse the library through year rows, albums, categories and search. Home
 
 This contract adds mosaics and photo transitions to those surfaces. It also adds server-chosen effects to the existing slideshow. Navigation, image loading and controls work without graphics.
 
-The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this contract. The retained media, editing and access rules still apply. Fullscreen photo-to-details scrolling and TV shortcut help remain separate planned work.
+The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this contract. The retained media, editing and access rules still apply. TV shortcut help remains separate planned work.
 
 ## Design basis and scope
 
@@ -86,7 +86,7 @@ Browser Back restores the prior surface and position. Returning from a viewer pr
 
 The viewer keeps Home and its open toolbox. Tool labels controls the toolbox labels. The bar has no Return button.
 
-Browser Back goes back. Escape uses the existing back behavior. Swipe up or wheel down opens Details. Swipe down goes back. Zoom and native video controls retain their behavior.
+Browser Back goes back. Escape scrolls back to the photo, then goes back. Swipe up scrolls to Details and the wheel scrolls the viewer. Swipe down scrolls back to the photo, then goes back. Zoom and native video controls retain their behavior.
 
 Selection and tag editing retain their current targets, pending events and retry behavior. Graphics never own editing state.
 
@@ -336,9 +336,7 @@ Pause during an effect settles the destination and pauses its dwell timer. Navig
 
 Normal forward movement plays the server plan when the predecessor matches. Previous, jumps and stale pages use the plain fallback when it does not match.
 
-### Fullscreen scrolling and TV help remain planned
-
-The fullscreen target connects the contained photo to Details through native vertical scrolling. It preserves photo identity, query, focus and position.
+### TV help remains planned
 
 TV work adds visible shortcut help and equivalent buttons. It does not intercept text editing or native video controls.
 

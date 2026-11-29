@@ -741,8 +741,8 @@ current ID. Request cancellation and sequence checks prevent stale responses
 from replacing current results. Selection lives in memory and covers only the
 loaded window. Closing the Tag panel clears it; a reset drops absent IDs.
 
-The editor and Details share one panel slot: a 400 px side panel on desktop and
-a sheet on a phone. A shared viewer shows one visible entry and has no Home,
+The tag editor owns the panel slot: a 400 px side panel on desktop and a sheet
+on a phone. Details is a column below the viewer photo. A shared viewer shows one visible entry and has no Home,
 search, adjacent movement or query-expanding link.
 
 For a signed-in user without a share token, the page state carries `user`: the username, the name,

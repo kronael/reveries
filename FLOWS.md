@@ -74,8 +74,8 @@ link ends the recipient's sessions and makes the link invalid.
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior
-remains unverified without device access. Graphics, fullscreen-scroll details
-and TV help acceptance belong only to the later target.
+remains unverified without device access. Graphics and TV help acceptance
+belong only to the later target.
 
 ## Later advanced user flows
 
@@ -160,11 +160,13 @@ A shared viewer provides no Home excursion or query-expanding Escape action.
 
 1. Open a photo tile within its query.
 2. Use arrows, swipes or keyboard movement when adjacent results exist.
-3. Swipe up or scroll down for Details; swipe down to close it.
+3. Scroll down, swipe up or press `i` for Details below the shrunk photo;
+   swipe down or Escape scrolls back to the photo.
 4. Zoom or pan a photo, or use native video playback controls.
 5. Use the toolbox for Details, tags, similar photos, originals, Copy link or,
    signed in, Use as my picture.
-6. Use browser Back, Escape or a swipe down to restore the query photos and viewed row.
+6. Use browser Back, or Escape or a swipe down while the whole photo shows, to
+   restore the query photos and viewed row.
 
 A one-result viewer has no movement arrows. Home remains a distinct action.
 Details prioritizes date, location, filenames, dimensions and available camera

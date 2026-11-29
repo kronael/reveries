@@ -19,7 +19,7 @@ file: the write boundary accepts `addTag` and `removeTag`
 (`go/internal/events/accept.go:41-48`), the projection ignores an action it
 does not know (`go/internal/events/apply.go:50-80`) and a stored line with an
 unknown action survives read and append byte for byte
-(`go/internal/events/history_test.go:12-45`). The Details panel shows a
+(`go/internal/events/history_test.go:12-45`). Details shows a
 photo's description and its tags (`packages/webapp/src/single/Details.tsx:40`,
 `packages/webapp/src/single/Details.tsx:45`) and the Tag panel writes events
 (`packages/webapp/src/panels/TagPanel.tsx:16-22`). Model work sits behind
@@ -70,12 +70,10 @@ A remark meant for the family is not part of a photo handed to a link, and a
 named recipient of a share is a gallery user who reads comments through
 their own filter.
 
-**Comments live in Details.** The Details panel is the one place a photo's
-text already is, and the editor and Details share one panel slot
-(ARCHITECTURE.md, Browser state), so a comment is one key (`i`,
-`packages/webapp/src/single/MediaView.tsx:82`) or two clicks away: Actions,
-Show details. The entry route carries the comments the way it carries
-`tagQueries` (`go/cmd/reveries/search.go:233-241`); the panel lists them
+**Comments live in Details.** Details, the column under the viewer photo, is
+the one place a photo's text already is, so a comment is one key (`i`) or one
+tool away. The entry route carries the comments the way it carries
+`tagQueries` (`go/cmd/reveries/search.go:233-241`); Details lists them
 under the description and, when `editable`
 (`packages/webapp/src/AppContext.tsx:201`), ends with a text field, Save and
 Dictate. Save posts one event through `pushEvent`
@@ -169,8 +167,7 @@ saved by the recorder. A denied microphone, a 503 or a 502 shows as an alert
 under the field, the way the Tag panel shows a failed write
 (`packages/webapp/src/panels/TagPanel.tsx:50`).
 
-On a phone the panel is a sheet and focusing the field expands it
-(`packages/webapp/src/panels/PanelSlot.tsx:13-14`). A new comment reaches
+A new comment reaches
 every open browser the way a tag does: the accepted event goes out on SSE,
 the webapp refreshes on `userAction` (`packages/webapp/src/api/api.ts:41-49`)
 and the viewer refetches the entry.
@@ -207,8 +204,8 @@ contain; `make test-models` runs it in sequence with the other model gates.
 | The server sets `user` and `date` | The author is the verified request, never the body | `go/cmd/reveries/events_test.go`: a body with `"user":"owner"` is stored with the request's name; the line matches the wire order |
 | `removeComment` by the author only | The log cannot forget; a mistaken save needs a way back | `go/cmd/reveries/events_test.go`: another user is 403, the author's removal drops the comment from the entry route |
 | Comments never enter `events.Taggable` | XMP export and HomeGallery tools keep their behavior | `go/internal/events/history_test.go`: a comment event changes no tag and is marked applied; `go/internal/export/meta_test.go`: output unchanged |
-| The entry route carries `comments` | The panel already fetches the entry; the search item stays thin | `go/cmd/reveries/http_routes_test.go`: oldest first, `own` per request user, absent under the share prefix |
-| Details shows and writes | One slot, one key, no new panel | `packages/webapp/src/gallery.browser.test.tsx`: Save posts one event with the text; a failure keeps the text |
+| The entry route carries `comments` | The viewer already fetches the entry; the search item stays thin | `go/cmd/reveries/http_routes_test.go`: oldest first, `own` per request user, absent under the share prefix |
+| Details shows and writes | One column, one key, no new panel | `packages/webapp/src/gallery.browser.test.tsx`: Save posts one event with the text; a failure keeps the text |
 | Dictate fills the field, never saves | The owner edits before saving; the recorder is a typing aid | same test: a transcript lands in the field and no event is sent |
 | `POST /api/speech` forwards through the gate | The service has no auth of its own and stays on a private address | `go/cmd/reveries/text_embed_test.go` shape: 503 without a URL, 502 on an unreachable service, the body and content type pass through |
 | `speech` is a sub-app, not a plugin | It serves the browser, not extraction; `/speech/plugin.json` has nothing to declare | `inference-api/tests/test_api.py`: `/transcribe` on the embeddings sub-app is 503 `capability_not_served` |

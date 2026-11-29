@@ -15,7 +15,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button or link has focus; arrows and Escape always |
-| Viewer | Contained photo or native video, its tools in an open toolbox at the bottom edge; the Tag panel offers Only for me to a signed-in user | Home, the toolbox, tap/swipe/keyboard movement when possible, swipe up or scroll down for Details, swipe down or Escape to close a panel first, then go back, Use as my picture for a signed-in user outside a shared page |
+| Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Only for me to a signed-in user | Home, the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture for a signed-in user outside a shared page |
 | Settings | Tag changes after a failed tag write, Account for a signed-in user, Animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
@@ -49,7 +49,7 @@ Home in the bar reaches category choices and the year rows. Browser Back restore
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.
-Escape goes back from the viewer and slideshow.
+Escape goes back from the slideshow, and from the viewer once it shows the whole photo.
 
 Native year/card snap uses mandatory alignment and normal stops. Flings may
 pass intermediate cards before settling. Rail buttons move by a viewport and
@@ -60,8 +60,8 @@ Show annotations is under Settings then Debug. A fresh preference origin is off;
 annotation preferences do not opt in. Explicit off persists through the existing
 preference module and clears overlays/raw rows immediately. Shared scope and
 annotation flags suppress debug. Useful People names remain normal tag labels.
-V1 retains the small Details panel/sheet and exact tag editor. It adds no
-fullscreen-scroll shrink or TV/help. Acceptance and browser/device
+V1 shows Details in a column below the photo and keeps the exact tag editor.
+It adds no TV/help. Acceptance and browser/device
 limits are listed in DESIGN.md.
 
 The slideshow plays the list the bar belongs to. Each photo stays for the
@@ -75,8 +75,7 @@ next or previous photo. Escape leaves the slideshow.
 
 This target adds group mosaics, WebGL photo transitions and server-chosen
 slideshow effects to the V1 screens. [Photo browse home](specs/4/1-photo-browse-home.md)
-owns its timings and limits. Fullscreen scroll-to-details and TV shortcut help
-remain planned.
+owns its timings and limits. TV shortcut help remains planned.
 
 ### Home, categories and photos
 
@@ -108,11 +107,12 @@ The bar overlays the photo on a dark top scrim and names the date and the
 position in the query, "12 of 340"; hiding it never moves the photo. An open
 panel keeps the photo between the bar and the panel; on phone the photo
 re-centres above the sheet. Multi-result viewers have arrows,
-swipes and keyboard movement. At fit, a swipe up or a wheel scroll down opens
-Details. A swipe down closes an open panel, otherwise goes back like Escape.
+swipes and keyboard movement. At fit, a swipe up scrolls to Details and the
+wheel scrolls the viewer. A swipe down closes an open panel, then scrolls back
+to the photo, otherwise goes back like Escape.
 A zoomed photo pans instead. Videos keep sideways swipes only.
-Arrows and swipes keep working while Details or
-Edit tags is open, and the editor follows the current photo. One result
+Arrows and swipes keep working while Details shows or Edit tags is open, and
+keep the scroll position; the editor follows the current photo. One result
 has no arrows. Loading and failed movement keep the current target explicit.
 Zoom and pan keep their established semantics. Native video controls remain.
 Optional chrome fades after two idle seconds on a fine pointer. Panels and
@@ -180,7 +180,7 @@ Sequence checks prevent stale results replacing a newer route.
 Tab follows the visual order. Offscreen focused cards scroll into view. Enter
 or Space activates buttons. Strip arrow buttons provide a non-drag path.
 `/` opens Search only on Home. Escape closes a panel first, then selection,
-then returns from the viewer. Existing viewer shortcuts stay inactive during
+then scrolls the viewer back to the photo, then returns from the viewer. Existing viewer shortcuts stay inactive during
 text input and obey feature flags. Detection shortcuts require explicit debug.
 Focus returns to the origin tile when it still exists.
 

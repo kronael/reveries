@@ -124,7 +124,7 @@ The Journeys panel is a registry entry from the screen simplification: id
   and the card of its experience, or "No journey".
 - Empty: "No journeys yet. Journeys need photos with a location."
 
-A photo's tag chips, in the Tag panel and the Info panel, show the journey
+A photo's tag chips, in the Tag panel and Details, show the journey
 and experience tags like any tag. The remove control on a chip excludes the
 photo. To add a photo, the user types the tag in the Tag panel; the All tags
 grid does not list journey tags.
@@ -174,14 +174,14 @@ gallery process.
   it as it shows any tag query.
 - Derived event ids appear in `appliedEventIds` of projected entries.
 - Typing a journey tag by hand means typing `journey/beach/Lisbon June
-  2024` exactly. The Info chips show the string to copy.
+  2024` exactly. The Details chips show the string to copy.
 - Prompt vectors appear only after an extraction with the embeddings
   capability. Until then every journey is `trip` and every experience is
   `moment`.
 - The scene cut over-splits a long afternoon with pauses and changing
   subjects. A merge is two bulk tag edits. The 0.3 cut is tuned on the same
   176-photo corpus as the type gate and is unmeasured on a real library.
-- Every member carries two derived tags. The Info panel shows both chips.
+- Every member carries two derived tags. Details shows both chips.
 
 ## Code pointers
 

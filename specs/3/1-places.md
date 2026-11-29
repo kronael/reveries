@@ -12,7 +12,7 @@ another matter. The `geoReverse` extraction step asks
 and the default configuration enables it. A private gallery therefore sends
 the exact position of every photo to a public service. Operators who turn it
 off lose `city`, `state`, and `country` on every entry, and with them the
-address rows in the Info panel, the `location:` query, and the titles in
+address rows in Details, the `location:` query, and the titles in
 [Journeys](2-journeys.md).
 
 Public names are also not the names people use. "Home" and "Grandma's" are
@@ -38,7 +38,7 @@ Two sources of names, one output each.
 - Personal names come from `places` in the configuration. The server tags
   every entry inside a place's radius with the place name, as a derived
   `addTag` event at load, the mechanism of spec 3/2. A personal place is a
-  tag, so `tag:`, the Tag panel, the Info chips, and MCP `search` and `tag`
+  tag, so `tag:`, the Tag panel, the Details chips, and MCP `search` and `tag`
   cover it.
 
 ```text

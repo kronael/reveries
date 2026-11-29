@@ -19,7 +19,7 @@ for MCP and API clients. Each fragment route is a sibling of its JSON route and
 renders the same data with Go `html/template` beside
 `go/internal/server/webapp.go`: the stream page and its next rows, the
 suggestion rows, the Tag, Places, and Journeys panels, the slideshow, and the
-viewer with its Info panel.
+viewer with its Details column.
 
 htmx attributes carry the interaction: `hx-get` with `hx-trigger="revealed"`
 on the last row pages, `hx-get` with a delayed `input changed` trigger fills

@@ -23,7 +23,8 @@ in a horizontal strip with a visible active underline/border and focus.
 
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
 with at least a 48 px target; it expands inline. Home stays in the bar.
-Browser Back goes back. Escape also goes back in the viewer and slideshow.
+Browser Back goes back. Escape also goes back in the slideshow, and in the
+viewer once it shows the whole photo.
 Useful photo actions sit in one open viewer toolbox. There is no generic
 route menu.
 
@@ -45,7 +46,7 @@ bordered `--surface` box.
 Stream tiles and group covers share `--tile-radius`. Hovering a
 stream tile darkens its top-left corner and shows the selection ring; a
 selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
-and native videos keep native controls. Details remains a plain panel/sheet.
+and native videos keep native controls. Details is a plain 720 px column below the photo.
 
 Search suggestions are one-line chips, the name and then the count in
 `--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
@@ -63,8 +64,8 @@ suggestion rail has no arrows and keeps a thin scrollbar on a fine pointer. V1 a
 programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
 native and tall sections stay readable. Photo/search grids do not use year snap.
 
-Animations default off. Settings exposes Animations for retained fades
-and panel motion. The operating system’s reduced-motion preference overrides
+Animations default off. Settings exposes Animations for retained fades,
+panel motion and the viewer's photo resize. The operating system’s reduced-motion preference overrides
 this switch.
 
 Tool labels default on. Settings → Tool labels off shows the viewer toolbox as
@@ -83,7 +84,7 @@ paths. V1 has no WebGL/atlas/frame-interval acceptance.
 ## Later advanced visual target
 
 The following language includes planned group mosaics, WebGL transitions,
-slideshow effects, fullscreen-scroll details and TV help. It does not apply those
+slideshow effects and TV help. It does not apply those
 requirements to V1. Shared neutral tokens remain useful in both scopes.
 
 ### Color and type
@@ -206,7 +207,7 @@ results below one input. Draft and submitted query remain visibly distinct.
 
 Selection outlines tiles and shows one count, Edit tags and Done. Opening the
 editor hides that strip. The editor owns its thumbnails, count, Add and Done.
-Desktop editing/Details uses a 400 px side panel. Phone uses a sheet with a
+Desktop editing uses a 400 px side panel. Phone uses a sheet with a
 sticky heading. Add and Done target reachability above the phone keyboard. Browser acceptance
 checks focused inputs and reduced visual-viewport height. Physical keyboard
 behavior remains unverified without device access. Sheet drag has an equivalent handle button.
@@ -243,15 +244,20 @@ One toolbox at the bottom edge provides photo tasks: 48 px targets on the
 arrows' translucent black, each a 24 px icon over its 14 px name, or the icon
 alone with Tool labels off. It wraps to a second row when the width runs out,
 sits 72 px up over a video so the native controls stay free, stays above the
-phone sheet and beside the desktop panel, and hides with the chrome. The bar overlays the
+phone sheet and beside the desktop panel, and hides with the chrome.
+The viewer is one vertical scroller. The photo sticks to the top at full
+height; past 64 px of scroll it shrinks to 45dvh in 200 ms, or at once with
+Animations off, and the toolbox follows its bottom edge. Details follows in a
+720 px column with 96 px of top padding, at least one viewport high. The bar overlays the
 photo on a top scrim, black at 70 percent fading out below the bar, with the
 date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
 48 px translucent black circle at the media's vertical centre, shown with the
 chrome. One result has
 no arrows. Swipes and keyboard movement share the same query. At fit a vertical
 swipe uses the sideways thresholds, over 40 px, 1.5 times the other axis and
-under 700 ms: up opens Details, down closes an open panel or goes back.
-Wheel down at fit opens Details; wheel up does nothing. Native video
+under 700 ms: up scrolls to Details, down closes an open panel, then scrolls
+back to the photo, then goes back. At fit the wheel scrolls the viewer; a
+zoomed photo takes the wheel for zoom and the viewer stays still. Native video
 controls and existing zoom/pan remain usable beneath the optional canvas.
 
 Fine-pointer chrome fades after two idle seconds. Focus and open panels
