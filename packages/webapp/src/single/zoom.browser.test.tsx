@@ -4,8 +4,8 @@ import { expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { Zoomable } from './Zoomable'
 
-/** Vertical gestures open Details at fit and pan a zoomed photo. */
-it('swipes vertically at fit, pans when zoomed and reads wheel down as up', async () => {
+/** Vertical gestures at fit are swipes; a zoomed photo pans. */
+it('swipes vertically at fit, pans when zoomed and leaves the wheel at fit to the page', async () => {
   const swipe = vi.fn()
   const view = render(<div style={{width: 400, height: 300}}>
     <Zoomable childWidth={1200} childHeight={800} onSwipe={swipe} onZoom={() => {}}>
@@ -22,15 +22,15 @@ it('swipes vertically at fit, pans when zoomed and reads wheel down as up', asyn
   expect(swipe).toHaveBeenLastCalledWith('down')
   act(() => { down(100, 100); up(160, 160) })
   expect(swipe).toHaveBeenCalledTimes(2)
-  act(() => fireEvent.wheel(node, {deltaY: 100}))
-  expect(swipe).toHaveBeenLastCalledWith('up')
+  const image = node.querySelector<HTMLElement>('.zoomable-image')!
   act(() => {
+    fireEvent.wheel(node, {deltaY: 100})
     fireEvent.wheel(node, {deltaY: -100})
     fireEvent.wheel(node, {deltaY: 100, ctrlKey: true})
   })
-  expect(swipe).toHaveBeenCalledTimes(3)
+  expect(swipe).toHaveBeenCalledTimes(2)
+  expect(image.style.transform).toBe('translate(0px, 0px) scale(1)')
   await userEvent.dblClick(node)
-  const image = node.querySelector<HTMLElement>('.zoomable-image')!
   expect(image.style.transform).toBe('translate(0px, 0px) scale(4)')
   act(() => {
     down(200, 250)
@@ -38,7 +38,7 @@ it('swipes vertically at fit, pans when zoomed and reads wheel down as up', asyn
     up(200, 100)
   })
   expect(image.style.transform).toBe('translate(0px, -150px) scale(4)')
-  expect(swipe).toHaveBeenCalledTimes(3)
+  expect(swipe).toHaveBeenCalledTimes(2)
 })
 
 /** Pointer pinch/pan, double-click reset, wheel and swipe retain media navigation. */

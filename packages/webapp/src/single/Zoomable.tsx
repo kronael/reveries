@@ -40,10 +40,7 @@ export function Zoomable({childWidth, childHeight, onSwipe, onZoom, children}: P
     update(scale, (box.width / 2 - (event.clientX - box.left)) * scale,
       (box.height / 2 - (event.clientY - box.top)) * scale)
   }} onWheel={event => {
-    if (current.current.scale === 1 && !event.shiftKey) {
-      if (event.deltaY > 0 && !event.ctrlKey) onSwipe('up')
-      return
-    }
+    if (current.current.scale === 1 && !event.shiftKey) return
     update(Math.min(5, current.current.scale * (event.deltaY > 0 ? .8 : 1.2)),
       current.current.x, current.current.y)
   }} onPointerDown={event => {

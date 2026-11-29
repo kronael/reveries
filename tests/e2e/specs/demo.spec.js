@@ -26,7 +26,7 @@ async function action(page, name) {
 
 async function details(page) {
   await action(page, 'Details')
-  await expect(page.getByRole('complementary', { name: 'Details panel' })).toBeVisible()
+  await expect(page.locator('.viewer')).toHaveAttribute('data-details', '')
 }
 
 async function search(page, query) {

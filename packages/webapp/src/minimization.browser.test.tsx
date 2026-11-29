@@ -144,7 +144,7 @@ describe('minimal gallery tasks', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     await screen.findByText('ISO 200')
-    const details = within(screen.getByRole('complementary', {name: 'Details panel'}))
+    const details = within(screen.getByRole('region', {name: 'Details'}))
     expect(details.queryByText(/unknown|Focal length/i)).toBeNull()
     expect(details.queryByRole('link', {name: /Download/})).toBeNull()
     await userEvent.click(screen.getByText('Download'))

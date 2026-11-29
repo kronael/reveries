@@ -1,5 +1,5 @@
 /** Thin items render media while full entries supply details, actions, and downloads. */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
@@ -15,6 +15,12 @@ function seedViewer() {
   window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
     searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
 }
+
+const viewer = () => document.querySelector<HTMLElement>('.viewer')!
+const media = () => document.querySelector<HTMLElement>('.viewer-media')!
+const scrollTo = (top: number) => act(() => { viewer().scrollTop = top })
+const shown = () => viewer().hasAttribute('data-details')
+const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 describe('media elements', () => {
   afterEach(async () => { await page.viewport(1000, 700) })
@@ -161,19 +167,20 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
-  it('steps with the arrow keys beside Details and closes the panel before leaving', async () => {
+  it('steps with the arrow keys beside Details and returns to the photo before leaving', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
     await menuAction('Details')
-    await screen.findByRole('complementary')
+    await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true))
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
-    expect(screen.getByRole('complementary')).toBeTruthy()
+    expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true)
     act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})) })
-    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(false))
+    expect(document.querySelector('.viewer')!.scrollTop).toBe(0)
     await userEvent.keyboard('{ArrowRight}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/three'))
     await userEvent.keyboard('{Escape}')
@@ -293,10 +300,10 @@ describe('media elements', () => {
       .toBe('/photos?q=year%3A2024+month%3A06+day%3A01'))
   })
 
-  it.each(['Details', 'Edit tags'])('moves to the next photo while %s is open', async action => {
+  it('moves to the next photo while Edit tags is open', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await menuAction(action)
+    await menuAction('Edit tags')
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
     expect(screen.getByRole('complementary')).toBeTruthy()
@@ -335,8 +342,8 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
   })
 
-  /** Swipe up opens Details; successive downward swipes close it and return to the list. */
-  it('opens Details on a swipe up and goes back on swipe down', async () => {
+  /** Swipe up scrolls to Details; successive downward swipes return to the photo and then the list. */
+  it('scrolls to Details on a swipe up and back to the photo, then the list, on swipe down', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
@@ -349,23 +356,23 @@ describe('media elements', () => {
       fireEvent.pointerUp(node, {pointerId: 1, pointerType: 'touch', clientX: 200, clientY: to})
     })
     swipe(500, 300)
-    expect(await screen.findByRole('complementary', {name: 'Details panel'})).toBeTruthy()
-    act(() => {
-      fireEvent.wheel(node, {deltaY: 100})
-      fireEvent.wheel(node, {deltaY: 100})
-    })
-    expect(screen.getByRole('complementary', {name: 'Details panel'})).toBeTruthy()
+    await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
+    expect(viewer().scrollTop).toBe(96)
+    await userEvent.wheel(node, {delta: {y: 100}})
+    await userEvent.wheel(node, {delta: {y: 100}})
+    expect(viewer().hasAttribute('data-details')).toBe(true)
     swipe(300, 500)
-    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull())
+    await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(false))
+    expect(viewer().scrollTop).toBe(0)
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
     swipe(300, 500)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
     await userEvent.click(await findTile('one'))
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    act(() => fireEvent.wheel(document.querySelector('.zoomable')!, {deltaY: 100}))
-    expect(await screen.findByRole('complementary', {name: 'Details panel'})).toBeTruthy()
+    await userEvent.wheel(document.querySelector('.zoomable')!, {delta: {y: 200}})
+    await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
-    act(() => fireEvent.wheel(document.querySelector('.zoomable')!, {deltaY: 100}))
+    await userEvent.wheel(document.querySelector('.zoomable')!, {delta: {y: 100}})
     expect(screen.getByRole('complementary', {name: 'Edit tags panel'})).toBeTruthy()
   })
 
@@ -406,5 +413,156 @@ describe('media elements', () => {
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}isam')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
+    expect(screen.queryByRole('region', {name: 'Details'})).toBeNull()
+    expect(viewer().scrollTop).toBe(0)
+    expect(viewer().hasAttribute('data-details')).toBe(false)
+  })
+})
+
+describe('viewer details column', () => {
+  afterEach(async () => { await page.viewport(1000, 700) })
+
+  const sizes = [[390, 844], [1440, 900]]
+  const place = () => worker.use(http.get('*/api/entry/:id', () =>
+    HttpResponse.json(imageEntry({id: 'one', city: 'Lisbon', country: 'Portugal'}))))
+  const animate = () => localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
+
+  it.each(sizes)('fills the screen with the photo and hides Details at %s by %s', async (width, height) => {
+    await page.viewport(width, height)
+    seedViewer()
+    place()
+    renderGallery('/view/one')
+    const region = await screen.findByRole('region', {name: 'Details'})
+    const box = media().getBoundingClientRect()
+    expect([box.top, box.height, box.width]).toEqual([0, innerHeight, innerWidth])
+    expect(region.getBoundingClientRect().top).toBeGreaterThanOrEqual(innerHeight)
+    expect(shown()).toBe(false)
+  })
+
+  it.each(sizes)('shrinks the photo to 45 percent at 65 px and restores it at 0 at %s by %s', async (width, height) => {
+    await page.viewport(width, height)
+    animate()
+    seedViewer()
+    place()
+    renderGallery('/view/one')
+    const region = await screen.findByRole('region', {name: 'Details'})
+    await screen.findByText('Lisbon, Portugal')
+    const style = getComputedStyle(media())
+    expect(style.transitionProperty).toContain('height')
+    expect(style.transitionDuration.split(', ')).toContain('0.2s')
+    scrollTo(65)
+    await waitFor(() => expect(shown()).toBe(true))
+    await waitFor(() => expect(Math.abs(media().getBoundingClientRect().height - .45 * innerHeight)).toBeLessThan(1))
+    expect(viewer().scrollTop).toBe(65)
+    const bottom = media().getBoundingClientRect().bottom
+    for (const node of [screen.getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'}),
+      screen.getByText('Lisbon, Portugal'), within(region).getByText('summer')]) {
+      const box = node.getBoundingClientRect()
+      expect(box.top).toBeGreaterThanOrEqual(bottom)
+      expect(box.bottom).toBeLessThanOrEqual(innerHeight)
+    }
+    scrollTo(0)
+    await waitFor(() => expect(shown()).toBe(false))
+    await waitFor(() => expect(media().getBoundingClientRect().height).toBe(innerHeight))
+  })
+
+  it('keeps a sparse photo at 45 percent across the threshold', async () => {
+    animate()
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', files: undefined,
+      tags: [], tagQueries: [], latitude: undefined, longitude: undefined}))))
+    renderGallery('/view/one')
+    const region = await screen.findByRole('region', {name: 'Details'})
+    await waitFor(() => expect(screen.getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})).toBeTruthy())
+    expect(region.offsetHeight).toBeGreaterThanOrEqual(viewer().clientHeight)
+    scrollTo(65)
+    await waitFor(() => expect(shown()).toBe(true))
+    const end = performance.now() + 500
+    while (performance.now() < end) {
+      await frame()
+      expect(shown()).toBe(true)
+      expect(viewer().scrollTop).toBe(65)
+    }
+  })
+
+  it('scrolls to Details on i and the Details tool and leaves with the second Escape', async () => {
+    seedViewer()
+    place()
+    renderGallery('/photos?q=')
+    await userEvent.click(await findTile('one'))
+    const link = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('i')
+    await waitFor(() => expect(shown()).toBe(true))
+    expect(viewer().scrollTop).toBe(96)
+    expect(Math.abs(link.getBoundingClientRect().top - media().getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(viewer().scrollTop).toBe(0))
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
+    await menuAction('Details')
+    await waitFor(() => expect(viewer().scrollTop).toBe(96))
+    expect(screen.queryByRole('complementary')).toBeNull()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(shown()).toBe(false))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
+  })
+
+  it('pans a zoomed photo without scrolling the viewer and scrolls it at fit', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    const zoomable = await vi.waitFor(() => {
+      const node = document.querySelector<HTMLElement>('.zoomable')
+      if (!node) throw new Error('No photo')
+      return node
+    })
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
+    const image = zoomable.querySelector<HTMLElement>('.zoomable-image')!
+    await userEvent.dblClick(zoomable)
+    expect(viewer().hasAttribute('data-zoomed')).toBe(true)
+    const before = image.style.transform
+    act(() => {
+      fireEvent.pointerDown(zoomable, {pointerId: 1, clientX: 200, clientY: 300})
+      fireEvent.pointerMove(zoomable, {pointerId: 1, clientX: 150, clientY: 280})
+      fireEvent.pointerUp(zoomable, {pointerId: 1, clientX: 150, clientY: 280})
+    })
+    expect(image.style.transform).not.toBe(before)
+    expect(viewer().scrollTop).toBe(0)
+    const zoomed = image.style.transform
+    await userEvent.wheel(zoomable, {delta: {y: 100}})
+    expect(viewer().scrollTop).toBe(0)
+    await waitFor(() => expect(image.style.transform).not.toBe(zoomed))
+    await userEvent.dblClick(zoomable)
+    expect(viewer().hasAttribute('data-zoomed')).toBe(false)
+    await userEvent.wheel(zoomable, {delta: {y: 100}})
+    await expect.poll(() => viewer().scrollTop).toBeGreaterThan(0)
+  })
+
+  it('keeps the scroll position on Next and Previous', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await menuAction('Details')
+    await waitFor(() => expect(viewer().scrollTop).toBe(96))
+    await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
+    expect(viewer().scrollTop).toBe(96)
+    expect(shown()).toBe(true)
+    await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    expect(viewer().scrollTop).toBe(96)
+    await userEvent.click(screen.getByRole('button', {name: 'Previous photo'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one'))
+    expect(viewer().scrollTop).toBe(96)
+  })
+
+  it('resizes the photo at once with Animations off', async () => {
+    seedViewer()
+    renderGallery('/view/one')
+    await screen.findByRole('region', {name: 'Details'})
+    expect(getComputedStyle(media()).transitionDuration).toBe('0s')
+    scrollTo(65)
+    await waitFor(() => expect(shown()).toBe(true))
+    await frame()
+    await frame()
+    expect(media().getBoundingClientRect().height).toBeCloseTo(.45 * innerHeight, 0)
   })
 })

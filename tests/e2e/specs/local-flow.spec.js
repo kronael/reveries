@@ -89,10 +89,11 @@ const menuAction = async (page, name) => {
 }
 
 const openDetails = async page => {
-  if (!(await page.getByRole('complementary', { name: 'Details panel' }).isVisible())) {
+  const viewer = page.locator('.viewer')
+  if ((await viewer.getAttribute('data-details')) === null) {
     await menuAction(page, 'Details')
   }
-  await expect(page.getByRole('complementary', { name: 'Details panel' })).toBeVisible()
+  await expect(viewer).toHaveAttribute('data-details', '')
 }
 
 const photoById = (page, id) => page.locator(`[data-photo="${id}"] > button[aria-label^="Open "]`)

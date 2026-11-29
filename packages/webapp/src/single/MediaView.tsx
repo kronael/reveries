@@ -6,6 +6,7 @@ import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
 import { Tools } from './Tools'
+import { Details } from './Details'
 import { Icon } from '../navbar/Icon'
 
 export function MediaView() {
@@ -14,6 +15,8 @@ export function MediaView() {
     firstVisible, lastViewed, positions, chrome, setChrome, showAnnotations} = app
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
+  const [details, setDetails] = useState(false)
+  const viewer = useRef<HTMLElement>(null)
   const {menu} = app
   const playing = useRef(false)
   const index = page.items.findIndex(item => item.id.startsWith(route.id))
@@ -67,11 +70,15 @@ export function MediaView() {
     }
   }
 
+  function showDetails() { viewer.current?.scrollTo({top: 96}) }
+  function showPhoto() { viewer.current?.scrollTo({top: 0}) }
+
   function swipe(direction: 'left' | 'right' | 'up' | 'down') {
     if (direction === 'up') {
-      if (!app.panel && !disabled('detail')) app.openPanel('info')
+      if (!disabled('detail')) showDetails()
     } else if (direction === 'down') {
       if (app.panel) app.openPanel(null)
+      else if (details) showPhoto()
       else if (!disabled('nav')) app.back()
     } else dispatch({type: direction === 'left' ? 'next' : 'prev'})
   }
@@ -84,7 +91,8 @@ export function MediaView() {
       if (event.key === ' ' && target.closest('button, a')) return
       const key = event.key.toLowerCase()
       const step = event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
-      if (!disabled('nav') && !route.shared) {
+      if (key === 'escape' && details) showPhoto()
+      else if (!disabled('nav') && !route.shared) {
         if (['arrowleft', 'j', 'backspace'].includes(key)) void move(page.offset + index - step)
         else if (['arrowright', 'k', ' '].includes(key)) void move(page.offset + index + step)
         else if (key === 'home') void move(0)
@@ -92,7 +100,7 @@ export function MediaView() {
         else if (key === 'escape') app.back()
         else if (key === 'c') app.go(viewerPath(route.id, ''))
       }
-      if (key === 'i' && !disabled('detail')) app.openPanel('info')
+      if (key === 'i' && !disabled('detail')) showDetails()
       if (key === 's' && !disabled('similar') && !route.shared) app.go(`/similar/${route.id}`)
       if (key === 't') setChrome(!chrome)
       if (key === 'm') showMap()
@@ -118,30 +126,32 @@ export function MediaView() {
     return () => { clearTimeout(timer); window.removeEventListener('pointermove', move) }
   }, [route.id, app.panel, menu])
 
-  return <main className="viewer">
+  return <main ref={viewer} className="viewer" data-details={details || undefined}
+    data-zoomed={zoom > 1 || undefined} onScroll={event => setDetails(event.currentTarget.scrollTop > 64)}>
     {(error || entryError) && <p role="alert">{error || entryError}
       {entryError && <button onClick={app.retryEntry}>Retry</button>}</p>}
-    {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
-    {media && <div className="viewer-media" onClick={event => {
-      if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, video')) setChrome(!chrome)
+    <div className="viewer-media" onClick={event => {
+      if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, a, summary, video')) setChrome(!chrome)
     }}>
-      {media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
+      {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
+      {media && (media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={swipe}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
             zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
-        </Zoomable>}
-    </div>}
-    <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
-      {!disabled('nav') && !route.shared && page.total > 1 && <>
-        <button className="icon previous" aria-label="Previous photo" title="Previous photo"
-          disabled={loading || !!error || index < 0 || page.offset + index <= 0}
-          onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
-        <button className="icon next" aria-label="Next photo" title="Next photo"
-          disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
-          onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
-      </>}
-      {media && <Tools />}
+        </Zoomable>)}
+      <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
+        {!disabled('nav') && !route.shared && page.total > 1 && <>
+          <button className="icon previous" aria-label="Previous photo" title="Previous photo"
+            disabled={loading || !!error || index < 0 || page.offset + index <= 0}
+            onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
+          <button className="icon next" aria-label="Next photo" title="Next photo"
+            disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
+            onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
+        </>}
+        {media && <Tools onDetails={showDetails} />}
+      </div>
     </div>
+    {media && !disabled('detail') && <section className="viewer-details" aria-label="Details"><Details /></section>}
   </main>
 }

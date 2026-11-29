@@ -35,9 +35,13 @@ describe('responsive screens', () => {
     }
     expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
     await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
-    const panel = screen.getByRole('complementary', {name: 'Details panel'})
-    await waitFor(() => expect(toolbar.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(panel.getBoundingClientRect().top))
+    const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
+      .getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    await waitFor(() => {
+      const bottom = toolbar.getBoundingClientRect().bottom
+      expect(bottom).toBeLessThanOrEqual(document.querySelector('.viewer-media')!.getBoundingClientRect().bottom)
+      expect(bottom).toBeLessThanOrEqual(dateLink.getBoundingClientRect().top)
+    })
     viewer.unmount()
     const home = renderGallery('/')
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
@@ -602,3 +606,35 @@ describe('responsive screens', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
   })
 })
+
+describe('part 3 screenshots', () => {
+  it.each([[390, 844], [1440, 900]])('captures Home, Photos, the viewer at both scroll states and the slideshow at %s by %s', async (width, height) => {
+    await page.viewport(width, height)
+    const shoot = (name: string) => {
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
+      return page.screenshot({path: `.vitest/attachments/reveries-part3-${name}-${width}.png`})
+    }
+    window.__homeGallery = {disabled: ['serverEvents']}
+    const home = renderGallery('/')
+    await screen.findByRole('link', {name: /Summer/})
+    await shoot('home')
+    home.unmount()
+    seed()
+    const photos = renderGallery('/photos?q=')
+    await findTile('photo-0')
+    await shoot('photos')
+    await userEvent.click(tile('photo-0')!)
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await shoot('viewer')
+    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: 'Details'}))
+    await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true))
+    await shoot('details')
+    photos.unmount()
+    seed()
+    renderGallery('/play?q=')
+    await screen.findByRole('main', {name: 'Slideshow'})
+    await shoot('slideshow')
+  })
+})
+

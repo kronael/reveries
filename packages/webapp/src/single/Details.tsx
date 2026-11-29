@@ -12,7 +12,7 @@ export function sourceUrl(index: string, filename: string) {
 
 export function Details() {
   const {fullEntry: entry, entryError, config, disabled, go, route,
-    showAnnotations, openPanel} = useAppContext()
+    showAnnotations} = useAppContext()
   if (entryError) return <p role="alert">{entryError}</p>
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
@@ -28,16 +28,10 @@ export function Details() {
     {!disabled('date') && !route.shared && dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
-    {!disabled('nav') && !route.shared && route.query && <button onClick={() => {
-      openPanel(null)
-      go(viewerPath(entry.id, ''))
-    }}>Show in all photos</button>}
+    {!disabled('nav') && !route.shared && route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
     {place && <p>{place}</p>}
-    {!disabled('map') && !route.shared && hasGeo && <button onClick={() => {
-      openPanel(null)
-      go(`/map?${new URLSearchParams({lat: String(entry.latitude), lng: String(entry.longitude),
-        zoom: '14', q: route.query})}`)
-    }}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
+    {!disabled('map') && !route.shared && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({lat: String(entry.latitude),
+      lng: String(entry.longitude), zoom: '14', q: route.query})}`)}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
     {entry.description && <p>{entry.description}</p>}
     {!!entry.files?.length && <section><h3>Files</h3>{entry.files.map(file =>
       <p key={`${file.index}:${file.filename}`} title={file.filename}>
@@ -52,7 +46,7 @@ export function Details() {
     {showAnnotations && !route.shared && !disabled('annotation') && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} {!route.shared && <button
-        onClick={() => { openPanel(null); go(`/faces/${entry.id}/${index}`) }}>Find similar face {index + 1}</button>}</p>)}
+        onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button>}</p>)}
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     <details><summary>Technical details</summary><p>{entry.id} · {entry.type}</p></details>

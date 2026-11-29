@@ -199,8 +199,7 @@ function useGallery() {
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
   const canSearch = !disabled('search') && !route.shared && route.home
   const availablePanels = panels.filter(item => !disabled(item.flag) &&
-    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) &&
-    (!item.viewerOnly || route.viewer))
+    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable))
 
   useEffect(() => {
     if (!availablePanels.some(item => item.id === panel) || (panel === 'tag' && !route.viewer)) setPanel(null)

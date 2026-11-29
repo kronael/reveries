@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../navbar/Icon'
 import { sourceUrl } from './Details'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
-export function Tools() {
+export function Tools({onDetails}: {onDetails: () => void}) {
   const {route, disabled, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const [message, setMessage] = useState('')
@@ -23,7 +23,7 @@ export function Tools() {
     <span className={toolLabels ? '' : 'sr-only'}>{label}</span></>
   return <div className="toolbox" role="toolbar" aria-label="Tools">
     {editable && <button onClick={() => openPanel('tag')}>{tool('tag', 'Edit tags')}</button>}
-    {!disabled('detail') && <button onClick={() => openPanel('info')}>{tool('details', 'Details')}</button>}
+    {!disabled('detail') && <button onClick={onDetails}>{tool('details', 'Details')}</button>}
     {!route.shared && !disabled('similar') && <button
       onClick={() => { openPanel(null); go(`/similar/${route.id}`) }}>{tool('similar', 'Similar')}</button>}
     {files.length === 1 && <a href={sourceUrl(files[0].index, files[0].filename)} download>
