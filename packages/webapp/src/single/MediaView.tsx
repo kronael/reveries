@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { navigate, useLocation } from '../history'
 import { useAppContext } from '../AppContext'
 import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
@@ -12,7 +12,6 @@ export function MediaView() {
   const app = useAppContext()
   const {page, route, loading, error, disabled, fullEntry, entryError, reset, more, before,
     firstVisible, lastViewed, positions, chrome, setChrome, showAnnotations} = app
-  const navigate = useNavigate()
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
   const {menu} = app
@@ -29,7 +28,7 @@ export function MediaView() {
   useEffect(() => {
     if (item) {
       firstVisible.current = page.offset + index
-      const origin = positions.current.get(location.state?.previous)
+      const origin = positions.current.get(location.state?.previous ?? '')
       if (origin && lastViewed.current !== item.id)
         Object.assign(origin, {photo: item.id, focus: item.id, offset: firstVisible.current, photoDelta: 0})
       lastViewed.current = item.id

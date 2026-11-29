@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
 import { AppContextProvider } from '../AppContext'
 import { AppRoutes } from '../AppRoutes'
+import { navigate, useLocation } from '../history'
 import { userEvent } from 'vitest/browser'
 import { vi } from 'vitest'
 
@@ -10,11 +10,15 @@ function Location() {
   return <output aria-label="Current URL">{location.pathname}{location.search}</output>
 }
 
+const router = {
+  navigate: (to: string | -1) => to === -1
+    ? new Promise(resolve => { window.addEventListener('popstate', resolve, {once: true}); navigate(-1) })
+    : navigate(to),
+}
+
 export function renderGallery(path = '/') {
-  const router = createMemoryRouter([{path: '*', element:
-    <AppContextProvider><AppRoutes /><Location /></AppContextProvider>
-  }], {initialEntries: [path]})
-  return {...render(<RouterProvider router={router} />), router}
+  navigate(path, {replace: true})
+  return {...render(<AppContextProvider><AppRoutes /><Location /></AppContextProvider>), router}
 }
 
 const tileSelector = (match: string) =>

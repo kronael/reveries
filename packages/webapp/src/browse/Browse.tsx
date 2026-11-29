@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { href, Redirect } from '../history'
 import { useAppContext } from '../AppContext'
 import { browse, followUser } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
@@ -214,9 +214,9 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       {data?.groups?.map(group => {
         const cover = group.covers[0]
         const size = group.covers.length > 1 ? 320 : 512
-        return <Link className="group-card" key={group.key} data-group={group.key}
+        return <a className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + data.groups!.indexOf(group)}
-          to={photosPath(group.query)}
+          href={href(photosPath(group.query))}
           onClick={event => {
             event.preventDefault()
             go(photosPath(group.query), group.title)
@@ -230,7 +230,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
             {plural(group.count, 'photo')}</small>
-        </Link>
+        </a>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
         <span role="status">Loading groups…</span></div>}
@@ -302,7 +302,7 @@ export function Browse() {
   if (home.error) return <main className="empty-state" role="alert">{home.error}
     <button onClick={home.retry}>Retry</button></main>
   if (home.data && route.category && !categories.some(row => row.key === route.category))
-    return <Navigate to="/" replace />
+    return <Redirect to="/" />
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
       (position?.sectionOffset || 0) - sections.data.offset))]

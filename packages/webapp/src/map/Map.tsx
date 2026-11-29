@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from '../history'
 import { MapContainer, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import { useAppContext } from '../AppContext'
 import { request } from '../api/api'

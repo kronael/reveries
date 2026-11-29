@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { navigate, useLocation } from './history'
 import { entry, eventStream } from './api/api'
 import type { Entry } from './api/models'
 import { usePage } from './api/usePage'
@@ -31,7 +31,6 @@ interface Position {
 
 function useGallery() {
   const location = useLocation()
-  const navigate = useNavigate()
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768

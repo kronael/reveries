@@ -14,6 +14,19 @@ function seed() {
 }
 
 describe('gallery routes', () => {
+  it('loads Leaflet only when the map opens', async () => {
+    seed()
+    performance.clearResourceTimings()
+    performance.setResourceTimingBufferSize(1000)
+    const leaflet = () => performance.getEntriesByType('resource').some(resource => resource.name.includes('leaflet'))
+    const {router} = renderGallery('/')
+    await screen.findByRole('button', {name: 'Search'})
+    expect(leaflet()).toBe(false)
+    await act(() => router.navigate('/map'))
+    await waitFor(() => expect(document.querySelector('.leaflet-container')).not.toBeNull())
+    expect(leaflet()).toBe(true)
+  })
+
   /** Naming a face list sends one tag event for all loaded photos and closes Actions. */
   it('names a person from the list Actions', async () => {
     seed()

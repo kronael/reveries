@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useMap } from 'react-leaflet'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { navigate, useLocation } from '../history'
 
 export function initialView(search: string) {
   const params = new URLSearchParams(search)
@@ -14,7 +14,6 @@ export function initialView(search: string) {
 
 export function QueryParams() {
   const map = useMap()
-  const navigate = useNavigate()
   const location = useLocation()
   useEffect(() => {
     const change = () => {
@@ -27,6 +26,6 @@ export function QueryParams() {
     }
     map.on('moveend', change)
     return () => { map.off('moveend', change) }
-  }, [map, location.search, navigate])
+  }, [map, location.search])
   return null
 }

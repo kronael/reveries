@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { href } from '../history'
 import { useAppContext } from '../AppContext'
 import { formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
@@ -27,7 +27,7 @@ export function Details() {
     entry.focalLength && entry.focalLength > 0 ? `Focal length ${entry.focalLength}` : ''].filter(Boolean)
   return <div className="details">
     {!disabled('date') && !route.shared
-      ? <Link to={dayPath} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</Link>
+      ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
     {!disabled('nav') && !route.shared && route.query && <button onClick={() => {
       openPanel(null)

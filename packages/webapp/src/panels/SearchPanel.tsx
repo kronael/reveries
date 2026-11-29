@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { href } from '../history'
 import { useAppContext } from '../AppContext'
 import { useSuggestions } from './useSuggestions'
 import { searchPath } from '../routes'
@@ -27,14 +27,14 @@ export function SearchPanel() {
     {data && <>
       {!disabled('tag') && rows('Tags', data.tags)}
       {folders.length > 0 && <section><h3>Folders</h3><div className="group-rail suggestion-rail">
-        {folders.map(row => <Link key={row.query} className="group-card" to={searchPath(row.query)}
+        {folders.map(row => <a key={row.query} className="group-card" href={href(searchPath(row.query))}
           aria-label={row.path} title={row.path}
           onClick={event => { event.preventDefault(); submit(row.query) }}>
           <div className="group-cover">{row.cover &&
             <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}</div>
           <strong>{row.path!.split('/').pop()}</strong>
           <small>{plural(row.count, 'photo')}</small>
-        </Link>)}</div></section>}
+        </a>)}</div></section>}
       {!disabled('date') && rows('Years', data.years)}
       {!disabled('map') && rows('Places', data.places)}
       {!disabled('video') && data.videos.count > 0 &&

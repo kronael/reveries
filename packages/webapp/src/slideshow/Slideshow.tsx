@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation } from '../history'
 import { useAppContext } from '../AppContext'
 import { entry } from '../api/api'
 import type { Entry } from '../api/models'
