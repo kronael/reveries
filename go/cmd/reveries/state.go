@@ -22,6 +22,7 @@ type galleryGeneration struct {
 	eventsVersion fileVersion
 	byID          map[string]*query.Entry
 	bySource      map[string]*query.Entry
+	answers       answerCache
 }
 
 func (gallery *Gallery) reload() error {

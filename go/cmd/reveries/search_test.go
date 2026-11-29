@@ -51,7 +51,9 @@ func filterSearchGallery(t *testing.T, gallery *Gallery, filter string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gallery.accessState.queries = executor
+	next := *gallery.accessState
+	next.queries = executor
+	gallery.accessState = &next
 }
 
 func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {

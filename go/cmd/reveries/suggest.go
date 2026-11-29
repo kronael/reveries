@@ -57,6 +57,9 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
+	if gallery.writeCachedAnswer(writer, request, generation) {
+		return
+	}
 	result, err := gallery.executeQuery(request, generation.entries, text, true)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
@@ -69,7 +72,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			writeError(writer, status, err.Error())
 			return
 		}
-		writeSearchJSON(writer, request, body)
+		gallery.writeAnswer(writer, request, generation, body)
 		return
 	}
 	prefix := strings.ToLower(params.Get("text"))
@@ -147,7 +150,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			}
 		}
 	}
-	writeSearchJSON(writer, request, body)
+	gallery.writeAnswer(writer, request, generation, body)
 }
 
 func addSuggestion(rows map[*suggestion]*suggestion, template *suggestion, metadata *entryMetadata) {

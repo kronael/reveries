@@ -63,10 +63,6 @@ func pageParameter(params url.Values, key string, fallback, minimum, maximum int
 	return value, nil
 }
 
-func (gallery *Gallery) searchPage(request *http.Request) (searchPage, int, error) {
-	return gallery.searchGenerationPage(request, gallery.snapshot())
-}
-
 func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *galleryGeneration) (searchPage, int, error) {
 	page := searchPage{Items: []searchItem{}}
 	params := request.URL.Query()
@@ -236,12 +232,16 @@ func previewSize(name string) int {
 }
 
 func (gallery *Gallery) handleSearch(writer http.ResponseWriter, request *http.Request) {
-	page, status, err := gallery.searchPage(request)
+	generation := gallery.snapshot()
+	if gallery.writeCachedAnswer(writer, request, generation) {
+		return
+	}
+	page, status, err := gallery.searchGenerationPage(request, generation)
 	if err != nil {
 		writeError(writer, status, server.ErrorChain(err))
 		return
 	}
-	writeSearchJSON(writer, request, page)
+	gallery.writeAnswer(writer, request, generation, page)
 }
 
 func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value any) {
@@ -250,13 +250,7 @@ func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value an
 		writeError(writer, http.StatusInternalServerError, "Could not render response")
 		return
 	}
-	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
-	writer.Header().Set("Cache-Control", "no-store")
-	writer.WriteHeader(http.StatusOK)
-	if request.Method != http.MethodHead {
-		// Client disconnected; the response is committed.
-		_, _ = writer.Write(data)
-	}
+	writeJSONBody(writer, request, data)
 }
 
 func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Request) {
