@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,7 @@ func TestJourneyReloadLatency(t *testing.T) {
 	}
 	gallery := stateTestGallery(t, raw)
 	base := gallery.snapshot().baseEntries
+	runtime.GC()
 	start := time.Now()
 	derived := journeyEvents(base)
 	deriveTime := time.Since(start)

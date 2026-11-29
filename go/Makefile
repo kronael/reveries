@@ -24,7 +24,9 @@ test-latency:
 	@test "$$($(GO) env GOOS)" = linux || \
 		{ echo "The latency and resident-memory gate requires Linux"; exit 1; }
 	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
-		-run '^Test(Search|Naming|JourneyReload)Latency$$' -v ./cmd/reveries
+		-run '^Test(Search|Naming)Latency$$' -v ./cmd/reveries
+	GOMEMLIMIT=400MiB REVERIES_LATENCY=1 $(GO) test -count=1 \
+		-run '^TestJourneyReloadLatency$$' -v ./cmd/reveries
 
 test-all: test test-latency
 
