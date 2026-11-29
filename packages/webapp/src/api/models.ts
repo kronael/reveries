@@ -30,6 +30,8 @@ export interface Page {
   months?: {month: string, offset: number}[]
   slideshow?: boolean
   items: Item[]
+  title: string
+  nameable: boolean
 }
 
 export interface Suggestion {
@@ -69,6 +71,7 @@ export interface Entry extends Omit<Item, 'play'> {
   city?: string
   country?: string
   description?: string
+  dayQuery?: string
   make?: string
   model?: string
   iso?: number

@@ -52,11 +52,14 @@ describe('slideshow', () => {
   })
 
   it('titles a show started from a search by its query', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([item({id: 'one'})])}
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+      searchPage: {...searchPage([item({id: 'one'})]), title: 'Tag summer'}}
+    worker.use(http.get('*/api/search.json', () =>
+      HttpResponse.json({...searchPage([item({id: 'one'})]), title: 'Tag summer', slideshow: true})))
     renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(screen.getByRole('button', {name: 'Play slideshow'}))
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
-    expect(document.querySelector('.page-title')!.textContent).toBe('Tag summer')
+    await waitFor(() => expect(document.querySelector('.page-title')!.textContent).toBe('Tag summer'))
   })
 
   it('offers no Play for an empty search', async () => {

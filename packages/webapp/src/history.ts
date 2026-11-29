@@ -2,7 +2,6 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 export interface NavigationState {
   previous?: string
-  title?: string
   returnTo?: string
 }
 

@@ -593,9 +593,10 @@ describe('responsive screens', () => {
     seed()
     window.__homeGallery!.searchQuery = 'similar:seed'
     delete window.__homeGallery!.searchPage!.months
+    window.__homeGallery!.searchPage!.title = 'Similar to seed'
     renderGallery('/similar/seed')
     expect(await screen.findByRole('img', {name: 'Search reference'})).toBeTruthy()
-    expect(screen.getByText('Similar to seed')).toBeTruthy()
+    expect(screen.getByTitle('similar:seed').textContent).toBe('Similar to seed')
     expect(screen.getByRole('button', {name: /Browse dates/}).textContent).toBe('1 / 2')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))

@@ -205,6 +205,7 @@ describe('basic browse', () => {
   /** Home lists years and albums; submitting Search opens matching photos. */
   it('shows year rows with albums on Home', async () => {
     window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     worker.use(http.get('*/api/suggest.json', async ({request}) => {
       const params = new URL(request.url).searchParams
       if (!params.has('browse')) return HttpResponse.json(suggested)
@@ -292,10 +293,19 @@ describe('basic browse', () => {
   /** A group page names its group and count in the bar and the tab title. */
   it('names a group page with its count in the bar and document title', async () => {
     window.__homeGallery = {disabled: ['serverEvents']}
-    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(
-      [item({id: 'one'}), item({id: 'two'})]))))
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({
+      ...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Summer'})))
     renderGallery('/')
     await userEvent.click(await screen.findByRole('link', {name: /Summer/}))
+    await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
+    expect(document.title).toBe('Summer · 2 photos · Reveries')
+  })
+
+  /** A reloaded group page carries the title its card list shows. */
+  it('names a reloaded group page like its card', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'year:2024 tag:summer',
+      searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Summer'}}
+    renderGallery('/photos?q=year%3A2024+tag%3Asummer')
     await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
     expect(document.title).toBe('Summer · 2 photos · Reveries')
   })
@@ -309,6 +319,7 @@ describe('basic browse', () => {
 
   /** A tag search reads as a label in the heading while the input keeps the query. */
   it('labels a tag search heading and keeps the raw query in the input', async () => {
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     renderGallery('/search/tag%3Asummer')
     expect(await screen.findByRole('heading', {name: 'Tag summer'})).toBeTruthy()
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:summer')
@@ -438,7 +449,8 @@ describe('basic browse', () => {
   it('names a direct group link and its tiles', async () => {
     const query = '(year:2024) (path:"Trips/Summer")'
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: query,
-      searchPage: searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})])}
+      searchPage: {...searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})]),
+        title: 'Year 2024 · Folder Trips/Summer'}}
     renderGallery(`/photos?${new URLSearchParams({q: query})}`)
     const chip = await screen.findByText('Year 2024 · Folder Trips/Summer')
     expect(chip.getAttribute('title')).toBe(query)
@@ -448,6 +460,7 @@ describe('basic browse', () => {
 
   /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */
   it('reopens submitted Home search with the keyboard shortcut', async () => {
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     renderGallery('/search/tag%3Asummer')
     await userEvent.click(await screen.findByRole('textbox'))
     await userEvent.fill(screen.getByRole('textbox'), 'unfinished summer draft')
@@ -460,7 +473,7 @@ describe('basic browse', () => {
     const input = screen.getByRole('textbox') as HTMLInputElement
     expect(document.activeElement).toBe(input)
     expect(input.value).toBe('unfinished summer draft')
-    expect(screen.getByRole('heading', {name: 'Tag summer'})).toBeTruthy()
+    expect(await screen.findByRole('heading', {name: 'Tag summer'})).toBeTruthy()
     expect(screen.queryByRole('heading', {name: 'Recent photos'})).toBeNull()
     expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
   })
@@ -526,6 +539,8 @@ describe('basic browse', () => {
   /** Phone Clear search keeps the draft and Escape closes the current task first. */
   it('keeps a phone draft after clearing submitted results and closes selection with Escape', async () => {
     await page.viewport(390, 844)
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
+      {...searchPage(), title: new URL(request.url).searchParams.get('q')})))
     renderGallery('/search/tag%3Asummer')
     expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
     await userEvent.fill(screen.getByRole('textbox'), 'red boat')
@@ -607,8 +622,11 @@ describe('basic browse', () => {
 
   /** Results keep the input and count; no match hides selection and offers Edit search. */
   it('keeps the input on results and edits a search without matches', async () => {
-    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(searchPage(
-      new URL(request.url).searchParams.get('q') === 'tag:missing' ? [] : [item({id: 'a'}), item({id: 'b'})]))))
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const missing = new URL(request.url).searchParams.get('q') === 'tag:missing'
+      return HttpResponse.json({...searchPage(missing ? [] : [item({id: 'a'}), item({id: 'b'})]),
+        title: missing ? 'Tag missing' : 'Tag summer'})
+    }))
     renderGallery('/search/tag%3Asummer')
     await findTile('a')
     expect(screen.getByText('2 photos')).toBeTruthy()

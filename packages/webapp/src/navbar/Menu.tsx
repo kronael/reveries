@@ -12,8 +12,6 @@ export function Menu() {
   const user = window.__homeGallery?.user
   const shareSession = window.__homeGallery?.shareSession
   const label = route.home ? 'Settings' : 'Actions'
-  const hasFace = /(?:^|[\s(])face:/i.test(
-    route.query.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ''))
   const ref = useRef<HTMLDivElement>(null)
   function name() {
     setMenu(false)
@@ -53,7 +51,7 @@ export function Menu() {
         {tagChanges}
         {editable && route.name !== 'map' && !route.category &&
           <button onClick={startSelection}>Select photos</button>}
-        {editable && hasFace && <button onClick={name}>Name this person</button>}
+        {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 &&
           config.sources?.some(source => source.downloadable) &&
           <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>

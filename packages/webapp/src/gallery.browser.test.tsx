@@ -31,6 +31,7 @@ describe('gallery routes', () => {
   it('names a person from the list Actions', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:abc.0'
+    window.__homeGallery!.searchPage!.nameable = true
     const prompt = vi.spyOn(window, 'prompt').mockReturnValue(' Anna ')
     const events: TagEvent[] = []
     worker.use(http.post('*/api/events', async ({request}) => {
@@ -51,6 +52,7 @@ describe('gallery routes', () => {
   it.each(['', '   ', null])('does not name a person with prompt result %s', async name => {
     seed()
     window.__homeGallery!.searchQuery = 'face:abc.0'
+    window.__homeGallery!.searchPage!.nameable = true
     vi.spyOn(window, 'prompt').mockReturnValue(name)
     const post = vi.fn(() => new HttpResponse(null, {status: 201}))
     worker.use(http.post('*/api/events', post))
@@ -60,37 +62,24 @@ describe('gallery routes', () => {
   })
 
   /** Ordinary lists and lists with editing disabled offer no naming action. */
-  it.each([['tag:summer', false], ['face:abc.0', true]])(
-    'omits Name this person for %s with editing disabled: %s', async (query, readOnly) => {
+  it.each([['tag:summer', false, false], ['face:abc.0', true, true]])(
+    'omits Name this person for %s with editing disabled: %s', async (query, nameable, readOnly) => {
       seed()
       window.__homeGallery!.searchQuery = query
+      window.__homeGallery!.searchPage!.nameable = nameable
       if (readOnly) window.__homeGallery!.disabled = ['serverEvents', 'edit']
       renderGallery(`/photos?q=${encodeURIComponent(query)}`)
       await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
       expect(screen.queryByRole('button', {name: 'Name this person'})).toBeNull()
     })
 
-  /** Only a face predicate outside quoted values offers the naming action. */
-  it.each([
-    ['tag:"face:paint"', false],
-    ["tag:'face:paint'", false],
-    ['"face:abc.0"', false],
-    ['tag:"summer face:paint"', false],
-    ['tag:"a \\" face:paint"', false],
-    ["tag:'a \\' face:paint'", false],
-    ['tag:face:paint', false],
-    ['interface:paint', false],
-    ['face:abc.0', true],
-    ['(face:abc.0) and year:2024', true],
-    ['tag:"face:paint" and face:abc.0', true],
-    ["tag:'a \\\\ path' and face:abc.0", true],
-  ])('offers person naming for %s: %s', async (query, offered) => {
+  it.each([true, false])('offers Name this person exactly when the page is nameable: %s', async nameable => {
     seed()
-    window.__homeGallery!.searchQuery = query
-    renderGallery(`/photos?q=${encodeURIComponent(query)}`)
+    window.__homeGallery!.searchQuery = 'face:abc.0'
+    window.__homeGallery!.searchPage!.nameable = nameable
+    renderGallery('/photos?q=face%3Aabc.0')
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    expect(screen.queryByRole('button', {name: 'Name this person'}) != null)
-      .toBe(offered)
+    expect(screen.queryByRole('button', {name: 'Name this person'}) != null).toBe(nameable)
   })
 
   it.each(['100%', 'a/b', 'a%2Fb', '#hash?', 'tag:"summer trip"'])('RV101/RV117: sends literal query %s once decoded', async term => {
@@ -487,9 +476,9 @@ describe('gallery routes', () => {
 
   it('plays from the viewed photo, titled by its query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
-      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+      searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Tag summer'}}
     worker.use(http.get('*/api/search.json', () =>
-      HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), slideshow: true})))
+      HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Tag summer', slideshow: true})))
     renderGallery('/view/two?q=tag%3Asummer')
     await userEvent.click(await screen.findByRole('button', {name: 'Play slideshow'}))
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()

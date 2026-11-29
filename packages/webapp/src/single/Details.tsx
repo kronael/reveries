@@ -16,9 +16,8 @@ export function Details() {
   if (entryError) return <p role="alert">{entryError}</p>
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
-  const [year, month, day] = entry.date.slice(0, 10).split('-')
   const date = formatDayTime(entry.date, config.format)
-  const dayPath = photosPath(`year:${year} month:${month} day:${day}`)
+  const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
   const camera = [entry.make, entry.model].filter(value => value && !/^unknown$/i.test(value))
   const exposure = [entry.iso && entry.iso > 0 ? `ISO ${entry.iso}` : '',
@@ -26,7 +25,7 @@ export function Details() {
     entry.ShutterSpeedRaw && !/^unknown$/i.test(entry.ShutterSpeedRaw) ? `Shutter ${entry.ShutterSpeedRaw}` : '',
     entry.focalLength && entry.focalLength > 0 ? `Focal length ${entry.focalLength}` : ''].filter(Boolean)
   return <div className="details">
-    {!disabled('date') && !route.shared
+    {!disabled('date') && !route.shared && dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
     {!disabled('nav') && !route.shared && route.query && <button onClick={() => {

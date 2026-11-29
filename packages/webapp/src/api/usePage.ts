@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { search } from './api'
 import type { Page } from './models'
 
-const empty: Page = {items: [], offset: 0, total: 0, limit: 200}
+const empty: Page = {items: [], offset: 0, total: 0, limit: 200, title: '', nameable: false}
 
 export function usePage(query: string, around: string, shared: boolean, slideshow: boolean) {
   const injected = window.__homeGallery

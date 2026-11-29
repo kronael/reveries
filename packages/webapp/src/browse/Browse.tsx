@@ -9,7 +9,7 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { SearchPanel } from '../panels/SearchPanel'
 import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
-import { plural, queryLabel } from '../utils/format'
+import { plural } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 
 let running = 0
@@ -219,7 +219,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
           href={href(photosPath(group.query))}
           onClick={event => {
             event.preventDefault()
-            go(photosPath(group.query), group.title)
+            go(photosPath(group.query))
           }}>
           {group.face ? <div className="group-cover face" style={{
             backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
@@ -313,7 +313,7 @@ export function Browse() {
     <Categories rows={categories} category={category} />
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
     {!category ? (home.data || route.query) && <>
-      <div className="search-caption"><h2>{route.query ? queryLabel(route.query) : 'Recent photos'}</h2>
+      <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
         {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}

@@ -6,7 +6,7 @@ export const imageEntry = (overrides: Partial<Entry> = {}): Entry => ({
   latitude: 0, longitude: 0,
   files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 2048, type: 'image'}],
   previews: ['image-preview-128.jpg', 'image-preview-1024.jpg'],
-  tags: ['summer'], tagQueries: [{name: 'summer', query: 'tag:summer'}], ...overrides,
+  tags: ['summer'], tagQueries: [{name: 'summer', query: 'tag:summer'}], dayQuery: 'year:2024 month:06 day:01', ...overrides,
 })
 
 export function item(overrides: Partial<Item> = {}): Item {
@@ -15,7 +15,8 @@ export function item(overrides: Partial<Item> = {}): Item {
 }
 
 export function searchPage(items: Item[] = [item()], offset = 0, total = items.length): Page {
-  return {items, offset, total, limit: 200, months: [{month: '2024-06', offset: 0}]}
+  return {items, offset, total, limit: 200, months: [{month: '2024-06', offset: 0}],
+    title: '', nameable: false}
 }
 
 export const suggested: Suggestions = {

@@ -153,8 +153,8 @@ events file ──► projection 1 ──► name of each listed group = plurali
    a corner face and a portrait image. `browse_test.go` checks that a hidden
    member is never the cover.
 
-9. Name this person appears in Actions for a photo list with a face seed in
-   its query. One prompt collects the name. One `addTag person/<name>` targets
+9. Name this person appears in Actions for a photo list whose search page
+   is `nameable`, which the server sets when the query holds a face term. One prompt collects the name. One `addTag person/<name>` targets
    every loaded photo in the list. Naming two groups the same merges them.
    Removing the tag corrects a wrong photo.
 
@@ -199,7 +199,8 @@ entry does (`go/internal/query/event_state.go:34-76`).
 
 - People `/browse/people`: year rows of person cards. A named card reads the
   name; an unnamed card reads Unnamed person. Both show a face.
-- Photos of an unnamed card: the heading reads Unnamed person and the count.
+- Photos of an unnamed card: the bar reads the server's list title, such as
+  Year 2024 · Unnamed person, and the count.
   Actions hold Name this person when editing is enabled. The prompt asks for
   the name; Enter sends the event; the Tag panel's Tag changes show a failure
   and its Retry as for any tag write. The People rail then shows the name.

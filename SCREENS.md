@@ -37,7 +37,10 @@ V1 has no mosaic hero, shader/canvas, unpack effect or animation machinery.
 
 People shows face groups, named through `person/` tags, and Trips needs supplied journey tags.
 Missing groups stay absent.
-All queries, totals and covers remain server-owned and visibility-filtered.
+All queries, totals, covers and list titles remain server-owned and visibility-filtered.
+A list's title in the bar and its filter chip is the search page's `title`, so a
+reloaded or copied list reads the same as when it was reached from its card,
+for example Year 2024 · Tag summer.
 Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.

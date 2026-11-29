@@ -101,9 +101,9 @@ function useGallery() {
     while (positions.current.size > 32)
       positions.current.delete(positions.current.keys().next().value!)
   }
-  function go(path: string, title = '') {
+  function go(path: string) {
     save(true)
-    navigate(path, {state: {previous: location.key, title,
+    navigate(path, {state: {previous: location.key,
       returnTo: location.pathname + location.search}})
   }
   useLayoutEffect(() => {
@@ -309,7 +309,7 @@ function useGallery() {
     selected, setSelected,
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
-    entryError, retryEntry: () => setRefresh(value => value + 1), refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position, title: location.state?.title || '',
+    entryError, retryEntry: () => setRefresh(value => value + 1), refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position,
     lastViewed, submit, openItem, back, refreshAll: () => refreshWindow.current()}
 }
 

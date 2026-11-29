@@ -88,15 +88,3 @@ export function formatDayTime(date: string, format: FormatUtils = {}) {
     formatDate(format.time || '%H:%M:%S', date)
   return isValidDate(date) ? dayTimeFormat.format(new Date(date)) : date
 }
-
-const queryTerm = /^\(?(year|path|tag) ?[:=] ?(["']?)([^()]+)\2\)?$/
-const termNames: Record<string, string> = {year: 'Year', path: 'Folder', tag: 'Tag'}
-
-export function queryLabel(query: string) {
-  const labels = query.split(') (').map(term => {
-    const [, key, quote, value] = term.match(queryTerm) || []
-    const isOneValue = quote ? !value.includes(quote) : !/\s/.test(value)
-    return key && isOneValue ? `${termNames[key]} ${value}` : ''
-  })
-  return labels.every(Boolean) ? labels.join(' · ') : query
-}

@@ -267,6 +267,15 @@ describe('media elements', () => {
     expect(await screen.findByRole('link', {name: 'not-a-date'})).toBeTruthy()
   })
 
+  it('Details shows the date as text when the entry has no day query', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', dayQuery: undefined}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    expect(await screen.findByText('Sat, 1 Jun 2024, 12:00')).toBeTruthy()
+    expect(screen.queryByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})).toBeNull()
+  })
+
   it.each([
     [undefined, 'Sat, 1 Jun 2024, 12:00'],
     [{date: '%d.%m.%Y', time: '%H:%M'}, '01.06.2024 12:00'],

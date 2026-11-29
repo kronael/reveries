@@ -4,17 +4,17 @@ import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
-import { formatDay, plural, queryLabel } from '../utils/format'
+import { formatDay, plural } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const {config, route, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, title, go, loading} = useAppContext()
+    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, go, loading} = useAppContext()
   const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${plural(page.total, 'photo')}` : ''
   const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
-    (title || (route.category ? '' : 'Photos')) + count
+    route.category ? '' : page.title + count
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && (menu || panel || selectMode)) {
@@ -51,7 +51,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {!route.shared && !['map', 'play'].includes(route.name) && page.total > (route.viewer ? 1 : 0) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
-        onClick={() => go(playPath(route.query), title || queryLabel(route.query))}><Icon name="play" /></button>}
+        onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && !route.viewer && <Menu />}
     </>}
     {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
