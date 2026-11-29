@@ -51,7 +51,7 @@ directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
 
 ## Development
 
-Use Node 22.23.2, pnpm 10.14.0, Go 1.27.3, and the Python version managed by
+Use Node 22.23.2, pnpm 10.14.0, Go 1.27.4, and the Python version managed by
 `uv`:
 
 ```sh
