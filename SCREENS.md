@@ -35,7 +35,7 @@ Desktop at 1440 by 900 has a 1200 px maximum column and 240 to 280 px card cover
 Only designated strips scroll horizontally. A small library stays compact.
 V1 has no mosaic hero, shader/canvas, unpack effect or animation machinery.
 
-People shows face groups, named through `person/` tags, and Trips needs supplied journey tags.
+People shows face groups, named through `person/` tags, and Trips shows derived and supplied journey tags.
 Missing groups stay absent.
 All queries, totals, covers and list titles remain server-owned and visibility-filtered.
 A list's title in the bar and its filter chip is the search page's `title`, so a

@@ -17,7 +17,7 @@
 | Spec | Status | Summary |
 |------|--------|---------|
 | [3/1-places.md](3/1-places.md) | draft | Offline place names and configured personal places |
-| [3/2-journeys.md](3/2-journeys.md) | draft | Journeys and experiences as derived tags with type and people |
+| [3/2-journeys.md](3/2-journeys.md) | shipped | Trips derived from dates and coordinates as journey tags, once per database generation |
 
 ## Graphics
 

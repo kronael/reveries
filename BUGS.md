@@ -530,3 +530,39 @@ the search cutoff is 1.128.
   distance (precision first).
 - **Options:** (a) fixture photos that form a listed group for every person;
   (b) a looser grouping distance, measured against cross-person joins.
+
+## RV200 — Every projection re-encodes every entry, and derived journeys make it run on each reload (2026-11-29, open)
+
+`query.ProjectEvents` decodes and re-encodes the event fields of every entry
+whenever the event list is not empty (`go/internal/query/event_state.go:15-50`),
+then encodes every entry again to find the changed ones. A library with one
+stored tag event pays this scan on every reload and every accepted event. A
+library whose photos form a trip always has derived journey events, so it
+pays the scan even with an empty events file, where the empty list used to
+return at once (`event_state.go:16-18`).
+
+- **Severity:** low
+- **Scope:** generation reload time
+- **Affected:** database reloads and accepted tag events at large library sizes
+- **Source:** `go/internal/query/event_state.go` `ProjectEvents`, `go/cmd/reveries/state.go`
+- **Measured:** `go/cmd/reveries/journeys_test.go::TestJourneyReloadLatency` at
+  source `4b50ce278d76f8f0c32d589b57b1f593c8197718`, 2026-11-29, load 13-16: 100,000 entries and
+  250 derived journeys; deriving takes 430.8 ms, projecting the journey events
+  alone 5.08 s, and a full database reload 21.54 s.
+- **Status:** open; part 7 of the redesign gates only the derivation (under 1 s).
+- **Fix:** project only the entries the events target, and keep the others as they are.
+
+## RV201 — A fetched copy stores derived person and journey tags in its database (2026-11-29, decision)
+
+`GET /api/database.json` serves the projected entries with derived tags
+(`go/cmd/reveries/main.go:448-490`), and `reveries fetch` merges them into
+the local `database.db` (`go/internal/fetch/fetch.go:67-99`). Derived tags
+reach neither the events file, `GET /api/events.json` nor XMP sidecars, but
+a fetched copy holds them as stored tags. The owner's rule is that meta tags
+stay in the photo and its container, with no external storage.
+
+- **Severity:** low
+- **Scope:** `reveries fetch`, derived tags
+- **Affected:** a gallery fetched from another gallery
+- **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
+- **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.

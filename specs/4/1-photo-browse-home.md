@@ -16,7 +16,7 @@ The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this
 
 Home uses year rows with horizontal groups. Categories use the existing category strip. Ordinary group cards gain mosaics of up to four photos.
 
-People uses automatic face groups and shared person names under [People](3-people.md). Personal tags and the Users category follow [User tags](4-user-tags.md). Trips uses supplied `journey/<type>/<title>` tags. This contract adds no trip inference.
+People uses automatic face groups and shared person names under [People](3-people.md). Personal tags and the Users category follow [User tags](4-user-tags.md). Trips uses `journey/<type>/<title>` tags, supplied or derived ([Journeys](../3/2-journeys.md)). This contract adds no trip inference.
 
 The graphics work uses existing previews and server queries. It adds no dependency, browser catalogue, query cache, persisted collection or inference call.
 

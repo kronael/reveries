@@ -590,9 +590,9 @@ members in the requested scope.
 ```text
 database faces ──► seeds and groups
                          │
-events file ──► projection 1 ──► group names ──► derived events
-                                                     │
-database + derived events + events file ──► projection 2 ──► People cards
+journey events + events file ──► projection 1 ──► group names ──► derived events
+                                                                     │
+database + journey and derived events + events file ──► projection 2 ──► People cards
 ```
 
 A listed face group takes its name from the
@@ -624,6 +624,47 @@ loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
 RV198 in [BUGS.md](BUGS.md) records the demo's split Aldrin group.
+
+### Trips derive from dates and coordinates once per database generation
+
+[Journeys](go/internal/journeys/journeys.go) finds trips in the base entries.
+Home is the 0.05° cell with the most distinct shooting days among located,
+dated photos; distance is measured to the centre of that cell. A photo more
+than 30 km from home is away. A photo without coordinates is unknown, and a
+photo whose date does not parse takes no part. In date order, then ID order,
+a run of away photos ends at a home photo or at a gap over 72 h between two
+away photos. A run of at least three away photos is a journey. Its members
+are every dated photo from its first to its last away photo, unknown ones
+included.
+
+The title is the place and the months. The place is the `city` that at least
+half of the located members share, else the `state`, else the `country`, else
+nothing. The months read `June 2024`, `June to July 2024` or
+`December 2024 to January 2025`, taken from the date as written, which is UTC
+for the dates the database build writes (RV19 covers photos without
+`GPSDateTime`). The tag is `journey/trip/<title>`, so Trips lists it as a card
+titled by the place and the months. Two trips with one title share one card.
+
+```text
+database ──► base entries ──► journeys ──► journey events
+                   │                             │
+                   └──► face groups ──► person events
+                                                 │
+journey events + person events + events file ──► projection ──► Trips and People cards
+```
+
+The [reload paths](go/cmd/reveries/state.go) apply journey events first, then
+person events, then the events file, so a stored `removeTag` of the same
+spelling wins. Each journey event has ID `journey/<first member id>` and no
+date: projected entries list it in `appliedEventIds` and keep their
+`updated`. Event reloads reuse the journey events of their generation;
+database reloads and external events-file changes derive them again. Journey
+tags stay in memory and reach neither the events file, `GET /api/events.json`
+nor XMP sidecars; `GET /api/database.json` carries them like every projected
+tag (RV201). At 100,000 synthetic entries with 250 trips, derivation takes
+430.8 ms, projecting the journey events 5.08 s and a full database reload
+21.54 s on a host at load 13-16 (`TestJourneyReloadLatency`, gated on
+derivation under 1 s; RV200 covers the projection cost).
 
 ### The slideshow plays any list the stream can show
 
