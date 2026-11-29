@@ -10,7 +10,7 @@ People browse the library through year rows, albums, categories and search. Home
 
 This contract adds mosaics and photo transitions to those surfaces. It also adds server-chosen effects to the existing slideshow. Navigation, image loading and controls work without graphics.
 
-The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this contract. The retained media, editing and access rules still apply. TV shortcut help remains separate planned work.
+The advanced target sections in SCREENS.md, FLOWS.md and DESIGN.md describe this contract. The retained media, editing and access rules still apply. One key table serves the keyboard and TV remotes, and Shortcuts lists its keys.
 
 ## Design basis and scope
 
@@ -246,7 +246,7 @@ Record browser, viewport, device scale, graphics backend and build hash with vis
 
 No implementation acceptance claim exists until these checks run.
 
-## Later fullscreen, TV and slideshow interactions
+## Slideshow and key interactions
 
 ### The server chooses slideshow transitions
 
@@ -336,14 +336,15 @@ Pause during an effect settles the destination and pauses its dwell timer. Navig
 
 Normal forward movement plays the server plan when the predecessor matches. Previous, jumps and stale pages use the plain fallback when it does not match.
 
-### TV help remains planned
+### Keys and Shortcuts
 
-TV work adds visible shortcut help and equivalent buttons. It does not intercept text editing or native video controls.
+One table holds every key, its label, its screen and the `aria-label` of the button that does the same thing; one `keydown` listener reads it. `p` and the remote's play key start the slideshow wherever the bar shows Play slideshow. `?`, Settings → Shortcuts and the `?` button in the viewer and slideshow bars open Shortcuts, which lists the keys active on the current screen. Keys never act in text fields or on native video controls.
 
 Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain deferred. Slideshow effects are part of this implementation.
 
 ## Code pointers
 
+- `packages/webapp/src/keys.ts` — the key table and the one `keydown` listener.
 - `go/cmd/reveries/generation.go` — generation-owned group metadata and thin previews.
 - `go/cmd/reveries/suggest.go` — shared visibility filtering, aggregation and additive browse projection.
 - `go/cmd/reveries/search.go` — thin photo pages and anchor lookup.

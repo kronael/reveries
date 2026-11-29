@@ -14,9 +14,9 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Users `/browse/users` | Category strip, one row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Play, category choices, Show their tags |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next and Open in the bar; Space while no button or link has focus; arrows and Escape always |
-| Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Only for me to a signed-in user | Home, the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture for a signed-in user outside a shared page |
-| Settings | Tag changes after a failed tag write, Account for a signed-in user, Animations, off, Tool labels, on, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, toggle any preference and Close |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next, Open and Shortcuts (`?`) in the bar; Space or the remote's play key while no button or link has focus; arrows and Escape always |
+| Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Only for me to a signed-in user | Home, Shortcuts (`?`), the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture for a signed-in user outside a shared page |
+| Settings | Tag changes after a failed tag write, Account for a signed-in user, Animations, off, Tool labels, on, Shortcuts, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, open Shortcuts, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
@@ -50,6 +50,9 @@ the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
 full pages or images. Visible/focused row geometry survives photo-page eviction.
 Escape goes back from the slideshow, and from the viewer once it shows the whole photo.
+`p` or the remote's play key starts the slideshow wherever the bar shows Play
+slideshow. `?` opens Shortcuts, which lists the keys of the current screen;
+Escape closes it.
 
 Native year/card snap uses mandatory alignment and normal stops. Flings may
 pass intermediate cards before settling. Rail buttons move by a viewport and
@@ -61,21 +64,21 @@ annotation preferences do not opt in. Explicit off persists through the existing
 preference module and clears overlays/raw rows immediately. Shared scope and
 annotation flags suppress debug. Useful People names remain normal tag labels.
 V1 shows Details in a column below the photo and keeps the exact tag editor.
-It adds no TV/help. Acceptance and browser/device
+Acceptance and browser/device
 limits are listed in DESIGN.md.
 
 The slideshow plays the list the bar belongs to. Each photo stays for the
 search item's `play` seconds; a video shows its poster. The next page loads
 when three photos remain, and the show starts over after the last photo. The
-bar stays at the top for the whole show. Space pauses or plays, except on a
-focused button or link, where the slideshow leaves Space to that control. The arrow keys show the
+bar stays at the top for the whole show. Space or the remote's play key pauses or plays; on a
+focused button or link, Space belongs to that control. The arrow keys show the
 next or previous photo. Escape leaves the slideshow.
 
 ## Later advanced screen target
 
 This target adds group mosaics, WebGL photo transitions and server-chosen
 slideshow effects to the V1 screens. [Photo browse home](specs/4/1-photo-browse-home.md)
-owns its timings and limits. TV shortcut help remains planned.
+owns its timings and limits.
 
 ### Home, categories and photos
 
@@ -179,9 +182,12 @@ Sequence checks prevent stale results replacing a newer route.
 
 Tab follows the visual order. Offscreen focused cards scroll into view. Enter
 or Space activates buttons. Strip arrow buttons provide a non-drag path.
-`/` opens Search only on Home. Escape closes a panel first, then selection,
-then scrolls the viewer back to the photo, then returns from the viewer. Existing viewer shortcuts stay inactive during
-text input and obey feature flags. Detection shortcuts require explicit debug.
+`/` opens Search only on Home, and `p` plays the list wherever the bar shows
+Play slideshow. Escape closes the menu or a panel first, then selection, then
+scrolls the viewer back to the photo, then returns from the viewer. `?` lists
+the keys of the current screen. Keys stay inactive during text input and on
+native video controls, ignore Alt and Meta, take Ctrl only on the arrow keys,
+and obey feature flags.
 Focus returns to the origin tile when it still exists.
 
 ### Verification scope

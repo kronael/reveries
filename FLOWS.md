@@ -40,14 +40,19 @@ Default is off, legacy true preferences do not grant consent, and shared scope
 never expands into diagnostic or global navigation. Existing zoom, video,
 originals and ordinary copied-link behavior remain.
 
-Play: choose the Play icon in the bar on Home, Photos, search results, a
-category screen or the viewer. The slideshow plays that list on black, each photo for the
+Play: choose the Play icon in the bar, or press `p` or the remote's play key, on
+Home, Photos, search results, a category screen or the viewer. The slideshow plays that list on black, each photo for the
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
-Pause or Play, Next, Home and Open, which opens the viewer in the same query. From the
+Pause or Play, Next, Home, Open, which opens the viewer in the same query, and Shortcuts. From the
 viewer it starts at the viewed photo, and a single-result viewer, an empty list or a shared page
-has no Play icon. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
+has no Play icon, and `p` does nothing there. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
+
+Watch on a TV: with a keyboard or remote alone, Tab to All photos or a group and
+press Enter, press `p`, step with the arrow keys, pause with Space or the play
+key, and leave with Escape. `?` lists the keys of the current screen, and Escape
+closes the list.
 
 Sign in: when address rules require credentials, a request without them gets the sign-in page. Choose Continue
 with Google or Facebook, or Sign in with a password, which raises the browser's
@@ -74,8 +79,9 @@ link ends the recipient's sessions and makes the link invalid.
 V1 verification covers native keyboard/touch, paging beyond 1000, query/anchor
 restoration, visibility, annotation opt-out and bounded memory. Focused-input and
 visual-viewport browser checks name their limits; physical OS keyboard behavior
-remains unverified without device access. Graphics and TV help acceptance
-belong only to the later target.
+remains unverified without device access. Graphics acceptance belongs only
+to the later target. A keyboard-only path, Home, Tab, Enter, `p`, the arrow
+keys and Escape, is part of V1.
 
 ## Later advanced user flows
 

@@ -24,7 +24,8 @@ in a horizontal strip with a visible active underline/border and focus.
 Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
 with at least a 48 px target; it expands inline. Home stays in the bar.
 Browser Back goes back. Escape also goes back in the slideshow, and in the
-viewer once it shows the whole photo.
+viewer once it shows the whole photo. `?` and the bar's Shortcuts button open
+the Shortcuts panel.
 Useful photo actions sit in one open viewer toolbox. There is no generic
 route menu.
 
@@ -47,6 +48,9 @@ Stream tiles and group covers share `--tile-radius`. Hovering a
 stream tile darkens its top-left corner and shows the selection ring; a
 selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details is a plain 720 px column below the photo.
+Shortcuts is a plain panel: one 44 px row per key, the keys in 14 px monospace
+boxes with a 1 px `--line` border on the left and the action on the right. In
+the slideshow it sits on the bottom right on desktop and as the sheet on a phone.
 
 Search suggestions are one-line chips, the name and then the count in
 `--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
@@ -84,7 +88,7 @@ paths. V1 has no WebGL/atlas/frame-interval acceptance.
 ## Later advanced visual target
 
 The following language includes planned group mosaics, WebGL transitions,
-slideshow effects and TV help. It does not apply those
+slideshow effects. It does not apply those
 requirements to V1. Shared neutral tokens remain useful in both scopes.
 
 ### Color and type
@@ -239,7 +243,7 @@ named effect and keeps captions and controls in the DOM.
 
 ### Viewer, metadata and diagnostics
 
-The viewer uses pure black and object-fit contain. Home stays in the bar; browser Back or Escape goes back.
+The viewer uses pure black and object-fit contain. Home and Shortcuts (`?`) stay in the bar; browser Back or Escape goes back.
 One toolbox at the bottom edge provides photo tasks: 48 px targets on the
 arrows' translucent black, each a 24 px icon over its 14 px name, or the icon
 alone with Tool labels off. It wraps to a second row when the width runs out,
