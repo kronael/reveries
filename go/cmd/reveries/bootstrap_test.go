@@ -67,6 +67,21 @@ func TestBootstrapMatchesSearchPageAndViewQuery(t *testing.T) {
 	}
 }
 
+func TestBootstrapNamesTheListLikeTheSearchRoute(t *testing.T) {
+	gallery := searchTestGallery(t)
+	for _, text := range []string{`(year:2025) (tag:"beach")`, ""} {
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(text), &page)
+		bootstrap := readBootstrap(t, gallery, "/photos?q="+url.QueryEscape(text))
+		if !reflect.DeepEqual(page, bootstrap.Page) {
+			t.Fatalf("%q: bootstrap = %+v, route = %+v", text, bootstrap.Page, page)
+		}
+		if text != "" && bootstrap.Page.Title != "Year 2025 · Tag beach" {
+			t.Fatalf("title = %q", bootstrap.Page.Title)
+		}
+	}
+}
+
 func TestBootstrapRejectsBracketedQueryParameters(t *testing.T) {
 	gallery := searchTestGallery(t)
 	for _, query := range []string{"q[x]=y", "q[]=a", "q[0]=a"} {

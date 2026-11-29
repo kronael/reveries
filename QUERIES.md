@@ -167,7 +167,7 @@ tag:"order"
 ```
 
 Bare file values can contain slashes, as in `file:vacation/sunset.JPG`.
-Suggestion rows and entry `tagQueries` supply ready query strings. Use those
+Suggestion rows, entry `tagQueries` and entry `dayQuery` supply ready query strings. Use those
 strings unchanged. A stored name that the grammar cannot represent produces a
 visible suggestion error or a per-tag entry error. Let the HTTP client encode
 the complete API query:

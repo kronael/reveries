@@ -1,0 +1,106 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
+)
+
+func listName(text string) (title string, nameable bool) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return "All photos", false
+	}
+	parsed, err := query.Parse(text)
+	if err != nil {
+		return text, false
+	}
+	query.TraverseAST(parsed, query.TraverseOptions{Before: func(node *query.Node) *query.Node {
+		if node.Type == "keyValue" && node.Key == "face" {
+			nameable = true
+		}
+		return nil
+	}})
+	return listTitle(text, parsed), nameable
+}
+
+func listTitle(text string, parsed *query.Node) string {
+	root, _ := parsed.Value.(*query.Node)
+	if root == nil || parsed.HasOrderBy {
+		return text
+	}
+	terms := []*query.Node{root}
+	if root.Type == "terms" {
+		terms = root.Value.([]*query.Node)
+	}
+	first := terms[0]
+	cut := strings.IndexFunc(text, unicode.IsSpace)
+	if len(terms) > 1 && cut > 0 && first.Type == "keyValue" && (first.Key == "similar" || first.Key == "face") {
+		return termLabel(first) + " · " + strings.TrimSpace(text[cut:])
+	}
+	labels := []string{}
+	for _, term := range terms {
+		label := termLabel(term)
+		if label == "" || len(terms) > 1 && term.Type != "paren" {
+			return text
+		}
+		labels = append(labels, label)
+	}
+	return strings.Join(labels, " · ")
+}
+
+func termLabel(term *query.Node) string {
+	if term.Type == "paren" {
+		inner, _ := term.Value.(*query.Node)
+		if inner == nil {
+			return ""
+		}
+		term = inner
+	}
+	if term.Type != "keyValue" && (term.Type != "cmp" || term.Operation != "=") {
+		return ""
+	}
+	node, _ := term.Value.(*query.Node)
+	if node == nil {
+		return ""
+	}
+	value, _ := node.Value.(string)
+	if node.Type != "value" && node.Type != "text" || value == "" {
+		return ""
+	}
+	switch term.Key {
+	case "year":
+		return "Year " + value
+	case "path":
+		return "Folder " + value
+	case "tag":
+		kind, title := browseTag(value)
+		if kind == "person" || kind == "journey" {
+			return title
+		}
+		return "Tag " + value
+	case "city":
+		return value
+	case "type":
+		if value == "video" {
+			return "Videos"
+		}
+	case "similar":
+		return "Similar to " + value
+	case "face":
+		seed, _, _ := strings.Cut(value, ".")
+		return "Faces like " + seed
+	}
+	return ""
+}
+
+func dayQuery(date string) string {
+	day := date[:min(len(date), 10)]
+	if _, err := time.Parse(time.DateOnly, day); err != nil {
+		return ""
+	}
+	return fmt.Sprintf("year:%s month:%s day:%s", day[:4], day[5:7], day[8:10])
+}

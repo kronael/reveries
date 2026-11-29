@@ -507,3 +507,30 @@ func TestSlideshowSkipsHiddenPredecessors(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchPagesAndEntriesNameTheirLists(t *testing.T) {
+	gallery := searchTestGallery(t)
+	var page searchPage
+	searchResponse(t, gallery, "/api/search.json?q=tag:beach", &page)
+	if page.Title != "Tag beach" || page.Nameable {
+		t.Fatalf("tag page = %q %v", page.Title, page.Nameable)
+	}
+	seed := searchThirdID[:12]
+	searchResponse(t, gallery, "/api/search.json?q=face:"+seed+".0", &page)
+	if !page.Nameable || page.Title != "Faces like "+seed {
+		t.Fatalf("face page = %q %v", page.Title, page.Nameable)
+	}
+	var entry map[string]json.RawMessage
+	searchResponse(t, gallery, "/api/entry/"+searchFirstID, &entry)
+	if string(entry["dayQuery"]) != `"year:2026 month:03 day:01"` {
+		t.Fatalf("dayQuery = %s", entry["dayQuery"])
+	}
+	gallery = stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","width":10,"height":10}`),
+	})
+	entry = nil
+	searchResponse(t, gallery, "/api/entry/"+searchFirstID, &entry)
+	if _, found := entry["dayQuery"]; found {
+		t.Fatalf("undated entry = %v", entry)
+	}
+}

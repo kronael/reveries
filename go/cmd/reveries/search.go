@@ -44,6 +44,8 @@ type searchPage struct {
 	Months    *[]searchMonth `json:"months,omitempty"`
 	Slideshow bool           `json:"slideshow,omitempty"`
 	Items     []searchItem   `json:"items"`
+	Title     string         `json:"title"`
+	Nameable  bool           `json:"nameable"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -94,6 +96,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
+	page.Title, page.Nameable = listName(text)
 	entries := result.Entries
 	page.Total = len(entries)
 	if values, found := params["around"]; found {
@@ -315,6 +318,9 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render tag queries")
 		return
+	}
+	if day := dayQuery(stringValue(entries[0].Fields["date"], "")); day != "" {
+		fields["dayQuery"] = json.RawMessage(strconv.Quote(day))
 	}
 	writeSearchJSON(writer, request, fields)
 }

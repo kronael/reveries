@@ -1,0 +1,78 @@
+package main
+
+import "testing"
+
+func TestListNameTitles(t *testing.T) {
+	for _, row := range [][2]string{
+		{`(year:2026) (path:"cars")`, "Year 2026 · Folder cars"},
+		{"tag:holiday", "Tag holiday"},
+		{"path = 'Trips/Summer'", "Folder Trips/Summer"},
+		{"year:2024", "Year 2024"},
+		{"dog and cat", "dog and cat"},
+		{"(year:2026) and (tag:x)", "(year:2026) and (tag:x)"},
+		{"year:2024 tag:x", "year:2024 tag:x"},
+		{`path:"a" tag:"b"`, `path:"a" tag:"b"`},
+		{`path:"My trips"`, "Folder My trips"},
+		{"similar:abc", "Similar to abc"},
+		{"similar:abc red boat", "Similar to abc · red boat"},
+		{"face:abc.0", "Faces like abc"},
+		{"face:abc.0 beach", "Faces like abc · beach"},
+		{"type:video", "Videos"},
+		{`(year:2024) (tag:"person/Anna")`, "Year 2024 · Anna"},
+		{`tag:"person/Anna"`, "Anna"},
+		{`(tag:"journey/2024/Alps")`, "Alps"},
+		{`(year:2024) (city:"Rome")`, "Year 2024 · Rome"},
+		{"(year:2024)", "Year 2024"},
+		{"", "All photos"},
+		{"   ", "All photos"},
+		{"red boat", "red boat"},
+		{`"sunset at beach"`, `"sunset at beach"`},
+		{"tag:x order by date asc", "tag:x order by date asc"},
+		{"not tag:x", "not tag:x"},
+		{"(year:2024 tag:x)", "(year:2024 tag:x)"},
+		{"unknown:value", "unknown:value"},
+		{"face:abc(x)", "face:abc(x)"},
+	} {
+		if title, _ := listName(row[0]); title != row[1] {
+			t.Errorf("listName(%q) = %q, want %q", row[0], title, row[1])
+		}
+	}
+}
+
+func TestListNameable(t *testing.T) {
+	for _, row := range []struct {
+		query string
+		want  bool
+	}{
+		{`tag:"face:paint"`, false},
+		{"tag:'face:paint'", false},
+		{`"face:abc.0"`, false},
+		{`tag:"summer face:paint"`, false},
+		{`tag:"a \" face:paint"`, false},
+		{`tag:'a \' face:paint'`, false},
+		{"tag:face:paint", false},
+		{"interface:paint", false},
+		{"face:abc.0", true},
+		{"(face:abc.0) and year:2024", true},
+		{`tag:"face:paint" and face:abc.0`, true},
+		{`tag:'a \\ path' and face:abc.0`, true},
+		{"not face:abc.0", true},
+	} {
+		if _, nameable := listName(row.query); nameable != row.want {
+			t.Errorf("listName(%q) nameable = %v, want %v", row.query, nameable, row.want)
+		}
+	}
+}
+
+func TestDayQuery(t *testing.T) {
+	for _, date := range []string{"2024-06-01T12:00:00.000Z", "2024-06-01"} {
+		if got := dayQuery(date); got != "year:2024 month:06 day:01" {
+			t.Errorf("dayQuery(%q) = %q", date, got)
+		}
+	}
+	for _, date := range []string{"", "2024", "2024-13-01T00:00:00Z", "undated"} {
+		if got := dayQuery(date); got != "" {
+			t.Errorf("dayQuery(%q) = %q, want empty", date, got)
+		}
+	}
+}
