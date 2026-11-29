@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Redirect } from './history'
 import { useAppContext } from './AppContext'
 import { NavBar } from './navbar/NavBar'
@@ -9,12 +9,19 @@ import { Browse } from './browse/Browse'
 import { Slideshow } from './slideshow/Slideshow'
 import { photosPath } from './routes'
 import { cancel } from './graphics/transition'
+import { handleKey } from './keys'
 
 const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map})))
 
 export function AppRoutes() {
-  const {route, disabled, selectMode, panel, reduceMotion, locationKey} = useAppContext()
+  const app = useAppContext()
+  const {route, disabled, selectMode, panel, reduceMotion, locationKey} = app
   useLayoutEffect(() => cancel, [locationKey])
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => handleKey(event, app)
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  })
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
     route.category === 'years' && disabled('date') ||
@@ -27,7 +34,7 @@ export function AppRoutes() {
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
   const dark = route.viewer || route.name === 'play'
   return <div data-reduce-motion={reduceMotion || undefined} className={`gallery ${dark ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''}`}>
-    {route.name === 'play' ? <Slideshow /> : <>
+    {route.name === 'play' ? <><Slideshow /><PanelSlot /></> : <>
       <NavBar />
       <div className="gallery-content">
         {route.viewer ? <MediaView /> : route.name === 'map' ? <Suspense><Map /></Suspense> : route.home || route.category ? <Browse /> : <List key={route.query} />}

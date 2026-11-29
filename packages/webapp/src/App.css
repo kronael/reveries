@@ -201,6 +201,11 @@ summary { display: block; cursor: pointer; padding: 12px; min-height: 44px; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
 }
 .slide-details { color: var(--ink-2); }
+.gallery > .panel { position: absolute; right: 0; bottom: 0; max-height: calc(100% - var(--bar-height)); }
+.shortcuts div { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); min-height: 44px; }
+.shortcuts dt { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.shortcuts dd { margin: 0; text-align: right; }
+kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4px; font: 14px ui-monospace, monospace; }
 .annotation.object { border-color: var(--ink-2); color: var(--ink-2); }
 .cluster-pill {
   min-height: 44px; min-width: 44px; display: grid; place-items: center; padding: 8px;

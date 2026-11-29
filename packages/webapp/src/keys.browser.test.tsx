@@ -1,0 +1,190 @@
+import { act, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { rows } from './keys'
+import { item, searchPage } from './test/fixtures'
+import { findTile, menuAction, renderGallery } from './test/gallery'
+import { worker } from './test/server'
+
+const url = () => screen.getByLabelText('Current URL').textContent
+const press = (key: string) => act(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true})) })
+const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
+const listed = () => Array.from(screen.getByRole('complementary', {name: 'Shortcuts panel'})
+  .querySelectorAll('dd')).map(node => node.textContent)
+const blur = () => (document.activeElement as HTMLElement | null)?.blur()
+const paths = {any: '/photos?q=tag%3Asummer', list: '/photos?q=tag%3Asummer', home: '/',
+  viewer: '/view/one?q=tag%3Asummer', play: '/play?q=tag%3Asummer'}
+type Name = keyof typeof paths
+
+function open(name: Name) {
+  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage:
+    {...searchPage(['one', 'two'].map(id => item({id, play: 10}))), slideshow: name === 'play'}}
+  return renderGallery(paths[name])
+}
+
+const ready = {any: () => findTile('one'), list: () => findTile('one'),
+  home: () => screen.findByRole('heading', {name: '2024'}),
+  viewer: () => screen.findByRole('img', {name: 'Trips/Summer image.jpg'}),
+  play: () => screen.findByRole('main', {name: 'Slideshow'})}
+
+const common = ['Close', 'Show or hide shortcuts', 'Play slideshow']
+const labels = {
+  home: [...common, 'Search'],
+  list: common,
+  viewer: [...common, 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
+    'Next photo, 10 with Ctrl, 100 with Ctrl+Shift', 'First photo', 'Last photo', 'Back to the photo, then back',
+    'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
+  play: ['Close', 'Show or hide shortcuts', 'Pause or play', 'Previous', 'Next', 'Leave the slideshow'],
+}
+
+describe('keys', () => {
+  afterEach(async () => { await page.viewport(1000, 700) })
+
+  it.each([['/', '/play?q='], ['/browse/albums', '/play?q='], ['/search/beach', '/play?q=beach'],
+    ['/photos?q=tag%3Asummer', '/play?q=tag%3Asummer'], ['/view/two', '/play?q=']])(
+    'starts the slideshow on p from %s, which shows Play slideshow', async (path, played) => {
+      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+        searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+      renderGallery(path)
+      await screen.findByRole('button', {name: 'Play slideshow'})
+      blur()
+      await userEvent.keyboard('p')
+      await waitFor(() => expect(url()).toBe(played))
+    })
+
+  it.each([['a shared page', '/share/one', 2], ['a one-photo viewer', '/view/one', 1], ['an empty list', '/photos?q=', 0]])(
+    'does nothing on p in %s, which has no Play slideshow', async (_, path, count) => {
+      const body = searchPage(Array.from({length: count}, (_, index) => item({id: ['one', 'two'][index]})))
+      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: body}
+      worker.use(http.get('*/api/search.json', () => HttpResponse.json(body)))
+      renderGallery(path)
+      await waitFor(() => expect(document.querySelector('.viewer img, .empty-state')).toBeTruthy())
+      expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
+      blur()
+      await userEvent.keyboard('p')
+      expect(url()).toBe(path)
+    })
+
+  it('types p into a text field and ignores it while selecting', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    renderGallery('/search/beach')
+    const box = await screen.findByRole('textbox') as HTMLInputElement
+    await userEvent.click(box)
+    await userEvent.keyboard('p')
+    expect(box.value).toContain('p')
+    expect(url()).toBe('/search/beach')
+    await userEvent.keyboard('{Escape}')
+    await menuAction('Select photos')
+    expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
+    blur()
+    await userEvent.keyboard('p')
+    expect(url()).toBe('/search/beach')
+  })
+
+  it('starts the slideshow on MediaPlayPause from a list', async () => {
+    open('list')
+    await ready.list()
+    press('MediaPlayPause')
+    await waitFor(() => expect(url()).toBe('/play?q=tag%3Asummer'))
+  })
+
+  it.each(['home', 'list', 'viewer', 'play'] as const)(
+    'lists the %s keys on ? and closes the list on Escape', async name => {
+      open(name)
+      await ready[name]()
+      blur()
+      await userEvent.keyboard('?')
+      await waitFor(() => expect(listed()).toEqual(labels[name]))
+      const before = url()
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
+      expect(url()).toBe(before)
+    })
+
+  it('opens Shortcuts from Settings on Home at 390 px', async () => {
+    await page.viewport(390, 844)
+    open('home')
+    await ready.home()
+    await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Shortcuts'}))
+    expect(await screen.findByRole('complementary', {name: 'Shortcuts panel'})).toBeTruthy()
+  })
+
+  it.each(['viewer', 'play'] as const)('opens Shortcuts from the %s bar at 390 px', async name => {
+    await page.viewport(390, 844)
+    open(name)
+    await ready[name]()
+    await userEvent.click(screen.getByRole('button', {name: 'Shortcuts'}))
+    const panel = await screen.findByRole('complementary', {name: 'Shortcuts panel'})
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
+    const bar = document.querySelector('.gallery-bar')!
+    expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
+  })
+
+  it('lists only the keys the flags and a shared page leave', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      pages: {disabled: ['map'], mediaView: {disabled: ['nav', 'detail', 'similar']}},
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    const first = renderGallery('/view/one')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    blur()
+    await userEvent.keyboard('?')
+    await waitFor(() => expect(listed()).toEqual([...common, 'Back to the photo, then back', 'Show or hide controls']))
+    first.unmount()
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    renderGallery('/share/one')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    blur()
+    await userEvent.keyboard('?')
+    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts',
+      'Back to the photo, then back', 'Details', 'Show or hide controls']))
+  })
+
+  it.each(rows.flatMap(row => 'button' in row ? [[row.button, row.screen] as const] : []))(
+    'finds the %s button on the %s screen', async (name, screenName) => {
+      open(screenName)
+      await ready[screenName]()
+      expect(await screen.findByRole('button', {name, hidden: true})).toBeTruthy()
+    })
+
+  it('toggles the slideshow on MediaPlayPause', async () => {
+    open('play')
+    await screen.findByRole('button', {name: 'Pause'})
+    press('MediaPlayPause')
+    expect(await screen.findByRole('button', {name: 'Play'})).toBeTruthy()
+    press('MediaPlayPause')
+    expect(await screen.findByRole('button', {name: 'Pause'})).toBeTruthy()
+  })
+
+  it('walks Home, Tab, Enter, p, the arrows, ? and Escape by keyboard only', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: ''}
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json({
+      ...searchPage(['one', 'two', 'three'].map(id => item({id, play: 10}))),
+      slideshow: new URL(request.url).searchParams.has('slideshow')})))
+    renderGallery('/')
+    for (let tab = 0; tab < 20 && !document.activeElement?.matches('[data-focus="category:all"]'); tab++)
+      await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(url()).toBe('/photos?q='))
+    await findTile('one')
+    blur()
+    await userEvent.keyboard('p')
+    await waitFor(() => expect(url()).toBe('/play?q='))
+    await waitFor(() => expect(slide()).toBe('one'))
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(slide()).toBe('two'))
+    await userEvent.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(slide()).toBe('one'))
+    await userEvent.keyboard('?')
+    expect(await screen.findByRole('complementary', {name: 'Shortcuts panel'})).toBeTruthy()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(url()).toBe('/photos?q='))
+  })
+})

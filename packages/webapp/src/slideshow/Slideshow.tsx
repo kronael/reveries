@@ -12,7 +12,7 @@ import { cancel, isMotionAllowed } from '../graphics/transition'
 import { run } from './effects'
 
 export function Slideshow() {
-  const {page, loading, error, firstVisible, more, reset, route, config, back, go, positions, position,
+  const {page, loading, error, firstVisible, more, reset, route, config, go, positions, position,
     reduceMotion} = useAppContext()
   const image = useRef<HTMLImageElement>(null)
   const outgoing = useRef<HTMLImageElement>(null)
@@ -90,19 +90,6 @@ export function Slideshow() {
     })
     return () => controller.abort()
   }, [item?.id])
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      const onButton = (event.target as HTMLElement).closest('button, a')
-      if (event.key === ' ' && !onButton) toggle()
-      else if (event.key === 'ArrowRight') next()
-      else if (event.key === 'ArrowLeft') previous()
-      else if (event.key === 'Escape') back()
-      else return
-      event.preventDefault()
-    }
-    window.addEventListener('keydown', keydown)
-    return () => window.removeEventListener('keydown', keydown)
-  })
 
   const label = playing ? 'Pause' : 'Play'
   const shown = fullEntry?.id === item?.id ? fullEntry : null

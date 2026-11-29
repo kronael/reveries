@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { navigate, useLocation } from '../history'
+import { useLocation } from '../history'
 import { useAppContext } from '../AppContext'
-import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
@@ -11,7 +10,7 @@ import { Icon } from '../navbar/Icon'
 
 export function MediaView() {
   const app = useAppContext()
-  const {page, route, loading, error, disabled, fullEntry, entryError, reset, more, before,
+  const {page, route, loading, error, disabled, fullEntry, entryError, reset, index, move,
     firstVisible, lastViewed, positions, chrome, setChrome, showAnnotations} = app
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
@@ -19,7 +18,6 @@ export function MediaView() {
   const viewer = useRef<HTMLElement>(null)
   const {menu} = app
   const playing = useRef(false)
-  const index = page.items.findIndex(item => item.id.startsWith(route.id))
   const item = page.items[index]
   const media = fullEntry || item
 
@@ -37,30 +35,6 @@ export function MediaView() {
       lastViewed.current = item.id
     }
   }, [item, index, page.offset])
-
-  async function move(position: number) {
-    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
-    const target = Math.max(0, Math.min(page.total - 1, position))
-    let next = page
-    if (target >= page.offset + page.items.length)
-      next = (target === page.offset + page.items.length
-        ? await more() : await reset(Math.floor(target / 200) * 200)) || page
-    else if (target < page.offset)
-      next = (target === page.offset - 1 ? await before() : await reset(Math.floor(target / 200) * 200)) || page
-    const result = next.items[target - next.offset]
-    if (result) navigate(viewerPath(result.id, route.query), {replace: true, state: location.state})
-  }
-
-  function showMap() {
-    if (disabled('map') || route.shared) return
-    const lat = fullEntry?.latitude ?? item?.lat
-    const lng = fullEntry?.longitude ?? item?.lng
-    const params = new URLSearchParams({q: route.query})
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-      params.set('lat', String(lat)); params.set('lng', String(lng)); params.set('zoom', '14')
-    }
-    app.go(`/map?${params}`)
-  }
 
   function dispatch({type}: {type: string}) {
     if (type === 'next' || type === 'prev') void move(page.offset + index + (type === 'next' ? 1 : -1))
@@ -83,33 +57,6 @@ export function MediaView() {
     } else dispatch({type: direction === 'left' ? 'next' : 'prev'})
   }
 
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      if (menu || app.panel && event.key === 'Escape') return
-      const target = event.target as HTMLElement
-      if (target.closest('input, textarea, select, video, [contenteditable="true"]')) return
-      if (event.key === ' ' && target.closest('button, a')) return
-      const key = event.key.toLowerCase()
-      const step = event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
-      if (key === 'escape' && details) showPhoto()
-      else if (!disabled('nav') && !route.shared) {
-        if (['arrowleft', 'j', 'backspace'].includes(key)) void move(page.offset + index - step)
-        else if (['arrowright', 'k', ' '].includes(key)) void move(page.offset + index + step)
-        else if (key === 'home') void move(0)
-        else if (key === 'end') void move(page.total - 1)
-        else if (key === 'escape') app.back()
-        else if (key === 'c') app.go(viewerPath(route.id, ''))
-      }
-      if (key === 'i' && !disabled('detail')) showDetails()
-      if (key === 's' && !disabled('similar') && !route.shared) app.go(`/similar/${route.id}`)
-      if (key === 't') setChrome(!chrome)
-      if (key === 'm') showMap()
-      if (['arrowleft', 'arrowright', 'j', 'k', ' ', 'backspace', 'home', 'end', 'escape',
-        'i', 'a', 's', 't', 'm', 'c'].includes(key)) event.preventDefault()
-    }
-    window.addEventListener('keydown', keydown)
-    return () => window.removeEventListener('keydown', keydown)
-  })
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     const wake = () => {

@@ -198,8 +198,23 @@ function useGallery() {
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
   const canSearch = !disabled('search') && !route.shared && route.home
-  const availablePanels = panels.filter(item => !disabled(item.flag) &&
+  const availablePanels = panels.filter(item => (!item.flag || !disabled(item.flag)) &&
     (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable))
+  const index = route.viewer ? windowPage.page.items.findIndex(item => item.id.startsWith(route.id)) : -1
+
+  async function move(position: number) {
+    const {page, loading, error, more, before, reset} = windowPage
+    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
+    const target = Math.max(0, Math.min(page.total - 1, position))
+    let next = page
+    if (target >= page.offset + page.items.length)
+      next = (target === page.offset + page.items.length
+        ? await more() : await reset(Math.floor(target / 200) * 200)) || page
+    else if (target < page.offset)
+      next = (target === page.offset - 1 ? await before() : await reset(Math.floor(target / 200) * 200)) || page
+    const result = next.items[target - next.offset]
+    if (result) navigate(viewerPath(result.id, route.query), {replace: true, state: location.state})
+  }
 
   useEffect(() => {
     if (!availablePanels.some(item => item.id === panel) || (panel === 'tag' && !route.viewer)) setPanel(null)
@@ -304,7 +319,7 @@ function useGallery() {
   }
 
   return {restoreFocus, restoringPhoto: !!position && !route.viewer && !route.category &&
-    (restored.current !== location.key || restorePending.current), phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
+    (restored.current !== location.key || restorePending.current), phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, index, move, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
@@ -312,7 +327,9 @@ function useGallery() {
     lastViewed, submit, openItem, back, refreshAll: () => refreshWindow.current()}
 }
 
-const GalleryContext = createContext<ReturnType<typeof useGallery> | null>(null)
+export type App = ReturnType<typeof useGallery>
+
+const GalleryContext = createContext<App | null>(null)
 
 export function AppContextProvider({children}: {children: ReactNode}) {
   const gallery = useGallery()

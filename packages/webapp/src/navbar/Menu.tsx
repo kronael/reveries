@@ -44,6 +44,7 @@ export function Menu() {
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <label><input type="checkbox" checked={toolLabels}
           onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
+        <button onClick={() => openPanel('help')}>Shortcuts</button>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}

@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useAppContext } from '../AppContext'
+import { canPlay } from '../keys'
 import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
@@ -7,32 +8,14 @@ import { Icon } from './Icon'
 import { formatDay, plural } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
+  const app = useAppContext()
   const {config, route, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, menu, setMenu, home, searchHome, go, loading} = useAppContext()
-  const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
+    canSearch, selectMode, selected, setSelected, page, index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${plural(page.total, 'photo')}` : ''
   const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
     route.category ? '' : page.title + count
-  useEffect(() => {
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && (menu || panel || selectMode)) {
-        if (menu) setMenu(false)
-        else if (panel) openPanel(null, true)
-        else openPanel(null)
-        event.preventDefault()
-        return
-      }
-      if (event.key !== '/' || !canSearch || selectMode || (event.target as HTMLElement)
-        .closest('input, textarea, select, [contenteditable="true"]')) return
-      event.preventDefault()
-      if (panel !== 'search') searchHome()
-      else document.querySelector<HTMLInputElement>('.search-form input')?.focus()
-    }
-    window.addEventListener('keydown', keydown)
-    return () => window.removeEventListener('keydown', keydown)
-  }, [panel, canSearch, selectMode, menu, searchHome])
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
@@ -50,9 +33,11 @@ export function NavBar({children}: {children?: ReactNode}) {
     </div> : <>
       {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
-      {!route.shared && !['map', 'play'].includes(route.name) && page.total > (route.viewer ? 1 : 0) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
+      {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && !route.viewer && <Menu />}
+      {(route.viewer || route.name === 'play') && <button className="icon" aria-label="Shortcuts" title="Shortcuts"
+        aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
     {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
   </header>
