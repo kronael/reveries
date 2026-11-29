@@ -475,11 +475,13 @@ describe('gallery routes', () => {
   it('plays from the viewed photo, titled by its query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    worker.use(http.get('*/api/search.json', () =>
+      HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), slideshow: true})))
     renderGallery('/view/two?q=tag%3Asummer')
     await userEvent.click(await screen.findByRole('button', {name: 'Play slideshow'}))
     expect(await screen.findByRole('main', {name: 'Slideshow'})).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/play?q=tag%3Asummer')
-    expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt).toMatch(/ two$/)
+    await waitFor(() => expect(screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt).toMatch(/ two$/))
     expect(document.querySelector('.page-title')?.textContent).toBe('Tag summer')
   })
 

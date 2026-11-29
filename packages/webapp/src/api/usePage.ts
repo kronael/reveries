@@ -79,10 +79,14 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
       return
     }
     initialized.current = true
+    const shown = current.current.items[firstVisible.current - current.current.offset]?.id || ''
     current.current = empty
     setPage(empty)
     firstVisible.current = 0
-    void load('reset', 0, around)
+    void load('reset', 0, around || shown).then(next => {
+      const index = next && !around ? next.items.findIndex(item => item.id === shown) : -1
+      if (next && index >= 0) firstVisible.current = next.offset + index
+    })
     return () => {
       sequence.current++
       controller.current?.abort()
