@@ -11,7 +11,8 @@ import { photosPath } from './routes'
 import { cancel } from './graphics/transition'
 import { handleKey } from './keys'
 
-const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map})))
+const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map}),
+  () => ({default: () => <p role="alert">The map could not load. Reload the page.</p>})))
 
 export function AppRoutes() {
   const app = useAppContext()
