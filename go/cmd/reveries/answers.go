@@ -8,7 +8,7 @@ import (
 	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
-// answerCacheBytes caps the answer bodies one generation keeps.
+// answerCacheBytes caps the answer bodies and request keys one generation keeps.
 const answerCacheBytes = 16 << 20
 
 // answerKey is what one answer depends on besides the generation: the access
@@ -34,18 +34,23 @@ func (cache *answerCache) get(key answerKey) ([]byte, bool) {
 	return body, found
 }
 
+func answerSize(key answerKey, body []byte) int {
+	return len(key.username) + len(key.method) + len(key.path) + len(key.query) + len(body)
+}
+
 func (cache *answerCache) put(key answerKey, body []byte) {
 	cache.mutex.Lock()
 	defer cache.mutex.Unlock()
-	if cache.answers == nil || cache.bytes+len(body) > answerCacheBytes {
+	size := answerSize(key, body)
+	if cache.answers == nil || cache.bytes+size > answerCacheBytes {
 		cache.answers = map[answerKey][]byte{}
 		cache.bytes = 0
 	}
 	if previous, found := cache.answers[key]; found {
-		cache.bytes -= len(previous)
+		cache.bytes -= answerSize(key, previous)
 	}
 	cache.answers[key] = body
-	cache.bytes += len(body)
+	cache.bytes += size
 }
 
 func (gallery *Gallery) answerKey(request *http.Request) answerKey {

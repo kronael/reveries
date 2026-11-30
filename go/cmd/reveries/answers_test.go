@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,8 +23,22 @@ func TestAnswerCacheClearsAtTheCap(t *testing.T) {
 	if _, found := cache.get(second); !found {
 		t.Error("the second answer was dropped")
 	}
-	if cache.bytes != 10<<20 {
-		t.Errorf("bytes = %d, want %d", cache.bytes, 10<<20)
+	if cache.bytes != 10<<20+2 {
+		t.Errorf("bytes = %d, want %d", cache.bytes, 10<<20+2)
+	}
+}
+
+func TestAnswerCacheCountsTheRequestTowardTheCap(t *testing.T) {
+	var cache answerCache
+	padding := string(make([]byte, 256<<10))
+	for index := range 100 {
+		cache.put(answerKey{path: "/api/search.json", query: fmt.Sprint(index, padding)}, []byte("{}"))
+	}
+	if cache.bytes > answerCacheBytes {
+		t.Errorf("bytes = %d, over the cap %d", cache.bytes, answerCacheBytes)
+	}
+	if len(cache.answers) >= 100 {
+		t.Errorf("kept %d padded requests, want the cap to clear some", len(cache.answers))
 	}
 }
 
