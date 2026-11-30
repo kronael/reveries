@@ -1,5 +1,37 @@
 # Changelog
 
+## [v0.1.5] — 20261130
+
+> Reveries v0.1.5 — a simpler gallery and a livelier slideshow
+>
+> Photos open fullscreen with details one scroll away, and the slideshow plays transitions between photos.
+>
+> • Slideshow — scheduled fade, wipe, zoom, aperture and dim effects, plus a slow drift on each photo.
+> • Viewer — the photo fills the screen; scroll down for date, place, files and tags.
+> • Keys — `p` plays a slideshow from any list, `?` lists every key on the current screen.
+> • Trips — trips away from home appear in Trips by themselves, from photo dates and GPS.
+> • Albums with several photos show a four-photo mosaic cover.
+> • Security — the Go build uses 1.27.4, which fixes a net/http vulnerability in 1.27.3.
+>
+> Full notes: https://github.com/kronael/reveries/blob/master/CHANGELOG.md
+
+### Added
+
+- The slideshow plays a server-chosen transition between photos: mostly quiet, stronger on scene changes.
+- Each slideshow photo drifts slowly while it shows; Animations off or reduced motion turns it off.
+- `p` starts the slideshow wherever Play shows; `?` and Shortcuts in the Home menu list the keys.
+- Trips lists journeys derived from dates and GPS (`journey/trip/<place> <month year>`), stored nowhere.
+- Group cards show up to four covers; People cards keep one face.
+- Every list has a server-made title, the same after a reload as from its card.
+
+### Changed
+
+- The viewer shows the photo fullscreen; Details is a column below it on every screen size. The Info panel is gone.
+- Repeated search and suggest answers come from a per-generation cache keyed by the user's access.
+- The gallery has no browse or viewer animations; WebGL serves only the slideshow.
+- The webapp no longer uses react-router; Home under a path prefix is `/<prefix>/`.
+- Security: the Go build and image use Go 1.27.4, fixing GO-2026-6859 in net/http.
+
 ## [v0.1.4] — 20261025
 
 > Reveries v0.1.4 — years on Home, automatic People, personal tags and album links
