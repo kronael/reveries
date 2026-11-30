@@ -83,7 +83,8 @@ export function handleKey(event: KeyboardEvent, app: App) {
   const key = event.key === ' ' ? 'space' : event.key.toLowerCase()
   const target = event.target as HTMLElement
   if (event.altKey || event.metaKey || event.ctrlKey && !key.startsWith('arrow')) return
-  if (key !== 'escape' && target.closest('input, textarea, select, video, [contenteditable="true"]')) return
+  if (target.closest('video')) return
+  if (key !== 'escape' && target.closest('input, textarea, select, [contenteditable="true"]')) return
   if (key === 'space' && target.closest('button, a, summary')) return
   const row = rows.find(row => active(row, app) && row.keys.some(name => name.toLowerCase() === key))
   if (!row) return

@@ -66,6 +66,15 @@ describe('keys', () => {
       expect(url()).toBe(path)
     })
 
+  it('leaves Escape on a focused video to the video', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([
+      item({id: 'one', type: 'video', duration: 1, previews: ['video-preview-720.mp4']}), item({id: 'two'})])}
+    renderGallery('/view/one?q=tag%3Asummer')
+    await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
+    act(() => { document.querySelector('video')!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})) })
+    expect(url()).toBe('/view/one?q=tag%3Asummer')
+  })
+
   it('types p into a text field and ignores it while selecting', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
