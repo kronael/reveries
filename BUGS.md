@@ -583,3 +583,17 @@ Sometimes `serveWithContext` returns instead:
   fails 1 of 10 at source `6c02d05467894d710d688c12dfececa1ddbe4404` and 2 of 10 at
   `31ef7eb252661dc2529d33e09aba372a75496731`, on 2026-11-29 at load 14-18.
 - **Status:** open
+
+## RV203 — The slideshow context-loss e2e step can pass without losing a context (2026-11-30, open)
+
+`tests/e2e/specs/slideshow-effects.spec.js:46` waits up to 3 s for a WebGL
+overlay and resolves `null` when none appears; about 90% of planned changes
+are fades, and a browser without `WEBGL_lose_context` skips the loss too. The
+later image and visibility assertions then pass without a recovery to prove.
+
+- **Severity:** low
+- **Scope:** e2e coverage of slideshow context recovery
+- **Source:** release audit of 23448ea7..4e8fb061, finding M5
+- **Status:** open
+- **Options:** (a) force a WebGL plan in the fixture and fail when no overlay
+  or no extension appears; (b) keep recovery in the component test only.
