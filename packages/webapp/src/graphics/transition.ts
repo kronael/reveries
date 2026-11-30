@@ -11,8 +11,11 @@ const FRAGMENT = 'precision mediump float;uniform sampler2D t;uniform float a;un
 let canvas: HTMLCanvasElement | null = null
 let gl: WebGLRenderingContext | null = null
 let program: WebGLProgram | null = null
+let isBroken = false
 let current: {regions: Box[], texture: WebGLTexture, buffer: WebGLBuffer,
-  frame: number, resolve: (done: boolean) => void} | null = null
+  frame: number, resolve: (outcome: Outcome) => void} | null = null
+
+export type Outcome = 'done' | 'cancelled' | 'failed'
 
 export const FULL: Box = {x: 0, y: 0, width: 1, height: 1}
 export const OPEN = [0, 0, 1, 1]
@@ -41,13 +44,14 @@ export function warm() {
     canvas = Object.assign(document.createElement('canvas'), {width: 1, height: 1})
     canvas.setAttribute('aria-hidden', 'true')
     canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50'
-    canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); cancel(); program = null })
-    canvas.addEventListener('webglcontextrestored', () => { program = gl && link(gl) })
+    canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); cancel('failed'); program = null })
+    canvas.addEventListener('webglcontextrestored', () => { isBroken = false; program = null })
     gl = canvas.getContext('webgl', {antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false})
   }
-  if (!gl || gl.isContextLost()) return false
+  if (!gl || gl.isContextLost() || isBroken) return false
   program ??= link(gl)
-  return program != null
+  isBroken = !program
+  return !isBroken
 }
 
 function upload(context: WebGLRenderingContext, images: HTMLImageElement[]) {
@@ -109,7 +113,7 @@ export function draw(paints: Paint[]) {
   }
 }
 
-export function cancel() {
+export function cancel(outcome: Outcome = 'cancelled') {
   if (!current) return
   cancelAnimationFrame(current.frame)
   if (!gl!.isContextLost()) {
@@ -120,15 +124,15 @@ export function cancel() {
   canvas!.remove()
   const {resolve} = current
   current = null
-  resolve(false)
+  resolve(outcome)
 }
 
 export function animate(images: HTMLImageElement[], duration: number, frame: (t: number) => Paint[],
   shown: () => void) {
   cancel()
-  if (!start(images)) return Promise.resolve(false)
+  if (!start(images)) return Promise.resolve<Outcome>('failed')
   const effect = current!
-  return new Promise<boolean>(resolve => {
+  return new Promise<Outcome>(resolve => {
     let begin = 0
     const step = (now: number) => {
       begin ||= now
@@ -136,9 +140,21 @@ export function animate(images: HTMLImageElement[], duration: number, frame: (t:
       draw(frame(t))
       if (begin === now) shown()
       if (t < 1) effect.frame = requestAnimationFrame(step)
-      else { effect.resolve = () => resolve(true); cancel() }
+      else { effect.resolve = () => resolve('done'); cancel() }
     }
     effect.resolve = resolve
     effect.frame = requestAnimationFrame(step)
   })
+}
+
+export function isMotionAllowed(reduceMotion: boolean) {
+  return !reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function endpoint(image: HTMLImageElement, width: number, height: number) {
+  const rect = image.getBoundingClientRect()
+  if (getComputedStyle(image).objectFit !== 'contain') return {box: rect, crop: coverCrop(width, height, rect)}
+  const scale = Math.min(rect.width / width, rect.height / height)
+  return {box: {x: rect.x + (rect.width - width * scale) / 2, y: rect.y + (rect.height - height * scale) / 2,
+    width: width * scale, height: height * scale}, crop: FULL}
 }

@@ -7,6 +7,7 @@ import type { Item } from '../api/models'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { renderGallery } from '../test/gallery'
 import { worker } from '../test/server'
+import { watchOverlays } from '../test/webgl'
 
 const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
 
@@ -21,16 +22,23 @@ describe('slideshow', () => {
 
   it('shows each item for its play seconds and keeps the bar', async () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
-    play([item({id: 'one', play: 1}), item({id: 'two', play: 10}), item({id: 'three'})])
-    expect(slide()).toBe('one')
+    play(['one', 'two', 'three'].map((id, index) =>
+      item({id, play: [1, 10, 4][index], previews: [`${id}-image-preview-1024.jpg`]})))
+    const presented = async (id: string) => {
+      const image = screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')!
+      if (!image.complete) await new Promise(resolve => image.addEventListener('load', resolve, {once: true}))
+      await act(async () => {})
+      expect(slide()).toBe(id)
+    }
+    await presented('one')
     act(() => vi.advanceTimersByTime(999))
     expect(slide()).toBe('one')
     act(() => vi.advanceTimersByTime(1))
-    expect(slide()).toBe('two')
+    await presented('two')
     act(() => vi.advanceTimersByTime(9999))
     expect(slide()).toBe('two')
     act(() => vi.advanceTimersByTime(1))
-    expect(slide()).toBe('three')
+    await presented('three')
     expect(screen.getByRole('button', {name: 'Home'})).toBeTruthy()
   })
 
@@ -216,11 +224,13 @@ describe('slideshow', () => {
     play(photos)
     const main = screen.getByRole('main', {name: 'Slideshow'})
     await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
+    const overlays = watchOverlays()
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
-    await waitFor(() => expect(document.querySelector('canvas[aria-hidden]')).not.toBeNull(), {interval: 5})
+    await waitFor(() => expect(overlays.count).toBe(1), {timeout: 5000})
+    overlays.stop()
     expect(slide()).toBe('two')
     await waitFor(() => expect(document.querySelector('canvas[aria-hidden]')).toBeNull())
-    expect(main.querySelectorAll('img')).toHaveLength(1)
+    await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
     expect(main.querySelector('img')!.style.visibility).toBe('')
   })
 

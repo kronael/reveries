@@ -4,7 +4,6 @@ import { useAppContext } from '../AppContext'
 import { viewerPath } from '../routes'
 import { Zoomable } from './Zoomable'
 import { MediaViewImage } from './MediaViewImage'
-import { isMotionAllowed } from '../graphics/lifecycle'
 import { MediaViewVideo } from './MediaViewVideo'
 import { Tools } from './Tools'
 import { Icon } from '../navbar/Icon'
@@ -131,7 +130,7 @@ export function MediaView() {
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={swipe}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
-            zoomFactor={zoom} query={route.query} motion={isMotionAllowed(app.reduceMotion)} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
+            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
         </Zoomable>}
     </div>}
     <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>

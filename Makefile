@@ -8,7 +8,7 @@ PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
 E2E_SPECS ?= $(patsubst tests/e2e/%,%,$(filter-out \
 	tests/e2e/specs/local-flow.spec.js tests/e2e/specs/smoke.spec.js \
 	tests/e2e/specs/demo.spec.js tests/e2e/specs/users.spec.js \
-	tests/e2e/specs/graphics.spec.js tests/e2e/specs/slideshow-effects.spec.js,\
+	tests/e2e/specs/slideshow-effects.spec.js,\
 	$(wildcard tests/e2e/specs/*.spec.js)))
 REVERIES_BIN ?=
 REVERIES_WEBAPP_DIR ?= packages/webapp/dist

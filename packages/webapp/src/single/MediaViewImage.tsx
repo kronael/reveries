@@ -1,5 +1,4 @@
-import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
-import { land, leave } from '../graphics/lifecycle'
+import { useState, useEffect, useRef, useMemo } from "react";
 
 import { getLowerPreviewUrl } from '../utils/preview'
 import { usePreviewSize } from "./usePreviewSize";
@@ -15,10 +14,9 @@ type MediaPreview = {
 
 export const MediaViewImage = (props) => {
   const imgRef = useRef<HTMLImageElement>(null);
-  const smallRef = useRef<HTMLImageElement>(null);
   const appConfig = useAppConfig()
 
-  const { media, prev, next, showAnnotations, zoomFactor = 1, query, motion } = props;
+  const { media, prev, next, showAnnotations, zoomFactor = 1 } = props;
   const { previews } = props.media;
   const previewSize = usePreviewSize()
   const smallUrl = getLowerPreviewUrl(previews, previewSize / 4) || ''
@@ -31,23 +29,12 @@ export const MediaViewImage = (props) => {
   const imgRect = useClientRect(imgRef);
   const src = useZoomableSrc(imgRect, media, downloadableIndices, zoomFactor, smallUrl)
   usePrevNextLoading(prev, next, imgRect)
-  const closing = useRef({key: '', allowed: false})
-  closing.current = {key: query, allowed: zoomFactor === 1 && motion}
-  const arrive = () => land(`view:${media.id}`, () => imgRef.current?.complete ? imgRef.current : smallRef.current)
-  useLayoutEffect(() => {
-    arrive()
-    const image = imgRef.current!
-    const small = smallRef.current!
-    return () => {
-      if (closing.current.allowed) leave([image.complete && image.naturalWidth ? image : small], closing.current.key, 180)
-    }
-  }, [])
 
   return (
     <>
-      <div className="relative w-full h-full" data-transition>
-        <img ref={smallRef} data-id={media.id} onLoad={arrive} aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
-        <img ref={imgRef} data-id={media.id} onLoad={arrive} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
+      <div className="relative w-full h-full">
+        <img aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
+        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
         {showAnnotations && <MediaAnnotations media={props.media} imgRef={imgRef} src={src} />}
       </div>
     </>

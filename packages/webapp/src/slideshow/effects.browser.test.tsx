@@ -35,11 +35,11 @@ describe('slideshow effects', () => {
     expect([start.box.width / innerWidth, start.alpha]).toEqual([1.04, 0])
   })
 
-  /** Fade, unknown ids and malformed plans are left to the DOM crossfade. */
+  /** Fade, unknown ids and malformed plans fade the outgoing photo in the DOM. */
   it('declines plans it does not draw', async () => {
     const image = await picture(20, 20, ['#f00'])
     for (const declined of [undefined, plan('fade'), plan('spin'), plan('wipe', 2), plan('zoom', 0.5, 900)]) {
-      expect(await run(declined, image, image, () => {})).toBe(false)
+      expect(await run(declined, image, image)).toBe('done')
     }
     expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
   })
@@ -48,7 +48,7 @@ describe('slideshow effects', () => {
   it('runs a wipe to the end', async () => {
     const image = await picture(20, 20, ['#f00'])
     document.body.append(image)
-    expect(await run(plan('wipe', 0.5, 60), image, image, () => {})).toBe(true)
+    expect(await run(plan('wipe', 0.5, 60), image, image)).toBe('done')
     expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
     image.remove()
   })

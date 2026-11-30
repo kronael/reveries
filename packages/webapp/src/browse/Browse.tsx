@@ -11,8 +11,6 @@ import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
 import { plural, queryLabel } from '../utils/format'
 import { Icon } from '../navbar/Icon'
-import { isMotionAllowed, leave } from '../graphics/lifecycle'
-import { warm } from '../graphics/transition'
 
 let running = 0
 const queue: (() => void)[] = []
@@ -87,7 +85,7 @@ interface RailProps {
 }
 
 function Rail({category, section, active, restoreFocus}: RailProps) {
-  const {go, position, finishRestore, disabled, refresh, refreshAll, reduceMotion} = useAppContext()
+  const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const [followError, setFollowError] = useState('')
   const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
@@ -221,7 +219,6 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
           to={photosPath(group.query)}
           onClick={event => {
             event.preventDefault()
-            if (isMotionAllowed(reduceMotion)) leave([...event.currentTarget.querySelectorAll('img')], group.query, 200)
             go(photosPath(group.query), group.title)
           }}>
           {group.face ? <div className="group-cover face" style={{
@@ -229,7 +226,6 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
             backgroundSize: group.face.size, backgroundPosition: group.face.position,
           }} /> : <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
-              onLoad={() => { if (isMotionAllowed(reduceMotion)) warm() }}
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}

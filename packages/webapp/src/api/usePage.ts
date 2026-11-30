@@ -18,7 +18,6 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
   const pending = useRef<Promise<Page | undefined> | null>(null)
   const initialized = useRef(false)
   const firstVisible = useRef(initial?.offset || 0)
-  const accepted = useRef(initial ? query : '')
 
   const load = useCallback((mode: 'reset' | 'more' | 'before', offset: number,
     id = '') => {
@@ -57,7 +56,6 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
           else { next.items = next.items.slice(trim); next.offset += trim }
         }
         current.current = next
-        accepted.current = query
         setPage(next)
         setRevision(value => value + 1)
         return next
@@ -82,7 +80,6 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
     }
     initialized.current = true
     current.current = empty
-    accepted.current = ''
     setPage(empty)
     firstVisible.current = 0
     void load('reset', 0, around)
@@ -113,5 +110,5 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
     return load('before', Math.max(0, current.current.offset - 200))
   }
 
-  return {page, loading, error, revision, firstVisible, accepted, reset, more, before}
+  return {page, loading, error, revision, firstVisible, reset, more, before}
 }

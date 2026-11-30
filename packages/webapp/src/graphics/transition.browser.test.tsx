@@ -68,7 +68,7 @@ describe('photo transition renderer', () => {
     const red = await picture(20, 20, ['#f00'])
     const shown = vi.fn()
     for (let index = 0; index < 3; index++) {
-      expect(await animate([red], 30, () => [paint(0, box(0, 0, 50, 50))], shown)).toBe(true)
+      expect(await animate([red], 30, () => [paint(0, box(0, 0, 50, 50))], shown)).toBe('done')
     }
     expect(shown).toHaveBeenCalledTimes(3)
     expect([created.mock.calls.length, deleted.mock.calls.length]).toEqual([3, 3])
@@ -84,8 +84,8 @@ describe('photo transition renderer', () => {
     const frame = () => [paint(0, box(0, 0, 50, 50))]
     const first = animate([red], 5000, frame, () => {})
     const second = animate([red], 30, frame, () => {})
-    expect(await first).toBe(false)
-    expect(await second).toBe(true)
+    expect(await first).toBe('cancelled')
+    expect(await second).toBe('done')
   })
 
   /** A lost context ends the running effect at once and later effects fall back; it runs last because the context stays lost. */
@@ -97,9 +97,9 @@ describe('photo transition renderer', () => {
     const canvas = document.querySelector<HTMLCanvasElement>('canvas[aria-hidden]')!
     const lose = canvas.getContext('webgl')!.getExtension('WEBGL_lose_context')!
     lose.loseContext()
-    expect(await running).toBe(false)
+    expect(await running).toBe('failed')
     expect(document.querySelector('canvas[aria-hidden]')).toBeNull()
     expect(warm()).toBe(false)
-    expect(await animate([red], 30, frame, () => {})).toBe(false)
+    expect(await animate([red], 30, frame, () => {})).toBe('failed')
   })
 })

@@ -20,3 +20,19 @@ export function pixel(x: number, y: number) {
     context.RGBA, context.UNSIGNED_BYTE, result)
   return [...result]
 }
+
+export function watchOverlays() {
+  const seen = {count: 0, hidden: new Set<string>(), stop: () => observer.disconnect()}
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node instanceof HTMLCanvasElement && node.hasAttribute('aria-hidden')) seen.count++
+      }
+      const target = record.target as HTMLElement
+      if (record.type === 'attributes' && target.style.visibility === 'hidden')
+        seen.hidden.add(target.dataset.id || target.querySelector<HTMLElement>('[data-id]')?.dataset.id || '')
+    }
+  })
+  observer.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['style']})
+  return seen
+}
