@@ -68,7 +68,7 @@ describe('keys', () => {
 
   it('leaves Escape on a focused video to the video', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([
-      item({id: 'one', type: 'video', duration: 1, previews: ['video-preview-720.mp4']}), item({id: 'two'})])}
+      item({id: 'one', type: 'video', seconds: 1, previews: ['video-preview-720.mp4']}), item({id: 'two'})])}
     renderGallery('/view/one?q=tag%3Asummer')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
     act(() => { document.querySelector('video')!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})) })
