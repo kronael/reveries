@@ -474,6 +474,25 @@ describe('gallery routes', () => {
     expect(screen.getByLabelText('Current URL').textContent).toBe(`/play?${new URLSearchParams({q: query})}`)
   })
 
+  it('starts a new query at its first page, not at the photo shown before', async () => {
+    const arounds: Record<string, string | null> = {}
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      arounds[params.get('q') || ''] = params.get('around')
+      return HttpResponse.json(searchPage([item({id: 'one'}), item({id: 'two'})]))
+    }))
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:old',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    renderGallery('/photos?q=tag%3Aold')
+    await findTile('two')
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'tag:new')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect('tag:new' in arounds).toBe(true))
+    expect(arounds['tag:new']).toBeNull()
+  })
+
   it('plays from the viewed photo, titled by its query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Tag summer'}}

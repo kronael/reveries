@@ -17,6 +17,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
   const controller = useRef<AbortController | null>(null)
   const pending = useRef<Promise<Page | undefined> | null>(null)
   const initialized = useRef(false)
+  const loadedQuery = useRef(query)
   const firstVisible = useRef(initial?.offset || 0)
 
   const load = useCallback((mode: 'reset' | 'more' | 'before', offset: number,
@@ -79,7 +80,9 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
       return
     }
     initialized.current = true
-    const shown = current.current.items[firstVisible.current - current.current.offset]?.id || ''
+    const shown = loadedQuery.current === query ?
+      current.current.items[firstVisible.current - current.current.offset]?.id || '' : ''
+    loadedQuery.current = query
     current.current = empty
     setPage(empty)
     firstVisible.current = 0
