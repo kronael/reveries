@@ -57,6 +57,16 @@ describe('responsive screens', () => {
     expect(box.height).toBe(48)
   })
 
+  /** Technical details keeps the disclosure marker that shows it opens. */
+  it('marks Technical details as a disclosure', async () => {
+    seed()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: 'Details'}))
+    const summary = within(await screen.findByRole('region', {name: 'Details'})).getByText('Technical details')
+    expect(getComputedStyle(summary).display).toBe('list-item')
+  })
+
   /** Video tools clear the native controls at the bottom edge. */
   it('keeps the open toolbox above native video controls', async () => {
     await page.viewport(390, 844)

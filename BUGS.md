@@ -584,18 +584,6 @@ photos.
 - **Source:** `.viewer[data-details] .viewer-media` and `.panel` in `packages/webapp/src/App.css`
 - **Status:** open (record only); no test — layout
 
-## RV208 — Technical details shows no sign that it opens (2026-12-03, open)
-
-The viewer details end in a `<details>` whose summary reads `Technical
-details`. The global rule `summary { display: block; }` removes the
-disclosure marker, so the line reads as plain text, indented, with nothing
-showing that it expands. Seen at 390×844 and 1440×900.
-
-- **Severity:** low
-- **Scope:** viewer details
-- **Source:** `packages/webapp/src/App.css:69`, `packages/webapp/src/single/Details.tsx:52`
-- **Status:** open (record only); no test — style
-
 ## RV211 — A touch leaves a selection circle on the photo under the finger (2026-12-03, open)
 
 `.tile:hover .select-tile` shows the selection circle on hover, with no
