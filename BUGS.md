@@ -545,3 +545,112 @@ stay in the photo and its container, with no external storage.
 - **Affected:** a gallery fetched from another gallery
 - **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
 - **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.
+
+## RV204 — The phone slideshow bar squeezes the title to 3 px (2026-12-03, open)
+
+At 390×844 the `/play` bar holds Home, the title, Previous, Pause, Next,
+Open and Shortcuts. The title `All photos` gets a 3 px wide box and shows
+one clipped glyph. At 1440×900 it is 1053 px wide.
+
+- **Severity:** low
+- **Scope:** slideshow bar on phones
+- **Source:** `packages/webapp/src/navbar/NavBar.tsx` `page-title`, the `NavBar` children in `packages/webapp/src/slideshow/Slideshow.tsx`
+- **Measured:** `.page-title` bounding box on `/play`, headless Chromium, 390×844: left 72, right 75
+- **Status:** open (record only); no test — layout
+
+## RV205 — The phone viewer toolbar wraps Copy link onto a row of its own (2026-12-03, open)
+
+At 390×844 the viewer tools Edit tags, Details, Similar and Download sit on
+one row and Copy link alone on a second row (tops 724 and 778). With Details
+open the first row hangs over the bottom edge of the photo, so the photo cuts
+the button backgrounds, and Copy link sits below the photo on black. At
+1440×900 all five fit one row.
+
+- **Severity:** low
+- **Scope:** viewer tools on phones
+- **Source:** `packages/webapp/src/single/Tools.tsx`, `.toolbox` in `packages/webapp/src/App.css`
+- **Status:** open (record only); no test — layout
+
+## RV206 — Opening Shortcuts over the viewer details moves the photo onto the date (2026-12-03, open)
+
+With Details shown, opening the Shortcuts panel moves the photo box. At
+390×844 the Copy link label (356-406 px) overlaps the date line (366-410 px)
+and both texts are drawn over each other. At 1440×900 the photo box ends at
+461 px and covers the date line (405-449 px) and the top of Show in all
+photos.
+
+- **Severity:** medium
+- **Scope:** viewer with Details and the Shortcuts panel
+- **Source:** `.viewer[data-details] .viewer-media` and `.panel` in `packages/webapp/src/App.css`
+- **Status:** open (record only); no test — layout
+
+## RV207 — The viewer Shortcuts list shows Escape twice (2026-12-03, open)
+
+In the viewer the Shortcuts panel lists `Escape — Close` and
+`Escape — Back to the photo, then back`. One key gets two rows with
+different meanings, at both 390×844 and 1440×900.
+
+- **Severity:** low
+- **Scope:** Shortcuts panel in the viewer
+- **Source:** `packages/webapp/src/keys.ts:48` (`screen: 'any'`) and `:59` (`screen: 'viewer'`)
+- **Status:** open (record only)
+
+## RV208 — Technical details shows no sign that it opens (2026-12-03, open)
+
+The viewer details end in a `<details>` whose summary reads `Technical
+details`. The global rule `summary { display: block; }` removes the
+disclosure marker, so the line reads as plain text, indented, with nothing
+showing that it expands. Seen at 390×844 and 1440×900.
+
+- **Severity:** low
+- **Scope:** viewer details
+- **Source:** `packages/webapp/src/App.css:69`, `packages/webapp/src/single/Details.tsx:52`
+- **Status:** open (record only); no test — style
+
+## RV209 — Two cards in the 2026 Home rail show the same four covers (2026-12-03, open)
+
+On Home the 2026 rail starts with `All photos` and `cars`. Both cards use
+the covers 592989cf, 8d072803, 03c38756 and 49b217f1 in a different order,
+so the first two cards look the same. Seen at 390×844 and 1440×900 on a
+176-entry gallery whose newest photos are the cars folder.
+
+- **Severity:** low
+- **Scope:** Home year rails
+- **Source:** `go/cmd/reveries/browse.go:565-571`, each card takes its own first four stills with no regard to the cards beside it
+- **Status:** open (record only)
+
+## RV210 — A year's All photos card counts only that year (2026-12-03, open)
+
+The 2026 rail's first card is titled `All photos` and says 172 photos. The
+`All photos` tab above it holds all 176. The same title names two sets.
+
+- **Severity:** low
+- **Scope:** Home year rails
+- **Source:** `go/cmd/reveries/browse.go:364`
+- **Status:** open (record only); no test — wording
+
+## RV211 — A touch leaves a selection circle on the photo under the finger (2026-12-03, open)
+
+`.tile:hover .select-tile` shows the selection circle on hover, with no
+`(hover: hover)` guard. On a touch screen the hover stays where the last tap
+was. After opening an album at 390×844 one photo in the list shows the
+circle, and the others do not.
+
+- **Severity:** low
+- **Scope:** photo lists on touch screens
+- **Source:** `packages/webapp/src/App.css:123`
+- **Status:** open (record only); no test — style
+
+## RV212 — Phones get a Shortcuts button for keys they cannot press (2026-12-03, open)
+
+The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It
+opens a list of keyboard keys (Escape, ArrowLeft, MediaPlayPause, Home,
+End). On a phone the button does nothing useful and takes the bar width the
+slideshow title needs (RV204).
+
+- **Severity:** low
+- **Scope:** viewer and slideshow bars on phones
+- **Source:** `packages/webapp/src/navbar/NavBar.tsx` Shortcuts button
+- **Status:** open (record only)
+- **Options:** (a) show the button only where `(hover: hover) and (pointer: fine)`; (b) keep it.
+- **Default if nothing is decided:** (b)
