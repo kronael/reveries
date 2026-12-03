@@ -550,8 +550,8 @@ stay in the photo and its container, with no external storage.
 
 The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It
 opens a list of keyboard keys (Escape, ArrowLeft, MediaPlayPause, Home,
-End). On a phone the button does nothing useful and takes the bar width the
-slideshow bar needs.
+End). On a phone the button does nothing useful and takes a slot in the
+crowded slideshow bar.
 
 - **Severity:** low
 - **Scope:** viewer and slideshow bars on phones
@@ -559,3 +559,19 @@ slideshow bar needs.
 - **Status:** open (record only)
 - **Options:** (a) show the button only where `(hover: hover) and (pointer: fine)`; (b) keep it.
 - **Default if nothing is decided:** (b)
+
+## RV213 — A phone photo list shows its title twice (2026-12-03, decision)
+
+At 390×844 a list opened from a card shows its title in the bar, cut to
+`Year 2026 · Folder ca…`, and again right below in the filter chip,
+`Year 2026 · Folder cars ×`. Below 768 px the status strip with the chip is
+always shown (`.status-strip` in the second `max-width: 767px` block of
+`packages/webapp/src/App.css`); at 1440×900 it shows only for a year,
+similar or face context, so desktop shows the title once.
+
+- **Severity:** low
+- **Scope:** photo lists on phones
+- **Source:** `packages/webapp/src/navbar/StatusStrip.tsx`, `packages/webapp/src/App.css`
+- **Status:** owner decision; no test — layout
+- **Options:** (a) show the chip on phones only with a context, as on desktop; (b) drop the bar title on phones while the chip shows, which loses the photo count; (c) keep both.
+- **Default if nothing is decided:** (c)
