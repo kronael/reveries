@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { Item } from '../api/models'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { renderGallery } from '../test/gallery'
@@ -18,7 +18,7 @@ function play(items: Item[], total = items.length) {
 }
 
 describe('slideshow', () => {
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+  afterEach(async () => { vi.useRealTimers(); vi.restoreAllMocks(); await page.viewport(1000, 700) })
 
   it('shows each item for its play seconds and keeps the bar', async () => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']})
@@ -49,6 +49,17 @@ describe('slideshow', () => {
     expect(screen.getByText(/1 Jun 2024 · 1 of 3$/)).toBeTruthy()
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     expect(screen.getByText(/ · 2 of 3$/)).toBeTruthy()
+  })
+
+  /** A phone bar shows its title whole or not at all, never clipped to a sliver. */
+  it('shows the title whole or not at all at 390 px', async () => {
+    await page.viewport(390, 844)
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: {...searchPage(['one', 'two'].map(id => item({id, play: 10}))), title: 'All photos', slideshow: true}}
+    renderGallery('/play?q=')
+    await screen.findByRole('button', {name: 'Pause'})
+    const title = document.querySelector<HTMLElement>('.page-title')!
+    expect(title.offsetWidth === 0 || title.scrollWidth <= title.clientWidth).toBe(true)
   })
 
   it('titles a show started from a search by its query', async () => {

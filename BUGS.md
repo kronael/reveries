@@ -546,24 +546,12 @@ stay in the photo and its container, with no external storage.
 - **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
 - **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.
 
-## RV204 — The phone slideshow bar squeezes the title to 3 px (2026-12-03, open)
-
-At 390×844 the `/play` bar holds Home, the title, Previous, Pause, Next,
-Open and Shortcuts. The title `All photos` gets a 3 px wide box and shows
-one clipped glyph. At 1440×900 it is 1053 px wide.
-
-- **Severity:** low
-- **Scope:** slideshow bar on phones
-- **Source:** `packages/webapp/src/navbar/NavBar.tsx` `page-title`, the `NavBar` children in `packages/webapp/src/slideshow/Slideshow.tsx`
-- **Measured:** `.page-title` bounding box on `/play`, headless Chromium, 390×844: left 72, right 75
-- **Status:** open (record only); no test — layout
-
 ## RV212 — Phones get a Shortcuts button for keys they cannot press (2026-12-03, open)
 
 The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It
 opens a list of keyboard keys (Escape, ArrowLeft, MediaPlayPause, Home,
 End). On a phone the button does nothing useful and takes the bar width the
-slideshow title needs (RV204).
+slideshow bar needs.
 
 - **Severity:** low
 - **Scope:** viewer and slideshow bars on phones
