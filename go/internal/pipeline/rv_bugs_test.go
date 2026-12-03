@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -227,17 +228,23 @@ func TestWatchKeepsRunningWhenASourceDisappearsAfterTheStartupImport(t *testing.
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	var scanFailure error
+	imported := false
+	var renameErr, scanFailure error
 	err := Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond, ImportOnStart: true},
 		func(_ ImportResult, runErr error) error {
-			if runErr == nil {
-				return os.Rename(sourceDir, sourceDir+"-unavailable")
+			if runErr == nil && !imported {
+				imported = true
+				renameErr = os.Rename(sourceDir, sourceDir+"-unavailable")
+				return nil
 			}
 			scanFailure = runErr
 			cancel()
 			return nil
 		})
-	if !errors.Is(err, context.Canceled) || scanFailure == nil {
+	if !imported || renameErr != nil {
+		t.Fatalf("startup import succeeded = %t, rename error = %v, report = %v", imported, renameErr, scanFailure)
+	}
+	if !errors.Is(err, context.Canceled) || !errors.Is(scanFailure, fs.ErrNotExist) {
 		t.Fatalf("watch error = %v, reported scan failure = %v", err, scanFailure)
 	}
 }
