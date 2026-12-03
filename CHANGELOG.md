@@ -1,5 +1,30 @@
 # Changelog
 
+## [v0.1.6] — 20261203
+
+> Reveries v0.1.6 — a cleaner phone layout and faster reloads
+>
+> Phone screens lose their clipped and doubled controls, and a large library reloads about twice as fast.
+>
+> • Phones — the slideshow bar fits at 320 px and the viewer tools fit one row.
+> • Home — cards in a row show different cover photos; a year's card is named "All of 2026".
+> • Shortcuts — each key shows once; touch screens hide the Shortcuts button.
+> • Reload — only the photos an event changes are reprocessed.
+> • The server keeps watching when a photo folder disappears after start.
+>
+> Full notes: https://github.com/kronael/reveries/blob/master/CHANGELOG.md
+
+### Fixed
+
+- The phone slideshow bar hides its title and fits every control at 320 px.
+- The five viewer tools fit one row on a phone, and opening a panel keeps Details below the photo.
+- Cards in one Home row prefer covers that earlier cards do not show; a year's first card is "All of <year>".
+- Shortcuts lists each key once; touch screens hide the Shortcuts button.
+- Disclosure markers show on "Technical details"; tile hover marks show only where a pointer can hover.
+- A phone photo list shows its filter chip only for year, similar and face lists.
+- A reload reprocesses only entries that events change (100,000 entries: 6.8 s → 2.7 s).
+- The server keeps watching when a source disappears after the startup import.
+
 ## [v0.1.5] — 20261130
 
 > Reveries v0.1.5 — a simpler gallery and a livelier slideshow
