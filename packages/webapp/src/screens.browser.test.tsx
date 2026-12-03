@@ -57,6 +57,19 @@ describe('responsive screens', () => {
     expect(box.height).toBe(48)
   })
 
+  /** A touch leaves no hover-only selection circle or shade on the photo under the finger. */
+  it('shows the hover-only tile marks only where the pointer can hover', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const styleRules = (list: CSSRuleList): CSSStyleRule[] => [...list].flatMap(rule =>
+      rule instanceof CSSStyleRule ? [rule] : rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [])
+    const hovers = [...document.styleSheets].flatMap(sheet => styleRules(sheet.cssRules))
+      .filter(rule => rule.selectorText.includes('.tile:hover'))
+    expect(hovers.length).toBeGreaterThan(0)
+    for (const rule of hovers) expect((rule.parentRule as CSSMediaRule | null)?.conditionText).toBe('(hover: hover)')
+  })
+
   /** Technical details keeps the disclosure marker that shows it opens. */
   it('marks Technical details as a disclosure', async () => {
     seed()

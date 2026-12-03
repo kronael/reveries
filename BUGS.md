@@ -584,18 +584,6 @@ photos.
 - **Source:** `.viewer[data-details] .viewer-media` and `.panel` in `packages/webapp/src/App.css`
 - **Status:** open (record only); no test — layout
 
-## RV211 — A touch leaves a selection circle on the photo under the finger (2026-12-03, open)
-
-`.tile:hover .select-tile` shows the selection circle on hover, with no
-`(hover: hover)` guard. On a touch screen the hover stays where the last tap
-was. After opening an album at 390×844 one photo in the list shows the
-circle, and the others do not.
-
-- **Severity:** low
-- **Scope:** photo lists on touch screens
-- **Source:** `packages/webapp/src/App.css:123`
-- **Status:** open (record only); no test — style
-
 ## RV212 — Phones get a Shortcuts button for keys they cannot press (2026-12-03, open)
 
 The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It
