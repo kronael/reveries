@@ -289,7 +289,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 }
 @media (max-width: 767px) {
   .gallery:has(.status-strip) .gallery-content { margin-top: 0; }
-  .status-strip { display: flex; position: static; height: auto; width: 100%; }
+  .status-strip { position: static; height: auto; width: 100%; }
   .status-strip button { min-height: 48px; min-width: 48px; }
   .gallery-bar:has(.status-strip) { flex-wrap: wrap; }
   .group-rail { gap: 12px; }

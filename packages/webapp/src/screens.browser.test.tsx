@@ -84,6 +84,21 @@ describe('responsive screens', () => {
     expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
   })
 
+  /** A phone list shows its filter chip only for a year, similar or face context, as on desktop. */
+  it('shows the phone filter chip only for a context list', async () => {
+    await page.viewport(390, 844)
+    seed()
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    const list = renderGallery('/photos?q=tag%3Asummer')
+    await findTile('photo-0')
+    expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
+    list.unmount()
+    seed()
+    window.__homeGallery!.searchQuery = 'similar:seed'
+    renderGallery('/similar/seed')
+    expect(await screen.findByRole('button', {name: 'Clear search'})).toBeTruthy()
+  })
+
   /** Technical details keeps the disclosure marker that shows it opens. */
   it('marks Technical details as a disclosure', async () => {
     seed()
