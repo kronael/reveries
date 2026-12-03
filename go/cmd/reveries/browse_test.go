@@ -853,6 +853,17 @@ func TestBrowseGroupsSortNewestFirst(t *testing.T) {
 	}
 }
 
+func TestBrowseYearCardNamesItsYear(t *testing.T) {
+	gallery := browseCoverGallery(t,
+		`"date":"2024-06-02","files":[{"filename":"a/first.jpg"}]`,
+		`"date":"2024-06-01","files":[{"filename":"b/second.jpg"}]`)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
+	if len(page.Groups) == 0 || page.Groups[0].Kind != "all" || page.Groups[0].Title != "All of 2024" {
+		t.Fatalf("groups = %+v", page.Groups)
+	}
+}
+
 func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {
 	gallery := browseCoverGallery(t,
 		`"date":"2024-06-02","tags":["cars","solo"],"previews":["a-image-preview-128.jpg"]`,
@@ -864,7 +875,7 @@ func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {
 		covers[group.Title] = group.Covers[0].ID
 	}
 	want := map[string]string{
-		"All photos": fmt.Sprintf("%040x", 1),
+		"All of 2024": fmt.Sprintf("%040x", 1),
 		"cars":       fmt.Sprintf("%040x", 2),
 		"solo":       fmt.Sprintf("%040x", 1),
 	}
@@ -884,7 +895,7 @@ func TestBrowseGroupsKeepTheCoverWhenTheRunnerUpIsTaken(t *testing.T) {
 		covers[group.Title] = group.Covers[0].ID
 	}
 	want := map[string]string{
-		"All photos": fmt.Sprintf("%040x", 1),
+		"All of 2024": fmt.Sprintf("%040x", 1),
 		"Trips":      fmt.Sprintf("%040x", 2),
 		"cars":       fmt.Sprintf("%040x", 1),
 	}

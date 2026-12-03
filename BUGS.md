@@ -607,16 +607,6 @@ showing that it expands. Seen at 390×844 and 1440×900.
 - **Source:** `packages/webapp/src/App.css:69`, `packages/webapp/src/single/Details.tsx:52`
 - **Status:** open (record only); no test — style
 
-## RV210 — A year's All photos card counts only that year (2026-12-03, open)
-
-The 2026 rail's first card is titled `All photos` and says 172 photos. The
-`All photos` tab above it holds all 176. The same title names two sets.
-
-- **Severity:** low
-- **Scope:** Home year rails
-- **Source:** `go/cmd/reveries/browse.go:364`
-- **Status:** open (record only); no test — wording
-
 ## RV211 — A touch leaves a selection circle on the photo under the finger (2026-12-03, open)
 
 `.tile:hover .select-tile` shows the selection circle on hover, with no

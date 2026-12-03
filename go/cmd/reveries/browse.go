@@ -371,7 +371,11 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	seenIDs := make(map[string]bool, len(entries))
 	tagsEnabled := !gallery.browseFlag("tag")
 	datesEnabled := !gallery.browseFlag("date")
-	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: "All photos"}
+	allTitle := "All photos"
+	if _, err := strconv.Atoi(section); err == nil {
+		allTitle = "All of " + section
+	}
+	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: allTitle}
 	templates := []*suggestion{}
 	visibleSeeds := map[string]bool{}
 	user, _ := gallery.requestUser(request)

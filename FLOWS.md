@@ -98,7 +98,7 @@ implementation scope.
 5. Press Escape to restore the photos, then use browser Back to restore the year and rail.
 
 The category and group are the two tile selections that reach photos. Years
-contains All photos in each year plus real folders and ordinary tags. Places
+contains an All of <year> card in each year plus real folders and ordinary tags. Places
 contains city groups taken from each photo's GPS address. People lists named
 people and automatic face groups. Trips appears only for supplied reserved
 tags and does not imply trip detection. All photos on Home reaches the complete

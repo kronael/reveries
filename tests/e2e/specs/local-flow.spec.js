@@ -317,7 +317,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   const authPage = await auth.newPage()
   const authWatch = watchPage(authPage)
   await authPage.goto('./')
-  await expect(authPage.getByRole('link', {name: 'All photos 3 photos', exact: true})).toBeVisible()
+  await expect(authPage.getByRole('link', {name: /^All of \d{4} 3 photos$/})).toBeVisible()
   await expect(authPage.getByRole('button', {name: 'Search', exact: true})).toBeVisible()
   assertClean(authWatch)
   await auth.close()

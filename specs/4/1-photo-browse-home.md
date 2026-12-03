@@ -36,7 +36,7 @@ Home uses Recent photos when dated year rows are unavailable. All photos opens t
 
 | Category | Membership |
 | --- | --- |
-| Years | Dated photos, with All photos in the year and its album groups |
+| Years | Dated photos, with an All of <year> card and its album groups |
 | Albums | Exact folders and eligible tags |
 | Places | Existing city metadata |
 | People | Automatic face groups and shared person tags |
