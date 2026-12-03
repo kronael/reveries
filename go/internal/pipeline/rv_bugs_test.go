@@ -208,3 +208,36 @@ func TestWatchRetriesAFailedStartupImport(t *testing.T) {
 		t.Fatalf("watch gave up after the failed startup import instead of retrying: %v", err)
 	}
 }
+
+// A source that disappears right after the startup import is reported as a
+// scan failure, and Watch keeps running.
+func TestWatchKeepsRunningWhenASourceDisappearsAfterTheStartupImport(t *testing.T) {
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	options := ImportOptions{
+		Sources:    []Source{{Directory: sourceDir, IndexFile: filepath.Join(root, "photos.idx")}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: importRunner{},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	var scanFailure error
+	err := Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond, ImportOnStart: true},
+		func(_ ImportResult, runErr error) error {
+			if runErr == nil {
+				return os.Rename(sourceDir, sourceDir+"-unavailable")
+			}
+			scanFailure = runErr
+			cancel()
+			return nil
+		})
+	if !errors.Is(err, context.Canceled) || scanFailure == nil {
+		t.Fatalf("watch error = %v, reported scan failure = %v", err, scanFailure)
+	}
+}

@@ -180,9 +180,9 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 		if errors.Is(runErr, context.Canceled) {
 			return runErr
 		}
-		after, err := sourceFingerprint(options.Sources)
-		if err != nil {
-			return err
+		after, scanErr := sourceFingerprint(options.Sources)
+		if scanErr != nil {
+			after = observed
 		}
 		if after != observed || runErr != nil {
 			observed = after
