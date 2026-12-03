@@ -55,3 +55,28 @@ func TestProjectEventsPersistsAppliedIDWhenAnActionChangesNoTag(t *testing.T) {
 		t.Fatalf("projected raw = %s", projected[0].Raw)
 	}
 }
+
+func TestProjectEventsLeavesEntriesNoEventTargetsUndecoded(t *testing.T) {
+	target, err := DecodeEntry(json.RawMessage(`{"id":"entry-1"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := DecodeEntry(json.RawMessage(`{"id":"entry-2","tags":"not a list"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := events.Event{
+		Type: "userAction", ID: "event-1", TargetIDs: []string{"entry-1"},
+		Actions: []events.Action{{Action: "addTag", Value: "red"}},
+	}
+	projected, err := ProjectEvents([]*Entry{target, other}, []events.Event{event})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if projected[1] != other {
+		t.Fatalf("untargeted entry = %s, want it unchanged", projected[1].Raw)
+	}
+	if projected[0] == target {
+		t.Fatal("targeted entry was not projected")
+	}
+}

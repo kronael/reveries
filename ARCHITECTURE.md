@@ -661,10 +661,10 @@ date: projected entries list it in `appliedEventIds` and keep their
 database reloads and external events-file changes derive them again. Journey
 tags stay in memory and reach neither the events file, `GET /api/events.json`
 nor XMP sidecars; `GET /api/database.json` carries them like every projected
-tag (RV201). At 100,000 synthetic entries with 250 trips, derivation takes
-430.8 ms, projecting the journey events 5.08 s and a full database reload
-21.54 s on a host at load 13-16 (`TestJourneyReloadLatency`, gated on
-derivation under 1 s; RV200 covers the projection cost).
+tag (RV201). Projection decodes only the entries an event targets. At
+100,000 synthetic entries with 250 trips, derivation takes 53.8 ms,
+projecting the journey events 596.5 ms and a full database reload 2.65 s on a
+host at load 3 (`TestJourneyReloadLatency`, gated on derivation under 1 s).
 
 ### The slideshow plays any list the stream can show
 

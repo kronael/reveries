@@ -13,12 +13,20 @@ import (
 
 // ProjectEvents returns an immutable entry generation with all events applied.
 func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
-	if len(source) == 0 {
-		return append([]*Entry(nil), entries...), nil
+	targetIDs := make(map[string]bool)
+	for _, event := range source {
+		for _, id := range event.TargetIDs {
+			targetIDs[id] = true
+		}
 	}
-	taggables := make([]*events.Taggable, len(entries))
-	before := make([][]byte, len(entries))
+	var indexes []int
+	var taggables []*events.Taggable
+	var before [][]byte
 	for index, entry := range entries {
+		id, _ := entry.Fields["id"].(string)
+		if !targetIDs[id] {
+			continue
+		}
 		var taggable events.Taggable
 		if err := json.Unmarshal(entry.Raw, &taggable); err != nil {
 			return nil, fmt.Errorf("decode event fields for entry %d: %w", index, err)
@@ -27,8 +35,9 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 		if err != nil {
 			return nil, fmt.Errorf("encode event fields for entry %d: %w", index, err)
 		}
-		taggables[index] = &taggable
-		before[index] = data
+		indexes = append(indexes, index)
+		taggables = append(taggables, &taggable)
+		before = append(before, data)
 	}
 
 	changed := events.Apply(taggables, source)
@@ -37,12 +46,13 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 		changedSet[entry] = true
 	}
 	projected := append([]*Entry(nil), entries...)
-	for index, taggable := range taggables {
+	for position, taggable := range taggables {
+		index := indexes[position]
 		data, err := json.Marshal(taggable)
 		if err != nil {
 			return nil, fmt.Errorf("encode projected entry %d: %w", index, err)
 		}
-		if bytes.Equal(data, before[index]) {
+		if bytes.Equal(data, before[position]) {
 			continue
 		}
 		raw, err := mergeEventFields(entries[index].Raw, data)

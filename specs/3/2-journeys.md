@@ -76,11 +76,10 @@ wins. Journey tags stay in memory: they reach neither the events file,
 the stored events. `GET /api/database.json` serves projected entries, so a
 fetched copy stores them (RV201 in [BUGS.md](../../BUGS.md)).
 
-At 100,000 synthetic entries with 250 trips, derivation takes 430.8 ms,
-projecting the journey events 5.08 s and a full database reload 21.54 s, at
-source `4b50ce278d76f8f0c32d589b57b1f593c8197718` on a host at load 13-16.
-`TestJourneyReloadLatency` gates derivation under 1 s; the projection cost is
-RV200.
+Projection decodes only the entries an event targets. At 100,000 synthetic
+entries with 250 trips, derivation takes 53.8 ms, projecting the journey
+events 596.5 ms and a full database reload 2.65 s on a host at load 3.
+`TestJourneyReloadLatency` gates derivation under 1 s.
 
 ## Not in this spec
 
