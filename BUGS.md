@@ -571,19 +571,6 @@ the button backgrounds, and Copy link sits below the photo on black. At
 - **Source:** `packages/webapp/src/single/Tools.tsx`, `.toolbox` in `packages/webapp/src/App.css`
 - **Status:** open (record only); no test — layout
 
-## RV206 — Opening Shortcuts over the viewer details moves the photo onto the date (2026-12-03, open)
-
-With Details shown, opening the Shortcuts panel moves the photo box. At
-390×844 the Copy link label (356-406 px) overlaps the date line (366-410 px)
-and both texts are drawn over each other. At 1440×900 the photo box ends at
-461 px and covers the date line (405-449 px) and the top of Show in all
-photos.
-
-- **Severity:** medium
-- **Scope:** viewer with Details and the Shortcuts panel
-- **Source:** `.viewer[data-details] .viewer-media` and `.panel` in `packages/webapp/src/App.css`
-- **Status:** open (record only); no test — layout
-
 ## RV212 — Phones get a Shortcuts button for keys they cannot press (2026-12-03, open)
 
 The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It

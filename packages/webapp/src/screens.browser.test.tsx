@@ -80,6 +80,25 @@ describe('responsive screens', () => {
     expect(getComputedStyle(summary).display).toBe('list-item')
   })
 
+  /** A panel opened over the details leaves the photo above the date. */
+  it.each([[390, 844], [1000, 700]])('keeps the details below the photo with Shortcuts open at %i px', async (width, height) => {
+    await page.viewport(width, height)
+    seed()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
+    await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
+    const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
+      .getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    await userEvent.click(screen.getByRole('button', {name: 'Shortcuts'}))
+    await screen.findByRole('complementary', {name: 'Shortcuts panel'})
+    await waitFor(() => {
+      const top = dateLink.getBoundingClientRect().top
+      expect(document.querySelector('.viewer-media')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(top)
+      expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(top)
+    })
+  })
+
   /** Video tools clear the native controls at the bottom edge. */
   it('keeps the open toolbox above native video controls', async () => {
     await page.viewport(390, 844)

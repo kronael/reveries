@@ -157,7 +157,7 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 .viewer > [role="alert"] button { margin-left: 8px; min-height: 48px; min-width: 48px; }
 .viewer-media { position: sticky; top: 0; height: 100%; overflow: hidden; transition: height 200ms, top 200ms; }
 .viewer-controls { position: absolute; inset: 0; }
-.gallery-content:has(> .panel) .viewer-media { top: var(--bar-height); height: calc(100% - var(--bar-height)); }
+.gallery-content:has(> .panel) .viewer:not([data-details]) .viewer-media { top: var(--bar-height); height: calc(100% - var(--bar-height)); }
 .viewer[data-details] .viewer-media { height: 45dvh; }
 .viewer-details { min-height: 100%; max-width: 720px; margin: 0 auto; padding: 96px var(--space-3) var(--space-5); }
 .viewer ~ .panel { margin-top: var(--bar-height); }
@@ -240,7 +240,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   }
   .panel.expanded { height: 100%; }
   .viewer ~ .panel { margin-top: 0; max-height: calc(100% - var(--bar-height)); }
-  .gallery-content:has(> .panel) .viewer-media { height: calc(50dvh - var(--bar-height)); }
+  .gallery-content:has(> .panel) .viewer:not([data-details]) .viewer-media { height: calc(50dvh - var(--bar-height)); }
   .sheet-handle { display: flex; align-items: center; justify-content: center; width: 100%; border: 0; touch-action: none; }
   .sheet-handle span { width: 40px; height: 4px; border-radius: 24px; background: var(--ink-2); }
   .photo-row { gap: 2px; }
