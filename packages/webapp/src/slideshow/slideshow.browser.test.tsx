@@ -62,6 +62,19 @@ describe('slideshow', () => {
     expect(title.offsetWidth === 0 || title.scrollWidth <= title.clientWidth).toBe(true)
   })
 
+  /** Every slideshow control fits a 320 px bar side by side. */
+  it('fits all slideshow controls at 320 px', async () => {
+    await page.viewport(320, 640)
+    play(['one', 'two'].map(id => item({id, play: 10})))
+    await screen.findByRole('button', {name: 'Pause'})
+    const boxes = Array.from(document.querySelectorAll('.gallery-bar button')).map(button => button.getBoundingClientRect())
+    expect(boxes.map(box => box.width >= 44)).toEqual(boxes.map(() => true))
+    for (const [index, box] of boxes.entries()) {
+      expect(box.left).toBeGreaterThanOrEqual(index ? boxes[index - 1].right : 0)
+      expect(box.right).toBeLessThanOrEqual(320)
+    }
+  })
+
   it('titles a show started from a search by its query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
       searchPage: {...searchPage([item({id: 'one'})]), title: 'Tag summer'}}
