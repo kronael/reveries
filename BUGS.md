@@ -584,17 +584,6 @@ photos.
 - **Source:** `.viewer[data-details] .viewer-media` and `.panel` in `packages/webapp/src/App.css`
 - **Status:** open (record only); no test — layout
 
-## RV207 — The viewer Shortcuts list shows Escape twice (2026-12-03, open)
-
-In the viewer the Shortcuts panel lists `Escape — Close` and
-`Escape — Back to the photo, then back`. One key gets two rows with
-different meanings, at both 390×844 and 1440×900.
-
-- **Severity:** low
-- **Scope:** Shortcuts panel in the viewer
-- **Source:** `packages/webapp/src/keys.ts:48` (`screen: 'any'`) and `:59` (`screen: 'viewer'`)
-- **Status:** open (record only)
-
 ## RV208 — Technical details shows no sign that it opens (2026-12-03, open)
 
 The viewer details end in a `<details>` whose summary reads `Technical

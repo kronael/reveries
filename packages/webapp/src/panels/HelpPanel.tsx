@@ -3,7 +3,13 @@ import { active, rows } from '../keys'
 
 export function HelpPanel() {
   const app = useAppContext()
-  return <dl className="shortcuts">{rows.filter(row => active(row, app)).map(row => <div key={row.label}>
+  const listed: {keys: string[], label: string}[] = []
+  for (const row of rows.filter(row => active(row, app))) {
+    const same = listed.find(other => other.keys.join() === row.keys.join())
+    if (same) same.label += `, then ${row.label[0].toLowerCase()}${row.label.slice(1)}`
+    else listed.push({keys: row.keys, label: row.label})
+  }
+  return <dl className="shortcuts">{listed.map(row => <div key={row.label}>
     <dt>{row.keys.map(key => <kbd key={key}>{key}</kbd>)}</dt><dd>{row.label}</dd>
   </div>)}</dl>
 }

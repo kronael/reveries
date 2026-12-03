@@ -32,10 +32,10 @@ const common = ['Close', 'Show or hide shortcuts', 'Play slideshow']
 const labels = {
   home: [...common, 'Search'],
   list: common,
-  viewer: [...common, 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
-    'Next photo, 10 with Ctrl, 100 with Ctrl+Shift', 'First photo', 'Last photo', 'Back to the photo, then back',
-    'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
-  play: ['Close', 'Show or hide shortcuts', 'Pause or play', 'Previous', 'Next', 'Leave the slideshow'],
+  viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
+    'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift', 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
+    'First photo', 'Last photo', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
+  play: ['Close, then leave the slideshow', 'Show or hide shortcuts', 'Pause or play', 'Previous', 'Next'],
 }
 
 describe('keys', () => {
@@ -142,7 +142,8 @@ describe('keys', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual([...common, 'Back to the photo, then back', 'Show or hide controls']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
+      'Show or hide shortcuts', 'Play slideshow', 'Show or hide controls']))
     first.unmount()
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
@@ -150,8 +151,8 @@ describe('keys', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts',
-      'Back to the photo, then back', 'Details', 'Show or hide controls']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
+      'Show or hide shortcuts', 'Details', 'Show or hide controls']))
   })
 
   it.each(rows.flatMap(row => 'button' in row ? [[row.button, row.screen] as const] : []))(
