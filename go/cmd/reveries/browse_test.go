@@ -893,6 +893,30 @@ func TestBrowseGroupsKeepTheCoverWhenTheRunnerUpIsTaken(t *testing.T) {
 	}
 }
 
+func TestBrowseGroupsPreferCoversTheEarlierCardsDoNotShow(t *testing.T) {
+	entries := []string{`"date":"2024-01-01","files":[{"filename":"older/a.jpg"}],"previews":["o-image-preview-128.jpg"]`}
+	for index := range 8 {
+		entries = append(entries, fmt.Sprintf(
+			`"date":"2024-06-0%d","files":[{"filename":"cars/%d.jpg"}],"previews":["%d-image-preview-128.jpg"]`,
+			index+1, index, index))
+	}
+	gallery := browseCoverGallery(t, entries...)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=years&section=2024", &page)
+	shown := map[string]string{}
+	for _, group := range page.Groups {
+		for _, cover := range group.Covers {
+			if shown[cover.ID] != "" {
+				t.Fatalf("%s and %s both show %s", shown[cover.ID], group.Title, cover.ID)
+			}
+			shown[cover.ID] = group.Title
+		}
+	}
+	if len(shown) != 2*browseCoverCount+1 {
+		t.Fatalf("covers = %v, want %d distinct", shown, 2*browseCoverCount+1)
+	}
+}
+
 func TestBrowseSectionDropsAllPhotosForOneFolderOfTheSameCount(t *testing.T) {
 	gallery := browseCoverGallery(t,
 		`"date":"2024-06-02","files":[{"filename":"Trips/a.jpg"}],"previews":["a-image-preview-128.jpg"]`,

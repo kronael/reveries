@@ -196,7 +196,17 @@ func browseAddStill(stills []*entryMetadata, metadata *entryMetadata) []*entryMe
 	for index > 0 && browseNewer(metadata, stills[index-1]) {
 		index--
 	}
-	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, browseCoverCount)]
+	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, 2*browseCoverCount)]
+}
+
+func browseCoverRank(still *entryMetadata, leads, shown map[string]bool) int {
+	if leads[still.item.ID] {
+		return 2
+	}
+	if shown[still.item.ID] {
+		return 1
+	}
+	return 0
 }
 
 func browseStill(preview string) bool {
@@ -522,15 +532,23 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		if len(groupRows) == 2 && groupRows[0].Kind == "all" && groupRows[0].Count == groupRows[1].Count {
 			groupRows = groupRows[1:]
 		}
-		used := make(map[string]bool, len(groupRows))
+		leads := make(map[string]bool, len(groupRows))
+		shown := make(map[string]bool)
 		for index := range groupRows {
 			group := &groupRows[index]
-			stills := group.stills
-			if len(stills) > 1 && used[stills[0].item.ID] && !used[stills[1].item.ID] {
-				stills[0], stills[1] = stills[1], stills[0]
+			slices.SortStableFunc(group.stills, func(left, right *entryMetadata) int {
+				return browseCoverRank(left, leads, shown) - browseCoverRank(right, leads, shown)
+			})
+			count := browseCoverCount
+			if group.Kind == "person" {
+				count = 1
 			}
-			if len(stills) > 0 {
-				used[stills[0].item.ID] = true
+			group.stills = group.stills[:min(len(group.stills), count)]
+			for _, still := range group.stills {
+				shown[still.item.ID] = true
+			}
+			if len(group.stills) > 0 {
+				leads[group.stills[0].item.ID] = true
 			}
 		}
 		for _, row := range groupRows {
@@ -562,11 +580,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 					row.face.item.Width, row.face.item.Height)
 				row.Face = &browseFace{Size: size, Position: position}
 			} else {
-				count := browseCoverCount
-				if row.Kind == "person" {
-					count = 1
-				}
-				for _, still := range row.stills[:min(len(row.stills), count)] {
+				for _, still := range row.stills {
 					row.Covers = append(row.Covers, browseCoverOf(still.item)...)
 				}
 			}

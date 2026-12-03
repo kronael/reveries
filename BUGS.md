@@ -607,18 +607,6 @@ showing that it expands. Seen at 390×844 and 1440×900.
 - **Source:** `packages/webapp/src/App.css:69`, `packages/webapp/src/single/Details.tsx:52`
 - **Status:** open (record only); no test — style
 
-## RV209 — Two cards in the 2026 Home rail show the same four covers (2026-12-03, open)
-
-On Home the 2026 rail starts with `All photos` and `cars`. Both cards use
-the covers 592989cf, 8d072803, 03c38756 and 49b217f1 in a different order,
-so the first two cards look the same. Seen at 390×844 and 1440×900 on a
-176-entry gallery whose newest photos are the cars folder.
-
-- **Severity:** low
-- **Scope:** Home year rails
-- **Source:** `go/cmd/reveries/browse.go:565-571`, each card takes its own first four stills with no regard to the cards beside it
-- **Status:** open (record only)
-
 ## RV210 — A year's All photos card counts only that year (2026-12-03, open)
 
 The 2026 rail's first card is titled `All photos` and says 172 photos. The
