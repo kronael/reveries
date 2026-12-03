@@ -263,6 +263,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .rail-heading span { color: var(--ink-2); font-size: 14px; }
 .rail-buttons { display: flex; gap: var(--space-1); flex-shrink: 0; }
 @media not (pointer: fine) { .rail-buttons { display: none; } }
+@media (pointer: coarse) { .help-button { display: none; } }
 .group-rail {
   display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory;
   padding-bottom: var(--space-2); scrollbar-width: none;

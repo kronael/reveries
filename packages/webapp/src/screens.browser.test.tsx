@@ -99,6 +99,18 @@ describe('responsive screens', () => {
     expect(await screen.findByRole('button', {name: 'Clear search'})).toBeTruthy()
   })
 
+  /** Touch screens hide the Shortcuts button; keyboards and remotes keep it. */
+  it('hides the Shortcuts button only for a coarse pointer', async () => {
+    seed()
+    renderGallery('/view/photo-0')
+    const button = await screen.findByRole('button', {name: 'Shortcuts'})
+    const styleRules = (list: CSSRuleList): CSSStyleRule[] => [...list].flatMap(rule =>
+      rule instanceof CSSStyleRule ? [rule] : rule instanceof CSSGroupingRule ? styleRules(rule.cssRules) : [])
+    const hides = [...document.styleSheets].flatMap(sheet => styleRules(sheet.cssRules))
+      .filter(rule => button.matches(rule.selectorText) && rule.style.display === 'none')
+    expect(hides.map(rule => (rule.parentRule as CSSMediaRule | null)?.conditionText)).toEqual(['(pointer: coarse)'])
+  })
+
   /** Technical details keeps the disclosure marker that shows it opens. */
   it('marks Technical details as a disclosure', async () => {
     seed()

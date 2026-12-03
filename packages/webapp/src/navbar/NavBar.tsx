@@ -36,7 +36,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && !route.viewer && <Menu />}
-      {(route.viewer || route.name === 'play') && <button className="icon" aria-label="Shortcuts" title="Shortcuts"
+      {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
     {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
