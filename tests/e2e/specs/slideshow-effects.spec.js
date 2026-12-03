@@ -32,6 +32,11 @@ test.describe('slideshow effects', () => {
   })
 
   test('browse, viewer and slideshow alternate and a lost context leaves playback working', async ({ page }) => {
+    await page.route(url => ['/play', '/api/search.json'].includes(url.pathname), async route => {
+      const response = await route.fetch()
+      const body = (await response.text()).replaceAll('"id":"fade"', '"id":"wipe"')
+      await route.fulfill({ response, body })
+    })
     for (let round = 0; round < 3; round++) {
       await page.goto('browse/albums')
       const card = page.locator('.group-card').filter({ has: page.locator('img[data-id]') }).first()
@@ -43,11 +48,18 @@ test.describe('slideshow effects', () => {
       await page.goto('play?q=')
       await page.getByRole('button', { name: 'Next' }).click()
     }
-    const lost = page.waitForSelector(overlay, { state: 'attached', timeout: 3000 }).then(() =>
-      page.evaluate(() => document.querySelector('canvas[aria-hidden]')?.getContext('webgl')
-        ?.getExtension('WEBGL_lose_context')?.loseContext()), () => null)
-    for (let step = 0; step < 3; step++) await page.getByRole('button', { name: 'Next' }).click()
-    await lost
+    await page.getByRole('button', { name: 'Pause' }).click()
+    await expect(page.locator(overlay)).toHaveCount(0)
+    const lost = page.evaluate(() => new Promise(resolve => new MutationObserver((_, observer) => {
+      const canvas = document.querySelector('canvas[aria-hidden]')
+      if (!canvas) return
+      observer.disconnect()
+      const extension = canvas.getContext('webgl')?.getExtension('WEBGL_lose_context')
+      extension?.loseContext()
+      resolve(!!extension)
+    }).observe(document.body, { childList: true })))
+    await page.getByRole('button', { name: 'Next' }).click()
+    expect(await lost).toBe(true)
     await page.getByRole('button', { name: 'Next' }).click()
     const main = page.getByRole('main', { name: 'Slideshow' })
     await expect(main.locator('img')).toHaveCount(1)
