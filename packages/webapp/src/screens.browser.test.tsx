@@ -70,6 +70,20 @@ describe('responsive screens', () => {
     for (const rule of hovers) expect((rule.parentRule as CSSMediaRule | null)?.conditionText).toBe('(hover: hover)')
   })
 
+  /** All five phone viewer tools share one row. */
+  it('keeps the five viewer tools on one row at 390 px', async () => {
+    await page.viewport(390, 844)
+    seed()
+    window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
+    await within(toolbar).findByRole('link', {name: 'Download'})
+    const tools = Array.from(toolbar.querySelectorAll('button, a'))
+    expect(tools.map(tool => tool.textContent)).toEqual(['Edit tags', 'Details', 'Similar', 'Download', 'Copy link'])
+    expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
+  })
+
   /** Technical details keeps the disclosure marker that shows it opens. */
   it('marks Technical details as a disclosure', async () => {
     seed()

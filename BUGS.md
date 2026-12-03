@@ -558,19 +558,6 @@ one clipped glyph. At 1440×900 it is 1053 px wide.
 - **Measured:** `.page-title` bounding box on `/play`, headless Chromium, 390×844: left 72, right 75
 - **Status:** open (record only); no test — layout
 
-## RV205 — The phone viewer toolbar wraps Copy link onto a row of its own (2026-12-03, open)
-
-At 390×844 the viewer tools Edit tags, Details, Similar and Download sit on
-one row and Copy link alone on a second row (tops 724 and 778). With Details
-open the first row hangs over the bottom edge of the photo, so the photo cuts
-the button backgrounds, and Copy link sits below the photo on black. At
-1440×900 all five fit one row.
-
-- **Severity:** low
-- **Scope:** viewer tools on phones
-- **Source:** `packages/webapp/src/single/Tools.tsx`, `.toolbox` in `packages/webapp/src/App.css`
-- **Status:** open (record only); no test — layout
-
 ## RV212 — Phones get a Shortcuts button for keys they cannot press (2026-12-03, open)
 
 The viewer and slideshow bars show a `?` Shortcuts button at 390×844 too. It

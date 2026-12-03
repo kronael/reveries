@@ -244,6 +244,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   .sheet-handle { display: flex; align-items: center; justify-content: center; width: 100%; border: 0; touch-action: none; }
   .sheet-handle span { width: 40px; height: 4px; border-radius: 24px; background: var(--ink-2); }
   .photo-row { gap: 2px; }
+  .toolbox :is(button, a, summary) { padding-inline: var(--space-1); }
 }
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
