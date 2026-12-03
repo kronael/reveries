@@ -23,6 +23,7 @@ const pageFits = async page => {
 
 const smallTargets = (page, selector) => page.locator(selector).evaluateAll(nodes =>
   nodes
+    .filter(node => node.checkVisibility())
     .map(node => node.getBoundingClientRect())
     .filter(box => box.width < 48 || box.height < 48)
     .map(box => `${box.width}x${box.height}`))
@@ -127,6 +128,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
         await expect(bar).toBeVisible()
         await pageFits(page)
         expect(await smallTargets(page, '.gallery-bar button')).toEqual([])
+        await expect(page.getByRole('button', { name: 'Shortcuts' })).toBeVisible({ visible: !device.hasTouch })
 
         await press(page.getByRole('button', { name: 'Pause' }), device)
         await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
