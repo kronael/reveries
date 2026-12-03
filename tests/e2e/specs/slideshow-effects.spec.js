@@ -32,7 +32,7 @@ test.describe('slideshow effects', () => {
   })
 
   test('browse, viewer and slideshow alternate and a lost context leaves playback working', async ({ page }) => {
-    await page.route(url => ['/play', '/api/search.json'].includes(url.pathname), async route => {
+    await page.route(url => ['/play', '/api/search.json'].some(path => url.pathname.endsWith(path)), async route => {
       const response = await route.fetch()
       const body = (await response.text()).replaceAll('"id":"fade"', '"id":"wipe"')
       await route.fulfill({ response, body })
@@ -60,10 +60,12 @@ test.describe('slideshow effects', () => {
     }).observe(document.body, { childList: true })))
     await page.getByRole('button', { name: 'Next' }).click()
     expect(await lost).toBe(true)
-    await page.getByRole('button', { name: 'Next' }).click()
     const main = page.getByRole('main', { name: 'Slideshow' })
     await expect(main.locator('img')).toHaveCount(1)
     await expect(main.locator('img')).toHaveCSS('visibility', 'visible')
     await expect(page.locator(overlay)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Next' }).click()
+    await expect(main.locator('img')).toHaveCount(1)
+    await expect(main.locator('img')).toHaveCSS('visibility', 'visible')
   })
 })
