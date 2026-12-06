@@ -355,28 +355,20 @@ limit is the chosen trade-off against unbounded memory.
 - **Default if nothing is decided:** (a).
 - no test — design.
 
-## RV179 — A list of ids that start with a letter parses in exponential time (2026-10-19, proposed)
+## RV214 — A list of slash words parses in exponential time (2026-12-06, open)
 
-`ListValues` allows an empty `_` between two values, and an id such as
-`da4b9237bacccdf19c0760cab7aec4a8359010b0` lexes as an identifier followed by
-a value token, so it can also be read as two list values. Each such id doubles
-the parses. The parse state limit refuses the query as `query too complex`
-instead of exhausting memory, but a legitimate list of ids is refused with it:
-ten ids that start with a letter create 30,589 states, twenty are refused, and
-a list of 100 ids of which about a third start with a letter ran past ten
-minutes before the limit existed. A list of 100 ids that start with a digit
-parses in 9,744 states.
+`ListValues` allows an empty `_` between two values, and a word such as `a/b`
+lexes as an identifier, a slash and a word, so it can also be read as several
+list values. Each such word multiplies the parses. `tags in (a/b a/b a/b a/b
+a/b a/b a/b a/b a/b a/b)`, ten words, is refused as `query too complex`.
 
-It is not fixed here because a grammar without the empty separator changes
-which of several parses `Parse` selects for existing queries.
-
-- **Severity:** medium
+- **Severity:** low
 - **Scope:** query parser, `tags in (...)`, `tags all in (...)`
-- **Affected:** a list of about twenty values that lex as an identifier then a value
+- **Affected:** a list of about ten words that hold a slash
 - **Source:** `go/internal/query/grammar.go` `ListValues`
-- **Status:** proposed
-- **Fix:** make `_` unambiguous between list values, or lex a hexadecimal run
-  as one token, and compare every contract query result.
+- **Status:** open
+- **Fix:** make `_` unambiguous between list values, or lex a word as one
+  value up to a delimiter, and compare every contract query result.
 
 ## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
 

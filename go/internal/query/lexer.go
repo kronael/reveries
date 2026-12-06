@@ -107,6 +107,10 @@ func (lexer *lexer) match() (string, int, string) {
 		}
 	}
 
+	if end, ok := matchHex(lexer.buffer, start); ok {
+		return "value", end, lexer.buffer[start:end]
+	}
+
 	if current, size := firstRune(remaining); isIdentifierRune(current) {
 		end := start + size
 		for end < len(lexer.buffer) {
@@ -158,6 +162,17 @@ func matchQuoted(text string, start int, quote rune, quoteSize int) (int, bool) 
 		index += size
 	}
 	return 0, false
+}
+
+func matchHex(text string, start int) (int, bool) {
+	end := start
+	digit := false
+	for end < len(text) && strings.IndexByte("0123456789abcdef", text[end]) >= 0 {
+		digit = digit || text[end] <= '9'
+		end++
+	}
+	delimited := end == len(text) || isValueDelimiter(rune(text[end]))
+	return end, digit && delimited
 }
 
 func firstRune(text string) (rune, int) {

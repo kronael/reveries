@@ -1,6 +1,7 @@
 package query
 
 import (
+	"crypto/sha1"
 	"crypto/sha256"
 	"encoding/hex"
 	"strings"
@@ -28,6 +29,8 @@ func TestParseAndStringifyCorpus(t *testing.T) {
 		{"x in [a : z]", `{"type":"query","value":{"type":"inRange","key":"x","value":[{"type":"value","value":"a","col":7},{"type":"value","value":"z","col":11}],"col":1},"col":1}`, "x in [a : z]"},
 		{"🌌 foo", `{"type":"query","value":{"type":"terms","value":[{"type":"value","value":"🌌","col":1},{"type":"value","value":"foo","col":4}],"col":1},"col":1}`, "terms(🌌, foo)"},
 		{"\"a\nb\" c", "{\"type\":\"query\",\"value\":{\"type\":\"terms\",\"value\":[{\"type\":\"text\",\"value\":\"a\\nb\",\"col\":1},{\"type\":\"value\",\"value\":\"c\",\"col\":4}],\"col\":1},\"col\":1}", "terms(\"a\nb\", c)"},
+		{"a1", `{"type":"query","value":{"type":"value","value":"a1","col":1},"col":1}`, "a1"},
+		{"tag:a1", `{"type":"query","value":{"type":"keyValue","key":"tag","value":{"type":"value","value":"a1","col":5},"col":1},"col":1}`, "tag:a1"},
 		{"e\u0301", `{"type":"query","value":{"type":"value","value":"é","col":1},"col":1}`, "é"},
 	}
 
@@ -136,6 +139,59 @@ func TestParseRefusesAQueryPastTheStateLimit(t *testing.T) {
 	parseError, ok := err.(*ParseError)
 	if !ok || parseError.Kind != ParseErrorLimit || parseError.Message != "query too complex" {
 		t.Fatalf("a 400-word query: %T %v", err, err)
+	}
+}
+
+func TestAListOfIdsParsesAsOneValuePerId(t *testing.T) {
+	t.Parallel()
+
+	first := "da4b9237bacccdf19c0760cab7aec4a8359010b0"
+	second := "4b9237bacccdf19c0760cab7aec4a8359010b0"
+	tests := []struct {
+		input string
+		want  []string
+	}{
+		{"id in (" + first + ")", []string{first}},
+		{"id in (" + first + ", " + second + ")", []string{first, second}},
+		{"tags in (b2b)", []string{"b2b"}},
+	}
+	for _, test := range tests {
+		t.Run(test.input, func(t *testing.T) {
+			t.Parallel()
+			results, err := ParseAll(test.input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("result count = %d, want 1", len(results))
+			}
+			var got []string
+			for _, child := range childrenOf(results[0].Value.(*Node)) {
+				got = append(got, child.Value.(string))
+			}
+			if strings.Join(got, " ") != strings.Join(test.want, " ") {
+				t.Fatalf("values = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestAHundredLetterLedIdsParse(t *testing.T) {
+	t.Parallel()
+
+	ids := make([]string, 100)
+	for index := range ids {
+		sum := sha1.Sum([]byte{byte(index)})
+		ids[index] = "a" + hex.EncodeToString(sum[:])[1:]
+	}
+	for _, separator := range []string{", ", " "} {
+		ast, err := Parse("id in (" + strings.Join(ids, separator) + ")")
+		if err != nil {
+			t.Fatalf("separator %q: %v", separator, err)
+		}
+		if got := len(childrenOf(ast.Value.(*Node))); got != 100 {
+			t.Fatalf("separator %q: %d values, want 100", separator, got)
+		}
 	}
 }
 

@@ -101,6 +101,7 @@ define these rules. A directory query matches the exact path, not its children.
 `tags in (...)` matches an entry that has any listed tag.
 `tags all in (...)` matches an entry that has every listed tag.
 Tag matching is case-insensitive. Separate values with commas or whitespace.
+A word of lowercase hexadecimal digits that holds a digit, such as an entry id, is one value.
 
 ```text
 tags in (sea, alps, "family trip")
