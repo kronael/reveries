@@ -108,7 +108,7 @@ type databaseConfig struct {
 	ExcludeFromFile string   `json:"excludeFromFile"`
 	MaxMemory       *float64 `json:"maxMemory"`
 	Excludes        []string `json:"excludes"`
-	SupportedTypes  *string  `json:"supportedTypes"`
+	SupportedTypes  []string `json:"supportedTypes"`
 }
 
 type eventsConfig struct {

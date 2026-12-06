@@ -64,14 +64,6 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 	config.Database.File = databaseFile
 	excludes := stringValues(databaseValues["excludes"])
 	excludeFromFile := stringValue(databaseValues["excludeFromFile"], "")
-	supportedTypes := []string{}
-	if config.Database.SupportedTypes != nil {
-		for mediaType := range strings.SplitSeq(*config.Database.SupportedTypes, ",") {
-			if mediaType = strings.TrimSpace(mediaType); mediaType != "" {
-				supportedTypes = append(supportedTypes, mediaType)
-			}
-		}
-	}
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
@@ -89,7 +81,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 		IndexFiles: indices, Journal: journal,
 		JournalIndexFiles: journalIndexFiles,
 		StorageDir:        storageDir, DatabaseFile: databaseFile, Excludes: excludes,
-		ExcludeFromFile: excludeFromFile, SupportedTypes: supportedTypes, Services: services,
+		ExcludeFromFile: excludeFromFile, SupportedTypes: config.Database.SupportedTypes, Services: services,
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

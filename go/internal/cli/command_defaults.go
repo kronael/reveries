@@ -1,8 +1,5 @@
 package cli
 
-// DatabaseSupportedTypesDefault are the entry types a built database contains.
-var DatabaseSupportedTypesDefault = []any{"image", "rawImage", "video"}
-
 // SetDatabaseDefaults fills in what the database command needs before it runs.
 //
 // The indices come from the configured sources. An offline source is included
@@ -28,8 +25,7 @@ func SetDatabaseDefaults(
 	config["fileIndex"] = merged
 
 	database := map[string]any{
-		"supportedTypes": DatabaseSupportedTypesDefault,
-		"updated":        updated,
+		"updated": updated,
 	}
 	if configured, ok := config["database"].(map[string]any); ok {
 		for key, value := range configured {

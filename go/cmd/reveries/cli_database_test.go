@@ -341,7 +341,7 @@ func TestCLIDatabaseExplicitPathsKeepConfiguredPolicy(t *testing.T) {
 		"sources:\n  - dir: %q\n    index: %q\n"+
 			"storage: {dir: %q}\n"+
 			"database:\n  file: %q\n  excludes: [configured.jpg]\n"+
-			"  excludeFromFile: %q\n  supportedTypes: image\n"+
+			"  excludeFromFile: %q\n  supportedTypes: [image]\n"+
 			"extractor: {apiServer: {url: ''}}\n"+
 			"pluginManager:\n  plugins:\n    - url: %q\n",
 		sourceDir, indexFile, configuredStorage, configuredDatabase,

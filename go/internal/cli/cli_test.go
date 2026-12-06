@@ -686,9 +686,6 @@ func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 		}
 	}
 
-	if !reflect.DeepEqual(DatabaseSupportedTypes, []string{"image", "rawImage", "video"}) {
-		t.Errorf("supported types = %v", DatabaseSupportedTypes)
-	}
 	if DatabaseFailureExitCode != 1 || DatabaseUnchangedCode != "ENOCHANGE" {
 		t.Error("failure contract changed")
 	}
@@ -1169,8 +1166,8 @@ func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
 	}
 
 	database := config["database"].(map[string]any)
-	if !reflect.DeepEqual(database["supportedTypes"], DatabaseSupportedTypesDefault) {
-		t.Errorf("supported types = %v", database["supportedTypes"])
+	if _, ok := database["supportedTypes"]; ok {
+		t.Errorf("supported types = %v, want no default", database["supportedTypes"])
 	}
 	if database["updated"] != "2026-01-02T03:04:05.000Z" {
 		t.Errorf("updated = %v", database["updated"])
@@ -1179,6 +1176,20 @@ func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
 	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
 	if !reflect.DeepEqual(plugins, []any{"/base.js"}) {
 		t.Errorf("plugins = %v", plugins)
+	}
+}
+
+func TestExpandConfigDefaultsTurnsSourceImportAndWatchOn(t *testing.T) {
+	server := ExpandConfigDefaults(map[string]any{}, map[string]string{})["server"].(map[string]any)
+	if server["importSources"] != true || server["watchSources"] != true {
+		t.Errorf("server = %v, want both true", server)
+	}
+	off := map[string]any{"server": map[string]any{
+		"importSources": false, "watchSources": false,
+	}}
+	server = ExpandConfigDefaults(off, map[string]string{})["server"].(map[string]any)
+	if server["importSources"] != false || server["watchSources"] != false {
+		t.Errorf("server = %v, want both false", server)
 	}
 }
 

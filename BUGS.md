@@ -174,29 +174,6 @@ still vanishes.
 - **Status:** proposed
 - **Fix:** fail the registry startup.
 
-## RV59 — Two schema defaults disagree with the defaults the code assigns (2026-09-30, open)
-
-The schema documents one default and the code assigns another:
-
-| Path | schema | code |
-|---|---|---|
-| `server.importSources` | `true` | never set, so false (`go/cmd/reveries/cli.go`, `ImportSources != nil &&`) |
-| `database.supportedTypes` | a scalar `enum` | an array (`command_defaults.go`, `DatabaseSupportedTypesDefault`) |
-
-`database.supportedTypes` is the one that rejects something: a user who writes
-the array the code itself assigns fails the enum.
-
-Not fixed here: changing a code default changes runtime behaviour and needs a
-fixture per value.
-
-- **Severity:** medium
-- **Scope:** config defaults and their documentation
-- **Affected:** two settings
-- **Source:** `reveries.config.schema.json`, `go/internal/cli/defaults.go`
-- **Status:** open
-- **Fix:** decide each value once, then change the schema and the Go defaults
-  together.
-
 ## RV61 — A required key uncomments its whole branch in the example config (2026-09-30, proposed)
 
 `schema-to-yaml` renders a required property uncommented and propagates that
@@ -257,23 +234,6 @@ large galleries. The video transcode no longer buffers its output.
 - **Fix:** write each entry's cache record as soon as it is recorded and drop
   its metadata. The cache is read-modify-write per file, so this changes the
   write path and needs a design; propose it before building.
-
-## RV120 — `server.importSources: false` and `watchSources: false` in the config file are ignored (2026-10-12, open)
-
-The `import-sources` and `watch-sources` options carry `Default: true`, which
-`MapArgs` writes over the configured value. With `importSources: false` the
-start log still says `imported 1 files`. `go/cmd/reveries/cli_test.go`
-`TestCLIServerDefaultsOverrideConfiguredSourceLifecycleFlags` pins this as
-intended, so the precedence is the owner's decision; the pinned case flips
-with it.
-
-- **Severity:** medium
-- **Scope:** server configuration
-- **Affected:** every configuration that turns import or watch off in the file
-- **Source:** `go/internal/cli/commands.go` (the two `Default: true` options)
-- **Measured:** `go/cmd/reveries/cli_test.go::TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags`
-- **Status:** open — needs sign-off
-- **Fix:** apply the CLI default only when the config key is absent.
 
 ## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, needs sign-off)
 

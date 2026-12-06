@@ -168,7 +168,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   excludeFromFile: e
   maxMemory: 512
   excludes: [a]
-  supportedTypes: image
+  supportedTypes: [image]
 `},
 	}
 	for _, test := range cases {
@@ -177,6 +177,13 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 				t.Errorf("read failed: %v", err)
 			}
 		})
+	}
+}
+
+func TestReadGalleryConfigRejectsSupportedTypesString(t *testing.T) {
+	_, err := readGalleryConfig(writeConfig(t, "database: {supportedTypes: image}\n"), nil)
+	if err == nil || !strings.Contains(err.Error(), "configuration does not match") {
+		t.Errorf("err = %v, want configuration does not match", err)
 	}
 }
 

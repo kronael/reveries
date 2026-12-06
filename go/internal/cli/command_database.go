@@ -29,9 +29,6 @@ func DatabaseCommand() Command {
 	return command
 }
 
-// DatabaseSupportedTypes are the entry types a database contains.
-var DatabaseSupportedTypes = []string{"image", "rawImage", "video"}
-
 // DatabaseUnchangedCode marks a build that produced no change, which the
 // command reports without failing.
 const DatabaseUnchangedCode = "ENOCHANGE"

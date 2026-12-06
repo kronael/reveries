@@ -94,7 +94,7 @@ def _write_config(
             }
         ],
         "storage": {"dir": str(storage)},
-        "database": {"file": str(database), "supportedTypes": "image"},
+        "database": {"file": str(database), "supportedTypes": ["image"]},
         "extractor": {
             "apiServer": {"url": "", "timeout": 30, "concurrent": 1},
             "geoReverse": {"url": ""},

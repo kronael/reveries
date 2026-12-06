@@ -170,7 +170,15 @@
           ]
         },
         "supportedTypes": {
-          "enum": [
+          "type": "array",
+          "items": {
+            "enum": [
+              "image",
+              "rawImage",
+              "video"
+            ]
+          },
+          "default": [
             "image",
             "rawImage",
             "video"

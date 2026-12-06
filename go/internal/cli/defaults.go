@@ -78,11 +78,12 @@ func ExpandConfigDefaults(
 	}
 
 	config["server"] = withDefaults(config["server"], map[string]any{
-		"host":         "0.0.0.0",
-		"port":         float64(3000),
-		"openBrowser":  true,
-		"basePath":     "/",
-		"watchSources": true,
+		"host":          "0.0.0.0",
+		"port":          float64(3000),
+		"openBrowser":   true,
+		"basePath":      "/",
+		"importSources": true,
+		"watchSources":  true,
 	})
 
 	pluginManager, _ := config["pluginManager"].(map[string]any)

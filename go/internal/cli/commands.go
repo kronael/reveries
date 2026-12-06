@@ -414,13 +414,11 @@ func AllCommands() []Command {
 				{
 					Name:     "import-sources",
 					Boolean:  true,
-					Default:  true,
 					Describe: "Import source files on start",
 				},
 				{
 					Name:     "watch-sources",
 					Boolean:  true,
-					Default:  true,
 					Describe: "Watch source files for changes",
 				},
 				{

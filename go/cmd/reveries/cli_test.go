@@ -238,34 +238,41 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	}
 }
 
-func TestCLIServerDefaultsOverrideConfiguredSourceLifecycleFlags(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	config := "server: {importSources: false, watchSources: false}\n" +
-		"extractor: {apiServer: {url: ''}}\n"
-	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
-		t.Fatal(err)
+func TestCLIServerFlagsOverrideConfiguredSourceLifecycle(t *testing.T) {
+	tests := []struct {
+		name   string
+		server string
+		args   []string
+		want   bool
+	}{
+		{"configured false holds", "{importSources: false, watchSources: false}", nil, false},
+		{
+			"flags override configured false", "{importSources: false, watchSources: false}",
+			[]string{"--import-sources", "--watch-sources"}, true,
+		},
+		{"unset defaults to true", "{}", nil, true},
 	}
-	launches := []serverLaunch{}
-	runtime.serve = func(launch serverLaunch) error {
-		launches = append(launches, launch)
-		return nil
-	}
-	if err := runCLI(
-		context.Background(), []string{"server", "--config", configFile}, runtime,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if err := runCLI(context.Background(), []string{
-		"server", "--config", configFile,
-		"--no-import-sources", "--no-watch-sources",
-	}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	if len(launches) != 2 || !launches[0].Sources.Import ||
-		!launches[0].Sources.Watch || launches[1].Sources.Import ||
-		launches[1].Sources.Watch {
-		t.Fatalf("source lifecycle flags = %+v", launches)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runtime := testCLIRuntime(t)
+			configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+			config := "server: " + tt.server + "\nextractor: {apiServer: {url: ''}}\n"
+			if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var launch serverLaunch
+			runtime.serve = func(value serverLaunch) error {
+				launch = value
+				return nil
+			}
+			args := append([]string{"server", "--config", configFile}, tt.args...)
+			if err := runCLI(context.Background(), args, runtime); err != nil {
+				t.Fatal(err)
+			}
+			if launch.Sources.Import != tt.want || launch.Sources.Watch != tt.want {
+				t.Fatalf("sources = %+v, want both %v", launch.Sources, tt.want)
+			}
+		})
 	}
 }
 
@@ -448,33 +455,6 @@ func TestGlobalOptionBeforeTheCommandBeatsItsEnvironment(t *testing.T) {
 	}
 	if got := invocation.values["logLevel"]; got != "debug" {
 		t.Errorf("logLevel = %v, want debug", got)
-	}
-}
-
-// The import-sources and watch-sources options carry Default: true, which
-// MapArgs writes over a configured false, so the config file cannot turn
-// them off.
-func TestConfiguredSourceLifecycleFlagsHoldWithoutCLIFlags(t *testing.T) {
-	t.Skip("RV120: the CLI default true overwrites a configured false")
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	config := "server: {importSources: false, watchSources: false}\n" +
-		"extractor: {apiServer: {url: ''}}\n"
-	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var launch serverLaunch
-	runtime.serve = func(value serverLaunch) error {
-		launch = value
-		return nil
-	}
-	if err := runCLI(
-		context.Background(), []string{"server", "--config", configFile}, runtime,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if launch.Sources.Import || launch.Sources.Watch {
-		t.Fatalf("configured importSources and watchSources false, launch = %+v", launch.Sources)
 	}
 }
 

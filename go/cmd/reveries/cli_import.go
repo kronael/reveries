@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
@@ -131,17 +130,7 @@ func configuredImportOptions(
 		DatabaseFile: config.Database.File, Services: services,
 		Extractor: extractorOptions, DatabaseExcludes: config.Database.Excludes,
 		DatabaseExcludeFromFile: config.Database.ExcludeFromFile,
-	}
-	if config.Database.SupportedTypes == nil {
-		return options
-	}
-	for mediaType := range strings.SplitSeq(*config.Database.SupportedTypes, ",") {
-		mediaType = strings.TrimSpace(mediaType)
-		if mediaType != "" {
-			options.DatabaseSupportedTypes = append(
-				options.DatabaseSupportedTypes, mediaType,
-			)
-		}
+		DatabaseSupportedTypes:  config.Database.SupportedTypes,
 	}
 	return options
 }
