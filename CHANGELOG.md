@@ -1,5 +1,34 @@
 # Changelog
 
+## [v0.1.7] — 20261206
+
+> Reveries v0.1.7 — place names offline, safer sign-in
+>
+> Photo places are named from a local GeoNames copy, so coordinates no longer leave the host, and sign-in resists password guessing.
+>
+> • Places — city, region and country come from GeoNames, downloaded once on the first import.
+> • Sign-in — five wrong passwords for a user from one address answer 429 for 15 minutes.
+> • Access — a gallery without a public view asks anonymous visitors to sign in.
+> • Security headers — every page sends a Content-Security-Policy.
+> • Config — a value in the config file is no longer overwritten by a flag default.
+>
+> Full notes: https://github.com/kronael/reveries/blob/master/CHANGELOG.md
+
+### Changed
+
+- `extractor.geoReverse.url` defaults to empty; place names come from the GeoNames extract in `extractor.geoReverse.geonames` (default `{configDir}/geonames`), downloaded on the first extraction. A city outranks its districts.
+- `database.supportedTypes` is a list; `supportedTypes: image` must be written `[image]`.
+- The page state is a JSON script block, so the page runs under `script-src 'self'`.
+- The Ansible role takes `reveries_trusted_proxies` for `server.auth.trustedProxies`.
+
+### Fixed
+
+- `server.importSources: false` and `watchSources: false` in the config file take effect (RV120).
+- A client from an allowed address without credentials gets the sign-in page unless the gallery has a public view (RV174).
+- Five wrong passwords for one user from one address answer 429 on Basic and on the account page for 15 minutes (RV176).
+- A list of ids that start with a letter parses in linear time (RV179).
+- Every response sends `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `Permissions-Policy`; the page sends a Content-Security-Policy (RV192).
+
 ## [v0.1.6] — 20261203
 
 > Reveries v0.1.6 — a cleaner phone layout and faster reloads
