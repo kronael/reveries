@@ -319,6 +319,7 @@ extractor:
     url: ''
   geoReverse:
     url: ''
+    geonames: ''
 server:
   host: '0.0.0.0'
   port: 49179

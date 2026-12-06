@@ -199,7 +199,7 @@ func sourceServerFixture(
 storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {apiServer: {url: ''}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 server: {importSources: true, watchSources: true, openBrowser: false}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), databaseFile,

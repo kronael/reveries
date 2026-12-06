@@ -551,9 +551,10 @@ Recall@5 above three times chance, with chance `min(5, corpus size) / corpus
 size` per query, measured with real weights in
 [the SigLIP model test](inference-api/tests/models/test_siglip.py).
 
-The browser requests OpenStreetMap tiles for maps. Optional reverse geocoding
-also uses its configured network URL. Python inference has no gallery auth
-layer, so operators must keep inference services on a private address.
+The browser requests OpenStreetMap tiles for maps. Reverse geocoding reads a
+local GeoNames extract, downloaded on the first extraction and never again, and
+sends coordinates over the network only when `extractor.geoReverse.url` is set. Python inference has no gallery auth layer, so operators must keep
+inference services on a private address.
 
 ## Events and tags
 

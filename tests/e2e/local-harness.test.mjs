@@ -313,7 +313,11 @@ async function bundleFixture(t, mode, ci) {
   const gallery = path.join(directory, 'gallery')
   await writeFile(gallery, `#!/usr/bin/env node
 const http = require('node:http')
-const { appendFileSync } = require('node:fs')
+const { appendFileSync, writeFileSync } = require('node:fs')
+if (process.argv[3] === 'init') {
+  const config = process.argv[process.argv.indexOf('--config') + 1]
+  writeFileSync(config, "extractor:\\n  apiServer:\\n    url: ''\\n")
+}
 if (process.argv[2] !== 'server') process.exit(0)
 const port = Number(process.argv[process.argv.indexOf('--port') + 1])
 const server = http.createServer((request, response) => {

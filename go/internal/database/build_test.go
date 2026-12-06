@@ -846,3 +846,25 @@ func readBuildDocument(t *testing.T, filename string) buildDocument {
 	}
 	return document
 }
+
+func TestBuildMapsAnOfflineGeoNamesArtifact(t *testing.T) {
+	root := t.TempDir()
+	indexFile, item := createIndexedMedia(t, root, "photo.jpg", "large-primary-image")
+	storageDir := filepath.Join(root, "storage")
+	stored := storage.Entry{IndexName: "photos", Filename: item.Filename, SHA1Sum: item.SHA1Sum, Meta: storage.NewMetadata()}
+	artifact := `{"addresstype":"city","address":{"country":"Czechia","state":"South Moravian","city":"Brno"}}`
+	if err := storage.WriteStorageFile(&stored, storageDir, storage.EntryStorageName(item.SHA1Sum, "geo-reverse.json"), []byte(artifact)); err != nil {
+		t.Fatal(err)
+	}
+	databaseFile := filepath.Join(root, "database.db")
+	if _, err := Build(context.Background(), BuildOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, DatabaseFile: databaseFile}); err != nil {
+		t.Fatal(err)
+	}
+	entry := readBuildMaps(t, databaseFile)[0]
+	want := map[string]any{"city": "Brno", "state": "South Moravian", "country": "Czechia"}
+	for key, expected := range want {
+		if entry[key] != expected {
+			t.Errorf("%s=%#v want %#v", key, entry[key], expected)
+		}
+	}
+}

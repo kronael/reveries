@@ -1363,3 +1363,24 @@ func TestMapArgsNegatesTheEditFlagByTruthiness(t *testing.T) {
 		}
 	}
 }
+
+func TestGeoReverseDefaultsResolveOffline(t *testing.T) {
+	env := map[string]string{"HOME": "/home/tester"}
+	geoReverse := func(data string) map[string]any {
+		config, err := ReadData([]byte(data), ConfigFormatJSON, "/base", env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return config["extractor"].(map[string]any)["geoReverse"].(map[string]any)
+	}
+	defaults := geoReverse(`{}`)
+	if defaults["url"] != "" || defaults["geonames"] != "/home/tester/.config/reveries/geonames" {
+		t.Errorf("defaults = %v", defaults)
+	}
+	if got := geoReverse(`{"extractor":{"geoReverse":{"geonames":"./geo"}}}`)["geonames"]; got != "/base/geo" {
+		t.Errorf("relative geonames = %v", got)
+	}
+	if got := geoReverse(`{"extractor":{"geoReverse":{"geonames":""}}}`)["geonames"]; got != "" {
+		t.Errorf("empty geonames = %v", got)
+	}
+}

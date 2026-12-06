@@ -9,6 +9,8 @@ database:
 events:
   file: ./events.db
 extractor:
+  geoReverse:
+    geonames: ''
   apiServer:
     url: http://127.0.0.1:__INFERENCE_PORT__
     timeout: 5

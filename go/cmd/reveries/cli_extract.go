@@ -117,6 +117,7 @@ type configuredExtractor struct {
 	} `json:"video"`
 	GeoReverse struct {
 		URL             string `json:"url"`
+		GeoNames        string `json:"geonames"`
 		AddressLanguage any    `json:"addressLanguage"`
 	} `json:"geoReverse"`
 	APIServer struct {
@@ -168,7 +169,7 @@ func extractorOptionsFromConfig(
 		VideoEncoder: configured.Video.VideoEncoder, VideoPreset: configured.Video.Preset,
 		VideoProfile: configured.Video.Profile, VideoLevel: configured.Video.Level,
 		AddFFmpegArgs: configured.Video.AddFFmpegArgs, CustomFFmpegArgs: configured.Video.CustomFFmpegArgs,
-		GeoURL: configured.GeoReverse.URL, GeoLanguages: languages,
+		GeoURL: configured.GeoReverse.URL, GeoNames: configured.GeoReverse.GeoNames, GeoLanguages: languages,
 		RemoteConcurrent: int(configured.APIServer.Concurrent), DisabledCapabilities: configured.APIServer.Disable,
 	}, nil
 }

@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -762,5 +764,202 @@ func TestPipelineAppliesChecksumExcludeSkipAndLimitFilters(t *testing.T) {
 		if item.Filename != "b.jpg" && !os.IsNotExist(statErr) {
 			t.Errorf("filtered %s was extracted: %v", item.Filename, statErr)
 		}
+	}
+}
+
+const geoNamesFixture = "testdata/geonames"
+
+func runOfflineGeo(t *testing.T, gps string, options PipelineOptions) (string, galleryindex.Entry, *pipelineRunner, error) {
+	t.Helper()
+	root := t.TempDir()
+	indexFile, _ := createPipelineIndex(t, root, "one.jpg")
+	runner := &pipelineRunner{}
+	options.IndexFiles = []string{indexFile}
+	options.StorageDir = filepath.Join(root, "storage")
+	options.Runner = runnerFunc(func(ctx context.Context, name string, arguments ...string) ([]byte, error) {
+		if name == "exiftool" {
+			return []byte(`[{"GPSPosition":"` + gps + `"}]`), nil
+		}
+		return runner.Run(ctx, name, arguments...)
+	})
+	_, err := RunPipeline(context.Background(), options)
+	index, _, _ := galleryindex.Read(indexFile)
+	return options.StorageDir, index.Data[0], runner, err
+}
+
+func TestOfflineGeoNamesNamesAPhotoWithinTheRadius(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "49.28515 16.60796", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix))
+	want := `{"addresstype":"city","address":{"country":"Czechia","state":"South Moravian","city":"Brno"}}`
+	if err != nil || string(data) != want {
+		t.Fatalf("geo=%s err=%v", data, err)
+	}
+}
+
+func TestOfflineGeoNamesLeavesAFarPhotoUnnamed(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "49.46502 16.60796", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix)); !os.IsNotExist(err) {
+		t.Fatalf("far photo got an artifact: %v", err)
+	}
+}
+
+func TestOfflineGeoNamesPicksTheNearestPlace(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "49.13664 16.61440", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix))
+	if err != nil || !strings.Contains(string(data), `"city":"Modřice"`) {
+		t.Fatalf("geo=%s err=%v", data, err)
+	}
+}
+
+func geoNamesServer(t *testing.T, requests *atomic.Int32) {
+	t.Helper()
+	handler := http.NewServeMux()
+	handler.HandleFunc("/cities500.zip", func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		content, err := os.ReadFile(filepath.Join(geoNamesFixture, "cities500.txt"))
+		if err != nil {
+			t.Error(err)
+		}
+		archive := zip.NewWriter(w)
+		file, _ := archive.Create("cities500.txt")
+		_, _ = file.Write(content)
+		if err := archive.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, name := range []string{"admin1CodesASCII.txt", "countryInfo.txt"} {
+		handler.HandleFunc("/"+name, func(w http.ResponseWriter, r *http.Request) {
+			requests.Add(1)
+			http.ServeFile(w, r, filepath.Join(geoNamesFixture, name))
+		})
+	}
+	server := httptest.NewServer(handler)
+	original := geoNamesURL
+	geoNamesURL = server.URL
+	t.Cleanup(func() {
+		geoNamesURL = original
+		server.Close()
+	})
+}
+
+func TestMissingGeoNamesFilesAreDownloadedOnce(t *testing.T) {
+	var requests atomic.Int32
+	geoNamesServer(t, &requests)
+	dir := filepath.Join(t.TempDir(), "geonames")
+	for range 2 {
+		storageDir, entry, _, err := runOfflineGeo(t, "49.28515 16.60796", PipelineOptions{GeoNames: dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if requests.Load() != 3 {
+		t.Fatalf("requests=%d want 3", requests.Load())
+	}
+}
+
+func TestFailedGeoNamesDownloadFailsBeforeTheFirstEntry(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	original := geoNamesURL
+	geoNamesURL = server.URL
+	t.Cleanup(func() {
+		geoNamesURL = original
+		server.Close()
+	})
+	storageDir, _, runner, err := runOfflineGeo(t, "49.28515 16.60796", PipelineOptions{GeoNames: t.TempDir()})
+	if err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("error=%v want a 404", err)
+	}
+	if len(runner.calls) != 0 {
+		t.Fatalf("runner calls=%v", runner.calls)
+	}
+	if _, statErr := os.Stat(storageDir); !os.IsNotExist(statErr) {
+		t.Fatalf("storage exists: %v", statErr)
+	}
+}
+
+func TestOfflineGeoNamesPrefersTheCityOverItsDistrict(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "10.0200 10.0000", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix))
+	if err != nil || !strings.Contains(string(data), `"city":"Bigtown"`) {
+		t.Fatalf("geo=%s err=%v", data, err)
+	}
+}
+
+func TestOfflineGeoNamesSkipsAnAdministrativeQuarter(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "20.0000 20.0000", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix))
+	if err != nil || !strings.Contains(string(data), `"city":"Village"`) {
+		t.Fatalf("geo=%s err=%v", data, err)
+	}
+}
+
+func TestAnEmptyGeoNamesSettingSkipsPlaceNames(t *testing.T) {
+	storageDir, entry, _, err := runOfflineGeo(t, "49.28515 16.60796", PipelineOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix)); !os.IsNotExist(err) {
+		t.Fatalf("artifact written without a source: %v", err)
+	}
+}
+
+func TestOfflineGeoNamesKeepsAnExistingArtifact(t *testing.T) {
+	places, err := readGeoNames(geoNamesFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storageDir := t.TempDir()
+	sha1sum := strings.Repeat("a", 40)
+	entry := &storage.Entry{SHA1Sum: sha1sum, Meta: storage.NewMetadata()}
+	if err := entry.Meta.Set("exif", []byte(`{"GPSPosition":"49.28515 16.60796"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeArtifactBytes(entry, storageDir, GeoReverseSuffix, []byte(`{"address":{"city":"Brno-sever"}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := extractGeo(context.Background(), PipelineOptions{StorageDir: storageDir, places: places}, entry); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(storage.EntryFilename(storageDir, sha1sum, GeoReverseSuffix))
+	if err != nil || string(data) != `{"address":{"city":"Brno-sever"}}` || len(entry.Files) != 1 {
+		t.Fatalf("geo=%s files=%v err=%v", data, entry.Files, err)
+	}
+}
+
+type failingTransport struct{ t *testing.T }
+
+func (transport failingTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	transport.t.Errorf("request to %s", request.URL)
+	return nil, errors.New("no network")
+}
+
+func TestOfflineGeoNamesMakesNoRequest(t *testing.T) {
+	original := http.DefaultTransport
+	http.DefaultTransport = failingTransport{t}
+	t.Cleanup(func() { http.DefaultTransport = original })
+	storageDir, entry, _, err := runOfflineGeo(t, "49.28515 16.60796", PipelineOptions{GeoNames: geoNamesFixture})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(storage.EntryFilename(storageDir, entry.SHA1Sum, GeoReverseSuffix)); err != nil {
+		t.Fatal(err)
 	}
 }

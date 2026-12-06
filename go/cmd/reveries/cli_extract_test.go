@@ -173,6 +173,7 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 		"'\n    index: '" + configuredIndex + "'\n" +
 		"storage: {dir: '" + configuredStorage + "'}\n" +
 		"extractor:\n" +
+		"  geoReverse: {geonames: ''}\n" +
 		"  useNative: [convert]\n" +
 		"  image: {previewSizes: [16], previewQuality: 37}\n" +
 		"  stream: {concurrent: 1}\n" +
@@ -273,6 +274,7 @@ func TestCLIExtractUseNativeFlagReplacesConfigAndSplitsValues(t *testing.T) {
 			configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 			config := "storage: {dir: '" + storageDir + "'}\n" +
 				"extractor:\n" +
+				"  geoReverse: {geonames: ''}\n" +
 				"  useNative: [vipsthumbnail]\n" +
 				"  image: {previewSizes: [16], previewQuality: 80}\n" +
 				"  apiServer: {url: ''}\n"
@@ -331,4 +333,17 @@ func setNativeToolPath(t *testing.T, names ...string) {
 		}
 	}
 	t.Setenv("PATH", dir)
+}
+
+func TestExtractorOptionsMapGeoNames(t *testing.T) {
+	raw := map[string]any{"extractor": map[string]any{
+		"geoReverse": map[string]any{"geonames": "/data/geonames"},
+	}}
+	options, err := extractorOptionsFromConfig(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if options.GeoNames != "/data/geonames" || options.GeoURL != "" {
+		t.Fatalf("GeoNames=%q GeoURL=%q", options.GeoNames, options.GeoURL)
+	}
 }

@@ -142,7 +142,7 @@ func TestCLIConfiguredServiceTimeoutAppliesToImportAndServer(t *testing.T) {
 				"'\n    index: '" + filepath.Join(runtime.workingDir, "photos.idx") + "'\n" +
 				"storage: {dir: '" + filepath.Join(runtime.workingDir, "storage") + "'}\n" +
 				"database: {file: '" + filepath.Join(runtime.workingDir, "database.db") + "'}\n" +
-				"extractor:\n  image: {previewSizes: [16]}\n" +
+				"extractor:\n  geoReverse: {geonames: ''}\n  image: {previewSizes: [16]}\n" +
 				"  apiServer:\n    url: '" + service.URL + "'\n    timeout: 0.02\n"
 			if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 				t.Fatal(err)

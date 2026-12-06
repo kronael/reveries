@@ -27,7 +27,7 @@ func TestCLIImportRunsCompletePipelineAndCommitsIndex(t *testing.T) {
 	config := "sources:\n  - dir: '" + sourceDir + "'\n    index: '" + indexFile + "'\n" +
 		"storage:\n  dir: '" + storageDir + "'\n" +
 		"database:\n  file: '" + databaseFile + "'\n" +
-		"extractor:\n  apiServer:\n    url: ''\n"
+		"extractor:\n  geoReverse: {geonames: ''}\n  apiServer:\n    url: ''\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestCLIImportUsesOneConfigSnapshot(t *testing.T) {
 		"sources:\n  - dir: %q\n    index: %q\n"+
 			"storage: {dir: %q}\n"+
 			"database: {file: %q}\n"+
-			"extractor: {stream: {concurrent: 1}, apiServer: {url: ''}}\n",
+			"extractor: {stream: {concurrent: 1}, geoReverse: {geonames: ''}, apiServer: {url: ''}}\n",
 		sourceDir, filepath.Join(runtime.workingDir, "photos.idx"),
 		filepath.Join(runtime.workingDir, "storage"),
 		filepath.Join(runtime.workingDir, "database.db"),
@@ -114,7 +114,7 @@ func TestCLIImportRejectsSourcesSharingAnIndexAndKeepsTheDatabase(t *testing.T) 
 		}
 		config += "storage:\n  dir: '" + filepath.Join(root, "storage") + "'\n" +
 			"database:\n  file: '" + databaseFile + "'\n" +
-			"extractor:\n  apiServer:\n    url: ''\n"
+			"extractor:\n  geoReverse: {geonames: ''}\n  apiServer:\n    url: ''\n"
 		if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 			t.Fatal(err)
 		}

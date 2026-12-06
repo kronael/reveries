@@ -25,6 +25,12 @@ server:
     usersFile: "{{ reveries_data_dir }}/config/users.yml"
     rules:
       - deny: all
+{% if reveries_trusted_proxies %}
+    trustedProxies:
+{% for proxy in reveries_trusted_proxies %}
+      - "{{ proxy }}"
+{% endfor %}
+{% endif %}
 {% if reveries_google_client_id and reveries_google_client_secret %}
     google:
       clientId: "{{ reveries_google_client_id }}"
@@ -37,6 +43,8 @@ server:
 {% endif %}
 
 extractor:
+  geoReverse:
+    geonames: "{{ reveries_data_dir }}/geonames"
   apiServer:
     url: "http://127.0.0.1:{{ reveries_inference_port }}/embeddings"
     timeout: 30

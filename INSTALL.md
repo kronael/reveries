@@ -67,12 +67,20 @@ by the faces plugin during extraction. Users uses the existing
 The file must be writable to change follows. Inline users can browse tags,
 but their follow settings are read-only.
 
-Places fill on their own. During extraction, a photo with GPS coordinates gets
-an address from `extractor.geoReverse.url`, by default
-`https://nominatim.openstreetmap.org`, one request per second. Its city, or else
-its town, village or hamlet, names the photo's place, and Places groups photos
-by it per year. Photos without GPS have no place. Setting the URL to `''` keeps
-positions private and leaves Places empty.
+Places fill on their own. During extraction, a photo with GPS coordinates is
+named after a place within 25 km in a local GeoNames extract, read
+from `extractor.geoReverse.geonames` (by default `{configDir}/geonames`).
+The first extraction downloads `cities500.txt`, `admin1CodesASCII.txt` and
+`countryInfo.txt` from download.geonames.org into that directory and sends no
+photo data; later runs read the files and make no request. For Docker, use
+`$REVERIES_DATA/.config/reveries/geonames`. Extraction fails at start when the
+download fails. Within 25 km the place with the most inhabitants per squared
+distance wins, and administrative quarters (`PPLX`) are skipped. Setting `geonames: ''`
+turns place names off. Setting
+`extractor.geoReverse.url` to a Nominatim-compatible server sends each photo's
+coordinates there instead, one request per second. Photos named before keep
+their names, so one city can appear under two names. Near the poles and across
+the date line, a place up to 25 km away can be missed.
 
 ## Import and run
 

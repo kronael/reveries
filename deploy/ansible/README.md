@@ -12,6 +12,10 @@ See [installation](../../INSTALL.md) for general setup and
 The role preserves the photo source, credits, index, database, events,
 and storage paths. Collections and tags remain in `events.db`. The role refuses
 to continue if the durable files or the 176-photo source library are absent.
+The gallery downloads the GeoNames extract into `geonames/` under the data
+root on its first extraction, for offline place names.
+`reveries_trusted_proxies` (default empty) lists the proxy networks written to
+`server.auth.trustedProxies`, so the password limit counts the client address.
 
 The role starts two host-network services. The container proxy reaches
 Reveries on host port `49179`, bound to `0.0.0.0`. One inference container

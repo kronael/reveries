@@ -88,6 +88,8 @@ func TestInteractiveScriptExecutesNativeActionsAndReturnsToMenu(t *testing.T) {
 	nativeTemplate := strings.Replace(string(template), "#extractor:", "extractor:", 1)
 	nativeTemplate = strings.Replace(nativeTemplate, "  #apiServer:", "  apiServer:", 1)
 	nativeTemplate = strings.Replace(nativeTemplate,
+		"extractor:\n", "extractor:\n  geoReverse: {geonames: ''}\n", 1)
+	nativeTemplate = strings.Replace(nativeTemplate,
 		"    #url: 'http://127.0.0.1:3001'", "    url: ''", 1)
 	if err := os.WriteFile(filepath.Join(runtime.workingDir,
 		"reveries.config-example.yml"), []byte(nativeTemplate), 0o644); err != nil {

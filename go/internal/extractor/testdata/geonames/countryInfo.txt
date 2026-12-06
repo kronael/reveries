@@ -1,0 +1,8 @@
+#ISO	ISO3	ISO-Numeric	fips	Country
+CZ	CZX	0	CZ	Czechia
+AT	ATX	0	AT	Austria
+SK	SKX	0	SK	Slovakia
+PT	PTX	0	PT	Portugal
+DE	DEX	0	DE	Germany
+PL	PLX	0	PL	Poland
+HU	HUX	0	HU	Hungary

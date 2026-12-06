@@ -118,6 +118,7 @@
   loop:
     - "{{ reveries_data_dir }}/config"
     - "{{ reveries_data_dir }}/storage"
+    - "{{ reveries_data_dir }}/geonames"
 
 - name: Inspect the users file
   ansible.builtin.stat:

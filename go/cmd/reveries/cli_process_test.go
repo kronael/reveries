@@ -231,7 +231,7 @@ func testRealRunServerLifecycle(t *testing.T, binary, projectRoot string) {
 storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {apiServer: {url: ''}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 server: {host: 127.0.0.1, port: %d, openBrowser: false}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), filepath.Join(directory, "database.db"),
@@ -273,7 +273,7 @@ func testRealServerServiceDependencies(t *testing.T, binary, projectRoot string)
 storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {apiServer: {url: %q}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: %q}}
 pluginManager: {plugins: [{url: %q}]}
 server: {host: 127.0.0.1, port: %d, openBrowser: false}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
@@ -306,7 +306,7 @@ func testRealServerDiscoveryCancellation(t *testing.T, binary, projectRoot strin
 storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {apiServer: {url: %q}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: %q}}
 server: {host: 127.0.0.1, port: %d, openBrowser: false}
 `, filepath.Join(directory, "photos"), filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), filepath.Join(directory, "database.db"),

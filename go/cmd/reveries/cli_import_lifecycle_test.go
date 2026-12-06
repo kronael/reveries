@@ -202,7 +202,7 @@ func newImportLifecycleLayout(
 		"'\n    index: '" + layout.indexFile + "'\n" +
 		"storage: {dir: '" + layout.storageDir + "'}\n" +
 		"database: {file: '" + layout.database + "'}\n" +
-		"extractor:\n  useNative: [convert]\n" +
+		"extractor:\n  geoReverse: {geonames: ''}\n  useNative: [convert]\n" +
 		"  image: {previewSizes: [8]}\n  apiServer: {url: ''}\n"
 	if err := os.WriteFile(layout.configFile, []byte(config), 0o600); err != nil {
 		t.Fatal(err)

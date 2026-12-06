@@ -61,6 +61,7 @@ cd "$runtime_dir"
 "$bundle_dir/reveries" run init \
   --config "$runtime_dir/reveries.config.yml" \
   --source "$runtime_dir/photos"
+sed -i "s/^  apiServer:$/  geoReverse:\n    geonames: ''\n  apiServer:/" "$runtime_dir/reveries.config.yml"
 "$bundle_dir/reveries" run import --config "$runtime_dir/reveries.config.yml"
 "$bundle_dir/reveries" server \
   --config "$runtime_dir/reveries.config.yml" \

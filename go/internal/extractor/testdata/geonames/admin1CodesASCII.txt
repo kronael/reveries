@@ -1,0 +1,9 @@
+CZ.78	South Moravian	South Moravian	0
+CZ.52	Prague	Prague	1
+AT.09	Vienna	Vienna	2
+SK.02	Bratislava Region	Bratislava Region	3
+PT.14	Lisbon	Lisbon	4
+DE.16	Berlin	Berlin	5
+DE.02	Bavaria	Bavaria	6
+PL.77	Lesser Poland	Lesser Poland	7
+HU.05	Budapest	Budapest	8

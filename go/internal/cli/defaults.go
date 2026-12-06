@@ -52,7 +52,8 @@ func ExpandConfigDefaults(
 		"ext":         "mp4",
 	})
 	expanded["geoReverse"] = withDefaults(extractor["geoReverse"], map[string]any{
-		"url":             "https://nominatim.openstreetmap.org",
+		"url":             "",
+		"geonames":        "{configDir}/geonames",
 		"addressLanguage": "en",
 	})
 	expanded["apiServer"] = withDefaults(extractor["apiServer"], map[string]any{

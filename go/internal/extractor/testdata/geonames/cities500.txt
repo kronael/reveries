@@ -1,0 +1,14 @@
+1	Brno	Brno		49.19522	16.60796	P	PPL	CZ		78								
+2	Modřice	Modřice		49.12764	16.61440	P	PPL	CZ		78								
+3	Prague	Prague		50.08804	14.42076	P	PPL	CZ		52								
+4	Vienna	Vienna		48.20849	16.37208	P	PPL	AT		09								
+5	Bratislava	Bratislava		48.14816	17.10674	P	PPL	SK		02								
+6	Lisbon	Lisbon		38.71667	-9.13333	P	PPL	PT		14								
+7	Berlin	Berlin		52.52437	13.41053	P	PPL	DE		16								
+8	Munich	Munich		48.13743	11.57549	P	PPL	DE		02								
+9	Kraków	Kraków		50.06143	19.93658	P	PPL	PL		77								
+10	Budapest	Budapest		47.49835	19.04045	P	PPL	HU		05								
+11	Bigtown	Bigtown		10.0000	10.0000	P	PPL	CZ		78				1000000	
+12	Smalldistrict	Smalldistrict		10.0200	10.0000	P	PPL	CZ		78				5000	
+13	Quarter	Quarter		20.0000	20.0000	P	PPLX	CZ		78				900000	
+14	Village	Village		20.0200	20.0000	P	PPL	CZ		78				600	

@@ -78,6 +78,7 @@ type PipelineOptions struct {
 	CustomFFmpegArgs     []string
 	GeoURL               string
 	GeoLanguages         []string
+	GeoNames             string
 	ExifTool             string
 	FFProbe              string
 	FFmpeg               string
@@ -91,6 +92,7 @@ type PipelineOptions struct {
 	Now                  func() time.Time
 	remoteSlots          chan struct{}
 	geo                  *geoCoordinator
+	places               geoPlaces
 	extractors           []plugins.Extractor
 }
 
@@ -133,6 +135,16 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
 	setPipelineDefaults(&options)
+	if options.GeoURL == "" && options.GeoNames != "" {
+		if err := ensureGeoNames(ctx, options.GeoNames); err != nil {
+			return PipelineResult{}, err
+		}
+		places, err := readGeoNames(options.GeoNames)
+		if err != nil {
+			return PipelineResult{}, fmt.Errorf("read GeoNames extract %s: %w", options.GeoNames, err)
+		}
+		options.places = places
+	}
 	if options.Registry == nil {
 		options.Registry = plugins.RegistryFromContext(ctx)
 	}
@@ -913,7 +925,7 @@ func extractVibrant(ctx context.Context, options PipelineOptions, entry *storage
 }
 
 func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {
-	if options.GeoURL == "" || hasSuffix(entry.Files, entry.SHA1Sum, GeoReverseSuffix) {
+	if options.GeoURL == "" && options.places == nil || hasSuffix(entry.Files, entry.SHA1Sum, GeoReverseSuffix) {
 		return nil
 	}
 	raw, ok := entry.Meta.Get("exif")
@@ -928,6 +940,19 @@ func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Ent
 	parsed, ok := ParseGeoPosition(position)
 	if !ok {
 		return nil
+	}
+	if options.GeoURL == "" {
+		// ParseGeoPosition validated both numbers
+		latitude, _ := strconv.ParseFloat(parsed.Latitude, 64)
+		longitude, _ := strconv.ParseFloat(parsed.Longitude, 64)
+		place, found := options.places.best(latitude, longitude)
+		if !found {
+			return nil
+		}
+		return writeArtifact(entry, options.StorageDir, GeoReverseSuffix, geoArtifact{
+			AddressType: "city",
+			Address:     geoAddress{Country: place.country, State: place.state, City: place.city},
+		})
 	}
 	coordinator := options.geo
 	if coordinator == nil {

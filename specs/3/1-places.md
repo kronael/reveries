@@ -22,7 +22,7 @@ not in any gazetteer, yet they are the places a visitor searches for.
 
 | Pattern | Source | What Reveries takes |
 | --- | --- | --- |
-| Reverse geocoding from a local GeoNames extract | Immich | The `cities500` dataset, nearest place within a radius, no network |
+| Reverse geocoding from a local GeoNames extract | Immich | The `cities500` dataset, most populous place per squared distance within a radius, no network per photo |
 | Places as cards or chips with counts | Immich Places, PhotoPrism Places | A chip row of place names that filters the stream |
 | A user-set home address | Google Photos memory settings | Configured places with a name, a point, and a radius |
 | A map that filters the stream | Immich, PhotoPrism | A proposed Places panel using the shared panel slot of ARCHITECTURE.md |
@@ -43,7 +43,7 @@ Two sources of names, one output each.
 
 ```text
 extract                                   server load
-GPS ──► nearest GeoNames row ≤ 25 km      config places ──► entries within radius
+GPS ──► best GeoNames row ≤ 25 km         config places ──► entries within radius
         └─► geo-reverse.json                      └─► derived addTag "Home"
                 └─► city/state/country                    └─► tag:Home
 ```
@@ -53,12 +53,11 @@ GPS ──► nearest GeoNames row ≤ 25 km      config places ──► entrie
 | Decision | Why | Test |
 | --- | --- | --- |
 | `extractor.geoReverse.url` defaults to empty. Nominatim runs only when the operator sets a URL | Privacy by default. An explicit URL is informed consent; a default is not | `tests/fixtures/contracts/commands.json`: the defaults command prints an empty URL |
-| With an empty URL the step resolves offline against `extractor.geoReverse.geonames`, a directory that holds `cities500.txt`, `admin1CodesASCII.txt`, and `countryInfo.txt`; default `{configDir}/geonames` | GeoNames is CC BY 4.0, about 200 000 rows, and the dataset Immich ships. Three plain tab-separated files need no database | `go/internal/extractor/pipeline_test.go` with a ten-row fixture extract under `go/internal/extractor/testdata` |
-| The result is the nearest row within 25 km by great-circle distance, found through a 1° grid of buckets and their eight neighbors | A linear scan over 200 000 rows per photo is too slow for a large library; a grid is twenty lines and has no tuning. 25 km covers rural Europe with places of 500 inhabitants | pipeline test: 10 km resolves, 30 km writes no artifact |
+| With an empty URL the step resolves offline against `extractor.geoReverse.geonames`, a directory that holds `cities500.txt`, `admin1CodesASCII.txt`, and `countryInfo.txt`; default `{configDir}/geonames` | GeoNames is CC BY 4.0, about 200 000 rows, and the dataset Immich ships. Three plain tab-separated files need no database | `go/internal/extractor/pipeline_test.go` with a small fixture extract under `go/internal/extractor/testdata` |
+| The result is the row within 25 km by great-circle distance with the highest `population / (distance + 1)²`, found through a 1° grid of buckets and their eight neighbors. Rows with feature code `PPLX` (city sections) are skipped | The nearest row names a district: central Prague is "Malá Strana", central Brno "Brno střed". Weighting by population names the city; a small town within a few km of a large city takes the city's name. A grid avoids a linear scan over 200 000 rows per photo. 25 km covers rural Europe with places of 500 inhabitants | pipeline test: 10 km resolves, 30 km writes no artifact, a city outranks its district, a `PPLX` row is skipped |
 | The artifact keeps the suffix `geo-reverse.json` and the shape `{"addresstype": "city", "address": {"country", "state", "city"}}` | `mapAddress` in the database builder reads exactly that. Existing Nominatim artifacts stay valid; entries that already have the artifact are skipped | `go/internal/database/build_test.go`: the offline artifact maps to the three fields |
 | `city` is the GeoNames `name` column, `state` the admin1 name, `country` the country name from `countryInfo.txt`; `addressLanguage` has no effect offline | GeoNames gives one primary name per place. Translating names needs the alternate-names file, 600 MB, for little gain | pipeline test: fixture names map one to one |
-| When the URL is empty and the dataset directory is set but the files are missing, extraction fails at start with the directory path in the message. `geonames: ""` turns reverse geocoding off | Fail loud, once, before any work. Three states, one rule: URL, else directory, else off | pipeline test: missing files fail before the first entry; an empty setting skips the step |
-| `make prepare` downloads the three files from GeoNames and writes their SHA-256 and date to `VERSION` in the directory. The checksums are not pinned | GeoNames publishes rolling daily dumps; a pinned checksum breaks the next day. The fixture extract keeps tests deterministic | `Makefile` target runs in the image build |
+| When the URL is empty and the dataset directory lacks a file, extraction downloads it once from `https://download.geonames.org/export/dump` before the first entry; a failed download fails extraction at start. `geonames: ""` turns reverse geocoding off | A fresh install and a release tarball have no `make`. The download sends no photo data, and later runs read the files on disk. Three states, one rule: URL, else directory, else off | pipeline test: an httptest server supplies the files; a 404 fails before the first entry; an empty setting skips the step |
 | Personal places are `places: [{name, latitude, longitude, radius}]` in the configuration, radius in meters, default 500 | Config holds nested shapes and the operator is the user of a private gallery. No event type, no editor, no endpoint | `go/cmd/reveries/state_test.go`: an entry 300 m from a place gets the tag, one 700 m away does not |
 | A place name becomes a plain tag on every entry within the radius, as a derived `addTag` event at load, kept in memory | The tag surface already exists everywhere. A user `removeTag` excludes one photo. `export meta` reads the events file, so place tags never reach XMP sidecars | same test: a `removeTag` event wins |
 | Places named `Home` are the home points for Journeys | One name, one convention, no flag | `go/internal/server` journey test: a `Home` place overrides inference |
@@ -94,8 +93,8 @@ The current map is a standalone route reached from Search.
 
 ### What leaves the host
 
-Nothing for geocoding by default. The GeoNames files download once during
-`make prepare`. Coordinates stay on the host. With a configured
+Nothing for geocoding by default. The GeoNames files download once, on the
+first extraction. Coordinates stay on the host. With a configured
 `geoReverse.url`, each photo's coordinates go to that service. The browser
 fetches map tiles from OpenStreetMap, which reveals the viewed map area to the
 tile server; that is the existing map behavior and out of scope here.
@@ -133,7 +132,7 @@ that the proposed feature or its checks are implemented.
 
 - `go/internal/extractor/pipeline.go` — `extractGeo` gains the offline
   branch beside the HTTP one.
-- `go/internal/extractor/geo.go` — position parsing; the nearest-row lookup
+- `go/internal/extractor/geo.go` — position parsing; the place lookup
   lives next to it.
 - `go/internal/database/build.go` — `mapAddress` reads the artifact; it does
   not change.

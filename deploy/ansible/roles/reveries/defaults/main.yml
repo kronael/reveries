@@ -21,6 +21,8 @@ reveries_google_client_secret: ""
 reveries_facebook_client_id: ""
 reveries_facebook_client_secret: ""
 
+reveries_trusted_proxies: []
+
 reveries_port: 49179
 reveries_inference_port: 49180
 reveries_memory: 512m

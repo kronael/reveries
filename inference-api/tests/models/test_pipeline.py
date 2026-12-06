@@ -97,7 +97,7 @@ def _write_config(
         "database": {"file": str(database), "supportedTypes": ["image"]},
         "extractor": {
             "apiServer": {"url": "", "timeout": 30, "concurrent": 1},
-            "geoReverse": {"url": ""},
+            "geoReverse": {"url": "", "geonames": ""},
             "stream": {"concurrent": 1, "skip": 0, "limit": 0},
         },
         "pluginManager": {"plugins": [{"url": url} for url in services]},

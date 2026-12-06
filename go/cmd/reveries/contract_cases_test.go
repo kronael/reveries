@@ -253,7 +253,7 @@ func writeContractServerConfig(
 	config := fmt.Sprintf(`storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {apiServer: {url: ''}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 server:
   host: 127.0.0.1
   port: %d
@@ -273,7 +273,7 @@ func writeContractPipelineConfig(t *testing.T, values map[string]string) {
     index: %q
 storage: {dir: %q}
 database: {file: %q}
-extractor: {apiServer: {url: ''}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 `, values["{{SOURCE}}"], values["{{INDEX}}"], values["{{STORAGE}}"],
 		values["{{DATABASE}}"])
 	writeContractFile(t, values["{{CONFIG}}"], config)
@@ -374,7 +374,7 @@ func prepareContractPluginPeer(
 	t.Cleanup(server.Close)
 	values["{{PEER_URL}}"] = server.URL
 	config := fmt.Sprintf(`storage: {dir: %q}
-extractor: {apiServer: {url: ''}}
+extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 pluginManager:
   plugins:
     - url: %q
