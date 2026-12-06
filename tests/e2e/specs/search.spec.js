@@ -12,7 +12,7 @@ import { test, expect, request as playwrightRequest } from '@playwright/test'
 const query = async (request, q) => request.get(`api/database.json?q=${encodeURIComponent(q)}`)
 
 const stateOf = html => {
-  const match = html.match(/<script>window\.__homeGallery=(.*?)<\/script>/s)
+  const match = html.match(/<script id="gallery" type="application\/json">(.*?)<\/script>/s)
   expect(match, 'the page carries its state').toBeTruthy()
   return JSON.parse(match[1])
 }

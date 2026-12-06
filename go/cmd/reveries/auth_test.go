@@ -16,7 +16,7 @@ import (
 const indexPage = `<!DOCTYPE html><html><head><base href="/">` +
 	`<link rel="shortcut icon" href="favicon.ico" />` +
 	`<script type="module" src="assets/index.js"></script></head>` +
-	`<body><script>window.__homeGallery={}</script></body></html>`
+	`<body><script id="gallery" type="application/json">{}</script></body></html>`
 
 const previewPath = "e0/d3/f29e3a46b99eb0bf9370fb23137067470512-image-preview-320.jpg"
 

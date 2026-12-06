@@ -404,6 +404,7 @@ func TestWebappHeadersDisableCaching(t *testing.T) {
 	want := [][2]string{
 		{"Content-Type", "text/html; charset=utf-8"},
 		{"Cache-Control", "no-store, no-cache"},
+		{"Content-Security-Policy", webappPolicy},
 	}
 	if len(headers) != len(want) {
 		t.Fatalf("headers = %v", headers)
@@ -415,9 +416,26 @@ func TestWebappHeadersDisableCaching(t *testing.T) {
 	}
 }
 
+func TestSecurityHeadersOnEveryResponse(t *testing.T) {
+	handler := SecurityHeaders(http.NotFoundHandler())
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/anything", nil))
+	want := map[string]string{
+		"X-Content-Type-Options":     "nosniff",
+		"Referrer-Policy":            "strict-origin-when-cross-origin",
+		"Cross-Origin-Opener-Policy": "same-origin",
+		"Permissions-Policy":         "camera=(), microphone=(), geolocation=()",
+	}
+	for name, value := range want {
+		if got := response.Header().Get(name); got != value {
+			t.Errorf("%s = %q, want %q", name, got, value)
+		}
+	}
+}
+
 func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 	page := `<html><head><base href="/">` +
-		`<script>window.__homeGallery={}</script></head><body></body></html>`
+		`<script id="gallery" type="application/json">{}</script></head><body></body></html>`
 
 	tests := []struct {
 		label    string
@@ -428,7 +446,7 @@ func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 		{
 			label:    "a root base path is left alone",
 			state:    WebappState{BasePath: "/", SerializedState: "{}"},
-			contains: []string{`<base href="/">`, "window.__homeGallery={}"},
+			contains: []string{`<base href="/">`, `<script id="gallery" type="application/json">{}</script>`},
 			absent:   []string{"remote-console"},
 		},
 		{
@@ -454,12 +472,12 @@ func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 			state: WebappState{
 				BasePath: "/", SerializedState: `{"entries":[]}`,
 			},
-			contains: []string{`window.__homeGallery={"entries":[]}`},
+			contains: []string{`<script id="gallery" type="application/json">{"entries":[]}</script>`},
 		},
 		{
 			label:    "a null state is written verbatim",
 			state:    WebappState{BasePath: "/", SerializedState: "null"},
-			contains: []string{"window.__homeGallery=null"},
+			contains: []string{`<script id="gallery" type="application/json">null</script>`},
 		},
 	}
 

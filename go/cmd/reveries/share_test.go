@@ -244,9 +244,15 @@ type pausedCookieWriter struct {
 	*httptest.ResponseRecorder
 	created chan struct{}
 	release chan struct{}
+	// the security header wrapper reads the headers first; the cookie is the second read
+	wrapped bool
 }
 
 func (writer *pausedCookieWriter) Header() http.Header {
+	if !writer.wrapped {
+		writer.wrapped = true
+		return writer.ResponseRecorder.Header()
+	}
 	if writer.created != nil {
 		created := writer.created
 		writer.created = nil
@@ -261,7 +267,7 @@ func TestShareSignInRacingARevokeLeavesNoSession(t *testing.T) {
 		gallery, routes := newShareGallery(t)
 		created := make(chan struct{})
 		release := make(chan struct{})
-		first := &pausedCookieWriter{httptest.NewRecorder(), created, release}
+		first := &pausedCookieWriter{httptest.NewRecorder(), created, release, false}
 		firstDone := make(chan struct{})
 		go func() {
 			request := httptest.NewRequest(http.MethodGet,

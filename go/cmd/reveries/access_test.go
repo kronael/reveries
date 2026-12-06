@@ -592,7 +592,7 @@ func TestAPersonalTagHidesUntilFollowed(t *testing.T) {
 				}
 			}
 			_, _, page := accessGet(t, server, "/", bobPass)
-			_, state, found := strings.Cut(page, "window.__homeGallery=")
+			_, state, found := strings.Cut(page, `<script id="gallery" type="application/json">`)
 			if !found {
 				t.Fatal("no page state")
 			}

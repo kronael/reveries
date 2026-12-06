@@ -65,6 +65,32 @@ test('the application reports no console errors on load', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the page runs under its Content-Security-Policy', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__violations = []
+    document.addEventListener('securitypolicyviolation', event => {
+      window.__violations.push(`${event.violatedDirective} ${event.blockedURI}`)
+    })
+  })
+  const noViolations = async () => expect(await page.evaluate(() => window.__violations)).toEqual([])
+  const response = await page.goto('./')
+  expect(response.headers()['content-security-policy']).toContain("script-src 'self'")
+
+  const first = page.locator('img[src*="files/"]').first()
+  await first.waitFor({ timeout: 20000 })
+  await noViolations()
+  await first.click()
+  await expect(page).toHaveURL(/\/view\/|\/similar\/|\/share\//, { timeout: 15000 })
+  await noViolations()
+
+  await page.goto('map')
+  await expect(page.locator('.leaflet-container')).toBeVisible({ timeout: 20000 })
+  await noViolations()
+  await page.goto('play?q=')
+  await expect(page.locator('main.slideshow img').first()).toBeVisible({ timeout: 20000 })
+  await noViolations()
+})
+
 test('opening a photo shows a larger view of it', async ({ page }) => {
   await page.goto('./')
   const first = page.locator('img[src*="files/"]').first()

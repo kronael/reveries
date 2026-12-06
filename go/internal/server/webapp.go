@@ -7,6 +7,14 @@ import (
 
 var baseTag = regexp.MustCompile(`<base href="[^"]*">`)
 
+const webappStateTag = `<script id="gallery" type="application/json">`
+
+const webappPolicy = "default-src 'none'; script-src 'self'; " +
+	"style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: https://*.tile.openstreetmap.org; " +
+	"media-src 'self'; connect-src 'self'; base-uri 'self'; " +
+	"form-action 'self'; frame-ancestors 'none'"
+
 // WebappLogModule is the @home-gallery/logger module name the webapp route
 // logs under.
 const WebappLogModule = "server.webapp"
@@ -17,6 +25,7 @@ func WebappHeaders() [][2]string {
 	return [][2]string{
 		{"Content-Type", "text/html; charset=utf-8"},
 		{"Cache-Control", "no-store, no-cache"},
+		{"Content-Security-Policy", webappPolicy},
 	}
 }
 
@@ -92,6 +101,6 @@ func InjectWebapp(html string, state WebappState) string {
 		)
 	}
 	return strings.Replace(
-		html, "window.__homeGallery={}", "window.__homeGallery="+state.SerializedState, 1,
+		html, webappStateTag+"{}</script>", webappStateTag+state.SerializedState+"</script>", 1,
 	)
 }

@@ -66,7 +66,6 @@ func (gallery *Gallery) handleSources(
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
 	writer.Header().Set("Cache-Control", gallery.cacheScope(request)+", max-age=7200")
-	writer.Header().Set("X-Content-Type-Options", "nosniff")
 	writer.Header().Set("Content-Disposition", "attachment")
 	server.ServeOpenFile(writer, request, handle, info)
 }

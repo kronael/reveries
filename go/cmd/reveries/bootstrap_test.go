@@ -20,7 +20,7 @@ func readBootstrap(t *testing.T, gallery *Gallery, path string) bootstrapState {
 	if response.Code != http.StatusOK {
 		t.Fatalf("%s = %d %s", path, response.Code, response.Body)
 	}
-	_, state, found := strings.Cut(response.Body.String(), "window.__homeGallery=")
+	_, state, found := strings.Cut(response.Body.String(), `<script id="gallery" type="application/json">`)
 	if !found {
 		t.Fatal("missing bootstrap state")
 	}
@@ -179,5 +179,25 @@ func TestPlayBootstrapIsASlideshowPage(t *testing.T) {
 	}
 	if bootstrap := readBootstrap(t, gallery, "/"); bootstrap.Page.Slideshow {
 		t.Fatalf("home bootstrap = %+v", bootstrap.Page)
+	}
+}
+
+func TestEveryRouteCarriesSecurityHeaders(t *testing.T) {
+	routes := newRoutes(t, "")
+	headers := []string{
+		"X-Content-Type-Options", "Referrer-Policy",
+		"Cross-Origin-Opener-Policy", "Permissions-Policy",
+	}
+	for _, path := range []string{"/", "/health"} {
+		response := call{path: path, peer: loopback}.serve(routes)
+		for _, name := range headers {
+			if response.Header().Get(name) == "" {
+				t.Errorf("GET %s lacks %s", path, name)
+			}
+		}
+	}
+	page := call{path: "/", peer: loopback}.serve(routes)
+	if policy := page.Header().Get("Content-Security-Policy"); !strings.Contains(policy, "script-src 'self';") {
+		t.Errorf("GET / Content-Security-Policy = %q", policy)
 	}
 }

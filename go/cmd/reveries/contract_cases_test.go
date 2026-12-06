@@ -86,7 +86,7 @@ func prepareCommandContract(
 	}
 	writeContractFile(
 		t, filepath.Join(values["{{WEBAPP}}"], "index.html"),
-		`<base href="/"><script>window.__homeGallery={}</script>`,
+		`<base href="/"><script id="gallery" type="application/json">{}</script>`,
 	)
 
 	switch contract.ID {

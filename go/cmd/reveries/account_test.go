@@ -116,7 +116,7 @@ type pageUser struct {
 func stateUser(t *testing.T, routes http.Handler, login string) *pageUser {
 	t.Helper()
 	page := adminCall{path: "/", login: login, peer: loopback}.serve(routes)
-	_, state, found := strings.Cut(page.Body.String(), "window.__homeGallery=")
+	_, state, found := strings.Cut(page.Body.String(), `<script id="gallery" type="application/json">`)
 	if !found {
 		t.Fatalf("no page state: status %d: %.300s", page.Code, page.Body)
 	}

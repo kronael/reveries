@@ -531,6 +531,21 @@ Five wrong passwords for one user from one client address, on Basic or on the
 account page, answer 429 until 15 minutes after the last failure. The count
 lives in memory, and a restart clears it.
 
+### Every response carries security headers
+
+Every response sends `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`,
+`Cross-Origin-Opener-Policy: same-origin` and
+`Permissions-Policy: camera=(), microphone=(), geolocation=()`. The webapp page
+adds `Content-Security-Policy: default-src 'none'; script-src 'self';
+style-src 'self' 'unsafe-inline'; img-src 'self' data:
+https://*.tile.openstreetmap.org; media-src 'self'; connect-src 'self';
+base-uri 'self'; form-action 'self'; frame-ancestors 'none'`. The page state is
+a JSON block, so `script-src` needs no nonce. `img-src` names the OpenStreetMap
+tile host because the Map page loads Leaflet tiles from it. `Referrer-Policy`
+sends the origin on cross-origin requests because OpenStreetMap's tile policy asks for a
+referrer.
+
 Captioning stays out of scope while semantic retrieval clears its gate: held-out mean
 Recall@5 above three times chance, with chance `min(5, corpus size) / corpus
 size` per query, measured with real weights in
@@ -786,7 +801,9 @@ the same registry catalogue.
 
 ## Browser state
 
-The URL owns the query. Matching `window.__homeGallery.searchQuery` and
+The server writes the page state into `<script id="gallery"
+type="application/json">`, and `App.ts` parses it into `window.__homeGallery`
+before the first render. The URL owns the query. Matching `window.__homeGallery.searchQuery` and
 `searchPage` values seed the first render. React keeps one contiguous loaded
 window, appends or prepends pages on scroll, and uses `around` for viewer links.
 The full entry request is separate from thin page items.

@@ -386,28 +386,6 @@ container as unhealthy.
   configuration and probes its port.
 - **Test:** none — ops.
 
-## RV192 — The webapp page sends no Content-Security-Policy or security headers (2026-10-21, proposed)
-
-The server-rendered sign-in, account and admin pages send a strict
-`Content-Security-Policy`. The webapp page at `/` sends none, and no route
-sends `Referrer-Policy`, `Cross-Origin-Opener-Policy` or `Permissions-Policy`.
-An injected script or a compromised dependency therefore runs with the full
-page and session. The page also carries an inline
-`<script>window.__homeGallery=...</script>`, so `script-src 'self'` would
-block it. The plainest fix moves that data into
-`<script type="application/json" id="gallery">` (which CSP does not run) and
-has the webapp read it, so the header can be `script-src 'self'` without a
-nonce. Then the server sends the header set from the `tsx` skill's
-`security.md` on every route. Leaflet tiles and inlined `data:` images need
-`img-src` entries; the e2e suite must run under the header.
-
-- **Severity:** medium
-- **Scope:** HTTP server headers, webapp bootstrap data
-- **Affected:** every webapp route
-- **Source:** `go/internal/server/webapp.go` (inline `__homeGallery`), `go/internal/server/pages/pages.go` `render` (the existing CSP)
-- **Status:** proposed
-- **Fix:**
-
 ## RV196 — The phone search-selection flow can wait two minutes on a detaching button (2026-10-22, open)
 
 In one full `make e2e-local` run at 442a9a6cf355d5ec41204369e7aabf6c32ef3a7c, `local-flow.spec.js:420`

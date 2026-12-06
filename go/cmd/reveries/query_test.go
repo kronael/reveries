@@ -262,7 +262,7 @@ type indexState struct {
 
 func readIndexState(t *testing.T, page string) indexState {
 	t.Helper()
-	const marker = "window.__homeGallery="
+	const marker = `<script id="gallery" type="application/json">`
 	start := strings.Index(page, marker)
 	if start < 0 {
 		t.Fatalf("page has no state: %s", page)
