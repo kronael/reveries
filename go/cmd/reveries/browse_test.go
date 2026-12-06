@@ -40,6 +40,9 @@ func usersBrowseGallery(t *testing.T) *Gallery {
 		json.RawMessage(`{"id":"dddddddddddddddddddddddddddddddddddddddd",
 			"type":"image","date":"2026-07-01","tags":["@alice/hidden"]}`),
 	})
+	gallery.config.Server.Auth = &authConfig{
+		Public: &publicAuthConfig{Filter: text("id:0 and not id:0")},
+	}
 	current, err := gallery.newAccess([]userConfig{
 		{Username: "bob", Password: "{PLAIN}pb", Filter: text("not id:dddddddddd")},
 		{Username: "share", Share: "token", Filter: text("year:2024")},

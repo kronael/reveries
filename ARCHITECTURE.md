@@ -263,13 +263,15 @@ Account routes also return 403. Its browser page state omits `user` and adds
 
 - A session names its user only while that user is still listed. A Basic
   header names a user only when the password matches, so a wrong name from an
-  allowed address stays anonymous. A malformed Authorization header is 500
-  unless a session names the user.
+  allowed address stays anonymous when the gallery has a public view. A
+  malformed Authorization header is 500 unless a session names the user.
 - `server.auth.rules` are the address rules. The first matching rule decides,
   and an address that no rule names is allowed. The default is `allow 127/8`
   then `deny all`. `deny: all` challenges every client.
-- A request from an allowed address without credentials is anonymous and is
-  never challenged, so it does not reach the sign-in page by a 401 (RV174).
+- A request from an allowed address without credentials is anonymous only when
+  the gallery has a public view: `server.auth.public.filter`, or an inline user
+  `anonymous` with a filter. Without one it is challenged like any other
+  client.
 - The 401 carries the `WWW-Authenticate: Basic` header, so Basic clients,
   `curl -u`, `fetch`, `cast` and MCP sign in with Basic credentials. Its body is the sign-in
   page: one Continue with Google or Facebook link per configured provider, and
@@ -286,7 +288,7 @@ is the rightmost `X-Forwarded-For` address that is not listed, or the leftmost
 when all are listed. An entry that is not an IPv4 address is not listed. A
 proxy on the gallery's own host peers from loopback, which the default rules
 allow: without `trustedProxies` or `deny: all`, every visitor passes as
-anonymous.
+anonymous when the gallery has a public view.
 
 ### Anonymous sees nothing unless a public filter says otherwise
 
@@ -525,7 +527,9 @@ neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
 to a body that is not `application/json`. The provider routes are GET and sit
 outside the gate: the `state` cookie and `SameSite=Lax` guard them.
 
-Nothing limits password guesses on Basic or on the account page (RV176).
+Five wrong passwords for one user from one client address, on Basic or on the
+account page, answer 429 until 15 minutes after the last failure. The count
+lives in memory, and a restart clears it.
 
 Captioning stays out of scope while semantic retrieval clears its gate: held-out mean
 Recall@5 above three times chance, with chance `min(5, corpus size) / corpus

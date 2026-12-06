@@ -211,6 +211,7 @@ func TestAccountRoutesRefuseARequestWithoutAUser(t *testing.T) {
 		if wrong.Code != http.StatusUnauthorized {
 			t.Errorf("GET %s with a wrong password: status %d, want 401", path, wrong.Code)
 		}
+		gallery.guesses.Forget("bob", "10.0.0.5")
 	}
 	if string(readBytes(t, file)) != string(before) {
 		t.Error("a refused request changed the users file")
@@ -403,5 +404,30 @@ func TestAUserWhoSignedInWithAProviderSetsTheFirstPasswordWithoutACurrentOne(t *
 	}
 	if status, _ := visibleCount(routes, "carol:second"); status != 200 {
 		t.Errorf("the new password: status %d, want 200", status)
+	}
+}
+
+func TestFiveWrongCurrentPasswordsAnswerTooManyRequests(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	token := gallery.sessions.start("bob")
+	change := func(current string) *httptest.ResponseRecorder {
+		return adminCall{
+			method: http.MethodPost, path: "/auth/password", headers: sessionHeader(token),
+			form: url.Values{"current": {current}, "password": {"new"}},
+		}.serve(routes)
+	}
+	before := readBytes(t, file)
+
+	for range 5 {
+		if got := change("wrong").Code; got != http.StatusForbidden {
+			t.Fatalf("a wrong current password: status %d, want 403", got)
+		}
+	}
+	if got := change("bobpw").Code; got != http.StatusTooManyRequests {
+		t.Errorf("the right password after five wrong: status %d, want 429", got)
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a limited password change changed the users file")
 	}
 }

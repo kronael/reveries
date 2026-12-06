@@ -53,7 +53,8 @@ func (gallery *Gallery) newAccess(users []userConfig) (*access, error) {
 	config := gallery.config
 	list := serverUsers(users)
 	auth := server.NewAuth(
-		list, config.authRules(), gallery.trusted, gallery.logger, gallery.errorLogger,
+		list, config.authRules(), gallery.trusted, config.publicFilter(), gallery.guesses,
+		gallery.logger, gallery.errorLogger,
 	)
 	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{

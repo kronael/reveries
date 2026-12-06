@@ -378,45 +378,6 @@ than the adapters, is not checked.
   the detector, YuNet and SFace, Whisper), CPU memory measured with the real
   weights, image size, and the code it removes.
 
-## RV174 — A whitelisted address is never challenged, so it cannot sign in and sees an empty gallery (2026-10-18, needs sign-off)
-
-`Auth.Allow` admits a request from a whitelisted address (default `127/8`) as
-the anonymous user after the session and Basic checks and before any
-challenge (`go/internal/server/auth.go:295`). `gallery.refuse`, which writes
-the 401 sign-in page, is reached only for a non-whitelisted client
-(`go/cmd/reveries/session.go:175`). With users configured and no public
-filter, anonymous sees nothing, so a browser on the whitelisted address
-(the host itself, or a proxy that is not in `trustedProxies`) gets 200 with an
-empty gallery, never a 401, never prompts for Basic credentials, and shows
-the sign-in page only at `/auth/sign-in`, which nothing links to. The gate
-order (session, Basic, whitelist, 401) is the reviewed plan's.
-
-- **Status:** needs sign-off; blocks go-live for a gallery served from a
-  whitelisted address.
-- **Options:** (a) an anonymous request that sees an empty gallery gets the
-  401 sign-in page like any other refused client; (b) the whitelist admits
-  only when a public filter exists, and otherwise `refuse` runs; (c) keep the
-  order and document that a whitelisted client signs in at `/auth/sign-in`,
-  linked from the empty gallery.
-- **Default if nothing is decided:** (c).
-- no test — design.
-
-## RV176 — Nothing limits password guesses on Basic or on the account page (2026-10-18, needs sign-off)
-
-`Auth.Allow` checks a Basic password with `Matches` on every request
-(`go/internal/server/auth.go:289`) and `handlePasswordSave` checks the current
-password with `PasswordMatches` (`go/cmd/reveries/account.go:151`). Neither
-counts failures, delays an answer or blocks an address, so a client can guess
-passwords at the speed of the server. The stored scheme `{SHA256-salted}` is
-one fast hash.
-
-- **Status:** needs sign-off.
-- **Options:** (a) count failures per username and client address in memory,
-  answer 429 after a few and clear them on restart; (b) leave the limit to the
-  front proxy and say so in the deploy guide.
-- **Default if nothing is decided:** (b); nothing in the gallery limits guesses.
-- no test — design.
-
 ## RV177 — Anonymous requests can fill the pending provider sign-ins and block every real one (2026-10-18, needs sign-off)
 
 `sessionStore.begin` refuses a new provider sign-in with 503 once 1000 are
@@ -545,3 +506,18 @@ stay in the photo and its container, with no external storage.
 - **Affected:** a gallery fetched from another gallery
 - **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
 - **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.
+
+## RV215 — Six wrong passwords reveal which usernames exist (2026-12-06, open)
+
+`Auth.Allow` counts a failed password only for a configured username
+(`go/internal/server/auth.go:307-316`), so after five wrong passwords a known
+username answers 429 while an unknown one keeps answering 401.
+
+- **Severity:** low
+- **Scope:** password sign-in, username enumeration
+- **Affected:** any client that can send six requests per username
+- **Source:** `go/internal/server/auth.go` `Allow`
+- **Status:** open
+- **Fix:** count failures for every username text, with a bounded table, and
+  answer 429 for known and unknown names alike.
+- no test — design.

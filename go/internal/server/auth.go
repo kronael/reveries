@@ -52,19 +52,25 @@ type Auth struct {
 	users       map[string]password
 	rules       []WhitelistRule
 	trusted     []WhitelistRule
+	public      bool
+	guesses     *Guesses
 	errorLogger *log.Logger
 }
 
 // NewAuth builds the basic auth gate, or returns nil when there are no users:
 // without users every request is allowed, whatever the rules say.
 //
-// A nil rules slice selects the default rules. An empty one allows every
-// client without credentials, because an address no rule names is allowed.
+// A nil rules slice selects the default rules. An empty one lets every client
+// without credentials see the public view, because an address no rule names is
+// allowed. A gallery has a public view when publicFilter is set or a user named
+// anonymous has a filter; without one a client without credentials is
+// challenged whatever the rules say. The guesses count wrong passwords and must
+// outlive the Auth, which is rebuilt when users change.
 // The later of two users with one name wins. The trusted networks are the
 // proxies whose X-Forwarded-For header names the client (see ClientIP).
 func NewAuth(
-	users []User, rules []Rule, trusted []WhitelistRule,
-	logger, errorLogger *log.Logger,
+	users []User, rules []Rule, trusted []WhitelistRule, publicFilter *string,
+	guesses *Guesses, logger, errorLogger *log.Logger,
 ) *Auth {
 	if len(users) == 0 {
 		if len(rules) > 0 {
@@ -75,9 +81,15 @@ func NewAuth(
 	if rules == nil {
 		rules = DefaultIPWhitelistRules()
 	}
-	if len(rules) == 0 {
+	public := publicFilter != nil
+	for _, user := range users {
+		if user.Username == AnonymousUsername && user.Filter != nil {
+			public = true
+		}
+	}
+	if len(rules) == 0 && public {
 		logger.Printf(
-			"server.auth.rules is empty: every client is allowed without credentials",
+			"server.auth.rules is empty: every client sees the public view without credentials",
 		)
 	}
 
@@ -85,6 +97,8 @@ func NewAuth(
 		users:       map[string]password{},
 		rules:       CompileRules(rules),
 		trusted:     trusted,
+		public:      public,
+		guesses:     guesses,
 		errorLogger: errorLogger,
 	}
 	names := []string{}
@@ -267,8 +281,9 @@ func admitted(request *http.Request, username string, ignoreAuth bool) *http.Req
 // Allow decides one request. It names a user only when the session is a known
 // user's (the caller read it from the session cookie, "" for none) or the Basic
 // credentials match; otherwise it lets a request from a whitelisted address
-// through as the anonymous user and refuses every other with a Basic challenge
+// through as the anonymous user when the gallery has a public view and refuses every other with a Basic challenge
 // header and refusal, which has to write the 401 status and the sign-in page.
+// Five wrong passwords for one user from one client address answer 429.
 // A malformed Authorization header is a 500 unless the session names the user.
 // It returns the request to serve and true, or false after answering. On a nil
 // Auth it returns the request as is.
@@ -287,13 +302,21 @@ func (auth *Auth) Allow(
 		http.Error(writer, "Internal Server Error", http.StatusInternalServerError)
 		return nil, false
 	}
-	if auth.Matches(username, secret) {
-		return admitted(request, username, false), true
-	}
-
 	forwardedFor := request.Header.Values("X-Forwarded-For")
 	clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
-	if IsWhitelistIP(auth.rules, clientIP) {
+	_, known := auth.users[username]
+	if known && auth.guesses.IsLimited(username, clientIP) {
+		http.Error(writer, "Too Many Requests", http.StatusTooManyRequests)
+		return nil, false
+	}
+	if auth.Matches(username, secret) {
+		auth.guesses.Forget(username, clientIP)
+		return admitted(request, username, false), true
+	}
+	if known {
+		auth.guesses.Fail(username, clientIP)
+	}
+	if auth.public && IsWhitelistIP(auth.rules, clientIP) {
 		return admitted(request, "", true), true
 	}
 	if username != "" {

@@ -90,6 +90,8 @@ const (
 
 const withUsers = "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}secret'}]\n"
 
+const withPublicView = withUsers + "    public: {filter: 'id:0 and not id:0'}\n"
+
 func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
 	for _, level := range []string{"error", "info"} {
 		t.Run(level, func(t *testing.T) {
@@ -129,7 +131,7 @@ func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
 }
 
 func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withPublicView)
 
 	cases := []struct {
 		label string
@@ -290,7 +292,7 @@ var crossSite = map[string]string{
 }
 
 func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withPublicView)
 
 	got := serveBrowser(routes, http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
 		tagEvent, crossSite).Code
@@ -404,7 +406,7 @@ func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
 }
 
 func TestTheGalleryAnswersItsOwnHosts(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
+	routes := newRoutes(t, withPublicView+"  publicUrl: https://example.com/reveries/\n")
 	for _, host := range []string{"example.com", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
 		for _, path := range []string{"/", "/api/database.json", "/health"} {
 			request := httptest.NewRequest(http.MethodGet, path, nil)
@@ -483,15 +485,18 @@ func visibleCounts(t *testing.T, routes http.Handler, c call) (database, search,
 	return len(databaseBody.Data), searchBody.Total, suggest + suggestBody.Videos.Count
 }
 
-func TestUsersWithoutAPublicFilterShowAnonymousNothing(t *testing.T) {
+func TestUsersWithoutAPublicFilterChallengeAnonymous(t *testing.T) {
 	routes := newRoutes(t, withUsers)
 
-	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
-	if database != 0 || search != 0 || suggest != 0 {
-		t.Errorf("anonymous sees database %d, search %d, suggest %d; want 0",
-			database, search, suggest)
+	for _, path := range []string{"/api/database.json", "/api/search.json", "/api/suggest.json"} {
+		recorder := call{path: path, peer: loopback}.serve(routes)
+		if recorder.Code != http.StatusUnauthorized ||
+			!strings.Contains(recorder.Body.String(), "<title>Sign in</title>") ||
+			recorder.Header().Get("WWW-Authenticate") == "" {
+			t.Errorf("anonymous %s: status %d, want the 401 sign-in page", path, recorder.Code)
+		}
 	}
-	database, search, suggest = visibleCounts(
+	database, search, suggest := visibleCounts(
 		t, routes, call{peer: loopback, headers: basicHeader("alice:secret")},
 	)
 	if database == 0 || search == 0 || suggest == 0 {
@@ -517,7 +522,7 @@ func TestAPublicFilterIsExactlyWhatAnonymousSees(t *testing.T) {
 }
 
 func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
-	routes := newRoutes(t, withUsers+"    trustedProxies: ['10/8']\n")
+	routes := newRoutes(t, withPublicView+"    trustedProxies: ['10/8']\n")
 	for _, test := range []struct {
 		forwarded string
 		want      int

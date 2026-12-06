@@ -101,6 +101,7 @@ func TestAdminRoutesRefuseEveryoneWhoIsNotAnAdmin(t *testing.T) {
 		if got := wrong.serve(routes).Code; got != http.StatusUnauthorized {
 			t.Errorf("GET %s with a wrong password: status %d, want 401", path, got)
 		}
+		gallery.guesses.Forget("root", "10.0.0.5")
 	}
 	if string(readBytes(t, file)) != string(before) {
 		t.Error("a refused request changed the users file")

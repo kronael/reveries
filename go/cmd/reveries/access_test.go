@@ -131,7 +131,7 @@ func TestUsersReachOnlyTheirOwnFiles(t *testing.T) {
 			t.Errorf("%s as the other user = %d %q", test.path, status, body)
 		}
 		status, _, body = accessGet(t, server, test.path, "")
-		if status != http.StatusNotFound || strings.Contains(body, test.body) {
+		if status != http.StatusUnauthorized || strings.Contains(body, test.body) {
 			t.Errorf("%s without credentials = %d %q", test.path, status, body)
 		}
 	}
@@ -256,17 +256,16 @@ func TestAUserCannotPickAnotherUsersPhotoAsAPicture(t *testing.T) {
 	}
 }
 
-func TestAWhitelistedAnonymousRequestSeesNothing(t *testing.T) {
+func TestAWhitelistedRequestWithoutAPublicViewIsChallenged(t *testing.T) {
 	server := newAccessServer(t)
-	_, _, body := accessGet(t, server, "/api/database.json", "")
-	if strings.Contains(body, aliceEntry) || strings.Contains(body, bobEntry) {
-		t.Errorf("anonymous database = %s", body)
-	}
 	for _, path := range []string{
-		"/files/" + previewName(aliceEntry), "/api/sources/photos/a.jpg", "/api/entry/" + aliceEntry,
+		"/api/database.json", "/files/" + previewName(aliceEntry),
+		"/api/sources/photos/a.jpg", "/api/entry/" + aliceEntry,
 	} {
-		if status, _, _ := accessGet(t, server, path, ""); status != http.StatusNotFound {
-			t.Errorf("anonymous %s = %d", path, status)
+		status, _, body := accessGet(t, server, path, "")
+		if status != http.StatusUnauthorized || !strings.Contains(body, "<title>Sign in</title>") ||
+			strings.Contains(body, aliceEntry) || strings.Contains(body, bobEntry) {
+			t.Errorf("without credentials %s = %d %q", path, status, body)
 		}
 	}
 }

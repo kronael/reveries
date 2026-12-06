@@ -29,7 +29,8 @@ func newUsersGallery(t *testing.T, users string) (*Gallery, string) {
 	if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	gallery := newGallery(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+	gallery := newGallery(t, "server:\n  auth:\n    usersFile: "+file+
+		"\n    public: {filter: 'id:0 and not id:0'}\n")
 	return gallery, file
 }
 

@@ -241,10 +241,6 @@ person sign in with Google or Facebook, choose Invite on their form and send
 the link once. The link works for seven days and binds the first account that
 uses it.
 
-Two limits are open in [BUGS.md](BUGS.md). A request without credentials from an
-allowed address receives no sign-in challenge (RV174). Nothing
-limits password guesses (RV176).
-
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their
 model, version, optional revision, and dimensions match. Two absent revision

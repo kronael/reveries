@@ -79,6 +79,7 @@ type Gallery struct {
 
 	streams  *eventStreams
 	sessions *sessionStore
+	guesses  *server.Guesses
 
 	refreshMutex  sync.Mutex
 	usersMutex    sync.Mutex
@@ -178,6 +179,7 @@ func loadConfiguredGallery(
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
 		sessions:            newSessionStore(),
+		guesses:             server.NewGuesses(),
 	}
 	gallery.accessState, err = gallery.newAccess(users)
 	if err != nil {

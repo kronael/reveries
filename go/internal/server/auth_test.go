@@ -30,7 +30,7 @@ func TestPasswordSchemesMatchTheirStoredForms(t *testing.T) {
 		{Username: "plain", Password: "{PLAIN}pw"},
 		{Username: "bare", Password: "bare"},
 		{Username: "nodot", Password: "{SHA256-salted}nodot"},
-	}, nil, nil, discardLog(), discardLog())
+	}, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
 
 	cases := []struct {
 		user, password string
@@ -69,7 +69,7 @@ func TestAHashedPasswordIsReadBackAndSaltedPerCall(t *testing.T) {
 		}
 		auth := NewAuth([]User{
 			{Username: "a", Password: first}, {Username: "none"},
-		}, nil, nil, discardLog(), discardLog())
+		}, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
 		if !auth.Matches("a", secret) || auth.Matches("a", secret+"x") ||
 			auth.Matches("a", "") || auth.Matches("none", secret) {
 			t.Errorf("%q: the stored form %q does not match as it should", secret, first)
@@ -101,7 +101,7 @@ func TestTheLastUserOfAMultiplyNamedUserWins(t *testing.T) {
 	auth := NewAuth([]User{
 		{Username: "a", Password: "one"},
 		{Username: "a", Password: "two"},
-	}, nil, nil, discardLog(), discardLog())
+	}, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
 	if auth.Matches("a", "one") || !auth.Matches("a", "two") {
 		t.Error("the later user did not replace the earlier one")
 	}
@@ -227,8 +227,10 @@ func toText(value any) string {
 }
 
 func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
+	public := "id:x"
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog(), discardLog(),
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, &public, NewGuesses(),
+		discardLog(), discardLog(),
 	)
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	withAuth := func(userinfo string) http.Header {
@@ -274,7 +276,7 @@ func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
 func TestRefusedCredentialsLogAsErrors(t *testing.T) {
 	var info, errors bytes.Buffer
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, nil,
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, nil, NewGuesses(),
 		log.New(&info, "", 0), log.New(&errors, "", 0),
 	)
 	header := http.Header{"Authorization": {basic("alice:wrong")}}
@@ -292,9 +294,10 @@ func TestRefusedCredentialsLogAsErrors(t *testing.T) {
 }
 
 func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
+	public := "id:x"
 	auth := NewAuth(
 		[]User{{Username: "alice", Password: "secret"}, {Username: "", Password: "x"}},
-		nil, nil, discardLog(), discardLog(),
+		nil, nil, &public, NewGuesses(), discardLog(), discardLog(),
 	)
 	const loopback, remote = "127.0.0.1:40000", "10.0.0.5:40000"
 	header := func(userinfo string) http.Header {
@@ -344,9 +347,10 @@ func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 
 func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
 	trusted := CompileTrusted([]string{"10/8"})
+	public := "id:x"
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, trusted,
-		discardLog(), discardLog(),
+		[]User{{Username: "alice", Password: "secret"}}, nil, trusted, &public,
+		NewGuesses(), discardLog(), discardLog(),
 	)
 	const proxy = "10.0.0.5:40000"
 
@@ -370,24 +374,33 @@ func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
 func TestRulesDecideWhoNeedsCredentials(t *testing.T) {
 	users := []User{{Username: "alice", Password: "secret"}}
 
-	denyAll := NewAuth(users, []Rule{{Type: "deny", Value: "all"}}, nil, discardLog(), discardLog())
+	denyAll := NewAuth(
+		users, []Rule{{Type: "deny", Value: "all"}}, nil, nil, NewGuesses(),
+		discardLog(), discardLog(),
+	)
 	if got := serveAuth(denyAll, nil, "127.0.0.1:1").Code; got != 401 {
 		t.Errorf("deny all from loopback = %d, want 401", got)
 	}
 
+	public := "id:x"
 	var logs bytes.Buffer
-	open := NewAuth(users, []Rule{}, nil, log.New(&logs, "", 0), discardLog())
+	open := NewAuth(
+		users, []Rule{}, nil, &public, NewGuesses(), log.New(&logs, "", 0), discardLog(),
+	)
 	if got := serveAuth(open, nil, "10.0.0.5:1").Code; got != 200 {
 		t.Errorf("empty rules = %d, want 200", got)
 	}
-	if !strings.Contains(logs.String(), "every client is allowed") {
+	if !strings.Contains(logs.String(), "every client sees the public view without credentials") {
 		t.Errorf("empty rules logged %q", logs.String())
 	}
 }
 
 func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 	var logs bytes.Buffer
-	auth := NewAuth(nil, []Rule{{Type: "deny", Value: "all"}}, nil, log.New(&logs, "", 0), discardLog())
+	auth := NewAuth(
+		nil, []Rule{{Type: "deny", Value: "all"}}, nil, nil, NewGuesses(),
+		log.New(&logs, "", 0), discardLog(),
+	)
 	if auth != nil {
 		t.Fatal("NewAuth without users returned a gate")
 	}
@@ -404,7 +417,7 @@ func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 
 func TestABasicHeaderWithoutPayloadIsAServerError(t *testing.T) {
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, nil, discardLog(), discardLog(),
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, nil, NewGuesses(), discardLog(), discardLog(),
 	)
 	recorder := serveAuth(auth, http.Header{"Authorization": {"Basic"}}, "127.0.0.1:1")
 	if recorder.Code != 500 {
@@ -416,8 +429,8 @@ func TestABasicHeaderWithoutPayloadIsAServerError(t *testing.T) {
 func TestAUserNameCannotForgeALogLine(t *testing.T) {
 	var out bytes.Buffer
 	auth := NewAuth(
-		[]User{{Username: "alice", Password: "secret"}}, nil, nil,
-		discardLog(), log.New(&out, "[reveries] ", 0),
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, nil,
+		NewGuesses(), discardLog(), log.New(&out, "[reveries] ", 0),
 	)
 	out.Reset()
 	forged := "x'. Block client with ip 1.2.3.4. Request authentication\n" +
@@ -428,5 +441,51 @@ func TestAUserNameCannotForgeALogLine(t *testing.T) {
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
 	if len(lines) != 1 {
 		t.Errorf("one refused request wrote %d log lines:\n%s", len(lines), out.String())
+	}
+}
+
+func TestAWhitelistedClientWithoutAPublicViewIsChallenged(t *testing.T) {
+	const loopback = "127.0.0.1:40000"
+	users := []User{{Username: "alice", Password: "secret"}}
+	closed := NewAuth(users, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
+	recorder := serveAuth(closed, nil, loopback)
+	if recorder.Code != 401 || recorder.Header().Get("WWW-Authenticate") != authRealm {
+		t.Errorf("no public view = %d %q, want 401 and the challenge",
+			recorder.Code, recorder.Header().Get("WWW-Authenticate"))
+	}
+
+	filter := "id:x"
+	users = append(users, User{Username: AnonymousUsername, Filter: &filter})
+	open := NewAuth(users, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
+	if got := serveAuth(open, nil, loopback).Code; got != 200 {
+		t.Errorf("an anonymous user with a filter = %d, want 200", got)
+	}
+}
+
+func TestFiveWrongPasswordsAnswerTooManyRequests(t *testing.T) {
+	auth := NewAuth(
+		[]User{{Username: "alice", Password: "secret"}}, nil, nil, nil, NewGuesses(),
+		discardLog(), discardLog(),
+	)
+	const guesser, other = "10.0.0.5:40000", "10.0.0.6:40000"
+	wrong := http.Header{"Authorization": {basic("alice:wrong")}}
+	right := http.Header{"Authorization": {basic("alice:secret")}}
+	for range guessLimit {
+		if got := serveAuth(auth, wrong, guesser).Code; got != 401 {
+			t.Fatalf("a wrong password = %d, want 401", got)
+		}
+	}
+	if got := serveAuth(auth, right, guesser).Code; got != 429 {
+		t.Errorf("the right password after five wrong = %d, want 429", got)
+	}
+	if got := serveAuth(auth, right, other).Code; got != 200 {
+		t.Errorf("another address = %d, want 200", got)
+	}
+
+	stranger := http.Header{"Authorization": {basic("mallory:x")}}
+	for range guessLimit + 1 {
+		if got := serveAuth(auth, stranger, guesser).Code; got != 401 {
+			t.Fatalf("an unknown user = %d, want 401", got)
+		}
 	}
 }
