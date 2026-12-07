@@ -2,6 +2,7 @@ import { href } from '../history'
 import { useAppContext } from '../AppContext'
 import { formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { Comments } from './Comments'
 import { faceLabel } from './face-label'
 import { photosPath, viewerPath } from '../routes'
 
@@ -50,5 +51,6 @@ export function Details() {
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     <details><summary>Technical details</summary><p>{entry.id} · {entry.type}</p></details>
+    <Comments />
   </div>
 }

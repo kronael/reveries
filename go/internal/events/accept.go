@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -41,11 +42,44 @@ func Validate(event Event) error {
 			if strings.TrimSpace(action.Value) == "" {
 				return fmt.Errorf("%w: tag is required", ErrInvalidEvent)
 			}
+		case "comment":
+			if err := validateComment(event, action); err != nil {
+				return err
+			}
+		case "removeComment":
+			if err := validateOneAction(event); err != nil {
+				return err
+			}
+			if action.Value == "" {
+				return fmt.Errorf("%w: comment id is required", ErrInvalidEvent)
+			}
 		default:
 			return fmt.Errorf(
 				"%w: unknown action %q", ErrInvalidEvent, action.Action,
 			)
 		}
+	}
+	return nil
+}
+
+func validateOneAction(event Event) error {
+	if len(event.TargetIDs) != 1 || len(event.Actions) != 1 {
+		return fmt.Errorf(
+			"%w: a comment event has one target and one action", ErrInvalidEvent,
+		)
+	}
+	return nil
+}
+
+func validateComment(event Event, action Action) error {
+	if err := validateOneAction(event); err != nil {
+		return err
+	}
+	length := utf8.RuneCountInString(strings.TrimSpace(action.Value))
+	if length == 0 || length > MaxCommentLength {
+		return fmt.Errorf(
+			"%w: a comment is 1 to %d characters", ErrInvalidEvent, MaxCommentLength,
+		)
 	}
 	return nil
 }
@@ -170,7 +204,7 @@ func AcceptOne(filename string, event Event) (bool, error) {
 func sameEvent(left Event, right Event) bool {
 	if left.Type != right.Type || left.ID != right.ID ||
 		!slices.Equal(left.TargetIDs, right.TargetIDs) ||
-		!slices.Equal(left.Actions, right.Actions) {
+		!slices.Equal(left.Actions, right.Actions) || left.User != right.User {
 		return false
 	}
 	if left.Date == nil || right.Date == nil {

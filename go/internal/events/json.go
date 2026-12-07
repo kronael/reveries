@@ -12,6 +12,7 @@ type eventSnapshot struct {
 	Date      *string
 	TargetIDs []string
 	Actions   []Action
+	User      string
 }
 
 func (event *Event) UnmarshalJSON(data []byte) error {
@@ -28,6 +29,7 @@ func (event *Event) UnmarshalJSON(data []byte) error {
 	decodeValueProperty(value, "id", &event.ID)
 	decodeValueProperty(value, "targetIds", &event.TargetIDs)
 	decodeValueProperty(value, "actions", &event.Actions)
+	decodeValueProperty(value, "user", &event.User)
 	_, event.dateSet = value.property("date")
 	decodeValueProperty(value, "date", &event.Date)
 	event.original = snapshotEvent(*event)
@@ -67,6 +69,11 @@ func (event Event) MarshalJSON() ([]byte, error) {
 					return nil, err
 				}
 			}
+			if current.User != event.original.User {
+				if err := setJSONProperty(value, "user", current.User); err != nil {
+					return nil, err
+				}
+			}
 		}
 		return value.marshal(), nil
 	}
@@ -76,6 +83,7 @@ func (event Event) MarshalJSON() ([]byte, error) {
 		Date      json.RawMessage `json:"date,omitempty"`
 		TargetIDs []string        `json:"targetIds"`
 		Actions   []Action        `json:"actions"`
+		User      string          `json:"user,omitempty"`
 	}
 	date, err := optionalJSON(event.Date, event.dateSet)
 	if err != nil {
@@ -83,7 +91,7 @@ func (event Event) MarshalJSON() ([]byte, error) {
 	}
 	return marshalJSON(wireEvent{
 		Type: event.Type, ID: event.ID, Date: date,
-		TargetIDs: event.TargetIDs, Actions: event.Actions,
+		TargetIDs: event.TargetIDs, Actions: event.Actions, User: event.User,
 	})
 }
 
@@ -172,7 +180,7 @@ func optionalJSON[T any](value *T, present bool) (json.RawMessage, error) {
 func snapshotEvent(event Event) eventSnapshot {
 	result := eventSnapshot{
 		Type: event.Type, ID: event.ID, TargetIDs: cloneStrings(event.TargetIDs),
-		Actions: cloneActions(event.Actions),
+		Actions: cloneActions(event.Actions), User: event.User,
 	}
 	if event.Date != nil {
 		date := *event.Date

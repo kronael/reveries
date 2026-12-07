@@ -21,6 +21,7 @@ type galleryGeneration struct {
 	entries       []*query.Entry
 	metadata      map[*query.Entry]*entryMetadata
 	events        []events.Event
+	comments      map[string][]events.Comment
 	eventsVersion fileVersion
 	byID          map[string]*query.Entry
 	bySource      map[string]*query.Entry

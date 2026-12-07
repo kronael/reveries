@@ -85,7 +85,8 @@ successful entries and returns a nonzero command result when a stage fails.
 Source media remain separate from derived storage. A preview is not an
 original-file backup. `files[]` records each source reference. Sidecars group
 related source files. Tags group entries independently of sidecar grouping.
-`export meta` writes XMP sidecars. `fetch` can copy a gallery for a local
+`export meta` writes XMP sidecars: tags in `dc:subject`, comments in
+`dc:description`. `fetch` can copy a gallery for a local
 `serve` process; browsing requires a server.
 
 A source directory can be a symlink. The index and the source watcher walk the
@@ -183,7 +184,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
-| `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
+| `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, another user's comment removal, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
 | `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
@@ -315,7 +316,7 @@ filter sees everything. There is no grant record and no per-photo permission.
 | `/api/sources/<index>/<file>` | 404 |
 | `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
-| `POST /api/events`, MCP `tag` | 403 for a share user or another user's `@` tag; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
+| `POST /api/events`, MCP `tag` | 403 for a share user, another user's `@` tag or another user's comment removal; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
 | `POST /auth/account` with `picture` | 400 |
 
 An id that names no entry is hidden from every user. With users configured,
@@ -581,13 +582,34 @@ The checkbox defaults to off and persists with browser preferences. Current
 and Recent tags keep their stored names. Only the owner can add or remove
 a personal tag; anyone who sees a photo can change its shared tags.
 
-The write boundary accepts only `addTag` and `removeTag`. Historical collection
+The write boundary accepts `addTag`, `removeTag`, `comment` and `removeComment`. Historical collection
 records remain readable and retain their raw JSON on read and append.
 Collection-only events do not stamp a photo with a colliding target ID.
 Valid tags in mixed records still apply after unknown object-valued actions.
 See [event acceptance](go/internal/events/accept.go),
 [event JSON](go/internal/events/json.go), and
 [history coverage](go/internal/events/history_test.go).
+
+### Comments
+
+A comment is one `userAction` event with one target and one `comment` action
+whose value is 1 to 2,000 characters after trimming. The server sets `date`
+when the body has none and `user` from the verified request, and writes the
+fields in the order `type`, `id`, `date`, `targetIds`, `actions`, `user`; a
+request without a username stores no `user`. `removeComment` carries the
+comment's event id, 403 unless the request's username equals that comment's
+`user`, 404 for an id the target does not have; the file keeps both lines. A
+comment event with a second action or target is 400. `events.Comments`
+projects the live comments per target, oldest first; `events.Taggable` and
+`events.Apply` do not carry them. `GET /api/entry/{id}`, and so MCP `get_entry`,
+returns them as `comments` with `own` for the request's username, and omits
+them for a share user. Details lists them at its end and, when editing is on,
+shows a field and Save. A new comment reaches open browsers on the event
+stream like a tag. `export meta` writes the live comments of every commented
+entry to `dc:description` (x-default) as one line each, oldest first, in the
+form `<user> <YYYY-MM-DD>: <text>`; an entry with no live comment has no
+element. See [comment projection](go/internal/events/comments.go) and
+[comment handler](go/cmd/reveries/events.go).
 
 Source directories provide implicit groups through exact, case-sensitive
 `path:` queries. They are derived from `files[].filename`, do not appear in

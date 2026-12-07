@@ -125,6 +125,18 @@ func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 			if _, found := metadata["tagQueries"]; !found {
 				t.Fatal("MCP get_entry did not use the entry route projection")
 			}
+			headers := basicHeader("owner:secret")
+			headers["Content-Type"] = "application/json"
+			commented, _, _ := httpCall(t, server.Client(), http.MethodPost, server.URL+prefix+"/api/events",
+				`{"type":"userAction","id":"mcp-comment","targetIds":["`+id+`"],`+
+					`"actions":[{"action":"comment","value":"seen over MCP"}]}`, headers)
+			if commented != http.StatusCreated {
+				t.Fatalf("comment = %d", commented)
+			}
+			withComment := mcpTool(t, server, prefix, "owner:secret", "get_entry", map[string]any{"id": id})
+			if !bytes.Contains(withComment.StructuredContent.Data, []byte(`"text":"seen over MCP"`)) {
+				t.Fatalf("get_entry has no comment: %s", withComment.StructuredContent.Data)
+			}
 			var embedding map[string]json.RawMessage
 			if err := json.Unmarshal(metadata["semanticEmbedding"], &embedding); err != nil {
 				t.Fatal(err)

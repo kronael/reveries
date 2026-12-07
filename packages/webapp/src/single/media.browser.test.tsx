@@ -6,6 +6,7 @@ import { page, userEvent } from 'vitest/browser'
 import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 import { findTile, renderGallery, menuAction, tile } from '../test/gallery'
+import type { TagEvent } from '../api/models'
 import { MediaViewImage } from './MediaViewImage'
 import { MediaViewVideo } from './MediaViewVideo'
 import { getHigherPreviewUrl, getLowerPreviewUrl } from '../utils/preview'
@@ -281,6 +282,46 @@ describe('media elements', () => {
     await menuAction('Details')
     expect(await screen.findByText('Sat, 1 Jun 2024, 12:00')).toBeTruthy()
     expect(screen.queryByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})).toBeNull()
+  })
+
+  /** Comments list under Details; Save posts one comment event and a failure keeps the text. */
+  it('Details lists comments, saves a comment and removes one of the user\'s own', async () => {
+    seedViewer()
+    const comments = [
+      {id: 'c1', user: 'ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true},
+      {id: 'c2', user: 'bo', date: '2024-06-03T10:00:00.000Z', text: 'nice', own: false}]
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', comments}))))
+    const events: TagEvent[] = []
+    let status = 500
+    worker.use(http.post('*/api/events', async ({request}) => {
+      events.push(await request.json() as TagEvent)
+      return status === 201 ? new HttpResponse(null, {status}) : HttpResponse.json({error: {message: 'Disk full'}}, {status})
+    }))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
+    expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
+    expect((await screen.findByRole('alert')).textContent).toBe('Disk full')
+    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe('Grandpa\'s cake')
+    status = 201
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
+    await waitFor(() => expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe(''))
+    expect(events.map(event => event.actions)).toEqual([
+      [{action: 'comment', value: 'Grandpa\'s cake'}], [{action: 'comment', value: 'Grandpa\'s cake'}]])
+    await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
+    await waitFor(() => expect(events).toHaveLength(3))
+    expect(events[2].actions).toEqual([{action: 'removeComment', value: 'c1'}])
+  })
+
+  it('a share shows no comments and no comment field', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one'}))))
+    renderGallery('/share/one')
+    await menuAction('Details')
+    await screen.findByText('Sat, 1 Jun 2024, 12:00')
+    expect(screen.queryByRole('textbox', {name: 'Add comment'})).toBeNull()
   })
 
   it.each([

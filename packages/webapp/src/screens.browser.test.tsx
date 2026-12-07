@@ -644,7 +644,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-1'))
     await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull(), {timeout: 3000})
     await userEvent.keyboard('/')
-    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByRole('textbox', {name: 'Search photos, tags, places'})).toBeNull()
     await userEvent.keyboard('t')
     await waitFor(() => expect(screen.getByRole('button', {name: /^Copy link$/})).toBeTruthy())
     const copy = screen.getByRole('button', {name: 'Copy link'})

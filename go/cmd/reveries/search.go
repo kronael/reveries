@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/reveries-gallery/reveries/go/internal/events"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 	"github.com/reveries-gallery/reveries/go/internal/server"
 	"github.com/reveries-gallery/reveries/go/internal/slideshow"
@@ -313,6 +314,13 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusInternalServerError, "Could not render tag queries")
 		return
 	}
+	if comments := generation.comments[entryID(entries[0])]; len(comments) > 0 && !gallery.isShareUser(request) {
+		fields["comments"], err = json.Marshal(entryComments(comments, user.Username))
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not render comments")
+			return
+		}
+	}
 	if day := dayQuery(stringValue(entries[0].Fields["date"], "")); day != "" {
 		fields["dayQuery"] = json.RawMessage(strconv.Quote(day))
 	}
@@ -323,4 +331,23 @@ type tagQuery struct {
 	Name  string `json:"name"`
 	Query string `json:"query,omitempty"`
 	Error string `json:"error,omitempty"`
+}
+
+type entryComment struct {
+	ID   string `json:"id"`
+	User string `json:"user,omitempty"`
+	Date string `json:"date"`
+	Text string `json:"text"`
+	Own  bool   `json:"own"`
+}
+
+func entryComments(comments []events.Comment, username string) []entryComment {
+	rows := make([]entryComment, len(comments))
+	for index, comment := range comments {
+		rows[index] = entryComment{
+			ID: comment.ID, User: comment.User, Date: comment.Date,
+			Text: comment.Text, Own: comment.User == username,
+		}
+	}
+	return rows
 }

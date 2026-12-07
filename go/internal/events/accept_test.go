@@ -29,6 +29,17 @@ func TestValidateRejectsInvalidProducerEvents(t *testing.T) {
 		{name: "blank tag removal", event: withEvent(valid, func(event *Event) {
 			event.Actions = []Action{{Action: "removeTag", Value: ""}}
 		}), want: "tag is required"},
+		{name: "blank comment", event: commentTestEvent(" \t"), want: "1 to 2000"},
+		{name: "long comment", event: commentTestEvent(strings.Repeat("x", 2001)), want: "1 to 2000"},
+		{name: "two targets", event: withEvent(commentTestEvent("hi"), func(event *Event) {
+			event.TargetIDs = []string{"a", "b"}
+		}), want: "one target"},
+		{name: "mixed actions", event: withEvent(commentTestEvent("hi"), func(event *Event) {
+			event.Actions = append(event.Actions, Action{Action: "addTag", Value: "red"})
+		}), want: "one target"},
+		{name: "removal without id", event: withEvent(commentTestEvent("hi"), func(event *Event) {
+			event.Actions = []Action{{Action: "removeComment"}}
+		}), want: "comment id"},
 		{
 			name: "unknown action",
 			event: withEvent(valid, func(event *Event) {
@@ -47,6 +58,9 @@ func TestValidateRejectsInvalidProducerEvents(t *testing.T) {
 	}
 	if err := Validate(valid); err != nil {
 		t.Fatalf("Validate valid event: %v", err)
+	}
+	if err := Validate(commentTestEvent(strings.Repeat("x", 2000))); err != nil {
+		t.Fatalf("Validate comment: %v", err)
 	}
 }
 
@@ -208,4 +222,11 @@ func TestAcceptSerializesCrossProcessRetriesAndConflicts(t *testing.T) {
 func withEvent(event Event, mutate func(*Event)) Event {
 	mutate(&event)
 	return event
+}
+
+func commentTestEvent(text string) Event {
+	return Event{
+		Type: "userAction", ID: "comment-1", TargetIDs: []string{"entry"},
+		Actions: []Action{{Action: "comment", Value: text}},
+	}
 }

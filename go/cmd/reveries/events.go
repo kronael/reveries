@@ -149,18 +149,14 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		return
 	}
 	user, found := gallery.requestUser(request)
+	isComment := event.IsComment()
 	for _, action := range event.Actions {
 		owner := tagOwner(action.Value)
-		if owner != "" && (!found || user.Username != owner) {
+		if !isComment && owner != "" && (!found || user.Username != owner) {
 			writeError(writer, http.StatusForbidden,
 				"Only "+owner+" may change the tag "+action.Value)
 			return
 		}
-	}
-	message, err := json.Marshal(event)
-	if err != nil {
-		writeError(writer, http.StatusBadRequest, "Could not encode the event")
-		return
 	}
 	shown, err := gallery.visibility(request, gallery.snapshot(), event.TargetIDs)
 	if err != nil {
@@ -169,6 +165,18 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 	}
 	if !everyShown(shown, event.TargetIDs) {
 		writeError(writer, http.StatusForbidden, "Event targets an entry you cannot see")
+		return
+	}
+	if isComment {
+		event = commentEvent(event, user.Username)
+		if status, message := gallery.removalError(event); status != 0 {
+			writeError(writer, status, message)
+			return
+		}
+	}
+	message, err := json.Marshal(event)
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, "Could not encode the event")
 		return
 	}
 	accepted, err := gallery.acceptEvent(event)
@@ -298,4 +306,37 @@ var databaseReloadMessage = []byte(`{"type":"server","action":"databaseReloaded"
 func writeStreamMessage(writer io.Writer, message []byte) bool {
 	_, err := fmt.Fprintf(writer, "data: %s\n\n", message)
 	return err == nil
+}
+
+func commentEvent(event events.Event, username string) events.Event {
+	date := event.Date
+	if date == nil {
+		now := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+		date = &now
+	}
+	action := event.Actions[0]
+	if action.Action == "comment" {
+		action.Value = strings.TrimSpace(action.Value)
+	}
+	return events.Event{
+		Type: event.Type, ID: event.ID, Date: date, TargetIDs: event.TargetIDs,
+		Actions: []events.Action{action}, User: username,
+	}
+}
+
+func (gallery *Gallery) removalError(event events.Event) (int, string) {
+	action := event.Actions[0]
+	if action.Action != "removeComment" {
+		return 0, ""
+	}
+	for _, comment := range events.Comments(gallery.snapshot().events)[event.TargetIDs[0]] {
+		if comment.ID != action.Value {
+			continue
+		}
+		if comment.User != event.User {
+			return http.StatusForbidden, "Only the author may remove a comment"
+		}
+		return 0, ""
+	}
+	return http.StatusNotFound, "Comment not found"
 }

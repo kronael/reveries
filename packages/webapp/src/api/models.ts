@@ -81,13 +81,14 @@ export interface Entry extends Omit<Item, 'play'> {
   faces?: Face[]
   objects?: (Face & {class: string, score: number})[]
   tagQueries?: {name: string, query?: string, error?: string}[]
+  comments?: {id: string, user?: string, date: string, text: string, own: boolean}[]
 }
 
 export interface TagEvent {
   type: 'userAction'
   id: string
   targetIds: string[]
-  actions: {action: 'addTag' | 'removeTag', value: string}[]
+  actions: {action: 'addTag' | 'removeTag' | 'comment' | 'removeComment', value: string}[]
 }
 
 export interface BrowseRow {

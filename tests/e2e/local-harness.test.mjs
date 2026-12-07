@@ -244,7 +244,7 @@ test('users selection without prerequisites -> collection fails', async t => {
     'test', 'specs/users.spec.js', '--list', '--reporter=line',
   ], { cwd: path.join(process.cwd(), 'tests/e2e'), env })
   assert.equal(result.code, 0, result.stderr)
-  assert.match(result.stdout, /Total: 1 test in 1 file/)
+  assert.match(result.stdout, /Total: 2 tests in 1 file/)
 })
 
 /** Bundle builds stamp the CI creator only for GitHub Actions. */

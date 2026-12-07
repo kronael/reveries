@@ -119,3 +119,36 @@ test.describe('personal tags in a gallery with users', () => {
     }
   })
 })
+
+test.describe('comments in a gallery with users', () => {
+  /** A signed-in user's comment shows in Details under their name, survives a reload and goes on removal. */
+  test('a comment saves, survives reload and is removed by its author', async ({ browser }) => {
+    const context = await browser.newContext({
+      baseURL, httpCredentials: { ...owner, send: 'always' },
+    })
+    const page = await context.newPage()
+    const text = `comment-${randomUUID()}`
+    try {
+      const database = await context.request.get('api/database.json')
+      const entry = (await database.json()).data[0]
+      await page.goto(`view/${entry.id}`)
+      await page.getByRole('button', { name: 'Details', exact: true }).click()
+      await page.getByRole('textbox', { name: 'Add comment' }).fill(text)
+      const saved = page.waitForResponse(response =>
+        response.request().method() === 'POST' && response.url().endsWith('/api/events'))
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      expect((await saved).status()).toBe(201)
+      await expect(page.getByText(text)).toBeVisible()
+      await page.reload()
+      await page.getByRole('button', { name: 'Details', exact: true }).click()
+      await expect(page.getByText(new RegExp(`^${owner.username} .*: ${text}`))).toBeVisible()
+      const removed = page.waitForResponse(response =>
+        response.request().method() === 'POST' && response.url().endsWith('/api/events'))
+      await page.getByRole('button', { name: 'Remove comment' }).click()
+      expect((await removed).status()).toBe(201)
+      await expect(page.getByText(text)).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  })
+})

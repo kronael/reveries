@@ -13,6 +13,7 @@ type Event struct {
 	Date      *string  `json:"date,omitempty"`
 	TargetIDs []string `json:"targetIds"`
 	Actions   []Action `json:"actions"`
+	User      string   `json:"user,omitempty"`
 	dateSet   bool
 	raw       *jsonValue
 	original  eventSnapshot

@@ -49,8 +49,9 @@ covers comments with no second gate. A second file in the shape of `shares.jsonl
 and publish. A HomeGallery reader loses nothing: its events package parses
 every line whole and applies only `addTag` and `removeTag`, marking the
 event applied, the same as `go/internal/events/apply.go:3-43`; the Reveries
-`export meta` reads through that projection
-(`go/internal/export/meta.go:176`) and writes no comment. The one caveat is
+`export meta` reads tags through that projection
+(`go/internal/export/meta.go:176`) and writes the comments to
+`dc:description`. The one caveat is
 the `user` field: it is the first key outside HomeGallery's event shape, so
 the Go event type carries it on write and roundtrip, and only comment
 events have it. A tag event keeps its bytes. A comment is removed by the
@@ -128,8 +129,8 @@ A comment line in the events file:
 The projection lives in `newGeneration` (`go/cmd/reveries/generation.go:27`),
 which already receives the events: per entry an ordered list of comments,
 oldest first, each `removeComment` dropping its id. `events.Taggable` and
-`events.Apply` do not change, so XMP export and HomeGallery tools see tags
-only.
+`events.Apply` do not change, so HomeGallery tools see tags only; `export meta`
+reads comments through `events.Comments`.
 
 ## Routes (proposed)
 
@@ -203,7 +204,7 @@ contain; `make test-models` runs it in sequence with the other model gates.
 | A comment is an event with one target | One durable store, one lock, one SSE publish, one filter rule | `go/internal/events/accept_test.go`: a comment with two targets, an empty text or a mixed action list is rejected |
 | The server sets `user` and `date` | The author is the verified request, never the body | `go/cmd/reveries/events_test.go`: a body with `"user":"owner"` is stored with the request's name; the line matches the wire order |
 | `removeComment` by the author only | The log cannot forget; a mistaken save needs a way back | `go/cmd/reveries/events_test.go`: another user is 403, the author's removal drops the comment from the entry route |
-| Comments never enter `events.Taggable` | XMP export and HomeGallery tools keep their behavior | `go/internal/events/history_test.go`: a comment event changes no tag and is marked applied; `go/internal/export/meta_test.go`: output unchanged |
+| Comments never enter `events.Taggable`; `export meta` writes them to `dc:description` | HomeGallery tools keep their behavior; the photo's sidecar carries its comments as one line each, oldest first, `<user> <YYYY-MM-DD>: <text>`, and no element when none are live | `go/internal/events/history_test.go`: a comment event changes no tag and is marked applied; `go/internal/export/meta_test.go`: the description lines, no element without comments |
 | The entry route carries `comments` | The viewer already fetches the entry; the search item stays thin | `go/cmd/reveries/http_routes_test.go`: oldest first, `own` per request user, absent under the share prefix |
 | Details shows and writes | One column, one key, no new panel | `packages/webapp/src/gallery.browser.test.tsx`: Save posts one event with the text; a failure keeps the text |
 | Dictate fills the field, never saves | The owner edits before saving; the recorder is a typing aid | same test: a transcript lands in the field and no event is sent |
@@ -216,7 +217,7 @@ contain; `make test-models` runs it in sequence with the other model gates.
 - An admin removing another user's comment; replies and threads; mentions;
   notifications.
 - A `comment:` query key, and comments in bare-text search.
-- Comments on the slide of the slideshow, and in XMP export.
+- Comments on the slide of the slideshow.
 - An MCP `comment` tool; a comment on a selection of many photos.
 - The "local trivial model" that cleans dictated text, and any GPU.
 - The browser's Web Speech API: Chrome sends the audio to Google; the owner
@@ -248,7 +249,8 @@ file apply its tags and skip the comment lines.
    or 2,001 characters are 400.
 3. The author's `removeComment` drops the comment from the entry route and
    `/api/entry/{id}` shows `own` only to the author; another user's is 403;
-   the file keeps both lines; `export meta` output does not change.
+   the file keeps both lines; `export meta` writes the live comments to
+   `dc:description`.
 4. With the `speech` sub-app mounted and configured, a recording posted to
    `/api/speech` returns text that lands in the field unsaved; without
    `server.speech.url` the button is absent and the route is 503; with the

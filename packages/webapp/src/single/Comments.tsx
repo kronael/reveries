@@ -1,0 +1,39 @@
+import { useState } from 'react'
+import { pushEvent } from '../api/api'
+import { useAppContext } from '../AppContext'
+import { createUuid } from '../panels/useTagWrites'
+import { formatDayTime } from '../utils/format'
+
+export function Comments() {
+  const {fullEntry: entry, editable, route, config} = useAppContext()
+  const [text, setText] = useState('')
+  const [error, setError] = useState('')
+  const comments = entry?.comments ?? []
+  if (!entry || route.shared || !editable && !comments.length) return null
+  const id = entry.id
+
+  async function send(action: 'comment' | 'removeComment', value: string) {
+    setError('')
+    try {
+      await pushEvent({type: 'userAction', id: createUuid(), targetIds: [id],
+        actions: [{action, value}]})
+      if (action === 'comment') setText('')
+    } catch (reason) {
+      setError((reason as Error).message)
+    }
+  }
+
+  return <section>
+    <h3>Comments</h3>
+    {comments.map(comment => <p key={comment.id}>
+      {comment.user} {formatDayTime(comment.date, config.format)}: {comment.text}
+      {editable && comment.own && <button aria-label="Remove comment"
+        onClick={() => void send('removeComment', comment.id)}>×</button>}</p>)}
+    {editable && <form onSubmit={event => { event.preventDefault(); void send('comment', text) }}>
+      <input aria-label="Add comment" placeholder="Add comment" value={text}
+        onChange={event => setText(event.target.value)} />
+      <button className="primary" type="submit" disabled={!text.trim()}>Save</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>
+}

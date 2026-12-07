@@ -45,6 +45,7 @@ func newGeneration(
 		byID:     make(map[string]*query.Entry, len(entries)),
 		bySource: make(map[string]*query.Entry, len(entries)),
 		groups:   groups, names: names,
+		comments: events.Comments(source),
 	}
 	tags := map[string]*suggestion{}
 	directories := map[string]*suggestion{}
