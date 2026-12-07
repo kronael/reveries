@@ -1,5 +1,30 @@
 # Changelog
 
+## [v0.1.8] — 20261207
+
+> Reveries v0.1.8 — comments, written into the photo's sidecar
+>
+> Each photo takes comments, and the gallery keeps every photo's tags and comments in its XMP sidecar.
+>
+> • Comments — signed-in users add a comment under a photo; only the author removes it.
+> • Sidecars — each tag or comment change writes the photo's `.xmp` file next to it.
+> • Shares — a shared photo shows no comments.
+>
+> Full notes: https://github.com/kronael/reveries/blob/master/CHANGELOG.md
+
+### Added
+
+- Comments at the end of Details. A comment is a `userAction` event; the server sets `user` and `date`. `removeComment` is allowed only to the author. MCP `get_entry` returns the comments.
+- The server writes a photo's XMP sidecar after each accepted tag or comment event: tags in `dc:subject`, comments in `dc:description`, one line per comment. Other fields stay. A failed write is logged and the event still succeeds.
+
+### Changed
+
+- `reveries export meta` writes comments to `dc:description`.
+
+### Fixed
+
+- A sidecar uses the digiKam namespace that exiftool writes, so a removed tag no longer stays in `digiKam:TagsList`.
+
 ## [v0.1.7] — 20261206
 
 > Reveries v0.1.7 — place names offline, safer sign-in
