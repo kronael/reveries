@@ -82,6 +82,7 @@ type Gallery struct {
 	guesses  *server.Guesses
 
 	refreshMutex  sync.Mutex
+	sidecarMutex  sync.Mutex
 	usersMutex    sync.Mutex
 	stateMutex    sync.RWMutex
 	accessState   *access

@@ -120,7 +120,7 @@ func TestSidecarRewriteKeepsItsMode(t *testing.T) {
 	if err := os.Chmod(sidecar, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeMetadataSidecar(sidecar, []string{"hello"}, true, "/usr/bin/exiftool"); err != nil {
+	if err := writeMetadataSidecar(sidecar, sidecarContent{tags: []string{"hello"}}, true, "/usr/bin/exiftool"); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(sidecar)

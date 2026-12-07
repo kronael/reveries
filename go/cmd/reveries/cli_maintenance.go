@@ -60,11 +60,7 @@ func runExportMetaCLI(invocation cliInvocation, runtime cliRuntime) error {
 		databaseFile = firstNonempty(databaseFile, config.Database.File)
 		eventsFile = firstNonempty(eventsFile, config.Events.File)
 		if len(indices) == 0 {
-			for _, source := range config.Sources {
-				if !source.Offline {
-					indices = append(indices, source.Index)
-				}
-			}
+			indices = config.indexFiles()
 		}
 	}
 	result, err := galleryexport.ExportMeta(galleryexport.MetaOptions{

@@ -1,12 +1,18 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
 )
 
 const (
@@ -122,5 +128,80 @@ func TestAShareShowsNoComments(t *testing.T) {
 	cookie := map[string]string{"Cookie": sessionCookie + "=" + gallery.sessions.start("album")}
 	if shared := commentsOf(t, routes, cookie); len(shared.Comments) != 0 {
 		t.Fatalf("share sees %+v", shared.Comments)
+	}
+}
+
+func newSidecarGallery(t *testing.T) (*Gallery, string) {
+	t.Helper()
+	root := t.TempDir()
+	sourceDir := filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	indexFile := filepath.Join(root, "photos.idx")
+	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile,
+		galleryindex.Options{Checksum: true}); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(root, "database.db")
+	mustReplaceDatabase(t, database, []json.RawMessage{json.RawMessage(
+		`{"id":"` + commentEntry + `","type":"image","tags":["old"],` +
+			`"files":[{"index":"photos","filename":"one.jpg"}]}`)})
+	config := stateTestConfig(t, database, filepath.Join(root, "events.db"))
+	settings := string(readBytes(t, config)) +
+		"sources:\n  - {dir: " + sourceDir + ", index: " + indexFile + "}\n"
+	if err := os.WriteFile(config, []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return gallery, sourceDir
+}
+
+func TestAcceptedEventsWriteTheSidecarEveryTime(t *testing.T) {
+	gallery, sourceDir := newSidecarGallery(t)
+	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")
+	for index, body := range []string{
+		commentBody("c1", "comment", "the cake"),
+		`{"type":"userAction","id":"t1","targetIds":["` + commentEntry + `"],` +
+			`"actions":[{"action":"addTag","value":"red"}]}`,
+		commentBody("c2", "comment", "second"),
+	} {
+		if got := pushEvent(gallery, body).Code; got != http.StatusCreated {
+			t.Fatalf("push %d = %d", index, got)
+		}
+	}
+	data := string(readBytes(t, sidecar))
+	today := time.Now().UTC().Format("2006-01-02")
+	for _, want := range []string{
+		"<rdf:li>red</rdf:li>", "<rdf:li>old</rdf:li>", today + ": the cake", today + ": second",
+	} {
+		if !strings.Contains(data, want) {
+			t.Errorf("sidecar lacks %q: %s", want, data)
+		}
+	}
+}
+
+func TestASidecarWriteFailureIsLoggedAndTheEventStillSucceeds(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes through a read-only directory")
+	}
+	gallery, sourceDir := newSidecarGallery(t)
+	var console bytes.Buffer
+	gallery.errorLogger.SetOutput(&console)
+	if err := os.Chmod(sourceDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sourceDir, 0o755) })
+	if got := pushEvent(gallery, commentBody("c1", "comment", "hi")).Code; got != http.StatusCreated {
+		t.Fatalf("push = %d, want 201", got)
+	}
+	if !strings.Contains(console.String(), "write sidecar of "+commentEntry) {
+		t.Fatalf("log = %q", console.String())
 	}
 }

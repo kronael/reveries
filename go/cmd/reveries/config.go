@@ -496,6 +496,16 @@ func (config *galleryConfig) trustedProxies() []string {
 	return auth.TrustedProxies
 }
 
+func (config *galleryConfig) indexFiles() []string {
+	var files []string
+	for _, source := range config.Sources {
+		if !source.Offline {
+			files = append(files, source.Index)
+		}
+	}
+	return files
+}
+
 func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
 	sources := make([]server.Source, len(config.Sources))
 	for index, source := range config.Sources {

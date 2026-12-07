@@ -9,6 +9,7 @@ import (
 
 	"github.com/reveries-gallery/reveries/go/internal/common"
 	"github.com/reveries-gallery/reveries/go/internal/events"
+	galleryexport "github.com/reveries-gallery/reveries/go/internal/export"
 	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
@@ -120,6 +121,14 @@ func (gallery *Gallery) reloadEventsLocked() error {
 }
 
 func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
+	accepted, err := gallery.appendEvent(event)
+	if accepted && err == nil {
+		gallery.writeSidecars(event.TargetIDs)
+	}
+	return accepted, err
+}
+
+func (gallery *Gallery) appendEvent(event events.Event) (bool, error) {
 	message, err := json.Marshal(event)
 	if err != nil {
 		return false, err
@@ -145,6 +154,28 @@ func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
 		gallery.streams.publish(databaseReloadMessage)
 	}
 	return accepted, nil
+}
+
+func (gallery *Gallery) writeSidecars(targets []string) {
+	indexFiles := gallery.config.indexFiles()
+	if len(indexFiles) == 0 {
+		return
+	}
+	gallery.sidecarMutex.Lock()
+	defer gallery.sidecarMutex.Unlock()
+	generation := gallery.snapshot()
+	wanted := map[string]bool{}
+	for _, id := range targets {
+		wanted[id] = true
+	}
+	for _, entry := range generation.baseEntries {
+		if !wanted[entryID(entry)] {
+			continue
+		}
+		if err := galleryexport.WriteEntry(indexFiles, entry.Raw, generation.events, ""); err != nil {
+			gallery.errorf("write sidecar of %s: %v", entryID(entry), err)
+		}
+	}
 }
 
 func isEmptyFile(filename string) bool {

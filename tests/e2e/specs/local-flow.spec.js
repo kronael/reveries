@@ -597,6 +597,7 @@ test('fresh import survives writes and restart, then reloads every incremental s
   await expect(restored.getByRole('button', { name: 's22-mcp', exact: true })).toBeVisible()
 
   await restored.goto('./photos?q=')
+  await importSources(control)
   copyFileSync(env('LOCAL_BEACH_FIXTURE'), path.join(sourceDir, expected.added.filename))
   expect(await importSources(control)).toBe('imported 1 files, extracted 1, database 4 entries')
   await expect(photo(restored, 'beach-sunset.jpg')).toBeVisible()
@@ -604,11 +605,11 @@ test('fresh import survives writes and restart, then reloads every incremental s
   const cityImage = photo(restored, 'city-night.jpg').locator('img')
   await expect(cityImage).toHaveAttribute('src', new RegExp(initial.get('city-night.jpg').id.slice(4)))
   copyFileSync(env('LOCAL_MOUNTAIN_FIXTURE'), path.join(sourceDir, expected.changed.filename))
-  expect(await importSources(control)).toBe('imported 1 files, extracted 1, database 4 entries')
+  expect(await importSources(control)).toBe('imported 2 files, extracted 2, database 4 entries')
   await expect(photoById(restored, expected.changed.id).locator('img')).toHaveAttribute('src', new RegExp(expected.changed.id.slice(4)))
 
   unlinkSync(path.join(sourceDir, 'golden-retriever.jpg'))
-  expect(await importSources(control)).toBe('imported 1 files, extracted 0, database 3 entries')
+  expect(await importSources(control)).toBe('imported 2 files, extracted 1, database 3 entries')
   await expect(photo(restored, 'golden-retriever.jpg')).toHaveCount(0)
   const final = await entries(request)
   expect(final.map(entry => entry.id).sort()).toEqual([

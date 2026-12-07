@@ -185,3 +185,119 @@ func writeMetaIndex(t *testing.T, filename, base string) {
 	t.Helper()
 	writeMetaDatabase(t, filename, `{"type":"home-gallery/fileindex@1.0","created":"2026-01-01T00:00:00.000Z","base":"`+filepath.ToSlash(base)+`","data":[]}`)
 }
+
+func newCommentSource(t *testing.T) (indexFile, databaseFile, sourceDir string) {
+	t.Helper()
+	root := t.TempDir()
+	sourceDir = filepath.Join(root, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "one.jpg"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	indexFile = filepath.Join(root, "photos.idx")
+	if _, err := galleryindex.Update(
+		context.Background(), sourceDir, indexFile,
+		galleryindex.Options{Checksum: true},
+	); err != nil {
+		t.Fatal(err)
+	}
+	databaseFile = filepath.Join(root, "database.db")
+	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"x","files":[{"index":"photos","filename":"one.jpg"}]}]}`)
+	return indexFile, databaseFile, sourceDir
+}
+
+func commentEvent(id, user, date, action, value string) events.Event {
+	return events.Event{
+		Type: "userAction", ID: id, Date: &date, TargetIDs: []string{"x"},
+		Actions: []events.Action{{Action: action, Value: value}}, User: user,
+	}
+}
+
+func TestExportMetaWritesCommentsAsDescriptionLines(t *testing.T) {
+	indexFile, databaseFile, sourceDir := newCommentSource(t)
+	eventsFile := filepath.Join(t.TempDir(), "events.db")
+	if err := events.Write(eventsFile, []events.Event{
+		commentEvent("c1", "ana", "2026-01-02T03:04:05.000Z", "comment", "the cake <he> baked"),
+		commentEvent("c2", "", "2026-01-03T00:00:00.000Z", "comment", "two\nlines"),
+		commentEvent("c3", "bo", "2026-01-04T00:00:00.000Z", "comment", "gone"),
+		commentEvent("r3", "bo", "2026-01-05T00:00:00.000Z", "removeComment", "c3"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	options := MetaOptions{
+		DatabaseFile: databaseFile, EventsFile: eventsFile, IndexFiles: []string{indexFile},
+	}
+	result, err := ExportMeta(options)
+	if err != nil || result.Written != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	data, err := os.ReadFile(filepath.Join(sourceDir, "one.jpg.xmp"))
+	want := `<dc:description><rdf:Alt><rdf:li xml:lang="x-default">` +
+		"ana 2026-01-02: the cake &lt;he&gt; baked&#xA;2026-01-03: two lines" +
+		`</rdf:li></rdf:Alt></dc:description>`
+	if err != nil || !strings.Contains(string(data), want) {
+		t.Fatalf("xmp=%q err=%v", data, err)
+	}
+	options.ChangesAfter = "2026-01-06T00:00:00Z"
+	if result, err = ExportMeta(options); err != nil || result.Selected != 0 {
+		t.Fatalf("cutoff result=%+v err=%v", result, err)
+	}
+}
+
+func TestExportMetaOmitsDescriptionWithoutComments(t *testing.T) {
+	data, err := xmpDocument(sidecarContent{tags: []string{"red"}})
+	if err != nil || strings.Contains(string(data), "dc:description") {
+		t.Fatalf("xmp=%q err=%v", data, err)
+	}
+}
+
+func TestWriteEntryWritesTagsAndCommentsAgainBeforeAnyReindex(t *testing.T) {
+	indexFile, _, sourceDir := newCommentSource(t)
+	raw := []byte(`{"id":"x","tags":["old"],"files":[{"index":"photos","filename":"one.jpg"}]}`)
+	source := []events.Event{
+		commentEvent("t1", "", "2026-01-02T00:00:00.000Z", "addTag", "new"),
+		commentEvent("c1", "ana", "2026-01-03T00:00:00.000Z", "comment", "hello"),
+	}
+	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")
+	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(sidecar)
+	if err != nil || strings.Count(string(data), "<rdf:li>new</rdf:li>") != 3 ||
+		!strings.Contains(string(data), ">ana 2026-01-03: hello<") {
+		t.Fatalf("xmp=%q err=%v", data, err)
+	}
+	source = append(source,
+		commentEvent("r1", "ana", "2026-01-04T00:00:00.000Z", "removeComment", "c1"),
+		commentEvent("t2", "", "2026-01-05T00:00:00.000Z", "removeTag", "new"),
+	)
+	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(sidecar)
+	if err != nil || strings.Contains(string(data), "hello") || strings.Contains(string(data), ">new<") {
+		t.Fatalf("xmp=%q err=%v", data, err)
+	}
+}
+
+func TestWriteEntryUpdatesAnExistingSidecarAndKeepsItsOtherFields(t *testing.T) {
+	indexFile, _, sourceDir := newCommentSource(t)
+	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")
+	copyXMPFixture(t, sidecar)
+	raw := []byte(`{"id":"x","files":[{"index":"photos","filename":"one.jpg"}]}`)
+	source := []events.Event{
+		commentEvent("t1", "", "2026-01-02T00:00:00.000Z", "addTag", "fresh"),
+		commentEvent("c1", "ana", "2026-01-03T00:00:00.000Z", "comment", "hello"),
+	}
+	if err := WriteEntry([]string{indexFile}, raw, source, ""); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(sidecar)
+	text := string(data)
+	if err != nil || !strings.Contains(text, "fresh") || strings.Contains(text, "thing3") ||
+		!strings.Contains(text, "ana 2026-01-03: hello") || !strings.Contains(text, "GPSAltitude") {
+		t.Fatalf("xmp=%q err=%v", data, err)
+	}
+}

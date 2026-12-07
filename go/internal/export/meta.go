@@ -52,40 +52,97 @@ func ExportMeta(options MetaOptions) (MetaResult, error) {
 	}
 	result := MetaResult{}
 	for _, record := range records {
-		if len(record.entry.Files) == 0 {
-			continue
-		}
 		for _, primary := range record.entry.Files {
-			if strings.EqualFold(filepath.Ext(primary.Filename), ".xmp") {
-				continue
-			}
 			root := roots[primary.Index]
-			if root == "" {
+			if primary.isSidecar() || root == "" {
 				continue
 			}
 			result.Selected++
-			sidecar, exists, err := metadataSidecar(root, record.entry, primary)
+			written, err := exportSidecar(root, record.entry, primary, record.content, options, true)
 			if errors.Is(err, errExternalSidecar) {
 				continue
 			}
 			if err != nil {
 				return result, err
 			}
-			if options.DryRun {
-				continue
+			if written {
+				result.Written++
 			}
-			if !exists && len(record.taggable.TagsValue()) == 0 {
-				continue
-			}
-			if err := writeMetadataSidecar(
-				sidecar, record.taggable.TagsValue(), exists, options.Exiftool,
-			); err != nil {
-				return result, err
-			}
-			result.Written++
 		}
 	}
 	return result, nil
+}
+
+// WriteEntry writes the sidecars of one database entry from the events: its
+// tags and its comments. It writes over a sidecar the index does not know or
+// whose checksum changed, so the caller must be the only writer of the files.
+// It reports every file it could not write.
+func WriteEntry(indexFiles []string, raw []byte, source []events.Event, exiftool string) error {
+	roots, err := indexRoots(indexFiles)
+	if err != nil {
+		return err
+	}
+	var entry metadataEntry
+	if err := json.Unmarshal(raw, &entry); err != nil {
+		return err
+	}
+	var taggable metadataTaggable
+	if err := json.Unmarshal(raw, &taggable.Taggable); err != nil {
+		return err
+	}
+	events.Apply([]*events.Taggable{&taggable.Taggable}, source)
+	content := sidecarContent{
+		tags:        taggable.TagsValue(),
+		description: describeComments(events.Comments(source)[entry.ID]),
+	}
+	var failures []error
+	for _, primary := range entry.Files {
+		root := roots[primary.Index]
+		if primary.isSidecar() || root == "" {
+			continue
+		}
+		_, err := exportSidecar(root, entry, primary, content, MetaOptions{Exiftool: exiftool}, false)
+		failures = append(failures, err)
+	}
+	return errors.Join(failures...)
+}
+
+func exportSidecar(
+	root string,
+	entry metadataEntry,
+	primary metadataFile,
+	content sidecarContent,
+	options MetaOptions,
+	guarded bool,
+) (bool, error) {
+	sidecar, exists, err := metadataSidecar(root, entry, primary, guarded)
+	if err != nil {
+		return false, err
+	}
+	if options.DryRun || !exists && len(content.tags) == 0 && content.description == "" {
+		return false, nil
+	}
+	err = writeMetadataSidecar(sidecar, content, exists, options.Exiftool)
+	return err == nil, err
+}
+
+type sidecarContent struct {
+	tags        []string
+	description string
+}
+
+func describeComments(comments []events.Comment) string {
+	lines := make([]string, len(comments))
+	for index, comment := range comments {
+		heading := []string{}
+		if comment.User != "" {
+			heading = append(heading, comment.User)
+		}
+		heading = append(heading, comment.Date[:min(len(comment.Date), len("2006-01-02"))])
+		lines[index] = strings.Join(heading, " ") + ": " +
+			strings.Join(strings.Fields(comment.Text), " ")
+	}
+	return strings.Join(lines, "\n")
 }
 
 type metadataDatabase struct {
@@ -104,9 +161,14 @@ type metadataFile struct {
 	Filename string `json:"filename"`
 }
 
+func (file metadataFile) isSidecar() bool {
+	return strings.EqualFold(filepath.Ext(file.Filename), ".xmp")
+}
+
 type metadataRecord struct {
 	entry    metadataEntry
 	taggable *metadataTaggable
+	content  sidecarContent
 }
 
 type metadataTaggable struct {
@@ -175,23 +237,52 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 		byTaggable[&taggable.Taggable] = index
 	}
 	changed := events.Apply(taggables, eventDatabase.Data)
+	changedTaggables := make(map[*events.Taggable]bool, len(changed))
+	for _, taggable := range changed {
+		changedTaggables[taggable] = true
+	}
+	comments := events.Comments(eventDatabase.Data)
+	commentedAt := lastCommentDates(eventDatabase.Data)
 	cutoff, err := parseChangesAfter(options.ChangesAfter)
 	if err != nil {
 		return nil, err
 	}
 	selected := make([]metadataRecord, 0, len(changed))
-	for _, taggable := range changed {
-		index := byTaggable[taggable]
-		record := records[index]
-		if slices.Equal(originalTags[index], record.taggable.TagsValue()) {
+	for index, record := range records {
+		taggable := &record.taggable.Taggable
+		_, commented := comments[record.entry.ID]
+		tagsChanged := changedTaggables[taggable] &&
+			!slices.Equal(originalTags[index], record.taggable.TagsValue())
+		if !tagsChanged && !commented {
 			continue
 		}
-		if cutoff != "" && (taggable.Updated == nil || *taggable.Updated < cutoff) {
+		updated := commentedAt[record.entry.ID]
+		if tagsChanged && taggable.Updated != nil {
+			updated = max(updated, *taggable.Updated)
+		}
+		if cutoff != "" && updated < cutoff {
 			continue
+		}
+		record.content = sidecarContent{
+			tags:        record.taggable.TagsValue(),
+			description: describeComments(comments[record.entry.ID]),
 		}
 		selected = append(selected, record)
 	}
 	return selected, nil
+}
+
+func lastCommentDates(source []events.Event) map[string]string {
+	dates := map[string]string{}
+	for _, event := range source {
+		if !event.IsComment() || event.Date == nil {
+			continue
+		}
+		for _, id := range event.TargetIDs {
+			dates[id] = max(dates[id], *event.Date)
+		}
+	}
+	return dates
 }
 
 func parseChangesAfter(value string) (string, error) {
@@ -211,6 +302,7 @@ func metadataSidecar(
 	root string,
 	entry metadataEntry,
 	primaryFile metadataFile,
+	guarded bool,
 ) (string, bool, error) {
 	primary, err := containedExisting(root, primaryFile.Filename)
 	if err != nil {
@@ -265,6 +357,9 @@ func metadataSidecar(
 	if err != nil {
 		return "", false, err
 	}
+	if !guarded {
+		return path, true, nil
+	}
 	indexed, checksum := indexedSidecar(entry.Files, primaryFile.Index, relative)
 	if !indexed {
 		return "", false, fmt.Errorf(
@@ -304,7 +399,7 @@ func indexedSidecar(
 
 func writeMetadataSidecar(
 	filename string,
-	tags []string,
+	content sidecarContent,
 	exists bool,
 	exiftool string,
 ) error {
@@ -344,14 +439,15 @@ func writeMetadataSidecar(
 			"XMP-dc:Subject", "XMP-digiKam:TagsList",
 			"XMP-lr:HierarchicalSubject",
 		} {
-			if len(tags) == 0 {
+			if len(content.tags) == 0 {
 				args = append(args, "-"+field+"=")
 				continue
 			}
-			for _, tag := range tags {
+			for _, tag := range content.tags {
 				args = append(args, "-"+field+"="+tag)
 			}
 		}
+		args = append(args, "-XMP-dc:Description="+content.description)
 		args = append(args, name)
 		output, err := exec.CommandContext(context.Background(), exiftool, args...).CombinedOutput()
 		if err != nil {
@@ -362,7 +458,7 @@ func writeMetadataSidecar(
 		}
 		return nil
 	}
-	data, err := xmpTags(tags)
+	data, err := xmpDocument(content)
 	if err != nil {
 		return err
 	}
@@ -404,12 +500,12 @@ func readDatabase(filename string) (metadataDatabase, error) {
 	return document, nil
 }
 
-func xmpTags(tags []string) ([]byte, error) {
+func xmpDocument(content sidecarContent) ([]byte, error) {
 	var output bytes.Buffer
 	output.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
 	output.WriteString(`<x:xmpmeta xmlns:x="adobe:ns:meta/">`)
 	output.WriteString(`<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">`)
-	output.WriteString(`<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:digiKam="http://www.digikam.org/" xmlns:lr="http://ns.adobe.com/lightroom/1.0/">`)
+	output.WriteString(`<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:digiKam="http://www.digikam.org/ns/1.0/" xmlns:lr="http://ns.adobe.com/lightroom/1.0/">`)
 	for _, field := range []struct {
 		name, container string
 	}{
@@ -422,7 +518,7 @@ func xmpTags(tags []string) ([]byte, error) {
 		output.WriteString("><rdf:")
 		output.WriteString(field.container)
 		output.WriteString(">")
-		for _, tag := range tags {
+		for _, tag := range content.tags {
 			output.WriteString("<rdf:li>")
 			if err := xml.EscapeText(&output, []byte(tag)); err != nil {
 				return nil, err
@@ -434,6 +530,13 @@ func xmpTags(tags []string) ([]byte, error) {
 		output.WriteString("></")
 		output.WriteString(field.name)
 		output.WriteString(">")
+	}
+	if content.description != "" {
+		output.WriteString(`<dc:description><rdf:Alt><rdf:li xml:lang="x-default">`)
+		if err := xml.EscapeText(&output, []byte(content.description)); err != nil {
+			return nil, err
+		}
+		output.WriteString(`</rdf:li></rdf:Alt></dc:description>`)
 	}
 	output.WriteString(`</rdf:Description></rdf:RDF></x:xmpmeta>` + "\n")
 	return output.Bytes(), nil
