@@ -25,7 +25,7 @@ const agent = {
 test.describe('personal tags in a gallery with users', () => {
   /**
    * An agent's tag stays out of the owner's suggestions until the owner
-   * follows the agent in Users; the photo's Tag panel shows Only for me.
+   * follows the agent in Users; the photo's Tag panel shows Add to my tags.
    */
   test('personal tags appear after following their owner', async ({ browser }) => {
     const ownerContext = await browser.newContext({
@@ -92,7 +92,7 @@ test.describe('personal tags in a gallery with users', () => {
       await agentPage.goto(`view/${entry.id}`)
       await agentPage.getByRole('button', { name: 'Edit tags', exact: true })
         .click()
-      await expect(agentPage.getByRole('checkbox', { name: 'Only for me' }))
+      await expect(agentPage.getByRole('checkbox', { name: 'Add to my tags' }))
         .toBeVisible()
 
       await page.goto('browse/users')
