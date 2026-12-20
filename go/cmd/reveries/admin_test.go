@@ -649,7 +649,7 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 		t.Errorf("the page lacks the added notice or the user's anchor: %.600s", page)
 	}
 	for query, want := range map[string]string{
-		"saved=carol": "carol saved. Sees 1 photo.", "shared=carol": "carol got a share link. Sees 1 photo.",
+		"saved=carol":    "carol saved. Sees 1 photo.",
 		"unshared=carol": "carol lost the share link. Sees 1 photo.",
 	} {
 		if !strings.Contains(getPage(routes, "/admin/?"+query, "root:rootpw"), want) {
@@ -753,5 +753,37 @@ func TestAccessTextNamesTheMediaOnlyWhenItIsOneKind(t *testing.T) {
 		if got := accessText(generation, test.entries); got != test.want {
 			t.Errorf("accessText = %q, want %q", got, test.want)
 		}
+	}
+}
+
+func TestAdminNoticesContradictedByTheCurrentUsersAreNotShown(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	for _, query := range []string{"deleted=bob", "shared=bob", "unshared=nobody"} {
+		if page := getPage(routes, "/admin/?"+query, "root:rootpw"); strings.Contains(page, `role="status"`) {
+			t.Errorf("?%s shows a notice the users contradict", query)
+		}
+	}
+	if !strings.Contains(getPage(routes, "/admin/?deleted=carol", "root:rootpw"), "Deleted carol.") {
+		t.Error("a deletion of an absent user is not shown")
+	}
+	if !strings.Contains(getPage(routes, "/admin/?unshared=bob", "root:rootpw"), "bob lost the share link.") {
+		t.Error("a removed share link is not shown")
+	}
+}
+
+func TestAdminShareLinkKeepsTheServerPrefix(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(rootUsers+"- username: anna\n  filter: tag:wedding\n  share: TOKEN\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery := newGallery(t, "server:\n  prefix: /reveries\n  auth:\n    usersFile: "+file+
+		"\n    public: {filter: 'id:0 and not id:0'}\n")
+	page := getPage(gallery.routes(), "/reveries/admin/", "root:rootpw")
+	if !strings.Contains(page, `value="http://localhost:3000/reveries/auth/share/TOKEN"`) {
+		t.Errorf("the share link drops the prefix: %.800s", page)
+	}
+	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/?shared=anna", "root:rootpw"), "anna got a share link.") {
+		t.Error("a created share link is not shown")
 	}
 }

@@ -93,19 +93,26 @@ func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Re
 // notice words the result of the last change; the redirect carries it in its
 // query as one of these keys with the user's name. A deleted user has no row,
 // so the page shows that result alone. Otherwise it names the user the notice
-// belongs in the row of, and what they see now.
-func notice(query url.Values, access map[string]string) (user, text string) {
+// belongs in the row of, and what they see now. A result the current users
+// contradict, such as a deleted user who exists again, is not shown. access is
+// what each user sees and shared says who has a share link.
+func notice(query url.Values, access map[string]string, shared map[string]bool) (user, text string) {
 	if name := query.Get("deleted"); name != "" {
-		return "", "Deleted " + name + ". They can no longer sign in or see photos."
+		if _, exists := access[name]; !exists {
+			return "", "Deleted " + name + ". They can no longer sign in or see photos."
+		}
+		return "", ""
 	}
 	for key, done := range map[string]string{
 		"added": "added", "saved": "saved",
 		"shared": "got a share link", "unshared": "lost the share link",
 	} {
 		name := query.Get(key)
-		if seen, found := access[name]; found {
-			return name, fmt.Sprintf("%s %s. Sees %s.", name, done, seen)
+		seen, found := access[name]
+		if !found || key == "shared" && !shared[name] || key == "unshared" && shared[name] {
+			continue
 		}
+		return name, fmt.Sprintf("%s %s. Sees %s.", name, done, seen)
 	}
 	return "", ""
 }
@@ -317,10 +324,12 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	}
 
 	access := map[string]string{}
+	shared := map[string]bool{}
 	for column, user := range current.users {
 		access[user.Username] = accessText(generation, seen[column])
+		shared[user.Username] = user.Share != ""
 	}
-	noticeUser, noticeText := notice(request.URL.Query(), access)
+	noticeUser, noticeText := notice(request.URL.Query(), access, shared)
 	data := pages.AdminData{
 		Notice:   noticeText,
 		Editable: gallery.config.usersFile() != "",

@@ -110,6 +110,10 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 		})
 	}
 
+	if gallery.isShareUser(request) {
+		database.Data = slices.DeleteFunc(database.Data, events.Event.IsComment)
+	}
+
 	writer.Header().Set("Content-Type", "application/json; charset=utf-8")
 	writer.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(writer).Encode(database)
@@ -288,11 +292,12 @@ func userNamed(users []userConfig, name string) *userConfig {
 }
 
 func (gallery *Gallery) streamVisible(request *http.Request, message []byte) (bool, error) {
-	var event struct {
-		TargetIDs []string `json:"targetIds"`
-	}
+	var event events.Event
 	if json.Unmarshal(message, &event) != nil || len(event.TargetIDs) == 0 {
 		return true, nil
+	}
+	if event.IsComment() && gallery.isShareUser(request) {
+		return false, nil
 	}
 	shown, err := gallery.visibility(request, gallery.snapshot(), event.TargetIDs)
 	if err != nil {

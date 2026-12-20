@@ -157,7 +157,7 @@ func (gallery *Gallery) metaRequest(request *http.Request) server.MetaRequest {
 	return server.MetaRequest{
 		Protocol:  strings.TrimSpace(protocol),
 		Host:      request.Host,
-		BasePath:  gallery.config.Server.BasePath,
+		BasePath:  gallery.basePath,
 		PublicURL: gallery.config.Server.PublicURL,
 	}
 }

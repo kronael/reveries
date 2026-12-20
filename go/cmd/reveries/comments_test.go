@@ -205,3 +205,49 @@ func TestASidecarWriteFailureIsLoggedAndTheEventStillSucceeds(t *testing.T) {
 		t.Fatalf("log = %q", console.String())
 	}
 }
+
+func TestAShareReceivesNoCommentEventsInTheEventListOrTheStream(t *testing.T) {
+	gallery, _ := newUsersGallery(t, commentUsers)
+	routes := gallery.routes()
+	if got := pushAs(routes, "alice", commentBody("c1", "comment", "secret words")).Code; got != http.StatusCreated {
+		t.Fatalf("comment = %d", got)
+	}
+	tag := `{"type":"userAction","id":"t1","targetIds":["` + commentEntry +
+		`"],"actions":[{"action":"addTag","value":"red"}]}`
+	if got := pushAs(routes, "alice", tag).Code; got != http.StatusCreated {
+		t.Fatalf("tag = %d", got)
+	}
+	cookie := map[string]string{"Cookie": sessionCookie + "=" + gallery.sessions.start("album")}
+
+	list := call{path: "/api/events.json", peer: remote, headers: cookie}.serve(routes).Body.String()
+	if strings.Contains(list, "secret words") || !strings.Contains(list, `"red"`) {
+		t.Errorf("a share's event list: %s", list)
+	}
+	owner := call{path: "/api/events.json", peer: remote, headers: basicHeader("alice:secret")}.serve(routes).Body.String()
+	if !strings.Contains(owner, "secret words") {
+		t.Errorf("a signed-in user's event list lost the comment: %s", owner)
+	}
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	request := httptest.NewRequest(http.MethodGet, "/api/events/stream", nil).WithContext(ctx)
+	request.RemoteAddr, request.Host = remote, "localhost:3000"
+	request.Header.Set("Cookie", cookie["Cookie"])
+	response := newStreamResponse()
+	done := make(chan struct{})
+	go func() { routes.ServeHTTP(response, request); close(done) }()
+	for !strings.Contains(response.body(), "databaseReloaded") {
+		time.Sleep(time.Millisecond)
+	}
+	gallery.streams.publish([]byte(`{"type":"userAction","id":"c2","targetIds":["` + commentEntry +
+		`"],"actions":[{"action":"comment","value":"streamed words"}]}`))
+	gallery.streams.publish([]byte(tag))
+	for !strings.Contains(response.body(), `"id":"t1"`) {
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
+	if strings.Contains(response.body(), "streamed words") {
+		t.Errorf("a share's stream carried a comment: %s", response.body())
+	}
+}
