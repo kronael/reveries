@@ -16,21 +16,26 @@ async function personalTagQuery(text: string) {
 }
 
 export function SearchInput() {
-  const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home} = useAppContext()
+  const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home,
+    locationKey} = useAppContext()
   const ref = useRef<HTMLInputElement>(null)
+  const lookup = useRef(0)
+  useEffect(() => { lookup.current++ }, [locationKey])
+  useEffect(() => () => { lookup.current++ }, [])
   useEffect(() => {
     if (panel === 'search') ref.current?.focus()
   }, [panel])
   return <form className="search-form" onSubmit={event => {
     event.preventDefault()
     ref.current?.blur()
-    void personalTagQuery(text).then(found => submit(found || text))
+    const mine = ++lookup.current
+    void personalTagQuery(text).then(found => { if (mine === lookup.current) submit(found || text) })
   }}>
     <input ref={ref} aria-label="Search photos, tags, places" value={text}
       placeholder="Search" onFocus={() => { if (panel !== 'search') openPanel('search') }}
       onChange={event => setText(event.target.value)} />
     <button type="submit">Search</button>
     {!route.context && <button type="button" aria-label="Clear search"
-      onClick={() => { openPanel(null); home() }}>×</button>}
+      onClick={() => { lookup.current++; openPanel(null); home() }}>×</button>}
   </form>
 }

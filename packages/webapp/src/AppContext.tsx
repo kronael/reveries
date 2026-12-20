@@ -235,7 +235,9 @@ function useGallery() {
     if (!id) return
     const controller = new AbortController()
     entry(id, controller.signal).then(setFullEntry).catch(error => {
-      if (error.name !== 'AbortError') setEntryError(error.message)
+      if (error.name === 'AbortError') return
+      if ([401, 403, 404].includes(error.status)) setFullEntry(null)
+      setEntryError(error.message)
     })
     return () => controller.abort()
   }, [route.id, route.seed, refresh])

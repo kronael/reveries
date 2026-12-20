@@ -300,7 +300,7 @@ describe('media elements', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
-    expect(screen.getByText('Signed-in users who can see this photo can read comments. Share links and photo links show none.')).toBeTruthy()
+    expect(screen.getByText('Anyone who can see this photo in the gallery can read comments, signed in or not. Share links and photo links show none.')).toBeTruthy()
     expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
     await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
     await userEvent.click(screen.getByRole('button', {name: 'Save'}))
@@ -350,6 +350,56 @@ describe('media elements', () => {
     await waitFor(() => expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy())
     expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).readOnly).toBe(false)
     expect(events).toHaveLength(1)
+  })
+
+  /** A refresh answered with access denied drops the cached full entry. */
+  it('drops the cached entry when its refresh is refused', async () => {
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    let status = 200
+    let entries = 0
+    worker.use(http.get('*/api/entry/:id', () => {
+      entries++
+      return status === 200 ? HttpResponse.json(imageEntry({id: 'one'}))
+        : HttpResponse.json({error: {message: 'Entry not found'}}, {status})
+    }))
+    renderGallery('/view/one')
+    await userEvent.click(await screen.findByRole('button', {name: 'Edit tags'}))
+    await waitFor(() => expect((screen.getByRole('combobox', {name: 'Add tag'}) as HTMLInputElement).disabled).toBe(false))
+    status = 404
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    await waitFor(() => expect(entries).toBeGreaterThan(1))
+    await waitFor(() => expect((screen.getByRole('combobox', {name: 'Add tag'}) as HTMLInputElement).disabled).toBe(true))
+  })
+
+  /** Only the save unlocks the field it locked, not a removal that finishes first. */
+  it('keeps the comment field locked until its own save ends', async () => {
+    seedViewer()
+    const comments = [{id: 'c1', user: 'ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]
+    worker.use(
+      http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', comments}))),
+      http.post('*/api/events', async ({request}) => {
+        const event = await request.json() as TagEvent
+        if (event.actions[0].action === 'comment') await delay(600)
+        return new HttpResponse(null, {status: 201})
+      }))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    const field = await screen.findByRole('textbox', {name: 'Add comment'}) as HTMLInputElement
+    await userEvent.fill(field, 'first')
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
+    await screen.findByRole('button', {name: 'Saving…'})
+    await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
+    await delay(200)
+    expect(field.readOnly).toBe(true)
+    expect(screen.getByRole('button', {name: 'Saving…'})).toBeTruthy()
+    await waitFor(() => expect(field.readOnly).toBe(false), {timeout: 2000})
   })
 
   /** Focus that enters Details ends below the photo once the photo has shrunk. */

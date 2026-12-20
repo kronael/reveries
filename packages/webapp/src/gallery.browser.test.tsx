@@ -1,6 +1,6 @@
 /** Routed components submit server queries and keep selection and tag writes in memory. */
 import { act, screen, waitFor } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { worker } from './test/server'
@@ -142,6 +142,22 @@ describe('gallery routes', () => {
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'dog')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/dog'))
+  })
+
+  /** A tag lookup that returns after the search was cleared does not search. */
+  it('drops a late personal-tag lookup after Clear search', async () => {
+    seed()
+    worker.use(http.get('*/api/suggest.json', async () => {
+      await delay(400)
+      return HttpResponse.json({...suggested, tags: [{name: '@alice/dog', query: 'tag:"@alice/dog"', count: 1}]})
+    }))
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'dog')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
+    await delay(800)
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
   })
 
   it('RV102/RV165: ignores stored query and selection on a fresh home visit', async () => {
