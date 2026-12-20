@@ -729,7 +729,7 @@ func AllCommands() []Command {
 							Name:     "initial",
 							Aliases:  []string{"i"},
 							Boolean:  true,
-							Describe: "Run initial incremental import",
+							Describe: "Accepted for HomeGallery compatibility",
 						},
 						{
 							Name:     "update",

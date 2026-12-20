@@ -69,13 +69,13 @@ The pipeline is index → extract → database → server.
 3. `database create` groups media with sidecars and writes the catalogue.
 4. `serve` reads the catalogue, projects events, and serves the browser.
 
-[`reveries run import`](go/cmd/reveries/cli_import.go) runs the first three
-stages for configured sources. The server can run the import on startup and
-watch source directories when `server.importSources` and
-`server.watchSources` enable those actions. The
-[source watcher](go/internal/pipeline/import.go) polls a stable source
-fingerprint, waits for a quiet period, keeps changes that occur during an
-import, and retries a failed import.
+[`reveries run import`](go/cmd/reveries/cli_import.go), server startup, and
+source watches use the same [import pipeline](go/internal/pipeline/import.go).
+It takes new files in growing batches and publishes the catalogue after each
+batch. The server reloads each catalogue it sees. The `server.importSources`
+and `server.watchSources` settings default to true. The source watcher polls
+a stable source fingerprint, waits for a quiet period, keeps changes that
+occur during an import, and retries a failed import.
 
 The extractor uses ExifTool, FFmpeg, FFprobe, ImageMagick, libvips, and native
 Go image operations. It can also call registered HTTP services. The

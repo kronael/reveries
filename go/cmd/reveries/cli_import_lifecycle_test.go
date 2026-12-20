@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
@@ -34,6 +36,55 @@ func (writer *importReportWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
+type importBatchProbe struct {
+	database string
+	entries  int
+}
+
+func (*importBatchProbe) Name() string  { return "import-batch-probe" }
+func (*importBatchProbe) Phase() string { return "file" }
+
+func (probe *importBatchProbe) Extract(
+	_ context.Context, input plugins.ExtractionInput,
+) ([]plugins.ExtractionArtifact, error) {
+	if input.Filename != "10.jpg" {
+		return nil, nil
+	}
+	_, entries, err := readDatabase(probe.database)
+	probe.entries = len(entries)
+	return nil, err
+}
+
+func TestCLIImportPublishesFirstBatch(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	layout := newImportLifecycleLayout(t, runtime)
+	for i := range 11 {
+		filename := filepath.Join(layout.sourceDir, fmt.Sprintf("%02d.jpg", i))
+		writeImportLifecycleImage(t, filename, fmt.Sprintf("#%06x", i*0x110b09))
+	}
+	setNativeToolPath(t, "convert", "exiftool")
+	probe := &importBatchProbe{database: layout.database}
+	plugin := &plugins.Plugin{Name: "test", Version: "1.0.0"}
+	if err := runtime.plugins.RegisterExtractor(plugin, probe); err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	runtime.out = &output
+	err := runCLI(t.Context(), []string{
+		"run", "import", "--config", layout.configFile,
+	}, runtime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if probe.entries != 10 {
+		t.Fatalf("database entries during second batch = %d, want 10", probe.entries)
+	}
+	if output.String() != "imported 11 files, extracted 11, database 11 entries\n" {
+		t.Fatalf("import output = %q", output.String())
+	}
+	assertImportLifecycleState(t, layout, 11)
+}
+
 func TestCLIImportInitialUpdateAndFullPublishDurableState(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	layout := newImportLifecycleLayout(t, runtime)
@@ -49,9 +100,7 @@ func TestCLIImportInitialUpdateAndFullPublishDurableState(t *testing.T) {
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	wantInitial := "imported 1 files, extracted 1, database 1 entries\n" +
-		"imported 0 files, extracted 0, database 1 entries\n" +
-		"imported 0 files, extracted 0, database 1 entries\n"
+	wantInitial := "imported 1 files, extracted 1, database 1 entries\n"
 	if output.String() != wantInitial {
 		t.Fatalf("initial output = %q", output.String())
 	}

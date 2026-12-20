@@ -28,11 +28,10 @@ type Source struct {
 	ExcludeIfPresent string
 	MaxFileSize      string
 	Matcher          string
-	AddLimits        string
 	Offline          bool
 }
 
-// ImportOptions configures one transactional import attempt.
+// ImportOptions configures an import.
 type ImportOptions struct {
 	Sources                 []Source
 	StorageDir              string
@@ -48,13 +47,17 @@ type ImportOptions struct {
 	Logf                    func(string, ...any)
 }
 
-// ImportResult summarizes one completed import.
+// ImportResult summarizes an import across all completed batches.
 type ImportResult struct {
-	Indexed       int
-	Extracted     int
-	Entries       int
-	Changed       bool
-	LimitExceeded bool
+	Indexed   int
+	Extracted int
+	Entries   int
+	Changed   bool
+}
+
+type importBatchResult struct {
+	ImportResult
+	hasMore bool
 }
 
 // WatchOptions controls polling, debounce, maximum delay, and startup import.
@@ -65,10 +68,9 @@ type WatchOptions struct {
 	ImportOnStart bool
 }
 
-// Import runs index, extract, and database, then commits every online index
-// journal. Sources must not share an index file. A failed import removes the
-// journals it named itself and keeps those of a caller-named Journal for
-// recovery.
+// Import publishes the database and commits online index journals after each
+// batch. Sources must not share an index file. If a batch fails, Import removes
+// its auto-named journals and keeps caller-named journals for recovery.
 func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 	if len(options.Sources) == 0 {
 		return ImportResult{}, errors.New("import requires at least one source")
@@ -80,6 +82,23 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		}
 		indexFiles[source.IndexFile] = true
 	}
+	var result ImportResult
+	for {
+		batch, err := importBatch(ctx, options)
+		if err != nil {
+			return batch.ImportResult, err
+		}
+		result.Indexed += batch.Indexed
+		result.Extracted += batch.Extracted
+		result.Entries = batch.Entries
+		result.Changed = result.Changed || batch.Changed
+		if !batch.hasMore {
+			return result, nil
+		}
+	}
+}
+
+func importBatch(ctx context.Context, options ImportOptions) (importBatchResult, error) {
 	if options.Journal != "" {
 		return doImport(ctx, options, options.Journal)
 	}
@@ -97,8 +116,8 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 	return result, err
 }
 
-func doImport(ctx context.Context, options ImportOptions, journal string) (ImportResult, error) {
-	result := ImportResult{}
+func doImport(ctx context.Context, options ImportOptions, journal string) (importBatchResult, error) {
+	result := importBatchResult{}
 	allIndices := make([]string, 0, len(options.Sources))
 	updatedIndices := []string{}
 	for _, source := range options.Sources {
@@ -115,14 +134,14 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (Impor
 			Checksum: true, Journal: journal, Matcher: source.Matcher,
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent, MaxFileSize: source.MaxFileSize,
-			AddLimits: source.AddLimits, KeepKnown: true, Now: options.Now,
+			AddLimits: "10,20,1.2,200", KeepKnown: true, Now: options.Now,
 			Logf: options.Logf,
 		})
 		if err != nil {
 			return result, fmt.Errorf("index %s: %w", source.Directory, err)
 		}
 		result.Indexed += len(updated.Journal.Data.Adds) + len(updated.Journal.Data.Changes) + len(updated.Journal.Data.Removes)
-		result.LimitExceeded = result.LimitExceeded || updated.LimitExceeded
+		result.hasMore = result.hasMore || updated.LimitExceeded
 		updatedIndices = append(updatedIndices, source.IndexFile)
 	}
 	extractOptions := options.Extractor

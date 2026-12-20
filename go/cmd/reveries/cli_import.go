@@ -60,37 +60,6 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 			ImportOnStart: boolValue(invocation.values["importOnStart"], true),
 		}, report)
 	}
-	if boolValue(invocation.values["initial"], false) {
-		profiles := []struct{ limits, maximum string }{
-			{"10,20,1.2,200", "20M"}, {"2,5,1.1,30", "200M"}, {"1,2,1.05,10", ""},
-		}
-		for _, profile := range profiles {
-			for {
-				profileOptions := options
-				profileOptions.Sources = append([]gallerypipeline.Source(nil), options.Sources...)
-				for position := range profileOptions.Sources {
-					if profileOptions.Sources[position].Offline {
-						continue
-					}
-					profileOptions.Sources[position].AddLimits = profile.limits
-					if profile.maximum != "" {
-						profileOptions.Sources[position].MaxFileSize = profile.maximum
-					}
-				}
-				result, err := gallerypipeline.Import(ctx, profileOptions)
-				if err != nil {
-					return &cliExitError{Code: 1, Err: err}
-				}
-				if err := report(result, nil); err != nil {
-					return err
-				}
-				if !result.LimitExceeded {
-					break
-				}
-			}
-		}
-		return nil
-	}
 	result, err := gallerypipeline.Import(ctx, options)
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

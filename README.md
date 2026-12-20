@@ -34,9 +34,9 @@ runtime. The runtime image contains the Go executable, the built webapp, media
 tools, schemas, examples, and license notices.
 
 The pipeline is index → extract → database → server. `reveries run import`
-runs the first three stages for configured sources. The server can import on
-startup and watch sources for later changes. It reloads the database and event
-file without losing the last good generation when a replacement is invalid.
+runs the first three stages in batches. By default, the server imports on
+startup and watches sources for later changes. It reloads the database and
+event file and keeps the last good generation if a reload fails.
 
 The native server supplies sign-in with a password, Google or Facebook,
 per-user and public query filters, an admin page and an account page,
@@ -264,14 +264,10 @@ stores data at `/srv/data/reveries`, exposes Reveries on
 service serves embeddings at `/embeddings` and vision at `/vision`, and is
 limited to 3 GiB.
 
-The gallery server imports the sources when it starts, and two importers on
-the same files fail. Start the inference service, run the extraction, and then
-start the gallery:
+Start the gallery with Compose. The gallery shows each batch as it finishes.
 
 ```sh
 export REVERIES_DATA=/srv/data/reveries
-docker compose up -d inference
-docker compose --profile extraction run --rm extract
 docker compose up -d reveries
 ```
 

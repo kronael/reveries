@@ -84,16 +84,13 @@ the date line, a place up to 25 km away can be missed.
 
 ## Import and run
 
-The checked-in `docker-compose.yml` uses host networking. The gallery server
-imports the sources when it starts, and two importers on the same files fail.
-Start the inference service, run the import with the extraction profile, and
-then start the gallery:
+The checked-in `docker-compose.yml` uses host networking. Start the gallery
+with Compose. The server imports the sources on startup and shows each batch
+as it finishes.
 
 ```sh
 export REVERIES_UID=$(id -u)
 export REVERIES_GID=$(id -g)
-docker compose up -d inference
-docker compose --profile extraction run --rm extract
 docker compose up -d reveries
 ```
 
@@ -107,12 +104,6 @@ For a non-ML installation, leave `extractor.apiServer.url` empty and run the
 native image directly:
 
 ```sh
-docker run --rm --init --memory 512m --network host \
-  --user "$(id -u):$(id -g)" \
-  --volume "$REVERIES_DATA:/srv/data/reveries" \
-  --env REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
-  reveries:local run import
-
 docker run -d --name reveries --init --memory 512m --network host \
   --user "$(id -u):$(id -g)" \
   --volume "$REVERIES_DATA:/srv/data/reveries" \
