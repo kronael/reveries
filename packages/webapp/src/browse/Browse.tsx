@@ -313,10 +313,11 @@ export function Browse() {
     <Categories rows={categories} category={category} />
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
     {category === 'users' && <p className="note">Tags that users add for themselves, with the number of
-      photos each user tagged.{window.__homeGallery?.user?.admin &&
+      photos each user tagged. Ticking Show a user's tags adds their tags to Albums, Details and Edit tags.{window.__homeGallery?.user?.admin &&
         <> <a href={toAbsoluteUrl('admin/')}>Manage users</a></>}</p>}
     {!category ? (home.data || route.query) && <>
-      <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
+      <div className="search-caption"><h2>{!route.query ? 'Recent photos' : /[:()]/.test(route.query) ?
+          page.title : `Visual matches for “${route.query}”`}</h2>
         {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
         {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}

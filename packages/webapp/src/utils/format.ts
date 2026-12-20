@@ -75,8 +75,12 @@ const englishPlural = new Intl.PluralRules('en')
 export const plural = (count: number, noun: string) =>
   `${count.toLocaleString()} ${englishPlural.select(count) === 'one' ? noun : `${noun}s`}`
 
-export const countLabel = (page: Page) => plural(page.total, page.total > 0 &&
-  page.items.length === page.total && page.items.every(item => item.type === 'video') ? 'video' : 'photo')
+export function countLabel(page: Page) {
+  const videos = page.items.filter(item => item.type === 'video').length
+  const noun = videos && videos < page.items.length ? 'item'
+    : videos && videos === page.total ? 'video' : 'photo'
+  return plural(page.total, noun)
+}
 
 const dayFormat = new Intl.DateTimeFormat(undefined,
   {day: 'numeric', month: 'short', year: 'numeric'})
