@@ -319,6 +319,8 @@ The workflow installs Chromium through `make prepare-browser`.
 `make prepare-models` downloads pinned model weights into `MODEL_DIR`.
 `CORPUS_DIR=/path/to/photos make prepare-corpus` downloads the licensed
 176-photo corpus and verifies every SHA256 against the checked-in manifest.
+Use an empty, test-only directory: files already there are verified in place,
+so a corpus downloaded for an older manifest fails its check.
 The [manifest](inference-api/tests/models/corpus.json) retains source credits.
 Eight synthetic photos come from checked-in fixtures.
 Cached files must pass the same checks. Missing inputs and changed bytes fail
