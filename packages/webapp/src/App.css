@@ -315,8 +315,8 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 
 .search-caption {
   display: flex; align-items: center; gap: var(--space-2); padding-bottom: var(--space-2);
-  overflow: hidden; overflow-wrap: anywhere;
+  overflow: hidden;
 }
-.search-caption h2 { min-width: 0; }
-.search-caption span { color: var(--ink-2); font-size: 14px; }
+.search-caption h2 { min-width: 0; overflow-wrap: anywhere; }
+.search-caption span { color: var(--ink-2); font-size: 14px; white-space: nowrap; flex-shrink: 0; }
 .search-caption button { flex-shrink: 0; margin-left: auto; }
