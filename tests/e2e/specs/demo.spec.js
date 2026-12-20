@@ -142,7 +142,7 @@ if (process.env.DEMO_PHASE === 'restart') {
       await categories.getByRole('button', { name: 'Albums', exact: true }).click()
       const folder = page.locator('[data-group="folder:family/beach"]')
       await expect(folder).toContainText('family/beach')
-      await expect(folder).toContainText('2 photos')
+      await expect(folder).toContainText('2 items')
       await folder.click()
       await expect(page.locator('.page-title')).toContainText('family/beach')
       await expect(photo(page, 'family/beach/wenduine.jpg')).toBeVisible()
