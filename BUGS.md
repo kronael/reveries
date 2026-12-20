@@ -509,3 +509,17 @@ people does not reach them.
 - **Source:** `packages/webapp/src/browse/Browse.tsx`, face descriptors from the vision service
 - **Status:** decision — needs the owner
 - **Fix:** proposal: a "Photos with people" entry backed by `object:person` beside the face groups, and a face score floor that drops animal faces from grouping.
+
+## RV220 — An unreadable config file is reported as missing (2026-12-21, open)
+
+`ReadConfig` (`go/internal/cli/read_config.go:52-56`) answers every `os.ReadFile`
+error with "Configuration file … does not exist". A file the gallery's uid
+cannot read, such as one owned by another user with mode 0600, therefore
+looks absent, and the owner on the Pi looked for a file that was there.
+
+- **Severity:** low
+- **Scope:** configuration loading
+- **Affected:** a host where the config belongs to a different uid than the container user
+- **Source:** `go/internal/cli/read_config.go` `ReadConfig`
+- **Status:** open
+- **Fix:** say "does not exist" only for `fs.ErrNotExist` and print the real error otherwise; the message is part of the CLI contract, so the change needs sign-off.
