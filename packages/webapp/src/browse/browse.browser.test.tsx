@@ -356,9 +356,10 @@ describe('basic browse', () => {
   })
 
   /** Free text is labelled as visual matches; a mixed result counts items. */
-  it('labels free-text results as visual matches and counts mixed results as items', async () => {
+  it('shows the server title of free-text results and counts mixed results as items', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'a horse',
-      searchPage: {...searchPage([item({id: 'one'}), item({id: 'clip', type: 'video'})]), title: 'a horse'}}
+      searchPage: {...searchPage([item({id: 'one'}), item({id: 'clip', type: 'video'})]),
+        title: 'Visual matches for “a horse”'}}
     renderGallery('/search/a%20horse')
     expect(await screen.findByRole('heading', {name: 'Visual matches for “a horse”'})).toBeTruthy()
     expect(screen.getByText('2 items')).toBeTruthy()
@@ -612,7 +613,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('red boat')
     await userEvent.keyboard('{Enter}')
-    await screen.findByRole('heading', {name: 'Visual matches for “red boat”'})
+    await screen.findByRole('heading', {name: /red boat/})
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByText(/^Describe a photo/)).toBeNull()
     await userEvent.click(await screen.findByRole('button', {name: 'Select photos'}))

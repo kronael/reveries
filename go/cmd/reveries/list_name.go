@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -36,6 +37,13 @@ func listTitle(text string, parsed *query.Node) string {
 	if root.Type == "terms" {
 		terms = root.Value.([]*query.Node)
 	}
+	if slices.ContainsFunc(terms, func(term *query.Node) bool { return term.Type != "text" && term.Type != "value" }) {
+		return listLabels(text, parsed, terms)
+	}
+	return "Visual matches for “" + text + "”"
+}
+
+func listLabels(text string, parsed *query.Node, terms []*query.Node) string {
 	first := terms[0]
 	cut := strings.IndexFunc(text, unicode.IsSpace)
 	if len(terms) > 1 && cut > 0 && first.Type == "keyValue" && (first.Key == "similar" || first.Key == "face") {

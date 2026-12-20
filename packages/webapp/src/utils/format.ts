@@ -75,11 +75,11 @@ const englishPlural = new Intl.PluralRules('en')
 export const plural = (count: number, noun: string) =>
   `${count.toLocaleString()} ${englishPlural.select(count) === 'one' ? noun : `${noun}s`}`
 
+/** Only a complete page of one kind says photos or videos; anything else says items. */
 export function countLabel(page: Page) {
-  const videos = page.items.filter(item => item.type === 'video').length
-  const noun = videos && videos < page.items.length ? 'item'
-    : videos && videos === page.total ? 'video' : 'photo'
-  return plural(page.total, noun)
+  const complete = page.items.length === page.total
+  const kind = (type: string) => complete && page.items.every(item => item.type === type)
+  return plural(page.total, !page.total || kind('image') ? 'photo' : kind('video') ? 'video' : 'item')
 }
 
 const dayFormat = new Intl.DateTimeFormat(undefined,
