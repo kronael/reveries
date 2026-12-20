@@ -461,11 +461,11 @@ func statEntry(relative, filename string, info os.FileInfo, created time.Time) E
 		entry.UID = stat.Uid
 		entry.GID = stat.Gid
 		entry.Rdev = uint64(stat.Rdev)
-		entry.Blksize = stat.Blksize
+		entry.Blksize = int64(stat.Blksize)
 		entry.Ino = stat.Ino
 		entry.Blocks = stat.Blocks
-		atime := time.Unix(stat.Atim.Sec, stat.Atim.Nsec)
-		ctime := time.Unix(stat.Ctim.Sec, stat.Ctim.Nsec)
+		atime := time.Unix(stat.Atim.Unix())
+		ctime := time.Unix(stat.Ctim.Unix())
 		entry.AtimeMs = unixMillis(atime)
 		entry.CtimeMs = unixMillis(ctime)
 	}
