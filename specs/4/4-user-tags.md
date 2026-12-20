@@ -33,10 +33,10 @@ see; the server hides other users' tags from search items, entry details,
 suggestions and browse rails, and shows them to the owner and to followers.
 Users is a browse category whose sections are the users, each with picture,
 name, a Show their tags switch and one rail of that user's tag cards. The Tag
-panel has an Only for me checkbox that prefixes the user's name.
+panel has an Add to my tags checkbox that prefixes the user's name.
 
 ```text
-Tag panel, Only for me ──► addTag "@alice/summer" ──► POST /api/events (owner = user)
+Tag panel, Add to my tags ──► addTag "@alice/summer" ──► POST /api/events (owner = user)
                                                             │
                                                      events file, unchanged format
                                                             │
@@ -153,7 +153,7 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
    `browse.browser.test.tsx` checks two rows with pictures and a checkbox
    posting `user=bob&show=1`. The user's own row has no checkbox.
 
-10. The Tag panel shows Only for me to a signed-in user. The checkbox is off
+10. The Tag panel shows Add to my tags to a signed-in user. The checkbox is off
     by default and stays with the other preferences
     (`packages/webapp/src/store/single-view-store.ts:3-23`). When on, a
     committed name without an owner is sent as `@<username>/<name>`.
@@ -162,7 +162,7 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
     One switch keeps shared tags as the default. Recent tags owned by a user
     already carry the prefix.
 
-    `packages/webapp/src/gallery.browser.test.tsx` checks that Only for me
+    `packages/webapp/src/gallery.browser.test.tsx` checks that Add to my tags
     sends `summer` as `@alice/summer` and keeps `@alice/beach` unchanged.
     With the checkbox off, Add sends `summer`.
 
@@ -209,7 +209,7 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
 - Users `/browse/users`: the rows above. The checkbox is absent on the viewer's
   own row. The row for a user without tags reads No tags yet.
 - Photos of a tag card: `/photos?q=tag:"@alice/summer"`, heading `summer`.
-- Tag panel: Only for me under Add tag for a signed-in user; the chips show the
+- Tag panel: Add to my tags under Add tag for a signed-in user; the chips show the
   stored names.
 - Account `/auth/`: unchanged; `follows` has no form there.
 
@@ -269,7 +269,7 @@ Nothing.
 - `packages/webapp/src/routes.ts`, `packages/webapp/src/AppRoutes.tsx` — the
   `users` category.
 - `packages/webapp/src/browse/Browse.tsx` — the row heading's picture and switch.
-- `packages/webapp/src/panels/TagPanel.tsx` — Only for me.
+- `packages/webapp/src/panels/TagPanel.tsx` — Add to my tags.
 - `packages/webapp/src/store/single-view-store.ts` — the remembered checkbox.
 - `tests/e2e/specs/users.spec.js` — two users, one personal tag, follow, see.
 - `SCREENS.md`, `FLOWS.md`, `ARCHITECTURE.md`, `QUERIES.md` — the Users row, the

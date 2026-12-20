@@ -47,7 +47,7 @@ directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
 
 - People groups faces automatically and lets you name a group once.
 - Users shows each user's tags and lets you choose whose tags appear elsewhere.
-  The Tag panel's Only for me adds personal tags.
+  The Tag panel's Add to my tags adds personal tags.
 
 ## Development
 

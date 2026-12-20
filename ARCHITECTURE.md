@@ -577,7 +577,7 @@ Following controls display, not query matching or access to tag data. Sidecar
 export preserves personal tag prefixes. A deleted user's tags keep their
 prefix and remain visible to followers.
 
-The Tag panel's Only for me prefixes unowned names with `@<username>/`.
+The Tag panel's Add to my tags prefixes unowned names with `@<username>/`.
 The checkbox defaults to off and persists with browser preferences. Current
 and Recent tags keep their stored names. Only the owner can add or remove
 a personal tag; anyone who sees a photo can change its shared tags.
