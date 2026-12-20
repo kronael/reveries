@@ -1,7 +1,0 @@
----
-- name: Install the Reveries development instance
-  hosts: all
-  become: true
-  gather_facts: false
-  roles:
-    - reveries

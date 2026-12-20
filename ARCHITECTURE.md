@@ -894,8 +894,7 @@ required skip.
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
 [end-to-end fixtures and flows](tests/e2e/README.md), and
 [image targets](scripts/image.mk). Runtime image checks enforce 512 MiB for
-the gallery and 3 GiB for the inference app. The
-[Ansible role](deploy/ansible/README.md) manages the development deployment.
+the gallery and 3 GiB for the inference app.
 
 ## Architectural decisions
 

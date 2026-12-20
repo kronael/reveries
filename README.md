@@ -277,8 +277,6 @@ docker compose up -d reveries
 
 The inference service is optional. Without it, gallery browsing and the
 native pipeline still work, while ML-backed features are unavailable.
-The [Ansible role](deploy/ansible/README.md) manages the development instance
-through `reveries_dev.service` and its Compose configuration.
 
 ## Extensions and plugins
 

@@ -122,8 +122,7 @@ docker run -d --name reveries --init --memory 512m --network host \
 
 ## System service
 
-`deploy/ansible/` owns the reviewed development systemd/Compose deployment.
-For another instance, use a systemd unit whose working directory contains its
+For a system service, use a systemd unit whose working directory contains its
 Compose file and whose start/stop commands are `docker compose up` and
 `docker compose down`. Keep the durable instance directory outside the source
 checkout and do not delete it when removing the service.
