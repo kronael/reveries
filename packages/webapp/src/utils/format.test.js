@@ -24,6 +24,8 @@ test('numeric and ExifTool clock durations display valid times', () => {
     [3600, '1:00:00'],
     ['00:00:01.000000000', '00:01'],
     ['01:02:03.500', '1:02:04'],
+    ['1.00 s', '00:01'],
+    ['75.4 s', '01:15'],
   ]) {
     assert.equal(humanizeDuration(duration), expected)
   }
@@ -31,7 +33,7 @@ test('numeric and ExifTool clock durations display valid times', () => {
 
 /** Invalid media durations throw an error. */
 test('invalid media durations surface an error', () => {
-  for (const duration of [-1, Infinity, NaN, '', 'bad', '01::02']) {
+  for (const duration of [-1, Infinity, NaN, '', 'bad', '01::02', '5 min', ' s']) {
     assert.throws(() => humanizeDuration(duration), /Invalid media duration/)
   }
 })

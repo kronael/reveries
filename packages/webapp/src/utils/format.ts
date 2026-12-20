@@ -1,7 +1,8 @@
 import type { FormatUtils } from './FormatUtils'
 
 export const humanizeDuration = (duration: number | string) => {
-  const parts = typeof duration === 'string' ? duration.split(':') : []
+  const clock = typeof duration === 'string' ? duration.replace(/^(\d+(?:\.\d+)?) s$/, '$1') : ''
+  const parts = typeof duration === 'string' ? clock.split(':') : []
   if (parts.length > 3 || parts.some(part => !/^\d+(?:\.\d+)?$/.test(part))) {
     throw new Error(`Invalid media duration: ${duration}`)
   }
