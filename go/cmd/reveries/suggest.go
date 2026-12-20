@@ -93,7 +93,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			visible[metadata.item.ID] = true
 		}
 		for _, tag := range metadata.tags {
-			if user.canShowTag(tag.Name) && strings.HasPrefix(tag.lower, prefix) {
+			if user.canShowTag(tag.Name) && tagMatches(tag.lower, prefix) {
 				addSuggestion(tags, tag, metadata)
 			}
 		}
@@ -151,6 +151,16 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		}
 	}
 	gallery.writeAnswer(writer, request, generation, body)
+}
+
+// tagMatches takes a personal tag, @user/name, on the name as well as the
+// stored text, so what its author typed finds it.
+func tagMatches(lower, prefix string) bool {
+	if strings.HasPrefix(lower, prefix) {
+		return true
+	}
+	_, name, personal := strings.Cut(lower, "/")
+	return personal && strings.HasPrefix(lower, "@") && strings.HasPrefix(name, prefix)
 }
 
 func addSuggestion(rows map[*suggestion]*suggestion, template *suggestion, metadata *entryMetadata) {
