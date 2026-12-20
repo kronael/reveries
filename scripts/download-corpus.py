@@ -45,7 +45,7 @@ def get_urls(titles: list[str]) -> dict[str, str]:
                 "titles": "|".join(batch),
                 "prop": "imageinfo",
                 "iiprop": "url",
-                "iiurlwidth": 1600,
+                "iiurlwidth": 1280,
             }
         )
         result = json.loads(
