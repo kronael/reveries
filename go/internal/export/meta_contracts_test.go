@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/database"
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/extractor"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/database"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/extractor"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 func TestExportMetaRoundTripsTagsDateAndGPSThroughNativeImport(t *testing.T) {

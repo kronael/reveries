@@ -10,7 +10,7 @@ import (
 	"os"
 	"strings"
 
-	galleryplugin "github.com/reveries-gallery/reveries/go/internal/plugin"
+	galleryplugin "github.com/kronael/reveries/go/internal/plugin"
 	"golang.org/x/term"
 )
 

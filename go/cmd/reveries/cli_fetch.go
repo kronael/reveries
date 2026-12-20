@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	galleryfetch "github.com/reveries-gallery/reveries/go/internal/fetch"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	galleryfetch "github.com/kronael/reveries/go/internal/fetch"
 )
 
 func runFetchCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

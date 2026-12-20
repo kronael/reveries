@@ -8,9 +8,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 // FilterOptions selects entries retained in a database rewrite.

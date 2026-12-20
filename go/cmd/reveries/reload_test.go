@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func TestDatabaseWatcherLoadsChangesBeforeStartup(t *testing.T) {

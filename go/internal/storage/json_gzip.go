@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/atomicfile"
 )
 
 func readJSONGzipFile(filename string, target any) error {

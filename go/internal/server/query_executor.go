@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 // QuerySettings is what the server's query executor is built from.

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 const (

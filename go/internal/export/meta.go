@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/events"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 // MetaOptions selects a database, events, indices, change cutoff, and dry-run mode.

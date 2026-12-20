@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var MediaCacheFileType = common.NewGalleryFileType(

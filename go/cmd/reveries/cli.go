@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 const defaultVersion = "1.20.0"

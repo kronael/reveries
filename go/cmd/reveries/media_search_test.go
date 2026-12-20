@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 func mediaEntry(index int, fields string) json.RawMessage {

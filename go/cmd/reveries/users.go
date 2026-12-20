@@ -12,8 +12,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/server"
 	"gopkg.in/yaml.v3"
 )
 

@@ -1,6 +1,6 @@
 package server
 
-import "github.com/reveries-gallery/reveries/go/internal/common"
+import "github.com/kronael/reveries/go/internal/common"
 
 const defaultWebappTitle = "Reveries"
 

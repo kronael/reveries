@@ -1,6 +1,6 @@
 package plugins
 
-import "github.com/reveries-gallery/reveries/go/internal/storage"
+import "github.com/kronael/reveries/go/internal/storage"
 
 // GalleryArtifactSuffixes are the artifact suffixes the gallery keeps for
 // itself: what its own extractors write, and the legacy similarity embeddings

@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func TestGenerationPublishesEventMetadataAndRetainsOldSnapshot(t *testing.T) {

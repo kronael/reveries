@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
 )
 
 func TestMissingDatabaseLoadsAsUnavailableGallery(t *testing.T) {

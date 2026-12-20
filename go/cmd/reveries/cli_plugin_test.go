@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 type cliTestExtractor struct{}

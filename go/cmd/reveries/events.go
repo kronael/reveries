@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 const eventsMissingMessage = "Events file does not exist yet. " +

@@ -1,6 +1,6 @@
 package server
 
-import "github.com/reveries-gallery/reveries/go/internal/common"
+import "github.com/kronael/reveries/go/internal/common"
 
 // DatabaseLogModule is the @home-gallery/logger module name the database route
 // logs under.

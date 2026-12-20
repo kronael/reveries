@@ -5,7 +5,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 func methods(next http.Handler, allowed ...string) http.Handler {

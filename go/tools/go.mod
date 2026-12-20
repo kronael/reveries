@@ -1,4 +1,4 @@
-module github.com/reveries-gallery/reveries/go/tools
+module github.com/kronael/reveries/go/tools
 
 go 1.27.5
 

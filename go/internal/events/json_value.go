@@ -13,7 +13,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 type jsonKind uint8

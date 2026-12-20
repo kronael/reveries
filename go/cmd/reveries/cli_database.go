@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	gallerydatabase "github.com/reveries-gallery/reveries/go/internal/database"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	gallerydatabase "github.com/kronael/reveries/go/internal/database"
 )
 
 func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

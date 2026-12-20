@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 type zipMember struct {

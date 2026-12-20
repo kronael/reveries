@@ -1,6 +1,6 @@
 package extractor
 
-import "github.com/reveries-gallery/reveries/go/internal/common"
+import "github.com/kronael/reveries/go/internal/common"
 
 // VideoFramesLogModule is the @home-gallery/logger module name the frame
 // extraction logs under.

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	gallerycast "github.com/reveries-gallery/reveries/go/internal/cast"
+	gallerycast "github.com/kronael/reveries/go/internal/cast"
 )
 
 func runCastCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/query"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 const searchFirstID = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var (

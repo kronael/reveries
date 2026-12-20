@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 type importLifecycleLayout struct {

@@ -4,7 +4,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 // ParseIntJS mirrors parseInt with radix ten: the value is converted to a

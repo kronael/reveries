@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var ErrMediaFilesMissing = errors.New("media files array is missing or empty")

@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 // answerCacheBytes caps the answer bodies and request keys one generation keeps.

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/export"
-	"github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/export"
+	"github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 const tripTag = "journey/trip/Lisbon June 2024"

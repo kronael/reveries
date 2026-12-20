@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/database"
-	"github.com/reveries-gallery/reveries/go/internal/extractor"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/database"
+	"github.com/kronael/reveries/go/internal/extractor"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 // Source is one source directory and its durable index.

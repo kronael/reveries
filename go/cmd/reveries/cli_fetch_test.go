@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func TestCLIFetchUsesConfiguredEventsWithExplicitDatabaseAndStorage(t *testing.T) {

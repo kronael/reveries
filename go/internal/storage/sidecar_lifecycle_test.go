@@ -17,10 +17,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/extractor"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	"github.com/kronael/reveries/go/internal/extractor"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 const oldXMP = `<?xml version="1.0"?>` +

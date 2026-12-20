@@ -7,10 +7,10 @@ import (
 	"os"
 	"slices"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	galleryexport "github.com/reveries-gallery/reveries/go/internal/export"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/events"
+	galleryexport "github.com/kronael/reveries/go/internal/export"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 type galleryGeneration struct {

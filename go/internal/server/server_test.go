@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 func TestDefaultIPWhitelistRulesAllowLoopback(t *testing.T) {

@@ -3,7 +3,7 @@ package main
 import (
 	"net/http"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 type pluginAPIResponse struct {

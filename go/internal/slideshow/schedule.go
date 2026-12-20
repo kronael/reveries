@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 type photo struct {

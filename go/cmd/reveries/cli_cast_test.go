@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	gallerycast "github.com/reveries-gallery/reveries/go/internal/cast"
+	gallerycast "github.com/kronael/reveries/go/internal/cast"
 )
 
 type failAfterWriter struct{ writes int }

@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 // embeddingStub is an inference service. It answers the vector registered for

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 func TestDateSortMatchesGenericSort(t *testing.T) {

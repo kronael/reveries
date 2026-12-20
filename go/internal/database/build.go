@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	"github.com/kronael/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/common"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 // BuildOptions identifies the indices, storage, output, and remote mappings.

@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"time"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	"github.com/reveries-gallery/reveries/go/internal/extractor"
-	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/extractor"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

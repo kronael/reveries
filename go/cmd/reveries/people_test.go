@@ -11,8 +11,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 const peopleModel = "opencv/face_recognition_sface@test"

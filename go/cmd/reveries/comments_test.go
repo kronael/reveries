@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 const (

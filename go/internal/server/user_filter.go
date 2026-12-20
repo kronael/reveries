@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 // UserFilter ANDs each user's configured filter onto that user's queries. It

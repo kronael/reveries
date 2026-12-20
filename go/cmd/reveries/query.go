@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/query"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 // query selects from entries what text asks for, as the user behind request

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 // TransformRule is one AST rewrite. A nil Types, Keys or Ops matches any

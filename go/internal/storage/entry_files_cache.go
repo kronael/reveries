@@ -7,7 +7,7 @@ import (
 	"os"
 	"regexp"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var sha1Pattern = regexp.MustCompile(`^[0-9a-f]{40}$`)

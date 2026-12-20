@@ -3,9 +3,9 @@ package main
 import (
 	"fmt"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	galleryexport "github.com/reveries-gallery/reveries/go/internal/export"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	galleryexport "github.com/kronael/reveries/go/internal/export"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {

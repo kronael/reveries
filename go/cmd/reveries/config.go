@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/cli"
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/server"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 

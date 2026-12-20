@@ -1,6 +1,6 @@
 package server
 
-import "github.com/reveries-gallery/reveries/go/internal/query"
+import "github.com/kronael/reveries/go/internal/query"
 
 // QueryContextLogModule is the @home-gallery/logger module name the query
 // context logs under.

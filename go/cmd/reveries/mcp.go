@@ -13,9 +13,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/server"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/server"
 )
 
 type mcpSearchInput struct {

@@ -17,8 +17,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func TestPushEventRejectsBadRequestsBeforePersistence(t *testing.T) {

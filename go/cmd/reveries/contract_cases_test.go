@@ -22,9 +22,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	"github.com/kronael/reveries/go/internal/events"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 type preparedCommandContract struct {

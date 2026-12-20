@@ -18,11 +18,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	gallerypipeline "github.com/reveries-gallery/reveries/go/internal/pipeline"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/query"
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/common"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 const shutdownTimeout = 5 * time.Second

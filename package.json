@@ -19,7 +19,7 @@
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "https://github.com/reveries-gallery/reveries.git"
+    "url": "https://github.com/kronael/reveries.git"
   },
   "workspaces": [
     "./packages/*",

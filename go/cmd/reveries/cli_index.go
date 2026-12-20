@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 type cliExitError struct {

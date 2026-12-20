@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func TestCompareFaces(t *testing.T) {

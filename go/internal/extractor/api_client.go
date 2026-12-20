@@ -13,7 +13,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 // ErrorThreshold is the number of consecutive failures after which an API

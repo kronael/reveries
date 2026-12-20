@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 func TestCollectJobsMatchesJPEGCompanions(t *testing.T) {

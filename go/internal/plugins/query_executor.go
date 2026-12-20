@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 // QueryPlugin is a registered query extension. A zero Order sorts as one, so

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func TestProjectEventsKeepsEntryOrderAndAppliesAnEventOnce(t *testing.T) {

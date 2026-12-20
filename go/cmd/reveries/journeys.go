@@ -3,9 +3,9 @@ package main
 import (
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	"github.com/reveries-gallery/reveries/go/internal/journeys"
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/journeys"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func journeyEvents(entries []*query.Entry) []events.Event {

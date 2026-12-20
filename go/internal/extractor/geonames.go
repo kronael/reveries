@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/atomicfile"
 )
 
 const geoNamesRadius = 25.0

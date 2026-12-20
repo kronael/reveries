@@ -19,8 +19,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 // Options selects the remote and local merge behavior.

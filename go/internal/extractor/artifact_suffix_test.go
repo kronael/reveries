@@ -3,7 +3,7 @@ package extractor
 import (
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 func TestEveryJSONArtifactThePipelineWritesIsReservedFromServices(t *testing.T) {

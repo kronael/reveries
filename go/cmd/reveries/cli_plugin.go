@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

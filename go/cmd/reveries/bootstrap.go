@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 func (gallery *Gallery) bootstrapPage(request *http.Request, generation *galleryGeneration, share sharedPage) (searchPage, string, int, error) {

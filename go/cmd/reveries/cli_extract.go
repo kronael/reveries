@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	gallerycli "github.com/reveries-gallery/reveries/go/internal/cli"
-	"github.com/reveries-gallery/reveries/go/internal/extractor"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/extractor"
 )
 
 func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

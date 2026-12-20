@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func browseTestGallery(t *testing.T) *Gallery {
@@ -879,8 +879,8 @@ func TestBrowseGroupsTakeTheRunnerUpWhenTheCoverIsTaken(t *testing.T) {
 	}
 	want := map[string]string{
 		"All of 2024": fmt.Sprintf("%040x", 1),
-		"cars":       fmt.Sprintf("%040x", 2),
-		"solo":       fmt.Sprintf("%040x", 1),
+		"cars":        fmt.Sprintf("%040x", 2),
+		"solo":        fmt.Sprintf("%040x", 1),
 	}
 	if !maps.Equal(covers, want) {
 		t.Fatalf("covers = %v, want %v", covers, want)
@@ -899,8 +899,8 @@ func TestBrowseGroupsKeepTheCoverWhenTheRunnerUpIsTaken(t *testing.T) {
 	}
 	want := map[string]string{
 		"All of 2024": fmt.Sprintf("%040x", 1),
-		"Trips":      fmt.Sprintf("%040x", 2),
-		"cars":       fmt.Sprintf("%040x", 1),
+		"Trips":       fmt.Sprintf("%040x", 2),
+		"cars":        fmt.Sprintf("%040x", 1),
 	}
 	if !maps.Equal(covers, want) {
 		t.Fatalf("covers = %v, want %v", covers, want)

@@ -3,7 +3,7 @@ package query
 import (
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 // DateKeys are the parts of a date a query can compare.

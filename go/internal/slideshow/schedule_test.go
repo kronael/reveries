@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func entryOf(t testing.TB, fields map[string]any) *query.Entry {

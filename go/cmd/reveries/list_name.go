@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func listName(text string) (title string, nameable bool) {

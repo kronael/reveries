@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var errNoFilter = errors.New("child.filter is not a function")

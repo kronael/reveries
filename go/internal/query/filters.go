@@ -1,6 +1,6 @@
 package query
 
-import "github.com/reveries-gallery/reveries/go/internal/common"
+import "github.com/kronael/reveries/go/internal/common"
 
 // existsTextKeys hold a value that simply has to be set.
 var existsTextKeys = []string{"make", "model", "country", "state", "city", "road"}

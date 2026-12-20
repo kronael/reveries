@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func TestNewQueryContextRefusesAComparisonNothingServes(t *testing.T) {

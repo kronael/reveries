@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-const galleryModule = "github.com/reveries-gallery/reveries/go"
+const galleryModule = "github.com/kronael/reveries/go"
 
 var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_-]+`)
 

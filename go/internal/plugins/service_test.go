@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 func TestServiceRegistryLoadsProbesExtractsAndCaches(t *testing.T) {

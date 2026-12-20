@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 func TestCLIHelpListsEveryCommand(t *testing.T) {

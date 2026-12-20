@@ -20,8 +20,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/reveries-gallery/reveries/go/internal/atomicfile"
-	"github.com/reveries-gallery/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 const Type = "home-gallery/fileindex@1.0"

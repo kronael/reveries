@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/reveries-gallery/reveries/go/internal/events"
-	galleryindex "github.com/reveries-gallery/reveries/go/internal/index"
-	"github.com/reveries-gallery/reveries/go/internal/plugins"
-	"github.com/reveries-gallery/reveries/go/internal/storage"
+	"github.com/kronael/reveries/go/internal/events"
+	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/storage"
 )
 
 func TestCLIDatabaseRemoveQueriesEventsWithoutPersistingTheirProjection(t *testing.T) {
