@@ -24,7 +24,7 @@ from tests.pipeline_harness import (
 )
 
 CORPUS_MANIFEST_SHA256 = (
-    "5350e477b75488a7711353c2825ad0fb619c9a529d01416b2f07b04773190ba9"
+    "ec646d21edada90680cf1d19649e272b5ca67c5846c31663dc8a73e859c66109"
 )
 DEFAULT_REVERIES_BIN = Path(__file__).resolve().parents[3] / "go/dist/reveries"
 DEFAULT_INFERENCE_PYTHON = Path(sys.executable)

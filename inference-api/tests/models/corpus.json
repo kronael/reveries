@@ -2751,9 +2751,9 @@
   "positive_object": "cat-window.jpg",
   "positive_face": "cars/volkswagen-golf-i-cabriolet-gl-img-9598.jpg",
   "face_crop": [
-    830,
-    30,
-    1020,
-    230
+    600,
+    0,
+    720,
+    120
   ]
 }
