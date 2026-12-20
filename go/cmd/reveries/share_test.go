@@ -51,7 +51,9 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			routes := gallery.routes()
 			unknown := adminCall{path: base + "auth/share/unknown"}.serve(routes)
 			if unknown.Code != http.StatusNotFound || len(unknown.Result().Cookies()) != 0 ||
-				!strings.Contains(unknown.Body.String(), "This share link is not valid") {
+				!strings.Contains(unknown.Body.String(), "This share link is not valid") ||
+				!strings.Contains(unknown.Body.String(), "Ask the person who sent it for a new link") ||
+				!strings.HasPrefix(unknown.Header().Get("Content-Type"), "text/html") {
 				t.Errorf("unknown share = %d %s, cookies %v", unknown.Code,
 					unknown.Body, unknown.Result().Cookies())
 			}

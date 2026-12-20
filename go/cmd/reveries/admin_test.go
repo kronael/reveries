@@ -298,8 +298,8 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 
 	created := postAs("root:rootpw", "/admin/users/anna/share", nil).serve(routes)
-	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "../../" {
-		t.Fatalf("create share: status %d to %q, want 303 to ../../",
+	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "../../?shared=anna#user-anna" {
+		t.Fatalf("create share: status %d to %q, want 303 to anna's row",
 			created.Code, created.Header().Get("Location"))
 	}
 	share := regexp.MustCompile(`(?m)^\s+share: ([A-Z2-7]{26})$`).FindSubmatch(readBytes(t, file))
@@ -321,7 +321,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 	cancelled := postAs("root:rootpw", "/admin/users/anna/cancel-share", nil).serve(routes)
 	if cancelled.Code != http.StatusSeeOther ||
-		cancelled.Header().Get("Location") != "../../" {
+		cancelled.Header().Get("Location") != "../../?unshared=anna#user-anna" {
 		t.Fatalf("cancel share: status %d to %q", cancelled.Code, cancelled.Header().Get("Location"))
 	}
 	if strings.Contains(string(readBytes(t, file)), "share:") {
@@ -638,9 +638,24 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	if got := added.Header().Get("Location"); got != "./?added=carol#user-carol" {
 		t.Fatalf("add redirects to %q", got)
 	}
+	saved := postAs("root:rootpw", "/admin/users", url.Values{"username": {"bob"}, "filter": {"id:0"}}).serve(routes)
+	if got := saved.Header().Get("Location"); got != "./?saved=bob#user-bob" {
+		t.Fatalf("save redirects to %q", got)
+	}
 	page := getPage(routes, "/admin/?added=carol", "root:rootpw")
 	if !strings.Contains(page, "carol added. Sees 1 photo.") || !strings.Contains(page, `id="user-carol"`) {
 		t.Errorf("the page lacks the added notice or the user's anchor: %.600s", page)
+	}
+	for query, want := range map[string]string{
+		"saved=carol": "carol saved. Sees 1 photo.", "shared=carol": "carol got a share link. Sees 1 photo.",
+		"unshared=carol": "carol lost the share link. Sees 1 photo.",
+	} {
+		if !strings.Contains(getPage(routes, "/admin/?"+query, "root:rootpw"), want) {
+			t.Errorf("?%s lacks %q", query, want)
+		}
+	}
+	if !strings.Contains(getPage(routes, "/admin/", "root:rootpw"), "Current access: 1 photo.") {
+		t.Error("the count is not labelled as current access")
 	}
 	if strings.Contains(getPage(routes, "/admin/?added=nobody", "root:rootpw"), "nobody added") {
 		t.Error("the page names a user that does not exist")

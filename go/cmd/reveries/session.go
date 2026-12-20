@@ -184,7 +184,13 @@ func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *h
 	index := shareIndex(users, request.PathValue("token"))
 	if index < 0 {
 		gallery.usersMutex.Unlock()
-		writeError(writer, http.StatusNotFound, "This share link is not valid")
+		err := pages.Denied(writer, http.StatusNotFound, pages.DeniedData{
+			Title: "This share link is not valid",
+			Hint:  "It may have been removed. Ask the person who sent it for a new link.",
+		})
+		if err != nil {
+			writeError(writer, http.StatusNotFound, "This share link is not valid")
+		}
 		return
 	}
 	user := users[index]

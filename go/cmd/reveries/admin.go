@@ -55,7 +55,8 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 func (gallery *Gallery) admin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !gallery.isAdmin(request) {
-			if err := pages.Denied(writer, http.StatusForbidden, gallery.publicBase()); err != nil {
+			if err := pages.Denied(writer, http.StatusForbidden, pages.DeniedData{
+				Title: "Only an admin may open this page", Back: gallery.publicBase()}); err != nil {
 				writeError(writer, http.StatusForbidden, "Only an admin may open this page")
 			}
 			return
@@ -89,22 +90,31 @@ func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Re
 	gallery.renderAdmin(writer, request, http.StatusOK, "", "./")
 }
 
-// notice words the result of the last change the redirect carries in its
-// query: a user added or deleted. count is what the added user sees.
+// notice words the result of the last change; the redirect carries it in its
+// query as one of these keys with the user's name. seen is what each user sees.
 func notice(query url.Values, seen map[string]int) string {
 	if name := query.Get("deleted"); name != "" {
 		return "Deleted " + name + ". They can no longer sign in or see photos."
 	}
-	name := query.Get("added")
-	count, found := seen[name]
-	if !found {
-		return ""
+	for key, done := range map[string]string{
+		"added": "added", "saved": "saved",
+		"shared": "got a share link", "unshared": "lost the share link",
+	} {
+		name := query.Get(key)
+		if count, found := seen[name]; found {
+			noun := "photos"
+			if count == 1 {
+				noun = "photo"
+			}
+			return fmt.Sprintf("%s %s. Sees %d %s.", name, done, count, noun)
+		}
 	}
-	noun := "photos"
-	if count == 1 {
-		noun = "photo"
-	}
-	return fmt.Sprintf("%s added. Sees %d %s.", name, count, noun)
+	return ""
+}
+
+// rowOf is the redirect to a user's row with the result key.
+func rowOf(back, key, username string) string {
+	return back + "?" + key + "=" + url.QueryEscape(username) + "#user-" + url.PathEscape(username)
 }
 
 func parseForm(writer http.ResponseWriter, request *http.Request) error {
@@ -145,10 +155,10 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 		return
 	}
 	if added {
-		redirect(writer, "./?added="+url.QueryEscape(username)+"#user-"+url.PathEscape(username))
+		redirect(writer, rowOf("./", "added", username))
 		return
 	}
-	redirect(writer, "./")
+	redirect(writer, rowOf("./", "saved", username))
 }
 
 func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *http.Request) {
@@ -168,7 +178,7 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 }
 
 func (gallery *Gallery) editAdminUser(
-	writer http.ResponseWriter, request *http.Request, back string,
+	writer http.ResponseWriter, request *http.Request, back, result string,
 	change func(user *userConfig) error,
 ) {
 	username := request.PathValue("name")
@@ -183,11 +193,14 @@ func (gallery *Gallery) editAdminUser(
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), back)
 		return
 	}
+	if result != "" {
+		back = rowOf(back, result, username)
+	}
 	redirect(writer, back)
 }
 
 func (gallery *Gallery) handleAdminInvite(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../", "", func(user *userConfig) error {
 		user.Invite = rand.Text()
 		user.Invited = time.Now().UTC().Format(time.RFC3339)
 		return nil
@@ -195,21 +208,21 @@ func (gallery *Gallery) handleAdminInvite(writer http.ResponseWriter, request *h
 }
 
 func (gallery *Gallery) handleAdminCancelInvite(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../", "", func(user *userConfig) error {
 		user.Invite, user.Invited = "", ""
 		return nil
 	})
 }
 
 func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../", "shared", func(user *userConfig) error {
 		user.Share = rand.Text()
 		return nil
 	})
 }
 
 func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../", "unshared", func(user *userConfig) error {
 		user.Share = ""
 		return nil
 	})
@@ -217,7 +230,7 @@ func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, reque
 
 func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("provider")
-	gallery.editAdminUser(writer, request, "../../../", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../../", "", func(user *userConfig) error {
 		if _, known := providers[name]; !known {
 			return fmt.Errorf("no sign-in provider %q", name)
 		}

@@ -8,7 +8,7 @@
 <section id="user-{{.Username}}">
   <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
   {{if .Name}}<p>{{.Name}}</p>{{end}}
-  <p>Sees {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
+  <p>Current access: {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
   {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
   {{$username := .Username}}
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>

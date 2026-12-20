@@ -128,10 +128,17 @@ func NoUser(writer http.ResponseWriter, status int, data NoUserData) error {
 	return render(writer, status, noUser, data)
 }
 
-// Denied writes the page an admin page shows to anyone else, with a link to
-// the gallery at back, built whole like Admin.
-func Denied(writer http.ResponseWriter, status int, back string) error {
-	return render(writer, status, denied, back)
+// DeniedData is what the page for a refused request shows: the Title, an
+// optional Hint on what to do next, and an optional Back link to the gallery.
+type DeniedData struct {
+	Title string
+	Hint  string
+	Back  string
+}
+
+// Denied writes the page for a refused request, built whole like Admin.
+func Denied(writer http.ResponseWriter, status int, data DeniedData) error {
+	return render(writer, status, denied, data)
 }
 
 func render(
