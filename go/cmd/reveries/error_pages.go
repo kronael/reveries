@@ -2,7 +2,6 @@ package main
 
 import (
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/server/pages"
@@ -64,12 +63,9 @@ func (gallery *Gallery) errorPage(status int) pages.DeniedData {
 	back := gallery.publicBase()
 	switch {
 	case status == http.StatusServiceUnavailable && gallery.notLoaded():
-		hint := "The gallery is building its catalog. Reload in a minute."
-		if count := gallery.entryCount(); count > 0 {
-			hint = "The gallery is building its catalog and has " +
-				strconv.Itoa(count) + " entries so far. Reload in a minute."
+		return pages.DeniedData{
+			Title: "Importing photos…", Hint: "The gallery is building its catalog. Reload in a minute.",
 		}
-		return pages.DeniedData{Title: "Importing photos…", Hint: hint}
 	case status == http.StatusNotFound:
 		return pages.DeniedData{
 			Title: "Not found", Hint: "There is nothing at this address.", Back: back,
