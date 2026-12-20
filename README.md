@@ -160,14 +160,14 @@ events, and extracted storage under one directory:
 
 ```yaml
 sources:
-  - dir: /srv/data/reveries_dev/photos
-    index: /srv/data/reveries_dev/photos.idx
+  - dir: /srv/data/reveries/photos
+    index: /srv/data/reveries/photos.idx
 storage:
-  dir: /srv/data/reveries_dev/storage
+  dir: /srv/data/reveries/storage
 database:
-  file: /srv/data/reveries_dev/database.db
+  file: /srv/data/reveries/database.db
 events:
-  file: /srv/data/reveries_dev/events.db
+  file: /srv/data/reveries/events.db
 extractor:
   apiServer:
     url: http://127.0.0.1:49180/embeddings
@@ -193,7 +193,7 @@ routes stay open.
 server:
   publicUrl: https://gallery.example/reveries/
   auth:
-    usersFile: /srv/data/reveries_dev/users.yml
+    usersFile: /srv/data/reveries/users.yml
     rules:
       - deny: all
     trustedProxies:
@@ -259,7 +259,7 @@ make image
 
 The default image names are `reveries:local` and
 `reveries-inference:local`. The checked-in Compose file uses host networking,
-stores data at `/srv/data/reveries_dev`, exposes Reveries on
+stores data at `/srv/data/reveries`, exposes Reveries on
 `127.0.0.1:49179`, and the one inference service on `127.0.0.1:49180`. The
 service serves embeddings at `/embeddings` and vision at `/vision`, and is
 limited to 3 GiB.
@@ -269,7 +269,7 @@ the same files fail. Start the inference service, run the extraction, and then
 start the gallery:
 
 ```sh
-export REVERIES_DATA=/srv/data/reveries_dev
+export REVERIES_DATA=/srv/data/reveries
 docker compose up -d inference
 docker compose --profile extraction run --rm extract
 docker compose up -d reveries

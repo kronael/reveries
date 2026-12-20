@@ -30,24 +30,24 @@ Create one durable directory for the instance. Its numeric owner must match
 the container user selected through `REVERIES_UID` and `REVERIES_GID`.
 
 ```sh
-export REVERIES_DATA=/srv/data/reveries_dev
+export REVERIES_DATA=/srv/data/reveries
 sudo mkdir -p "$REVERIES_DATA/photos" "$REVERIES_DATA/config"
 sudo chown -R "$(id -u):$(id -g)" "$REVERIES_DATA"
 ```
 
 Write `$REVERIES_DATA/config/reveries.config.yml`. Container paths use the
-same `/srv/data/reveries_dev` root:
+same `/srv/data/reveries` root:
 
 ```yaml
 sources:
-  - dir: /srv/data/reveries_dev/photos
-    index: /srv/data/reveries_dev/photos.idx
+  - dir: /srv/data/reveries/photos
+    index: /srv/data/reveries/photos.idx
 storage:
-  dir: /srv/data/reveries_dev/storage
+  dir: /srv/data/reveries/storage
 database:
-  file: /srv/data/reveries_dev/database.db
+  file: /srv/data/reveries/database.db
 events:
-  file: /srv/data/reveries_dev/events.db
+  file: /srv/data/reveries/events.db
 extractor:
   apiServer:
     url: http://127.0.0.1:49180/embeddings
@@ -109,14 +109,14 @@ native image directly:
 ```sh
 docker run --rm --init --memory 512m --network host \
   --user "$(id -u):$(id -g)" \
-  --volume "$REVERIES_DATA:/srv/data/reveries_dev" \
-  --env REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+  --volume "$REVERIES_DATA:/srv/data/reveries" \
+  --env REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
   reveries:local run import
 
 docker run -d --name reveries --init --memory 512m --network host \
   --user "$(id -u):$(id -g)" \
-  --volume "$REVERIES_DATA:/srv/data/reveries_dev" \
-  --env REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+  --volume "$REVERIES_DATA:/srv/data/reveries" \
+  --env REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
   reveries:local server
 ```
 

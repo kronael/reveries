@@ -41,9 +41,9 @@ RUN apt-get update -yy \
        libvips-tools \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --gid 10001 reveries \
-  && useradd --uid 10001 --gid reveries --home-dir /srv/data/reveries_dev \
+  && useradd --uid 10001 --gid reveries --home-dir /srv/data/reveries \
        --no-create-home --shell /usr/sbin/nologin reveries \
-  && install -d -o reveries -g reveries /app /srv/data/reveries_dev
+  && install -d -o reveries -g reveries /app /srv/data/reveries
 
 COPY --from=server --chown=reveries:reveries /out/reveries /app/reveries
 COPY --from=webapp --chown=reveries:reveries /build/packages/webapp/dist/ /app/public/
@@ -60,11 +60,11 @@ LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
 ENV GOMEMLIMIT=400MiB \
-    REVERIES_CONFIG=/srv/data/reveries_dev/config/reveries.config.yml \
+    REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
     REVERIES_WEBAPP_DIR=/app/public \
-    HOME=/srv/data/reveries_dev
+    HOME=/srv/data/reveries
 
-WORKDIR /srv/data/reveries_dev
+WORKDIR /srv/data/reveries
 
 USER 10001:10001
 
