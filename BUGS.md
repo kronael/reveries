@@ -481,3 +481,31 @@ directory's size with each entry, so the size matcher reports the directory.
 - **Source:** `go/internal/extractor/native_media_test.go:108`, `go/internal/index/index.go:648` (matcher), the journal replay test
 - **Status:** open
 - **Fix:** check whether native WebP detection reads `FileType` and accept the suffix there and in the test; build the journal fixture where a directory's size does not change, or ignore directory size in that assertion.
+
+## RV218 — A password user cannot sign out (2026-12-20, decision)
+
+Password sign-in uses HTTP Basic credentials that the browser keeps until it
+closes, so the Account page has no Sign out for them, while a share-link
+session can sign out. A usability walkthrough found both password users
+looking for Sign out and unable to end access from the app.
+
+- **Severity:** medium
+- **Scope:** password sign-in, Account page
+- **Affected:** every password user on a shared device
+- **Source:** `go/internal/server/auth.go`, `go/internal/server/pages/account.html`
+- **Status:** decision — needs the owner
+- **Fix:** proposal: a password sign-in form that issues the same revocable session cookie as a share link, and Sign out on the Account page.
+
+## RV219 — People groups animal faces and offers no photos of people (2026-12-20, decision)
+
+On the 176-photo corpus the only People group, "Unnamed person · 3 photos",
+holds a horse, an owl and a cat, and searching `people` finds nothing, while
+`object:person` finds 27 photos with people. A novice choosing People to find
+people does not reach them.
+
+- **Severity:** medium
+- **Scope:** People view, face grouping
+- **Affected:** galleries with animal photos
+- **Source:** `packages/webapp/src/browse/Browse.tsx`, face descriptors from the vision service
+- **Status:** decision — needs the owner
+- **Fix:** proposal: a "Photos with people" entry backed by `object:person` beside the face groups, and a face score floor that drops animal faces from grouping.
