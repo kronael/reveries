@@ -30,7 +30,7 @@ export function Details() {
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
     {!disabled('nav') && !route.shared && route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
-    {place && <p>{place}</p>}
+    {place ? <p>{place}</p> : !hasGeo && <p>Location not recorded</p>}
     {!disabled('map') && !route.shared && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({lat: String(entry.latitude),
       lng: String(entry.longitude), zoom: '14', q: route.query})}`)}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
     {entry.description && <p>{entry.description}</p>}

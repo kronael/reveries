@@ -34,6 +34,7 @@ export function Comments() {
         onChange={event => setText(event.target.value)} />
       <button className="primary" type="submit" disabled={!text.trim()}>Save</button>
     </form>}
+    {editable && <small>Everyone who can see this photo can read comments.</small>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

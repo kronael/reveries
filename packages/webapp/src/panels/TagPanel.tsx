@@ -45,8 +45,9 @@ export function TagPanel() {
       <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
       <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
     </form>
-    {user && <label><input type="checkbox" checked={personalTags}
-      onChange={event => setPersonalTags(event.target.checked)} /> Only for me</label>}
+    {user && <><label><input type="checkbox" checked={personalTags}
+      onChange={event => setPersonalTags(event.target.checked)} /> Add to my tags</label>
+    <small>Your tags are not private: other users can browse them under Users.</small></>}
     {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     <div className="chips">{chips.map(chip => <div key={chip.event.id}>

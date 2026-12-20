@@ -300,6 +300,7 @@ describe('media elements', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
+    expect(screen.getByText('Everyone who can see this photo can read comments.')).toBeTruthy()
     expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
     await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
     await userEvent.click(screen.getByRole('button', {name: 'Save'}))
@@ -313,6 +314,25 @@ describe('media elements', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
     await waitFor(() => expect(events).toHaveLength(3))
     expect(events[2].actions).toEqual([{action: 'removeComment', value: 'c1'}])
+  })
+
+  /** Details says so when no place or coordinates are recorded. */
+  it('Details says the location is not recorded without a place or coordinates', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
+      latitude: undefined, longitude: undefined}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    expect(await screen.findByText('Location not recorded')).toBeTruthy()
+  })
+
+  it('Details shows a recorded place instead of the not-recorded line', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', city: 'Brno'}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    expect(await screen.findByText('Brno')).toBeTruthy()
+    expect(screen.queryByText('Location not recorded')).toBeNull()
   })
 
   it('a share shows no comments and no comment field', async () => {

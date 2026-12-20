@@ -187,7 +187,8 @@ describe('gallery routes', () => {
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
-    const checkbox = screen.getByRole('checkbox', {name: 'Only for me'})
+    const checkbox = screen.getByRole('checkbox', {name: 'Add to my tags'})
+    expect(screen.getByText('Your tags are not private: other users can browse them under Users.')).toBeTruthy()
     expect((checkbox as HTMLInputElement).checked).toBe(false)
     await userEvent.click(checkbox)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')
@@ -215,7 +216,7 @@ describe('gallery routes', () => {
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
-    const remembered = screen.getByRole('checkbox', {name: 'Only for me'})
+    const remembered = screen.getByRole('checkbox', {name: 'Add to my tags'})
     expect((remembered as HTMLInputElement).checked).toBe(true)
     await userEvent.click(remembered)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
@@ -225,7 +226,7 @@ describe('gallery routes', () => {
   })
 
   /** Anonymous additions stay shared even when the browser remembers personal tags. */
-  it('omits Only for me without a user', async () => {
+  it('omits Add to my tags without a user', async () => {
     seed()
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {personalTags: true}}))
     const events: TagEvent[] = []
@@ -237,7 +238,7 @@ describe('gallery routes', () => {
     await menuAction('Select photos')
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
-    expect(screen.queryByRole('checkbox', {name: 'Only for me'})).toBeNull()
+    expect(screen.queryByRole('checkbox', {name: 'Add to my tags'})).toBeNull()
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), 'summer')
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(events).toHaveLength(1))
