@@ -118,6 +118,26 @@ describe('gallery routes', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Abeach'))
   })
 
+  /** Enter on the short name of exactly one personal tag searches that tag. */
+  it('searches the one personal tag a short name stands for', async () => {
+    seed()
+    const tag = (name: string) => ({name, query: `tag:"${name}"`, count: 1})
+    let tags = [tag('@alice/dog'), tag('summer')]
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({...suggested, tags})))
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    const field = screen.getByRole('textbox', {name: 'Search photos, tags, places'})
+    await userEvent.fill(field, 'dog')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/search/tag%3A%22%40alice%2Fdog%22'))
+    tags = [tag('@alice/dog'), tag('@bob/dog')]
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'dog')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/dog'))
+  })
+
   it('RV102/RV165: ignores stored query and selection on a fresh home visit', async () => {
     localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'unrelated'}}))
     localStorage.setItem('gallery-edit-mode', JSON.stringify({state: {selectedIds: {stale: true}}}))
@@ -206,7 +226,7 @@ describe('gallery routes', () => {
     expect(events.map(event => event.actions[0])).toEqual([
       {action: 'addTag', value: '@alice/summer'},
       {action: 'addTag', value: '@alice/beach'},
-      {action: 'addTag', value: 'summer'},
+      {action: 'addTag', value: '@alice/summer'},
       {action: 'addTag', value: '@alice/typed'},
       {action: 'removeTag', value: 'summer'},
     ])

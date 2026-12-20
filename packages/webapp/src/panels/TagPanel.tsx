@@ -69,7 +69,7 @@ export function TagPanel() {
     {!!data?.recent.length && <section><h3>Recent tags</h3>
       <div className="chips">{data.recent.map(name =>
         <button key={name} disabled={!targets.length}
-          onClick={() => commit(name, false, false)}>{name}</button>
+          onClick={() => commit(name)}>{name}</button>
       )}</div></section>}
   </>
 }
