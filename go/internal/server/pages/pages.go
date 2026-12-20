@@ -16,6 +16,7 @@ var (
 	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
 	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
 	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
+	denied  = template.Must(template.ParseFS(files, "base.html", "denied.html"))
 )
 
 // SignInData is what the sign-in page shows. Return is the address of the
@@ -48,8 +49,9 @@ type Link struct {
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
 // Base is the relative path from the request to the admin page, the start of
-// every form action.
+// every form action. Notice names the user the last change added or deleted.
 type AdminData struct {
+	Notice   string
 	Editable bool
 	Error    string
 	Base     string
@@ -124,6 +126,12 @@ func SignIn(writer http.ResponseWriter, status int, data SignInData) error {
 // like Admin.
 func NoUser(writer http.ResponseWriter, status int, data NoUserData) error {
 	return render(writer, status, noUser, data)
+}
+
+// Denied writes the page an admin page shows to anyone else, with a link to
+// the gallery at back, built whole like Admin.
+func Denied(writer http.ResponseWriter, status int, back string) error {
+	return render(writer, status, denied, back)
 }
 
 func render(

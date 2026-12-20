@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -54,7 +55,9 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 func (gallery *Gallery) admin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !gallery.isAdmin(request) {
-			writeError(writer, http.StatusForbidden, "Only an admin may open this page")
+			if err := pages.Denied(writer, http.StatusForbidden, gallery.publicBase()); err != nil {
+				writeError(writer, http.StatusForbidden, "Only an admin may open this page")
+			}
 			return
 		}
 		next.ServeHTTP(writer, request)
@@ -86,6 +89,24 @@ func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Re
 	gallery.renderAdmin(writer, request, http.StatusOK, "", "./")
 }
 
+// notice words the result of the last change the redirect carries in its
+// query: a user added or deleted. count is what the added user sees.
+func notice(query url.Values, seen map[string]int) string {
+	if name := query.Get("deleted"); name != "" {
+		return "Deleted " + name + ". They can no longer sign in or see photos."
+	}
+	name := query.Get("added")
+	count, found := seen[name]
+	if !found {
+		return ""
+	}
+	noun := "photos"
+	if count == 1 {
+		noun = "photo"
+	}
+	return fmt.Sprintf("%s added. Sees %d %s.", name, count, noun)
+}
+
 func parseForm(writer http.ResponseWriter, request *http.Request) error {
 	request.Body = http.MaxBytesReader(writer, request.Body, formSize)
 	return request.ParseForm()
@@ -100,11 +121,13 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 	filter := strings.TrimSpace(request.PostFormValue("filter"))
 	admin := request.PostFormValue("admin") != ""
 	secret := request.PostFormValue("password")
+	added := false
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, username)
 		if index < 0 {
 			users = append(users, userConfig{Username: username})
 			index = len(users) - 1
+			added = true
 		}
 		user := &users[index]
 		user.Filter = nil
@@ -119,6 +142,10 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 	})
 	if err != nil {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+		return
+	}
+	if added {
+		redirect(writer, "./?added="+url.QueryEscape(username)+"#user-"+url.PathEscape(username))
 		return
 	}
 	redirect(writer, "./")
@@ -137,7 +164,7 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "../../")
 		return
 	}
-	redirect(writer, "../../")
+	redirect(writer, "../../?deleted="+url.QueryEscape(username))
 }
 
 func (gallery *Gallery) editAdminUser(
@@ -250,7 +277,12 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		seen[column] = result.Entries
 	}
 
+	seenBy := map[string]int{}
+	for column, user := range current.users {
+		seenBy[user.Username] = len(seen[column])
+	}
 	data := pages.AdminData{
+		Notice:   notice(request.URL.Query(), seenBy),
 		Editable: gallery.config.usersFile() != "",
 		Columns:  columns,
 		Span:     len(columns) + 1,
@@ -279,7 +311,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.InviteNote = inviteNote(user)
 		}
 		if user.Share != "" {
-			shown.ShareLink = strings.TrimSuffix(gallery.config.Server.PublicURL, "/") +
+			shown.ShareLink = strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") +
 				"/auth/share/" + user.Share
 		}
 		data.Users = append(data.Users, shown)

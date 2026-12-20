@@ -1,10 +1,11 @@
 {{define "title"}}Users{{end}}
 {{define "content"}}
 <h1>Users</h1>
+{{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
 {{range .Users}}
-<section>
+<section id="user-{{.Username}}">
   <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
   {{if .Name}}<p>{{.Name}}</p>{{end}}
   <p>Sees {{.Count}} {{if eq .Count 1}}photo{{else}}photos{{end}}.</p>
@@ -31,12 +32,14 @@
   </form>{{end}}
   <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="username" value="{{.Username}}">
-    <label>Filter<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Photos this user can see<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note">A search; empty means all photos. Example: <code>tag:wedding</code></p>
     <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
     <label>New password, empty keeps the old one<input type="password" name="password" autocomplete="new-password"></label>
     <button type="submit">Save {{.Username}}</button>
   </form>
   <form method="post" action="{{$.Base}}users/{{.Username}}/delete">
+    <label><input type="checkbox" required>Yes, delete {{.Username}}: they lose all access</label>
     <button type="submit">Delete {{.Username}}</button>
   </form>
   {{else}}
@@ -49,7 +52,8 @@
   <h2>Add a user</h2>
   <form method="post" action="{{$.Base}}users">
     <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <label>Filter<input name="filter" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Photos this user can see<input name="filter" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note">A search; empty means all photos. Example: <code>tag:wedding</code></p>
     <label><input type="checkbox" name="admin" value="1">Admin</label>
     <label>Password<input type="password" name="password" autocomplete="new-password"></label>
     <button type="submit">Add user</button>

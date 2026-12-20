@@ -140,8 +140,8 @@ func TestAdminAndAccountFormsRefuseACrossSitePost(t *testing.T) {
 		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
 		form: form, headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
 	}.serve(routes)
-	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./" {
-		t.Errorf("same-origin post: status %d to %q, want 303 to ./",
+	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./?added=mallory#user-mallory" {
+		t.Errorf("same-origin post: status %d to %q, want 303 to the added user",
 			same.Code, same.Header().Get("Location"))
 	}
 	for _, path := range []string{"/auth/account", "/auth/password"} {
@@ -202,7 +202,7 @@ func TestAdminAddsReplacesAndDeletesUsers(t *testing.T) {
 	}
 
 	deleted := post("/admin/users/carol/delete", nil)
-	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "../../" {
+	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "../../?deleted=carol" {
 		t.Errorf("delete: status %d to %q", deleted.Code, deleted.Header().Get("Location"))
 	}
 	if status, _ := visibleCount(routes, "carol:reset"); status != 401 {
@@ -563,7 +563,7 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
 		t.Error("the who-sees-what table is not inside the scrolling wrapper")
 	}
-	if sections := strings.Count(body, "<section>"); sections != 5 {
+	if sections := strings.Count(body, "<section"); sections != 5 {
 		t.Errorf("%d sections, want one per user and one to add a user", sections)
 	}
 }
@@ -611,5 +611,69 @@ func TestAnAdminErrorPageKeepsItsFormsPointingAtTheAdminRoutes(t *testing.T) {
 		if got := formActions(t, path, recorder.Body.String()); !slices.Equal(got, want) {
 			t.Errorf("POST %s: form actions resolve to %v, want %v", path, got, want)
 		}
+	}
+}
+
+func TestAdminShareLinkWithoutPublicUrlUsesThePagesOwnAddress(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+"- username: anna\n  filter: tag:wedding\n")
+	routes := gallery.routes()
+	postAs("root:rootpw", "/admin/users/anna/share", nil).serve(routes)
+	share := regexp.MustCompile(`(?m)^\s+share: ([A-Z2-7]{26})$`).FindSubmatch(readBytes(t, file))
+	if share == nil {
+		t.Fatal("users file lacks a share token")
+	}
+	page := getPage(routes, "/admin/", "root:rootpw")
+	if want := `value="http://localhost:3000/auth/share/` + string(share[1]) + `"`; !strings.Contains(page, want) {
+		t.Errorf("share field lacks %s", want)
+	}
+}
+
+func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+
+	added := postAs("root:rootpw", "/admin/users", url.Values{
+		"username": {"carol"}, "filter": {"id:e268dbb03b"}, "password": {"pw"},
+	}).serve(routes)
+	if got := added.Header().Get("Location"); got != "./?added=carol#user-carol" {
+		t.Fatalf("add redirects to %q", got)
+	}
+	page := getPage(routes, "/admin/?added=carol", "root:rootpw")
+	if !strings.Contains(page, "carol added. Sees 1 photo.") || !strings.Contains(page, `id="user-carol"`) {
+		t.Errorf("the page lacks the added notice or the user's anchor: %.600s", page)
+	}
+	if strings.Contains(getPage(routes, "/admin/?added=nobody", "root:rootpw"), "nobody added") {
+		t.Error("the page names a user that does not exist")
+	}
+
+	deleted := postAs("root:rootpw", "/admin/users/carol/delete", nil).serve(routes)
+	if got := deleted.Header().Get("Location"); got != "../../?deleted=carol" {
+		t.Fatalf("delete redirects to %q", got)
+	}
+	page = getPage(routes, "/admin/?deleted=carol", "root:rootpw")
+	if !strings.Contains(page, "Deleted carol.") ||
+		!strings.Contains(page, "Yes, delete bob") {
+		t.Errorf("the page lacks the deleted notice or the delete confirmation: %.600s", page)
+	}
+}
+
+func TestAdminFilterFieldsSayWhatEmptyMeans(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	page := getPage(gallery.routes(), "/admin/", "root:rootpw")
+	if strings.Count(page, "Photos this user can see") != 3 ||
+		strings.Count(page, "empty means all photos. Example: <code>tag:wedding</code>") != 3 {
+		t.Error("each filter field lacks its label or its help line")
+	}
+}
+
+func TestAdminDenialIsAPageWithALinkBackToTheGallery(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	denied := adminCall{path: "/admin/", login: "bob:bobpw"}.serve(gallery.routes())
+	body := denied.Body.String()
+	if denied.Code != http.StatusForbidden ||
+		!strings.HasPrefix(denied.Header().Get("Content-Type"), "text/html") ||
+		!strings.Contains(body, "Only an admin may open this page") ||
+		!strings.Contains(body, `<a class="button" href="/">Back to gallery</a>`) {
+		t.Errorf("status %d: %.400s", denied.Code, body)
 	}
 }
