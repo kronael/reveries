@@ -49,7 +49,7 @@ type Link struct {
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
 // Base is the relative path from the request to the admin page, the start of
-// every form action. Notice names the user the last change added or deleted.
+// every form action. Notice is the result of the last change when no row shows it.
 type AdminData struct {
 	Notice   string
 	Editable bool
@@ -69,7 +69,8 @@ type AdminUser struct {
 	Name         string
 	Filter       string
 	Admin        bool
-	Count        int
+	Access       string
+	Notice       string // the result of the last change to this user
 	CannotSignIn bool
 	Links        []Link
 	CanInvite    bool

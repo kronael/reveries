@@ -91,25 +91,47 @@ func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Re
 }
 
 // notice words the result of the last change; the redirect carries it in its
-// query as one of these keys with the user's name. seen is what each user sees.
-func notice(query url.Values, seen map[string]int) string {
+// query as one of these keys with the user's name. A deleted user has no row,
+// so the page shows that result alone. Otherwise it names the user the notice
+// belongs in the row of, and what they see now.
+func notice(query url.Values, access map[string]string) (user, text string) {
 	if name := query.Get("deleted"); name != "" {
-		return "Deleted " + name + ". They can no longer sign in or see photos."
+		return "", "Deleted " + name + ". They can no longer sign in or see photos."
 	}
 	for key, done := range map[string]string{
 		"added": "added", "saved": "saved",
 		"shared": "got a share link", "unshared": "lost the share link",
 	} {
 		name := query.Get(key)
-		if count, found := seen[name]; found {
-			noun := "photos"
-			if count == 1 {
-				noun = "photo"
-			}
-			return fmt.Sprintf("%s %s. Sees %d %s.", name, done, count, noun)
+		if seen, found := access[name]; found {
+			return name, fmt.Sprintf("%s %s. Sees %s.", name, done, seen)
 		}
 	}
-	return ""
+	return "", ""
+}
+
+// accessText counts what a user sees, naming the media only when it is one kind.
+func accessText(generation *galleryGeneration, entries []*query.Entry) string {
+	noun := "item"
+	if len(entries) == 0 {
+		noun = "photo"
+	}
+	kinds := map[string]bool{}
+	for _, entry := range entries {
+		kinds[generation.metadata[entry].item.Type] = true
+	}
+	if len(kinds) == 1 {
+		switch {
+		case kinds["video"]:
+			noun = "video"
+		case kinds["image"]:
+			noun = "photo"
+		}
+	}
+	if len(entries) != 1 {
+		noun += "s"
+	}
+	return fmt.Sprintf("%d %s", len(entries), noun)
 }
 
 // rowOf is the redirect to a user's row with the result key.
@@ -128,12 +150,16 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 		return
 	}
 	username := request.PostFormValue("username")
+	adding := request.PostFormValue("new") != ""
 	filter := strings.TrimSpace(request.PostFormValue("filter"))
 	admin := request.PostFormValue("admin") != ""
 	secret := request.PostFormValue("password")
 	added := false
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, username)
+		if adding && index >= 0 {
+			return nil, fmt.Errorf("%s already exists: change them in their own row", username)
+		}
 		if index < 0 {
 			users = append(users, userConfig{Username: username})
 			index = len(users) - 1
@@ -290,18 +316,19 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		seen[column] = result.Entries
 	}
 
-	seenBy := map[string]int{}
+	access := map[string]string{}
 	for column, user := range current.users {
-		seenBy[user.Username] = len(seen[column])
+		access[user.Username] = accessText(generation, seen[column])
 	}
+	noticeUser, noticeText := notice(request.URL.Query(), access)
 	data := pages.AdminData{
-		Notice:   notice(request.URL.Query(), seenBy),
+		Notice:   noticeText,
 		Editable: gallery.config.usersFile() != "",
 		Columns:  columns,
 		Span:     len(columns) + 1,
 		Groups:   whoSeesWhat(generation, seen),
 	}
-	for column, user := range current.users {
+	for _, user := range current.users {
 		filter := ""
 		if user.Filter != nil {
 			filter = *user.Filter
@@ -312,7 +339,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			Name:     user.Name,
 			Filter:   filter,
 			Admin:    user.Admin,
-			Count:    len(seen[column]),
+			Access:   access[user.Username],
 			CanShare: !user.Admin && strings.TrimSpace(filter) != "",
 			CannotSignIn: user.Password == "" && user.Google == "" &&
 				user.Facebook == "" && user.Invite == "" && user.Share == "",
@@ -326,6 +353,9 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		if user.Share != "" {
 			shown.ShareLink = strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") +
 				"/auth/share/" + user.Share
+		}
+		if user.Username == noticeUser {
+			shown.Notice, data.Notice = noticeText, ""
 		}
 		data.Users = append(data.Users, shown)
 	}

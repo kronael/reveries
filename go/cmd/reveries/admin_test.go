@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/reveries-gallery/reveries/go/internal/query"
 )
 
 type adminCall struct {
@@ -690,5 +692,66 @@ func TestAdminDenialIsAPageWithALinkBackToTheGallery(t *testing.T) {
 		!strings.Contains(body, "Only an admin may open this page") ||
 		!strings.Contains(body, `<a class="button" href="/">Back to gallery</a>`) {
 		t.Errorf("status %d: %.400s", denied.Code, body)
+	}
+}
+
+func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
+	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	before := readBytes(t, file)
+
+	refused := postAs("root:rootpw", "/admin/users", url.Values{
+		"new": {"1"}, "username": {"bob"}, "filter": {"id:0"},
+	}).serve(routes)
+	if refused.Code != http.StatusBadRequest ||
+		!strings.Contains(refused.Body.String(), "bob already exists: change them in their own row") {
+		t.Errorf("duplicate add: status %d: %.300s", refused.Code, refused.Body)
+	}
+	if string(readBytes(t, file)) != string(before) {
+		t.Error("a refused add changed the users file")
+	}
+	if status, entries := visibleCount(routes, "bob:bobpw"); status != 200 || entries != 1 {
+		t.Errorf("bob after the refused add: status %d, %d entries", status, entries)
+	}
+}
+
+func TestAdminShowsTheResultInsideTheAffectedRowAndExplainsShareLinks(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers+"- username: anna\n  filter: tag:wedding\n")
+	page := getPage(gallery.routes(), "/admin/?saved=bob", "root:rootpw")
+	row := page[strings.Index(page, `id="user-bob"`):]
+	row = row[:strings.Index(row, "</section>")]
+	if !strings.Contains(row, `<p role="status">bob saved. Sees 1 photo.</p>`) ||
+		strings.Count(page, `role="status"`) != 1 {
+		t.Errorf("the result is not alone in bob's row: %.500s", row)
+	}
+	if !strings.Contains(page, "Anyone with this link can view these photos without signing in. Access is read-only.") {
+		t.Error("Create share link has no line on who gets access")
+	}
+}
+
+func TestAdminTableKeepsItsRowNamesWhileScrolling(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers)
+	page := getPage(gallery.routes(), "/admin/", "root:rootpw")
+	if !strings.Contains(page, "th:first-child, td:first-child { text-align: left; position: sticky; left: 0;") {
+		t.Error("the row-name column is not sticky")
+	}
+}
+
+func TestAccessTextNamesTheMediaOnlyWhenItIsOneKind(t *testing.T) {
+	entry := func(kind string) *query.Entry { return &query.Entry{Fields: map[string]any{"type": kind}} }
+	images, clip := entry("image"), entry("video")
+	generation := &galleryGeneration{metadata: map[*query.Entry]*entryMetadata{
+		images: {item: searchItem{Type: "image"}}, clip: {item: searchItem{Type: "video"}},
+	}}
+	for _, test := range []struct {
+		entries []*query.Entry
+		want    string
+	}{
+		{nil, "0 photos"}, {[]*query.Entry{images}, "1 photo"}, {[]*query.Entry{clip}, "1 video"},
+		{[]*query.Entry{clip, clip}, "2 videos"}, {[]*query.Entry{images, clip}, "2 items"},
+	} {
+		if got := accessText(generation, test.entries); got != test.want {
+			t.Errorf("accessText = %q, want %q", got, test.want)
+		}
 	}
 }
