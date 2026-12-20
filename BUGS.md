@@ -523,3 +523,15 @@ looks absent, and the owner on the Pi looked for a file that was there.
 - **Source:** `go/internal/cli/read_config.go` `ReadConfig`
 - **Status:** open
 - **Fix:** say "does not exist" only for `fs.ErrNotExist` and print the real error otherwise; the message is part of the CLI contract, so the change needs sign-off.
+
+## RV221 — The webapp check passes when ripgrep is missing (2026-12-20, open)
+
+`make right` succeeds without scanning for banned browser APIs when `rg` is
+missing. The scan treats every nonzero exit status as an empty result.
+
+- **Severity:** low
+- **Scope:** webapp build checks
+- **Affected:** development hosts without `rg` on `PATH`
+- **Source:** `scripts/webapp-size.sh:20`
+- **Status:** open
+- **Fix:** fail the check when the scan returns a status other than 0 or 1.
