@@ -451,3 +451,18 @@ username answers 429 while an unknown one keeps answering 401.
 - **Fix:** count failures for every username text, with a bounded table, and
   answer 429 for known and unknown names alike.
 - no test — design.
+
+## RV216 — The gallery never retries plugin discovery (2026-12-20, open)
+
+The server discovers each plugin service once, at start
+(`go/internal/plugins/service.go:144-157`). A service that is down then, with
+no cached descriptor, is recorded as failed and skipped, and `/ready` still
+answers 200. A gallery started while the inference service loads its models
+therefore runs without embeddings, objects and faces until the next restart.
+
+- **Severity:** medium
+- **Scope:** plugin discovery at server start
+- **Affected:** a host that starts the gallery and inference together, such as after a reboot
+- **Source:** `go/internal/plugins/service.go` service loading
+- **Status:** open
+- **Fix:** retry discovery of failed services in the background until they answer.
