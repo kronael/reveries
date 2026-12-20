@@ -650,7 +650,7 @@ func (gallery *Gallery) routes() http.Handler {
 	)
 	outer.Handle("/", server.Compression(application))
 	prefix := server.RouterPrefix(gallery.config.Server.Prefix)
-	return server.SecurityHeaders(rejectUnsafePath(mountPrefix(prefix, outer)))
+	return server.SecurityHeaders(gallery.errorPages(rejectUnsafePath(mountPrefix(prefix, outer))))
 }
 
 func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
