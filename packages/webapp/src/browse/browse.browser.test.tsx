@@ -51,6 +51,9 @@ describe('basic browse', () => {
     expect(alice.querySelector('img.avatar')?.getAttribute('src'))
       .toContain('/files/a-image-preview-128.jpg')
     expect(bob.querySelector('input')).toBeNull()
+    expect(screen.getByText(/Tags that users add for themselves/)).toBeTruthy()
+    expect(alice.textContent).toContain('1 tagged photo')
+    expect(screen.queryByRole('link', {name: 'Manage users'})).toBeNull()
     await screen.findByRole('link', {name: /summer/})
     await waitFor(() => expect(bob.textContent).toContain('No tags yet'))
     expect((checkbox as HTMLInputElement).checked).toBe(false)
@@ -64,6 +67,20 @@ describe('basic browse', () => {
     expect((checkbox as HTMLInputElement).checked).toBe(true)
     await userEvent.click(checkbox)
     await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
+  })
+
+  /** An admin finds the user management page from Users. */
+  it('links an admin from Users to Manage users', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], user: {username: 'root', admin: true}}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'users', title: 'Users', count: 0, query: ''}]})
+      if (params.get('browse') === 'users') return HttpResponse.json({offset: 0, total: 0, sections: []})
+      return HttpResponse.json(suggested)
+    }))
+    renderGallery('/browse/users')
+    expect((await screen.findByRole('link', {name: 'Manage users'})).getAttribute('href')).toMatch(/\/admin\/$/)
   })
 
   /** A follow outlives leaving the Users screen, and so does an unfollow. */
@@ -299,6 +316,14 @@ describe('basic browse', () => {
     await userEvent.click(await screen.findByRole('link', {name: /Summer/}))
     await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
     expect(document.title).toBe('Summer · 2 photos · Reveries')
+  })
+
+  /** A result of only videos counts videos in the bar. */
+  it('counts a video-only result as videos', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'type:video',
+      searchPage: {...searchPage([item({id: 'clip', type: 'video'})]), title: 'Videos'}}
+    renderGallery('/photos?q=type%3Avideo')
+    await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Videos · 1 video'))
   })
 
   /** A reloaded group page carries the title its card list shows. */

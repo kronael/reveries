@@ -82,6 +82,7 @@ type webappUser struct {
 	Name     string   `json:"name,omitempty"`
 	Picture  string   `json:"picture,omitempty"`
 	Follows  []string `json:"follows,omitempty"`
+	Admin    bool     `json:"admin,omitempty"`
 }
 
 func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
@@ -95,7 +96,7 @@ func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
 	}
 	return &webappUser{
 		Username: user.Username, Name: user.Name, Picture: picture,
-		Follows: user.Follows,
+		Follows: user.Follows, Admin: user.Admin,
 	}, nil
 }
 

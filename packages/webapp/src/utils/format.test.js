@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
-  formatDate, formatDay, formatDayTime, humanizeBytes, humanizeDuration, plural,
+  countLabel, formatDate, formatDay, formatDayTime, humanizeBytes, humanizeDuration, plural,
 } from './format.ts'
 
 /** A date that does not parse shows as written, with or without a format. */
@@ -50,4 +50,14 @@ test('sizes put a space before the unit', () => {
   assert.equal(humanizeBytes(512), '512 B')
   assert.equal(humanizeBytes(468787), '457.8 KB')
   assert.equal(humanizeBytes(943718), '0.9 MB')
+})
+
+/** A result of only videos counts videos; anything else counts photos. */
+test('a video-only page counts videos', () => {
+  const page = (total, ...types) => ({total, items: types.map(type => ({type}))})
+  assert.equal(countLabel(page(1, 'video')), '1 video')
+  assert.equal(countLabel(page(2, 'video', 'video')), '2 videos')
+  assert.equal(countLabel(page(2, 'video', 'image')), '2 photos')
+  assert.equal(countLabel(page(5, 'video')), '5 photos')
+  assert.equal(countLabel(page(0)), '0 photos')
 })

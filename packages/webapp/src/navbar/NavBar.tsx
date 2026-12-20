@@ -5,7 +5,7 @@ import { playPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
-import { formatDay, plural } from '../utils/format'
+import { countLabel, formatDay } from '../utils/format'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
@@ -13,7 +13,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     canSearch, selectMode, selected, setSelected, page, index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
-  const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${plural(page.total, 'photo')}` : ''
+  const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
   const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
     route.category ? '' : page.title + count
   useEffect(() => {

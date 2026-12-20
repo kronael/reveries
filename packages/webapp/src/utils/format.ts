@@ -1,3 +1,4 @@
+import type { Page } from '../api/models'
 import type { FormatUtils } from './FormatUtils'
 
 export const humanizeDuration = (duration: number | string) => {
@@ -73,6 +74,9 @@ const englishPlural = new Intl.PluralRules('en')
 
 export const plural = (count: number, noun: string) =>
   `${count.toLocaleString()} ${englishPlural.select(count) === 'one' ? noun : `${noun}s`}`
+
+export const countLabel = (page: Page) => plural(page.total, page.total > 0 &&
+  page.items.length === page.total && page.items.every(item => item.type === 'video') ? 'video' : 'photo')
 
 const dayFormat = new Intl.DateTimeFormat(undefined,
   {day: 'numeric', month: 'short', year: 'numeric'})

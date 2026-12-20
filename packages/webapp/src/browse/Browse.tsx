@@ -9,7 +9,7 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { SearchPanel } from '../panels/SearchPanel'
 import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
-import { plural } from '../utils/format'
+import { countLabel, plural } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 
 let running = 0
@@ -184,7 +184,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       {category === 'users' && section.cover && <img className="avatar"
         src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
       {(category === 'users' || !disabled('date')) && <h2>{section.title}</h2>}
-      <span>{plural(section.count, 'photo')}</span>
+      <span>{plural(section.count, category === 'users' ? 'tagged photo' : 'photo')}</span>
       {category === 'users' && section.key !== user?.username && <label>
         <input type="checkbox" checked={followed}
           onChange={event => follow(section.key, event.target.checked)} /> Show {section.title}'s tags
@@ -312,9 +312,12 @@ export function Browse() {
   }}>
     <Categories rows={categories} category={category} />
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
+    {category === 'users' && <p className="note">Tags that users add for themselves, with the number of
+      photos each user tagged.{window.__homeGallery?.user?.admin &&
+        <> <a href={toAbsoluteUrl('admin/')}>Manage users</a></>}</p>}
     {!category ? (home.data || route.query) && <>
       <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
-        {!loading && page.total > 0 && <span>{plural(page.total, 'photo')}</span>}
+        {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
         {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} />
