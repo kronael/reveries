@@ -70,6 +70,34 @@ describe('basic browse', () => {
     await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
   })
 
+  /** Albums keep a Search button that opens the home search field. */
+  it('opens search from Albums', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'albums', title: 'Albums', count: 0, query: ''}]})
+      if (params.has('browse')) return HttpResponse.json({offset: 0, total: 0, sections: []})
+      return HttpResponse.json(suggested)
+    }))
+    renderGallery('/browse/albums')
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    expect(await screen.findByRole('textbox', {name: 'Search photos, tags, places'})).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+  })
+
+  /** The count stays whole when the heading is long; the heading wraps instead. */
+  it('keeps the result count in one piece beside a long heading', async () => {
+    await page.viewport(390, 844)
+    const title = 'Visual matches for “' + 'horse '.repeat(12) + '”'
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'horse '.repeat(12).trim(),
+      searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title}}
+    renderGallery('/search/' + encodeURIComponent('horse '.repeat(12).trim()))
+    const count = await screen.findByText('2 photos')
+    expect(count.getBoundingClientRect().height).toBeLessThan(24)
+    expect(count.getBoundingClientRect().width).toBeGreaterThan(50)
+  })
+
   /** An admin finds the user management page from Users. */
   it('links an admin from Users to Manage users', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], user: {username: 'root', admin: true}}
@@ -643,7 +671,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('Search')
     const folder = await screen.findByRole('link', {name: 'Trips/Summer'})
-    expect(folder.textContent).toBe('Summer2 photos')
+    expect(folder.textContent).toBe('Summer2 items')
     expect(folder.closest('.group-rail')).toBeTruthy()
     const chip = screen.getByRole('button', {name: 'summer'})
     expect(chip.textContent).toBe('summer 3')
@@ -796,7 +824,7 @@ describe('basic browse', () => {
       expect(Math.round(current.getBoundingClientRect().left)).toBe(Math.round(second ? rail.getBoundingClientRect().left : before.left))
       expect(Math.round(current.getBoundingClientRect().top)).toBe(Math.round(before.top))
       expect(current.closest('.year-section')?.querySelector('.rail-heading span')?.textContent)
-        .toBe('203 photos')
+        .toBe('203 items')
       expect(current.getAttribute('href')).toBe(`/photos?q=tag%3Avisible+year%3A${year}+tag%3Aalbum80`)
       expect(current.querySelector('img')?.getAttribute('src')).toContain('image-preview-1920.jpg')
     }, {timeout: 3000})

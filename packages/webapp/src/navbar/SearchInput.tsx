@@ -5,10 +5,10 @@ import { useAppContext } from '../AppContext'
 /** The query of the one personal tag a short name, as typed when tagging, stands for. */
 async function personalTagQuery(text: string) {
   const name = text.trim()
-  if (!name || /\s/.test(name)) return ''
+  if (!name) return ''
   try {
     const found = (await suggestions(name, '', 1000)).tags
-      .filter(tag => tag.name?.startsWith('@') && tag.name.split('/')[1] === name)
+      .filter(tag => tag.name?.startsWith('@') && tag.name.slice(tag.name.indexOf('/') + 1) === name)
     return found.length === 1 ? found[0].query : ''
   } catch {
     return ''

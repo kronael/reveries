@@ -184,7 +184,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       {category === 'users' && section.cover && <img className="avatar"
         src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
       {(category === 'users' || !disabled('date')) && <h2>{section.title}</h2>}
-      <span>{plural(section.count, category === 'users' ? 'tagged photo' : 'photo')}</span>
+      <span>{plural(section.count, category === 'users' ? 'tagged photo' : 'item')}</span>
       {category === 'users' && section.key !== user?.username && <label>
         <input type="checkbox" checked={followed}
           onChange={event => follow(section.key, event.target.checked)} /> Show {section.title}'s tags
@@ -229,7 +229,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
-            {plural(group.count, 'photo')}</small>
+            {plural(group.count, 'item')}</small>
         </a>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />

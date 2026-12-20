@@ -131,6 +131,12 @@ describe('gallery routes', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/search/tag%3A%22%40alice%2Fdog%22'))
+    tags = [tag('@alice/Sunday walk'), tag('summer')]
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'Sunday walk')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/search/tag%3A%22%40alice%2FSunday%20walk%22'))
     tags = [tag('@alice/dog'), tag('@bob/dog')]
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     await userEvent.fill(screen.getByRole('textbox', {name: 'Search photos, tags, places'}), 'dog')

@@ -33,7 +33,7 @@ export function SearchPanel() {
           <div className="group-cover">{row.cover &&
             <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}</div>
           <strong>{row.path!.split('/').pop()}</strong>
-          <small>{plural(row.count, 'photo')}</small>
+          <small>{plural(row.count, 'item')}</small>
         </a>)}</div></section>}
       {!disabled('date') && rows('Years', data.years)}
       {!disabled('map') && rows('Places', data.places)}

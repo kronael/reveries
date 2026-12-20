@@ -33,6 +33,8 @@ export function NavBar({children}: {children?: ReactNode}) {
     </div> : <>
       {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
+      {route.category && !disabled('search') && <button className="icon" aria-label="Search" title="Search"
+        onClick={() => { go('/'); searchHome() }}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && !route.viewer && <Menu />}
