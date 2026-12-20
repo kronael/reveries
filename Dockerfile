@@ -60,7 +60,6 @@ LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
       org.opencontainers.image.licenses="GPL-3.0-only"
 
 ENV GOMEMLIMIT=400MiB \
-    REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
     REVERIES_WEBAPP_DIR=/app/public \
     HOME=/srv/data/reveries
 
