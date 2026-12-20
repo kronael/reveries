@@ -33,7 +33,7 @@ export function Comments() {
       {editable && comment.own && <button aria-label="Remove comment"
         onClick={() => void send('removeComment', comment.id)}>×</button>}</p>)}
     {editable && <form onSubmit={event => { event.preventDefault(); void send('comment', text) }}>
-      <input aria-label="Add comment" placeholder="Add comment" value={text}
+      <input aria-label="Add comment" placeholder="Add comment" value={text} readOnly={saving}
         onChange={event => setText(event.target.value)} />
       <button className="primary" type="submit" disabled={!text.trim() || saving}>{saving ? 'Saving…' : 'Save'}</button>
     </form>}

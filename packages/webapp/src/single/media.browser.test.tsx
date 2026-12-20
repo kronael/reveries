@@ -346,19 +346,21 @@ describe('media elements', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Save'}))
     const saving = await screen.findByRole('button', {name: 'Saving…'})
     expect((saving as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).readOnly).toBe(true)
     await waitFor(() => expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy())
+    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).readOnly).toBe(false)
     expect(events).toHaveLength(1)
   })
 
-  /** Keyboard focus in Details lands below the sticky photo. */
-  it('keeps a focused Details control clear of the photo', async () => {
+  /** Focus that enters Details ends below the photo once the photo has shrunk. */
+  it('keeps a focused Details control clear of the photo after the photo shrinks', async () => {
+    await page.viewport(1280, 800)
     seedViewer()
-    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
-      description: 'x\n'.repeat(5), files: undefined}))))
     renderGallery('/view/one')
-    await menuAction('Details')
     const link = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
     link.focus()
+    await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
+    await waitFor(() => expect(media().getBoundingClientRect().height).toBeCloseTo(360, 0), {timeout: 2000})
     await waitFor(() => expect(link.getBoundingClientRect().top)
       .toBeGreaterThanOrEqual(media().getBoundingClientRect().bottom))
   })

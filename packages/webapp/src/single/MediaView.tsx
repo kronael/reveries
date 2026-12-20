@@ -44,6 +44,15 @@ export function MediaView() {
     }
   }
 
+  useEffect(() => {
+    if (!details) return
+    const shrinking = viewer.current!.querySelector('.viewer-media')!.getAnimations()
+    void Promise.allSettled(shrinking.map(animation => animation.finished)).then(() => {
+      const focused = document.activeElement
+      if (focused?.closest('.viewer-details')) focused.scrollIntoView({block: 'nearest'})
+    })
+  }, [details])
+
   function showDetails() { viewer.current?.scrollTo({top: 96}) }
   function showPhoto() { viewer.current?.scrollTo({top: 0}) }
 
