@@ -1,6 +1,6 @@
 /** Thin items render media while full entries supply details, actions, and downloads. */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { imageEntry, item, searchPage } from '../test/fixtures'
@@ -300,7 +300,7 @@ describe('media elements', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
-    expect(screen.getByText('Everyone who can see this photo can read comments.')).toBeTruthy()
+    expect(screen.getByText('Signed-in users who can see this photo can read comments. Share links and photo links show none.')).toBeTruthy()
     expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
     await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
     await userEvent.click(screen.getByRole('button', {name: 'Save'}))
@@ -314,6 +314,53 @@ describe('media elements', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
     await waitFor(() => expect(events).toHaveLength(3))
     expect(events[2].actions).toEqual([{action: 'removeComment', value: 'c1'}])
+  })
+
+  /** A live refresh keeps the comment draft; a pending Save shows Saving… and posts once. */
+  it('keeps a comment draft over a live refresh and saves once', async () => {
+    class Source {
+      static current: Source
+      onmessage: ((event: {data: string}) => void) | null = null
+      constructor() { Source.current = this }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', Source)
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    let entries = 0
+    const events: TagEvent[] = []
+    worker.use(
+      http.get('*/api/entry/:id', () => { entries++; return HttpResponse.json(imageEntry({id: 'one'})) }),
+      http.post('*/api/events', async ({request}) => {
+        events.push(await request.json() as TagEvent)
+        await delay(200)
+        return new HttpResponse(null, {status: 201})
+      }))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    const field = await screen.findByRole('textbox', {name: 'Add comment'})
+    await userEvent.fill(field, 'my draft')
+    const before = entries
+    act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
+    await waitFor(() => expect(entries).toBeGreaterThan(before))
+    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe('my draft')
+    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
+    const saving = await screen.findByRole('button', {name: 'Saving…'})
+    expect((saving as HTMLButtonElement).disabled).toBe(true)
+    await waitFor(() => expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy())
+    expect(events).toHaveLength(1)
+  })
+
+  /** Keyboard focus in Details lands below the sticky photo. */
+  it('keeps a focused Details control clear of the photo', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
+      description: 'x\n'.repeat(5), files: undefined}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    const link = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    link.focus()
+    await waitFor(() => expect(link.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(media().getBoundingClientRect().bottom))
   })
 
   /** Details says so when no place or coordinates are recorded. */

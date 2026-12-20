@@ -139,6 +139,7 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 .details { overflow-wrap: anywhere; }
 .details p { margin: 12px 0; }
 .details a { display: block; min-height: 44px; padding: 8px 0; }
+.details :is(a, button, input, summary) { scroll-margin-top: calc(45dvh + 16px); }
 .scrubber { position: absolute; right: 4px; top: 50%; opacity: 0; pointer-events: none; transition: opacity 150ms; }
 .scrubber.active, .scrubber:focus-within { opacity: 1; pointer-events: auto; }
 .date-pill { border-radius: 24px; font-size: 14px; touch-action: none; }

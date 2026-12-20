@@ -8,12 +8,14 @@ export function Comments() {
   const {fullEntry: entry, editable, route, config} = useAppContext()
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const comments = entry?.comments ?? []
   if (!entry || route.shared || !editable && !comments.length) return null
   const id = entry.id
 
   async function send(action: 'comment' | 'removeComment', value: string) {
     setError('')
+    if (action === 'comment') setSaving(true)
     try {
       await pushEvent({type: 'userAction', id: createUuid(), targetIds: [id],
         actions: [{action, value}]})
@@ -21,6 +23,7 @@ export function Comments() {
     } catch (reason) {
       setError((reason as Error).message)
     }
+    setSaving(false)
   }
 
   return <section>
@@ -32,9 +35,9 @@ export function Comments() {
     {editable && <form onSubmit={event => { event.preventDefault(); void send('comment', text) }}>
       <input aria-label="Add comment" placeholder="Add comment" value={text}
         onChange={event => setText(event.target.value)} />
-      <button className="primary" type="submit" disabled={!text.trim()}>Save</button>
+      <button className="primary" type="submit" disabled={!text.trim() || saving}>{saving ? 'Saving…' : 'Save'}</button>
     </form>}
-    {editable && <small>Everyone who can see this photo can read comments.</small>}
+    {editable && <small>Signed-in users who can see this photo can read comments. Share links and photo links show none.</small>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

@@ -229,9 +229,9 @@ function useGallery() {
   }, [location.pathname, location.search])
 
   useEffect(() => {
-    setFullEntry(null)
-    setEntryError('')
     const id = route.id || route.seed
+    setFullEntry(current => current && id && current.id.startsWith(id) ? current : null)
+    setEntryError('')
     if (!id) return
     const controller = new AbortController()
     entry(id, controller.signal).then(setFullEntry).catch(error => {
