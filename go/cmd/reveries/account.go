@@ -249,6 +249,7 @@ func (gallery *Gallery) failAccount(writer http.ResponseWriter, err error) {
 func (gallery *Gallery) accountData(request *http.Request, picture string) (pages.AccountData, error) {
 	user, _ := gallery.requestUser(request)
 	data := pages.AccountData{
+		AssetBase:   gallery.publicBase(),
 		Editable:    gallery.config.usersFile() != "",
 		Username:    user.Username,
 		Name:        user.Name,

@@ -56,7 +56,8 @@ func (gallery *Gallery) admin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !gallery.isAdmin(request) {
 			if err := pages.Denied(writer, http.StatusForbidden, pages.DeniedData{
-				Title: "Only an admin may open this page", Back: gallery.publicBase()}); err != nil {
+				AssetBase: gallery.publicBase(),
+				Title:     "Only an admin may open this page", Back: gallery.publicBase()}); err != nil {
 				writeError(writer, http.StatusForbidden, "Only an admin may open this page")
 			}
 			return
@@ -331,11 +332,12 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	}
 	noticeUser, noticeText := notice(request.URL.Query(), access, shared)
 	data := pages.AdminData{
-		Notice:   noticeText,
-		Editable: gallery.config.usersFile() != "",
-		Columns:  columns,
-		Span:     len(columns) + 1,
-		Groups:   whoSeesWhat(generation, seen),
+		AssetBase: gallery.publicBase(),
+		Notice:    noticeText,
+		Editable:  gallery.config.usersFile() != "",
+		Columns:   columns,
+		Span:      len(columns) + 1,
+		Groups:    whoSeesWhat(generation, seen),
 	}
 	for _, user := range current.users {
 		filter := ""

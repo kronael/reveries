@@ -185,8 +185,9 @@ func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *h
 	if index < 0 {
 		gallery.usersMutex.Unlock()
 		err := pages.Denied(writer, http.StatusNotFound, pages.DeniedData{
-			Title: "This share link is not valid",
-			Hint:  "It may have been removed. Ask the person who sent it for a new link.",
+			AssetBase: gallery.publicBase(),
+			Title:     "This share link is not valid",
+			Hint:      "It may have been removed. Ask the person who sent it for a new link.",
 		})
 		if err != nil {
 			writeError(writer, http.StatusNotFound, "This share link is not valid")
@@ -209,7 +210,7 @@ func (gallery *Gallery) refuse(writer http.ResponseWriter, request *http.Request
 func (gallery *Gallery) renderSignIn(
 	writer http.ResponseWriter, status int, passwordHref, returnTo, invite string,
 ) {
-	data := pages.SignInData{Return: passwordHref}
+	data := pages.SignInData{AssetBase: gallery.publicBase(), Return: passwordHref}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {
 		query.Set("invite", invite)

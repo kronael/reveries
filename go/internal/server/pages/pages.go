@@ -22,6 +22,7 @@ var (
 // SignInData is what the sign-in page shows. Return is the address of the
 // password link; empty is the page itself, which raises the Basic dialog.
 type SignInData struct {
+	AssetBase string
 	Return    string
 	Providers []SignInProvider
 }
@@ -33,9 +34,10 @@ type SignInProvider struct {
 
 // NoUserData is what the page for an account no user is linked to shows.
 type NoUserData struct {
-	Provider string
-	ID       string
-	SignIn   string
+	AssetBase string
+	Provider  string
+	ID        string
+	SignIn    string
 }
 
 // Link is one sign-in provider on a user: its key in the users file, its
@@ -51,14 +53,15 @@ type Link struct {
 // Base is the relative path from the request to the admin page, the start of
 // every form action. Notice is the result of the last change when no row shows it.
 type AdminData struct {
-	Notice   string
-	Editable bool
-	Error    string
-	Base     string
-	Users    []AdminUser
-	Columns  []string
-	Span     int
-	Groups   []AdminGroup
+	AssetBase string
+	Notice    string
+	Editable  bool
+	Error     string
+	Base      string
+	Users     []AdminUser
+	Columns   []string
+	Span      int
+	Groups    []AdminGroup
 }
 
 // AdminUser is one user of the admin page. InviteLink is empty without a
@@ -95,6 +98,7 @@ type AdminRow struct {
 // AccountData is what the account page shows. Picture is the id of the photo
 // the form holds and Preview the URL of its image, both empty for no picture.
 type AccountData struct {
+	AssetBase   string
 	Editable    bool
 	Error       string
 	Username    string
@@ -132,9 +136,10 @@ func NoUser(writer http.ResponseWriter, status int, data NoUserData) error {
 // DeniedData is what the page for a refused request shows: the Title, an
 // optional Hint on what to do next, and an optional Back link to the gallery.
 type DeniedData struct {
-	Title string
-	Hint  string
-	Back  string
+	AssetBase string
+	Title     string
+	Hint      string
+	Back      string
 }
 
 // Denied writes the page for a refused request, built whole like Admin.
@@ -153,7 +158,7 @@ func render(
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Cache-Control", "no-store")
 	header.Set("Content-Security-Policy",
-		"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; "+
+		"default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; "+
 			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	// a failed write is the client's gone

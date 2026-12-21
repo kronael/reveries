@@ -35,7 +35,9 @@ func (writer *errorPageWriter) WriteHeader(status int) {
 	writer.replaced = true
 	header.Del("Content-Length")
 	header.Del("Content-Encoding")
-	err := pages.Denied(writer.ResponseWriter, status, writer.gallery.errorPage(status))
+	data := writer.gallery.errorPage(status)
+	data.AssetBase = writer.gallery.publicBase()
+	err := pages.Denied(writer.ResponseWriter, status, data)
 	if err != nil {
 		writer.replaced = false
 		writer.ResponseWriter.WriteHeader(status)

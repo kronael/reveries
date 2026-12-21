@@ -182,7 +182,8 @@ func (gallery *Gallery) handleProviderCallback(
 	})
 	if index < 0 {
 		data := pages.NoUserData{
-			Provider: providers[name].label, ID: id, SignIn: gallery.publicBase() + "auth/sign-in",
+			AssetBase: gallery.publicBase(),
+			Provider:  providers[name].label, ID: id, SignIn: gallery.publicBase() + "auth/sign-in",
 		}
 		if err := pages.NoUser(writer, http.StatusForbidden, data); err != nil {
 			gallery.errorf("Failed to serve the no-user page: %s", server.ErrorChain(err))

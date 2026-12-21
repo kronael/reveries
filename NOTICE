@@ -38,3 +38,9 @@ Vibrant palette extraction:
     https://github.com/jpeg-js/jpeg-js
   Full source notices and license texts:
     go/internal/extractor/vibrant_LICENSE.md
+
+Gallery typeface:
+  Source Sans 3 © 2010–2024 Adobe (SIL Open Font License 1.1).
+    https://github.com/adobe-fonts/source-sans
+    Latin and Latin Extended WOFF2 subsets from Fontsource 5.3.2.
+    The full license accompanies the fonts in packages/webapp/public/fonts/OFL.txt.

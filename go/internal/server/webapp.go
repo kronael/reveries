@@ -12,7 +12,7 @@ const webappStateTag = `<script id="gallery" type="application/json">`
 const webappPolicy = "default-src 'none'; script-src 'self'; " +
 	"style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: https://*.tile.openstreetmap.org; " +
-	"media-src 'self'; connect-src 'self'; base-uri 'self'; " +
+	"font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'self'; " +
 	"form-action 'self'; frame-ancestors 'none'"
 
 // WebappLogModule is the @home-gallery/logger module name the webapp route
