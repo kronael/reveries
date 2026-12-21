@@ -3,7 +3,6 @@ import { test, expect, request as playwrightRequest } from '@playwright/test'
 
 const url = process.env.AUTH_REVERIES_URL
 const authBase = url && (url.endsWith('/') ? url : `${url}/`)
-const authOrigin = url && new URL(url).origin
 const owner = {
   username: process.env.AUTH_REVERIES_USER,
   password: process.env.AUTH_REVERIES_PASSWORD,
@@ -149,9 +148,8 @@ test.describe('sign-in, admin, account and slideshow', () => {
   }
 
   test.describe('a form on another local port', () => {
-    test.use({ httpCredentials: { ...owner, origin: authOrigin, send: 'always' } })
-
-    test('cannot change a user', async ({ page }) => {
+    test('cannot change a user', async ({ context, page }) => {
+      await signIn(context, authBase, owner)
       const target = `${authBase}admin/users`
       await page.goto('health')
       const response = page.waitForResponse(target)
