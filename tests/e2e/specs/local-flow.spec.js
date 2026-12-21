@@ -1,3 +1,4 @@
+import { signIn } from '../sign-in.js'
 import { createHash } from 'node:crypto'
 import { copyFileSync, readFileSync, unlinkSync } from 'node:fs'
 import path from 'node:path'
@@ -308,11 +309,10 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
 
   const auth = await localContext(browser, {
     baseURL: authURL,
-    httpCredentials: {
-      username: env('AUTH_REVERIES_USER'),
-      password: env('AUTH_REVERIES_PASSWORD'),
-      send: 'always',
-    },
+  })
+  await signIn(auth, authURL, {
+    username: env('AUTH_REVERIES_USER'),
+    password: env('AUTH_REVERIES_PASSWORD'),
   })
   const authPage = await auth.newPage()
   const authWatch = watchPage(authPage)

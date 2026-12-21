@@ -199,21 +199,57 @@ func TestTheSignInPageIsOpenAndReturnsOnlyUnderThePublicBase(t *testing.T) {
 	}
 	for _, test := range cases {
 		recorder := call{path: "/auth/sign-in" + test.query, peer: remote}.serve(routes)
-		want := `href="` + test.href + `"`
+		want := `name="return" value="` + test.href + `"`
 		if recorder.Code != 200 || !strings.Contains(recorder.Body.String(), want) {
 			t.Errorf("%s: status %d, want a link %s in %.300s",
 				test.label, recorder.Code, want, recorder.Body)
 		}
 	}
 
-	challenged := call{path: "/api/database.json", peer: remote}.serve(routes)
-	if challenged.Code != 401 || !strings.Contains(challenged.Body.String(), `href=""`) {
-		t.Errorf("the 401 body: status %d, no link to the page itself: %.300s",
-			challenged.Code, challenged.Body)
+	for _, test := range []struct {
+		path string
+		want int
+	}{{"/", 200}, {"/search", 401}} {
+		res := call{path: test.path, peer: remote, headers: map[string]string{"Accept": browserAccept}}.serve(routes)
+		if res.Code != test.want || res.Header().Get("WWW-Authenticate") != "" ||
+			res.Header().Get("Cache-Control") != "no-store" ||
+			!strings.Contains(res.Body.String(), `action="/reveries/auth/sign-in"`) {
+			t.Errorf("%s: status %d, headers %v", test.path, res.Code, res.Header())
+		}
 	}
-	post := adminCall{method: http.MethodPost, path: "/auth/sign-in", form: url.Values{}}.serve(routes)
-	if post.Code != http.StatusMethodNotAllowed {
-		t.Errorf("POST /auth/sign-in: status %d, want 405", post.Code)
+}
+
+func TestPasswordFormCreatesASessionAndSharesTheBasicGuessLimit(t *testing.T) {
+	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
+	routes := gallery.routes()
+	form := adminCall{method: http.MethodPost, path: "/auth/sign-in", form: url.Values{
+		"username": {"bob"}, "password": {"bobpw"}, "return": {"/photos"},
+	}}
+	form.headers = map[string]string{"Origin": "https://other.example"}
+	if res := form.serve(routes); res.Code != http.StatusForbidden || cookieNamed(res, sessionCookie) != nil {
+		t.Fatalf("cross-origin password form: status %d", res.Code)
+	}
+	form.headers = nil
+	res := form.serve(routes)
+	cookie := cookieNamed(res, sessionCookie)
+	if res.Code != http.StatusSeeOther || res.Header().Get("Location") != "/photos" ||
+		cookie == nil || gallery.sessions.user(cookie.Value) != "bob" {
+		t.Fatalf("sign-in: status %d, location %q, session cookie present %t", res.Code, res.Header().Get("Location"), cookie != nil)
+	}
+	form.form.Set("password", "wrong")
+	for range 5 {
+		res = form.serve(routes)
+		if res.Code != http.StatusUnauthorized || cookieNamed(res, sessionCookie) != nil {
+			t.Fatalf("wrong password: status %d", res.Code)
+		}
+	}
+	basic := adminCall{path: "/api/database.json", login: "bob:bobpw"}.serve(routes)
+	if basic.Code != http.StatusTooManyRequests {
+		t.Errorf("Basic after form guesses: status %d", basic.Code)
+	}
+	form.form.Set("password", "bobpw")
+	if res := form.serve(routes); res.Code != http.StatusTooManyRequests || cookieNamed(res, sessionCookie) != nil {
+		t.Errorf("form after guesses: status %d", res.Code)
 	}
 }
 

@@ -1,0 +1,17 @@
+{{define "title"}}{{if .Privacy}}Privacy policy{{else}}Terms of service{{end}}{{end}}
+{{define "content"}}
+<h1>{{template "title" .}}</h1>
+<p>This is a private family photo gallery. Its owner runs it on a home server.</p>
+{{if .Privacy}}
+<h2>Signing in</h2>
+<p>If you sign in with Google, the gallery requests only the <code>openid</code> permission. It stores your Google account ID to recognise you when you return. It does not request your email address, name or contacts.</p>
+<p>The gallery sets a session cookie in your browser to keep you signed in.</p>
+<h2>Your gallery data</h2>
+<p>Your connection passes through the owner's proxy. Photos, tags and comments stay on the owner's server. The owner does not sell them or give them to third parties.</p>
+<p>To delete your gallery account, contact the owner.</p>
+{{else}}
+<p>Access is by invitation only. The owner may revoke access at any time.</p>
+<p>The gallery's content belongs to the photographers. The owner provides the gallery without warranty.</p>
+{{end}}
+<p><a href="{{.AssetBase}}">Back to gallery</a></p>
+{{end}}

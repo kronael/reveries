@@ -1,8 +1,16 @@
 {{define "title"}}Sign in{{end}}
 {{define "content"}}
-<h1>Sign in</h1>
+<h1>Sign in to Reveries</h1>
 <section class="short-form">
-  {{range .Providers}}<a class="button" href="{{.Href}}">Continue with {{.Label}}</a>
-  {{end}}<a class="button" href="{{.Return}}">Sign in with a password</a>
+  {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
+  <form method="post" action="{{.AssetBase}}auth/sign-in">
+    <input type="hidden" name="return" value="{{.Return}}">
+    {{if .Invite}}<input type="hidden" name="invite" value="{{.Invite}}">{{end}}
+    <label>Username<input name="username" autocomplete="username" required></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button>Sign in with a password</button>
+  </form>
+  {{range .Providers}}<a class="button" href="{{.Href}}">Continue with {{.Label}}</a>{{end}}
 </section>
+<nav><a href="{{.AssetBase}}privacy">Privacy</a> · <a href="{{.AssetBase}}terms">Terms</a></nav>
 {{end}}

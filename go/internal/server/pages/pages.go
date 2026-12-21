@@ -19,11 +19,12 @@ var (
 	denied  = template.Must(template.ParseFS(files, "base.html", "denied.html"))
 )
 
-// SignInData is what the sign-in page shows. Return is the address of the
-// password link; empty is the page itself, which raises the Basic dialog.
+// SignInData holds the password and provider sign-in form data.
 type SignInData struct {
 	AssetBase string
 	Return    string
+	Invite    string
+	Error     string
 	Providers []SignInProvider
 }
 

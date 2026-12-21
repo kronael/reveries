@@ -1,3 +1,4 @@
+import { signIn } from '../sign-in.js'
 import { test, expect, request as playwrightRequest } from '@playwright/test'
 
 /**
@@ -34,8 +35,8 @@ test.describe('the admin page', () => {
     const context = await browser.newContext({
       baseURL,
       viewport: { width: 390, height: 844 },
-      httpCredentials: { ...owner, send: 'always' },
     })
+    await signIn(context, baseURL, owner)
     const page = await context.newPage()
     await page.goto('admin/')
 

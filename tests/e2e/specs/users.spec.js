@@ -1,3 +1,4 @@
+import { signIn } from '../sign-in.js'
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
 
@@ -28,12 +29,10 @@ test.describe('personal tags in a gallery with users', () => {
    * follows the agent in Users; the photo's Tag panel shows Add to my tags.
    */
   test('personal tags appear after following their owner', async ({ browser }) => {
-    const ownerContext = await browser.newContext({
-      baseURL, httpCredentials: { ...owner, send: 'always' },
-    })
-    const agentContext = await browser.newContext({
-      baseURL, httpCredentials: { ...agent, send: 'always' },
-    })
+    const ownerContext = await browser.newContext({ baseURL })
+    await signIn(ownerContext, baseURL, owner)
+    const agentContext = await browser.newContext({ baseURL })
+    await signIn(agentContext, baseURL, agent)
     const database = await ownerContext.request.get('api/database.json')
     expect(database.status()).toBe(200)
     const entry = (await database.json()).data[0]
@@ -123,9 +122,8 @@ test.describe('personal tags in a gallery with users', () => {
 test.describe('comments in a gallery with users', () => {
   /** A signed-in user's comment shows in Details under their name, survives a reload and goes on removal. */
   test('a comment saves, survives reload and is removed by its author', async ({ browser }) => {
-    const context = await browser.newContext({
-      baseURL, httpCredentials: { ...owner, send: 'always' },
-    })
+    const context = await browser.newContext({ baseURL })
+    await signIn(context, baseURL, owner)
     const page = await context.newPage()
     const text = `comment-${randomUUID()}`
     try {

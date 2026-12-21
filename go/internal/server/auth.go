@@ -304,17 +304,12 @@ func (auth *Auth) Allow(
 	}
 	forwardedFor := request.Header.Values("X-Forwarded-For")
 	clientIP := ClientIP(request.RemoteAddr, forwardedFor, auth.trusted)
-	_, known := auth.users[username]
-	if known && auth.guesses.IsLimited(username, clientIP) {
+	switch auth.CheckPassword(username, secret, clientIP) {
+	case http.StatusTooManyRequests:
 		http.Error(writer, "Too Many Requests", http.StatusTooManyRequests)
 		return nil, false
-	}
-	if auth.Matches(username, secret) {
-		auth.guesses.Forget(username, clientIP)
+	case http.StatusOK:
 		return admitted(request, username, false), true
-	}
-	if known {
-		auth.guesses.Fail(username, clientIP)
 	}
 	if auth.public && IsWhitelistIP(auth.rules, clientIP) {
 		return admitted(request, "", true), true
@@ -330,4 +325,23 @@ func (auth *Auth) Allow(
 	writer.Header().Set("WWW-Authenticate", authRealm)
 	refusal.ServeHTTP(writer, request)
 	return nil, false
+}
+
+// CheckPassword checks credentials against the shared per-client guess limit.
+func (auth *Auth) CheckPassword(username, secret, clientIP string) int {
+	if auth == nil {
+		return http.StatusUnauthorized
+	}
+	if _, known := auth.users[username]; !known {
+		return http.StatusUnauthorized
+	}
+	if auth.guesses.IsLimited(username, clientIP) {
+		return http.StatusTooManyRequests
+	}
+	if auth.Matches(username, secret) {
+		auth.guesses.Forget(username, clientIP)
+		return http.StatusOK
+	}
+	auth.guesses.Fail(username, clientIP)
+	return http.StatusUnauthorized
 }

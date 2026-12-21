@@ -167,9 +167,39 @@ func safeReturn(base, value string) string {
 }
 
 func (gallery *Gallery) handleSignIn(writer http.ResponseWriter, request *http.Request) {
+	if request.Method == http.MethodPost {
+		gallery.handlePasswordSignIn(writer, request)
+		return
+	}
 	query := request.URL.Query()
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
-	gallery.renderSignIn(writer, http.StatusOK, returnTo, returnTo, query.Get("invite"))
+	gallery.renderSignIn(writer, http.StatusOK, returnTo, returnTo, query.Get("invite"), "")
+}
+
+func (gallery *Gallery) handlePasswordSignIn(writer http.ResponseWriter, request *http.Request) {
+	if err := parseForm(writer, request); err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	username := request.PostFormValue("username")
+	returnTo := safeReturn(gallery.publicBase(), request.PostFormValue("return"))
+	address := server.ClientIP(request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted)
+	gallery.usersMutex.Lock()
+	status := gallery.access().auth.CheckPassword(username, request.PostFormValue("password"), address)
+	if status == http.StatusOK {
+		gallery.startSession(writer, username)
+	}
+	gallery.usersMutex.Unlock()
+	if status != http.StatusOK {
+		message := "Incorrect username or password."
+		if status == http.StatusTooManyRequests {
+			message = "Too many attempts. Try again in 15 minutes."
+		}
+		gallery.renderSignIn(writer, status, returnTo, returnTo, request.PostFormValue("invite"), message)
+		return
+	}
+	writer.Header().Set("Cache-Control", "no-store")
+	redirect(writer, returnTo)
 }
 
 func shareIndex(users []userConfig, token string) int {
@@ -204,13 +234,30 @@ func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *h
 func (gallery *Gallery) refuse(writer http.ResponseWriter, request *http.Request) {
 	base := gallery.publicBase()
 	requested := safeReturn(base, strings.TrimSuffix(base, "/")+request.URL.RequestURI())
-	gallery.renderSignIn(writer, http.StatusUnauthorized, "", requested, "")
+	status := http.StatusUnauthorized
+	formReturn := base
+	read := request.Method == http.MethodGet || request.Method == http.MethodHead
+	home := request.URL.Path == "/" && request.Header.Get("Authorization") == ""
+	browser := request.Header.Get("Sec-Fetch-Mode") == "navigate" ||
+		strings.Contains(request.Header.Get("Accept"), "text/html")
+	if browser || (read && home) {
+		writer.Header().Del("WWW-Authenticate")
+		if read {
+			formReturn = requested
+		}
+	}
+	if read && home {
+		status = http.StatusOK
+	}
+	gallery.renderSignIn(writer, status, formReturn, requested, "", "")
 }
 
 func (gallery *Gallery) renderSignIn(
-	writer http.ResponseWriter, status int, passwordHref, returnTo, invite string,
+	writer http.ResponseWriter, status int, formReturn, returnTo, invite, message string,
 ) {
-	data := pages.SignInData{AssetBase: gallery.publicBase(), Return: passwordHref}
+	data := pages.SignInData{
+		AssetBase: gallery.publicBase(), Return: formReturn, Invite: invite, Error: message,
+	}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {
 		query.Set("invite", invite)

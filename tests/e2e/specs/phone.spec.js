@@ -1,3 +1,4 @@
+import { signIn } from '../sign-in.js'
 import { test, expect, request as playwrightRequest } from '@playwright/test'
 
 const url = process.env.AUTH_REVERIES_URL
@@ -53,7 +54,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await page.goto('auth/sign-in')
 
           await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-          for (const name of ['Continue with Google', 'Continue with Facebook', 'Sign in with a password']) {
+          for (const name of ['Continue with Google', 'Continue with Facebook']) {
             await expect(page.getByRole('link', { name })).toBeVisible()
           }
           await pageFits(page)
@@ -63,14 +64,16 @@ test.describe('sign-in, admin, account and slideshow', () => {
         test('a request without credentials is answered with the sign-in page', async ({ page }) => {
           const response = await page.goto('./')
 
-          expect(response.status()).toBe(401)
-          await expect(page.getByRole('link', { name: 'Sign in with a password' })).toBeVisible()
+          expect(response.status()).toBe(200)
+          expect(response.headers()['www-authenticate']).toBeUndefined()
+          await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
           await pageFits(page)
         })
       })
 
       test.describe('as the owner', () => {
-        test.use({ baseURL: authBase, httpCredentials: { ...owner, send: 'always' } })
+        test.use({ baseURL: authBase })
+        test.beforeEach(async ({ context }) => signIn(context, authBase, owner))
 
         test('the admin page adds a user and scrolls its table inside a wrapper', async ({ page }) => {
           const username = `guest-${view}`

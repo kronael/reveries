@@ -166,7 +166,7 @@ a visible error, and a health response is not proof that batch work completed.
 ## HTTP server
 
 Paths in this table are relative to `server.prefix`. The native server mounts
-health checks, static assets and the sign-in routes outside the authentication
+health checks, static assets, public policies and sign-in routes outside the authentication
 gate and every other route behind it. A gallery without users has no gate.
 
 | Request | Behavior | Source |
@@ -187,7 +187,8 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, another user's comment removal, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
-| `GET /auth/sign-in` | Renders the sign-in page, outside the gate | [session routes](go/cmd/reveries/session.go) |
+| `GET /privacy`, `GET /terms` | Public gallery policies | [server pages](go/internal/server/pages) |
+| `GET /auth/sign-in`, `POST /auth/sign-in` | Show the sign-in page or start a password session, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
@@ -221,9 +222,8 @@ A gallery without users has no gate and allows every request. The development
 example is therefore an open instance. With users, from `server.auth.users` or
 the users file, the gate covers the browser, APIs, files, source downloads,
 text embedding, MCP, and the account and admin pages. Static assets, health and
-readiness checks, and the sign-in routes stay open. A user signs in with a
-password through Basic authentication, or with a Google or Facebook account
-through a session cookie. See [the gate](go/internal/server/auth.go),
+readiness checks, the policies and the sign-in routes stay open. Password and
+provider sign-in start sessions. API clients can also send Basic credentials. See [the gate](go/internal/server/auth.go),
 [user filters](go/internal/server/user_filter.go), and
 [the users file](go/cmd/reveries/users.go).
 
@@ -248,7 +248,7 @@ independently of the Host, in this order:
 └───────┬────────┘
         │ address denied
         ▼
-401, Basic challenge, sign-in page
+Sign-in page for browsers, Basic challenge for API clients
 ```
 
 An album link signs its opener in as one read-only user filtered to an album.
@@ -273,12 +273,11 @@ Account routes also return 403. Its browser page state omits `user` and adds
   the gallery has a public view: `server.auth.public.filter`, or an inline user
   `anonymous` with a filter. Without one it is challenged like any other
   client.
-- The 401 carries the `WWW-Authenticate: Basic` header, so Basic clients,
-  `curl -u`, `fetch`, `cast` and MCP sign in with Basic credentials. Its body is the sign-in
-  page: one Continue with Google or Facebook link per configured provider, and
-  Sign in with a password, a link to the requested path that raises the
-  browser's Basic dialog. `GET /auth/sign-in` renders the same page with 200
-  outside the gate and passes `return` and `invite` on to the provider links.
+- On a private gallery the anonymous home page answers 200 with the app name,
+  the password form, links to configured providers, and links to the policies.
+  An unauthorized browser navigation shows sign-in without a Basic challenge.
+  API clients can send Basic credentials directly. `GET /auth/sign-in`
+  accepts a local return path and passes invites to the provider links.
 
 ### Trusted proxies decide whose X-Forwarded-For is read
 
@@ -520,7 +519,7 @@ user.
 
 ### Cross-origin writes are refused
 
-The gated routes sit behind Go's `http.CrossOriginProtection`, which trusts the
+The password sign-in form and gated routes sit behind Go's `http.CrossOriginProtection`, which trusts the
 origin of `server.publicUrl`. Unless its Origin is trusted, a request other than GET, HEAD or OPTIONS is 403
 when its `Sec-Fetch-Site` is not `same-origin` or `none`, or, without that
 header, when its `Origin` is not the request's Host. A client that sends
@@ -528,7 +527,7 @@ neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
 to a body that is not `application/json`. The provider routes are GET and sit
 outside the gate: the `state` cookie and `SameSite=Lax` guard them.
 
-Five wrong passwords for one user from one client address, on Basic or on the
+Five wrong passwords for one user from one client address, through Basic, the sign-in form or the
 account page, answer 429 until 15 minutes after the last failure. The count
 lives in memory, and a restart clears it.
 

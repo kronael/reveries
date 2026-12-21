@@ -51,7 +51,7 @@ non-admin users.
 
 ## Sign-in route
 
-`GET /auth/share/{token}` sits outside the gate beside `/auth/sign-in`
+`GET /auth/share/{token}` sits outside the gate beside the public password form at `/auth/sign-in`
 (`go/cmd/reveries/main.go:636`). A known token starts a session for its user
 and sets the session cookie, using the existing session store
 (`go/cmd/reveries/session.go:63-71`). The response is 303 to
@@ -59,6 +59,7 @@ and sets the session cookie, using the existing session store
 password or provider sign-in. An unknown token returns 404 with
 "This share link is not valid" and sets no session cookie.
 
+Password, share-link and provider sign-in use the same revocable session cookie.
 The token has no expiry. The session keeps the existing 30-day lifetime
 (`go/cmd/reveries/session.go:17-23`); opening a valid link starts a session again.
 

@@ -55,8 +55,8 @@ key, and leave with Escape. `?` lists the keys of the current screen, and Escape
 closes the list.
 
 Sign in: when address rules require credentials, a request without them gets the sign-in page. Choose Continue
-with Google or Facebook, or Sign in with a password, which raises the browser's
-Basic dialog. A person without an account at the gallery opens the invite link
+with Google or Facebook, or enter your username and password. The sign-in
+page links to Privacy and Terms. A person without an account at the gallery opens the invite link
 an admin sends, which binds the provider account to their user at the first
 sign-in. The session lasts 30 days, and a server restart ends it. Sign out is
 on the account page.
@@ -66,7 +66,7 @@ picture, and changes the password. In the viewer, Use as my picture opens that
 page with the photo filled in. A password change needs the current password
 when one is set.
 
-Administer: an admin opens `/admin/`, adds a user with a filter, sets a
+Administer: an admin opens Settings, then the admin page at `/admin/`, adds a user with a filter, sets a
 password or sends an invite, unlinks a provider, deletes a user, and reads the
 Who sees what table. A saved change holds on the next request. A user who is
 deleted, or whose existing password or provider link changes, loses their sessions.

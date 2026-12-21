@@ -1,3 +1,4 @@
+import { signIn } from '../sign-in.js'
 import { test, expect, request as playwrightRequest } from '@playwright/test'
 
 /**
@@ -39,7 +40,7 @@ test.describe('a gallery with users', () => {
 
     expect(response.status()).toBe(401)
     expect(response.headers()['www-authenticate']).toBe('Basic realm="HomeGallery"')
-    expect(await response.text()).toContain('Sign in with a password')
+    expect(await response.text()).toContain('type="password"')
     await context.dispose()
   })
 
@@ -48,14 +49,33 @@ test.describe('a gallery with users', () => {
     const response = await context.get('auth/sign-in')
 
     expect(response.status()).toBe(200)
-    expect(await response.text()).toContain('Sign in with a password')
+    expect(await response.text()).toContain('type="password"')
     await context.dispose()
+  })
+
+  test('a browser signs in with a password and signs out from Account', async ({ page }) => {
+    const response = await page.goto('./')
+    expect(response.status()).toBe(200)
+    expect(response.headers()['www-authenticate']).toBeUndefined()
+    for (const [label, path] of [['Privacy', 'privacy'], ['Terms', 'terms']]) {
+      const link = page.getByRole('link', { name: label })
+      const policy = await page.request.get(await link.getAttribute('href'))
+      expect(policy.status()).toBe(200)
+      expect(new URL(policy.url()).pathname).toBe(new URL(path, baseURL).pathname)
+    }
+    await page.getByLabel('Username').fill(owner.username)
+    await page.getByLabel('Password', { exact: true }).fill(owner.password)
+    await page.locator('form button').click()
+    await page.goto('auth/')
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page.getByLabel('Username')).toBeVisible()
+    expect((await page.request.get('api/database.json')).status()).toBe(401)
   })
 
   test('a forwarded loopback address does not open a deny-all gallery', async () => {
     const context = await anonymous({ 'X-Forwarded-For': '127.0.0.1' })
 
-    for (const path of ['api/database.json', './', 'api/events.json']) {
+    for (const path of ['api/database.json', 'api/events.json']) {
       const response = await context.get(path)
       expect(response.status(), path).toBe(401)
     }
@@ -108,8 +128,8 @@ test.describe('a gallery with users', () => {
   test('a named user receives a search bootstrap without client catalogue state', async ({ browser }) => {
     const context = await browser.newContext({
       baseURL,
-      httpCredentials: { ...owner, send: 'always' },
     })
+    await signIn(context, baseURL, owner)
     const page = await context.newPage()
     await page.goto('photos?q=')
 

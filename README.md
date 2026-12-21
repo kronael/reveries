@@ -186,8 +186,9 @@ users. Caption generation is deferred.
 
 Users make a gallery private. Each user has a filter, and the server ANDs it
 onto every query of that user, so a tag, folder or source named in one line is
-all that user sees. Health and readiness checks, static assets and the sign-in
-routes stay open.
+all that user sees. Health and readiness checks, static assets, public policies and sign-in
+routes stay open. For Google Branding, use the gallery’s public URL for the home
+page and append `privacy` and `terms` for the policy URLs.
 
 ```yaml
 server:
@@ -234,7 +235,7 @@ users file with mode 0600, set `usersFile`, and start the server:
   password: "<{SHA256-salted} hash>"
 ```
 
-Sign in with these credentials and open `/admin/` to add users, set filters
+Enter these credentials on the sign-in page and open the admin page from Settings to add users, set filters
 and passwords, and see who sees what. A quoted password `"{PLAIN}secret"`
 also works until its owner changes it on the account page at `/auth/`. To let a
 person sign in with Google or Facebook, choose Invite on their form and send

@@ -625,14 +625,14 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 
 	outer := http.NewServeMux()
+	for _, path := range []string{"/privacy", "/terms"} {
+		outer.Handle(path, methods(http.HandlerFunc(gallery.handlePolicy), http.MethodGet, http.MethodHead))
+	}
 	outer.Handle("/health", methods(
 		http.HandlerFunc(gallery.handleHealth), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("/ready", methods(
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
-	))
-	outer.Handle("/auth/sign-in", methods(
-		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
 	for pattern, handler := range gallery.oauthRoutes() {
@@ -645,6 +645,9 @@ func (gallery *Gallery) routes() http.Handler {
 		// well formed by PublicOrigin
 		_ = crossOrigin.AddTrustedOrigin(origin)
 	}
+	outer.Handle("/auth/sign-in", crossOrigin.Handler(methods(
+		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead, http.MethodPost,
+	)))
 	application := gallery.staticAssets(
 		gallery.gate(crossOrigin.Handler(protected)),
 	)
