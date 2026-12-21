@@ -7,37 +7,39 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg: #0a0a0a;
-  --surface: #171717;
-  --surface-2: #262626;
-  --line: #262626;
-  --ink: #f5f5f5;
-  --ink-2: #a3a3a3;
-  --accent: #2dd4bf;
-  --danger: #ef4444;
+  --bg: #171715;
+  --surface: #21211e;
+  --surface-2: #353531;
+  --line: #494943;
+  --ink: #f3f0e9;
+  --ink-2: #bebbb2;
+  --accent: #dfc99e;
+  --danger: #ff9b8e;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: 720px; margin: 0 auto; padding: 16px; }
-h1 { font-size: 24px; margin: 24px 0 8px; }
+main { max-width: 720px; margin: 0 auto; padding: clamp(32px, 8vh, 80px) 20px; }
+h1 { font: 400 clamp(32px, 5vw, 44px)/1.15 Georgia, serif; margin: 0 0 16px; }
 h2 { font-size: 18px; margin: 0 0 8px; }
 p { margin: 8px 0; }
-section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin: 16px 0; }
+section { border-top: 1px solid var(--line); padding-block: 16px; margin-bottom: 16px; }
+main:has(.short-form) { max-width: 480px; }
+.button + .button, p + .button { margin-top: 12px; }
 form { margin: 0 0 16px; }
 label { display: block; margin: 8px 0; color: var(--ink-2); }
-input, button { font: inherit; min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); padding: 8px 12px; }
+input, button { font: inherit; min-height: 48px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--ink); padding: 8px 12px; }
 input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; }
 input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; vertical-align: middle; margin-right: 8px; }
 button { cursor: pointer; background: var(--surface-2); }
 button:hover, .button:hover { border-color: var(--accent); }
-.button { display: block; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--ink); text-align: center; line-height: 30px; text-decoration: none; }
+.button { display: block; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface-2); color: var(--ink); text-align: center; line-height: 30px; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a { color: var(--accent); }
 img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 50%; }
 small, .note { color: var(--ink-2); }
 [role="alert"] { color: var(--danger); }
 code { overflow-wrap: anywhere; }
-.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 3px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg); }

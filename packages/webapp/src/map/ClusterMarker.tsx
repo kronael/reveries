@@ -55,11 +55,11 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
     <>
       <Marker position={cluster.center} icon={icon}>
         <Popup closeButton={false}>
-          <div className="flex flex-wrap w-64">
+          <div className="map-photos">
             {cluster.entries.slice(0, 16).map(entry => {
               return (
                 <button key={entry.id} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
-                  <img className="object-cover w-16 h-16 p-1 hover:cursor-pointer" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
+                  <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
                 </button>
               )
             })}

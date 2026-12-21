@@ -1,7 +1,7 @@
 {{define "title"}}{{.Title}}{{end}}
 {{define "content"}}
 <h1>{{.Title}}</h1>
-<section>
+<section class="short-form">
   {{if .Hint}}<p>{{.Hint}}</p>{{end}}
   {{if .Back}}<a class="button" href="{{.Back}}">Back to gallery</a>{{end}}
 </section>
