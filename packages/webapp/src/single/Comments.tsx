@@ -37,7 +37,7 @@ export function Comments() {
         onChange={event => setText(event.target.value)} />
       <button className="primary" type="submit" disabled={!text.trim() || saving}>{saving ? 'Saving…' : 'Save'}</button>
     </form>}
-    {editable && <small>Anyone who can see this photo in the gallery can read comments, signed in or not. Share links and photo links show none.</small>}
+    {editable && <small>All gallery viewers of this photo can read comments, including guests. Share links and photo links hide comments.</small>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

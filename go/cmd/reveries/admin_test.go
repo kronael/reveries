@@ -548,7 +548,7 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	}
 	style := body[strings.Index(body, "<style>"):strings.Index(body, "</style>")]
 	for _, rule := range []string{
-		"main { max-width: 720px; margin: 0 auto; padding: 16px; }",
+		"main { max-width: 720px; margin: 0 auto; padding: clamp(32px, 8vh, 80px) 20px; }",
 		".scroll { overflow-x: auto;",
 		"* { box-sizing: border-box; }",
 		"input:not([type=\"checkbox\"]) { display: block; width: 100%;",
@@ -558,8 +558,8 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 		}
 	}
 	for _, match := range fixedWidth.FindAllStringSubmatch(style, -1) {
-		if width, _ := strconv.Atoi(match[1]); width > 390-32 {
-			t.Errorf("a fixed width of %dpx does not fit a 390px phone with 16px gutters", width)
+		if width, _ := strconv.Atoi(match[1]); width > 390-40 {
+			t.Errorf("a fixed width of %dpx does not fit a 390px phone with 20px gutters", width)
 		}
 	}
 	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
@@ -678,7 +678,7 @@ func TestAdminFilterFieldsSayWhatEmptyMeans(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
 	page := getPage(gallery.routes(), "/admin/", "root:rootpw")
 	if strings.Count(page, "Photos this user can see") != 3 ||
-		strings.Count(page, "empty means all photos. Example: <code>tag:wedding</code>") != 3 {
+		strings.Count(page, "Leave blank for all photos, or enter a search such as <code>tag:wedding</code>") != 3 {
 		t.Error("each filter field lacks its label or its help line")
 	}
 }
@@ -724,7 +724,7 @@ func TestAdminShowsTheResultInsideTheAffectedRowAndExplainsShareLinks(t *testing
 		strings.Count(page, `role="status"`) != 1 {
 		t.Errorf("the result is not alone in bob's row: %.500s", row)
 	}
-	if !strings.Contains(page, "Anyone with this link can view these photos without signing in. Access is read-only.") {
+	if !strings.Contains(page, "Read-only access for anyone with the link, including guests.") {
 		t.Error("Create share link has no line on who gets access")
 	}
 }

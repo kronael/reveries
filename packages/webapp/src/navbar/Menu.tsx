@@ -38,6 +38,7 @@ export function Menu() {
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
       {route.home ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
+        {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {shareSession && <form method="post" action={toAbsoluteUrl('auth/logout')}>
           <button type="submit">Sign out</button></form>}
         <label><input type="checkbox" checked={!reduceMotion}

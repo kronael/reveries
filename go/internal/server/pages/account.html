@@ -20,8 +20,8 @@
   <h2>Name and picture</h2>
   <form method="post" action="account">
     <label>Name<input name="name" value="{{.Name}}" autocomplete="name"></label>
-    <label>Picture, the id of a photo; empty removes it<input name="picture" value="{{.Picture}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note">In the viewer, choose Use as my picture to fill this in.</p>
+    <label>Picture (photo ID)<input name="picture" value="{{.Picture}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note">Choose “Use as my picture” on a photo, or clear this field to remove it.</p>
     <button type="submit">Save</button>
   </form>
 </section>

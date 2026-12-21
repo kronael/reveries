@@ -68,7 +68,7 @@ function Categories({rows, category}: CategoriesProps) {
       .find(node => node.dataset.focus === position?.focus)
     if (button) { button.focus({preventScroll: true}); focused.current = locationKey; finishRestore() }
   }, [rows, locationKey])
-  return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">{rows.map(row =>
+  return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">{rows.filter(row => row.key !== 'users').map(row =>
     <button key={row.key} data-focus={`category:${row.key}`} aria-current={category === row.key ? 'page' : undefined}
       onClick={() => go(row.key === 'all' ? photosPath(route.category ? route.query : row.query) :
         row.key === 'years' && !(route.category && route.query) ? '/' :
@@ -234,7 +234,6 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
         <span role="status">Loading groups…</span></div>}
-      {category === 'users' && data?.total === 0 && <p>No tags yet</p>}
       <div className="rail-space" style={{width: data ?
         Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
         Math.max(0, total.current - offset - 1) * layout.step}} />
@@ -310,18 +309,19 @@ export function Browse() {
   return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
     if (panel === 'search' && !(event.target as Element).closest('.inline-search')) openPanel(null)
   }}>
-    <Categories rows={categories} category={category} />
+    {category === 'users' ? <header className="users-heading">
+      <h1>Users</h1>
+      {window.__homeGallery?.user?.admin && <a href={toAbsoluteUrl('admin/')}>Manage users</a>}
+      <p>Show personal tags in Albums, Details and Edit tags.</p>
+    </header> : <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
-    {category === 'users' && <p className="note">Tags that users add for themselves, with the number of
-      photos each user tagged. Ticking Show a user's tags adds their tags to Albums, Details and Edit tags.{window.__homeGallery?.user?.admin &&
-        <> <a href={toAbsoluteUrl('admin/')}>Manage users</a></>}</p>}
     {!category ? (home.data || route.query) && <>
       <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
         {editable && !selectMode && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} />
-    </> : <div className="year-sections" ref={ref} data-position="sections" data-offset={offset}>
+    </> : <div className={category === 'users' ? 'year-sections user-directory' : 'year-sections'} ref={ref} data-position="sections" data-offset={offset}>
       {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
       {sections.error && <p role="alert">{sections.error}
         <button onClick={sections.retry}>Retry</button></p>}
@@ -330,7 +330,7 @@ export function Browse() {
         <Rail category={category} section={section} active={active.includes(section.key)}
           restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
-      {sections.data && !sections.data.total && <p>No photos in this category</p>}
+      {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
       {sections.data && offset + sections.data.sections!.length < sections.data.total &&
         <button onClick={() => setOffset(offset + 48)}>Next years</button>}
     </div>}

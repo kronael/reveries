@@ -230,7 +230,7 @@ describe('gallery routes', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
     await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
     const checkbox = screen.getByRole('checkbox', {name: 'Add to my tags'})
-    expect(screen.getByText('Your tags are not private: other users can browse them under Users.')).toBeTruthy()
+    expect(screen.getByText('Other gallery users can browse these tags in Settings → Users.')).toBeTruthy()
     expect((checkbox as HTMLInputElement).checked).toBe(false)
     await userEvent.click(checkbox)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')

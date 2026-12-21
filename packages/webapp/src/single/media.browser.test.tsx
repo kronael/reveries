@@ -300,7 +300,7 @@ describe('media elements', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
-    expect(screen.getByText('Anyone who can see this photo in the gallery can read comments, signed in or not. Share links and photo links show none.')).toBeTruthy()
+    expect(screen.getByText('All gallery viewers of this photo can read comments, including guests. Share links and photo links hide comments.')).toBeTruthy()
     expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
     await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
     await userEvent.click(screen.getByRole('button', {name: 'Save'}))

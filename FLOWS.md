@@ -30,7 +30,7 @@ Home/panel changes. Browsing a group never activates selection.
 Name this person on an Unnamed person list tags every loaded photo
 `person/<name>`, and the group's other photos follow.
 
-Follow a user's tags: Open Users, then tick Show their tags on that user's row.
+Follow a user's tags: Open Settings → Users, then tick Show their tags on that user's row.
 Their tags join Albums, Details and the Tag panel.
 
 Inspect: normal photo/Details shows no raw detection output. Settings then Debug
@@ -175,8 +175,8 @@ A shared viewer provides no Home excursion or query-expanding Escape action.
    restore the query photos and viewed row.
 
 A one-result viewer has no movement arrows. Home remains a distinct action.
-Details prioritizes date, location, filenames, dimensions and available camera
-values. Show in all photos appears only for a limiting query. Source flags
+Details prioritizes date, location, filenames, dimensions and recorded exposure
+settings. Show in all photos appears only for a limiting query. Source flags
 control originals. Copy link creates an ordinary single-photo URL with no new
 permission; the recipient needs gallery access.
 

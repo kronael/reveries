@@ -9,14 +9,14 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, Users for a signed-in user, All photos |
+| Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, Play, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Users `/browse/users` | Category strip, one row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Play, category choices, Show their tags |
+| Users `/browse/users` | One row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Play, Show their tags, Manage users for an admin |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
 | Home search `/search/:term` | One inline input above its label, its count and ordinary matching photos; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and camera | Home, Previous, Pause or Play, Next, Open and, except on touch screens, Shortcuts (`?`) in the bar; Space or the remote's play key while no button or link has focus; arrows and Escape always |
+| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and position | Home, Previous, Pause or Play, Next, Open and, except on touch screens, Shortcuts (`?`) in the bar; Space or the remote's play key while no button or link has focus; arrows and Escape always |
 | Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Add to my tags to a signed-in user | Home, Shortcuts (`?`) except on touch screens, the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture for a signed-in user outside a shared page |
-| Settings | Tag changes after a failed tag write, Account for a signed-in user, Animations, off, Tool labels, on, Shortcuts, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, open Shortcuts, toggle any preference and Close |
+| Settings | Tag changes after a failed tag write, Account and Users for a signed-in user, Animations, off, Tool labels, on, Shortcuts, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, open Shortcuts, toggle any preference and Close |
 | Sign-in `/auth/sign-in`, also the body of a 401 | A dark server page titled Sign in with one Continue with Google or Facebook link per configured provider and Sign in with a password | Open a provider link, raise the browser's Basic dialog |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Manage users for an admin |
@@ -25,8 +25,8 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 
 The sign-in, account and admin pages are server-rendered HTML with no script.
-They hold one 720 px column at 16 px gutters, with form controls of 48 px
-height, and they never scroll the page sideways.
+Account and admin forms use a 720 px maximum width. Sign-in and status pages
+use 480 px. Both layouts use 20 px gutters and 48 px controls.
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single covers.
 Face covers are square; other covers are 3:2.

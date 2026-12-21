@@ -132,7 +132,10 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 }
 .panel-heading { position: sticky; top: 0; z-index: 1; background: var(--surface); display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .panel-heading button:not(.primary) { color: var(--ink-2); }
-.panel input { width: 100%; min-height: 48px; }
+.panel input:not([type="checkbox"]) { width: 100%; min-height: 48px; }
+.personal-tags { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.personal-tags input { width: 20px; height: 20px; min-height: 0; accent-color: var(--accent); }
+.personal-tags + small { display: block; color: var(--ink-2); }
 .sheet-handle { display: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 8px 0; }
 .chips button { border-radius: 3px; font-size: 14px; white-space: nowrap; }
@@ -333,3 +336,21 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .search-caption h2 { min-width: 0; overflow-wrap: anywhere; }
 .search-caption span { color: var(--ink-2); font-size: 14px; white-space: nowrap; flex-shrink: 0; }
 .search-caption button { flex-shrink: 0; margin-left: auto; }
+
+.users-heading, .user-directory {
+  width: min(100%, 56rem); margin-inline: auto; padding-inline: var(--space-3);
+}
+.users-heading {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
+  padding-block: var(--space-4) var(--space-3);
+}
+.users-heading h1 { font-size: 2rem; line-height: 1.2; margin-right: auto; }
+.users-heading p { width: 100%; color: var(--ink-2); }
+.user-directory { scroll-snap-type: none; }
+.user-directory .year-section { border-top: 1px solid var(--line); padding-block: var(--space-2); }
+.user-directory .rail-heading { min-height: 48px; }
+.user-directory .rail-heading h2 { margin: 0; font: inherit; font-weight: 600; }
+.user-directory .rail-heading label { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.user-directory input[type="checkbox"] { accent-color: var(--accent); min-width: 20px; min-height: 20px; }
+.user-directory .group-rail:has(> .group-card) { margin-top: var(--space-2); }
+.user-directory .group-rail:not(:has(> .group-card)) { padding: 0; }

@@ -8,7 +8,7 @@ SCREENS owns composition and FLOWS owns tasks.
 ## V1 release graphics
 
 Use ordinary DOM images and CSS layout with the existing dark surfaces,
-system font and teal focus/selection treatment. A real group has one cover,
+locally bundled Source Sans 3 and sand-colored focus/selection treatment. A real group has one cover,
 a plain name and a count below it. Face covers are square; other covers are 3:2.
 No cover text scrim, decorative depth, blur/glass,
 hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
@@ -30,7 +30,7 @@ Useful photo actions sit in one open viewer toolbox. There is no generic
 route menu.
 
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
-`--surface-2` on hover and while their menu is open, and the teal focus ring.
+`--surface-2` on hover and while their menu is open, and the accent focus ring.
 Each names itself through `aria-label`: a house is
 Home, a magnifier is Search, a gear is Settings, three dots are Actions. A
 signed-in user's picture replaces the gear as a 32 px circle. Every
@@ -38,15 +38,15 @@ screen orders them Home, title, Search, Settings or Actions; the title
 takes the free width, so Settings or Actions sits at the right edge on desktop
 and phone alike. The viewer bar has no Actions. Menu items are full-width,
 left-aligned 48 px rows in `--ink`. The category strip uses the same ghost buttons:
-the current category in `--ink` with a 3 px teal underline, the others in
+the current category in `--ink` with a text underline, the others in
 `--ink-2`. Rail arrows are ghost chevrons, shown only on a fine pointer and
-only when the rail overflows. The one filled style, `.primary`, is teal with
+only when the rail overflows. The one filled style, `.primary`, uses the accent with
 `--bg` text and marks the primary action of a panel; other buttons keep the
 bordered `--surface` box.
 
 Stream tiles and group covers share `--tile-radius`. Hovering a
-stream tile darkens its top-left corner and shows the selection ring; a
-selected tile has a 3 px teal outline and a teal check circle. Opened photos use object-fit contain
+stream tile adds a fine inset frame and shows the selection ring; a
+selected tile has a 3 px accent outline and a filled check circle. Opened photos use object-fit contain
 and native videos keep native controls. Details is a plain 720 px column below the photo.
 Shortcuts is a plain panel: one 44 px row per key, the keys in 14 px monospace
 boxes with a 1 px `--line` border on the left and the action on the right. In
@@ -99,19 +99,19 @@ Use the same language across Home, rails, photos, viewer and editing.
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `--bg` | `#0a0a0a` | Main page |
+| `--bg` | `#171715` | Main page |
 | `--viewer` | `#000` | Viewer and video badge |
-| `--surface` | `#171717` | Panels and controls |
-| `--surface-2` | `#262626` | Hover and empty photo geometry |
-| `--line` | `#262626` | Secondary separators |
-| `--ink` | `#f5f5f5` | Main text |
-| `--ink-2` | `#a3a3a3` | Secondary text |
-| `--accent` | `#2dd4bf` | Focus and selected state |
-| `--danger` | `#ef4444` | Named errors |
+| `--surface` | `#21211e` | Panels and controls |
+| `--surface-2` | `#353531` | Hover and empty photo geometry |
+| `--line` | `#494943` | Secondary separators |
+| `--ink` | `#f3f0e9` | Main text |
+| `--ink-2` | `#bebbb2` | Secondary text |
+| `--accent` | `#dfc99e` | Focus and selected state |
+| `--danger` | `#ff9b8e` | Named errors |
 | `--space-1` to `--space-5` | `4`, `8`, `16`, `24`, `32` px | Spacing scale for gaps and padding |
 | `--content` | `1200px` | Content width of every screen's column, the photo stream included |
 | `--gutter` | `max(16px, (100cqw - 1200px) / 2)` | Inline padding that centres the column inside its screen |
-| `--tile-radius` | `4px` | Corner radius of photo tiles and group covers |
+| `--tile-radius` | `0` | Corner radius of photo tiles and group covers |
 
 `:root` sets `color-scheme: dark`, so native scrollbars and form controls
 render dark. Each screen has one vertical scroller that spans the screen and
@@ -119,9 +119,8 @@ carries the gutter; the photo stream lays its rows out to that scroller's
 content width. One exception: search suggestions opened above results scroll
 on their own past 45 percent of the screen height, 60 percent on phone.
 
-Body text uses 16 px system-ui. Screen headings use 24 px at weight 600.
-Category and year headings use 20 px at weight 600. Tile titles use 16 px and
-counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
+Body text uses 16 px Source Sans 3. Year headings scale from 24 to 34 px.
+Tile titles use 16 px and counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
 Counts never encode magnitude through color or photograph size.
 
 Counts take the plural rule: "1 photo", "203 photos". Dates follow the
@@ -135,15 +134,12 @@ Text on photos requires a tested dark scrim. Plain text below a mosaic is the
 default because variable photo brightness must not decide legibility. If a
 category label moves onto its lower scrim, test the same ink against the actual
 lightest and darkest rendered backgrounds. Every active state has a text or
-shape channel as well as teal. Selection uses the outline and filled check
+shape channel as well as color. Selection uses the outline and filled check
 circle. Diagnostic Details uses visible Debug annotations text. Error text states the
 failure and Retry; red alone never carries the message.
 
-Measured source-token pairs on `#171717` are main ink 16.44:1 and APCA Lc -100.3,
-secondary ink 7.11:1 and Lc -51.4, teal 9.63:1 and Lc -66.9, and error red
-4.76:1 and Lc -36.8. APCA is supplementary, not a WCAG certification. Secondary
-and error small text require a typography review against real pixels. Border
-contrast alone does not establish a usable control boundary.
+On the panel surface, main text has a contrast ratio of 14.18:1, secondary text
+8.41:1, the accent 9.98:1 and error text 7.94:1.
 [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 and [use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
 define minimum and redundant-channel requirements.
@@ -159,7 +155,7 @@ one square face crop.
 Cells keep their positions while images load, and a missing image leaves a
 neutral cell. Title, full folder path and exact count sit below the cover. The
 whole card is one link with one accessible name. Hover changes the neutral
-control treatment, not the photograph scale. Focus uses a 2 px teal outline.
+control treatment, not the photograph scale. Focus uses a 2 px accent outline.
 
 ### Year sections and horizontal rails
 
@@ -267,11 +263,10 @@ controls and existing zoom/pan remain usable beneath the optional canvas.
 Fine-pointer chrome fades after two idle seconds. Focus and open panels
 keep it visible. A media tap restores it. Hidden chrome leaves the focus
 order. Reduced motion disables those opacity transitions as well as spatial
-motion. Normal Details omits empty camera fields and negative sentinel values.
+motion. Normal Details shows recorded exposure settings.
 It leads with useful date, location, files and dimensions. Technical ID is last.
 
-Settings belongs to Home. For a signed-in user it includes Account, a link to
-`auth/`. It contains Debug → Show annotations, off by default. Raw object/face boxes, classes, model labels, confidence and
+Settings belongs to Home. For a signed-in user it includes Account and the Users tag directory. It contains Debug → Show annotations, off by default. Raw object/face boxes, classes, model labels, confidence and
 age/gender estimates appear only after explicit consent; Details labels them Debug annotations.
 Legacy annotation preference does not count as consent. The explicit choice persists across reloads.
 The annotation feature flag and shared scope suppress debug. People shows
