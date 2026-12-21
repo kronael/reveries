@@ -150,3 +150,35 @@ test.describe('comments in a gallery with users', () => {
     }
   })
 })
+
+test('a signed-in user can merge two People cards and undo after reload', async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL, httpCredentials: { ...owner, send: 'always' },
+  })
+  const page = await context.newPage()
+  const names = ['First portrait group', 'Second portrait group']
+  const rows = (await (await context.request.get('api/database.json')).json()).data
+  async function tag(index, action) {
+    return context.request.post('api/events', { data: {
+      type: 'userAction', id: randomUUID(), targetIds: [rows[index].id],
+      actions: [{ action, value: 'person/' + names[index] }],
+    } })
+  }
+  try {
+    for (const index of names.keys()) expect((await tag(index, 'addTag')).status()).toBe(201)
+    await page.goto('browse/people')
+    await page.getByRole('button', { name: 'Merge people', exact: true }).click()
+    for (const name of names) await page.getByRole('button', { name: new RegExp(name) }).click()
+    await page.getByRole('button', { name: 'Merge selected people' }).click()
+    const undo = page.getByRole('button', { name: /Undo merge · First portrait group/ })
+    await expect(undo).toBeVisible()
+    await page.reload()
+    await expect(undo).toBeVisible()
+    await expect(page.getByRole('link', { name: /Second portrait group/ })).toHaveCount(0)
+    await undo.click()
+    for (const name of names) await expect(page.getByRole('link', { name: new RegExp(name) })).toBeVisible()
+  } finally {
+    for (const index of names.keys()) await tag(index, 'removeTag')
+    await context.close()
+  }
+})
