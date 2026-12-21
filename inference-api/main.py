@@ -1,4 +1,5 @@
 import logging
+import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import partial
@@ -22,6 +23,8 @@ ALL_ADAPTERS = (Adapter.SIGLIP, Adapter.OBJECTS, Adapter.FACES)
 
 
 def load_models(settings: Settings, adapters: tuple[Adapter, ...]) -> Models:
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     from faces import Faces
     from objects import Objects
     from siglip import Siglip
