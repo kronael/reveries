@@ -657,9 +657,14 @@ Each derived event has ID `person/<seed id>.<face index>`. Projected entries
 include that ID in `appliedEventIds` and recompute their hash.
 The [reload paths](go/cmd/reveries/state.go) derive names after projecting the
 stored events, then project again with derived events first when needed.
-Event reloads reuse the groups; database reloads rebuild them. Group IDs,
-seeds and assignments are not persisted.
+Event reloads reuse automatic groups. Database reloads rebuild them.
+A signed-in user can merge two cards across the library. The events file
+records their photo IDs and face anchors. The merged card keeps those photos
+and adds matches from the rebuilt groups. Undo removes the merge from the
+projection. The [People contract](specs/4/3-people.md) defines how anchors
+resolve after regrouping.
 
+Photos with people opens the section’s `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
 The card appears only if the viewer can see the seed photo. A named group uses
 its `person/<name>` card. The cover uses the largest matching face among visible
