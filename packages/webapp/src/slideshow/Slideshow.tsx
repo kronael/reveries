@@ -128,9 +128,8 @@ export function Slideshow() {
 
   const label = playing ? 'Pause' : 'Play'
   const shown = fullEntry?.id === item?.id ? fullEntry : null
-  const camera = [shown?.make, shown?.model].filter(value => value && !/^unknown$/i.test(value))
   const details = [item && formatDay(item.date, config.format?.date),
-    shown?.road, shown?.city, shown?.country, camera.join(' '),
+    shown?.road, shown?.city, shown?.country,
     item && `${(index + 1).toLocaleString()} of ${page.total.toLocaleString()}`].filter(Boolean).join(' · ')
   return <>
     <NavBar>

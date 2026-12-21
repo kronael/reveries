@@ -20,7 +20,6 @@ export function Details() {
   const date = formatDayTime(entry.date, config.format)
   const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
-  const camera = [entry.make, entry.model].filter(value => value && !/^unknown$/i.test(value))
   const exposure = [entry.iso && entry.iso > 0 ? `ISO ${entry.iso}` : '',
     entry.aperture && entry.aperture > 0 ? `Aperture ${entry.aperture}` : '',
     entry.ShutterSpeedRaw && !/^unknown$/i.test(entry.ShutterSpeedRaw) ? `Shutter ${entry.ShutterSpeedRaw}` : '',
@@ -42,7 +41,6 @@ export function Details() {
     {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>
       tag.query && !route.shared ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tag.name}</button>
         : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>}
-    {!!camera.length && <p>{camera.join(' ')}</p>}
     {!!exposure.length && <p>{exposure.join(' · ')}</p>}
     {showAnnotations && !route.shared && !disabled('annotation') && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>

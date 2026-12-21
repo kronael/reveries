@@ -146,7 +146,7 @@ describe('slideshow', () => {
       : {id: String(params.id), city: 'Porto', make: 'unknown'}))))
     play([item({id: 'one', play: 10}), item({id: 'two', play: 10})])
     expect((await screen.findByText('Harbour at dusk')).className).toBe('caption')
-    expect(screen.getByText('1 Jun 2024 · Lisbon · Portugal · Canon EOS R · 1 of 2')).toBeTruthy()
+    expect(screen.getByText('1 Jun 2024 · Lisbon · Portugal · 1 of 2')).toBeTruthy()
     await userEvent.keyboard('{ArrowRight}')
     expect(await screen.findByText('1 Jun 2024 · Porto · 2 of 2')).toBeTruthy()
     expect(document.querySelector('.caption')).toBeNull()
