@@ -112,6 +112,9 @@ func newGeneration(
 			metadata.hasPerson = true
 		}
 	}
+	if active := activePersonMerges(source); len(active) > 0 {
+		generation.peopleMerges = projectPersonMerges(generation, active)
+	}
 	return generation
 }
 

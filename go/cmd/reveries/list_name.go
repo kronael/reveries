@@ -20,7 +20,7 @@ func listName(text string) (title string, nameable bool) {
 		return text, false
 	}
 	query.TraverseAST(parsed, query.TraverseOptions{Before: func(node *query.Node) *query.Node {
-		if node.Type == "keyValue" && node.Key == "face" {
+		if node.Type == "keyValue" && (node.Key == "face" || node.Key == "person") {
 			nameable = true
 		}
 		return nil
@@ -100,6 +100,8 @@ func termLabel(term *query.Node) string {
 		return "Similar to " + value
 	case "face":
 		return "Unnamed person"
+	case "person":
+		return "Merged person"
 	}
 	return ""
 }

@@ -217,7 +217,9 @@ See [ordering](go/internal/query/order_by.go) and
 | `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
 
 An Unnamed person card in People opens the face search of its seed. A named
-People card opens its `person/<name>` tag query.
+People card opens its `person/<name>` tag query. An explicitly merged card
+opens `person:<merge-id>`, which selects the stored members still present and
+photos in the matched groups. Undoing the merge empties this query.
 
 These keys run on server query routes. Browser routes supply the seed terms
 for similar-image and face searches. The seed resolves through the same user

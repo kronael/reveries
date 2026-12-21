@@ -50,16 +50,17 @@ type browseFace struct {
 }
 
 type browsePage struct {
-	Level      string        `json:"level"`
-	Category   string        `json:"category"`
-	Scope      string        `json:"scope"`
-	Count      int           `json:"count"`
-	Offset     int           `json:"offset"`
-	Limit      int           `json:"limit"`
-	Total      int           `json:"total"`
-	Categories []browseRow   `json:"categories"`
-	Sections   []browseRow   `json:"sections"`
-	Groups     []browseGroup `json:"groups"`
+	Level      string         `json:"level"`
+	Category   string         `json:"category"`
+	Scope      string         `json:"scope"`
+	Count      int            `json:"count"`
+	Offset     int            `json:"offset"`
+	Limit      int            `json:"limit"`
+	Total      int            `json:"total"`
+	Categories []browseRow    `json:"categories"`
+	Sections   []browseRow    `json:"sections"`
+	Groups     []browseGroup  `json:"groups"`
+	Merges     []mergeSummary `json:"merges,omitempty"`
 }
 
 var browseCategories = []browseRow{
@@ -133,7 +134,7 @@ func browseTag(name string) (kind, title string) {
 }
 
 func browseEligible(metadata *entryMetadata, category string,
-	tags bool, user userConfig,
+	tags bool, user userConfig, mergedPerson bool,
 ) bool {
 	switch category {
 	case "years":
@@ -153,7 +154,7 @@ func browseEligible(metadata *entryMetadata, category string,
 		}
 		return false
 	case "people":
-		return tags && (metadata.hasPerson || metadata.personObject)
+		return tags && (metadata.hasPerson || metadata.personObject || mergedPerson)
 	case "trips":
 		return tags && metadata.hasJourney
 	case "places":
@@ -380,6 +381,17 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	templates := []*suggestion{}
 	visibleSeeds := map[string]bool{}
 	user, _ := gallery.requestUser(request)
+	var merges mergeView
+	if (category == "people" || category == "home") && generation.peopleMerges != nil {
+		view, err := gallery.personMergeView(request, generation)
+		if err != nil {
+			return browsePage{}, 500, err
+		}
+		merges = view
+		if category == "people" && page.Level == "sections" && user.Username != "" && user.Share == "" {
+			page.Merges = view.history
+		}
+	}
 	if category == "people" && len(generation.groups) > 0 {
 		seeds := make([]*query.Entry, 0, len(generation.groups))
 		for _, group := range generation.groups {
@@ -395,6 +407,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
+		mergedPerson := len(merges.byEntry[metadata.item.ID]) != 0
 		if seenIDs[metadata.item.ID] {
 			continue
 		}
@@ -402,13 +415,13 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		if category == "home" {
 			page.Count++
 			for index := range categories {
-				if browseEligible(metadata, categories[index].Key, tagsEnabled, user) {
+				if browseEligible(metadata, categories[index].Key, tagsEnabled, user, mergedPerson) {
 					categories[index].Count++
 				}
 			}
 			continue
 		}
-		if !browseEligible(metadata, category, tagsEnabled, user) {
+		if !browseEligible(metadata, category, tagsEnabled, user, mergedPerson) {
 			continue
 		}
 		sectionKey := metadata.browseYear
@@ -459,6 +472,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 				}
 			}
 			if category == "people" {
+				templates = append(templates, merges.byEntry[metadata.item.ID]...)
 				for _, face := range metadata.faces {
 					group := generation.groups[face.group]
 					if generation.names[face.group] == "" &&
@@ -469,8 +483,12 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			}
 		}
 		for _, template := range templates {
-			row, err := addBrowseGroup(groups, template, metadata,
-				browseQuery(scope, order, browseSectionQuery(section), template.Query))
+			card := template
+			if merged := merges.aliases[template.browseKey]; category == "people" && merged != nil {
+				card = merged
+			}
+			row, err := addBrowseGroup(groups, card, metadata,
+				browseQuery(scope, order, browseSectionQuery(section), card.Query))
 			if err != nil {
 				return browsePage{}, 500, err
 			}
@@ -481,7 +499,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 						continue
 					}
 					if template.name != "" &&
-						(name == "" || query.ToLower(name) != query.ToLower(row.Title)) {
+						(name == "" || query.ToLower(name) != query.ToLower(template.browseTitle)) {
 						continue
 					}
 					box := entry.Faces()[face.index]

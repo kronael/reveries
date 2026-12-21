@@ -116,4 +116,5 @@ export interface BrowsePage {
   categories?: BrowseRow[]
   sections?: BrowseRow[]
   groups?: BrowseGroup[]
+  merges?: {id: string, title: string}[]
 }

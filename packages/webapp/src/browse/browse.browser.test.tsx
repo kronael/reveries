@@ -936,3 +936,36 @@ describe('basic browse', () => {
     }
   })
 })
+
+it('merges two selected people and undoes the saved merge', async () => {
+  window.__homeGallery = {disabled: ['serverEvents'], user: {username: 'alice'}}
+  const writes: string[] = []
+  worker.use(
+    http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'people', title: 'People', count: 6, query: ''}]})
+      if (params.get('browse') !== 'people') return HttpResponse.json(suggested)
+      if (!params.has('section')) return HttpResponse.json({total: 1, offset: 0,
+        sections: [{key: '2024', title: '2024', count: 6, query: ''}],
+        merges: writes.length === 1 ? [{id: 'stored-id', title: 'Anna + Unnamed person'}] : []})
+      const names = writes.length === 1 ? ['Anna'] : ['Anna', 'Unnamed person']
+      return HttpResponse.json({offset: 0, total: names.length, groups: names.map((title, i) => ({
+        key: i ? 'face:seed.0' : 'person:person/anna', title, kind: 'person',
+        count: 3, query: 'year:2024', covers: [],
+      }))})
+    }),
+    http.post('*/api/people/merge', async ({request}) => {
+      writes.push(await request.text())
+      return new HttpResponse(null, {status: 204})
+    }),
+  )
+  renderGallery('/browse/people')
+  await userEvent.click(await screen.findByRole('button', {name: 'Merge people'}))
+  await userEvent.click(await screen.findByRole('button', {name: /Anna 3 items/}))
+  await userEvent.click(await screen.findByRole('button', {name: /Unnamed person 3 items/}))
+  await userEvent.click(screen.getByRole('button', {name: 'Merge selected people'}))
+  await userEvent.click(await screen.findByRole('button', {name: 'Undo merge · Anna + Unnamed person'}))
+  expect(writes).toEqual(['left=person%3Aperson%2Fanna&right=face%3Aseed.0', 'undo=stored-id'])
+  expect(await screen.findByRole('link', {name: /Unnamed person/})).toBeTruthy()
+})

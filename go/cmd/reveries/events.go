@@ -95,6 +95,7 @@ func (gallery *Gallery) handleEvents(writer http.ResponseWriter, request *http.R
 		return
 	}
 
+	database.Data = slices.DeleteFunc(database.Data, isPersonMergeEvent)
 	if gallery.accessFor(request).gated {
 		var ids []string
 		for _, event := range database.Data {

@@ -10,9 +10,10 @@ import (
 // Entry is one database entry: the bytes it was stored as, which a response
 // sends unchanged, and the decoded fields queries read.
 type Entry struct {
-	Raw      json.RawMessage
-	Fields   map[string]any
-	metadata *entryMetadata
+	PersonMerges []string `json:"-"`
+	Raw          json.RawMessage
+	Fields       map[string]any
+	metadata     *entryMetadata
 }
 
 // DecodeEntry decodes raw entry bytes. semanticEmbedding.data is decoded to

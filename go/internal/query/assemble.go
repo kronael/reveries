@@ -142,6 +142,10 @@ func displayValue(node *Node) string {
 
 func assembleCompare(node *Node, context *Context) error {
 	text, _ := valueTextOf(node)
+	if node.Key == "person" && node.Operation == "=" {
+		node.Filter = func(entry *Entry) (bool, error) { return slices.Contains(entry.PersonMerges, text), nil }
+		return nil
+	}
 	kind := CompareKindOf(node.Key, node.Operation, text)
 	if kind == CompareUnsupported {
 		node.Filter = matchAll

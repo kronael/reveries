@@ -17,6 +17,7 @@ type galleryGeneration struct {
 	header        *common.JSObject
 	baseEntries   []*query.Entry
 	groups        []*faceGroup
+	peopleMerges  *personIndex
 	journeys      []events.Event
 	names         []string
 	entries       []*query.Entry

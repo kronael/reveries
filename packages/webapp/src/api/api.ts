@@ -16,6 +16,10 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   return response.status === 204 ? undefined as T : response.json()
 }
 
+export function changePersonMerge(change: {left: string, right: string} | {undo: string}) {
+  return request<void>('api/people/merge', {method: 'POST', body: new URLSearchParams(change)})
+}
+
 export function followUser(username: string, show: boolean) {
   return request<void>('auth/follow', {method: 'POST',
     body: new URLSearchParams({user: username, show: show ? '1' : ''}),

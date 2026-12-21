@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { href, Redirect } from '../history'
 import { useAppContext } from '../AppContext'
-import { browse, followUser } from '../api/api'
+import { browse, changePersonMerge, followUser } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
 import { photosPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
@@ -81,10 +81,12 @@ interface RailProps {
   category: string
   section: BrowseRow
   active: boolean
+  selected?: BrowseRow[]
+  selectPerson: (person: BrowseRow) => void
   restoreFocus: boolean
 }
 
-function Rail({category, section, active, restoreFocus}: RailProps) {
+function Rail({category, section, active, restoreFocus, selected, selectPerson}: RailProps) {
   const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const [followError, setFollowError] = useState('')
@@ -214,12 +216,18 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
       {data?.groups?.map(group => {
         const cover = group.covers[0]
         const size = group.covers.length > 1 ? 320 : 512
-        return <a className="group-card" key={group.key} data-group={group.key}
+        const selectable = selected !== undefined && group.kind === 'person'
+        const marked = !!selected?.some(row => row.key === group.key)
+        const Card = selectable ? 'button' : 'a'
+        return <Card className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + data.groups!.indexOf(group)}
-          href={href(photosPath(group.query))}
+          href={selectable ? undefined : href(photosPath(group.query))}
+          aria-pressed={selectable ? marked : undefined}
+          disabled={selectable && !marked && selected.length === 2}
           onClick={event => {
             event.preventDefault()
-            go(photosPath(group.query))
+            if (selectable) selectPerson(group)
+            else go(photosPath(group.query))
           }}>
           {group.face ? <div className="group-cover face" style={{
             backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
@@ -230,7 +238,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
           <strong>{group.title}</strong>
           <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
             {plural(group.count, 'item')}</small>
-        </a>
+        </Card>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
         <span role="status">Loading groups…</span></div>}
@@ -243,7 +251,7 @@ function Rail({category, section, active, restoreFocus}: RailProps) {
 
 export function Browse() {
   const {route, panel, openPanel, page, position, disabled, loading, editable,
-    startSelection, selectMode, refresh, locationKey} = useAppContext()
+    startSelection, selectMode, refresh, refreshAll, locationKey} = useAppContext()
   const home = useBrowse('home')
   const categories = (home.data?.categories || []).filter(row =>
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
@@ -251,6 +259,25 @@ export function Browse() {
       (disabled('journey') || disabled('tag')) || row.key === 'places' && disabled('map')))
   const category = route.category || (route.home && !route.query &&
     categories.some(row => row.key === 'years') ? 'years' : '')
+  const [selected, setSelected] = useState<BrowseRow[]>()
+  const [mergeError, setMergeError] = useState('')
+  const [savingMerge, setSavingMerge] = useState(false)
+  const canMerge = category === 'people' && editable && !!window.__homeGallery?.user
+  useEffect(() => { setSelected(undefined); setMergeError('') }, [category, route.query])
+  function selectPerson(person: BrowseRow) {
+    setSelected(rows => rows?.some(row => row.key === person.key)
+      ? rows.filter(row => row.key !== person.key) : [...rows || [], person].slice(0, 2))
+  }
+  async function saveMerge(change: Parameters<typeof changePersonMerge>[0]) {
+    setSavingMerge(true)
+    setMergeError('')
+    try {
+      await changePersonMerge(change)
+      setSelected(undefined)
+      refreshAll()
+    } catch (reason) { setMergeError((reason as Error).message) }
+    finally { setSavingMerge(false) }
+  }
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
   const lastRefresh = useRef(refresh)
@@ -315,6 +342,17 @@ export function Browse() {
       <p>Show personal tags in Albums, Details and Edit tags.</p>
     </header> : <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
+    {canMerge && <div className="person-merge">
+      {selected ? <>
+        <span>{selected.length ? selected.map(row => row.title).join(' + ') : 'Choose two people'}</span>
+        <button disabled={selected.length !== 2 || savingMerge}
+          onClick={() => saveMerge({left: selected[0].key, right: selected[1].key})}>Merge selected people</button>
+        <button disabled={savingMerge} onClick={() => setSelected(undefined)}>Cancel</button>
+      </> : <button onClick={() => setSelected([])}>Merge people</button>}
+      {sections.data?.merges?.map(merge => <button key={merge.id} disabled={savingMerge}
+        onClick={() => saveMerge({undo: merge.id})}>Undo merge · {merge.title}</button>)}
+      {mergeError && <span role="alert">{mergeError}</span>}
+    </div>}
     {!category ? (home.data || route.query) && <>
       <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
@@ -328,6 +366,7 @@ export function Browse() {
       {sections.data?.sections?.map(section => <section key={`${category}:${route.query}:${section.key}`}
         data-section={section.key} className="year-section">
         <Rail category={category} section={section} active={active.includes(section.key)}
+          selected={canMerge ? selected : undefined} selectPerson={selectPerson}
           restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}

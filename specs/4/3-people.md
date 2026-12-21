@@ -30,8 +30,8 @@ query is the seed's face search, and a named person as the `person/<name>` tag
 card it is today. A group's name is the `person/` tag that most of its tagged
 photos carry, and the name reaches the group's other photos as a derived tag
 event applied before the events file, so an explicit `removeTag` wins. Naming is
-an ordinary `addTag person/<name>` on the photos the user sees. Nothing new is
-persisted: the events file holds the names, the database holds the faces.
+an ordinary `addTag person/<name>` on the photos the user sees. The events file
+holds names and explicit merges. The database holds the faces.
 
 ```text
 database faces ──► seeds and their match sets (once per database generation)
@@ -154,8 +154,8 @@ events file ──► projection 1 ──► name of each listed group = plurali
    member is never the cover.
 
 9. Name this person appears in Actions for a photo list whose search page
-   is `nameable`, which the server sets when the query holds a face term. One prompt collects the name. One `addTag person/<name>` targets
-   every loaded photo in the list. Naming two groups the same merges them.
+   is `nameable`, which the server sets for a face or merged-person query. One prompt collects the name. One `addTag person/<name>` targets
+   every loaded photo in the list. Groups with the same name share a tag card.
    Removing the tag corrects a wrong photo.
 
    Naming uses one event and the Tag panel's mechanism. The user sees the
@@ -173,6 +173,30 @@ events file ──► projection 1 ──► name of each listed group = plurali
     card of kind `object`. Its query and count use the section and search scope.
 
     `browse_test.go` checks that one listed group with no person tag shows People.
+
+11. A signed-in user chooses **Merge people**, selects two People cards and
+    confirms. A merged card opens `person:<merge-id>` in the same year and
+    query scope. It counts each photo once, including photos with both faces.
+    The first selected name titles the card, or the second name when the first
+    card has none. Two unnamed cards can merge without a name.
+
+    `POST /api/people/merge` accepts form fields `left` and `right` naming
+    the two whole cards. The server requires access to every member of both.
+    It writes a `personMerge` record with a fresh ID, the member photo IDs,
+    and each card's key and face anchors to the events file. An anchor
+    identifies a photo, face index and box. Each projection includes the
+    recorded photos that still exist and the current members of each matched
+    card. A named card follows its tag. A face group follows the unique
+    group with the most matching anchors. A tie contributes only the stored
+    photos. A merge of a merged card refers to the earlier merge ID.
+
+    The People sections response lists visible active merges under `merges`.
+    Undo sends the stored ID in the `undo` form field. The server records
+    `undoPersonMerge` and rebuilds People from the current database, tags and
+    remaining merges. A nested merge can be undone after its containing merge.
+    The original author can undo after members leave the library if all
+    remaining members are visible. Share and anonymous sessions cannot edit.
+    Normal event downloads omit merge records and the stream signals a reload.
 
 ### Proposed derived event
 
@@ -227,10 +251,8 @@ names and crops run in the gallery process, and pictures are previews under
 
 ## Non-goals
 
-- Persisted group ids, seeds, assignments, aliases or exclusions. The events file
-  and the database carry every fact a rebuild needs.
-- A new query key or route. `face:` opens a group, `tag:` opens a person,
-  `POST /api/events` names one.
+- Persisted automatic clusters. The database and the events file carry every
+  fact a rebuild needs.
 - Automatic merging of groups with equal names, inferred names, age or gender in
   the People rail, custom pictures, a rename action (retag the person's photos).
 - Configurable distance or minimum size; both are constants.

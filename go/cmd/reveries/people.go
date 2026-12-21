@@ -84,6 +84,9 @@ func personNames(groups []*faceGroup, entries []*query.Entry) []string {
 func removedTags(source []events.Event) map[string]bool {
 	removed := map[string]bool{}
 	for _, event := range source {
+		if event.Type != "userAction" {
+			continue
+		}
 		for _, action := range event.Actions {
 			value := action.Value
 			if kind, name := browseTag(value); kind == "person" {

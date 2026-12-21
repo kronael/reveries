@@ -566,6 +566,7 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/api/events.json", methods(
 		http.HandlerFunc(gallery.handleEvents), http.MethodGet, http.MethodHead,
 	))
+	protected.Handle("/api/people/merge", methods(gallery.signedIn(http.HandlerFunc(gallery.handlePersonMerge)), http.MethodPost))
 	protected.Handle("/api/events", methods(
 		http.HandlerFunc(gallery.handlePushEvent), http.MethodPost,
 	))
