@@ -485,3 +485,16 @@ missing. The scan treats every nonzero exit status as an empty result.
 - **Source:** `scripts/webapp-size.sh:20`
 - **Status:** open
 - **Fix:** fail the check when the scan returns a status other than 0 or 1.
+
+## RV222 — The demo slideshow assertion selects the outgoing image (2026-12-21, open)
+
+After Previous, the slideshow can contain both the current image and an
+outgoing image with class `leaving`. The current image has the expected
+photo ID. Playwright rejects the two matches for `.slideshow img`.
+
+- **Severity:** low
+- **Scope:** real-model demo browser gate
+- **Affected:** slideshow tests during a transition
+- **Source:** `tests/e2e/specs/demo.spec.js:224`
+- **Status:** open
+- **Fix:** select the current slideshow image in the photo assertions.
