@@ -12,20 +12,21 @@ import (
 )
 
 type entryMetadata struct {
-	item        searchItem
-	month       string
-	cover       string
-	tags        []*suggestion
-	directories []*suggestion
-	year        *suggestion
-	place       *suggestion
-	browseYear  string
-	hasTagAlbum bool
-	hasPerson   bool
-	hasJourney  bool
-	hasStill    bool
-	faces       []entryFace
-	people      []*suggestion
+	item         searchItem
+	month        string
+	cover        string
+	tags         []*suggestion
+	directories  []*suggestion
+	year         *suggestion
+	place        *suggestion
+	browseYear   string
+	hasTagAlbum  bool
+	hasPerson    bool
+	personObject bool
+	hasJourney   bool
+	hasStill     bool
+	faces        []entryFace
+	people       []*suggestion
 }
 
 type entryFace struct {
@@ -58,6 +59,7 @@ func newGeneration(
 		metadata := &entryMetadata{item: thinItem(entry)}
 		item := &metadata.item
 		metadata.browseYear = browseSection(metadata)
+		metadata.personObject = query.CompareEntry(entry.Fields, "object", "=", "person")
 		metadata.hasStill = slices.ContainsFunc(item.Previews, browseStill)
 		if len(item.Date) >= 7 {
 			metadata.month = item.Date[:7]

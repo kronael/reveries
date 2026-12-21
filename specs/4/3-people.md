@@ -166,10 +166,11 @@ events file ──► projection 1 ──► name of each listed group = plurali
    the loaded photos as targets and `addTag person/Anna` as its action.
    The button is absent without a face seed and when editing is disabled.
 
-10. People lists when a visible entry carries a person tag or belongs to a
+10. People lists when a visible entry matches `object:person`, carries a person tag or belongs to a
     listed group. The `people` and `tag` page flags hide it (`browse.go:71-73`).
 
-    The category stays absent from a library without faces or names.
+    Each section with visible `object:person` matches includes a Photos with people
+    card of kind `object`. Its query and count use the section and search scope.
 
     `browse_test.go` checks that one listed group with no person tag shows People.
 

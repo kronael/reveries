@@ -153,7 +153,7 @@ func browseEligible(metadata *entryMetadata, category string,
 		}
 		return false
 	case "people":
-		return tags && metadata.hasPerson
+		return tags && (metadata.hasPerson || metadata.personObject)
 	case "trips":
 		return tags && metadata.hasJourney
 	case "places":
@@ -376,6 +376,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		allTitle = "All of " + section
 	}
 	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: allTitle}
+	peoplePhotos := &suggestion{Query: "object:person", browseKey: "object:person", browseKind: "object", browseTitle: "Photos with people"}
 	templates := []*suggestion{}
 	visibleSeeds := map[string]bool{}
 	user, _ := gallery.requestUser(request)
@@ -435,6 +436,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			continue
 		}
 		templates = templates[:0]
+		if category == "people" && metadata.personObject {
+			templates = append(templates, peoplePhotos)
+		}
 		if category == "years" || category == "all" {
 			templates = append(templates, all)
 		}

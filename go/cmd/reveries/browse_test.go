@@ -1001,3 +1001,21 @@ func TestBrowsePersonWithoutFaceKeepsOneCover(t *testing.T) {
 		t.Fatalf("no person group: %+v", page.Groups)
 	}
 }
+
+func TestPeopleObjectCardMatchesSearchWithoutFaceGroups(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		json.RawMessage(`{"id":"one","date":"2024-01-01","objects":[{"class":"Person"},{"class":"person"}]}`),
+		json.RawMessage(`{"id":"two","date":"2024-01-01","objects":[{"class":"horse"}]}`),
+		json.RawMessage(`{"id":"three","date":"2025-01-01","objects":[{"class":"person"}]}`),
+	})
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people&section=2024", &page)
+	if len(page.Groups) != 1 || page.Groups[0].Key != "object:person" || page.Groups[0].Count != 1 {
+		t.Fatalf("people groups = %+v", page.Groups)
+	}
+	var photos searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(page.Groups[0].Query), &photos)
+	if photos.Total != 1 || photos.Items[0].ID != "one" {
+		t.Fatalf("people photos = %+v", photos)
+	}
+}
