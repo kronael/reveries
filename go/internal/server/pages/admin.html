@@ -1,13 +1,29 @@
-{{define "title"}}Users{{end}}
+{{define "title"}}Admin{{end}}
 {{define "content"}}
-<h1>Users</h1>
+<a href="{{.AssetBase}}">Back to gallery</a>
+<h1>Admin</h1>
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
+{{if .Editable}}
+<section>
+  <h2>Create user</h2>
+  <form method="post" action="{{$.Base}}users">
+    <input type="hidden" name="new" value="1">
+    <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Photos this user can see<input name="filter" aria-describedby="create-filter-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="create-filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <label><input type="checkbox" name="admin" value="1">Admin</label>
+    <label>Password (optional)<input type="password" name="password" autocomplete="new-password"></label>
+    <button type="submit">Create user</button>
+  </form>
+</section>
+{{end}}
+<h2>Users</h2>
 {{range .Users}}
 <section id="user-{{.Username}}">
   {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
-  <h2>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h2>
+  <h3>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h3>
   {{if .Name}}<p>{{.Name}}</p>{{end}}
   <p>Current access: {{.Access}}.</p>
   {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
@@ -17,7 +33,16 @@
     <button type="submit">Unlink {{.Label}} from {{$username}}</button>
   </form>{{end}}
   {{end}}
-  {{if .InviteLink}}<label>Invite link, {{.InviteNote}}<input readonly value="{{.InviteLink}}"></label>{{end}}
+  {{if .InviteLink}}<label>Invite link<input readonly aria-describedby="invite-help-{{.Username}}" value="{{.InviteLink}}"></label>
+  <p class="note" id="invite-help-{{.Username}}">Send this link to {{.Username}}. {{.InviteNote}}</p>{{end}}
+  {{if $.Editable}}
+  {{if .CanInvite}}<form method="post" action="{{$.Base}}users/{{$username}}/invite">
+    <button type="submit">{{if .InviteLink}}Replace invite link{{else}}Invite {{$username}}{{end}}</button>
+  </form>{{end}}
+  {{if .InviteLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-invite">
+    <button type="submit">Cancel invite for {{$username}}</button>
+  </form>{{end}}
+  {{end}}
   {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
   {{if $.Editable}}
   {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-share">
@@ -26,44 +51,29 @@
     <button type="submit">Create share link for {{$username}}</button>
     <p class="note">Read-only access for anyone with the link, including guests.</p>
   </form>{{end}}
-  {{if .CanInvite}}<form method="post" action="{{$.Base}}users/{{$username}}/invite">
-    <button type="submit">Invite {{$username}}</button>
-  </form>{{end}}
-  {{if .InviteLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-invite">
-    <button type="submit">Cancel the invite of {{$username}}</button>
-  </form>{{end}}
+  <details><summary>Edit access and password</summary>
   <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="username" value="{{.Username}}">
-    <label>Photos this user can see<input name="filter" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <label>Photos this user can see<input name="filter" aria-describedby="filter-help-{{.Username}}" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="filter-help-{{.Username}}">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
     <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
-    <label>New password (leave blank to keep current)<input type="password" name="password" autocomplete="new-password"></label>
+    <label>New password<input aria-describedby="password-help-{{.Username}}" type="password" name="password" autocomplete="new-password"></label>
+    <p class="note" id="password-help-{{.Username}}">Leave blank to keep the current password.</p>
     <button type="submit">Save {{.Username}}</button>
   </form>
+  </details>
+  <details><summary>Delete user</summary>
   <form method="post" action="{{$.Base}}users/{{.Username}}/delete">
     <label><input type="checkbox" required>Yes, delete {{.Username}}: they lose all access</label>
     <button type="submit">Delete {{.Username}}</button>
   </form>
+  </details>
   {{else}}
   <p>Filter: <code>{{if .Filter}}{{.Filter}}{{else}}none{{end}}</code></p>
   {{end}}
 </section>
 {{end}}
-{{if .Editable}}
-<section>
-  <h2>Add a user</h2>
-  <form method="post" action="{{$.Base}}users">
-    <input type="hidden" name="new" value="1">
-    <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <label>Photos this user can see<input name="filter" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
-    <label><input type="checkbox" name="admin" value="1">Admin</label>
-    <label>Password<input type="password" name="password" autocomplete="new-password"></label>
-    <button type="submit">Add user</button>
-  </form>
-</section>
-{{end}}
-<h1>Who sees what</h1>
+<h2>Who sees what</h2>
 <p class="note">Visible photos per user.</p>
 <div class="scroll">
 <table>

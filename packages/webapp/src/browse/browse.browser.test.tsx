@@ -112,8 +112,19 @@ describe('basic browse', () => {
     const navigation = await screen.findByRole('navigation', {name: 'Photo categories'})
     expect(navigation.textContent).not.toContain('Users')
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    expect(screen.getByRole('link', {name: 'Admin'}).getAttribute('href')).toMatch(/\/admin\/$/)
     await userEvent.click(screen.getByRole('button', {name: 'Users'}))
     expect((await screen.findByRole('link', {name: 'Manage users'})).getAttribute('href')).toMatch(/\/admin\/$/)
+  })
+
+  it.each([
+    {user: {username: 'bob'}},
+    {user: undefined},
+  ])('hides Admin in Settings for $user', async ({user}) => {
+    window.__homeGallery = {disabled: ['serverEvents'], user}
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
+    expect(screen.queryByRole('link', {name: 'Admin'})).toBeNull()
   })
 
   /** A follow outlives leaving the Users screen, and so does an unfollow. */

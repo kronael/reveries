@@ -75,11 +75,11 @@ test.describe('sign-in, admin, account and slideshow', () => {
         test('the admin page adds a user and scrolls its table inside a wrapper', async ({ page }) => {
           const username = `guest-${view}`
           await page.goto('admin/')
-          const form = page.locator('form', { has: page.getByRole('button', { name: 'Add user' }) })
+          const form = page.locator('form', { has: page.getByRole('button', { name: 'Create user' }) })
           await form.getByLabel('Username').fill(username)
           await form.getByLabel('Photos this user can see').fill('index = source')
           await form.getByLabel('Password').fill('guest-e2e')
-          await form.getByRole('button', { name: 'Add user' }).click()
+          await form.getByRole('button', { name: 'Create user' }).click()
 
           await expect(page.getByRole('heading', { name: username })).toBeVisible()
           await expect(page.getByRole('heading', { name: username }).locator('..'))

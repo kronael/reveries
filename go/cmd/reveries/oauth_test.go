@@ -574,7 +574,7 @@ func TestAnAdminInvitesCancelsAndSeesTheLinkedState(t *testing.T) {
 	page = getPage(rig.routes, "/admin/", "root:rootpw")
 	link := `value="https://h/reveries/auth/sign-in?invite=` + bob.Invite + `"`
 	if !strings.Contains(page, link) || !strings.Contains(page, "valid until") ||
-		!strings.Contains(page, "Cancel the invite of bob") {
+		!strings.Contains(page, "Cancel invite for bob") {
 		t.Errorf("the admin page shows no invite link: %.2500s", page)
 	}
 	account := getPage(rig.routes, "/auth/", "bob:bobpw")

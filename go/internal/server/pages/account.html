@@ -8,7 +8,7 @@
   {{if .Name}}<p>{{.Name}}</p>{{end}}
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
   {{end}}
-  {{if .Admin}}<p><a href="../admin/">Manage users</a></p>{{end}}
+  {{if .Admin}}<p><a href="../admin/">Admin</a></p>{{end}}
 </section>
 {{if .SignOut}}<section>
   <form method="post" action="logout">
