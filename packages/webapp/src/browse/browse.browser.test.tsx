@@ -966,6 +966,8 @@ it('merges two selected people and undoes the saved merge', async () => {
   await userEvent.click(await screen.findByRole('button', {name: /Unnamed person 3 items/}))
   await userEvent.click(screen.getByRole('button', {name: 'Merge selected people'}))
   await userEvent.click(await screen.findByRole('button', {name: 'Undo merge · Anna + Unnamed person'}))
-  expect(writes).toEqual(['left=person%3Aperson%2Fanna&right=face%3Aseed.0', 'undo=stored-id'])
+  await waitFor(() => expect(writes).toEqual([
+    'left=person%3Aperson%2Fanna&right=face%3Aseed.0', 'undo=stored-id',
+  ]))
   expect(await screen.findByRole('link', {name: /Unnamed person/})).toBeTruthy()
 })
