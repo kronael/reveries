@@ -152,9 +152,8 @@ test.describe('comments in a gallery with users', () => {
 })
 
 test('a signed-in user can merge two People cards and undo after reload', async ({ browser }) => {
-  const context = await browser.newContext({
-    baseURL, httpCredentials: { ...owner, send: 'always' },
-  })
+  const context = await browser.newContext({ baseURL })
+  await signIn(context, baseURL, owner)
   const page = await context.newPage()
   const names = ['First portrait group', 'Second portrait group']
   const rows = (await (await context.request.get('api/database.json')).json()).data
