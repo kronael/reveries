@@ -72,7 +72,7 @@ func NewSemanticQuery(apiServerURL string, timeout time.Duration) *SemanticQuery
 	return &SemanticQuery{
 		url:     TextEmbedURL(apiServerURL),
 		timeout: apiServerTimeout(timeout),
-		client:  &http.Client{},
+		client:  common.LocalInferenceClient(0),
 		cache:   map[string]*embeddingRequest{},
 	}
 }

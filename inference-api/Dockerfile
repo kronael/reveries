@@ -39,6 +39,7 @@ COPY LICENSE NOTICE ./
 COPY licenses/ licenses/
 
 ENV HF_HOME=/models/hf \
+    HF_HUB_DISABLE_TELEMETRY=1 \
     HF_HUB_OFFLINE=1 \
     MODEL_DIR=/models \
     MKL_NUM_THREADS=2 \

@@ -95,7 +95,7 @@ func NewAPIServerEntry(
 	log LogSink,
 ) *APIServerEntry {
 	if client == nil {
-		client = &http.Client{Timeout: timeoutDuration(options.Timeout)}
+		client = common.LocalInferenceClient(timeoutDuration(options.Timeout))
 	}
 	return &APIServerEntry{
 		storage: storage,

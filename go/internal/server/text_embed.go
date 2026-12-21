@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 // textEmbedBodyLimit is the largest request body the route reads, as the
@@ -77,7 +79,7 @@ func TextEmbedHandler(
 		url:     TextEmbedURL(apiServerURL),
 		timeout: apiServerTimeout(timeout),
 		logf:    logf,
-		client:  &http.Client{},
+		client:  common.LocalInferenceClient(0),
 	}
 }
 

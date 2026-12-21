@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 const RemoteAPIVersion = "1.0"
@@ -939,7 +941,7 @@ func serviceDefaults(options ServiceOptions) ServiceOptions {
 		options.MaxBody = 8 << 20
 	}
 	if options.Client == nil {
-		options.Client = &http.Client{Timeout: options.Timeout}
+		options.Client = common.LocalInferenceClient(options.Timeout)
 	}
 	if options.Now == nil {
 		options.Now = time.Now

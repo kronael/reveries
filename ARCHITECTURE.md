@@ -816,7 +816,9 @@ does not load runtime `.so` files or backend JavaScript modules. See the
 [compiled registry](go/internal/plugins/compiled.go) and
 [dependency resolver](go/internal/plugins/resolve.go).
 
-An HTTP plugin is configured by base URL. Reveries fetches `GET /plugin.json`
+An HTTP plugin is configured by loopback base URL. Plugin and inference HTTP
+clients connect directly to a numeric loopback address (`localhost` uses
+`127.0.0.1`), including when following a redirect. Reveries fetches `GET /plugin.json`
 and each declared extraction schema. The descriptor declares capabilities,
 artifact suffixes, media types, hooks, dependencies, and destination field
 paths. A service does not ship a mapper module. Remote descriptors bind only

@@ -55,6 +55,8 @@ events file ──► projection 1 ──► name of each listed group = plurali
    function: 0.55 for `face-api` and 1.128 for `opencv/face_recognition_sface`
    (`media_query.go:91-98`).
 
+   The gallery calls inference services only over loopback. Photos and face
+   descriptors stay on this machine during detection and grouping.
    YuNet retries an empty detection on a 600-pixel preview when the input is
    larger. The score floor is 0.7 on both passes. SFace matching excludes a
    face centered inside a detected COCO animal unless a person box also
