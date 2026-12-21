@@ -285,7 +285,12 @@ def test_demo_import_models_queries_and_artifacts(settings):
             f"{len(identities[slug])} portraits",
             flush=True,
         )
-    assert largest, "No automatic People card"
+    assert largest.keys() == identities.keys(), "Missing automatic People identity"
+    assert all(
+        entries[ids[name]].get("faces")
+        for names in identities.values()
+        for name in names
+    )
     named = max(largest, key=lambda slug: len(largest[slug][1]))
     group, portraits = largest[named]
     assert len(portraits) >= 2, (named, portraits)

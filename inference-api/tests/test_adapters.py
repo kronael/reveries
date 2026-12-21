@@ -295,3 +295,27 @@ def test_face_detection_scales_a_large_image_result_back_to_its_pixels() -> None
     landmarks = cast(dict[str, list[dict[str, float]]], result[0]["landmarks"])
     assert landmarks["positions"][0] == {"x": 2.0, "y": 4.0}
     assert landmarks["positions"][4] == {"x": 18.0, "y": 20.0}
+
+
+def test_empty_preview_retries_a_smaller_portrait_scale() -> None:
+    low = np.zeros((1, 15), dtype=np.float32)
+    portrait = np.array(
+        [[30, 60, 90, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9]], dtype=np.float32
+    )
+    detector = Mock()
+    detector.detect.side_effect = [(1, low), (1, portrait)]
+    recognizer = Mock()
+    recognizer.feature.return_value = np.array([[1.0, 0.0]], dtype=np.float32)
+    adapter = Faces(detector, recognizer, "", "", "", "")
+
+    result = adapter.detect(Image.new("RGB", (800, 400)))
+
+    assert [call.args[0] for call in detector.setInputSize.call_args_list] == [
+        (800, 400),
+        (600, 300),
+    ]
+    assert result[0]["alignedRect"] == {
+        "box": {"x": 40.0, "y": 80.0, "width": 120.0, "height": 160.0},
+        "score": pytest.approx(0.9),
+    }
+    recognizer.feature.assert_called_once()

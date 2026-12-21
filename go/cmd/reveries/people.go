@@ -186,24 +186,22 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 		return cmp.Compare(left.index, right.index)
 	})
-	var seeds []candidate
-	for _, face := range faces {
-		if face.face.Width < 0.05 {
+	var groups []*faceGroup
+	var seeds []query.Face
+	for _, seed := range faces {
+		if seed.face.Width < 0.05 {
 			continue
 		}
 		matched := false
-		for _, seed := range seeds {
-			if server.CompareFaces(face.face, seed.face) < face.threshold {
+		for _, earlier := range seeds {
+			if server.CompareFaces(seed.face, earlier) < seed.threshold {
 				matched = true
 				break
 			}
 		}
-		if !matched {
-			seeds = append(seeds, face)
+		if matched {
+			continue
 		}
-	}
-	var groups []*faceGroup
-	for _, seed := range seeds {
 		group := &faceGroup{
 			seed: seed.entry, seedIndex: seed.index,
 			members: map[*query.Entry]int{},
@@ -223,6 +221,7 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 		if len(group.members) >= 3 {
 			groups = append(groups, group)
+			seeds = append(seeds, seed.face)
 		}
 	}
 	return groups

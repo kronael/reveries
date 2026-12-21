@@ -33,3 +33,25 @@ func TestFacesCarryTheirBox(t *testing.T) {
 		})
 	}
 }
+
+func TestAnimalObjectsExcludeOnlySFaceMatchesAtTheirLocation(t *testing.T) {
+	entry := entryOf(t, `{"objects":[
+		{"class":"horse","x":0,"y":0,"width":0.8,"height":1},
+		{"class":"person","x":0.4,"y":0,"width":0.2,"height":1}],
+		"faces":[
+		{"x":0.1,"y":0.1,"width":0.1,"height":0.1,"descriptorModel":"opencv/face_recognition_sface@1","descriptor":[1]},
+		{"x":0.4,"y":0.1,"width":0.1,"height":0.1,"descriptorModel":"opencv/face_recognition_sface@1","descriptor":[1]},
+		{"x":0.9,"y":0.1,"width":0.1,"height":0.1,"descriptorModel":"opencv/face_recognition_sface@1","descriptor":[1]},
+		{"x":0.1,"y":0.1,"width":0.1,"height":0.1,"descriptor":[1]}]}`)
+	for _, candidate := range []*Entry{entry, PrepareEntry(entry)} {
+		faces := candidate.Faces()
+		if len(faces) != 4 {
+			t.Fatal("filtering changed the face indices")
+		}
+		for index, face := range faces {
+			if (len(face.Vector.Data) > 0) != (index > 0) {
+				t.Errorf("unexpected searchable face at index %d", index)
+			}
+		}
+	}
+}

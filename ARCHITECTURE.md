@@ -630,12 +630,12 @@ retagging its members, and collection REST paths return 404.
 [Face grouping](go/cmd/reveries/people.go) chooses seeds by face area in image
 pixels, largest first, then entry ID and face index. A face narrower than 5%
 of the image width can join a group but cannot seed one. A face becomes a seed
-when no earlier compatible seed matches it. Each group's members are the photos
-matching its seed's face search. Comparisons require the same full descriptor
-model, revision and dimensions. Grouping shares the face search's distance
-table: below 0.55 for `face-api`, below 1.128 for `opencv/face_recognition_sface`.
-Groups list at three photos across the library. Cards count only visible
-members in the requested scope.
+when its search matches three or more photos and no earlier seed matches it.
+Each group's members are the photos matching its seed's face search. Comparisons require the same full descriptor
+model, revision and dimensions. SFace search and grouping exclude faces centered
+in a detected animal box unless a person box also contains the center.
+Grouping shares the face search's distance table: below 0.55 for `face-api`, below 1.128 for `opencv/face_recognition_sface`.
+Cards count only visible members in the requested scope.
 
 ```text
 database faces ──► seeds and groups
@@ -673,7 +673,6 @@ Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
-RV198 in [BUGS.md](BUGS.md) records the demo's split Aldrin group.
 
 ### Trips derive from dates and coordinates once per database generation
 

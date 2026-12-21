@@ -238,7 +238,8 @@ SigLIP `version` contains the checkpoint revision. See
 
 Face descriptors require equal full `descriptorModel` and dimensions. Missing
 model names mean `face-api`. The model name without its `@` revision selects
-the threshold; matching still requires the full identity.
+the threshold; matching still requires the full identity. SFace search skips a face
+centered inside a detected animal box unless a person box also covers its center.
 
 | Model | Accepted distance |
 | --- | --- |

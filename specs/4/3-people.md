@@ -24,7 +24,7 @@ same model-specific distance (`go/cmd/reveries/people.go`,
 
 A group is the face search of one seed face. Seeds are chosen once per database
 generation: faces in order of box area, largest first, and a face becomes a seed
-when no earlier seed matches it. A group with three or more photos is listed. The
+when its search matches at least three photos and no earlier listed seed matches it. The
 People rail shows a listed group without a name as an Unnamed person card whose
 query is the seed's face search, and a named person as the `person/<name>` tag
 card it is today. A group's name is the `person/` tag that most of its tagged
@@ -55,6 +55,11 @@ events file ──► projection 1 ──► name of each listed group = plurali
    function: 0.55 for `face-api` and 1.128 for `opencv/face_recognition_sface`
    (`media_query.go:91-98`).
 
+   YuNet retries an empty detection on a 600-pixel preview when the input is
+   larger. The score floor is 0.7 on both passes. SFace matching excludes a
+   face centered inside a detected COCO animal unless a person box also
+   contains its center. The stored descriptor and face index stay intact.
+
    The card's query is `face:<seed>.<index>` and its count is the group's size.
    One definition keeps the displayed count equal to the number of photos the
    card opens. One table keeps threshold changes consistent in search and groups.
@@ -65,7 +70,7 @@ events file ──► projection 1 ──► name of each listed group = plurali
 2. Seeds are chosen in one pass over faces sorted by box area descending, then
    entry id, then face index. A face narrower than 5 % of the image width cannot
    seed a group. The face can join a group through face search. A face becomes
-   a seed when no earlier seed of its model lies within the distance.
+   a seed when it matches at least three photos and no earlier listed seed.
 
    The largest face is the sharpest descriptor. Small crowd faces have poor
    descriptors. Making each a seed costs one comparison per later face. One
@@ -272,9 +277,8 @@ names and crops run in the gallery process, and pictures are previews under
   name; a photo that had only the derived name is named again by tagging it.
 - A copied link to an Unnamed person card names a seed that a rebuild can
   replace; the list is then empty and the People rail has the new card.
-- Grouping costs one comparison per face and seed, twice: seed selection and the
-  match sets. Random descriptors are the worst case, because every face is a
-  seed. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
+- Each candidate outside the listed groups scans all faces for matches. Unrelated
+  faces give the worst case: each eligible candidate scans the library. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
   gains a bound of 5 s for its synthetic faces and the second projection.
 - A projection with derived events runs twice per accepted event; without a
   named group it runs once.

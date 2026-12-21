@@ -111,6 +111,7 @@ func (entry *Entry) Faces() []Face {
 
 func facesOf(fields map[string]any) []Face {
 	values, _ := fields["faces"].([]any)
+	objects, _ := fields["objects"].([]any)
 	faces := make([]Face, len(values))
 	for index, raw := range values {
 		value, _ := raw.(map[string]any)
@@ -119,16 +120,44 @@ func facesOf(fields map[string]any) []Face {
 			model = "face-api"
 		}
 		vector, _ := ParseVector(value["descriptor"])
-		x, _ := value["x"].(float64)
-		y, _ := value["y"].(float64)
+		x, xOK := value["x"].(float64)
+		y, yOK := value["y"].(float64)
 		width, _ := value["width"].(float64)
 		height, _ := value["height"].(float64)
+		baseModel, _, _ := strings.Cut(model, "@")
+		if baseModel == "opencv/face_recognition_sface" && xOK && yOK && width > 0 && height > 0 &&
+			animalAt(objects, x+width/2, y+height/2) {
+			vector = Vector{}
+		}
 		faces[index] = Face{
 			Model: model, Vector: vector,
 			X: x, Y: y, Width: width, Height: height,
 		}
 	}
 	return faces
+}
+
+// A person box takes precedence when a rider overlaps an animal.
+func animalAt(objects []any, x, y float64) bool {
+	animal := false
+	for _, raw := range objects {
+		object, _ := raw.(map[string]any)
+		left, xOK := object["x"].(float64)
+		top, yOK := object["y"].(float64)
+		width, _ := object["width"].(float64)
+		height, _ := object["height"].(float64)
+		if !xOK || !yOK || width <= 0 || height <= 0 ||
+			x < left || x > left+width || y < top || y > top+height {
+			continue
+		}
+		switch object["class"] {
+		case "person":
+			return false
+		case "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe":
+			animal = true
+		}
+	}
+	return animal
 }
 
 func (entry *Entry) SimilarityHash() Vector {

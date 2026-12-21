@@ -14,6 +14,7 @@ type FaceArray = npt.NDArray[np.float32]
 
 # YuNet memory grows with the input area; 1280 px keeps a request near 0.5 GB.
 MAX_DETECT_SIDE = 1280
+PORTRAIT_DETECT_SIDE = 600
 
 # Match the face score cutoff in go/internal/database/build.go.
 MIN_FACE_SCORE = 0.7
@@ -71,23 +72,31 @@ class Faces:
         with self._lock:
             rgb = np.asarray(image, dtype=np.uint8)
             bgr = cast(ImageArray, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
-            scale = min(1.0, MAX_DETECT_SIDE / max(image.size))
-            small = bgr
-            if scale < 1.0:
-                size = (round(image.width * scale), round(image.height * scale))
-                small = cv2.resize(bgr, size, interpolation=cv2.INTER_AREA)
-            self.detector.setInputSize((small.shape[1], small.shape[0]))
-            _, detected = self.detector.detect(small)
-            faces = cast(FaceArray | None, detected)
-            if faces is None:
-                return []
-            # box, landmarks back to the original pixels; the score stays
-            faces[:, :-1] /= scale
-            return [
-                self._map_face(bgr, face)
-                for face in faces
-                if float(face[-1]) >= MIN_FACE_SCORE
-            ]
+            faces = self._detect_at_size(bgr, MAX_DETECT_SIDE)
+            if not faces and max(image.size) > PORTRAIT_DETECT_SIDE:
+                faces = self._detect_at_size(bgr, PORTRAIT_DETECT_SIDE)
+            return faces
+
+    def _detect_at_size(
+        self, image: ImageArray, max_side: int
+    ) -> list[dict[str, object]]:
+        height, width = image.shape[:2]
+        scale = min(1.0, max_side / max(height, width))
+        small = image
+        if scale < 1.0:
+            size = (max(1, round(width * scale)), max(1, round(height * scale)))
+            small = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+        self.detector.setInputSize((small.shape[1], small.shape[0]))
+        _, detected = self.detector.detect(small)
+        faces = cast(FaceArray | None, detected)
+        if faces is None:
+            return []
+        faces[:, :-1] /= scale
+        return [
+            self._map_face(image, face)
+            for face in faces
+            if float(face[-1]) >= MIN_FACE_SCORE
+        ]
 
     def _map_face(
         self,

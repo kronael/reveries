@@ -400,28 +400,6 @@ Something re-renders the search caption repeatedly in that state.
 - **Source:** `tmp/p06final/e2e.log` in the work tree
 - **Status:** open
 
-## RV198 — The demo's Buzz Aldrin photos have no listed People group (2026-10-23, open)
-
-The real-weights demo has four Buzz Aldrin portraits, but People lists no
-Buzz Aldrin card. The largest eligible seed matches two photos, below the
-three-photo minimum. The first portrait's face search matches three photos,
-but that face does not seed a group. The four portraits' pairwise SFace
-distances are 1.057753, 1.335175, 1.355720, 1.334555, 1.351275 and 1.428445;
-the search cutoff is 1.128.
-
-- **Severity:** medium
-- **Scope:** demo fixture and automatic People acceptance
-- **Source:** `tests/fixtures/demo/manifest.json` `people_cases`, `go/cmd/reveries/people.go` `groupFaces`
-- **Measured:** `inference-api/tests/models/test_demo.py::test_demo_import_models_queries_and_artifacts`
-  fails with `No automatic People card for buzz-aldrin` after a real-weights
-  import of 51 files into 50 entries. Armstrong's largest card covers 2/4
-  portraits. Logs: `tmp/p07-8-models-final.log`, `tmp/p07-8-distances.log`.
-- **Status:** open; the gate requires no mixed group and at least one listed
-  person, so this recall limit does not block it. Grouping keeps the face-search
-  distance (precision first).
-- **Options:** (a) fixture photos that form a listed group for every person;
-  (b) a looser grouping distance, measured against cross-person joins.
-
 ## RV201 — A fetched copy stores derived person and journey tags in its database (2026-11-29, decision)
 
 `GET /api/database.json` serves the projected entries with derived tags
@@ -481,20 +459,6 @@ directory's size with each entry, so the size matcher reports the directory.
 - **Source:** `go/internal/extractor/native_media_test.go:108`, `go/internal/index/index.go:648` (matcher), the journal replay test
 - **Status:** open
 - **Fix:** check whether native WebP detection reads `FileType` and accept the suffix there and in the test; build the journal fixture where a directory's size does not change, or ignore directory size in that assertion.
-
-## RV219 — People groups animal faces and offers no photos of people (2026-12-20, decision)
-
-On the 176-photo corpus the only People group, "Unnamed person · 3 photos",
-holds a horse, an owl and a cat, and searching `people` finds nothing, while
-`object:person` finds 27 photos with people. A novice choosing People to find
-people does not reach them.
-
-- **Severity:** medium
-- **Scope:** People view, face grouping
-- **Affected:** galleries with animal photos
-- **Source:** `packages/webapp/src/browse/Browse.tsx`, face descriptors from the vision service
-- **Status:** decision — needs the owner
-- **Fix:** proposal: a "Photos with people" entry backed by `object:person` beside the face groups, and a face score floor that drops animal faces from grouping.
 
 ## RV220 — An unreadable config file is reported as missing (2026-12-21, open)
 

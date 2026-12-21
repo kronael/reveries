@@ -417,6 +417,18 @@ func TestGroupFacesUsesTheSearchDistance(t *testing.T) {
 	}
 }
 
+func TestUnlistedSeedDoesNotHideAThreePhotoGroup(t *testing.T) {
+	entries := []*query.Entry{
+		peopleEntry(t, 1, peopleFace(peopleModel, 0, 0.3, 0.3)),
+		peopleEntry(t, 2, peopleFace(peopleModel, 1, 0.2, 0.2)),
+		peopleEntry(t, 3, peopleFace(peopleModel, 2, 0.1, 0.1)),
+	}
+	groups := groupFaces(entries)
+	if len(groups) != 1 || groups[0].seed != entries[1] || len(groups[0].members) != 3 {
+		t.Fatal("only the middle face matches all three photos")
+	}
+}
+
 func TestGroupFacesOnlySeedsSuppressLaterSeeds(t *testing.T) {
 	var entries []*query.Entry
 	for index, value := range []float64{0, 0.9, 1.8, 0.2, 1.7} {
