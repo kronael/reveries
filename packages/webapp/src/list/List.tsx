@@ -31,7 +31,7 @@ export function List() {
     {loading && <p role="status" className="loading">Loading photos…</p>}
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
-      {!(route.home && panel === 'search') && <button onClick={() => {
+      {!(route.home && panel === 'search') && <button className="primary" onClick={() => {
         if (!route.query) void reset()
         else if (route.home) openPanel('search')
         else { openPanel(null); home() }

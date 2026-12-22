@@ -356,7 +356,7 @@ export function Browse() {
     {canMerge && <div className="person-merge">
       {selected ? <>
         <span>{selected.length ? selected.map(row => row.title).join(' + ') : 'Choose two people'}</span>
-        <button disabled={selected.length !== 2 || savingMerge}
+        <button className="primary" disabled={selected.length !== 2 || savingMerge}
           onClick={() => saveMerge({left: selected[0].key, right: selected[1].key})}>Merge selected people</button>
         <button disabled={savingMerge} onClick={() => setSelected(undefined)}>Cancel</button>
       </> : <button onClick={() => setSelected([])}>Merge people</button>}

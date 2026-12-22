@@ -31,7 +31,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
-      {canSearch && !route.query && <button className="icon" aria-label="Search" title="Search"
+      {canSearch && !route.query && <button className={route.home ? "icon primary" : "icon"} aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {route.category && !disabled('search') && <button className="icon" aria-label="Search" title="Search"
         onClick={() => { go('/'); searchHome() }}><Icon name="search" /></button>}
