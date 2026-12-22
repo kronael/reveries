@@ -333,13 +333,44 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 	}
 }
 
-func cliPluginService(t *testing.T, name string) *httptest.Server {
+func TestCLIPluginListPrintsInventoryWhenDependenciesFail(t *testing.T) {
+	blocked := cliPluginService(t, "blocked", "absent")
+	defer blocked.Close()
+	runtime := testCLIRuntime(t)
+	working := &plugins.Plugin{Name: "working", Version: "1.0.0"}
+	if err := runtime.plugins.RegisterExtractor(working, cliTestExtractor{}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	runtime.out = &out
+	config := writeConfig(t, "storage: {dir: "+t.TempDir()+"}\n"+
+		"pluginManager: {plugins: [{url: "+blocked.URL+"}]}\n")
+	err := runCLI(t.Context(), []string{"plugin", "list", "--config", config, "--json"}, runtime)
+	if err == nil || !strings.Contains(err.Error(), "Missing required dependency absent") {
+		t.Fatalf("dependency error = %v", err)
+	}
+	var inventory []plugins.ServiceStatus
+	if err := json.Unmarshal(out.Bytes(), &inventory); err != nil {
+		t.Fatalf("decode inventory: %v (output %q)", err, &out)
+	}
+	status := map[string]plugins.ServiceStatus{}
+	for _, item := range inventory {
+		status[item.Name] = item
+	}
+	if !status["working"].Ready || status["blocked"].Ready ||
+		!strings.Contains(status["blocked"].Error, "Missing required dependency absent") {
+		t.Fatalf("inventory = %+v", inventory)
+	}
+}
+
+func cliPluginService(t *testing.T, name string, requires ...string) *httptest.Server {
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
 			writeJSONResponse(t, writer, map[string]any{
 				"name": name, "version": "1.0.0", "apiVersion": "1.0",
+				"requires": append([]string{}, requires...),
 				"capabilities": []any{map[string]any{
 					"name": "objects", "hooks": []string{"extractor", "database"},
 					"entrySuffix": "objects.json", "mediaTypes": []string{"image"},
