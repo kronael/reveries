@@ -236,7 +236,7 @@ func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
 	}
 
 	hidden := getPage(routes, "/auth/?picture="+other.ID, "bob:bobpw")
-	if strings.Contains(hidden, "<img") || strings.Contains(hidden, other.ID) {
+	if strings.Contains(hidden, `alt="Your picture"`) || strings.Contains(hidden, other.ID) {
 		t.Errorf("the form is prefilled with a photo bob cannot see: %.600s", hidden)
 	}
 	prefilled := getPage(routes, "/auth/?picture="+own.ID, "bob:bobpw")
@@ -255,7 +255,7 @@ func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
 		t.Errorf("page state user = %+v, want bob, Bob and %s", user, previewOf(t, own))
 	}
 	page := getPage(routes, "/auth/", "bob:bobpw")
-	if !strings.Contains(page, "<img") {
+	if !strings.Contains(page, `alt="Your picture"`) {
 		t.Errorf("the saved picture is not on the page: %.600s", page)
 	}
 
@@ -271,7 +271,7 @@ func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
 		t.Errorf("page state user after the filter hides the photo = %+v, want no picture", user)
 	}
 	page = getPage(routes, "/auth/", "bob:bobpw")
-	if strings.Contains(page, "<img") {
+	if strings.Contains(page, `alt="Your picture"`) {
 		t.Errorf("a hidden photo is still on the page: %.600s", page)
 	}
 }

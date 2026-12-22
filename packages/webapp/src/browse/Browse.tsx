@@ -11,6 +11,7 @@ import { SearchInput } from '../navbar/SearchInput'
 import { List } from '../list/List'
 import { countLabel, plural } from '../utils/format'
 import { Icon } from '../navbar/Icon'
+import { SiteFooter } from './SiteFooter'
 
 let running = 0
 const queue: (() => void)[] = []
@@ -380,8 +381,9 @@ export function Browse() {
           restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
-      {sections.data && offset + sections.data.sections!.length < sections.data.total &&
-        <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>}
+      {sections.data && (sections.data.offset + (sections.data.sections?.length ?? 0) < sections.data.total
+        ? <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>
+        : <SiteFooter />)}
     </div>}
   </main>
 }

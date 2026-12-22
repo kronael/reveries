@@ -19,7 +19,7 @@
   --danger: #ff9b8e;
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Source Sans 3", system-ui, sans-serif; }
+body { display: flex; flex-direction: column; min-height: 100dvh; margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Source Sans 3", system-ui, sans-serif; }
 main { max-width: 720px; margin: 0 auto; padding: clamp(32px, 8vh, 80px) 20px; }
 h1 { font: 400 clamp(32px, 5vw, 44px)/1.15 "Source Sans 3", system-ui, sans-serif; margin: 0 0 16px; }
 h2 { font-size: 18px; margin: 0 0 8px; }
@@ -69,11 +69,27 @@ thead th, .group th { background: var(--surface); color: var(--ink-2); font-weig
   .admin-users > .admin-columns { display: none; }
   .admin-user summary > .admin-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 }
+body > main { width: 100%; }
+.site-footer {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px;
+  width: min(calc(100% - 40px), 680px); margin: auto auto 0;
+  border-top: 1px solid var(--line); padding-block: 8px; font-size: 14px;
+}
+.site-footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); text-decoration: none; }
+.site-footer a:hover { text-decoration: underline; }
+.site-footer img { width: 24px; height: 24px; border-radius: 0; }
 </style>
 </head>
 <body>
 <main>
 {{template "content" .}}
 </main>
+<footer class="site-footer">
+  <a href="{{.AssetBase}}"><img src="{{.AssetBase}}logo.svg" alt="">Reveries</a>
+  <a href="{{.AssetBase}}privacy">Privacy</a>
+  <a href="{{.AssetBase}}terms">Terms</a>
+  <a href="https://github.com/kronael">Author</a>
+  <a href="https://github.com/kronael/reveries">GitHub</a>
+</footer>
 </body>
 </html>{{end}}
