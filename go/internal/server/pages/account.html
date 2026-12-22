@@ -48,7 +48,7 @@
     {{if .Next}}<a href="{{.Next}}">Next photos</a>{{end}}
     <a href="./">Close picker</a>
   </div>
-  {{else}}<a class="button secondary" href="?pick=1&amp;offset=0">Choose picture</a>{{end}}
+  {{else}}<a class="button secondary" href="{{.AssetBase}}auth/?pick=1&amp;offset=0">Choose picture</a>{{end}}
   {{if .HasPicture}}
   <form method="post" action="account">
     <input type="hidden" name="picture" value="">

@@ -234,6 +234,10 @@ func TestAccountPicturePickerOnlyShowsEligiblePhotos(t *testing.T) {
 	if refused.Code != http.StatusBadRequest || string(readBytes(t, file)) != string(before) {
 		t.Errorf("a hidden photo: status %d, want 400 and the file unchanged", refused.Code)
 	}
+	if !strings.Contains(refused.Body.String(), `href="/auth/?pick=1&amp;offset=0"`) {
+		t.Fatalf("failed save has no link to the picker: %s", refused.Body)
+	}
+
 	unknown := postAs("bob:bobpw", "/auth/account",
 		url.Values{"picture": {strings.Repeat("c", 40)}}).serve(routes)
 	if unknown.Code != http.StatusBadRequest {
