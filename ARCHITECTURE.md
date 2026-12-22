@@ -722,7 +722,9 @@ date: projected entries list it in `appliedEventIds` and keep their
 database reloads and external events-file changes derive them again. Journey
 tags stay in memory and reach neither the events file, `GET /api/events.json`
 nor XMP sidecars; `GET /api/database.json` carries them like every projected
-tag (RV201). Projection decodes only the entries an event targets. At
+tag. A fetched copy stores the projected person and journey tags in its local
+database. Its server derives the same tags from the copied dates, coordinates
+and faces. Projection decodes only the entries an event targets. At
 100,000 synthetic entries with 250 trips, derivation takes 53.8 ms,
 projecting the journey events 596.5 ms and a full database reload 2.65 s on a
 host at load 3 (`TestJourneyReloadLatency`, gated on derivation under 1 s).

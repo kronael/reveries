@@ -172,21 +172,6 @@ Something re-renders the search caption repeatedly in that state.
 - **Source:** `tmp/p06final/e2e.log` in the work tree
 - **Status:** open
 
-## RV201 — A fetched copy stores derived person and journey tags in its database (2026-11-29, decision)
-
-`GET /api/database.json` serves the projected entries with derived tags
-(`go/cmd/reveries/main.go:448-490`), and `reveries fetch` merges them into
-the local `database.db` (`go/internal/fetch/fetch.go:67-99`). Derived tags
-reach neither the events file, `GET /api/events.json` nor XMP sidecars, but
-a fetched copy holds them as stored tags. The owner's rule is that meta tags
-stay in the photo and its container, with no external storage.
-
-- **Severity:** low
-- **Scope:** `reveries fetch`, derived tags
-- **Affected:** a gallery fetched from another gallery
-- **Source:** `go/cmd/reveries/main.go`, `go/internal/fetch/fetch.go`
-- **Status:** owner decision. Recommendation: keep it. The copy's own server derives the same tags again from the same dates, coordinates and faces.
-
 ## RV215 — Six wrong passwords reveal which usernames exist (2026-12-06, open)
 
 `Auth.Allow` counts a failed password only for a configured username

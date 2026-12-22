@@ -74,7 +74,7 @@ A stored `removeTag` of a journey tag applies after the derived event and
 wins. Journey tags stay in memory: they reach neither the events file,
 `GET /api/events.json` nor XMP sidecars, because `export meta` applies only
 the stored events. `GET /api/database.json` serves projected entries, so a
-fetched copy stores them (RV201 in [BUGS.md](../../BUGS.md)).
+fetched copy stores the projected tags in its local database.
 
 Projection decodes only the entries an event targets. At 100,000 synthetic
 entries with 250 trips, derivation takes 53.8 ms, projecting the journey
