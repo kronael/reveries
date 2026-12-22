@@ -71,14 +71,11 @@ func (executor *QueryExecutor) AddRegistry(registry *ExtensionRegistry) error {
 	return nil
 }
 
-// AddQueryPlugins registers plugins and re-sorts them by order. The
-// comparator claims "before" in both directions for equal orders, which
-// reverses plugins of the same order rather than keeping them in
-// registration order.
+// AddQueryPlugins uses registration order to break ties.
 func (executor *QueryExecutor) AddQueryPlugins(plugins []QueryPlugin) {
 	executor.plugins = append(executor.plugins, plugins...)
 	sort.SliceStable(executor.plugins, func(left, right int) bool {
-		return pluginOrder(executor.plugins[left]) <= pluginOrder(executor.plugins[right])
+		return pluginOrder(executor.plugins[left]) < pluginOrder(executor.plugins[right])
 	})
 }
 

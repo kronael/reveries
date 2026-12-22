@@ -83,13 +83,13 @@ func TestQueryExecutorTreatsMissingOrderAsOne(t *testing.T) {
 	}
 }
 
-func TestQueryExecutorReversesEqualOrders(t *testing.T) {
+func TestQueryExecutorPreservesRegistrationOrderOnTies(t *testing.T) {
 	executor := NewQueryExecutor()
 	executor.AddQueryPlugins([]QueryPlugin{
 		basePlugin{"a", 10}, basePlugin{"b", 10}, basePlugin{"c", 10},
 	})
-	if got := pluginNamesOf(executor); !reflect.DeepEqual(got, []string{"c", "b", "a"}) {
-		t.Errorf("order = %v, want the reversed registration order", got)
+	if got := pluginNamesOf(executor); !reflect.DeepEqual(got, []string{"a", "b", "c"}) {
+		t.Errorf("order = %v, want registration order", got)
 	}
 }
 
