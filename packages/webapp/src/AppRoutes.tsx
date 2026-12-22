@@ -6,6 +6,7 @@ import { PanelSlot } from './panels/PanelSlot'
 import { List } from './list/List'
 import { MediaView } from './single/MediaView'
 import { Browse } from './browse/Browse'
+import Plugins from './Plugins'
 import { Slideshow } from './slideshow/Slideshow'
 import { photosPath } from './routes'
 import { cancel } from './graphics/transition'
@@ -13,7 +14,6 @@ import { handleKey } from './keys'
 
 const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map}),
   () => ({default: () => <p role="alert">The map could not load. Reload the page.</p>})))
-const Plugins = lazy(() => import('./Plugins'))
 
 export function AppRoutes() {
   const app = useAppContext()
@@ -40,7 +40,7 @@ export function AppRoutes() {
       <NavBar />
       <div className="gallery-content">
         {route.viewer ? <MediaView /> : route.name === 'map' ? <Suspense><Map /></Suspense> :
-          route.name === 'plugin-status' ? <Suspense><Plugins /></Suspense> :
+          route.name === 'plugin-status' ? <Plugins /> :
           route.home || route.category ? <Browse /> : <List key={route.query} />}
         {panel !== 'search' && <PanelSlot />}
       </div>
