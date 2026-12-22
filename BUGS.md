@@ -507,3 +507,16 @@ ImageMagick 7's output byte for byte.
 - **Source:** `Makefile:119`
 - **Status:** open
 - **Fix:** name ImageMagick 7 in `make prepare`, or fall back to `convert`.
+
+## RV226 — Password sign-in loops over plain LAN HTTP (2026-12-22, open)
+
+Password sign-in sets the session cookie with the Secure flag. Chromium
+discards it on a non-loopback HTTP origin. The next request reaches the
+sign-in page again. Production serves the gallery over HTTPS.
+
+- **Severity:** low
+- **Scope:** password sign-in
+- **Affected:** Chromium clients using a plain HTTP LAN address
+- **Source:** `go/cmd/reveries/session.go` `setCookie`
+- **Status:** open
+- **Fix:** set `Secure` only when `server.publicUrl` is https, so an http publicUrl on a LAN keeps its session.
