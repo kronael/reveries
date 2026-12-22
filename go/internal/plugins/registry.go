@@ -68,7 +68,7 @@ func (registry *ExtensionRegistry) registerCompiled(
 
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
-	if kind == "database" {
+	if kind == "database" && serverEnvironment(plugin) {
 		fields := registry.databaseFieldsLocked(nil)
 		claim := fieldOwner{[]string{"plugin", name}, plugin.Name + "." + name}
 		if err := checkFieldOwner(fields, claim); err != nil {

@@ -647,3 +647,35 @@ func TestServiceRegistryRefusesASuffixOnAnotherServicesMetaKey(t *testing.T) {
 		t.Errorf("first found %v, second found %v, want true and false", firstFound, secondFound)
 	}
 }
+
+func TestBrowserDatabaseMapperDoesNotOwnServerFields(t *testing.T) {
+	for _, browserFirst := range []bool{false, true} {
+		registry := NewExtensionRegistry()
+		browser := &Plugin{Name: "browser", Environments: []string{"browser"}}
+		registerBrowser := func() {
+			t.Helper()
+			if err := registry.RegisterDatabaseMapper(browser, compiledTestMapper{name: "score"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if browserFirst {
+			registerBrowser()
+		}
+		service := pluginServiceServer(t, descriptor("editorial"))
+		t.Cleanup(service.Close)
+		services, err := LoadServicesInto(t.Context(), registry, []string{service.URL}, ServiceOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := services.Service("editorial"); !ok {
+			t.Fatalf("service did not register: %+v", services.Catalog())
+		}
+		if !browserFirst {
+			registerBrowser()
+		}
+		mappers, err := registry.DatabaseMappers()
+		if err != nil || len(mappers) != 0 {
+			t.Fatalf("server mappers = %v, error = %v", mappers, err)
+		}
+	}
+}

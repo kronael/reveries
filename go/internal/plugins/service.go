@@ -577,7 +577,7 @@ type fieldOwner struct {
 func (registry *ExtensionRegistry) databaseFieldsLocked(replaced *RemoteService) []fieldOwner {
 	var fields []fieldOwner
 	for _, extension := range registry.extensions {
-		if extension.kind == "database" {
+		if extension.kind == "database" && serverEnvironment(extension.plugin) {
 			fields = append(fields, fieldOwner{
 				[]string{"plugin", extension.name}, extension.plugin.Name + "." + extension.name,
 			})

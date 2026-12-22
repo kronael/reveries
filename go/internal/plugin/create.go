@@ -72,6 +72,17 @@ func Create(options CreateOptions) (string, error) {
 		return "", statErr
 	}
 
+	siblings, err := os.ReadDir(options.BaseDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", err
+	}
+	identifier := goIdentifier(name)
+	for _, sibling := range siblings {
+		if sibling.IsDir() && sibling.Name() != filepath.Base(directory) && goIdentifier(sibling.Name()) == identifier {
+			return "", fmt.Errorf("plugin names %q and %q both normalize to capability plugin.%s", name, sibling.Name(), identifier)
+		}
+	}
+
 	files := map[string]string{}
 	if kind == "compiled" {
 		moduleRoot, err := findGalleryModule(options.BaseDir)

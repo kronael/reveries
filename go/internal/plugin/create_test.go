@@ -259,3 +259,18 @@ func waitForService(t *testing.T, target string, output *bytes.Buffer) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestCreateRejectsNormalizedCapabilityCollision(t *testing.T) {
+	options := CreateOptions{Name: "photo-tags", BaseDir: t.TempDir(), SourceType: "service"}
+	if _, err := Create(options); err != nil {
+		t.Fatal(err)
+	}
+	options.Name = "photo_tags"
+	options.Force = true
+	if _, err := Create(options); err == nil || !strings.Contains(err.Error(), "plugin.phototags") {
+		t.Fatalf("expected capability collision, got %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(options.BaseDir, options.Name)); !os.IsNotExist(err) {
+		t.Fatalf("second scaffold exists or stat failed: %v", err)
+	}
+}
