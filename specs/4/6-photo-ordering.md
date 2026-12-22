@@ -70,6 +70,9 @@ the five file fields through `filename`. Its core query keys match the list abov
   job: Return the authored clause position and selected order with each page.
   names: [searchGenerationPage, "searchPage.OrderBy", "searchOrder: start, key?, direction?"]
   never: Return file times on thin items.
+- path: go/cmd/reveries/bootstrap.go (unchanged)
+  job: Answer the `q` parameter only. A `/search/<query>` reload bootstraps the empty query; `usePage` ignores it because `searchQuery` differs and fetches the path query as JSON, which carries `orderBy`.
+  never: Parse the Search path query in the bootstrap.
 - path: packages/webapp/src/api/models.ts (changed)
   job: Declare the search page order fields.
   names: ["Page.orderBy: {start, key?, direction?}"]
@@ -334,7 +337,8 @@ original `q`. Take it from the Go grammar and retain it off the serialized AST. 
 `order by` is part of the filter text. Omit `orderBy` for implicit ordering and shared
 bootstrap pages. Include `key` and resolved `direction` for the four supported choices.
 For any other explicit order, return `start` alone. The field is page metadata in both
-HTML bootstrap and JSON responses. It always describes the requested query, regardless
+HTML bootstrap and JSON responses. The bootstrap answers the `q` parameter; Search
+reads its query from the path and gets `orderBy` from its JSON fetch. It always describes the requested query, regardless
 of how many results the query returns. `go/internal/query/grammar.go:132-159`
 `go/internal/query/lexer.go:194-216` `go/cmd/reveries/list_name.go:13-23`
 `go/cmd/reveries/bootstrap.go:11-35`
