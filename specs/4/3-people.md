@@ -161,7 +161,8 @@ events file ──► projection 1 ──► name of each listed group = plurali
    member is never the cover.
 
 9. Name this person appears in Actions for a photo list whose search page
-   is `nameable`, which the server sets for a face or merged-person query. One prompt collects the name. One `addTag person/<name>` targets
+   is `nameable`, which the server sets for a face query. A merged person is not
+   nameable: it takes its title from its inputs. One prompt collects the name. One `addTag person/<name>` targets
    every loaded photo in the list. Groups with the same name share a tag card.
    Removing the tag corrects a wrong photo.
 

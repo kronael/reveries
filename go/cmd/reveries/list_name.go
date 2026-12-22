@@ -20,7 +20,7 @@ func listName(text string) (title string, nameable bool) {
 		return text, false
 	}
 	query.TraverseAST(parsed, query.TraverseOptions{Before: func(node *query.Node) *query.Node {
-		if node.Type == "keyValue" && (node.Key == "face" || node.Key == "person") {
+		if node.Type == "keyValue" && node.Key == "face" {
 			nameable = true
 		}
 		return nil

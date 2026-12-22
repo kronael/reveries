@@ -58,6 +58,8 @@ func TestListNameable(t *testing.T) {
 		{`tag:"face:paint" and face:abc.0`, true},
 		{`tag:'a \\ path' and face:abc.0`, true},
 		{"not face:abc.0", true},
+		{"person:m1", false},
+		{"person:m1 and face:abc.0", true},
 	} {
 		if _, nameable := listName(row.query); nameable != row.want {
 			t.Errorf("listName(%q) nameable = %v, want %v", row.query, nameable, row.want)
