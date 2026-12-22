@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/url"
+	"regexp"
 
 	"github.com/kronael/reveries/go/internal/plugins"
 )
@@ -41,6 +42,7 @@ func (gallery *Gallery) handlePlugins(
 	request *http.Request,
 ) {
 	data := []pluginAPIDescriptor{}
+	admin := gallery.isAdmin(request)
 	if gallery.plugins != nil {
 		gallery.plugins.RefreshHealth(request.Context())
 		for _, status := range gallery.plugins.Catalog() {
@@ -76,16 +78,11 @@ func (gallery *Gallery) handlePlugins(
 					MediaTypes:  capability.MediaTypes, EntryFields: fields,
 				}
 			}
-			registrationError, healthError, warning := "", "", ""
-			if status.Error != "" {
-				registrationError = "Plugin registration failed. Check the service descriptor and plugin list."
-			}
-			if status.HealthError != "" {
-				healthError = "Plugin health check failed."
-			}
-			if status.Warning != "" {
-				warning = "Live plugin discovery failed. Using the cached descriptor."
-			}
+			registrationError := pluginMessage(admin, status.Error,
+				"Plugin registration failed. Check the service descriptor and plugin list.")
+			healthError := pluginMessage(admin, status.HealthError, "Plugin health check failed.")
+			warning := pluginMessage(admin, status.Warning,
+				"Live plugin discovery failed. Using the cached descriptor.")
 			data = append(data, pluginAPIDescriptor{
 				Name: name, Version: version, Kind: status.Kind, State: state,
 				URL: address, APIVersion: apiVersion, Error: registrationError,
@@ -105,4 +102,18 @@ func publicPluginURL(address string) string {
 		return ""
 	}
 	return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path, RawPath: parsed.RawPath}).String()
+}
+
+var messageURL = regexp.MustCompile(`https?://[^\s"']+`)
+
+func pluginMessage(admin bool, message, generic string) string {
+	if message == "" {
+		return ""
+	}
+	if !admin {
+		return generic
+	}
+	return messageURL.ReplaceAllStringFunc(message, func(address string) string {
+		return firstNonempty(publicPluginURL(address), "<plugin URL>")
+	})
 }

@@ -246,3 +246,17 @@ func TestLoadGalleryRejectsBackendJavaScriptPlugins(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestPluginMessageShowsAdminsTheErrorWithoutSecrets(t *testing.T) {
+	message := `Get "http://plugin-user:xxxxx@127.0.0.1:9/plugin.json?token=plugin-token": connection refused`
+	if got := pluginMessage(false, message, "Plugin health check failed."); got != "Plugin health check failed." {
+		t.Errorf("member message = %q", got)
+	}
+	want := `Get "http://127.0.0.1:9/plugin.json": connection refused`
+	if got := pluginMessage(true, message, "Plugin health check failed."); got != want {
+		t.Errorf("admin message = %q, want %q", got, want)
+	}
+	if got := pluginMessage(true, "", "Plugin health check failed."); got != "" {
+		t.Errorf("no error = %q", got)
+	}
+}
