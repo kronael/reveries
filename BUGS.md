@@ -28,25 +28,6 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Fix:** Keep the configuration key, CLI flag and error strings. Change only the
   flag help text from “ML API” to “inference service” and update its help fixture.
 
-## RV51 — Plugin state has no view in the webapp (2026-09-28, proposed)
-
-`GET /api/plugins.json` reports every registered plugin, each service's live
-`/ready` result, the entry fields each capability writes, and every configured
-URL that failed to register. Nothing in the webapp renders it, so the
-status is visible only to someone with `curl` or the CLI.
-
-A read-only panel listing plugin, kind, state and contributed fields is the
-whole ask; it needs a route, a navbar entry and translations, which is more than
-the API route cost and is why it is recorded rather than bundled into the
-contract work.
-
-- **Severity:** low
-- **Scope:** webapp
-- **Affected:** anyone judging whether the plugin design works without a terminal
-- **Source:** `go/cmd/reveries/plugins_http.go`
-- **Status:** proposed
-- **Fix:** one page over `/api/plugins.json`, no new process.
-
 ## RV111 — All entry metadata is held until extraction ends (2026-10-12, open)
 
 The pipeline keeps every entry's result, `Meta` included, until the end, and

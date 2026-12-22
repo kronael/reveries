@@ -15,7 +15,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
   const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
-    route.category ? '' : page.title + count
+    route.name === 'plugin-status' ? 'Plugins' : route.category ? '' : page.title + count
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
@@ -35,12 +35,12 @@ export function NavBar({children}: {children?: ReactNode}) {
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {route.category && !disabled('search') && <button className="icon" aria-label="Search" title="Search"
         onClick={() => { go('/'); searchHome() }}><Icon name="search" /></button>}
-      {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
+      {route.name !== 'plugin-status' && canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
-      {route.name === 'play' ? children : !route.category && !route.viewer && <Menu />}
+      {route.name === 'play' ? children : !route.category && !route.viewer && route.name !== 'plugin-status' && <Menu />}
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
-    {route.name !== 'play' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
+    {route.name !== 'play' && route.name !== 'plugin-status' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
   </header>
 }

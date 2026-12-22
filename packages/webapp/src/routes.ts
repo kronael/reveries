@@ -10,7 +10,7 @@ export function routeOf(pathname: string, search: string) {
     name === 'faces' ? `face:${value}.${index}` : ''
   const query = name === 'search' ? value : [context, extra].filter(Boolean).join(' ')
   const known = ['', 'search', 'photos', 'browse', 'years', 'similar', 'faces',
-    'tags', 'view', 'share', 'map', 'play']
+    'tags', 'view', 'share', 'map', 'play', 'plugin-status']
   return {name, query, context, text: context ? extra : query, viewer,
     category: name === 'browse' ? value : '',
     home: name === '' || name === 'search',

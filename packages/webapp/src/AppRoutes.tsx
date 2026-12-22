@@ -13,6 +13,7 @@ import { handleKey } from './keys'
 
 const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map}),
   () => ({default: () => <p role="alert">The map could not load. Reload the page.</p>})))
+const Plugins = lazy(() => import('./Plugins'))
 
 export function AppRoutes() {
   const app = useAppContext()
@@ -38,7 +39,9 @@ export function AppRoutes() {
     {route.name === 'play' ? <><Slideshow /><PanelSlot /></> : <>
       <NavBar />
       <div className="gallery-content">
-        {route.viewer ? <MediaView /> : route.name === 'map' ? <Suspense><Map /></Suspense> : route.home || route.category ? <Browse /> : <List key={route.query} />}
+        {route.viewer ? <MediaView /> : route.name === 'map' ? <Suspense><Map /></Suspense> :
+          route.name === 'plugin-status' ? <Suspense><Plugins /></Suspense> :
+          route.home || route.category ? <Browse /> : <List key={route.query} />}
         {panel !== 'search' && <PanelSlot />}
       </div>
     </>}
