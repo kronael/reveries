@@ -47,8 +47,8 @@ export function Menu() {
         <label><input type="checkbox" checked={toolLabels}
           onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
         <button onClick={() => openPanel('help')}>Shortcuts</button>
-        <details open><summary>Debug</summary>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
+        <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
       </details></> : <>
