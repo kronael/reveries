@@ -44,28 +44,6 @@ large galleries. The video transcode no longer buffers its output.
   existing workers. Publish each bucket once, in index order, then release its
   metadata. Verify cache compatibility and measure peak RSS on a large index.
 
-## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, needs sign-off)
-
-`siglip.py`, `objects.py` and `faces.py` build the reported model and version
-from `SIGLIP_REVISION` and the other settings. A changed environment variable
-mislabels every embedding while the weights stay the same. Shown from the
-code.
-
-- **Severity:** low
-- **Scope:** inference services, model identity
-- **Affected:** every deployment whose revision variable and weights disagree
-- **Source:** `inference-api/siglip.py`, `inference-api/objects.py`, `inference-api/faces.py` (the version strings in each `load`)
-- **Measured:** no test — design
-- **Status:** needs sign-off.
-- **Options:** (a) `download_models.py` writes the revision it downloaded to
-  `<MODEL_DIR>/<name>/REVISION`, and each adapter's `load` compares that file
-  with the configured revision and refuses to start on a mismatch, so a
-  changed variable cannot relabel embeddings, with the reported identity
-  format unchanged; a model directory without a `REVISION` file then either
-  fails to start until it is downloaded again, or is accepted with a warning;
-  (b) keep the identity from the environment variables.
-- **Default if nothing is decided:** (b).
-
 ## RV167 — Image and build provenance gaps (2026-10-12, open)
 
 The base images are pinned by tag

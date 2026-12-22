@@ -134,7 +134,9 @@ A semantic vector uses this shape:
 }
 ```
 
-The native SigLIP adapter includes the checkpoint revision in `version`.
+Inference adapters derive their reported identities from configured revisions.
+Deployments must keep those revisions aligned with the loaded weights. The
+native SigLIP adapter includes the configured checkpoint revision in `version`.
 Embedding comparisons require equal model, version, optional revision, and
 dimensions. Two absent revision fields match. For semantic queries, a stored
 embedding with a different identity fails the query with an error naming the entry and
