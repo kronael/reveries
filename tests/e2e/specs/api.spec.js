@@ -40,8 +40,6 @@ test('a page is never smaller than ten entries', async ({ request }) => {
   const total = all.data.length
 
   const paged = await (await request.get('api/database.json?limit=5')).json()
-  // The limit is floored at ten, which is the documented behaviour rather
-  // than a rounding accident. See BUGS.md RV20.
   expect(paged.limit).toBe(Math.min(10, total))
   expect(paged.data.length).toBe(Math.min(10, total))
   expect(paged.offset).toBe(0)

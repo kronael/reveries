@@ -1,25 +1,3 @@
-## RV20 — A database page cannot be smaller than ten entries (2026-08-02, needs sign-off)
-
-The database route sanitises its limit with `sanitizeInt(limit, Math.min(10,
-length), length, length)`, where the second argument is a lower bound. A
-requested limit below the smaller of ten and the database length is therefore
-raised to it, so `?limit=2` returns ten entries on any database with at least
-ten. The offset is bounded the same way but its floor is zero, so only the
-limit is affected. The Go port reproduces the floor and pins it with a fixture
-and with `tests/e2e/specs/api.spec.js:37`; removing it changes what every
-paginated client receives, and `/api/database.json` is a JSON contract.
-
-- **Severity:** low
-- **Scope:** server database route
-- **Affected:** paginated database requests
-- **Source:** `go/internal/server/sanitize.go:102` (`math.Min(10, length)`)
-- **Status:** needs sign-off.
-- **Options:** (a) floor the limit at 1 instead of `min(10, length)`, then
-  flip the Go fixture and `tests/e2e/specs/api.spec.js:37-46`; (b) keep the
-  floor of ten.
-- **Default if nothing is decided:** (b).
-- no test — design.
-
 ## RV48 — The extraction boundary is named three different ways (2026-09-28, proposed)
 
 The same HTTP boundary is `extractor.apiServer` in configuration, "ML API" in

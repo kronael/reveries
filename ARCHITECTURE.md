@@ -173,7 +173,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | --- | --- | --- |
 | `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
 | `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [main routes](go/cmd/reveries/main.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
-| `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit` | [database handler](go/cmd/reveries/main.go) |
+| `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit`. The minimum limit is ten or the filtered result count, whichever is smaller | [database handler](go/cmd/reveries/main.go) |
 | `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets, a `title` for the list and `nameable` when it holds a face search. An `around` that names a missing or hidden entry selects the page at `offset`. `slideshow=1` adds `slideshow: true` and each item's `transition` | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
