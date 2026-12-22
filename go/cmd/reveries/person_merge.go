@@ -54,7 +54,29 @@ func activePersonMerges(source []events.Event) []events.Event {
 			active = append(active, e)
 		}
 	}
-	return active
+	byID := map[string]events.Event{}
+	for _, e := range active {
+		byID["person:"+e.ID] = e
+	}
+	ordered := make([]events.Event, 0, len(active))
+	seen := map[string]bool{}
+	var visit func(events.Event)
+	visit = func(e events.Event) {
+		if seen[e.ID] {
+			return
+		}
+		seen[e.ID] = true
+		for _, action := range e.Actions {
+			if child, ok := byID[action.Action]; ok {
+				visit(child)
+			}
+		}
+		ordered = append(ordered, e)
+	}
+	for _, e := range active {
+		visit(e)
+	}
+	return ordered
 }
 
 func personCards(g *galleryGeneration) map[string]*personCard {
@@ -101,8 +123,8 @@ func personCards(g *galleryGeneration) map[string]*personCard {
 
 // A replacement seed must have the unique largest overlap of individual faces.
 func resolvePerson(cards map[string]*personCard, action events.Action) *personCard {
-	if card := cards[action.Action]; card != nil && !strings.HasPrefix(action.Action, "face:") {
-		return card
+	if !strings.HasPrefix(action.Action, "face:") {
+		return cards[action.Action]
 	}
 	var best *personCard
 	maxHits := 0

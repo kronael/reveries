@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"slices"
 	"testing"
+
+	"github.com/kronael/reveries/go/internal/events"
 )
 
 func TestPeopleMergeSurvivesRegroupAndUndo(t *testing.T) {
@@ -174,6 +176,12 @@ func TestNamedPeopleMergeChain(t *testing.T) {
 	change(url.Values{"left": {named("anna")}, "right": {named("ann")}}, 204)
 	first := gallery.snapshot().peopleMerges.history[0].ID
 	change(url.Values{"left": {"person:" + first}, "right": {named("anne")}}, 204)
+	if _, err := events.Merge(gallery.EventsFile, []events.Event{{Type: "userAction", ID: "fetched"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := gallery.reloadEventsLocked(); err != nil {
+		t.Fatal(err)
+	}
 	next := gallery.snapshot().peopleMerges
 	if len(next.history) != 1 {
 		t.Fatal("nested merge has multiple undo operations")
@@ -216,4 +224,21 @@ func TestNamedPeopleMergeChain(t *testing.T) {
 	}
 	gallery.config.Webapp = nil
 	change(url.Values{"undo": {first}}, 204)
+}
+
+func TestActivePersonMergesOrdersChildrenFirst(t *testing.T) {
+	parent := events.Event{Type: "personMerge", ID: "parent", Actions: []events.Action{{Action: "person:child"}, {Action: "face:other"}}}
+	child := events.Event{Type: "personMerge", ID: "child", Actions: []events.Action{{Action: "face:first"}, {Action: "face:second"}}}
+	got := activePersonMerges([]events.Event{parent, child})
+	if len(got) != 2 || got[0].ID != "child" || got[1].ID != "parent" {
+		t.Fatalf("merge order = %v", got)
+	}
+}
+
+func TestResolveMissingNamedPersonDoesNotUseAnchors(t *testing.T) {
+	card := &personCard{faces: map[string]bool{"face": true}}
+	got := resolvePerson(map[string]*personCard{"face:other": card}, events.Action{Action: "person:person/Anna", Value: "face"})
+	if got != nil {
+		t.Fatal("missing named person resolved through an old face anchor")
+	}
 }
