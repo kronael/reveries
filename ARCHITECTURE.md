@@ -121,6 +121,13 @@ model means `face-api` to the query executor. See the
 [database mapper](go/internal/database/build.go) and the
 [face omission test](go/internal/database/faces_test.go).
 
+Each database file record stores its indexed `mtimeMs`, including epoch
+zero, and `ctimeMs` when the index supplies it. Both use fractional Unix
+milliseconds. Sidecars and duplicates keep their own times. The primary file
+is `files[0]`. Modification time tracks content changes. Status change time
+also tracks metadata changes such as chmod. Legacy file records with absent
+timestamps remain readable, and a rebuild fills the fields from the index.
+
 A semantic vector uses this shape:
 
 ```json
@@ -189,6 +196,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, another user's comment removal, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
 | `POST /mcp` | Serves the stateless in-process MCP endpoint | [MCP handler](go/cmd/reveries/mcp.go) |
+| `GET /about` | Public version, commit and build date | [About][about] |
 | `GET /privacy`, `GET /terms` | Public gallery policies | [server pages](go/internal/server/pages) |
 | `GET /auth/sign-in`, `POST /auth/sign-in` | Show the sign-in page or start a password session, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
@@ -199,6 +207,25 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /admin/invites`, `POST /admin/invites/revoke` | Create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
+
+[about]: go/cmd/reveries/about.go
+
+Search sorts the visible filtered result before paging. The photo order keys
+are `date` (stored photo date), `filename` (case-insensitive primary basename),
+`mtime` and `ctime` (indexed primary file times in milliseconds). Each accepts
+`asc` and `desc`. The default direction is ascending for filename and
+descending for the other three. Missing values sort last. Ties use the
+lowercased basename, source index, primary filename and entry ID in ascending
+order so paging, viewer navigation and slideshows see the same order within
+a generation. Photo dates use supported EXIF timestamps with indexed mtime
+as the fallback.
+
+Search JSON and HTML bootstrap pages describe explicit ordering with
+`orderBy.start`, the zero-based UTF-16 offset of the clause in the query.
+For a photo order key, the object also contains `key` and the resolved
+`direction`. Implicit order and single-photo share bootstrap pages omit
+the object. The Sort by control updates the URL on Photos and Search results
+for regular gallery sessions.
 
 The routes work at `/` and behind a proxy that strips `/reveries/`, and
 generated browser URLs stay relative. An unknown API route returns an API
@@ -518,7 +545,9 @@ and `admin`. The reader accepts legacy user keys `invite` and `invited`
 for decoding only. The file is saved with mode 0600.
 
 Admin issues a link at `<publicUrl>auth/sign-in?invite=<token>`. Revocation
-removes the invite and leaves created accounts active. Account saves display
+removes the invite and leaves created accounts active. Expired and spent
+invites stay revocable, even if a query extension needed by their filter is
+unavailable. Account saves display
 names and pictures independently. Its picker pages through visible photos
 with a 128 px preview and checks visibility again on save.
 
@@ -863,8 +892,9 @@ blocked plugin as down and returns an error.
 Descriptor registration is independent of `GET /ready`. The catalogue
 refreshes expired health results when requested. A registered service keeps its
 declared name while it starts. A configured service that fails to register stays
-visible in `GET /api/plugins.json`. A failed extraction leaves a failure
-manifest. See the
+visible in `GET /api/plugins.json`. When a failed registration blocks source
+import, the server continues to serve the gallery and plugin inventory. A
+failed extraction leaves a failure manifest. See the
 [service loader](go/internal/plugins/service.go).
 
 Extraction sends a JPEG preview to `/extract?capability=<name>`. Reveries
@@ -875,7 +905,11 @@ source fields remain absent. The service scaffold names its capability
 
 `GET /api/plugins.json` and `reveries plugin list` read the same registry
 catalogue. Settings → Plugins and its API are available before the first
-database exists. The listing shows the service URL and cached descriptor status.
+database exists. The browser listing shows service URLs with user information,
+query strings and fragments removed. It shows a discovery warning when the
+live descriptor fails and the cached descriptor is in use, even if the
+service passes its health check. Detailed diagnostics are available through
+the local CLI.
 Details shows versions, hooks, and field paths. A failed request offers Retry.
 
 ## Browser state

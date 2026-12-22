@@ -11,7 +11,6 @@
 | [2/3-comments.md](2/3-comments.md) | draft | Comments as events on one photo, read and written in Details, dictated through a Whisper sub-app |
 | [2/4-page-view-cache.md](2/4-page-view-cache.md) | shipped | One answer map per generation for repeated search and suggestion requests |
 | [2/5-server-owned-search.md](2/5-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
-| [2/6-gallery-invite-links.md](2/6-gallery-invite-links.md) | planned | Expiring links that let recipients create accounts with an admin-set grant |
 
 ## Places, journeys and people
 
@@ -29,4 +28,3 @@
 | [4/3-people.md](4/3-people.md) | shipped | Face groups recomputed per database, named once through person tags |
 | [4/4-user-tags.md](4/4-user-tags.md) | shipped | Tags named @user/<name>, hidden until followed, browsed as Users rows |
 | [4/5-organize.md](4/5-organize.md) | draft | File source copies by folder or suggested date group, restore from per-set Trash, and expire after 180 days |
-| [4/6-photo-ordering.md](4/6-photo-ordering.md) | planned | Order photo lists by photo date, file name, modification time, or status change time |

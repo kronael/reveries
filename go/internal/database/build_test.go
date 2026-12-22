@@ -919,8 +919,6 @@ func TestBuildProjectsJournalWithoutMutatingIndex(t *testing.T) {
 	t.Fatalf("projected catalogue is missing %s", changed.SHA1Sum)
 }
 
-// chmodChangingCtime sets mode and retries until ctime moves: tmpfs stamps ctime at
-// clock-tick resolution, so a chmod right after the index run can keep the indexed ctime.
 func chmodChangingCtime(t *testing.T, path string, mode os.FileMode) {
 	t.Helper()
 	var before, after syscall.Stat_t
