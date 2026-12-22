@@ -9,6 +9,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
   const initial = injected?.searchQuery === query && !!injected.searchPage?.slideshow === slideshow
     ? injected.searchPage : undefined
   const [page, setPage] = useState(initial || empty)
+  const [pageQuery, setPageQuery] = useState(initial ? query : undefined)
   const [loading, setLoading] = useState(!initial)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -58,6 +59,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
         }
         current.current = next
         setPage(next)
+        setPageQuery(query)
         setRevision(value => value + 1)
         return next
       }).catch(reason => {
@@ -85,6 +87,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
     loadedQuery.current = query
     current.current = empty
     setPage(empty)
+    setPageQuery(undefined)
     firstVisible.current = 0
     void load('reset', 0, around || shown).then(next => {
       const index = next && !around ? next.items.findIndex(item => item.id === shown) : -1
@@ -117,5 +120,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
     return load('before', Math.max(0, current.current.offset - 200))
   }
 
-  return {page, loading, error, revision, firstVisible, reset, more, before}
+  const isCurrent = pageQuery === query
+  return {page: isCurrent ? page : empty, pageQuery, loading: loading || (!isCurrent && !error),
+    error, revision, firstVisible, reset, more, before}
 }
