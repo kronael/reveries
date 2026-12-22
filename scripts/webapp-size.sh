@@ -2,6 +2,7 @@
 set -euo pipefail
 mapfile -d '' sources < <(find packages/webapp/src -type f \( -name '*.ts' -o -name '*.tsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' -print0 | sort -z)
+wait "$!"
 handwritten=()
 for source in "${sources[@]}"; do
   case "$source" in
@@ -17,6 +18,7 @@ printf 'handwritten TS/TSX: %s / 3800 lines\nshipped JavaScript: %s / 463000 byt
 mapfile -d '' scan < <(find packages/webapp/src packages/webapp/public -type f \
   \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' ! -path '*/store/single-view-store.ts' -print0)
+wait "$!"
 if grep -nE 'Worker|indexedDB|serviceWorker|localStorage' "${scan[@]}" packages/webapp/index.html; then
   echo 'Banned browser API found' >&2
   exit 1
