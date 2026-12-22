@@ -202,7 +202,7 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 		"    facebook: {clientId: fid}\n").routes()
 
 	page := call{path: "/auth/sign-in?invite=tok", peer: remote}.serve(routes).Body.String()
-	if !strings.Contains(page, "Continue with Google") ||
+	if !strings.Contains(page, "Sign in with Google") ||
 		!strings.Contains(page, `href="/reveries/auth/google?invite=tok&amp;return=%2Freveries%2F"`) {
 		t.Errorf("the sign-in page has no Google link carrying the invite: %.600s", page)
 	}

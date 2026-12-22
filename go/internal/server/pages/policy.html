@@ -1,17 +1,35 @@
 {{define "title"}}{{if .Privacy}}Privacy policy{{else}}Terms of service{{end}}{{end}}
 {{define "content"}}
 <h1>{{template "title" .}}</h1>
-<p>This is a private family photo gallery. Its owner runs it on a home server.</p>
+<p>Effective <time datetime="2026-12-22">22 December 2026</time></p>
+<p>Reveries is a private family photo and video gallery that the owner runs on a home server.</p>
 {{if .Privacy}}
-<h2>Signing in</h2>
-<p>If you sign in with Google, the gallery requests only the <code>openid</code> permission. It stores your Google account ID to recognise you when you return. It does not request your email address, name or contacts.</p>
-<p>The gallery sets a session cookie in your browser to keep you signed in.</p>
-<h2>Your gallery data</h2>
-<p>Your connection passes through the owner's proxy. Photos, tags and comments stay on the owner's server. The owner does not sell them or give them to third parties.</p>
-<p>To delete your gallery account, contact the owner.</p>
+<h2>Google sign-in uses your account ID</h2>
+<p>Reveries requests only the <code>openid</code> permission. It uses a temporary access token to
+  read your Google account ID from Google over HTTPS. The ID links your Google account to your
+  gallery account so you can sign in. Reveries does not request your email address, profile,
+  contacts, or access to Google Photos.</p>
+<p>Reveries uses your Google account ID only for gallery sign-in. Reveries does not sell the ID,
+  share it with other services, or use it for advertising.</p>
+<h2>The owner can remove the stored ID</h2>
+<p>Reveries keeps the linked ID in the gallery's user settings on the owner's server.
+  When Reveries writes its users file, it sets permissions for the file owner alone.
+  Reveries does not save Google tokens.</p>
+<p>Reveries keeps the ID until the owner unlinks Google or deletes the gallery account.</p>
+<p>A session cookie keeps you signed in for up to 30 days. Browser scripts cannot read the
+  cookie. Signing out ends the session.</p>
+<p>For privacy questions or to ask for deletion, contact the gallery owner through the channel
+  you used to get access.</p>
+<h2>Other gallery activity</h2>
+<p>If you sign in with Facebook, Reveries uses your Facebook account ID to find your gallery
+  account. The gallery records the tags and comments you add.</p>
+<p><a href="{{.AssetBase}}terms">Terms of service</a></p>
 {{else}}
-<p>Access is by invitation only. The owner may revoke access at any time.</p>
-<p>The gallery's content belongs to the photographers. The owner provides the gallery without warranty.</p>
+<p>Use the gallery only with the owner's permission. The owner can revoke access at any time.
+  Ask the owner before sharing an invitation, account, or gallery content.</p>
+<p>The owner provides the gallery without warranty.</p>
+<p>For questions about access, contact the gallery owner through the channel you used to get access.</p>
+<p><a href="{{.AssetBase}}privacy">Privacy policy</a></p>
 {{end}}
 <p><a href="{{.AssetBase}}">Back to gallery</a></p>
 {{end}}

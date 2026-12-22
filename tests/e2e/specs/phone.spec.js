@@ -53,11 +53,11 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await page.goto('auth/sign-in')
 
           await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-          for (const name of ['Continue with Google', 'Continue with Facebook']) {
+          for (const name of ['Sign in with Google', 'Continue with Facebook']) {
             await expect(page.getByRole('link', { name })).toBeVisible()
           }
           await pageFits(page)
-          expect(await smallTargets(page, 'a.button')).toEqual([])
+          expect(await smallTargets(page, '.short-form a')).toEqual([])
         })
 
         test('a request without credentials is answered with the sign-in page', async ({ page }) => {
