@@ -32,9 +32,15 @@ func TestMissingDatabaseLoadsAsUnavailableGallery(t *testing.T) {
 }
 
 func TestServePublishesTheLiveReadyURL(t *testing.T) {
+	for _, prefix := range []string{"", "/gallery"} {
+		t.Run("prefix "+prefix, func(t *testing.T) { checkLiveReadyURL(t, prefix) })
+	}
+}
+
+func checkLiveReadyURL(t *testing.T, prefix string) {
 	file := filepath.Join(t.TempDir(), "ready-url")
 	t.Setenv("REVERIES_READY_URL_FILE", file)
-	gallery := newGallery(t, "")
+	gallery := newGallery(t, "server:\n  prefix: \""+prefix+"\"\n")
 	gallery.Address = "127.0.0.1:0"
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -50,7 +56,11 @@ func TestServePublishesTheLiveReadyURL(t *testing.T) {
 	if len(data) == 0 {
 		t.Fatal("server did not publish its readiness URL")
 	}
-	waitForHTTPStatus(t, result, strings.TrimSpace(string(data)), http.StatusOK)
+	ready := strings.TrimSpace(string(data))
+	if !strings.HasSuffix(ready, prefix+"/ready") {
+		t.Fatalf("readiness URL %s lacks the prefix %q", ready, prefix)
+	}
+	waitForHTTPStatus(t, result, ready, http.StatusOK)
 	cancel()
 	if err := waitForServeResult(t, result); err != nil {
 		t.Fatal(err)

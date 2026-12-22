@@ -295,7 +295,8 @@ func serveWithContext(
 		if useTLS {
 			scheme = "https"
 		}
-		ready := url.URL{Scheme: scheme, Host: address.String(), Path: "/ready"}
+		readyPath := strings.TrimSuffix(server.RouterPrefix(gallery.config.Server.Prefix), "/") + "/ready"
+		ready := url.URL{Scheme: scheme, Host: address.String(), Path: readyPath}
 		if err := os.WriteFile(file, []byte(ready.String()+"\n"), 0o600); err != nil {
 			listener.Close()
 			return fmt.Errorf("write readiness URL: %w", err)
