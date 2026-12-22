@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -20,14 +21,14 @@ var localInferenceTransport = &http.Transport{
 		if err != nil {
 			return nil, err
 		}
-		addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		addresses, err := inferenceAddresses(ctx, host)
 		if err != nil {
 			return nil, err
 		}
 		if err := checkInferenceAddresses(addresses); err != nil {
 			return nil, err
 		}
-		var dialer net.Dialer
+		dialer := net.Dialer{Timeout: 5 * time.Second}
 		for _, addr := range addresses {
 			var conn net.Conn
 			conn, err = dialer.DialContext(ctx, network, net.JoinHostPort(addr.Unmap().String(), port))
@@ -38,6 +39,13 @@ var localInferenceTransport = &http.Transport{
 		return nil, err
 	},
 	IdleConnTimeout: 90 * time.Second,
+}
+
+func inferenceAddresses(ctx context.Context, host string) ([]netip.Addr, error) {
+	if strings.EqualFold(host, "localhost") {
+		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+	}
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }
 
 func checkInferenceAddresses(addresses []netip.Addr) error {

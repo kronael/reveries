@@ -1,6 +1,7 @@
 package common
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -40,5 +41,12 @@ func TestInferenceAddressSet(t *testing.T) {
 		if checkInferenceAddresses(append(local, netip.MustParseAddr(raw))) == nil {
 			t.Errorf("accepted mixed result with %s", raw)
 		}
+	}
+}
+
+func TestLocalhostIsIPv4Loopback(t *testing.T) {
+	addresses, err := inferenceAddresses(context.Background(), "LocalHost")
+	if err != nil || len(addresses) != 1 || addresses[0] != netip.MustParseAddr("127.0.0.1") {
+		t.Fatalf("localhost resolved to %v, %v", addresses, err)
 	}
 }
