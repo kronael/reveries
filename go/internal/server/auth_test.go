@@ -483,9 +483,12 @@ func TestFiveWrongPasswordsAnswerTooManyRequests(t *testing.T) {
 	}
 
 	stranger := http.Header{"Authorization": {basic("mallory:x")}}
-	for range guessLimit + 1 {
+	for range guessLimit {
 		if got := serveAuth(auth, stranger, guesser).Code; got != 401 {
 			t.Fatalf("an unknown user = %d, want 401", got)
 		}
+	}
+	if got := serveAuth(auth, stranger, guesser).Code; got != 429 {
+		t.Errorf("an unknown user after five wrong passwords = %d, want 429", got)
 	}
 }

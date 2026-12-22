@@ -531,9 +531,11 @@ neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
 to a body that is not `application/json`. The provider routes are GET and sit
 outside the gate: the `state` cookie and `SameSite=Lax` guard them.
 
-Five wrong passwords for one user from one client address, through Basic, the sign-in form or the
-account page, answer 429 until 15 minutes after the last failure. The count
-lives in memory, and a restart clears it.
+Five wrong passwords for one username from one client address, through Basic,
+the sign-in form or the account page, cause subsequent attempts to answer 429
+until 15 minutes after the last failure. Configured and unknown usernames use
+the same limit. The in-memory table holds at most 4,096 pairs. When it is full,
+a wrong password for an untracked pair also receives 429.
 
 ### Every response carries security headers
 

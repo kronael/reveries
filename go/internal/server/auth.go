@@ -329,10 +329,7 @@ func (auth *Auth) Allow(
 
 // CheckPassword checks credentials against the shared per-client guess limit.
 func (auth *Auth) CheckPassword(username, secret, clientIP string) int {
-	if auth == nil {
-		return http.StatusUnauthorized
-	}
-	if _, known := auth.users[username]; !known {
+	if auth == nil || username == "" {
 		return http.StatusUnauthorized
 	}
 	if auth.guesses.IsLimited(username, clientIP) {
@@ -342,6 +339,8 @@ func (auth *Auth) CheckPassword(username, secret, clientIP string) int {
 		auth.guesses.Forget(username, clientIP)
 		return http.StatusOK
 	}
-	auth.guesses.Fail(username, clientIP)
+	if !auth.guesses.Fail(username, clientIP) {
+		return http.StatusTooManyRequests
+	}
 	return http.StatusUnauthorized
 }

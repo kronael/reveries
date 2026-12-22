@@ -141,21 +141,6 @@ Something re-renders the search caption repeatedly in that state.
 - **Source:** `tmp/p06final/e2e.log` in the work tree
 - **Status:** open
 
-## RV215 — Six wrong passwords reveal which usernames exist (2026-12-06, open)
-
-`Auth.Allow` counts a failed password only for a configured username
-(`go/internal/server/auth.go:307-316`), so after five wrong passwords a known
-username answers 429 while an unknown one keeps answering 401.
-
-- **Severity:** low
-- **Scope:** password sign-in, username enumeration
-- **Affected:** any client that can send six requests per username
-- **Source:** `go/internal/server/auth.go` `Allow`
-- **Status:** open
-- **Fix:** count failures for every username text, with a bounded table, and
-  answer 429 for known and unknown names alike.
-- no test — design.
-
 ## RV216 — The gallery never retries plugin discovery (2026-12-20, open)
 
 The server discovers each plugin service once, at start

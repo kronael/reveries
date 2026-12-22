@@ -213,7 +213,11 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 		return users, nil
 	})
 	if errors.Is(err, errWrongPassword) {
-		gallery.guesses.Fail(user.Username, address)
+		if !gallery.guesses.Fail(user.Username, address) {
+			gallery.renderAccount(writer, request, http.StatusTooManyRequests,
+				"too many wrong passwords: try again in 15 minutes", "")
+			return
+		}
 		gallery.renderAccount(writer, request, http.StatusForbidden, err.Error(), "")
 		return
 	}

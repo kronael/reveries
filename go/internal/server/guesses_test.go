@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -42,11 +44,30 @@ func TestAFailureAfterTheWindowStartsTheCountAgain(t *testing.T) {
 		if guesses.IsLimited("alice", "10.0.0.5") {
 			t.Error("the count did not restart")
 		}
-		if got := guesses.failed[guessKey{"alice", "10.0.0.5"}].count; got != 1 {
+		if got := guesses.failed[guessKey{sha256.Sum256([]byte("alice")), "10.0.0.5"}].count; got != 1 {
 			t.Errorf("count = %d, want 1", got)
 		}
 		if len(guesses.failed) != 1 {
 			t.Errorf("%d pairs held, want 1", len(guesses.failed))
+		}
+	})
+}
+
+func TestGuessTableRefusesNewPairsUntilThereIsRoom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		guesses := NewGuesses()
+		for i := range guessPairs {
+			guesses.Fail(strconv.Itoa(i), "10.0.0.5")
+		}
+		if guesses.Fail("alice", "10.0.0.5") {
+			t.Fatal("the full table recorded a new pair")
+		}
+		if len(guesses.failed) != guessPairs {
+			t.Fatal("guess table grew past its capacity")
+		}
+		time.Sleep(guessWindow)
+		if guesses.IsLimited("alice", "10.0.0.5") || !guesses.Fail("alice", "10.0.0.5") {
+			t.Fatal("the table refused a new pair after expiration")
 		}
 	})
 }
