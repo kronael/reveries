@@ -115,7 +115,9 @@ clean:
 
 .PHONY: icons
 icons:
-	cd packages/webapp/public && for size in 192 512; do \
-		magick -background none logo.svg -resize "$$size"x"$$size" -strip -define png:exclude-chunk=time logo$$size.png || exit 1; \
-	done
-	cd packages/webapp/public && magick logo512.png -define icon:auto-resize=48,32,16 favicon.ico
+	cd packages/webapp/public && \
+	image_tool=magick && \
+	if ! command -v "$$image_tool" >/dev/null; then image_tool=convert; fi && \
+	for size in 192 512; do \
+		"$$image_tool" -background none logo.svg -resize "$$size"x"$$size" -strip -define png:exclude-chunk=time logo$$size.png || exit 1; \
+	done && "$$image_tool" logo512.png -define icon:auto-resize=48,32,16 favicon.ico

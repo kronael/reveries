@@ -144,18 +144,6 @@ therefore runs without embeddings, objects and faces until the next restart.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
 
-## RV225 — `make icons` needs ImageMagick 7 (2026-12-22, open)
-
-The target calls `magick`, which Debian bookworm's ImageMagick 6 package does
-not install, so it fails with `magick: not found`. The committed icons match
-ImageMagick 7's output byte for byte.
-
-- **Severity:** low
-- **Scope:** regenerating icons on a development host
-- **Source:** `Makefile:119`
-- **Status:** open
-- **Fix:** name ImageMagick 7 in `make prepare`, or fall back to `convert`.
-
 ## RV226 — Password sign-in loops over plain LAN HTTP (2026-12-22, open)
 
 Password sign-in sets the session cookie with the Secure flag. Chromium
