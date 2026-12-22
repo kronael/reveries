@@ -375,8 +375,3 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .site-footer a:hover { background: transparent; text-decoration: underline; }
 .site-footer img { width: 24px; height: 24px; }
 
-.plugin-status { width: 100%; overflow-y: auto; overflow-wrap: anywhere; padding: var(--space-3) max(var(--space-3), calc((100% - var(--content)) / 2)); }
-.plugin-status > * { max-width: 62ch; }
-.plugin-status > ul > li { border-top: 1px solid var(--line); padding-block: var(--space-3); }
-.plugin-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-.plugin-status li :is(p, ul) { color: var(--ink-2); margin-top: var(--space-2); }
