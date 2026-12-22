@@ -836,23 +836,40 @@ Plugin and inference clients resolve the configured host and require every addre
 to be loopback, RFC 1918 IPv4, or IPv6 unique-local. They dial a validated IP
 directly and apply the same rule to redirects. Link-local destinations are
 excluded because they can expose host infrastructure services. Reveries fetches `GET /plugin.json`
-and each declared extraction schema. The descriptor declares capabilities,
+and each declared extraction schema in parallel across up to eight services.
+Discovery has a five-second limit per service, shortened by a lower configured
+timeout. Registration follows configuration order, and dependency resolution
+orders the accepted plugins for execution. Reveries rebuilds a malformed
+descriptor cache from the configured URLs.
+
+The descriptor declares capabilities,
 artifact suffixes, media types, hooks, dependencies, and destination field
 paths. A service does not ship a mapper module. Remote descriptors bind only
 the `extractor` and `database` hooks; `query` and `ui` hooks fail registration,
 as do duplicate names or capabilities and the artifact suffixes the gallery
-keeps for itself ([reserved suffixes](go/internal/plugins/artifacts.go)). An
-unsatisfied plugin dependency fails registry startup. A
-configured service that fails to register stays visible in
-`GET /api/plugins.json`, and a failed extraction leaves a failure manifest;
-neither is skipped silently. See the
+keeps for itself ([reserved suffixes](go/internal/plugins/artifacts.go)).
+Each database destination has one owner. Registration rejects equal paths and
+overlapping parent and child paths and names both owners. An unsatisfied plugin
+dependency fails registry startup. `reveries plugin list` reports every
+blocked plugin as down and returns an error.
+
+Descriptor registration is independent of `GET /ready`. The catalogue
+refreshes expired health results when requested. A registered service keeps its
+declared name while it starts. A configured service that fails to register stays
+visible in `GET /api/plugins.json`. A failed extraction leaves a failure
+manifest. See the
 [service loader](go/internal/plugins/service.go).
 
 Extraction sends a JPEG preview to `/extract?capability=<name>`. Reveries
 validates the JSON response before it writes the artifact. Database mapping
-copies only declared source fields to declared destinations. Missing source
-fields remain absent. `GET /api/plugins.json` and `reveries plugin list` read
-the same registry catalogue.
+copies declared fields only from capabilities with the `database` hook. Missing
+source fields remain absent. The service scaffold names its capability
+`<plugin-name>.metadata`.
+
+`GET /api/plugins.json` and `reveries plugin list` read the same registry
+catalogue. Settings → Plugins and its API are available before the first
+database exists. The listing shows the service URL and cached descriptor status.
+Details shows versions, hooks, and field paths. A failed request offers Retry.
 
 ## Browser state
 

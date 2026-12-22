@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -60,36 +61,97 @@ func TestHTTPPluginDescriptors(t *testing.T) {
 	}
 }
 
-func TestHTTPPluginRemainsRegisteredWhenReadinessFails(t *testing.T) {
-	service := cliPluginService(t, "objects")
-	defer service.Close()
+func TestHTTPPluginRefreshesExpiredReadiness(t *testing.T) {
+	var ready atomic.Bool
+	var probes atomic.Int32
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writeJSON(writer, http.StatusOK, plugins.RemoteDescriptor{
+				Name: "objects", Version: "1.0.0", APIVersion: "1.0",
+				Capabilities: []plugins.RemoteCapability{{
+					Name: "objects", Hooks: []string{"database"},
+					EntrySuffix: "objects.json", MediaTypes: []string{"image"},
+				}},
+			})
+		case "/ready":
+			probes.Add(1)
+			if ready.Load() {
+				writeJSON(writer, http.StatusOK, map[string]bool{"ready": true})
+			} else {
+				writeError(writer, http.StatusServiceUnavailable, "warming up")
+			}
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	t.Cleanup(service.Close)
 	now := time.Now()
 	registry := plugins.NewExtensionRegistry()
-	services, err := plugins.LoadServicesInto(t.Context(), registry, []string{service.URL}, plugins.ServiceOptions{
+	_, err := plugins.LoadServicesInto(t.Context(), registry, []string{service.URL}, plugins.ServiceOptions{
 		ReadyTTL: time.Second, Now: func() time.Time { return now },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	remote, found := services.Service("objects")
-	if !found {
-		t.Fatal("objects service did not register")
-	}
-	service.Close()
-	now = now.Add(time.Second)
-	if err := remote.Probe(t.Context()); err == nil {
-		t.Fatal("readiness probe succeeded after service stopped")
-	}
-	recorder := httptest.NewRecorder()
 	gallery := &Gallery{plugins: registry}
-	gallery.handlePlugins(recorder, httptest.NewRequest(http.MethodGet, "/api/plugins.json", nil))
-	var response pluginAPIResponse
-	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+	check := func(wantReady bool, wantProbes int32) {
+		t.Helper()
+		recorder := httptest.NewRecorder()
+		gallery.handlePlugins(recorder, httptest.NewRequest(http.MethodGet, "/api/plugins.json", nil))
+		var response pluginAPIResponse
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if len(response.Data) != 1 || response.Data[0].Name != "objects" ||
+			response.Data[0].State != "registered" || response.Data[0].Ready != wantReady ||
+			(response.Data[0].HealthError == "") != wantReady || probes.Load() != wantProbes {
+			t.Fatalf("plugin status = %+v, probes = %d", response.Data, probes.Load())
+		}
+	}
+	check(false, 1)
+	ready.Store(true)
+	check(false, 1)
+	now = now.Add(time.Second)
+	check(true, 2)
+	service.Close()
+	check(true, 2)
+	now = now.Add(time.Second)
+	check(false, 2)
+}
+
+func TestHTTPPluginListingBeforeTheFirstDatabase(t *testing.T) {
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, _ = writer.Write([]byte("{"))
+	}))
+	t.Cleanup(service.Close)
+	webapp := t.TempDir()
+	if err := os.WriteFile(filepath.Join(webapp, "index.html"), []byte(indexPage), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if len(response.Data) != 1 || response.Data[0].State != "registered" ||
-		response.Data[0].Ready || response.Data[0].HealthError == "" {
-		t.Fatalf("plugin status = %+v", response.Data)
+	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
+	config := writeConfig(t, "database: {file: "+filepath.Join(t.TempDir(), "missing.db")+"}\n"+
+		"storage: {dir: "+t.TempDir()+"}\n"+
+		"server: {prefix: /reveries, basePath: /reveries, importSources: false}\n"+
+		"pluginManager: {plugins: [{url: "+service.URL+"}]}\n")
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		path string
+		code int
+		body string
+	}{
+		{"/reveries/plugin-status", http.StatusOK, `"items":[]`},
+		{"/reveries/api/plugins.json", http.StatusOK, `"state":"failed"`},
+		{"/reveries/", http.StatusServiceUnavailable, "Database file is not loaded yet."},
+	} {
+		recorder := httptest.NewRecorder()
+		gallery.routes().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.path, nil))
+		if recorder.Code != test.code || !strings.Contains(recorder.Body.String(), test.body) {
+			t.Errorf("%s = %d %s", test.path, recorder.Code, recorder.Body.String())
+		}
 	}
 }
 

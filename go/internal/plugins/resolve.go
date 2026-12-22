@@ -37,6 +37,7 @@ type LogSink interface {
 type ResolveError struct {
 	Name       string
 	MissingDep string
+	Blocked    map[string]string
 }
 
 func (err *ResolveError) Error() string {
@@ -73,7 +74,14 @@ func Resolve(plugins []*PluginContext) ([]*PluginContext, error) {
 			continue
 		}
 		if swappedPosition == len(names) {
-			return nil, &ResolveError{Name: name, MissingDep: missingDep}
+			blocked := make(map[string]string, len(names)-position)
+			for _, pending := range names[position:] {
+				dependency, _ := findMissingDep(
+					nameToPlugin[pending].Plugin.Requires, orderedNames, nameToPlugin,
+				)
+				blocked[pending] = dependency
+			}
+			return nil, &ResolveError{Name: name, MissingDep: missingDep, Blocked: blocked}
 		}
 
 		names[position], names[swappedPosition] = names[swappedPosition], names[position]

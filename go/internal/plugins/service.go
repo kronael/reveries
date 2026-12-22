@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +22,8 @@ import (
 )
 
 const RemoteAPIVersion = "1.0"
+
+const discoveryTimeout = 5 * time.Second
 
 type RemoteField struct {
 	From string `json:"from"`
@@ -54,6 +57,7 @@ type ServiceStatus struct {
 	Ready        bool               `json:"ready"`
 	Cached       bool               `json:"cached,omitempty"`
 	Error        string             `json:"error,omitempty"`
+	HealthError  string             `json:"healthError,omitempty"`
 	Warning      string             `json:"warning,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities,omitempty"`
 	Requires     []string           `json:"requires,omitempty"`
@@ -82,18 +86,21 @@ type RemoteService struct {
 	Error      string
 	Cached     bool
 
-	client     *http.Client
-	timeout    time.Duration
-	maxBody    int64
-	readyTTL   time.Duration
-	now        func() time.Time
-	readyUntil time.Time
-	mu         sync.RWMutex
+	discoveryError string
+	client         *http.Client
+	timeout        time.Duration
+	maxBody        int64
+	readyTTL       time.Duration
+	now            func() time.Time
+	readyUntil     time.Time
+	mu             sync.RWMutex
 }
 
 type serviceCache struct {
 	Services []cachedService `json:"services"`
 }
+
+var errInvalidServiceCache = errors.New("invalid plugin descriptor cache")
 
 type cachedService struct {
 	URL        string                    `json:"url"`
@@ -138,21 +145,34 @@ func LoadServicesInto(
 	}
 	services := &Services{registry: registry, options: options}
 	cached, err := readServiceCache(options.CacheFile)
-	if err != nil {
+	rebuild := errors.Is(err, errInvalidServiceCache)
+	if err != nil && !rebuild {
 		return nil, err
 	}
 	cacheByURL := map[string]cachedService{}
 	for _, service := range cached.Services {
 		cacheByURL[service.URL] = service
 	}
-	for _, address := range urls {
-		address = strings.TrimRight(address, "/")
-		service, loadErr := loadRemoteService(ctx, address, options)
+	type discovery struct {
+		address string
+		service *RemoteService
+		err     error
+	}
+	discovered := make([]discovery, len(urls))
+	checkServices(len(urls), func(index int) {
+		address := strings.TrimRight(urls[index], "/")
+		service, err := loadRemoteService(ctx, address, options)
+		discovered[index] = discovery{address, service, err}
+	})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	for _, result := range discovered {
+		address, service, loadErr := result.address, result.service, result.err
 		if loadErr != nil {
 			if value, ok := cacheByURL[address]; ok {
 				service = cachedRemoteService(value, options)
-				service.Error = loadErr.Error()
-				service.Ready = false
+				service.discoveryError = loadErr.Error()
 			} else {
 				registry.mu.Lock()
 				registry.recordFailureLocked("service", nil, address, loadErr)
@@ -174,19 +194,29 @@ func LoadServicesInto(
 			registry.recordFailureLocked("service", plugin, address, registerErr)
 		}
 		registry.mu.Unlock()
-		if registerErr != nil {
-			continue
-		}
 	}
 	if err := registry.resolveDependencies(); err != nil {
 		return nil, err
 	}
 	if options.CacheFile != "" {
-		if err := services.writeCache(); err != nil {
+		if err := services.writeCache(rebuild); err != nil {
 			return nil, err
 		}
 	}
 	return services, nil
+}
+
+func checkServices(count int, check func(int)) {
+	var workers sync.WaitGroup
+	width := min(count, 8)
+	for worker := range width {
+		workers.Go(func() {
+			for index := worker; index < count; index += width {
+				check(index)
+			}
+		})
+	}
+	workers.Wait()
 }
 
 func (registry *Services) Status() []ServiceStatus {
@@ -209,19 +239,13 @@ func (registry *Services) Status() []ServiceStatus {
 func statusForService(service *RemoteService) ServiceStatus {
 	service.mu.RLock()
 	defer service.mu.RUnlock()
-	errorText := service.Error
-	warning := ""
-	if service.Cached {
-		warning = errorText
-		errorText = ""
-	}
 	return ServiceStatus{
 		Kind: "service",
 		Name: service.Descriptor.Name, Version: service.Descriptor.Version,
 		URL: service.URL, APIVersion: service.Descriptor.APIVersion,
 		Ready: service.Ready, Cached: service.Cached,
-		Requires: append([]string{}, service.Descriptor.Requires...),
-		Error:    errorText, Warning: warning,
+		Requires:    append([]string{}, service.Descriptor.Requires...),
+		HealthError: service.Error, Warning: service.discoveryError,
 		Capabilities: append([]RemoteCapability{}, service.Descriptor.Capabilities...),
 	}
 }
@@ -245,19 +269,27 @@ func (service *RemoteService) Probe(ctx context.Context) error {
 	service.mu.Lock()
 	defer service.mu.Unlock()
 	current := service.now()
-	if service.Ready && current.Before(service.readyUntil) {
+	if current.Before(service.readyUntil) {
+		if !service.Ready {
+			return errors.New(service.Error)
+		}
 		return nil
 	}
+	probeContext, cancel := context.WithTimeout(ctx, discoveryTimeout)
+	defer cancel()
 	var body any
-	if err := service.requestJSON(ctx, http.MethodGet, "/ready", nil, &body); err != nil {
+	err := service.requestJSON(probeContext, http.MethodGet, "/ready", nil, &body)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	service.readyUntil = service.now().Add(service.readyTTL)
+	if err != nil {
 		service.Ready = false
 		service.Error = err.Error()
-		service.readyUntil = time.Time{}
 		return err
 	}
 	service.Ready = true
 	service.Error = ""
-	service.readyUntil = current.Add(service.readyTTL)
 	return nil
 }
 
@@ -276,6 +308,9 @@ func (service *RemoteService) Extract(
 	path := "/extract?capability=" + url.QueryEscape(capability)
 	var result any
 	if err := service.requestJSON(ctx, http.MethodPost, path, preview, &result); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		service.mu.Lock()
 		service.Ready = false
 		service.Error = err.Error()
@@ -307,12 +342,14 @@ func loadRemoteService(
 	address string,
 	options ServiceOptions,
 ) (*RemoteService, error) {
+	discoveryContext, cancel := context.WithTimeout(ctx, min(options.Timeout, discoveryTimeout))
+	defer cancel()
 	service := &RemoteService{
 		URL: address, Schemas: map[string]map[string]any{},
 		client: options.Client, maxBody: options.MaxBody,
 		timeout: options.Timeout, readyTTL: options.ReadyTTL, now: options.Now,
 	}
-	if err := service.requestJSON(ctx, http.MethodGet, "/plugin.json", nil, &service.Descriptor); err != nil {
+	if err := service.requestJSON(discoveryContext, http.MethodGet, "/plugin.json", nil, &service.Descriptor); err != nil {
 		return nil, err
 	}
 	if err := validateDescriptor(service.Descriptor, address); err != nil {
@@ -324,7 +361,7 @@ func loadRemoteService(
 		}
 		path := "/extract.schema.json?capability=" + url.QueryEscape(capability.Name)
 		var schema map[string]any
-		if err := service.requestJSON(ctx, http.MethodGet, path, nil, &schema); err != nil {
+		if err := service.requestJSON(discoveryContext, http.MethodGet, path, nil, &schema); err != nil {
 			return nil, err
 		}
 		if err := AssertSupportedJSONSchema(schema, "$"); err != nil {
@@ -332,9 +369,8 @@ func loadRemoteService(
 		}
 		service.Schemas[capability.Name] = schema
 	}
-	if err := service.Probe(ctx); err != nil {
-		return nil, err
-	}
+	// The descriptor remains registered when its health check fails.
+	_ = service.Probe(discoveryContext)
 	return service, nil
 }
 
@@ -465,12 +501,26 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteService) error {
 	for _, registered := range registry.plugins {
 		if registered.Plugin.Name == service.Descriptor.Name {
+			replacing := false
+			for _, current := range registry.services {
+				if current.Descriptor.Name == service.Descriptor.Name && current.URL == service.URL {
+					replacing = true
+					break
+				}
+			}
+			if replacing {
+				break
+			}
 			return nil
 		}
 	}
 	names := map[string]string{}
 	suffixes := map[string]string{}
+	fields := registry.databaseFieldsLocked(service)
 	for _, registered := range registry.services {
+		if registered.Descriptor.Name == service.Descriptor.Name && registered.URL == service.URL {
+			continue
+		}
 		for _, capability := range registered.Descriptor.Capabilities {
 			owner := registered.Descriptor.Name + "." + capability.Name
 			names[capability.Name] = owner
@@ -489,6 +539,59 @@ func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteSer
 				"plugin %s capability %s entrySuffix %s is already owned by %s",
 				service.Descriptor.Name, capability.Name, capability.EntrySuffix, owner,
 			)
+		}
+		if containsString(capability.Hooks, "database") {
+			owner := service.Descriptor.Name + "." + capability.Name
+			for _, field := range capability.Fields {
+				claim := fieldOwner{strings.Split(field.To, "."), owner}
+				if err := checkFieldOwner(fields, claim); err != nil {
+					return err
+				}
+				fields = append(fields, claim)
+			}
+		}
+	}
+	return nil
+}
+
+type fieldOwner struct {
+	path  []string
+	owner string
+}
+
+func (registry *ExtensionRegistry) databaseFieldsLocked(replaced *RemoteService) []fieldOwner {
+	var fields []fieldOwner
+	for _, extension := range registry.extensions {
+		if extension.kind == "database" {
+			fields = append(fields, fieldOwner{
+				[]string{"plugin", extension.name}, extension.plugin.Name + "." + extension.name,
+			})
+		}
+	}
+	for _, service := range registry.services {
+		if replaced != nil && service.URL == replaced.URL &&
+			service.Descriptor.Name == replaced.Descriptor.Name {
+			continue
+		}
+		for _, capability := range service.Descriptor.Capabilities {
+			if containsString(capability.Hooks, "database") {
+				for _, field := range capability.Fields {
+					fields = append(fields, fieldOwner{
+						strings.Split(field.To, "."), service.Descriptor.Name + "." + capability.Name,
+					})
+				}
+			}
+		}
+	}
+	return fields
+}
+
+func checkFieldOwner(fields []fieldOwner, claim fieldOwner) error {
+	for _, field := range fields {
+		length := min(len(claim.path), len(field.path))
+		if slices.Equal(claim.path[:length], field.path[:length]) {
+			return fmt.Errorf("plugin %s field %s overlaps field %s owned by plugin %s",
+				claim.owner, strings.Join(claim.path, "."), strings.Join(field.path, "."), field.owner)
 		}
 	}
 	return nil
@@ -799,7 +902,7 @@ func (registry *ExtensionRegistry) resolveDependencies() error {
 	return nil
 }
 
-func (registry *Services) writeCache() error {
+func (registry *Services) writeCache(rebuild bool) error {
 	registry.registry.cacheMutex.Lock()
 	defer registry.registry.cacheMutex.Unlock()
 	cache := serviceCache{}
@@ -810,7 +913,7 @@ func (registry *Services) writeCache() error {
 		})
 	}
 	registry.registry.mu.RUnlock()
-	if len(cache.Services) == 0 {
+	if len(cache.Services) == 0 && !rebuild {
 		return nil
 	}
 	data, err := json.Marshal(cache)
@@ -833,7 +936,18 @@ func readServiceCache(filename string) (serviceCache, error) {
 	}
 	var cache serviceCache
 	if err := json.Unmarshal(data, &cache); err != nil {
-		return serviceCache{}, fmt.Errorf("decode plugin cache %s: %w", filename, err)
+		return serviceCache{}, errInvalidServiceCache
+	}
+	for _, entry := range cache.Services {
+		if validateDescriptor(entry.Descriptor, entry.URL) != nil {
+			return serviceCache{}, errInvalidServiceCache
+		}
+		for _, capability := range entry.Descriptor.Capabilities {
+			if containsString(capability.Hooks, "extractor") &&
+				AssertSupportedJSONSchema(entry.Schemas[capability.Name], "$") != nil {
+				return serviceCache{}, errInvalidServiceCache
+			}
+		}
 	}
 	return cache, nil
 }

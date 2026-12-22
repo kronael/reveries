@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"fmt"
 	"sync"
 )
@@ -67,6 +68,14 @@ func (registry *ExtensionRegistry) registerCompiled(
 
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
+	if kind == "database" {
+		fields := registry.databaseFieldsLocked(nil)
+		claim := fieldOwner{[]string{"plugin", name}, plugin.Name + "." + name}
+		if err := checkFieldOwner(fields, claim); err != nil {
+			registry.recordFailureLocked("compiled", plugin, "", err)
+			return err
+		}
+	}
 	if err := registry.registerPluginLocked(plugin, "compiled", nil); err != nil {
 		registry.recordFailureLocked("compiled", plugin, "", err)
 		return err
@@ -88,6 +97,16 @@ func (registry *ExtensionRegistry) registerCompiled(
 	extension.name = name
 	registry.extensions = append(registry.extensions, extension)
 	return nil
+}
+
+func (registry *ExtensionRegistry) RefreshHealth(ctx context.Context) {
+	registry.mu.RLock()
+	services := append([]*RemoteService(nil), registry.services...)
+	registry.mu.RUnlock()
+	checkServices(len(services), func(index int) {
+		// The catalogue reports probe failures in the corresponding service row.
+		_ = services[index].Probe(ctx)
+	})
 }
 
 // Catalog is the single inventory for compiled extensions, remote services,

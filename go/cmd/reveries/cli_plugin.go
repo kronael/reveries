@@ -28,13 +28,15 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 	if loadErr != nil && !isDependencyError {
 		return loadErr
 	}
+	registry.RefreshHealth(ctx)
 	status := registry.Catalog()
 	if isDependencyError {
 		for index := range status {
-			if status[index].Name == dependency.Name {
-				status[index].Ready = false
-				status[index].Error = dependency.Error()
-				break
+			item := &status[index]
+			missing, blocked := dependency.Blocked[item.Name]
+			if blocked && !item.RegistrationFailed {
+				item.Ready = false
+				item.Error = (&plugins.ResolveError{Name: item.Name, MissingDep: missing}).Error()
 			}
 		}
 	}
@@ -133,6 +135,11 @@ func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long
 					return err
 				}
 			}
+			if item.HealthError != "" {
+				if _, err := fmt.Fprintf(runtime.out, "  health: %s\n", item.HealthError); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	}
@@ -145,10 +152,7 @@ func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long
 		detail := ""
 		if !item.Ready {
 			state = "DOWN"
-			detail = item.Error
-			if detail == "" {
-				detail = item.Warning
-			}
+			detail = firstNonempty(item.Error, item.HealthError, item.Warning)
 		}
 		if detail != "" {
 			detail = ": " + detail

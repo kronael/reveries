@@ -333,6 +333,70 @@ func TestServiceRegistryRejectsDuplicateCapabilityNamesAcrossServices(t *testing
 	}
 }
 
+func TestServiceRegistryChecksDatabaseFieldOwnership(t *testing.T) {
+	first := pluginServiceServer(t, descriptor("editorial"))
+	t.Cleanup(first.Close)
+	for _, test := range []struct {
+		path     string
+		hook     string
+		conflict bool
+	}{
+		{"plugin.score", "database", true},
+		{"plugin.score.value", "database", true},
+		{"plugin", "database", true},
+		{"plugin.scores", "database", false},
+		{"plugin.score", "extractor", false},
+	} {
+		t.Run(test.path+"/"+test.hook, func(t *testing.T) {
+			value := descriptor("review")
+			capability := &value.Capabilities[0]
+			capability.Name = "rating"
+			capability.EntrySuffix = "rating.json"
+			capability.Hooks = []string{test.hook}
+			capability.Fields[0].To = test.path
+			second := pluginServiceServer(t, value)
+			t.Cleanup(second.Close)
+			services, err := LoadServices(t.Context(), []string{first.URL, second.URL}, ServiceOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows := services.Catalog()
+			if len(rows) != 2 || rows[0].Name != "editorial" ||
+				rows[1].Name != "review" || rows[1].RegistrationFailed != test.conflict {
+				t.Fatalf("catalogue = %+v", rows)
+			}
+			if test.conflict && (!strings.Contains(rows[1].Error, "editorial.objects") ||
+				!strings.Contains(rows[1].Error, "review.rating")) {
+				t.Fatalf("field ownership error = %q", rows[1].Error)
+			}
+		})
+	}
+}
+
+func TestServiceRegistryRebuildsInvalidCache(t *testing.T) {
+	server := pluginServiceServer(t, descriptor("vision"))
+	t.Cleanup(server.Close)
+	for _, malformed := range []string{"{", `{"services":[{"descriptor":{"name":"bad"}}]}`} {
+		cacheFile := filepath.Join(t.TempDir(), "plugin-services.json")
+		if err := os.WriteFile(cacheFile, []byte(malformed), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		services, err := LoadServices(t.Context(), []string{server.URL}, ServiceOptions{
+			CacheFile: cacheFile,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rows := services.Catalog(); len(rows) != 1 || !rows[0].Ready || rows[0].Cached {
+			t.Fatalf("catalogue = %+v", rows)
+		}
+		cache, err := readServiceCache(cacheFile)
+		if err != nil || len(cache.Services) != 1 || cache.Services[0].Descriptor.Name != "vision" {
+			t.Fatalf("rebuilt cache = %+v, error = %v", cache, err)
+		}
+	}
+}
+
 func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	registry := NewExtensionRegistry()
 	core := &Plugin{Name: "core", Version: "1.2.0"}
@@ -346,6 +410,7 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	mediaDescriptor := descriptor("media")
 	mediaDescriptor.Capabilities[0].Name = "media"
 	mediaDescriptor.Capabilities[0].EntrySuffix = "media.json"
+	mediaDescriptor.Capabilities[0].Fields[0].To = "plugin.mediaScore"
 	app := pluginServiceServer(t, appDescriptor)
 	defer app.Close()
 	media := pluginServiceServer(t, mediaDescriptor)

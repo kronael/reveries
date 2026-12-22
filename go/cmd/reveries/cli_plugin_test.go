@@ -336,6 +336,8 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 func TestCLIPluginListPrintsInventoryWhenDependenciesFail(t *testing.T) {
 	blocked := cliPluginService(t, "blocked", "absent")
 	defer blocked.Close()
+	dependent := cliPluginService(t, "dependent", "blocked")
+	defer dependent.Close()
 	runtime := testCLIRuntime(t)
 	working := &plugins.Plugin{Name: "working", Version: "1.0.0"}
 	if err := runtime.plugins.RegisterExtractor(working, cliTestExtractor{}); err != nil {
@@ -344,9 +346,9 @@ func TestCLIPluginListPrintsInventoryWhenDependenciesFail(t *testing.T) {
 	var out bytes.Buffer
 	runtime.out = &out
 	config := writeConfig(t, "storage: {dir: "+t.TempDir()+"}\n"+
-		"pluginManager: {plugins: [{url: "+blocked.URL+"}]}\n")
+		"pluginManager: {plugins: [{url: "+blocked.URL+"}, {url: "+dependent.URL+"}]}\n")
 	err := runCLI(t.Context(), []string{"plugin", "list", "--config", config, "--json"}, runtime)
-	if err == nil || !strings.Contains(err.Error(), "Missing required dependency absent") {
+	if err == nil || !strings.Contains(err.Error(), "Missing required dependency") {
 		t.Fatalf("dependency error = %v", err)
 	}
 	var inventory []plugins.ServiceStatus
@@ -357,8 +359,9 @@ func TestCLIPluginListPrintsInventoryWhenDependenciesFail(t *testing.T) {
 	for _, item := range inventory {
 		status[item.Name] = item
 	}
-	if !status["working"].Ready || status["blocked"].Ready ||
-		!strings.Contains(status["blocked"].Error, "Missing required dependency absent") {
+	if !status["working"].Ready || status["blocked"].Ready || status["dependent"].Ready ||
+		!strings.Contains(status["blocked"].Error, "Missing required dependency absent") ||
+		!strings.Contains(status["dependent"].Error, "Missing required dependency blocked") {
 		t.Fatalf("inventory = %+v", inventory)
 	}
 }
@@ -372,9 +375,9 @@ func cliPluginService(t *testing.T, name string, requires ...string) *httptest.S
 				"name": name, "version": "1.0.0", "apiVersion": "1.0",
 				"requires": append([]string{}, requires...),
 				"capabilities": []any{map[string]any{
-					"name": "objects", "hooks": []string{"extractor", "database"},
-					"entrySuffix": "objects.json", "mediaTypes": []string{"image"},
-					"fields": []any{map[string]any{"from": "data", "to": "plugin.objects"}},
+					"name": name, "hooks": []string{"extractor", "database"},
+					"entrySuffix": name + ".json", "mediaTypes": []string{"image"},
+					"fields": []any{map[string]any{"from": "data", "to": "plugin." + name}},
 				}},
 			})
 		case "/extract.schema.json":

@@ -19,6 +19,7 @@ type pluginAPIDescriptor struct {
 	APIVersion   *string                   `json:"apiVersion"`
 	Error        string                    `json:"error,omitempty"`
 	Ready        bool                      `json:"ready"`
+	Cached       bool                      `json:"cached,omitempty"`
 	HealthError  string                    `json:"healthError,omitempty"`
 	Requires     []string                  `json:"requires"`
 	Capabilities []pluginAPICapability     `json:"capabilities"`
@@ -35,10 +36,11 @@ type pluginAPICapability struct {
 
 func (gallery *Gallery) handlePlugins(
 	writer http.ResponseWriter,
-	_ *http.Request,
+	request *http.Request,
 ) {
 	data := []pluginAPIDescriptor{}
 	if gallery.plugins != nil {
+		gallery.plugins.RefreshHealth(request.Context())
 		for _, status := range gallery.plugins.Catalog() {
 			name := status.Name
 			if name == "" {
@@ -73,19 +75,17 @@ func (gallery *Gallery) handlePlugins(
 			}
 			healthError := ""
 			if !status.Ready {
-				healthError = status.Error
-				if healthError == "" {
-					healthError = status.Warning
-				}
+				healthError = firstNonempty(status.HealthError, status.Warning)
 			}
 			data = append(data, pluginAPIDescriptor{
 				Name: name, Version: version, Kind: status.Kind, State: state,
 				URL: status.URL, APIVersion: apiVersion, Error: status.Error,
-				Ready: status.Ready, HealthError: healthError,
+				Ready: status.Ready, Cached: status.Cached, HealthError: healthError,
 				Requires: requires, Capabilities: capabilities,
 				Extensions: append([]plugins.ExtensionStatus{}, status.Extensions...),
 			})
 		}
 	}
+	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, pluginAPIResponse{Data: data})
 }

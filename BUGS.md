@@ -156,28 +156,6 @@ gets 429 even with the correct password, until entries expire.
 - **Status:** decision — needs the owner
 - **Fix:** keep failing closed (current), or admit a correct password for an untracked pair when the table is full.
 
-## RV228 — The plugin status page shows a stale ready state (2026-12-22, open)
-
-An idle gallery keeps a stopped plugin ready after its readiness TTL, because
-loading the status page does not probe the service.
-
-- **Severity:** low
-- **Scope:** Settings → Debug → Plugins
-- **Source:** `go/cmd/reveries/plugins_http.go:42`
-- **Status:** open
-- **Fix:** probe expired services when the status page is requested.
-
-## RV229 — `plugin list` labels a blocked service ready (2026-12-22, open)
-
-With two services missing dependencies, the command exits with an error and
-still prints one of them as `READY`.
-
-- **Severity:** low
-- **Scope:** CLI plugin diagnostics
-- **Source:** `go/cmd/reveries/cli_plugin.go:32`
-- **Status:** open
-- **Fix:** label every service whose dependencies are unmet as blocked.
-
 ## RV230 — The schema accepts an index-only online source (2026-12-22, open)
 
 `schema/cli.schema.json` accepts a source with `index` and no `dir` when it is

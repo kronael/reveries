@@ -73,7 +73,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 		requiredServiceURLs[strings.TrimRight(plugin.URL, "/")] = true
 	}
 	for _, status := range services.Status() {
-		if status.Error != "" && status.Name == "" && requiredServiceURLs[status.URL] {
+		if status.RegistrationFailed && requiredServiceURLs[status.URL] {
 			return fmt.Errorf("plugin service %s is unavailable: %s", status.URL, status.Error)
 		}
 	}

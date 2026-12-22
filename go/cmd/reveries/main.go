@@ -447,8 +447,8 @@ func (gallery *Gallery) logStartup() {
 	}
 	if gallery.plugins != nil {
 		for _, status := range gallery.plugins.Catalog() {
-			if status.Error != "" {
-				gallery.errorf("plugin service %s failed: %s", status.URL, status.Error)
+			if detail := firstNonempty(status.Error, status.HealthError, status.Warning); detail != "" {
+				gallery.errorf("plugin service %s failed: %s", status.URL, detail)
 			}
 		}
 	}
@@ -734,22 +734,29 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 
+	var share sharedPage
+	bootstrap := searchPage{Items: []searchItem{}, Limit: 200}
+	bootstrapQuery := ""
 	generation := gallery.snapshot()
 	if generation == nil || generation.header == nil {
-		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
-		return
-	}
-	share, err := gallery.sharePage(request, generation.entries)
-	if err != nil {
-		gallery.errorf("Failed to query the shared entry: %s", server.ErrorChain(err))
-		writeError(writer, http.StatusInternalServerError,
-			"Failed to query the shared entry. Please see server logs for details")
-		return
-	}
-	bootstrap, bootstrapQuery, status, err := gallery.bootstrapPage(request, generation, share)
-	if err != nil {
-		writeError(writer, status, server.ErrorChain(err))
-		return
+		if strings.Trim(request.URL.Path, "/") != "plugin-status" {
+			writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
+			return
+		}
+	} else {
+		share, err = gallery.sharePage(request, generation.entries)
+		if err != nil {
+			gallery.errorf("Failed to query the shared entry: %s", server.ErrorChain(err))
+			writeError(writer, http.StatusInternalServerError,
+				"Failed to query the shared entry. Please see server logs for details")
+			return
+		}
+		var status int
+		bootstrap, bootstrapQuery, status, err = gallery.bootstrapPage(request, generation, share)
+		if err != nil {
+			writeError(writer, status, server.ErrorChain(err))
+			return
+		}
 	}
 	state := &common.JSObject{Properties: append([]common.Property{}, gallery.webapp.Properties...)}
 	state.Properties = append(state.Properties,

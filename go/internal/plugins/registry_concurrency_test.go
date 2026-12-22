@@ -1,12 +1,96 @@
 package plugins
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 )
+
+type discoveryTransport func(*http.Request) (*http.Response, error)
+
+func (transport discoveryTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return transport(request)
+}
+
+func TestDiscoveryRunsInParallelAndRegistersInConfigOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		secondFinished := make(chan struct{})
+		var completionOnce sync.Once
+		client := &http.Client{Transport: discoveryTransport(func(request *http.Request) (*http.Response, error) {
+			var body string
+			switch request.URL.Path {
+			case "/plugin.json":
+				if request.URL.Host == "first.test" {
+					select {
+					case <-secondFinished:
+					case <-request.Context().Done():
+						return nil, request.Context().Err()
+					}
+				}
+				encoded, err := json.Marshal(descriptor("duplicate"))
+				if err != nil {
+					return nil, err
+				}
+				body = string(encoded)
+			case "/extract.schema.json":
+				body = `{"type":"object"}`
+			case "/ready":
+				if request.URL.Host == "second.test" {
+					completionOnce.Do(func() { close(secondFinished) })
+				}
+				body = `{"ready":true}`
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+		urls := []string{"http://first.test", "http://second.test"}
+		services, err := LoadServices(t.Context(), urls, ServiceOptions{Client: client, Timeout: time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := services.Catalog()
+		if len(rows) != 2 || !rows[0].Ready || rows[0].URL != urls[0] ||
+			!rows[1].RegistrationFailed || rows[1].URL != urls[1] ||
+			!strings.Contains(rows[1].Error, "duplicate plugin name") {
+			t.Fatalf("catalogue = %+v", rows)
+		}
+	})
+}
+
+func TestDiscoveryDeadlineCoversDescriptorAndSchemas(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := &http.Client{Transport: discoveryTransport(func(request *http.Request) (*http.Response, error) {
+			if request.URL.Path != "/plugin.json" {
+				<-request.Context().Done()
+				return nil, request.Context().Err()
+			}
+			time.Sleep(800 * time.Millisecond)
+			body, err := json.Marshal(descriptor("slow"))
+			if err != nil {
+				return nil, err
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(string(body)))}, nil
+		})}
+		start := time.Now()
+		services, err := LoadServices(t.Context(), []string{"http://slow.test"}, ServiceOptions{
+			Client: client, Timeout: time.Second,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := services.Catalog()
+		if time.Since(start) != time.Second || len(rows) != 1 || !rows[0].RegistrationFailed ||
+			!strings.Contains(rows[0].Error, "context deadline exceeded") {
+			t.Fatalf("elapsed = %s, catalogue = %+v", time.Since(start), rows)
+		}
+	})
+}
 
 func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -65,9 +149,11 @@ func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 		}
 		var group sync.WaitGroup
 		for version := range 32 {
+			value := descriptor("remote")
+			value.Version = fmt.Sprint(version)
 			service := &RemoteService{
-				URL:        "https://gallery.test/plugin",
-				Descriptor: RemoteDescriptor{Name: "remote", Version: fmt.Sprint(version)},
+				URL: "https://gallery.test/plugin", Descriptor: value,
+				Schemas: map[string]map[string]any{"objects": {"type": "object"}},
 			}
 			registry.mu.Lock()
 			err := registry.registerPluginLocked(
@@ -79,7 +165,7 @@ func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 				t.Fatal(err)
 			}
 			group.Go(func() {
-				if err := services.writeCache(); err != nil {
+				if err := services.writeCache(false); err != nil {
 					t.Error(err)
 				}
 			})
