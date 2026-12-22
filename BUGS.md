@@ -104,7 +104,9 @@ establish production latency or a cache guarantee.
   every case passes, the largest p95 is tag search at 40.5 ms, and peak RSS is 505.8 MiB.
   The gate measures repeated requests, so it no longer shows the cold cost.
 - **Status:** open at low severity for cold requests, as the owner accepted in question 6 of the redesign.
-- **Fix:** none planned. A cold request costs what the 2026-10-25 row measured. Keep the existing bounds.
+- **Fix:** Add a cold benchmark that uses distinct queries with the existing
+  100,000-entry fixture and reports around-search and suggestion p95 separately.
+  Keep the existing repeated-request bounds.
 
 ## RV170 — Inference runs on a custom service where a stock model server may do (2026-10-17, open)
 
