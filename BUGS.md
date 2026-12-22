@@ -310,7 +310,9 @@ therefore runs without embeddings, objects and faces until the next restart.
 - **Affected:** a host that starts the gallery and inference together, such as after a reboot
 - **Source:** `go/internal/plugins/service.go` service loading
 - **Status:** open
-- **Fix:** retry discovery of failed services in the background until they answer.
+- **Fix:** Keep readiness at HTTP 503 while a configured URL has no descriptor.
+  Retry only those URLs with the existing loader and publish a complete registry
+  before switching readiness to HTTP 200.
 
 ## RV220 — An unreadable config file is reported as missing (2026-12-21, open)
 
