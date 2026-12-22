@@ -356,8 +356,8 @@ export function Browse() {
     {!category ? (home.data || route.query) && <>
       <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
-        {editable && !selectMode && page.total > 0 &&
-          <button onClick={startSelection}>Select photos</button>}
+        {editable && !selectMode && (page.total > 0 || (route.query && loading)) &&
+          <button disabled={loading} onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} />
     </> : <div className={category === 'users' ? 'year-sections user-directory' : 'year-sections'} ref={ref} data-position="sections" data-offset={offset}>
       {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}

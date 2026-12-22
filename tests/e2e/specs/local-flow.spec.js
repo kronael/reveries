@@ -419,7 +419,7 @@ test('authenticated, prefixed, and mobile browsers expose the required search co
   await search(mobilePage, 'tag:phone-trip')
   await expect(mobilePage).toHaveURL(/\/search\/tag%3Aphone-trip$/)
   await expect(mobilePage.getByText('3 items', {exact: true})).toBeVisible()
-  await menuAction(mobilePage, 'Select photos')
+  await mobilePage.locator('.search-caption').getByRole('button', {name: 'Select photos', exact: true}).click()
   await photo(mobilePage, 'city-night.jpg').click()
   await expect(mobilePage.getByText('1 selected', {exact: true})).toBeVisible()
   await mobilePage.goBack()
