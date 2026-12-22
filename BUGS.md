@@ -127,22 +127,6 @@ than the adapters, is not checked.
   gallery models and proposed Whisper adapter against the current HTTP fixtures
   and 3 GiB RSS budget before proposing any migration.
 
-## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
-
-The check probes `127.0.0.1:${REVERIES_PORT:-49179}` (`Dockerfile:72`). A
-container whose port comes only from `server.port` in the configuration file
-serves on that port, while the check probes 49179, so Docker reports the
-container as unhealthy.
-
-- **Severity:** low
-- **Scope:** gallery image, health check
-- **Affected:** an operator who sets the port in the configuration file and not in `REVERIES_PORT`
-- **Source:** `Dockerfile:72`
-- **Status:** open
-- **Fix:** replace the `curl` check with a `reveries` subcommand that reads the
-  configuration and probes its port.
-- **Test:** none — ops.
-
 ## RV196 — The phone search-selection flow can wait two minutes on a detaching button (2026-10-22, open)
 
 In one full `make e2e-local` run at 442a9a6cf355d5ec41204369e7aabf6c32ef3a7c, `local-flow.spec.js:420`

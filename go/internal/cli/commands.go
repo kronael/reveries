@@ -370,6 +370,11 @@ func AllCommands() []Command {
 					Describe: "Listening TCP port",
 				},
 				{
+					Name:     "print-port",
+					Boolean:  true,
+					Describe: "Print the configured listening port and exit",
+				},
+				{
 					Name:     "key",
 					Aliases:  []string{"K"},
 					Describe: "SSL key file",

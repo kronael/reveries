@@ -238,6 +238,26 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	}
 }
 
+func TestCLIServerPrintsConfiguredPortWithoutStarting(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := os.WriteFile(configFile, []byte("server: {port: 4321}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	runtime.out = &out
+	runtime.serve = func(serverLaunch) error {
+		t.Fatal("server started")
+		return nil
+	}
+	if err := runCLI(context.Background(), []string{"serve", "--print-port"}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "4321\n" {
+		t.Fatalf("port = %q, want 4321", out.String())
+	}
+}
+
 func TestCLIServerFlagsOverrideConfiguredSourceLifecycle(t *testing.T) {
 	tests := []struct {
 		name   string

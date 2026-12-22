@@ -606,6 +606,10 @@ func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
+	if boolValue(invocation.values["printPort"], false) {
+		_, err := fmt.Fprintln(runtime.out, *config.Server.Port)
+		return err
+	}
 	importSources := config.Server.ImportSources != nil &&
 		*config.Server.ImportSources
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)

@@ -68,7 +68,7 @@ WORKDIR /srv/data/reveries
 USER 10001:10001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["sh", "-c", "curl --fail --silent --show-error http://127.0.0.1:${REVERIES_PORT:-49179}/ready"]
+  CMD ["sh", "-c", "port=$(/app/reveries serve --print-port) && curl --fail --silent --show-error http://127.0.0.1:$port/ready"]
 
 ENTRYPOINT ["/app/reveries"]
 CMD ["serve"]
