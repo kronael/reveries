@@ -123,9 +123,9 @@ than the adapters, is not checked.
   server and keep only thin Go-side clients; (c) mix, stock server for SigLIP
   and Whisper, custom code for faces.
 - **Default if nothing is decided:** (a).
-- **Fix:** a short evaluation per server: model support (SigLIP image and text,
-  the detector, YuNet and SFace, Whisper), CPU memory measured with the real
-  weights, image size, and the code it removes.
+- **Fix:** Keep the mounted FastAPI app. Test one CPU server with the pinned
+  gallery models and proposed Whisper adapter against the current HTTP fixtures
+  and 3 GiB RSS budget before proposing any migration.
 
 ## RV177 — Anonymous requests can fill the pending provider sign-ins and block every real one (2026-10-18, needs sign-off)
 
