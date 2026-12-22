@@ -143,3 +143,59 @@ therefore runs without embeddings, objects and faces until the next restart.
 - **Fix:** Keep readiness at HTTP 503 while a configured URL has no descriptor.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
+
+## RV227 — A full guess table answers 429 to correct passwords (2026-12-22, decision)
+
+The guess limiter reserves an attempt before it checks a password. When an
+attacker fills the shared table (4,096 username and address pairs), a new pair
+gets 429 even with the correct password, until entries expire.
+
+- **Severity:** low
+- **Scope:** password sign-in under a guessing attack
+- **Source:** `go/internal/server/auth.go:335`
+- **Status:** decision — needs the owner
+- **Fix:** keep failing closed (current), or admit a correct password for an untracked pair when the table is full.
+
+## RV228 — The plugin status page shows a stale ready state (2026-12-22, open)
+
+An idle gallery keeps a stopped plugin ready after its readiness TTL, because
+loading the status page does not probe the service.
+
+- **Severity:** low
+- **Scope:** Settings → Debug → Plugins
+- **Source:** `go/cmd/reveries/plugins_http.go:42`
+- **Status:** open
+- **Fix:** probe expired services when the status page is requested.
+
+## RV229 — `plugin list` labels a blocked service ready (2026-12-22, open)
+
+With two services missing dependencies, the command exits with an error and
+still prints one of them as `READY`.
+
+- **Severity:** low
+- **Scope:** CLI plugin diagnostics
+- **Source:** `go/cmd/reveries/cli_plugin.go:32`
+- **Status:** open
+- **Fix:** label every service whose dependencies are unmet as blocked.
+
+## RV230 — The schema accepts an index-only online source (2026-12-22, open)
+
+`schema/cli.schema.json` accepts a source with `index` and no `dir` when it is
+not offline; `serve` then rejects the config.
+
+- **Severity:** low
+- **Scope:** config validation
+- **Source:** `schema/cli.schema.json:24`
+- **Status:** open
+- **Fix:** require `dir` unless `offline` is true.
+
+## RV231 — An allOf constraint can hide a required property in the example YAML (2026-12-22, open)
+
+A later `allOf` branch that only adds a constraint replaces the property's type
+and default, so the renderer omits it. No current schema has such a branch.
+
+- **Severity:** low
+- **Scope:** generated example config
+- **Source:** `packages/dev-tools/src/schema/schema-to-yaml.js:75`
+- **Status:** open
+- **Fix:** merge branch keywords instead of replacing the property.
