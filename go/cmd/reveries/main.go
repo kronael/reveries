@@ -281,6 +281,26 @@ func serveWithContext(
 	if err != nil {
 		return err
 	}
+	useTLS := gallery.KeyFile != "" && gallery.CertFile != ""
+	if file := os.Getenv("REVERIES_READY_URL_FILE"); file != "" {
+		address := *listener.Addr().(*net.TCPAddr)
+		if address.IP.IsUnspecified() {
+			if address.IP.To4() != nil {
+				address.IP = net.IPv4(127, 0, 0, 1)
+			} else {
+				address.IP = net.IPv6loopback
+			}
+		}
+		scheme := "http"
+		if useTLS {
+			scheme = "https"
+		}
+		ready := url.URL{Scheme: scheme, Host: address.String(), Path: "/ready"}
+		if err := os.WriteFile(file, []byte(ready.String()+"\n"), 0o600); err != nil {
+			listener.Close()
+			return fmt.Errorf("write readiness URL: %w", err)
+		}
+	}
 	gallery.logStartup()
 	lifecycleContext, stopLifecycle := context.WithCancel(ctx)
 	databaseDone := gallery.watch(lifecycleContext)
@@ -293,7 +313,7 @@ func serveWithContext(
 			"serving %d entries on %s", gallery.entryCount(), listener.Addr(),
 		)
 		var err error
-		if gallery.KeyFile != "" && gallery.CertFile != "" {
+		if useTLS {
 			err = httpServer.ServeTLS(listener, gallery.CertFile, gallery.KeyFile)
 		} else {
 			err = httpServer.Serve(listener)

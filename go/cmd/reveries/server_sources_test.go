@@ -31,6 +31,32 @@ func TestMissingDatabaseLoadsAsUnavailableGallery(t *testing.T) {
 	}
 }
 
+func TestServePublishesTheLiveReadyURL(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "ready-url")
+	t.Setenv("REVERIES_READY_URL_FILE", file)
+	gallery := newGallery(t, "")
+	gallery.Address = "127.0.0.1:0"
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- serveWithContext(ctx, gallery, sourceLaunch{}) }()
+
+	deadline := time.Now().Add(5 * time.Second)
+	var data []byte
+	for len(data) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		data, _ = os.ReadFile(file)
+	}
+	if len(data) == 0 {
+		t.Fatal("server did not publish its readiness URL")
+	}
+	waitForHTTPStatus(t, result, strings.TrimSpace(string(data)), http.StatusOK)
+	cancel()
+	if err := waitForServeResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestServeImportsConfiguredSourcesOnStart(t *testing.T) {
 	gallery, launch, _, _ := sourceServerFixture(t)
 	launch.Watch = false

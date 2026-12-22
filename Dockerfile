@@ -61,6 +61,7 @@ LABEL org.opencontainers.image.revision=$SOURCE_COMMIT \
 
 ENV GOMEMLIMIT=400MiB \
     REVERIES_WEBAPP_DIR=/app/public \
+    REVERIES_READY_URL_FILE=/tmp/reveries-ready-url \
     HOME=/srv/data/reveries
 
 WORKDIR /srv/data/reveries
@@ -68,7 +69,7 @@ WORKDIR /srv/data/reveries
 USER 10001:10001
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["sh", "-c", "port=$(/app/reveries serve --print-port) && curl --fail --silent --show-error http://127.0.0.1:$port/ready"]
+  CMD ["sh", "-c", "read -r url < \"$REVERIES_READY_URL_FILE\" && exec curl --noproxy \"*\" --insecure --fail --silent --show-error \"$url\""]
 
 ENTRYPOINT ["/app/reveries"]
 CMD ["serve"]

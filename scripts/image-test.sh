@@ -131,7 +131,8 @@ start_server() {
   server_url="http://${endpoint}${prefix}"
   for ((attempt = 1; attempt <= 60; attempt++))
   do
-    if curl --fail --silent --show-error "$server_url/ready" >/dev/null 2>&1
+    if [[ "$(docker_cmd inspect --format '{{.State.Health.Status}}' "$name")" == healthy ]] &&
+      curl --fail --silent --show-error "$server_url/ready" >/dev/null 2>&1
     then
       return
     fi
@@ -143,7 +144,7 @@ start_server() {
     fi
     sleep 1
   done
-  printf 'Failed: gallery readiness timed out at %s\n' "$server_url" >&2
+  printf 'Failed: gallery readiness or Docker health check timed out at %s\n' "$server_url" >&2
   docker_cmd container logs "$name" >&2
   return 1
 }
