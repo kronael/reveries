@@ -17,7 +17,7 @@ jobs:
               run: |
                   DOCKER_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
                   SHORTREF=${GITHUB_SHA::8}
-                  TAGS="${DOCKER_IMAGE}:latest,${DOCKER_IMAGE}:${SHORTREF}"
+                  TAGS="${DOCKER_IMAGE}:${SHORTREF}"
 
                   if [[ $GITHUB_REF == refs/tags/* ]]; then
                       VERSION=${GITHUB_REF#refs/tags/v}

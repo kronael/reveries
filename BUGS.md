@@ -58,8 +58,8 @@ apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 - **Source:** `Dockerfile`, `inference-api/Dockerfile`, `.github/workflows/build-docker-images.yml`, `.github/workflows/build-inference-image.yml`
 - **Measured:** no test — ops
 - **Status:** open
-- **Fix:** pin the bases by digest and the apt packages by version, push
-  `:latest` from tags only.
+- **Fix:** Pin each base to a verified multi-platform manifest digest. Pin apt
+  packages against a dated Debian snapshot and build both supported architectures.
 
 ### Tagged gallery images omit release metadata
 
