@@ -5,6 +5,8 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -160,6 +162,67 @@ func TestBuildExecutesCompiledDatabaseMapper(t *testing.T) {
 	mapped := pluginValues["compiledFixture"].(map[string]any)
 	if mapped["filename"] != "compiled.jpg" {
 		t.Fatalf("compiled mapping=%#v", mapped)
+	}
+}
+
+func TestBuildMapsOnlyCapabilitiesWithDatabaseHook(t *testing.T) {
+	root := t.TempDir()
+	indexFile, item := createIndexedMedia(t, root, "photo.jpg", "image")
+	storageDir := filepath.Join(root, "storage")
+	fields := func(name string) []plugins.RemoteField {
+		return []plugins.RemoteField{{From: "title", To: "plugin." + name}}
+	}
+	descriptor := plugins.RemoteDescriptor{
+		Name: "editorial", Version: "1.0.0", APIVersion: "1.0",
+		Capabilities: []plugins.RemoteCapability{
+			{Name: "caption", Hooks: []string{"extractor"}, EntrySuffix: "caption.json",
+				MediaTypes: []string{"image"}, Fields: fields("caption")},
+			{Name: "headline", Hooks: []string{"database"}, EntrySuffix: "headline.json",
+				MediaTypes: []string{"image"}, Fields: fields("headline")},
+		},
+	}
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		var body any
+		switch request.URL.Path {
+		case "/plugin.json":
+			body = descriptor
+		case "/extract.schema.json":
+			body = map[string]string{"type": "object"}
+		case "/ready":
+			body = map[string]bool{"ready": true}
+		default:
+			http.NotFound(writer, request)
+			return
+		}
+		if err := json.NewEncoder(writer).Encode(body); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(service.Close)
+	services, err := plugins.LoadServices(t.Context(), []string{service.URL}, plugins.ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := storage.Entry{
+		IndexName: "photos", Filename: item.Filename, SHA1Sum: item.SHA1Sum,
+		Meta: storage.NewMetadata(),
+	}
+	for _, capability := range descriptor.Capabilities {
+		name := storage.EntryStorageName(item.SHA1Sum, capability.EntrySuffix)
+		if err := storage.WriteStorageFile(&stored, storageDir, name, []byte(`{"title":"fixture title"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	databaseFile := filepath.Join(root, "database.db")
+	if _, err := Build(t.Context(), BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: storageDir,
+		DatabaseFile: databaseFile, Services: services,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	entry := readBuildMaps(t, databaseFile)[0]
+	if !reflect.DeepEqual(entry["plugin"], map[string]any{"headline": "fixture title"}) {
+		t.Fatalf("mapped plugin fields = %#v", entry["plugin"])
 	}
 }
 

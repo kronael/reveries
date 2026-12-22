@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -382,6 +383,9 @@ func mapEntry(ctx context.Context, group *groupedIndexEntry, indexName, mediaTyp
 				continue
 			}
 			for _, capability := range service.Descriptor.Capabilities {
+				if !slices.Contains(capability.Hooks, "database") {
+					continue
+				}
 				key := storage.GetMetaKeyName(item.SHA1Sum + "-" + capability.EntrySuffix)
 				value, found := metadata[key]
 				if found {
