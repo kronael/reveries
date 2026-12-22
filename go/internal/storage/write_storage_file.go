@@ -2,6 +2,7 @@ package storage
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -29,7 +30,9 @@ func WriteStorageFile(
 	if err := writeSafe(fullFilename, data); err != nil {
 		return err
 	}
-	entry.Files = append(entry.Files, filename)
+	if !slices.Contains(entry.Files, filename) {
+		entry.Files = append(entry.Files, filename)
+	}
 	if metadata != nil {
 		if err := entry.Meta.Set(metadataKey, metadata); err != nil {
 			return err

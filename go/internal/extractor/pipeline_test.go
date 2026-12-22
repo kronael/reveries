@@ -963,3 +963,80 @@ func TestOfflineGeoNamesMakesNoRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRetryFaceMiss(t *testing.T) {
+	for _, tc := range []struct {
+		name, service, version, data string
+		want                         bool
+	}{
+		{"old service", "1.0.0", "old", `[]`, false},
+		{"old empty", "1.1.0", "old", `[]`, true},
+		{"new empty", "1.1.0", "detector/2:abc+def", `[]`, false},
+		{"old faces", "1.1.0", "old", `[{}]`, false},
+		{"future detector", "2.0.0", "detector/3:another-model", `[]`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			entry := storage.Entry{Meta: storage.NewMetadata()}
+			if err := entry.Meta.Set("faces", json.RawMessage(`{"runtimeVersion":"`+tc.version+`","data":`+tc.data+`}`)); err != nil {
+				t.Fatal(err)
+			}
+			if got := retryFaceMiss(entry, tc.service); got != tc.want {
+				t.Fatalf("stale = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRemoteRetriesOldEmptyFacesOnce(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/plugin.json":
+			_, _ = w.Write([]byte(`{"name":"inferenceVision","version":"1.1.0","apiVersion":"1.0","capabilities":[{"name":"faces","hooks":["extractor"],"entrySuffix":"faces.json","mediaTypes":["image"]}]}`))
+		case "/extract.schema.json":
+			_, _ = w.Write([]byte(`{"type":"object","required":["runtimeVersion"],"properties":{"runtimeVersion":{"type":"string"}}}`))
+		case "/ready":
+			_, _ = w.Write([]byte(`{"ready":true}`))
+		case "/extract":
+			calls.Add(1)
+			_, _ = w.Write([]byte(`{"runtimeVersion":"detector/2:new","data":[]}`))
+		}
+	}))
+	defer server.Close()
+	services, err := plugins.LoadServices(context.Background(), []string{server.URL}, plugins.ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	entry := storage.Entry{SHA1Sum: "0123456789012345678901234567890123456789", Meta: storage.NewMetadata()}
+	dir := filepath.Join(root, storage.GetStoragePaths(entry.SHA1Sum).Dir)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	preview := storage.EntryStorageName(entry.SHA1Sum, "image-preview-800.jpg")
+	if err := storage.WriteStorageFile(&entry, root, preview, []byte("preview")); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.WriteStorageFile(&entry, root, storage.EntryStorageName(entry.SHA1Sum, "faces.json"), []byte(`{"runtimeVersion":"old+revision","data":[]}`)); err != nil {
+		t.Fatal(err)
+	}
+	options := PipelineOptions{StorageDir: root, Services: services, remoteSlots: make(chan struct{}, 1)}
+	for range 2 {
+		if failures := extractRemote(context.Background(), options, "image", &entry); len(failures) != 0 {
+			t.Fatal(failures)
+		}
+	}
+	faces := storage.EntryStorageName(entry.SHA1Sum, "faces.json")
+	count := 0
+	for _, file := range entry.Files {
+		if file == faces {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("face file occurs %d times, want 1", count)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("extract calls = %d, want 1", calls.Load())
+	}
+}

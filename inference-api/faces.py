@@ -57,7 +57,7 @@ class Faces:
             recognizer,
             "yunet-sface",
             f"{settings.face_detector_model}+{settings.face_recognizer_model}",
-            f"{settings.face_detector_revision}+{settings.face_recognizer_revision}",
+            f"detector/2:{settings.face_detector_revision}+{settings.face_recognizer_revision}",
             f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}",
         )
 

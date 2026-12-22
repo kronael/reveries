@@ -63,6 +63,7 @@ def test_vision_declares_two_capabilities() -> None:
         descriptor = client.get("/plugin.json").json()
 
     assert descriptor["name"] == "inferenceVision"
+    assert descriptor["version"] == "1.1.0"
     assert [c["name"] for c in descriptor["capabilities"]] == ["objects", "faces"]
     assert [c["entrySuffix"] for c in descriptor["capabilities"]] == [
         "objects.json",

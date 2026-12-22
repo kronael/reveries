@@ -88,7 +88,7 @@ EMBEDDINGS_SERVICE = Service(
 
 VISION_SERVICE = Service(
     name="inferenceVision",
-    version="1.0.0",
+    version="1.1.0",
     adapters=(Adapter.OBJECTS, Adapter.FACES),
     capabilities=(OBJECT_DETECTION, FACE_DETECTION),
 )

@@ -1042,8 +1042,13 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 			continue
 		}
 		for _, capability := range service.Descriptor.Capabilities {
-			if capabilityDisabled(capability.Name, options.DisabledCapabilities) || !contains(capability.MediaTypes, mediaType) || !contains(capability.Hooks, "extractor") || hasSuffix(entry.Files, entry.SHA1Sum, capability.EntrySuffix) {
+			if capabilityDisabled(capability.Name, options.DisabledCapabilities) || !contains(capability.MediaTypes, mediaType) || !contains(capability.Hooks, "extractor") {
 				continue
+			}
+			if hasSuffix(entry.Files, entry.SHA1Sum, capability.EntrySuffix) {
+				if status.Name != "inferenceVision" || capability.Name != "faces" || !retryFaceMiss(*entry, status.Version) {
+					continue
+				}
 			}
 			select {
 			case options.remoteSlots <- struct{}{}:
@@ -1062,6 +1067,25 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 		}
 	}
 	return failures
+}
+
+func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
+	version := plugins.NewSemVer(serviceVersion)
+	if version.Major < 1 || version.Major == 1 && version.Minor < 1 {
+		return false
+	}
+	data, found := entry.Meta.Get("faces")
+	if !found {
+		return false
+	}
+	var artifact struct {
+		RuntimeVersion string            `json:"runtimeVersion"`
+		Data           []json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(data, &artifact) != nil || artifact.Data == nil {
+		return false
+	}
+	return len(artifact.Data) == 0 && !strings.HasPrefix(artifact.RuntimeVersion, "detector/")
 }
 
 func capabilityDisabled(name string, disabled []string) bool {

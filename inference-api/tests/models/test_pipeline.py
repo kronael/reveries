@@ -140,10 +140,11 @@ def _gallery_env() -> dict[str, str]:
 def _assert_descriptor(
     descriptor: dict[str, object],
     name: str,
+    version: str,
     capabilities: dict[str, str],
 ) -> None:
     assert descriptor["name"] == name
-    assert descriptor["version"] == "1.0.0"
+    assert descriptor["version"] == version
     assert descriptor["apiVersion"] == "1.0"
     declared = descriptor["capabilities"]
     assert isinstance(declared, list)
@@ -338,7 +339,8 @@ def _verify_face_artifacts(
 ) -> int:
     runtime_model = f"{settings.face_detector_model}+{settings.face_recognizer_model}"
     runtime_version = (
-        f"{settings.face_detector_revision}+{settings.face_recognizer_revision}"
+        f"detector/2:{settings.face_detector_revision}+"
+        f"{settings.face_recognizer_revision}"
     )
     descriptor_model = (
         f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
@@ -514,11 +516,13 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         _assert_descriptor(
             read_json(f"{embeddings_url}/plugin.json", 2.0),
             "inferenceEmbeddings",
+            "1.0.0",
             {"semanticEmbeddings": "semantic-embeddings.json"},
         )
         _assert_descriptor(
             read_json(f"{vision_url}/plugin.json", 2.0),
             "inferenceVision",
+            "1.1.0",
             {"objects": "objects.json", "faces": "faces.json"},
         )
         _write_config(

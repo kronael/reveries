@@ -240,7 +240,14 @@ def test_face_load_keeps_every_yunet_candidate_for_nms(
     monkeypatch.setattr(cv2.FaceDetectorYN, "create", create_detector)
     monkeypatch.setattr(cv2.FaceRecognizerSF, "create", Mock())
 
-    Faces.load(replace(get_settings(), model_dir=tmp_path))
+    settings = replace(get_settings(), model_dir=tmp_path)
+    model = Faces.load(settings)
+    assert model.runtime_version == (
+        f"detector/2:{settings.face_detector_revision}+{settings.face_recognizer_revision}"
+    )
+    assert model.descriptor_model == (
+        f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
+    )
 
     # OpenCV's default keeps the 5000 best candidates before NMS
     assert options.get("top_k", 5000) >= 5000
