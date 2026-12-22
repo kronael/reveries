@@ -98,9 +98,9 @@ large galleries. The video transcode no longer buffers its output.
 - **Affected:** large galleries
 - **Source:** the result collection in `RunPipeline` (`go/internal/extractor/pipeline.go`)
 - **Status:** open
-- **Fix:** write each entry's cache record as soon as it is recorded and drop
-  its metadata. The cache is read-modify-write per file, so this changes the
-  write path and needs a design; propose it before building.
+- **Fix:** Group jobs by cache filename and process one bucket at a time with the
+  existing workers. Publish each bucket once, in index order, then release its
+  metadata. Verify cache compatibility and measure peak RSS on a large index.
 
 ## RV151 — Inference identity comes from environment variables, not the loaded weights (2026-10-12, needs sign-off)
 
