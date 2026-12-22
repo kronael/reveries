@@ -16,7 +16,7 @@
     body { margin: 0; background: var(--bg, #171715); color: var(--ink, #f3f0e9); font: 16px "Source Sans 3", system-ui, sans-serif; }
     #app-loader { height: 100dvh; display: grid; place-items: center; background: var(--bg, #171715); }
     #app-loader .container { text-align: center; }
-    #app-loader .icon { width: 128px; height: 128px; }
+    #app-loader .icon { width: 64px; height: 64px; margin-inline: auto; }
     #app-loader .warning { color: var(--danger, #ff9b8e); }
   </style>
 </head>
@@ -26,7 +26,7 @@
     <div id="app-loader">
       <div class="container">
         <img class="icon" src="logo.svg" alt="" />
-        <p>Reveries is loading...</p>
+        <p role="status">Loading Reveries…</p>
 
         <noscript>
           <p class="warning">Please enable Javascript to run the application</p>

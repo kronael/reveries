@@ -119,5 +119,5 @@ icons:
 	image_tool=magick && \
 	if ! command -v "$$image_tool" >/dev/null; then image_tool=convert; fi && \
 	for size in 192 512; do \
-		"$$image_tool" -background none logo.svg -resize "$$size"x"$$size" -strip -define png:exclude-chunk=time logo$$size.png || exit 1; \
-	done && "$$image_tool" logo512.png -define icon:auto-resize=48,32,16 favicon.ico
+		"$$image_tool" -background none logo.svg -resize "$$size"x"$$size" -depth 8 +dither -colors 128 -strip -define png:exclude-chunk=time logo$$size.png || exit 1; \
+	done && "$$image_tool" -background none favicon.svg -resize 48x48 -define icon:auto-resize=48,32,16 favicon.ico
