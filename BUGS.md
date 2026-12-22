@@ -144,19 +144,6 @@ therefore runs without embeddings, objects and faces until the next restart.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
 
-## RV222 — The demo slideshow assertion selects the outgoing image (2026-12-21, open)
-
-After Previous, the slideshow can contain both the current image and an
-outgoing image with class `leaving`. The current image has the expected
-photo ID. Playwright rejects the two matches for `.slideshow img`.
-
-- **Severity:** low
-- **Scope:** real-model demo browser gate
-- **Affected:** slideshow tests during a transition
-- **Source:** `tests/e2e/specs/demo.spec.js:224`
-- **Status:** open
-- **Fix:** select the current slideshow image in the photo assertions.
-
 ## RV223 — The slideshow gate rejects two scheduled transitions (2026-12-22, open)
 
 The scheduler can select `aperture` or `dip`. The browser test accepts only
