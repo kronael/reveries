@@ -191,3 +191,16 @@ and default, so the renderer omits it. No current schema has such a branch.
 - **Source:** `packages/dev-tools/src/schema/schema-to-yaml.js:75`
 - **Status:** open
 - **Fix:** merge branch keywords instead of replacing the property.
+
+## RV232 — The video viewer offers an unusable account picture (2026-12-22, open)
+
+The video toolbar offers “Use as my picture,” but Account can only propose
+images with a 128 px preview. The link opens Account without a proposal.
+
+- **Severity:** low
+- **Scope:** viewer and Account
+- **Source:** `packages/webapp/src/single/Tools.tsx`,
+  `go/cmd/reveries/account.go`
+- **Measured:** no test — design
+- **Status:** open
+- **Fix:** show the action only for entries eligible for the account picker.

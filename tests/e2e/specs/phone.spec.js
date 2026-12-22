@@ -113,9 +113,10 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await expect(page.getByText(`Owner ${view}`, { exact: true })).toBeVisible()
 
           await page.goto('photos?q=')
-          const tile = page.locator('[data-photo]').first()
-          const id = await tile.getAttribute('data-photo')
-          await tile.getByRole('button', { name: /^Open / }).click()
+          const photo = page.getByRole('button', { name: /^Open photo\b/ }).first()
+          await photo.click()
+          await expect(page).toHaveURL(/\/view\/[a-f0-9]+$/)
+          const id = new URL(page.url()).pathname.split('/').at(-1)
           await page.getByRole('link', { name: 'Use as my picture' }).click()
           const proposed = page.getByRole('img', { name: 'Proposed picture' })
           await expect(proposed).toHaveAttribute('src', new RegExp(id.slice(0, 2) + "/" + id.slice(2, 4) + "/" + id.slice(4)))
