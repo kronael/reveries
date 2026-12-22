@@ -37,26 +37,6 @@ paginated client receives, and `/api/database.json` is a JSON contract.
 - **Default if nothing is decided:** (b).
 - no test — design.
 
-## RV41 — Search text and database text have distinct contracts (2026-09-28, decided)
-
-Bare text on the search and suggestion routes means semantic search. Go
-prepares that text query and defaults these routes to descending date order.
-Bare text on `/api/database.json` means flattened metadata search and needs no
-inference request. Explicit `semantic:` selects semantic search there.
-
-Decision D6 preserves the database contract for API consumers, fetch, cast,
-and MCP. The browser renders the search route; it has no separate query engine.
-
-- **Severity:** medium
-- **Scope:** query API, semantic search
-- **Affected:** callers choosing between search and database routes
-- **Source:** `go/internal/server/search_query.go`, `go/internal/server/semantic.go`, `go/cmd/reveries/mcp.go`
-- **Status:** decided
-- **Fix:** search-mode bare text becomes semantic. Database bare text remains
-  metadata search. `go/internal/server/search_query_test.go` pins both modes.
-  MCP `search` forwards the query unchanged to the database route, so semantic
-  requests use `semantic:"<text>"` explicitly.
-
 ## RV48 — The extraction boundary is named three different ways (2026-09-28, proposed)
 
 The same HTTP boundary is `extractor.apiServer` in configuration, "ML API" in

@@ -789,7 +789,8 @@ All gallery searches run in Go. Search and suggestion routes convert bare text
 to a semantic comparison and default to descending date order. The database
 API keeps bare text as flattened metadata search and preserves catalogue order
 unless a query or plugin sets an order. MCP search uses that database contract.
-An explicit `semantic:` term works on both paths.
+An explicit `semantic:` term works on both paths. MCP forwards the query
+unchanged, so use `semantic:"<text>"` for semantic search through MCP.
 
 Compiled similar-image and face plugins resolve their seeds inside the same
 user-filtered generation. Hidden and missing seeds both yield no matches.
