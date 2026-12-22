@@ -480,7 +480,9 @@ page shows no link for it.
    user and has not expired, else 400. It keeps a pending sign-in in memory for
    ten minutes under a fresh `state` of at least 256 bits, and sets the
    `reveries_state` cookie to that state. At most 1000 sign-ins wait, and the
-   1001st gets 503. It redirects to the authorize URL with `client_id`, `redirect_uri`,
+   1001st gets 503. The limit is shared across providers and clients, and only
+   applies to provider sign-in. It bounds pending memory. The handler redirects
+   to the authorize URL with `client_id`, `redirect_uri`,
    `response_type=code`, `state`, and `scope` where the table has one.
 2. `GET /auth/<provider>/callback` takes and deletes the pending sign-in under
    the cookie's state and clears the cookie. A missing cookie or pending

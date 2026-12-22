@@ -127,23 +127,6 @@ than the adapters, is not checked.
   gallery models and proposed Whisper adapter against the current HTTP fixtures
   and 3 GiB RSS budget before proposing any migration.
 
-## RV177 — Anonymous requests can fill the pending provider sign-ins and block every real one (2026-10-18, needs sign-off)
-
-`sessionStore.begin` refuses a new provider sign-in with 503 once 1000 are
-pending (`go/cmd/reveries/session.go:78`), and a pending sign-in lives 10
-minutes. The limit is global, and `GET /auth/<provider>` sits outside the gate
-(`go/cmd/reveries/main.go:624`), so any client can start one without
-credentials. About 1000 anonymous requests per 10 minutes make every real
-Google or Facebook sign-in answer 503. Password sign-in is unaffected. The
-limit is the chosen trade-off against unbounded memory.
-
-- **Status:** needs sign-off.
-- **Options:** (a) keep the global limit; (b) also cap pending sign-ins per
-  client address, which needs the trusted-proxy client address; (c) leave the
-  rate to the front proxy and say so in the deploy guide.
-- **Default if nothing is decided:** (a).
-- no test — design.
-
 ## RV214 — A list of slash words parses in exponential time (2026-12-06, open)
 
 `ListValues` allows an empty `_` between two values, and a word such as `a/b`
