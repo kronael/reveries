@@ -258,6 +258,27 @@ func TestCLIServerPrintsConfiguredPortWithoutStarting(t *testing.T) {
 	}
 }
 
+func TestCLIServeAcceptsAnOfflineSourceWithOnlyAnIndex(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	index := filepath.Join(runtime.workingDir, "photos.idx")
+	if err := os.WriteFile(index, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	configFile := writeConfig(t, "sources: [{offline: true, index: "+index+"}]\n")
+	started := false
+	runtime.serve = func(serverLaunch) error {
+		started = true
+		_, err := readGalleryConfig(configFile, nil)
+		return err
+	}
+	if err := runCLI(context.Background(), []string{"serve", "--config", configFile}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if !started {
+		t.Fatal("server did not start")
+	}
+}
+
 func TestCLIServerFlagsOverrideConfiguredSourceLifecycle(t *testing.T) {
 	tests := []struct {
 		name   string
