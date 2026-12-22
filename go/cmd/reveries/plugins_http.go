@@ -45,7 +45,7 @@ func (gallery *Gallery) handlePlugins(
 				name = status.URL
 			}
 			state := "registered"
-			if status.Error != "" && !status.Cached {
+			if status.RegistrationFailed {
 				state = "failed"
 			}
 			var version *string

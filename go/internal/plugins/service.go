@@ -44,6 +44,8 @@ type RemoteDescriptor struct {
 }
 
 type ServiceStatus struct {
+	RegistrationFailed bool `json:"-"`
+
 	Kind         string             `json:"kind"`
 	Name         string             `json:"name,omitempty"`
 	Version      string             `json:"version,omitempty"`

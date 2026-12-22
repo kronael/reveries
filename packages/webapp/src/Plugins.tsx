@@ -26,7 +26,7 @@ export default function Plugins() {
   if (error) return <p role="alert">Could not load plugins. {error}</p>
   if (!plugins) return <p role="status">Loading plugins…</p>
   if (!plugins.length) return <p>No plugins registered.</p>
-  return <section aria-label="Plugin status">
+  return <section aria-label="Plugin status" className="w-full overflow-y-auto">
     <ul>{plugins.map(plugin => <li key={JSON.stringify([plugin.name, plugin.kind, plugin.url])}>
       <strong>{plugin.name}</strong> · {plugin.kind} · {plugin.ready ? 'Ready' :
         plugin.state === 'failed' ? 'Registration failed' : 'Unavailable'}

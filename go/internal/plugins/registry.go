@@ -174,7 +174,7 @@ func (registry *ExtensionRegistry) recordFailureLocked(
 	address string,
 	err error,
 ) {
-	status := ServiceStatus{Kind: kind, URL: address, Error: err.Error()}
+	status := ServiceStatus{Kind: kind, URL: address, Error: err.Error(), RegistrationFailed: true}
 	if plugin != nil {
 		status.Name = plugin.Name
 		status.Version = plugin.Version

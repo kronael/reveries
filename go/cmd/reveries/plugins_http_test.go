@@ -8,6 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 func TestHTTPPluginDescriptors(t *testing.T) {
@@ -54,6 +57,39 @@ func TestHTTPPluginDescriptors(t *testing.T) {
 		if !strings.Contains(string(body), value) {
 			t.Errorf("plugin response lacks %s: %s", value, body)
 		}
+	}
+}
+
+func TestHTTPPluginRemainsRegisteredWhenReadinessFails(t *testing.T) {
+	service := cliPluginService(t, "objects")
+	defer service.Close()
+	now := time.Now()
+	registry := plugins.NewExtensionRegistry()
+	services, err := plugins.LoadServicesInto(t.Context(), registry, []string{service.URL}, plugins.ServiceOptions{
+		ReadyTTL: time.Second, Now: func() time.Time { return now },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote, found := services.Service("objects")
+	if !found {
+		t.Fatal("objects service did not register")
+	}
+	service.Close()
+	now = now.Add(time.Second)
+	if err := remote.Probe(t.Context()); err == nil {
+		t.Fatal("readiness probe succeeded after service stopped")
+	}
+	recorder := httptest.NewRecorder()
+	gallery := &Gallery{plugins: registry}
+	gallery.handlePlugins(recorder, httptest.NewRequest(http.MethodGet, "/api/plugins.json", nil))
+	var response pluginAPIResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if len(response.Data) != 1 || response.Data[0].State != "registered" ||
+		response.Data[0].Ready || response.Data[0].HealthError == "" {
+		t.Fatalf("plugin status = %+v", response.Data)
 	}
 }
 
