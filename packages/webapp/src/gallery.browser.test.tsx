@@ -62,6 +62,13 @@ describe('gallery routes', () => {
     expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(filter)
   })
 
+  it('omits Sort by for an album share session on Photos', () => {
+    seed()
+    window.__homeGallery!.shareSession = true
+    renderGallery('/photos')
+    expect(screen.queryByRole('combobox', {name: 'Sort by'})).toBeNull()
+  })
+
   it.each([['/', true], ['/photos', false], ['/search/tag%3Asummer', false]] as const)(
     'shows the signed-in footer on %s only when expected', (path, footer) => {
       seed()

@@ -20,7 +20,8 @@ export function NavBar({children}: {children?: ReactNode}) {
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
-  const showSort = route.name === 'photos' || route.name === 'search' && !!route.query
+  const showSort = !window.__homeGallery?.shareSession &&
+    (route.name === 'photos' || route.name === 'search' && !!route.query)
   const order = pageQuery === route.query ? page.orderBy : undefined
   const sort = order ? order.key ? `${order.key} ${order.direction}` : 'custom' : ''
   function setSort(value: string) {
