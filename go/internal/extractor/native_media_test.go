@@ -125,7 +125,11 @@ func TestNativeCodecFixturesHaveExactFormatsAndDimensions(t *testing.T) {
 			document := nativeExifDocument(
 				t, "-G1", "-FileType", "-MIMEType", "-ImageWidth", "-ImageHeight", filename,
 			)
-			assertNativeValue(t, document, "File:FileType", fixture.fileType)
+			wantType := fixture.fileType
+			if wantType == "WEBP" && document["File:FileType"] == "WEBP (lossless)" {
+				wantType = "WEBP (lossless)"
+			}
+			assertNativeValue(t, document, "File:FileType", wantType)
 			assertNativeValue(t, document, "File:MIMEType", fixture.mimeType)
 			assertNativeValue(t, document, fixture.widthKey, fixture.width)
 			assertNativeValue(t, document, fixture.heightKey, fixture.height)

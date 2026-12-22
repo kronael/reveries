@@ -212,19 +212,19 @@ func TestJournalDiffOrderAndReplayMatchLegacyContract(t *testing.T) {
 	directory := t.TempDir()
 	indexFilename := filepath.Join(t.TempDir(), "files.idx")
 	for filename, contents := range map[string]string{
-		"README.md": "# Readme",
-		"index.md":  "# App",
-		"d1/f1":     "File 1",
-		"d2/f2":     "File 2",
+		"d1/.galleryignore": "",
+		"README.md":         "# Readme",
+		"index.md":          "# App",
+		"d1/f1":             "File 1",
+		"d2/f2":             "File 2",
 	} {
 		writeFixture(t, filepath.Join(directory, filename), contents)
 	}
 	if _, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size",
+		Checksum: true, Matcher: "size", Excludes: []string{"d1/.galleryignore"},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, filepath.Join(directory, "d1", ".galleryignore"), "")
 	writeFixture(t, filepath.Join(directory, "index.md"), "# TODO\n* Write tests")
 	if err := os.Remove(filepath.Join(directory, "README.md")); err != nil {
 		t.Fatal(err)

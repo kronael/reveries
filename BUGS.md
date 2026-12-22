@@ -445,21 +445,6 @@ therefore runs without embeddings, objects and faces until the next restart.
 - **Status:** open
 - **Fix:** retry discovery of failed services in the background until they answer.
 
-## RV217 — Two tests assume the ExifTool 12 and disk filesystem of the release image (2026-12-20, open)
-
-On a host with ExifTool 13 or a tmpfs `/tmp`, `make test` fails while the
-product works. `native_media_test.go:108` expects `File:FileType` `WEBP`, but
-ExifTool 13.15 and later print `WEBP (lossless)`. The journal replay test
-adds a file to a directory and expects no directory change, but tmpfs grows a
-directory's size with each entry, so the size matcher reports the directory.
-
-- **Severity:** low
-- **Scope:** `make test` on development hosts
-- **Affected:** Debian forky hosts and any host with `/tmp` on tmpfs
-- **Source:** `go/internal/extractor/native_media_test.go:108`, `go/internal/index/index.go:648` (matcher), the journal replay test
-- **Status:** open
-- **Fix:** check whether native WebP detection reads `FileType` and accept the suffix there and in the test; build the journal fixture where a directory's size does not change, or ignore directory size in that assertion.
-
 ## RV220 — An unreadable config file is reported as missing (2026-12-21, open)
 
 `ReadConfig` (`go/internal/cli/read_config.go:52-56`) answers every `os.ReadFile`
