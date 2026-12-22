@@ -483,3 +483,15 @@ photo ID. Playwright rejects the two matches for `.slideshow img`.
 - **Source:** `tests/e2e/specs/demo.spec.js:224`
 - **Status:** open
 - **Fix:** select the current slideshow image in the photo assertions.
+
+## RV223 — The slideshow gate rejects two scheduled transitions (2026-12-22, open)
+
+The scheduler can select `aperture` or `dip`. The browser test accepts only
+`fade`, `wipe` and `zoom`, so its result depends on the generated plan.
+
+- **Severity:** low
+- **Scope:** local end-to-end gate
+- **Affected:** slideshow plans containing aperture or dip
+- **Source:** `tests/e2e/specs/slideshow-effects.spec.js:21`, `go/internal/slideshow/effects.go:36`
+- **Status:** open
+- **Fix:** include both scheduled transitions in the test's accepted effects.
