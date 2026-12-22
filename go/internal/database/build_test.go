@@ -884,9 +884,7 @@ func TestBuildProjectsJournalWithoutMutatingIndex(t *testing.T) {
 	if err := os.Chtimes(original, mtime, mtime); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(original, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	chmodChangingCtime(t, original, 0o600)
 	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true, Journal: "next"}); err != nil {
 		t.Fatal(err)
 	}
@@ -919,6 +917,32 @@ func TestBuildProjectsJournalWithoutMutatingIndex(t *testing.T) {
 		}
 	}
 	t.Fatalf("projected catalogue is missing %s", changed.SHA1Sum)
+}
+
+// chmodChangingCtime sets mode and retries until ctime moves: tmpfs stamps ctime at
+// clock-tick resolution, so a chmod right after the index run can keep the indexed ctime.
+func chmodChangingCtime(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	var before, after syscall.Stat_t
+	if err := syscall.Stat(path, &before); err != nil {
+		t.Fatal(err)
+	}
+	for range 200 {
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := syscall.Stat(path, &after); err != nil {
+			t.Fatal(err)
+		}
+		if after.Ctim != before.Ctim {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+		if err := os.Chmod(path, mode|0o040); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatalf("ctime of %s did not change", path)
 }
 
 type buildDocument struct {
