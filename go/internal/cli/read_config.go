@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -50,9 +52,12 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	}
 
 	raw, err := os.ReadFile(configFile)
-	if err != nil {
+	if errors.Is(err, fs.ErrNotExist) {
 		//lint:ignore ST1005 This error is part of the configuration contract.
 		return nil, fmt.Errorf("Configuration file %s does not exist", configFile)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read configuration: %w", err)
 	}
 	return ReadData(raw, format, filepath.Dir(configFile), env)
 }

@@ -158,20 +158,6 @@ therefore runs without embeddings, objects and faces until the next restart.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
 
-## RV220 — An unreadable config file is reported as missing (2026-12-21, open)
-
-`ReadConfig` (`go/internal/cli/read_config.go:52-56`) answers every `os.ReadFile`
-error with "Configuration file … does not exist". A file the gallery's uid
-cannot read, such as one owned by another user with mode 0600, therefore
-looks absent, and the owner on the Pi looked for a file that was there.
-
-- **Severity:** low
-- **Scope:** configuration loading
-- **Affected:** a host where the config belongs to a different uid than the container user
-- **Source:** `go/internal/cli/read_config.go` `ReadConfig`
-- **Status:** open
-- **Fix:** say "does not exist" only for `fs.ErrNotExist` and print the real error otherwise; the message is part of the CLI contract, so the change needs sign-off.
-
 ## RV221 — The webapp check passes when ripgrep is missing (2026-12-20, open)
 
 `make right` succeeds without scanning for banned browser APIs when `rg` is

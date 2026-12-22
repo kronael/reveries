@@ -978,6 +978,15 @@ func TestReadConfigReportsBadFiles(t *testing.T) {
 	}
 
 	yamlFile := filepath.Join(dir, "reveries.config.yml")
+	if err := os.Mkdir(yamlFile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadConfig(yamlFile, env); err == nil || !strings.Contains(err.Error(), "is a directory") {
+		t.Errorf("reading a directory returned %v", err)
+	}
+	if err := os.Remove(yamlFile); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(yamlFile, []byte("sources: []\n"), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
