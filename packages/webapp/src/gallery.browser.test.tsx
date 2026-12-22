@@ -14,6 +14,61 @@ function seed() {
 }
 
 describe('gallery routes', () => {
+  it('changes the Photos order through the URL and restores it with Back', async () => {
+    seed()
+    const orders: string[] = []
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      const params = new URL(request.url).searchParams
+      const query = params.get('q')!
+      orders.push(query)
+      expect(params.get('offset')).toBe('0')
+      await delay(100)
+      return HttpResponse.json({...searchPage([item({id: 'two'}), item({id: 'one'})]),
+        orderBy: query ? {start: 0, key: 'filename', direction: 'desc'} : undefined})
+    }))
+    const {router} = renderGallery('/photos')
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', {name: 'Sort by'})
+    expect(sort.value).toBe('')
+    await userEvent.selectOptions(sort, 'filename desc')
+    expect(sort.disabled).toBe(true)
+    await waitFor(() => expect(sort.disabled).toBe(false))
+    expect(sort.value).toBe('filename desc')
+    expect(document.querySelector('[data-photo]')?.getAttribute('data-photo')).toBe('two')
+    await userEvent.selectOptions(sort, '')
+    await waitFor(() => expect(orders.at(-1)).toBe(''))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(sort.value).toBe('filename desc'))
+  })
+
+  it('replaces only the authored clause on a Search reload', async () => {
+    seed()
+    const filter = '  tag:"😀 order by date"'
+    const custom = `${filter} order by width asc`
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const query = new URL(request.url).searchParams.get('q')!
+      const orderBy = query === custom ? {start: filter.length + 1} :
+        query === filter ? undefined : {start: filter.length + 1, key: 'ctime', direction: 'asc'}
+      return HttpResponse.json({...searchPage([]), orderBy})
+    }))
+    renderGallery(`/search/${encodeURIComponent(custom)}`)
+    const sort = screen.getByRole<HTMLSelectElement>('combobox', {name: 'Sort by'})
+    await waitFor(() => expect(sort.value).toBe('custom'))
+    await userEvent.selectOptions(sort, 'ctime asc')
+    await waitFor(() => expect(sort.value).toBe('ctime asc'))
+    const url = screen.getByLabelText('Current URL')
+    expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(`${filter} order by ctime asc`)
+    await userEvent.selectOptions(sort, '')
+    await waitFor(() => expect(sort.value).toBe(''))
+    expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(filter)
+  })
+
+  it.each(['/', '/browse/albums', '/share/one', '/view/one', '/play'])(
+    'omits Sort by on %s', path => {
+      seed()
+      renderGallery(path)
+      expect(screen.queryByRole('combobox', {name: 'Sort by'})).toBeNull()
+    })
+
   it('loads Leaflet only when the map opens', async () => {
     seed()
     performance.clearResourceTimings()

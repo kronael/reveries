@@ -32,6 +32,7 @@ export interface Page {
   items: Item[]
   title: string
   nameable: boolean
+  orderBy?: {start: number, key?: 'date' | 'filename' | 'mtime' | 'ctime', direction?: 'asc' | 'desc'}
 }
 
 export interface Suggestion {
