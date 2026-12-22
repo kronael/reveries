@@ -496,19 +496,6 @@ The scheduler can select `aperture` or `dip`. The browser test accepts only
 - **Status:** open
 - **Fix:** include both scheduled transitions in the test's accepted effects.
 
-## RV224 — An opt-in reverse geocoder can receive exact photo coordinates (2026-12-22, decision)
-
-`extractor.geoReverse.url` sends each photo's EXIF GPS position through an
-unrestricted HTTP client, so a public geocoder URL receives exact locations.
-The default reads the offline GeoNames files and sends nothing.
-
-- **Severity:** medium
-- **Scope:** extraction with `extractor.geoReverse.url` set
-- **Affected:** galleries that configure a public geocoder
-- **Source:** `go/internal/extractor/pipeline.go:976`
-- **Status:** decision — needs the owner
-- **Fix:** proposal: send geocoder requests through `common.LocalInferenceClient`, so only loopback and private hosts are accepted.
-
 ## RV225 — `make icons` needs ImageMagick 7 (2026-12-22, open)
 
 The target calls `magick`, which Debian bookworm's ImageMagick 6 package does
