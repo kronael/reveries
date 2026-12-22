@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 16 16">
-  <rect width="16" height="16" rx="3" fill="#171715"/>
-  <path fill="#dfc99e" fill-rule="evenodd" d="M4 3h6l2 2v3l-2 2 3 3h-3l-3-3H6v3H4zm2 2v3h3l1-1V6L9 5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#171715"/>
+  <path fill="#c8343e" d="M26.21 25.11Q18.00 7.75 32.00 4.00Q46.00 7.75 37.79 25.11ZM36.77 24.37Q50.74 11.19 58.63 23.35Q59.39 37.82 40.34 35.37ZM40.73 34.18Q57.58 43.39 48.46 54.65Q34.93 59.85 31.37 40.98ZM32.63 40.98Q29.07 59.85 15.54 54.65Q6.42 43.39 23.27 34.18ZM23.66 35.37Q4.61 37.82 5.37 23.35Q13.26 11.19 27.23 24.37Z"/>
+  <circle cx="32" cy="32" r="13" fill="#c8343e"/>
+  <g fill="#f5efe4"><circle cx="36.70" cy="25.53" r="6"/><circle cx="39.61" cy="34.47" r="6"/><circle cx="32.00" cy="40.00" r="6"/><circle cx="24.39" cy="34.47" r="6"/><circle cx="27.30" cy="25.53" r="6"/><circle cx="32" cy="32" r="7.6"/></g>
+  <circle cx="32" cy="32" r="3.5" fill="#c8343e"/>
 </svg>
