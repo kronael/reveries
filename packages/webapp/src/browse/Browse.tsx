@@ -264,6 +264,7 @@ export function Browse() {
   const {route, panel, openPanel, page, position, disabled, loading, editable,
     startSelection, selectMode, refresh, refreshAll, locationKey} = useAppContext()
   const home = useBrowse('home')
+  const showHomeFooter = route.home && !route.query && !!window.__homeGallery?.user
   const categories = (home.data?.categories || []).filter(row =>
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
       (disabled('people') || disabled('tag')) || row.key === 'trips' &&
@@ -383,7 +384,8 @@ export function Browse() {
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
       {sections.data && (sections.data.offset + (sections.data.sections?.length ?? 0) < sections.data.total
         ? <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>
-        : <SiteFooter />)}
+        : !showHomeFooter && <SiteFooter />)}
     </div>}
+    {showHomeFooter && <SiteFooter />}
   </main>
 }

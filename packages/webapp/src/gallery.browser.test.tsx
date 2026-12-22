@@ -62,6 +62,14 @@ describe('gallery routes', () => {
     expect(decodeURIComponent(url.textContent!.slice('/search/'.length))).toBe(filter)
   })
 
+  it.each([['/', true], ['/photos', false], ['/search/tag%3Asummer', false]] as const)(
+    'shows the signed-in footer on %s only when expected', (path, footer) => {
+      seed()
+      window.__homeGallery!.user = {username: 'alice', name: 'Alice'}
+      renderGallery(path)
+      expect(!!screen.queryByRole('contentinfo')).toBe(footer)
+    })
+
   it.each(['/', '/browse/albums', '/share/one', '/view/one', '/play'])(
     'omits Sort by on %s', path => {
       seed()

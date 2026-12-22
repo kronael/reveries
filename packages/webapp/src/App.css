@@ -371,6 +371,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   border-top: 1px solid var(--line); padding-block: var(--space-2); margin-top: var(--space-4);
   font-size: 14px; scroll-snap-align: end;
 }
+.browse > .site-footer { margin-inline: var(--gutter); }
 .site-footer a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink-2); }
 .site-footer a:hover { background: transparent; text-decoration: underline; }
 .site-footer img { width: 24px; height: 24px; }
