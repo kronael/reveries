@@ -363,6 +363,31 @@ func TestAnExpiredInviteBindsNothing(t *testing.T) {
 	fresh.refused(recorder, before, "an invite that expired between the start and the callback")
 }
 
+func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
+	rig := newOAuthRig(t, invitedBob("pending", time.Now()))
+	state := stateOf(t, rig.start("google", url.Values{"invite": {"pending"}}, nil))
+	cancel := postAs("root:rootpw", "/admin/users/bob/cancel-invite", nil).serve(rig.routes)
+	if cancel.Code != http.StatusSeeOther {
+		t.Fatalf("cancel invite: status %d, want 303", cancel.Code)
+	}
+	for name, path := range map[string]string{
+		"start":    "/auth/google?invite=pending",
+		"callback": "/auth/google/callback?" + url.Values{"state": {state}, "code": {"c"}}.Encode(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			page := adminCall{path: path, headers: map[string]string{
+				"Accept": "text/html", "Cookie": stateCookie + "=" + state,
+			}}.serve(rig.routes)
+			if page.Code != http.StatusBadRequest ||
+				!strings.Contains(page.Body.String(), "<h1>This invite link is not valid</h1>") ||
+				!strings.Contains(page.Body.String(), "Ask your gallery admin for a new invite link.") ||
+				cookieNamed(page, sessionCookie) != nil {
+				t.Errorf("invalid invite: status %d, want 400 with a recovery message and no session", page.Code)
+			}
+		})
+	}
+}
+
 func TestUnlinkAndANewInviteMakeTheOldLinkUseless(t *testing.T) {
 	rig := newOAuthRig(t, invitedBob("old", time.Now()))
 	token := cookieNamed(rig.signIn("google", "old"), sessionCookie).Value

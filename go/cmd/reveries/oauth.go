@@ -125,7 +125,7 @@ func (gallery *Gallery) handleProviderStart(
 	query := request.URL.Query()
 	invite := query.Get("invite")
 	if invite != "" && inviteIndex(gallery.access().users, invite) < 0 {
-		writeError(writer, http.StatusBadRequest, "This invite link is not valid")
+		gallery.refuseInvite(writer, request)
 		return
 	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
@@ -172,7 +172,7 @@ func (gallery *Gallery) handleProviderCallback(
 	if pending.invite != "" {
 		if err := gallery.bindInvite(pending.invite, name, id); err != nil {
 			gallery.errorf("Failed to bind a %s account: %s", name, server.ErrorChain(err))
-			writeError(writer, http.StatusBadRequest, "This invite link is not valid")
+			gallery.refuseInvite(writer, request)
 			return
 		}
 	}
@@ -194,6 +194,21 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	gallery.startSession(writer, users[index].Username)
 	redirect(writer, pending.returnTo)
+}
+
+func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, request *http.Request) {
+	const title = "This invite link is not valid"
+	if strings.Contains(request.Header.Get("Accept"), "text/html") {
+		err := pages.Denied(writer, http.StatusBadRequest, pages.DeniedData{
+			AssetBase: gallery.publicBase(),
+			Title:     title,
+			Hint:      "Ask your gallery admin for a new invite link.",
+		})
+		if err == nil {
+			return
+		}
+	}
+	writeError(writer, http.StatusBadRequest, title)
 }
 
 func (gallery *Gallery) fetchIdentity(name string, settings providerConfig, code string) (string, error) {
