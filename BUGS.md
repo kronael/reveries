@@ -49,8 +49,7 @@ large galleries. The video transcode no longer buffers its output.
 The base images are pinned by tag
 (`node:22.23.2-bookworm-slim`, `golang:1.27.2-bookworm`,
 `debian:bookworm-slim`, `python:3.13.5-slim-bookworm`), not by digest, and the
-apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
-`build-inference-image.yml` push `:latest` on every master push.
+apt packages are unpinned.
 
 - **Severity:** low
 - **Scope:** images, CI
@@ -60,6 +59,20 @@ apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 - **Status:** open
 - **Fix:** Pin each base to a verified multi-platform manifest digest. Pin apt
   packages against a dated Debian snapshot and build both supported architectures.
+
+## RV233 — The CLI and About report different versions (2026-12-22, open)
+
+`reveries --version` prints the constant `defaultVersion` (1.20.0), while About
+prints `buildVersion`, which a tagged image build sets from the tag. A build
+stamped 1.21.0 shows 1.21.0 in About and 1.20.0 from the CLI.
+
+- **Severity:** low
+- **Scope:** CLI, About
+- **Affected:** tagged builds
+- **Source:** `go/cmd/reveries/cli.go:24`, `go/cmd/reveries/about.go:9`
+- **Measured:** Sol review 2026-12-22, a binary built with the Dockerfile linker flags
+- **Status:** open, owner decision: whether `--version` keeps the HomeGallery-compatible constant
+- **Fix:** one version source for both, or keep the CLI constant and label About's value as the build tag
 
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
