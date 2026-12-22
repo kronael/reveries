@@ -29,7 +29,7 @@ export class YamlNode {
     }
 
     if (!schema.deprecated && parent?.isPropertyRequired(name)) {
-      this.setRequired()
+      this.required = true
     }
   }
 
@@ -44,21 +44,15 @@ export class YamlNode {
     return Array.isArray(this.schema.required) && this.schema.required.includes(name)
   }
 
-  setRequired() {
-    this.required = true
-    if (this.parent) {
-      this.parent.setRequired()
-    }
-  }
-
   /**
    * @params {string[]} output
    * @params {boolean} isArrayItem
    * @params {boolean} isObjectProperty
    */
-  render(output, isArrayItem = false, isObjectProperty = false) {
+  render(output, isArrayItem = false, isObjectProperty = false, parentActive = true) {
     this.renderComment(output, isArrayItem, isObjectProperty)
-    this.#renderNode(output, isArrayItem, isObjectProperty)
+    const active = parentActive && (this.required || (isArrayItem && !isObjectProperty))
+    this.#renderNode(output, isArrayItem, isObjectProperty, active)
   }
 
   /**
@@ -120,8 +114,8 @@ export class YamlNode {
    * @params {boolean} isArrayItem
    * @params {boolean} isObjectProperty
    */
-  #renderNode(output, isArrayItem, isObjectProperty) {
-    const hash = this.required ? '' : '#'
+  #renderNode(output, isArrayItem, isObjectProperty, active) {
+    const hash = active ? '' : '#'
     const depth = isArrayItem ? Math.max(0, this.depth - 1) : this.depth
     const prefix = isArrayItem ? YamlNode.IDENT.repeat(depth) + hash + '- ' : YamlNode.IDENT.repeat(depth) + hash
 
@@ -130,7 +124,7 @@ export class YamlNode {
       const propOutput = []
       this.children
         .sort((a, b) => a.required == b.required ? 0 : (a.required ? -1 : 1))
-        .forEach((child, i) => child.render(propOutput, isArrayItem && i == 0, true))
+        .forEach((child, i) => child.render(propOutput, isArrayItem && i == 0, true, active))
 
       if (isArrayItem) {
         if (!propOutput.length) {
@@ -155,7 +149,7 @@ export class YamlNode {
     if (this.schema.type == 'array') {
       /* @type string[] */
       const itemOutput = []
-      this.children.forEach(child => child.render(itemOutput, true, false))
+      this.children.forEach(child => child.render(itemOutput, true, false, active))
 
       if (itemOutput.length) {
         output.push(`${prefix}${this.name}:`)
@@ -211,7 +205,7 @@ export class YamlNode {
     }
 
     if (Array.isArray(this.schema.oneOf || this.schema.allOf || this.schema.anyOf) && (isArrayItem || isObjectProperty)) {
-      this.children.forEach(child => child.render(output, isArrayItem, isObjectProperty))
+      this.children.forEach(child => child.render(output, isArrayItem, isObjectProperty, false))
       return
     }
   }

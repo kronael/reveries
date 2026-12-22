@@ -113,7 +113,7 @@ test('renderYaml()', async t => {
       }, output)
 
 
-      assert.deepEqual(output.join('\n'), 'foo:\n  baz: 0\n  #bar: true\n  #zoo: ""')
+      assert.deepEqual(output.join('\n'), '#foo:\n  #baz: 0\n  #bar: true\n  #zoo: ""')
     })
 
     await t.test('const values', async () => {

@@ -105,6 +105,7 @@
                   {
                     "description": "User object with dedicated username, password properties",
                     "type": "object",
+                    "required": ["username"],
                     "additionalProperties": false,
                     "properties": {
                       "username": {
@@ -199,6 +200,7 @@
                 "anyOf": [
                   {
                     "type": "object",
+                    "required": ["allow"],
                     "additionalProperties": false,
                     "properties": {
                       "allow": {
@@ -214,6 +216,7 @@
                   },
                   {
                     "type": "object",
+                    "required": ["deny"],
                     "additionalProperties": false,
                     "properties": {
                       "deny": {
@@ -230,6 +233,7 @@
                   {
                     "description": "Rule with dedicated type and value properties\n\nA single allow or deny pair is rewritten to this shape at load",
                     "type": "object",
+                    "required": ["type", "value"],
                     "additionalProperties": false,
                     "properties": {
                       "type": {

@@ -22,6 +22,7 @@
           {
             "description": "Source directory with custom settings",
             "type": "object",
+            "required": ["dir"],
             "additionalProperties": false,
             "properties": {
               "dir": {
@@ -207,6 +208,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
+                "required": ["url"],
                 "properties": {
                   "url": {
                     "description": "Base URL of the plugin service",
@@ -227,6 +229,7 @@
           {
             "description": "Console logger",
             "type": "object",
+            "required": ["type"],
             "additionalProperties": false,
             "properties": {
               "type": {
@@ -254,6 +257,7 @@
           {
             "description": "File logger",
             "type": "object",
+            "required": ["type"],
             "additionalProperties": false,
             "properties": {
               "type": {
