@@ -42,7 +42,7 @@ var localInferenceTransport = &http.Transport{
 }
 
 func inferenceAddresses(ctx context.Context, host string) ([]netip.Addr, error) {
-	if strings.EqualFold(host, "localhost") {
+	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
 		return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
 	}
 	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
