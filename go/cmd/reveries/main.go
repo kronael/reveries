@@ -186,8 +186,9 @@ func loadConfiguredGallery(
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now()
 	for index, invite := range snapshot.Invites {
-		if invite.Filter != nil && *invite.Filter != "" {
+		if invite.isActive(now) && invite.Filter != nil && *invite.Filter != "" {
 			if err := gallery.validateInviteFilter(invite.Filter); err != nil {
 				return nil, fmt.Errorf("server.auth.usersFile invite %d: %w", index+1, err)
 			}

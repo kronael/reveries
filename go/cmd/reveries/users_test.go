@@ -529,3 +529,34 @@ func TestUsersFileRejectsMalformedInviteRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestInactiveInvitesWithObsoleteFiltersRemainRevocable(t *testing.T) {
+	gallery, file := newUsersGallery(t, `users:
+- username: root
+  password: '{PLAIN}rootpw'
+  admin: true
+invites:
+- token: expired
+  expires: 2000-01-01T00:00:00Z
+  maxUses: 1
+  used: 0
+  filter: 'unserved:tag'
+- token: spent
+  expires: 2100-01-01T00:00:00Z
+  maxUses: 1
+  used: 1
+  filter: 'unserved:tag'
+`)
+	for _, token := range []string{"expired", "spent"} {
+		if gallery.isInviteActive(token) {
+			t.Fatalf("invite %s is active", token)
+		}
+		response := postAs("root:rootpw", "/admin/invites/revoke", url.Values{"token": {token}}).serve(gallery.routes())
+		if response.Code != http.StatusSeeOther {
+			t.Fatalf("revoke %s returned %d: %s", token, response.Code, response.Body)
+		}
+	}
+	if len(gallery.access().invites) != 0 || strings.Contains(string(readBytes(t, file)), "unserved:tag") {
+		t.Fatal("revoked invites are still present")
+	}
+}
