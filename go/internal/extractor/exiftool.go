@@ -31,10 +31,6 @@ var ExifFeatureTags = []string{
 	"FileType",
 }
 
-// ExifDateTags are read without assuming a timezone: readers may infer one
-// from coordinates and render the date in it. See BUGS.md RV19.
-var ExifDateTags = []string{"DateTimeOriginal", "CreateDate"}
-
 // ExifVolatileTags carry environment state rather than media metadata.
 var ExifVolatileTags = []string{
 	"SourceFile",

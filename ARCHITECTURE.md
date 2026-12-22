@@ -695,8 +695,11 @@ The title is the place and the months. The place is the `city` that at least
 half of the located members share, else the `state`, else the `country`, else
 nothing. The months read `June 2024`, `June to July 2024` or
 `December 2024 to January 2025`, taken from the date as written, which is UTC
-for the dates the database build writes (RV19 covers photos without
-`GPSDateTime`). The tag is `journey/trip/<title>`, so Trips lists it as a card
+for the dates the database build writes. The builder prefers `GPSDateTime`
+and interprets EXIF dates without an explicit offset as UTC. For geotagged
+photos with neither `GPSDateTime` nor an explicit offset, the stored instant
+differs from HomeGallery's by the offset HomeGallery infers from coordinates.
+The tag is `journey/trip/<title>`, so Trips lists it as a card
 titled by the place and the months. Two trips with one title share one card.
 
 ```text

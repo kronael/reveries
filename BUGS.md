@@ -15,31 +15,6 @@ consistent changes the order query plugins run in.
 - **Status:** open
 - **Fix:**
 
-## RV19 — Exif dates are rendered in a timezone inferred from the coordinates (2026-08-02, needs sign-off)
-
-HomeGallery's exif reader infers a timezone from the file's coordinates and
-renders the date in it, so a photo taken at 48.12/11.5 reports
-`2026-01-02T03:04:05+01:00` where the binary prints `2026:01:02 03:04:05`.
-Reveries does not infer a zone. `firstExifDate`
-(`go/internal/database/build.go:923`) tries `GPSDateTime`, which is UTC,
-first. Otherwise it reads exiftool's printed local time and stores it as UTC.
-For a geotagged photo without `GPSDateTime`, the stored date differs from
-HomeGallery's by the inferred offset, and the stored date is a persisted
-format.
-
-- **Severity:** medium
-- **Scope:** go extractor exif reading
-- **Affected:** the stored capture date of a photo with coordinates and no `GPSDateTime`
-- **Source:** `go/internal/database/build.go:923`, `go/internal/extractor/exiftool.go:34`
-- **Status:** needs sign-off.
-- **Options:** (a) keep the Go behaviour, state in ARCHITECTURE.md that the
-  stored date of such a photo differs from HomeGallery's by the inferred
-  offset, and delete the unused `ExifDateTags` at
-  `go/internal/extractor/exiftool.go:34`; (b) port the coordinate to zone
-  inference, which is not recommended.
-- **Default if nothing is decided:** (a), with nothing changed until then.
-- no test — design.
-
 ## RV20 — A database page cannot be smaller than ten entries (2026-08-02, needs sign-off)
 
 The database route sanitises its limit with `sanitizeInt(limit, Math.min(10,
