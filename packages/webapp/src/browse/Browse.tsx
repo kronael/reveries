@@ -108,7 +108,8 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
   const [offset, setOffset] = useState(() => {
     if (position?.rails[key]) return Math.floor(position.rails[key].offset / 48) * 48
     const left = position?.scroll[key] || 0
-    const width = window.innerWidth < 768 ? (window.innerWidth - 32) * .82 + 12 : 276
+    const width = category === 'users' ? 192 + (window.innerWidth < 768 ? 12 : 16) :
+      window.innerWidth < 768 ? (window.innerWidth - 32) * .82 + 12 : 276
     return Math.max(0, Math.floor(left / width / 48) * 48)
   })
   const total = useRef(0)
@@ -183,14 +184,23 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
   }
   return <>
     <div className="rail-heading">
-      {category === 'users' && section.cover && <img className="avatar"
-        src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
-      {(category === 'users' || !disabled('date')) && <h2>{section.title}</h2>}
-      <span>{plural(section.count, category === 'users' ? 'tagged photo' : 'item')}</span>
-      {category === 'users' && section.key !== user?.username && <label>
-        <input type="checkbox" checked={followed}
-          onChange={event => follow(section.key, event.target.checked)} /> Show {section.title}'s tags
-      </label>}
+      {category === 'users' ? <>
+        <div className="user-identity">
+          {section.cover && <img className="avatar"
+            src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
+          <div>
+            <h2>{section.title}</h2>
+            <span>{plural(section.count, 'tagged photo')}</span>
+          </div>
+        </div>
+        {section.key !== user?.username && <label>
+          <input type="checkbox" checked={followed} aria-label={`Show tags for ${section.title}`}
+            onChange={event => follow(section.key, event.target.checked)} /> Show tags
+        </label>}
+      </> : <>
+        {!disabled('date') && <h2>{section.title}</h2>}
+        <span>{plural(section.count, 'item')}</span>
+      </>}
       {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
         aria-label={`Previous groups in ${section.title}`}
@@ -360,7 +370,7 @@ export function Browse() {
           <button disabled={loading} onClick={startSelection}>Select photos</button>}
       </div><List key={locationKey} />
     </> : <div className={category === 'users' ? 'year-sections user-directory' : 'year-sections'} ref={ref} data-position="sections" data-offset={offset}>
-      {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous years</button>}
+      {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous {category === 'users' ? 'users' : 'years'}</button>}
       {sections.error && <p role="alert">{sections.error}
         <button onClick={sections.retry}>Retry</button></p>}
       {sections.data?.sections?.map(section => <section key={`${category}:${route.query}:${section.key}`}
@@ -371,7 +381,7 @@ export function Browse() {
       </section>)}
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
       {sections.data && offset + sections.data.sections!.length < sections.data.total &&
-        <button onClick={() => setOffset(offset + 48)}>Next years</button>}
+        <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>}
     </div>}
   </main>
 }

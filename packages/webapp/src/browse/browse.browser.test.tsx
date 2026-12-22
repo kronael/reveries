@@ -44,7 +44,7 @@ describe('basic browse', () => {
       }),
     )
     renderGallery('/browse/users')
-    const checkbox = await screen.findByRole('checkbox', {name: "Show Alice's tags"})
+    const checkbox = await screen.findByRole('checkbox', {name: "Show tags for Alice"})
     const alice = screen.getByRole('heading', {name: 'Alice'}).closest('section')!
     const bob = screen.getByRole('heading', {name: 'Bob'}).closest('section')!
     expect(document.querySelectorAll('[data-section]')).toHaveLength(2)
@@ -144,7 +144,7 @@ describe('basic browse', () => {
       http.post('*/auth/follow', () => new HttpResponse(null, {status: 204})),
     )
     const {router} = renderGallery('/browse/users')
-    const label = "Show Alice's tags"
+    const label = "Show tags for Alice"
     for (const checked of [true, false]) {
       await userEvent.click(await screen.findByRole('checkbox', {name: label}))
       await waitFor(() => expect(user.follows).toEqual(checked ? ['alice'] : []))
@@ -176,7 +176,7 @@ describe('basic browse', () => {
       }, {status: 500})),
     )
     renderGallery('/browse/users')
-    const checkbox = await screen.findByRole('checkbox', {name: "Show Alice's tags"})
+    const checkbox = await screen.findByRole('checkbox', {name: "Show tags for Alice"})
     expect((checkbox as HTMLInputElement).checked).toBe(true)
     await userEvent.click(checkbox)
     const alert = await screen.findByRole('alert')

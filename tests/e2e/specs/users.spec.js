@@ -73,7 +73,7 @@ test.describe('personal tags in a gallery with users', () => {
       await expect(page.getByLabel('agent groups', { exact: true })
         .getByRole('link', { name: /^fishing\b/ })).toBeVisible()
       const follow = heading.getByRole('checkbox', {
-        name: "Show agent's tags", exact: true,
+        name: "Show tags for agent", exact: true,
       })
       await expect(follow).not.toBeChecked()
       const followed = page.waitForResponse(response =>
