@@ -1,6 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <rect width="16" height="16" rx="3.5" fill="#103b40"/>
-  <path d="M8 1.5 9.5 3.5 12 3 12.5 5.5 14.5 8 12.5 10 12 13 9.5 12.5
-           8 14.5 6 12.5 3.5 13 3.5 10 1.5 8 3.5 5.5 3.5 3 6 3.5Z" fill="#59b9a5"/>
-  <circle cx="8" cy="8" r="3" fill="#fff1bc"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 120 120">
+  <defs>
+    <path id="blade" d="M-2 2C-6 -4 -3 -12 7 -19C2 -12 6 -6 1 1Z"/>
+    <g id="fern">
+      <use xlink:href="#blade"/>
+      <use xlink:href="#blade" transform="translate(0 -2) rotate(63) scale(.71)"/>
+      <use xlink:href="#blade" transform="translate(-1 -4) rotate(-66) scale(.66)"/>
+      <use xlink:href="#blade" transform="translate(0 -7) rotate(53) scale(.55)"/>
+      <use xlink:href="#blade" transform="translate(1 -10) rotate(-49) scale(.47)"/>
+      <use xlink:href="#blade" transform="translate(3 -13) rotate(34) scale(.33)"/>
+    </g>
+    <g id="crest">
+      <g transform="translate(0 -36)">
+        <use xlink:href="#fern" transform="scale(1.09)" fill="#56bfad"/>
+        <use xlink:href="#fern" transform="translate(0 1) scale(.82)" fill="#267f80"/>
+      </g>
+    </g>
+    <clipPath id="tile">
+      <rect width="120" height="120" rx="22"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="120" height="120" fill="#103b40"/>
+    <g transform="translate(60 60)">
+      <g transform="rotate(-16) scale(1 .82)">
+        <circle r="38" fill="#53b9a7"/>
+        <use xlink:href="#crest"/>
+        <use xlink:href="#crest" transform="rotate(30)"/>
+        <use xlink:href="#crest" transform="rotate(60)"/>
+        <use xlink:href="#crest" transform="rotate(90)"/>
+        <use xlink:href="#crest" transform="rotate(120)"/>
+        <use xlink:href="#crest" transform="rotate(150)"/>
+        <use xlink:href="#crest" transform="rotate(180)"/>
+        <use xlink:href="#crest" transform="rotate(210)"/>
+        <use xlink:href="#crest" transform="rotate(240)"/>
+        <use xlink:href="#crest" transform="rotate(270)"/>
+        <use xlink:href="#crest" transform="rotate(300)"/>
+        <use xlink:href="#crest" transform="rotate(330)"/>
+        <circle r="34" fill="#94d0af"/>
+        <circle r="30" fill="#ffefbe"/>
+        <ellipse cy="2" rx="26" ry="25" fill="#103b40"/>
+      </g>
+    </g>
+  </g>
 </svg>
