@@ -143,16 +143,3 @@ therefore runs without embeddings, objects and faces until the next restart.
 - **Fix:** Keep readiness at HTTP 503 while a configured URL has no descriptor.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
-
-## RV226 — Password sign-in loops over plain LAN HTTP (2026-12-22, open)
-
-Password sign-in sets the session cookie with the Secure flag. Chromium
-discards it on a non-loopback HTTP origin. The next request reaches the
-sign-in page again. Production serves the gallery over HTTPS.
-
-- **Severity:** low
-- **Scope:** password sign-in
-- **Affected:** Chromium clients using a plain HTTP LAN address
-- **Source:** `go/cmd/reveries/session.go` `setCookie`
-- **Status:** open
-- **Fix:** set `Secure` only when `server.publicUrl` is https, so an http publicUrl on a LAN keeps its session.

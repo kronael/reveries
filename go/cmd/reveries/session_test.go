@@ -136,6 +136,15 @@ func TestASessionCookieIsFreshAndCarriesTheFlagsOfThePublicBase(t *testing.T) {
 	}
 }
 
+func TestAnHTTPPublicURLKeepsTheSessionCookieUsable(t *testing.T) {
+	gallery := newGallery(t, "server:\n  publicUrl: http://azrael.local/\n")
+	recorder := httptest.NewRecorder()
+	gallery.startSession(recorder, "bob")
+	if cookie := cookieNamed(recorder, sessionCookie); cookie == nil || cookie.Secure {
+		t.Fatalf("session cookie on an http publicUrl: %+v", cookie)
+	}
+}
+
 func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
 	routes := gallery.routes()

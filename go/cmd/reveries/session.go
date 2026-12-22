@@ -140,7 +140,8 @@ func (gallery *Gallery) startSession(writer http.ResponseWriter, username string
 func (gallery *Gallery) setCookie(writer http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(writer, &http.Cookie{
 		Name: name, Value: value, Path: gallery.publicBase(), MaxAge: maxAge,
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
+		HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Secure: !strings.HasPrefix(gallery.config.Server.PublicURL, "http://"),
 	})
 }
 
