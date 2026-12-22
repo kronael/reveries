@@ -144,18 +144,6 @@ therefore runs without embeddings, objects and faces until the next restart.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
 
-## RV221 — The webapp check passes when ripgrep is missing (2026-12-20, open)
-
-`make right` succeeds without scanning for banned browser APIs when `rg` is
-missing. The scan treats every nonzero exit status as an empty result.
-
-- **Severity:** low
-- **Scope:** webapp build checks
-- **Affected:** development hosts without `rg` on `PATH`
-- **Source:** `scripts/webapp-size.sh:20`
-- **Status:** open
-- **Fix:** fail the check when the scan returns a status other than 0 or 1.
-
 ## RV222 — The demo slideshow assertion selects the outgoing image (2026-12-21, open)
 
 After Previous, the slideshow can contain both the current image and an
