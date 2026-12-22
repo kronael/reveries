@@ -57,7 +57,10 @@ func TestListNameable(t *testing.T) {
 		{"(face:abc.0) and year:2024", true},
 		{`tag:"face:paint" and face:abc.0`, true},
 		{`tag:'a \\ path' and face:abc.0`, true},
-		{"not face:abc.0", true},
+		{"not face:abc.0", false},
+		{"face:abc.0 or year:2024", false},
+		{"(face:abc.0 or face:def.0) and year:2024", false},
+		{"face:abc.0 and (year:2024 or year:2025)", true},
 		{"person:m1", false},
 		{"person:m1 and face:abc.0", true},
 	} {

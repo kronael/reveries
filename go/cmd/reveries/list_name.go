@@ -19,13 +19,21 @@ func listName(text string) (title string, nameable bool) {
 	if err != nil {
 		return text, false
 	}
-	query.TraverseAST(parsed, query.TraverseOptions{Before: func(node *query.Node) *query.Node {
-		if node.Type == "keyValue" && node.Key == "face" {
-			nameable = true
-		}
-		return nil
-	}})
-	return listTitle(text, parsed), nameable
+	return listTitle(text, parsed), hasRequiredFace(parsed)
+}
+
+func hasRequiredFace(node *query.Node) bool {
+	switch node.Type {
+	case "keyValue":
+		return node.Key == "face"
+	case "query", "paren":
+		child, _ := node.Value.(*query.Node)
+		return child != nil && hasRequiredFace(child)
+	case "terms", "and":
+		return slices.ContainsFunc(node.Value.([]*query.Node), hasRequiredFace)
+	default:
+		return false
+	}
 }
 
 func listTitle(text string, parsed *query.Node) string {
