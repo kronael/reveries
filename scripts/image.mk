@@ -5,6 +5,8 @@ INFERENCE_IMAGE ?= reveries-inference:local
 INFERENCE_CORPUS_DIR ?= /srv/data/reveries/photos
 SOURCE_COMMIT ?= $(shell git rev-parse --verify HEAD)$(shell git diff --quiet HEAD -- || echo -dirty)
 
+SOURCE_VERSION ?= $(shell git describe --tags --abbrev=0 2>/dev/null || echo development)
+
 DOCKER_IMAGE_COMMAND := $(strip $(DOCKER_PRIVILEGE) $(DOCKER_BIN))
 
 .PHONY: image image-check image-reveries image-inference image-test
@@ -30,6 +32,7 @@ image-reveries:
 	timeout --foreground 30m $(DOCKER_IMAGE_COMMAND) build \
 		--memory 2g --file Dockerfile \
 		--build-arg SOURCE_COMMIT="$(SOURCE_COMMIT)" \
+		--build-arg SOURCE_VERSION="$(SOURCE_VERSION)" \
 		--tag "$(REVERIES_IMAGE)" .
 
 image-inference:

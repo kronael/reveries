@@ -1,0 +1,10 @@
+{{define "title"}}About Reveries{{end}}
+{{define "content"}}
+<h1>About Reveries</h1>
+<p>A private photo and video gallery.</p>
+<dl class="build-info">
+  <dt>Version</dt><dd>{{.Version}}</dd>
+  <dt>Commit</dt><dd><code>{{.Commit}}</code></dd>
+  {{if .Built}}<dt>Build date</dt><dd>{{.Built}}</dd>{{end}}
+</dl>
+{{end}}

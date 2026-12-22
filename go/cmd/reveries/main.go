@@ -647,6 +647,7 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 
 	outer := http.NewServeMux()
+	outer.Handle("/about", methods(http.HandlerFunc(gallery.handleAbout), http.MethodGet, http.MethodHead))
 	for _, path := range []string{"/privacy", "/terms"} {
 		outer.Handle(path, methods(http.HandlerFunc(gallery.handlePolicy), http.MethodGet, http.MethodHead))
 	}

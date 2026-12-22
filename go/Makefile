@@ -4,6 +4,7 @@ GO ?= go
 STATICCHECK ?= $(CURDIR)/dist/staticcheck
 GOVULNCHECK ?= $(CURDIR)/dist/govulncheck
 TEST_PACKAGES ?= ./...
+SOURCE_VERSION ?= $(shell git describe --tags --abbrev=0 2>/dev/null || echo development)
 
 prepare:
 	$(GO) mod download
@@ -11,7 +12,7 @@ prepare:
 
 build:
 	mkdir -p dist
-	$(GO) build -o dist/reveries ./cmd/reveries
+	$(GO) build -ldflags="-X main.buildVersion=$(SOURCE_VERSION)" -o dist/reveries ./cmd/reveries
 
 test:
 	$(GO) test -race -count=1 $(TEST_PACKAGES)

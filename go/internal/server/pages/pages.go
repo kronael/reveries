@@ -12,12 +12,24 @@ import (
 var files embed.FS
 
 var (
+	about   = template.Must(template.ParseFS(files, "base.html", "about.html"))
 	admin   = template.Must(template.ParseFS(files, "base.html", "admin.html"))
 	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
 	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
 	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
 	denied  = template.Must(template.ParseFS(files, "base.html", "denied.html"))
 )
+
+type AboutData struct {
+	AssetBase string
+	Version   string
+	Commit    string
+	Built     string
+}
+
+func About(writer http.ResponseWriter, data AboutData) error {
+	return render(writer, http.StatusOK, about, data)
+}
 
 // SignInData holds the password and provider sign-in form data.
 type SignInData struct {

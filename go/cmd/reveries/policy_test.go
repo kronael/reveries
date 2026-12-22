@@ -29,6 +29,10 @@ func TestPolicyPagesArePublic(t *testing.T) {
 				`href="` + mount.base + `auth/google?`,
 				`>Sign in with Google</a>`,
 			}},
+			{"/about", []string{
+				"<h1>About Reveries</h1>", "<dt>Version</dt><dd>development</dd>", "<dt>Commit</dt>",
+				`href="https://github.com/kronael"`, `href="https://github.com/kronael/reveries"`,
+			}},
 			{"/privacy", []string{
 				"<h1>Privacy policy</h1>", `datetime="2026-12-22"`,
 				"<code>openid</code>", "read your Google account ID from Google over HTTPS",

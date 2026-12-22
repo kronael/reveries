@@ -3,7 +3,8 @@ set -euo pipefail
 
 BUILD_COMMIT=${BUILD_COMMIT:-$(git rev-parse HEAD)}
 BUILD_CREATED=${BUILD_CREATED:-$(git show -s --format=%cI HEAD)}
-ldflags="-s -w -X main.buildCommit=${BUILD_COMMIT}"
+BUILD_VERSION=${BUILD_VERSION:-$(git describe --tags --abbrev=0 2>/dev/null || echo development)}
+ldflags="-s -w -X main.buildCommit=${BUILD_COMMIT} -X main.buildVersion=${BUILD_VERSION}"
 ldflags+=" -X main.buildCreated=${BUILD_CREATED}"
 if [[ "${GITHUB_ACTIONS:-}" == true ]]
 then

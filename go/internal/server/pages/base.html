@@ -64,6 +64,9 @@ img { display: block; width: 72px; height: 72px; object-fit: cover; border-radiu
 small, .note { color: var(--ink-2); }
 [role="alert"] { color: var(--danger); }
 code { overflow-wrap: anywhere; }
+.build-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 20px; margin-block: 24px; }
+.build-info dt { color: var(--ink-2); }
+.build-info dd { margin: 0; }
 .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 3px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
@@ -109,6 +112,7 @@ body > main { width: 100%; }
 </main>
 <footer class="site-footer">
   <a href="{{.AssetBase}}"><img src="{{.AssetBase}}logo.svg" alt="">Reveries</a>
+  <a href="{{.AssetBase}}about">About</a>
   <a href="{{.AssetBase}}privacy">Privacy</a>
   <a href="{{.AssetBase}}terms">Terms</a>
   <a href="https://github.com/kronael">Author</a>

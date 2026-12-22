@@ -17,6 +17,8 @@ RUN pnpm --filter @home-gallery/webapp build
 FROM golang:1.27.5-bookworm AS server
 
 ARG SOURCE_COMMIT=unknown
+ARG SOURCE_VERSION=development
+ARG SOURCE_CREATED
 
 WORKDIR /build/go
 
@@ -26,7 +28,7 @@ RUN go mod download
 COPY go/ ./
 
 RUN CGO_ENABLED=0 go build -trimpath \
-  -ldflags="-s -w -X main.buildCommit=${SOURCE_COMMIT} -X main.buildCreatedBy=container" \
+  -ldflags="-s -w -X main.buildCommit=${SOURCE_COMMIT} -X main.buildVersion=${SOURCE_VERSION} -X main.buildCreated=${SOURCE_CREATED} -X main.buildCreatedBy=container" \
   -o /out/reveries ./cmd/reveries
 
 FROM debian:bookworm-slim
