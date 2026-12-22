@@ -367,7 +367,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .user-directory .group-rail:not(:has(> .group-card)) { padding: 0; }
 
 .site-footer {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px;
   border-top: 1px solid var(--line); padding-block: var(--space-2); margin-top: var(--space-4);
   font-size: 14px; scroll-snap-align: end;
 }
