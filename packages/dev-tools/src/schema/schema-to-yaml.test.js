@@ -507,6 +507,22 @@ test('renderYaml()', async t => {
 
   })
 
+  await t.test('required allOf objects include required fields from every branch', () => {
+    const output = []
+    const allOf = [
+      {type: 'object', required: ['host'], properties: {host: {type: 'string', default: 'localhost'}}},
+      {type: 'object', required: ['port'], properties: {port: {type: 'number', default: 3000}}},
+    ]
+    renderYaml({
+      type: 'object',
+      required: ['server'],
+      properties: {server: {allOf}, example: {allOf}},
+    }, output)
+    assert.deepEqual(output.filter(line => !line.trimStart().startsWith('#') && line), [
+      'server:', '  host: localhost', '  port: 3000',
+    ])
+  })
+
   await t.test('full', async t => {
 
     await t.test('spacing first level for object', async () => {

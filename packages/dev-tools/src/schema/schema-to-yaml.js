@@ -65,6 +65,18 @@ export function renderYaml(schema, output) {
  * @param {boolean} isArrayItem
  */
 function expandNode(parent, schema, name = '', depth = 0, isArrayItem = false, isObjectProperty = false) {
+  const allOf = schema.allOf
+  if (allOf?.length && allOf.every(branch => !branch.type || branch.type == 'object') &&
+      (schema.type == 'object' || allOf.some(branch => branch.type == 'object' || branch.properties))) {
+    const branches = [schema, ...allOf]
+    schema = {
+      ...schema,
+      type: 'object',
+      properties: Object.assign({}, ...branches.map(branch => branch.properties)),
+      required: branches.flatMap(branch => branch.required || []),
+    }
+  }
+
   if (schema.type == 'object' && typeof schema.properties == 'object') {
     const object = new YamlNode(parent, schema, name, depth)
     for (const [key, value] of Object.entries(schema.properties)) {
