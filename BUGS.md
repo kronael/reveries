@@ -62,26 +62,6 @@ paginated client receives, and `/api/database.json` is a JSON contract.
 - **Default if nothing is decided:** (b).
 - no test — design.
 
-## RV40 — Unknown comparisons must fail closed (2026-09-28, decided)
-
-An explicit key defines the caller's scope. Ignoring a misspelled key can
-return plausible results outside that scope. Decision D5 requires a hard
-error for an unsupported comparison.
-
-Go serves browser search, suggestions, and database queries. A `cmp` no table
-or plugin serves, a `keyValue` no rule rewrites, or a list, exists or count
-expression nothing serves, returns HTTP 400.
-
-- **Severity:** high
-- **Scope:** query API
-- **Affected:** every query naming a key no plugin handles
-- **Source:** `go/internal/query/context.go` `UnknownKeyError`, `go/internal/server/query_context.go`
-- **Status:** decided
-- **Fix:** unknown comparisons fail with `Unknown cmp mapping. key=<key>, op=<op>`.
-  The database route wraps this in `Failed to filter database with query`.
-  `go/cmd/reveries/query_test.go` and `tests/e2e/specs/search.spec.js` pin the
-  error contract; `go/cmd/reveries/search_test.go` covers the page route.
-
 ## RV41 — Search text and database text have distinct contracts (2026-09-28, decided)
 
 Bare text on the search and suggestion routes means semantic search. Go

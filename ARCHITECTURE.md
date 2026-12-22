@@ -790,9 +790,10 @@ An explicit `semantic:` term works on both paths.
 
 Compiled similar-image and face plugins resolve their seeds inside the same
 user-filtered generation. Hidden and missing seeds both yield no matches.
-Unknown comparison keys and operators return HTTP 400, and so does a query
-whose parse passes 50,000 Earley states (`query too complex`). Other unsupported
-constructs retain the limits recorded in [BUGS.md](BUGS.md).
+An unsupported comparison returns HTTP 400 with
+`Unknown cmp mapping. key=<key>, op=<op>`. The database route wraps this in
+`Failed to filter database with query`. A query whose parse passes 50,000
+Earley states also returns HTTP 400 (`query too complex`).
 
 The [query reference](QUERIES.md) defines syntax, ordering, vector identity,
 model thresholds, and errors. See [search transforms](go/internal/server/search_query.go),
