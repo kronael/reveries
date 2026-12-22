@@ -18,7 +18,7 @@ test.describe('slideshow effects', () => {
     const ids = body.items.map(item => item.id)
     for (const [index, item] of body.items.entries()) {
       expect(item.transition.from).toBe(ids[(index + ids.length - 1) % ids.length])
-      expect(['fade', 'wipe', 'zoom']).toContain(item.transition.id)
+      expect(['fade', 'wipe', 'zoom', 'aperture', 'dip']).toContain(item.transition.id)
       expect(item.transition.ms).toBeLessThanOrEqual(600)
     }
     const main = page.getByRole('main', { name: 'Slideshow' })

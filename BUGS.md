@@ -144,18 +144,6 @@ therefore runs without embeddings, objects and faces until the next restart.
   Retry only those URLs with the existing loader and publish a complete registry
   before switching readiness to HTTP 200.
 
-## RV223 — The slideshow gate rejects two scheduled transitions (2026-12-22, open)
-
-The scheduler can select `aperture` or `dip`. The browser test accepts only
-`fade`, `wipe` and `zoom`, so its result depends on the generated plan.
-
-- **Severity:** low
-- **Scope:** local end-to-end gate
-- **Affected:** slideshow plans containing aperture or dip
-- **Source:** `tests/e2e/specs/slideshow-effects.spec.js:21`, `go/internal/slideshow/effects.go:36`
-- **Status:** open
-- **Fix:** include both scheduled transitions in the test's accepted effects.
-
 ## RV225 — `make icons` needs ImageMagick 7 (2026-12-22, open)
 
 The target calls `magick`, which Debian bookworm's ImageMagick 6 package does
