@@ -304,7 +304,7 @@ func serviceSource(name string, modules []string) string {
 	descriptor, _ := json.Marshal(map[string]any{
 		"name": name, "version": "1.0.0", "apiVersion": "1.0",
 		"capabilities": []any{map[string]any{
-			"name": "metadata", "hooks": hooks,
+			"name": name + ".metadata", "hooks": hooks,
 			"entrySuffix": strings.ToLower(name) + ".json",
 			"mediaTypes":  []string{"image", "rawImage", "video"},
 			"fields": []any{map[string]any{

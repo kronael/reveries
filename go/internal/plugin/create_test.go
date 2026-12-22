@@ -153,6 +153,7 @@ func TestGeneratedServiceServesDescriptorSchemaHealthAndExtraction(t *testing.T)
 	var descriptor struct {
 		Name         string `json:"name"`
 		Capabilities []struct {
+			Name   string                      `json:"name"`
 			Hooks  []string                    `json:"hooks"`
 			Fields []struct{ From, To string } `json:"fields"`
 		} `json:"capabilities"`
@@ -163,6 +164,7 @@ func TestGeneratedServiceServesDescriptorSchemaHealthAndExtraction(t *testing.T)
 	}
 	if response.StatusCode != http.StatusOK || descriptor.Name != "Colour" ||
 		len(descriptor.Capabilities) != 1 ||
+		descriptor.Capabilities[0].Name != "Colour.metadata" ||
 		strings.Join(descriptor.Capabilities[0].Hooks, ",") != "extractor,database" ||
 		len(descriptor.Capabilities[0].Fields) != 1 ||
 		descriptor.Capabilities[0].Fields[0].To != "plugin.colour" {
@@ -181,7 +183,7 @@ func TestGeneratedServiceServesDescriptorSchemaHealthAndExtraction(t *testing.T)
 			t.Fatalf("route=%s status=%d body=%s", route, response.StatusCode, data)
 		}
 	}
-	response, err = http.Post(baseURL+"/extract?capability=metadata", "image/jpeg", strings.NewReader("jpeg"))
+	response, err = http.Post(baseURL+"/extract?capability=Colour.metadata", "image/jpeg", strings.NewReader("jpeg"))
 	if err != nil {
 		t.Fatal(err)
 	}
