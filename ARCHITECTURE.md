@@ -816,9 +816,10 @@ does not load runtime `.so` files or backend JavaScript modules. See the
 [compiled registry](go/internal/plugins/compiled.go) and
 [dependency resolver](go/internal/plugins/resolve.go).
 
-An HTTP plugin is configured by loopback base URL. Plugin and inference HTTP
-clients connect directly to a numeric loopback address (`localhost` uses
-`127.0.0.1`), including when following a redirect. Reveries fetches `GET /plugin.json`
+Plugin and inference clients resolve the configured host and require every address
+to be loopback, RFC 1918 IPv4, or IPv6 unique-local. They dial a validated IP
+directly and apply the same rule to redirects. Link-local destinations are
+excluded because they can expose host infrastructure services. Reveries fetches `GET /plugin.json`
 and each declared extraction schema. The descriptor declares capabilities,
 artifact suffixes, media types, hooks, dependencies, and destination field
 paths. A service does not ship a mapper module. Remote descriptors bind only
