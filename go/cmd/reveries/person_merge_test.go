@@ -242,3 +242,11 @@ func TestResolveMissingNamedPersonDoesNotUseAnchors(t *testing.T) {
 		t.Fatal("missing named person resolved through an old face anchor")
 	}
 }
+
+func TestWipedFaceSeedStillResolvesSurvivingAnchor(t *testing.T) {
+	card := &personCard{faces: map[string]bool{"survivor.0:0,0,1,1": true}}
+	got := resolvePerson(map[string]*personCard{"face:survivor.0": card}, events.Action{Action: "face:", Value: "survivor.0:0,0,1,1"})
+	if got != card {
+		t.Fatal("wiping the seed lost the surviving face")
+	}
+}
