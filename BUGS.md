@@ -25,8 +25,8 @@ vocabulary on 2026-09-28. These four are what was deliberately left behind.
 - **Affected:** anyone reading the config or an error message after the docs
 - **Source:** `go/internal/cli/defaults.go`, `go/internal/cli/commands.go`, `go/internal/server/text_embed.go`, `go/internal/server/semantic.go`, `go/internal/server/search_query.go`
 - **Status:** proposed
-- **Fix:** rename to `extractor.inference` with the old key accepted for one
-  release, and move the CLI and error prose in the same change.
+- **Fix:** Keep the configuration key, CLI flag and error strings. Change only the
+  flag help text from “ML API” to “inference service” and update its help fixture.
 
 ## RV51 — Plugin state has no view in the webapp (2026-09-28, proposed)
 
