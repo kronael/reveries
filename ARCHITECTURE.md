@@ -449,8 +449,10 @@ credentials.
 A session is a random value of at least 256 bits mapped to a username and an
 expiry, held in memory for 30 days. A restart ends these sessions.
 A provider sign-in redirects to the provider for authentication. The cookie
-`reveries_session` is `HttpOnly`, `Secure` and `SameSite=Lax`, with `Path` the
-path of `server.publicUrl`, or the browser base path without one. The server
+`reveries_session` is `HttpOnly` and `SameSite=Lax`, with `Path` the path of
+`server.publicUrl`, or the browser base path without one. Cookies use `Secure`
+by default. An explicit HTTP `server.publicUrl` permits sending the session
+over cleartext HTTP. The server
 draws every session value fresh and never adopts a value that arrives in a
 cookie. `POST /auth/logout` deletes the session, clears the cookie and
 redirects to the base path.

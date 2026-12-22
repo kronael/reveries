@@ -137,11 +137,15 @@ func TestASessionCookieIsFreshAndCarriesTheFlagsOfThePublicBase(t *testing.T) {
 }
 
 func TestAnHTTPPublicURLKeepsTheSessionCookieUsable(t *testing.T) {
-	gallery := newGallery(t, "server:\n  publicUrl: http://azrael.local/\n")
-	recorder := httptest.NewRecorder()
-	gallery.startSession(recorder, "bob")
-	if cookie := cookieNamed(recorder, sessionCookie); cookie == nil || cookie.Secure {
-		t.Fatalf("session cookie on an http publicUrl: %+v", cookie)
+	for _, scheme := range []string{"http", "HTTP"} {
+		t.Run(scheme, func(t *testing.T) {
+			gallery := newGallery(t, "server:\n  publicUrl: "+scheme+"://azrael.local/\n")
+			recorder := httptest.NewRecorder()
+			gallery.startSession(recorder, "bob")
+			if cookie := cookieNamed(recorder, sessionCookie); cookie == nil || cookie.Secure {
+				t.Fatalf("session cookie on an HTTP publicUrl: %+v", cookie)
+			}
+		})
 	}
 }
 
