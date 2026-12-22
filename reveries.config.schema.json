@@ -682,11 +682,13 @@
                         "type": "string"
                       },
                       "invite": {
-                        "description": "Pending sign-in invite token, written by the server",
+                        "description": "Legacy invite token accepted on read",
+                        "deprecated": true,
                         "type": "string"
                       },
                       "invited": {
-                        "description": "RFC 3339 time the invite was made, written by the server",
+                        "description": "Legacy invite time accepted on read",
+                        "deprecated": true,
                         "type": "string"
                       }
                     }
@@ -695,7 +697,7 @@
               }
             },
             "usersFile": {
-              "description": "YAML list of users, in the shape of users[] items, that the server reads at start and rewrites on every user edit. Exclusive with users. The file has to exist and name at least one admin. Resolved like events.file.",
+              "description": "YAML users list in the shape of users[] items, or mapping with users and invites. The server reads it at startup and rewrites it on every user, profile or invite edit. Exclusive with users. The file has to exist and name at least one admin. Resolved like events.file.",
               "type": "string",
               "examples": [
                 "{configDir}/users.yml"

@@ -196,7 +196,8 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
-| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `invite`, `cancel-invite`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
+| `POST /admin/invites`, `POST /admin/invites/revoke` | Create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
+| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 
 The routes work at `/` and behind a proxy that strips `/reveries/`, and
@@ -279,7 +280,7 @@ Account routes also return 403. Its browser page state omits `user` and adds
   the password form, links to configured providers, and links to the policies.
   An unauthorized browser navigation shows sign-in without a Basic challenge.
   API clients can send Basic credentials directly. `GET /auth/sign-in`
-  accepts a local return path and passes invites to the provider links.
+  accepts a local return path. A valid invite shows only the configured providers.
 
 ### Trusted proxies decide whose X-Forwarded-For is read
 
@@ -307,7 +308,7 @@ for a tag, `path = "2024/holiday"` for one folder, `path = holiday or path ~
 holiday/` for a folder and its subfolders, `index = family` for a source, and
 `and`, `not` and parentheses combine them. `~` means contains, so
 `path ~ holiday/` also matches `archive/holiday/day1`. A user without a
-filter sees everything. There is no grant record and no per-photo permission.
+filter sees everything. The invite grant supplies the initial filter for each account it creates.
 
 | Route | A hidden entry |
 | --- | --- |
@@ -356,10 +357,10 @@ the viewer and `/share/<entry id>` pages do not offer this action.
 
 ### Users live in one file the server owns
 
-`server.auth.usersFile` names a YAML list of users. It excludes
+`server.auth.usersFile` names the YAML users file. It excludes
 `server.auth.users`, and setting both is a startup error. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
-`facebook`, `invite`, `invited`, `share` and `follows`. Each name in `follows`
+`facebook`, `share` and `follows`. Each name in `follows`
 matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. Usernames are unique ignoring
@@ -368,7 +369,7 @@ collisions such as `alice` and `Alice`, because tag queries compare names
 ignoring case. Stored usernames keep their spelling. A password is
 `{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
 `{SHA256-salted}`. A user
-with no password, no provider id, no invite and no share token cannot sign in, and the admin
+with no password, no provider id and no share token cannot sign in, and the admin
 page says so. Inline `server.auth.users` stay for a static setup: their admin
 and account pages are read-only.
 
@@ -376,7 +377,7 @@ At startup the file has to exist, list at least one user and one admin, and
 name each provider id once. A save by the admin page or the account page runs
 in this order:
 
-1. Apply the edit to a copy of the list and check the same rules.
+1. Apply the edit to a copy of the users and invites and validate both.
 2. Build a new gate and query executor from the list. Each filter has to
    parse, and a dry run against no entries refuses an expression nothing
    serves. A failure is 400 on the page, names the user, and writes nothing.
@@ -421,7 +422,7 @@ on its next request. See [Users browse](go/cmd/reveries/browse_users.go) and
 [follow writes](go/cmd/reveries/account.go).
 
 The admin page lists one stacked form per user with the filter, admin flag, new
-password, provider state, invite link, and the count of photos the user sees.
+password, provider state, and the count of photos the user sees.
 A table below it counts, per source, directory and tag, the photos each user
 and `anonymous` sees; each group stops at 200 rows. The page is server HTML
 with forms and no script.
@@ -478,8 +479,8 @@ The server registers one route pair per provider name in this table. A
 provider that is not configured answers 404 on both routes, and the sign-in
 page shows no link for it.
 
-1. `GET /auth/<provider>?return=&invite=` checks that an `invite` belongs to a
-   user and has not expired, else 400. It keeps a pending sign-in in memory for
+1. `GET /auth/<provider>?return=&invite=` checks the invite token, expiry and
+   remaining uses. An unusable invite returns 400. It keeps a pending sign-in in memory for
    ten minutes under a fresh `state` of at least 256 bits, and sets the
    `reveries_state` cookie to that state. At most 1000 sign-ins wait, and the
    1001st gets 503. The limit is shared across providers and clients, and only
@@ -496,10 +497,13 @@ page shows no link for it.
    secret, where the table says so, and reads the id field as a non-empty
    string. It discards the token. Each call has a 10 s timeout and a 1 MiB
    limit. Any failure is 400 with one sentence, no session and no binding.
-4. With an invite, the server writes the id on the invited user and deletes
-   `invite` and `invited`, through the save above. A gone or expired invite,
-   or an id already on another user, is 400 and binds nothing.
-5. The server looks up the user by the provider's id key. An id with no user
+4. With an invite, the server checks the current grant and provider ID under
+   the users mutex. A valid redemption creates a user with an assigned
+   username, the provider ID, and the grant's filter and admin flag. One file
+   save publishes the new user and increments `used`. A successful callback
+   starts a session and redirects to Account. An unusable grant or linked ID
+   returns 400. A failed save returns 500.
+5. For ordinary sign-in, the server looks up the user by provider ID. An id with no user
    gets the no-user page, 403, naming the provider and the id. Otherwise the
    server starts a session and redirects to the return path.
 
@@ -507,13 +511,16 @@ The return path has to start with the public base path, hold no `\`, no `//`,
 no control character and no `..` segment, and be at most 2048 bytes. Any other
 value becomes the base path, so a redirect cannot leave the gallery.
 
-The admin page makes an invite for one user: `invite`, a random value of at
-least 128 bits, and `invited`, an RFC 3339 time. The page shows the link
-`<publicUrl>auth/sign-in?invite=<token>`. The link opens the sign-in page and
-works once, for seven days. A new invite replaces the old one, and Cancel
-deletes it. Unlink deletes a provider id and ends the user's sessions. An
-account id binds to one user per provider. The invite exists to bind: it
-reads no address, name or picture from the provider.
+The users file is a YAML sequence when it has no invites. Otherwise it is a
+mapping with `users` and `invites` sequences. Each invite has a unique
+`token`, a UTC RFC 3339 `expires`, `maxUses`, `used`, and optional `filter`
+and `admin`. The reader accepts legacy user keys `invite` and `invited`
+for decoding only. The file is saved with mode 0600.
+
+Admin issues a link at `<publicUrl>auth/sign-in?invite=<token>`. Revocation
+removes the invite and leaves created accounts active. Account saves display
+names and pictures independently. Its picker pages through visible photos
+with a 128 px preview and checks visibility again on save.
 
 Four facts stay unchecked until the first sign-in with real keys. Facebook may
 need a GET for its token endpoint, and may refuse a Bearer header on `/me`. The

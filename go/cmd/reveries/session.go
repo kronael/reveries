@@ -174,6 +174,12 @@ func (gallery *Gallery) handleSignIn(writer http.ResponseWriter, request *http.R
 		return
 	}
 	query := request.URL.Query()
+	if query.Has("invite") {
+		if !gallery.isInviteActive(query.Get("invite")) || len(gallery.providerNames()) == 0 {
+			gallery.refuseInvite(writer, false)
+			return
+		}
+	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
 	gallery.renderSignIn(writer, http.StatusOK, returnTo, returnTo, query.Get("invite"), "")
 }
@@ -197,7 +203,7 @@ func (gallery *Gallery) handlePasswordSignIn(writer http.ResponseWriter, request
 		if status == http.StatusTooManyRequests {
 			message = "Too many attempts. Try again in 15 minutes."
 		}
-		gallery.renderSignIn(writer, status, returnTo, returnTo, request.PostFormValue("invite"), message)
+		gallery.renderSignIn(writer, status, returnTo, returnTo, "", message)
 		return
 	}
 	writer.Header().Set("Cache-Control", "no-store")
@@ -262,7 +268,8 @@ func (gallery *Gallery) renderSignIn(
 	}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {
-		query.Set("invite", invite)
+		setInviteHeaders(writer)
+		query = url.Values{"invite": {invite}}
 	}
 	for _, name := range gallery.providerNames() {
 		provider := pages.SignInProvider{

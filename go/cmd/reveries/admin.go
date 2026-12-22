@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,11 +34,11 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		"/admin/users/{name}/delete": methods(
 			http.HandlerFunc(gallery.handleAdminDelete), http.MethodPost,
 		),
-		"/admin/users/{name}/invite": methods(
-			http.HandlerFunc(gallery.handleAdminInvite), http.MethodPost,
+		"/admin/invites": methods(
+			http.HandlerFunc(gallery.handleAdminInviteCreate), http.MethodPost,
 		),
-		"/admin/users/{name}/cancel-invite": methods(
-			http.HandlerFunc(gallery.handleAdminCancelInvite), http.MethodPost,
+		"/admin/invites/revoke": methods(
+			http.HandlerFunc(gallery.handleAdminInviteRevoke), http.MethodPost,
 		),
 		"/admin/users/{name}/share": methods(
 			http.HandlerFunc(gallery.handleAdminShare), http.MethodPost,
@@ -233,19 +234,79 @@ func (gallery *Gallery) editAdminUser(
 	redirect(writer, back)
 }
 
-func (gallery *Gallery) handleAdminInvite(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", "invited", func(user *userConfig) error {
-		user.Invite = rand.Text()
-		user.Invited = time.Now().UTC().Format(time.RFC3339)
-		return nil
+func (gallery *Gallery) handleAdminInviteCreate(writer http.ResponseWriter, request *http.Request) {
+	setInviteHeaders(writer)
+	if err := parseForm(writer, request); err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+		return
+	}
+	expires, timeErr := time.Parse(inviteExpiryLayout, request.PostFormValue("expires"))
+	maxUses, countErr := strconv.Atoi(request.PostFormValue("maxUses"))
+	if timeErr != nil || !time.Now().Before(expires) || countErr != nil || maxUses < 1 {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest,
+			"Choose a future expiry in UTC and a positive number of uses.", "./")
+		return
+	}
+	if len(gallery.providerNames()) == 0 {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, "Configure a sign-in provider to create invites.", "./")
+		return
+	}
+	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Admin: request.PostFormValue("admin") != ""}
+	if filter := strings.TrimSpace(request.PostFormValue("filter")); filter != "" {
+		invite.Filter = &filter
+		if err := gallery.validateInviteFilter(invite.Filter); err != nil {
+			gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+			return
+		}
+	}
+	gallery.editAdminInvites(writer, request, "./", func(invites []inviteConfig) []inviteConfig {
+		for {
+			invite.Token = rand.Text()
+			if inviteIndex(invites, invite.Token) < 0 {
+				return append(invites, invite)
+			}
+		}
 	})
 }
 
-func (gallery *Gallery) handleAdminCancelInvite(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", "", func(user *userConfig) error {
-		user.Invite, user.Invited = "", ""
+func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, request *http.Request) {
+	setInviteHeaders(writer)
+	if err := parseForm(writer, request); err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "../")
+		return
+	}
+	token := request.PostFormValue("token")
+	gallery.editAdminInvites(writer, request, "../", func(invites []inviteConfig) []inviteConfig {
+		return slices.DeleteFunc(invites, func(invite inviteConfig) bool {
+			return invite.Token == token
+		})
+	})
+}
+
+func (gallery *Gallery) editAdminInvites(
+	writer http.ResponseWriter, request *http.Request, back string,
+	edit func([]inviteConfig) []inviteConfig,
+) {
+	username, _ := server.RequestUser(request.Context())
+	demoted := false
+	err := gallery.editUsersFile(func(snapshot *usersFile) error {
+		index := userIndex(snapshot.Users, username)
+		if index < 0 || !snapshot.Users[index].Admin {
+			demoted = true
+			return fmt.Errorf("only an admin may manage invites")
+		}
+		snapshot.Invites = edit(snapshot.Invites)
 		return nil
 	})
+	if demoted {
+		writeError(writer, http.StatusForbidden, err.Error())
+		return
+	}
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), back)
+		return
+	}
+	redirect(writer, back+"#invites")
 }
 
 func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
@@ -279,6 +340,7 @@ func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *h
 func (gallery *Gallery) renderAdmin(
 	writer http.ResponseWriter, request *http.Request, status int, message, base string,
 ) {
+	setInviteHeaders(writer)
 	data, err := gallery.adminData(request)
 	if err == nil {
 		data.Error = message
@@ -339,6 +401,29 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		Span:      len(columns) + 1,
 		Groups:    whoSeesWhat(generation, seen),
 	}
+	now := time.Now().UTC()
+	data.CanCreateInvite = data.Editable && len(gallery.providerNames()) > 0
+	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
+	for _, invite := range current.invites {
+		shown := pages.AdminInvite{
+			Token: invite.Token, Expires: invite.Expires.UTC().Format("2006-01-02 15:04 UTC"),
+			Admin: invite.Admin, Filter: "All photos",
+		}
+		if invite.Filter != nil && *invite.Filter != "" {
+			shown.Filter = *invite.Filter
+		}
+		switch {
+		case !now.Before(invite.Expires):
+			shown.Status = "Expired"
+		case invite.Used == invite.MaxUses:
+			shown.Status = "Exhausted"
+		default:
+			shown.Status = "Active"
+			shown.UsesLeft = invite.MaxUses - invite.Used
+			shown.Link = gallery.inviteLink(invite.Token)
+		}
+		data.Invites = append(data.Invites, shown)
+	}
 	for _, user := range current.users {
 		filter := ""
 		if user.Filter != nil {
@@ -346,14 +431,13 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		}
 		links := gallery.links(user)
 		shown := pages.AdminUser{
-			Username:  user.Username,
-			Name:      user.Name,
-			Filter:    filter,
-			Admin:     user.Admin,
-			Access:    access[user.Username],
-			CanShare:  !user.Admin && strings.TrimSpace(filter) != "",
-			Links:     links,
-			CanInvite: slices.ContainsFunc(links, func(link pages.Link) bool { return !link.Linked }),
+			Username: user.Username,
+			Name:     user.Name,
+			Filter:   filter,
+			Admin:    user.Admin,
+			Access:   access[user.Username],
+			CanShare: !user.Admin && strings.TrimSpace(filter) != "",
+			Links:    links,
 		}
 		var signIn []string
 		if user.Password != "" {
@@ -362,15 +446,6 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		for _, link := range links {
 			if link.Linked {
 				signIn = append(signIn, link.Label)
-			}
-		}
-		if user.Invite != "" && len(links) > 0 {
-			shown.InviteLink = gallery.inviteLink(user.Invite)
-			shown.InviteNote = inviteNote(user)
-			if shown.InviteNote == "expired" {
-				signIn = append(signIn, "Invite expired")
-			} else {
-				signIn = append(signIn, "Invite pending")
 			}
 		}
 		if user.Share != "" {
@@ -382,9 +457,6 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.SignIn = "No sign-in"
 		} else {
 			shown.SignIn = strings.Join(signIn, " · ")
-		}
-		if shown.InviteLink != "" && request.URL.Query().Get("invited") == user.Username {
-			shown.Notice = "Invite link created for " + user.Username + "."
 		}
 		if user.Username == noticeUser {
 			shown.Notice, data.Notice = noticeText, ""

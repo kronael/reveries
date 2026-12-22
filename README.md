@@ -204,8 +204,8 @@ server:
       clientSecret: <client secret>
 ```
 
-- `server.auth.usersFile` is a YAML list of users that the server reads at
-  start and rewrites on every edit on the admin or account page. The file has
+- `server.auth.usersFile` names the YAML file that the server reads at
+  startup and saves when users, invites or profiles change. The file has
   to exist and list one admin. Inline `server.auth.users` work too, and the
   admin and account pages then only read them. Setting both is an error.
 - `server.auth.rules` decide which addresses need no credentials. The default
@@ -237,10 +237,13 @@ users file with mode 0600, set `usersFile`, and start the server:
 
 Enter these credentials on the sign-in page and open the admin page from Settings to add users, set filters
 and passwords, and see who sees what. A quoted password `"{PLAIN}secret"`
-also works until its owner changes it on the account page at `/auth/`. To let a
-person sign in with Google or Facebook, choose Invite on their form and send
-the link once. The link works for seven days and binds the first account that
-uses it.
+also works until its owner changes it on the account page at `/auth/`.
+
+On Admin, open Invites and choose Create invite. Enter the photo filter,
+expiry in UTC and maximum number of accounts. Select Admin only for people
+who should manage users and invites. Copy the link and send it to the
+recipients. Each recipient signs in with Google or Facebook, then chooses a
+display name and picture in Account. Revoke a link to close it to new accounts.
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their

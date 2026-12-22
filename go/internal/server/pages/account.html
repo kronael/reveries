@@ -3,6 +3,7 @@
 <header class="page-heading">
   <h1>Account</h1>
   <div class="account-actions">
+    <a href="{{.AssetBase}}">Back to gallery</a>
     {{if .Admin}}<a href="../admin/">Admin</a>{{end}}
     {{if .SignOut}}<form method="post" action="logout">
       <button type="submit">Sign out</button>
@@ -22,10 +23,38 @@
   <h2>Name and picture</h2>
   <form method="post" action="account">
     <label>Name<input name="name" value="{{.Name}}" autocomplete="name"></label>
-    <label>Picture (photo ID)<input name="picture" value="{{.Picture}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note">Choose “Use as my picture” on a photo, or clear this field to remove it.</p>
     <button class="primary" type="submit">Save</button>
   </form>
+  {{if .Proposed.ID}}
+  <form method="post" action="account">
+    <img src="{{.Proposed.Preview}}" alt="Proposed picture">
+    <input type="hidden" name="picture" value="{{.Proposed.ID}}">
+    <button type="submit">Use this picture</button>
+  </form>
+  {{end}}
+  {{if .Picking}}
+  <h3>Choose picture</h3>
+  {{if .Pictures}}
+  <form method="post" action="account" class="picture-grid">
+    {{range .Pictures}}
+    <button type="submit" name="picture" value="{{.ID}}" aria-label="Choose picture">
+      <img src="{{.Preview}}" alt="" loading="lazy" width="128" height="128">
+    </button>
+    {{end}}
+  </form>
+  {{else}}<p>No photos to choose from.</p>{{end}}
+  <div class="account-actions">
+    {{if .Previous}}<a href="{{.Previous}}">Previous photos</a>{{end}}
+    {{if .Next}}<a href="{{.Next}}">Next photos</a>{{end}}
+    <a href="./">Close picker</a>
+  </div>
+  {{else}}<a class="button secondary" href="?pick=1&amp;offset=0">Choose picture</a>{{end}}
+  {{if .HasPicture}}
+  <form method="post" action="account">
+    <input type="hidden" name="picture" value="">
+    <button type="submit">Remove picture</button>
+  </form>
+  {{end}}
 </section>
 <details class="account-password"{{if .Error}} open{{end}}>
   <summary>Change password</summary>

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/query"
 )
@@ -601,8 +602,7 @@ func TestAnAdminErrorPageKeepsItsFormsPointingAtTheAdminRoutes(t *testing.T) {
 
 	for _, path := range []string{
 		"/admin/users/root/delete",
-		"/admin/users/nobody/invite",
-		"/admin/users/nobody/cancel-invite",
+		"/admin/invites",
 		"/admin/users/nobody/share",
 		"/admin/users/nobody/cancel-share",
 		"/admin/users/bob/unlink/google",
@@ -791,5 +791,67 @@ func TestAdminShareLinkKeepsTheServerPrefix(t *testing.T) {
 	}
 	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/?shared=anna", "root:rootpw"), "anna got a share link.") {
 		t.Error("a created share link is not shown")
+	}
+}
+
+func TestAdminManagesGalleryInvites(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers)
+	before := string(readBytes(t, rig.file))
+	expires := time.Now().UTC().Add(time.Hour).Format(inviteExpiryLayout)
+	create := url.Values{"expires": {expires}, "maxUses": {"2"}, "admin": {"1"},
+		"filter": {"id:e268dbb03b"}}
+	for _, test := range []struct {
+		login  string
+		name   string
+		value  string
+		status int
+	}{
+		{"bob:bobpw", "maxUses", "2", http.StatusForbidden},
+		{"root:rootpw", "maxUses", "0", http.StatusBadRequest},
+		{"root:rootpw", "expires", "2000-01-01T10:00", http.StatusBadRequest},
+		{"root:rootpw", "filter", "unserved:tag", http.StatusBadRequest},
+	} {
+		form := url.Values{"expires": {expires}, "maxUses": {"2"}, "filter": {"id:e268dbb03b"}}
+		form.Set(test.name, test.value)
+		response := postAs(test.login, "/admin/invites", form).serve(rig.routes)
+		if response.Code != test.status || string(readBytes(t, rig.file)) != before {
+			t.Errorf("%s=%q as %s: got %d, want %d and intact file", test.name, test.value, test.login, response.Code, test.status)
+		}
+	}
+	crossSite := postAs("root:rootpw", "/admin/invites", create)
+	crossSite.headers = map[string]string{"Origin": "https://elsewhere.example", "Sec-Fetch-Site": "cross-site"}
+	if response := crossSite.serve(rig.routes); response.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin create: got %d", response.Code)
+	}
+	response := postAs("root:rootpw", "/admin/invites", create).serve(rig.routes)
+	snapshot := rig.gallery.access()
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "./#invites" ||
+		len(snapshot.users) != 2 || len(snapshot.invites) != 1 {
+		t.Fatalf("create: got %d, %d users and %d invites", response.Code, len(snapshot.users), len(snapshot.invites))
+	}
+	invite := snapshot.invites[0]
+	if !invite.Admin || invite.MaxUses != 2 || invite.Used != 0 ||
+		invite.Filter == nil || *invite.Filter != "id:e268dbb03b" {
+		t.Fatalf("unexpected grant: %+v", invite)
+	}
+	page := adminCall{login: "root:rootpw", path: "/admin/"}.serve(rig.routes)
+	if !strings.Contains(page.Body.String(), "https://h/reveries/auth/sign-in?invite="+invite.Token) ||
+		page.Header().Get("Referrer-Policy") != "no-referrer" || page.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("Admin must show the prefix-safe invite link with private response headers")
+	}
+	revoke := url.Values{"token": {invite.Token}}
+	if response := postAs("bob:bobpw", "/admin/invites/revoke", revoke).serve(rig.routes); response.Code != http.StatusForbidden {
+		t.Fatalf("member revoke: got %d", response.Code)
+	}
+	crossSite.path, crossSite.form = "/admin/invites/revoke", revoke
+	if response := crossSite.serve(rig.routes); response.Code != http.StatusForbidden {
+		t.Fatalf("cross-origin revoke: got %d", response.Code)
+	}
+	for range 2 {
+		response := postAs("root:rootpw", "/admin/invites/revoke", revoke).serve(rig.routes)
+		if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "../#invites" ||
+			len(rig.gallery.access().invites) != 0 {
+			t.Fatalf("revoke: got %d", response.Code)
+		}
 	}
 }

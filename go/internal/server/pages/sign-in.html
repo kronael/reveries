@@ -1,6 +1,6 @@
 {{define "title"}}Sign in{{end}}
 {{define "content"}}
-<h1>Sign in to Reveries</h1>
+<h1>{{if .Invite}}Join Reveries{{else}}Sign in to Reveries{{end}}</h1>
 <p>Reveries is a private family photo and video gallery. Invited users can browse their albums,
   search for photos, and add tags and comments.</p>
 <div class="short-form sign-in">
@@ -12,16 +12,15 @@
   <a class="button secondary" href="{{.Href}}">Continue with {{.Label}}</a>
   {{end}}
   {{end}}
-  <details class="password-sign-in"{{if or .Error (not .Providers)}} open{{end}}>
+  {{if not .Invite}}<details class="password-sign-in"{{if or .Error (not .Providers)}} open{{end}}>
     <summary>Sign in with a password</summary>
     {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
     <form method="post" action="{{.AssetBase}}auth/sign-in">
       <input type="hidden" name="return" value="{{.Return}}">
-      {{if .Invite}}<input type="hidden" name="invite" value="{{.Invite}}">{{end}}
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="primary">Sign in</button>
     </form>
-  </details>
+  </details>{{end}}
 </div>
 {{end}}

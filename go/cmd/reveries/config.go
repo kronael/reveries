@@ -92,8 +92,8 @@ type userConfig struct {
 	Picture  string   `json:"picture" yaml:"picture,omitempty"`
 	Google   string   `json:"google" yaml:"google,omitempty"`
 	Facebook string   `json:"facebook" yaml:"facebook,omitempty"`
-	Invite   string   `json:"invite" yaml:"invite,omitempty"`
-	Invited  string   `json:"invited" yaml:"invited,omitempty"`
+	Invite   string   `json:"invite" yaml:"-"`
+	Invited  string   `json:"invited" yaml:"-"`
 	Share    string   `json:"share" yaml:"share,omitempty"`
 	Follows  []string `json:"follows" yaml:"follows,omitempty"`
 }

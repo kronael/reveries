@@ -40,10 +40,16 @@ var errUsersInline = errors.New(
 	"users live in the configuration file: set server.auth.usersFile to edit them",
 )
 
+type usersFile struct {
+	Users   []userConfig   `json:"users" yaml:"users"`
+	Invites []inviteConfig `json:"invites" yaml:"invites"`
+}
+
 type access struct {
 	auth    *server.Auth
 	queries *plugins.QueryExecutor
 	users   []userConfig
+	invites []inviteConfig
 	gated   bool
 }
 
@@ -102,40 +108,55 @@ func (gallery *Gallery) gate(next http.Handler) http.Handler {
 	})
 }
 
-func loadUsers(config *galleryConfig) ([]userConfig, error) {
+func loadUsers(config *galleryConfig) (usersFile, error) {
 	file := config.usersFile()
 	if file == "" {
 		users := config.inlineUsers()
-		return users, validateUniqueUsernames(users)
+		return usersFile{Users: users}, validateUniqueUsernames(users)
 	}
-	users, err := readUsersFile(file)
+	snapshot, err := readUsersFile(file)
 	if err != nil {
-		return nil, fmt.Errorf("server.auth.usersFile: %w", err)
+		return usersFile{}, fmt.Errorf("server.auth.usersFile: %w", err)
 	}
-	if err := validateUsers(users); err != nil {
-		return nil, fmt.Errorf("server.auth.usersFile %s: %w", file, err)
+	if err := snapshot.validate(); err != nil {
+		return usersFile{}, fmt.Errorf("server.auth.usersFile %s: %w", file, err)
 	}
-	return users, nil
+	return snapshot, nil
 }
 
-func readUsersFile(file string) ([]userConfig, error) {
+func readUsersFile(file string) (usersFile, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return nil, err
+		return usersFile{}, err
 	}
 	var parsed any
 	if err := yaml.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", file, err)
+		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
 	}
 	asJSON, err := json.Marshal(parsed)
 	if err != nil {
-		return nil, fmt.Errorf("parse %s: %w", file, err)
+		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
 	}
-	var users []userConfig
-	if err := decodeStrict(asJSON, &users); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", file, err)
+	var snapshot usersFile
+	switch parsed.(type) {
+	case []any:
+		err = decodeStrict(asJSON, &snapshot.Users)
+	case map[string]any:
+		err = decodeStrict(asJSON, &snapshot)
+	default:
+		err = errors.New("expected a users sequence or mapping")
 	}
-	return users, nil
+	if err != nil {
+		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
+	}
+	return snapshot, nil
+}
+
+func (snapshot usersFile) validate() error {
+	if err := validateUsers(snapshot.Users); err != nil {
+		return err
+	}
+	return validateInvites(snapshot.Invites)
 }
 
 func validateUniqueUsernames(users []userConfig) error {
@@ -200,8 +221,12 @@ func validateUsers(users []userConfig) error {
 	return nil
 }
 
-func writeUsersFile(file string, users []userConfig) error {
-	data, err := yaml.Marshal(users)
+func writeUsersFile(file string, snapshot usersFile) error {
+	var contents any = snapshot.Users
+	if len(snapshot.Invites) != 0 {
+		contents = snapshot
+	}
+	data, err := yaml.Marshal(contents)
 	if err != nil {
 		return err
 	}
@@ -227,29 +252,38 @@ func writeUsersFile(file string, users []userConfig) error {
 func (gallery *Gallery) editUsers(
 	edit func(users []userConfig) ([]userConfig, error),
 ) error {
+	return gallery.editUsersFile(func(snapshot *usersFile) error {
+		users, err := edit(snapshot.Users)
+		snapshot.Users = users
+		return err
+	})
+}
+
+func (gallery *Gallery) editUsersFile(edit func(*usersFile) error) error {
 	file := gallery.config.usersFile()
 	if file == "" {
 		return errUsersInline
 	}
 	gallery.usersMutex.Lock()
 	defer gallery.usersMutex.Unlock()
-	before := gallery.access().users
-	next, err := edit(slices.Clone(before))
+	before := gallery.access()
+	next := usersFile{Users: slices.Clone(before.users), Invites: slices.Clone(before.invites)}
+	if err := edit(&next); err != nil {
+		return err
+	}
+	if err := next.validate(); err != nil {
+		return err
+	}
+	built, err := gallery.newAccess(next.Users)
 	if err != nil {
 		return err
 	}
-	if err := validateUsers(next); err != nil {
-		return err
-	}
-	built, err := gallery.newAccess(next)
-	if err != nil {
-		return err
-	}
+	built.invites = next.Invites
 	if err := writeUsersFile(file, next); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}
-	for _, user := range before {
-		if lostCredential(user, next) {
+	for _, user := range before.users {
+		if lostCredential(user, next.Users) {
 			gallery.sessions.endUser(user.Username)
 		}
 	}

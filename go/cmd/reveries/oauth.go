@@ -19,10 +19,7 @@ import (
 	"github.com/kronael/reveries/go/internal/server/pages"
 )
 
-const (
-	stateCookie = "reveries_state"
-	inviteLife  = 7 * 24 * time.Hour
-)
+const stateCookie = "reveries_state"
 
 type provider struct {
 	label, authorize, token, identity, idField, scope string
@@ -103,16 +100,7 @@ func (gallery *Gallery) links(user userConfig) []pages.Link {
 }
 
 func (gallery *Gallery) inviteLink(token string) string {
-	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/auth/sign-in?invite=" + token
-}
-
-func inviteNote(user userConfig) string {
-	invited, err := time.Parse(time.RFC3339, user.Invited)
-	until := invited.Add(inviteLife)
-	if err != nil || !time.Now().Before(until) {
-		return "expired"
-	}
-	return "valid until " + until.UTC().Format("2006-01-02 15:04 UTC")
+	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/auth/sign-in?invite=" + url.QueryEscape(token)
 }
 
 func (gallery *Gallery) callbackURL(name string) string {
@@ -124,9 +112,12 @@ func (gallery *Gallery) handleProviderStart(
 ) {
 	query := request.URL.Query()
 	invite := query.Get("invite")
-	if invite != "" && inviteIndex(gallery.access().users, invite) < 0 {
-		gallery.refuseInvite(writer, request)
-		return
+	if query.Has("invite") {
+		setInviteHeaders(writer)
+		if !gallery.isInviteActive(invite) {
+			gallery.refuseInvite(writer, false)
+			return
+		}
 	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
 	state, began := gallery.sessions.begin(name, returnTo, invite)
@@ -151,6 +142,7 @@ func (gallery *Gallery) handleProviderStart(
 func (gallery *Gallery) handleProviderCallback(
 	writer http.ResponseWriter, request *http.Request, name string, settings providerConfig,
 ) {
+	setInviteHeaders(writer)
 	cookie, err := request.Cookie(stateCookie)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, "The sign-in did not start here")
@@ -170,12 +162,30 @@ func (gallery *Gallery) handleProviderCallback(
 		return
 	}
 	if pending.invite != "" {
-		if err := gallery.bindInvite(pending.invite, name, id); err != nil {
-			gallery.errorf("Failed to bind a %s account: %s", name, server.ErrorChain(err))
-			gallery.refuseInvite(writer, request)
-			return
+		username, err := gallery.redeemInvite(pending.invite, name, id)
+		switch {
+		case errors.Is(err, errInviteUnavailable), errors.Is(err, errInviteLinked):
+			gallery.refuseInvite(writer, errors.Is(err, errInviteLinked))
+		case err != nil:
+			gallery.errorf("Failed to save an invited account: %s", server.ErrorChain(err))
+			writeError(writer, http.StatusInternalServerError, "Failed to save the invited account")
+		default:
+			gallery.usersMutex.Lock()
+			users := gallery.access().users
+			index := userIndex(users, username)
+			if index < 0 || *users[index].link(name) != id {
+				gallery.usersMutex.Unlock()
+				gallery.refuseInvite(writer, false)
+				return
+			}
+			gallery.startSession(writer, username)
+			gallery.usersMutex.Unlock()
+			redirect(writer, gallery.publicBase()+"auth/")
 		}
+		return
 	}
+	gallery.usersMutex.Lock()
+	defer gallery.usersMutex.Unlock()
 	users := gallery.access().users
 	index := slices.IndexFunc(users, func(user userConfig) bool {
 		return *user.link(name) == id
@@ -196,19 +206,26 @@ func (gallery *Gallery) handleProviderCallback(
 	redirect(writer, pending.returnTo)
 }
 
-func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, request *http.Request) {
-	const title = "This invite link is not valid"
-	if strings.Contains(request.Header.Get("Accept"), "text/html") {
-		err := pages.Denied(writer, http.StatusBadRequest, pages.DeniedData{
-			AssetBase: gallery.publicBase(),
-			Title:     title,
-			Hint:      "Ask your gallery admin for a new invite link.",
-		})
-		if err == nil {
-			return
-		}
+func setInviteHeaders(writer http.ResponseWriter) {
+	writer.Header().Set("Cache-Control", "no-store")
+	writer.Header().Set("Referrer-Policy", "no-referrer")
+}
+
+func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, linked bool) {
+	setInviteHeaders(writer)
+	data := pages.DeniedData{
+		AssetBase: gallery.publicBase(),
+		Title:     "This invite link is not valid",
+		Hint:      "Ask your gallery admin for a new invite link.",
 	}
-	writeError(writer, http.StatusBadRequest, title)
+	if linked {
+		data.Title = "This account is already linked"
+		data.Hint = "Use the regular sign-in page to open your account."
+		data.Back = gallery.publicBase() + "auth/sign-in"
+	}
+	if err := pages.Denied(writer, http.StatusBadRequest, data); err != nil {
+		writeError(writer, http.StatusBadRequest, data.Title)
+	}
 }
 
 func (gallery *Gallery) fetchIdentity(name string, settings providerConfig, code string) (string, error) {
@@ -277,24 +294,4 @@ func fetchJSON(request *http.Request) (map[string]any, error) {
 	var body map[string]any
 	err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&body)
 	return body, err
-}
-
-func (gallery *Gallery) bindInvite(token, name, id string) error {
-	return gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
-		index := inviteIndex(users, token)
-		if index < 0 {
-			return nil, errors.New("the invite is gone or has expired")
-		}
-		*users[index].link(name) = id
-		users[index].Invite, users[index].Invited = "", ""
-		return users, nil
-	})
-}
-
-func inviteIndex(users []userConfig, token string) int {
-	return slices.IndexFunc(users, func(user userConfig) bool {
-		invited, err := time.Parse(time.RFC3339, user.Invited)
-		return user.Invite != "" && user.Invite == token &&
-			err == nil && time.Now().Before(invited.Add(inviteLife))
-	})
 }

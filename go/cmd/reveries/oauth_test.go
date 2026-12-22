@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -95,6 +96,9 @@ func (fake *fakeProvider) serveIdentity(writer http.ResponseWriter, request *htt
 	name := request.PathValue("name")
 	fake.mutex.Lock()
 	answer := fake.answers[name]
+	if specific, found := fake.answers[name+"/"+request.Header.Get("Authorization")]; found {
+		answer = specific
+	}
 	fake.seen[name] = fakeSeen{
 		form:          fake.seen[name].form,
 		authorization: request.Header.Get("Authorization"),
@@ -126,9 +130,15 @@ func newOAuthRig(t *testing.T, users string) *oauthRig {
 	return &oauthRig{t: t, gallery: gallery, file: file, routes: gallery.routes(), fake: fake}
 }
 
-func invitedBob(token string, at time.Time) string {
-	return rootUsers + bobUsers + "  invite: " + token + "\n  invited: " +
-		at.UTC().Format(time.RFC3339) + "\n"
+func usersWithInvite(users, token string, expires time.Time, maxUses int) string {
+	var output strings.Builder
+	output.WriteString("users:\n")
+	for _, line := range strings.Split(strings.TrimSpace(users), "\n") {
+		output.WriteString("  " + line + "\n")
+	}
+	fmt.Fprintf(&output, "invites:\n  - token: %s\n    expires: %s\n    maxUses: %d\n    used: 0\n    filter: id:e268dbb03b\n",
+		token, expires.UTC().Format(time.RFC3339), maxUses)
+	return output.String()
 }
 
 func (rig *oauthRig) start(name string, query url.Values, headers map[string]string) *httptest.ResponseRecorder {
@@ -169,7 +179,7 @@ func (rig *oauthRig) users() []userConfig {
 	if err != nil {
 		rig.t.Fatal(err)
 	}
-	return users
+	return users.Users
 }
 
 func (rig *oauthRig) bob() userConfig {
@@ -194,7 +204,7 @@ func (rig *oauthRig) refused(recorder *httptest.ResponseRecorder, before []byte,
 func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) {
 	newFakeProvider(t)
 	file := filepath.Join(t.TempDir(), "users.yml")
-	if err := os.WriteFile(file, []byte(rootUsers), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(usersWithInvite(rootUsers, "tok", time.Now().Add(time.Hour), 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	routes := newGallery(t, "server:\n  publicUrl: https://h/reveries/\n  auth:\n"+
@@ -203,14 +213,14 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 
 	page := call{path: "/auth/sign-in?invite=tok", peer: remote}.serve(routes).Body.String()
 	if !strings.Contains(page, "Sign in with Google") ||
-		!strings.Contains(page, `href="/reveries/auth/google?invite=tok&amp;return=%2Freveries%2F"`) {
+		!strings.Contains(page, `href="/reveries/auth/google?invite=tok"`) {
 		t.Errorf("the sign-in page has no Google link carrying the invite: %.600s", page)
 	}
 	if strings.Contains(page, "Facebook") {
 		t.Errorf("the sign-in page offers a provider with no secret: %.600s", page)
 	}
-	if !strings.Contains(page, "Sign in with a password") {
-		t.Errorf("the sign-in page has no password link: %.600s", page)
+	if strings.Contains(page, "Sign in with a password") {
+		t.Errorf("the invite page offers a password form: %.600s", page)
 	}
 
 	challenged := call{path: "/api/database.json?x=1", peer: remote}.serve(routes)
@@ -276,11 +286,11 @@ func TestStartingASignInRedirectsToTheDialogAndKeepsTheStateInACookie(t *testing
 	}
 }
 
-func TestAnInviteBindsTheAccountOnceThroughEitherProvider(t *testing.T) {
+func TestInviteCreatesAnAccountThroughEitherProvider(t *testing.T) {
 	for _, name := range []string{"google", "facebook"} {
-		rig := newOAuthRig(t, invitedBob("tok", time.Now()))
+		rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 		recorder := rig.signIn(name, "tok")
-		if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/reveries/" {
+		if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/reveries/auth/" {
 			t.Fatalf("%s: callback status %d to %q: %s", name, recorder.Code,
 				recorder.Header().Get("Location"), recorder.Body)
 		}
@@ -292,10 +302,12 @@ func TestAnInviteBindsTheAccountOnceThroughEitherProvider(t *testing.T) {
 		if status != 200 || entries != 1 {
 			t.Errorf("%s: the session sees status %d, %d entries, want 200 and 1", name, status, entries)
 		}
-		bob := rig.bob()
-		id := map[string]string{"google": bob.Google, "facebook": bob.Facebook}[name]
-		if id != name[:1]+"-1" || bob.Invite != "" || bob.Invited != "" {
-			t.Errorf("%s: bob after the bind = %+v", name, bob)
+		users := rig.users()
+		user := users[len(users)-1]
+		if len(users) != 3 || !strings.HasPrefix(user.Username, "u-") ||
+			*user.link(name) != name[:1]+"-1" || user.Name != "" || user.Picture != "" ||
+			rig.bob().Google != "" || rig.bob().Facebook != "" || rig.gallery.access().invites[0].Used != 1 {
+			t.Errorf("%s: users after redemption = %+v", name, users)
 		}
 
 		again := rig.start(name, url.Values{"invite": {"tok"}}, nil)
@@ -310,50 +322,59 @@ func TestAnInviteBindsTheAccountOnceThroughEitherProvider(t *testing.T) {
 	}
 }
 
-func TestTwoCallbacksOfOneInviteBindExactlyOnce(t *testing.T) {
-	rig := newOAuthRig(t, invitedBob("tok", time.Now()))
+func TestConcurrentInviteRedemption(t *testing.T) {
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 	const callbacks = 8
 	states := make([]string, callbacks)
 	for index := range states {
 		states[index] = stateOf(t, rig.start("google", url.Values{"invite": {"tok"}}, nil))
 	}
 
-	codes := make([]int, callbacks)
+	responses := make([]*httptest.ResponseRecorder, callbacks)
 	var group sync.WaitGroup
 	for index := range states {
 		group.Go(func() {
-			codes[index] = rig.finish("google", states[index], "c", stateCookie+"="+states[index]).Code
+			code := fmt.Sprintf("guest-%d", index)
+			rig.fake.answer("google/Bearer tok-"+code, fakeAnswer{identityBody: `{"sub":"` + code + `"}`})
+			responses[index] = rig.finish("google", states[index], code, stateCookie+"="+states[index])
 		})
 	}
 	group.Wait()
 
 	bound, refused := 0, 0
-	for _, code := range codes {
-		switch code {
+	for _, response := range responses {
+		switch response.Code {
 		case http.StatusSeeOther:
 			bound++
+			if cookieNamed(response, sessionCookie) == nil {
+				t.Error("winning callback set no session")
+			}
 		case http.StatusBadRequest:
 			refused++
+			if cookieNamed(response, sessionCookie) != nil {
+				t.Error("refused callback set a session")
+			}
 		}
 	}
 	if bound != 1 || refused != callbacks-1 {
-		t.Errorf("statuses %v, want one 303 and %d 400", codes, callbacks-1)
+		t.Errorf("got %d successes and %d refusals, want one success and %d refusals", bound, refused, callbacks-1)
 	}
-	if rig.bob().Google != "g-1" {
-		t.Errorf("bob = %+v, want the id bound", rig.bob())
+	if users := rig.users(); len(users) != 3 || !strings.HasPrefix(users[2].Google, "guest-") ||
+		rig.gallery.access().invites[0].Used != 1 {
+		t.Errorf("users after concurrent redemption = %+v", users)
 	}
 }
 
 func TestAnExpiredInviteBindsNothing(t *testing.T) {
-	rig := newOAuthRig(t, invitedBob("tok", time.Now().Add(-8*24*time.Hour)))
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now(), 1))
 	before := readBytes(t, rig.file)
-	rig.refused(rig.start("google", url.Values{"invite": {"tok"}}, nil), before, "an eight day old invite")
+	rig.refused(rig.start("google", url.Values{"invite": {"tok"}}, nil), before, "an invite at its expiry boundary")
 
-	fresh := newOAuthRig(t, invitedBob("tok", time.Now()))
+	fresh := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 	state := stateOf(t, fresh.start("google", url.Values{"invite": {"tok"}}, nil))
-	err := fresh.gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
-		users[userIndex(users, "bob")].Invited = time.Now().Add(-8 * 24 * time.Hour).UTC().Format(time.RFC3339)
-		return users, nil
+	err := fresh.gallery.editUsersFile(func(snapshot *usersFile) error {
+		snapshot.Invites[0].Expires = time.Now().UTC()
+		return nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -364,14 +385,15 @@ func TestAnExpiredInviteBindsNothing(t *testing.T) {
 }
 
 func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
-	rig := newOAuthRig(t, invitedBob("pending", time.Now()))
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "pending", time.Now().Add(time.Hour), 1))
 	state := stateOf(t, rig.start("google", url.Values{"invite": {"pending"}}, nil))
-	cancel := postAs("root:rootpw", "/admin/users/bob/cancel-invite", nil).serve(rig.routes)
+	cancel := postAs("root:rootpw", "/admin/invites/revoke", url.Values{"token": {"pending"}}).serve(rig.routes)
 	if cancel.Code != http.StatusSeeOther {
 		t.Fatalf("cancel invite: status %d, want 303", cancel.Code)
 	}
 	for name, path := range map[string]string{
 		"start":    "/auth/google?invite=pending",
+		"sign-in":  "/auth/sign-in?invite=pending",
 		"callback": "/auth/google/callback?" + url.Values{"state": {state}, "code": {"c"}}.Encode(),
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -388,9 +410,9 @@ func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 	}
 }
 
-func TestUnlinkAndANewInviteMakeTheOldLinkUseless(t *testing.T) {
-	rig := newOAuthRig(t, invitedBob("old", time.Now()))
-	token := cookieNamed(rig.signIn("google", "old"), sessionCookie).Value
+func TestUnlinkEndsAnExistingProviderSession(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n")
+	token := cookieNamed(rig.signIn("google", ""), sessionCookie).Value
 
 	unlinked := postAs("root:rootpw", "/admin/users/bob/unlink/google", nil).serve(rig.routes)
 	if unlinked.Code != http.StatusSeeOther || unlinked.Header().Get("Location") != "../../../" {
@@ -403,30 +425,11 @@ func TestUnlinkAndANewInviteMakeTheOldLinkUseless(t *testing.T) {
 		t.Errorf("the unlinked user's session: status %d, want 401", status)
 	}
 
-	invited := postAs("root:rootpw", "/admin/users/bob/invite", nil).serve(rig.routes)
-	if invited.Code != http.StatusSeeOther || invited.Header().Get("Location") != "../../?invited=bob#user-bob" {
-		t.Fatalf("invite: status %d to %q", invited.Code, invited.Header().Get("Location"))
-	}
-	fresh := rig.bob().Invite
-	if fresh == "" || fresh == "old" {
-		t.Fatalf("bob's invite after Invite = %q, want a new token", fresh)
-	}
-	if status := rig.start("google", url.Values{"invite": {"old"}}, nil).Code; status != http.StatusBadRequest {
-		t.Errorf("the old link: status %d, want 400", status)
-	}
-	if recorder := rig.signIn("google", fresh); recorder.Code != http.StatusSeeOther {
-		t.Errorf("the new link: status %d, want 303", recorder.Code)
-	}
-	if rig.bob().Google != "g-1" {
-		t.Errorf("bob after the new link = %+v", rig.bob())
-	}
 }
 
 func TestAnIdBoundToAnotherUserDoesNotBindWithThisInvite(t *testing.T) {
-	users := rootUsers + bobUsers + "  google: g-1\n" +
-		"- username: alice\n  password: '{PLAIN}alicepw'\n  invite: tok\n  invited: " +
-		time.Now().UTC().Format(time.RFC3339) + "\n"
-	rig := newOAuthRig(t, users)
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers+"  google: g-1\n",
+		"tok", time.Now().Add(time.Hour), 1))
 	before := readBytes(t, rig.file)
 
 	state := stateOf(t, rig.start("google", url.Values{"invite": {"tok"}}, nil))
@@ -483,7 +486,7 @@ func TestAProviderThatAnswersWrongCreatesNoSessionAndNoBinding(t *testing.T) {
 	}
 	for label, answer := range cases {
 		for _, name := range []string{"google", "facebook"} {
-			rig := newOAuthRig(t, invitedBob("tok", time.Now()))
+			rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 			rig.fake.answer(name, answer)
 			before := readBytes(t, rig.file)
 			state := stateOf(t, rig.start(name, url.Values{"invite": {"tok"}}, nil))
@@ -582,40 +585,23 @@ func TestTheReturnAddressStaysUnderThePublicBaseThroughTheFlow(t *testing.T) {
 	}
 }
 
-func TestAnAdminInvitesCancelsAndSeesTheLinkedState(t *testing.T) {
+func TestAdminAndAccountShowLinkedProviders(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers+"  facebook: f-1\n")
 	page := getPage(rig.routes, "/admin/", "root:rootpw")
 	if !strings.Contains(page, "Facebook: linked") || !strings.Contains(page, "Google: not linked") ||
-		!strings.Contains(page, "Unlink Facebook from bob") || !strings.Contains(page, "Invite bob") {
+		!strings.Contains(page, "Unlink Facebook from bob") {
 		t.Errorf("the admin page shows no linked state or buttons: %.1500s", page)
 	}
 
-	postAs("root:rootpw", "/admin/users/bob/invite", nil).serve(rig.routes)
-	bob := rig.bob()
-	invited, err := time.Parse(time.RFC3339, bob.Invited)
-	if bob.Invite == "" || err != nil || time.Since(invited) > time.Minute {
-		t.Fatalf("bob after Invite = %+v, %v", bob, err)
-	}
-	page = getPage(rig.routes, "/admin/", "root:rootpw")
-	link := `value="https://h/reveries/auth/sign-in?invite=` + bob.Invite + `"`
-	if !strings.Contains(page, link) || !strings.Contains(page, "valid until") ||
-		!strings.Contains(page, "Cancel invite for bob") {
-		t.Errorf("the admin page shows no invite link: %.2500s", page)
-	}
 	account := getPage(rig.routes, "/auth/", "bob:bobpw")
 	if !strings.Contains(account, "Facebook: linked") || !strings.Contains(account, "Google: not linked") {
 		t.Errorf("the account page shows no linked state: %.800s", account)
 	}
 
-	postAs("root:rootpw", "/admin/users/bob/cancel-invite", nil).serve(rig.routes)
-	if bob := rig.bob(); bob.Invite != "" || bob.Invited != "" {
-		t.Errorf("bob after cancelling = %+v", bob)
-	}
-
 	for label, path := range map[string]string{
 		"a provider that is not linked":  "/admin/users/bob/unlink/google",
 		"a provider that does not exist": "/admin/users/bob/unlink/twitter",
-		"a user that does not exist":     "/admin/users/nobody/invite",
+		"a user that does not exist":     "/admin/users/nobody/unlink/google",
 	} {
 		before := readBytes(t, rig.file)
 		recorder := postAs("root:rootpw", path, nil).serve(rig.routes)
@@ -624,7 +610,7 @@ func TestAnAdminInvitesCancelsAndSeesTheLinkedState(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		"/admin/users/bob/invite", "/admin/users/bob/cancel-invite", "/admin/users/bob/unlink/facebook",
+		"/admin/invites", "/admin/invites/revoke", "/admin/users/bob/unlink/facebook",
 	} {
 		recorder := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
 		if recorder.Code != http.StatusMethodNotAllowed {
@@ -668,4 +654,33 @@ func TestAProviderNeedsAnHTTPSPublicURL(t *testing.T) {
 			t.Errorf("%s: err = %v, want one naming https and server.auth.%s", name, err, name)
 		}
 	}
+}
+
+func TestTwoUseInvitePersistsAcrossRestart(t *testing.T) {
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 2))
+	for index, id := range []string{"g-1", "g-2"} {
+		rig.fake.answer("google", fakeAnswer{tokenStatus: http.StatusOK, identityBody: `{"sub":"` + id + `"}`})
+		response := rig.signIn("google", "tok")
+		if response.Code != http.StatusSeeOther || cookieNamed(response, sessionCookie) == nil {
+			t.Fatalf("redemption %d: status %d", index+1, response.Code)
+		}
+		users := rig.users()
+		if len(users) != 3+index || users[len(users)-1].Google != id ||
+			rig.gallery.access().invites[0].Used != index+1 {
+			t.Fatalf("redemption %d did not create its account and use", index+1)
+		}
+		account := postAs("root:rootpw", "/auth/account", url.Values{"name": {"Root"}}).serve(rig.routes)
+		if account.Code != http.StatusSeeOther {
+			t.Fatalf("profile save: %d", account.Code)
+		}
+		config := newGalleryConfig(t, "server:\n  publicUrl: https://h/reveries/\n  auth:\n"+
+			"    usersFile: "+rig.file+"\n    google: {clientId: gid, clientSecret: gsecret}\n")
+		restarted, err := loadGallery(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rig.gallery, rig.routes = restarted, restarted.routes()
+	}
+	before := readBytes(t, rig.file)
+	rig.refused(rig.start("google", url.Values{"invite": {"tok"}}, nil), before, "a third use")
 }

@@ -145,7 +145,7 @@ func loadConfiguredGallery(
 		return nil, err
 	}
 	trusted := server.CompileTrusted(config.trustedProxies())
-	users, err := loadUsers(config)
+	snapshot, err := loadUsers(config)
 	if err != nil {
 		return nil, err
 	}
@@ -182,10 +182,18 @@ func loadConfiguredGallery(
 		sessions:            newSessionStore(),
 		guesses:             server.NewGuesses(),
 	}
-	gallery.accessState, err = gallery.newAccess(users)
+	gallery.accessState, err = gallery.newAccess(snapshot.Users)
 	if err != nil {
 		return nil, err
 	}
+	for index, invite := range snapshot.Invites {
+		if invite.Filter != nil && *invite.Filter != "" {
+			if err := gallery.validateInviteFilter(invite.Filter); err != nil {
+				return nil, fmt.Errorf("server.auth.usersFile invite %d: %w", index+1, err)
+			}
+		}
+	}
+	gallery.accessState.invites = snapshot.Invites
 	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}

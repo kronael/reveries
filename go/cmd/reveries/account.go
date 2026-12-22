@@ -1,10 +1,14 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/kronael/reveries/go/internal/query"
 
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
@@ -71,12 +75,19 @@ func (gallery *Gallery) pictureName(request *http.Request, id string) (string, e
 	if err != nil || !shown(id) {
 		return "", err
 	}
-	for _, preview := range stringValues(generation.byID[id].Fields["previews"]) {
+	return picturePreview(generation.byID[id]), nil
+}
+
+func picturePreview(entry *query.Entry) string {
+	if stringValue(entry.Fields["type"], "") != "image" {
+		return ""
+	}
+	for _, preview := range stringValues(entry.Fields["previews"]) {
 		if strings.HasSuffix(preview, pictureSuffix) {
-			return preview, nil
+			return preview
 		}
 	}
-	return "", nil
+	return ""
 }
 
 type webappUser struct {
@@ -114,25 +125,27 @@ func (gallery *Gallery) handleAccountSave(writer http.ResponseWriter, request *h
 	user, _ := gallery.requestUser(request)
 	name := strings.TrimSpace(request.PostFormValue("name"))
 	picture := strings.TrimSpace(request.PostFormValue("picture"))
-	if picture != "" {
-		preview, err := gallery.pictureName(request, picture)
-		if err != nil {
-			gallery.failAccount(writer, err)
-			return
-		}
-		if preview == "" {
-			gallery.renderAccount(writer, request, http.StatusBadRequest,
-				"that photo is not one you can use as your picture", "")
-			return
-		}
-	}
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, user.Username)
-		if index < 0 {
-			return nil, errors.New("this user is gone")
+		if index < 0 || users[index].Share != "" {
+			return nil, errors.New("this user cannot save a profile")
 		}
-		users[index].Name = name
-		users[index].Picture = picture
+		if request.PostForm.Has("picture") {
+			if picture != "" {
+				ctx := context.WithValue(request.Context(), accessKey{}, gallery.access())
+				preview, err := gallery.pictureName(request.WithContext(ctx), picture)
+				if err != nil {
+					return nil, err
+				}
+				if preview == "" {
+					return nil, errors.New("that photo is not one you can use as your picture")
+				}
+			}
+			users[index].Picture = picture
+		}
+		if request.PostForm.Has("name") {
+			users[index].Name = name
+		}
 		return users, nil
 	})
 	if err != nil {
@@ -257,20 +270,61 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 		Editable:    gallery.config.usersFile() != "",
 		Username:    user.Username,
 		Name:        user.Name,
+		HasPicture:  user.Picture != "",
 		HasPassword: user.Password != "",
 		Admin:       user.Admin,
 		SignOut:     gallery.sessionUser(request) != "",
 		Links:       gallery.links(user),
 	}
-	for _, id := range []string{picture, user.Picture} {
-		preview, err := gallery.pictureName(request, id)
+	preview, err := gallery.pictureName(request, user.Picture)
+	if err != nil {
+		return data, err
+	}
+	if preview != "" {
+		data.Preview = "../files/" + preview
+	}
+	if data.Editable && picture != "" {
+		preview, err := gallery.pictureName(request, picture)
 		if err != nil {
 			return data, err
 		}
 		if preview != "" {
-			data.Picture, data.Preview = id, "../files/"+preview
-			break
+			data.Proposed = pages.AccountPicture{ID: picture, Preview: "../files/" + preview}
 		}
 	}
-	return data, nil
+	data.Picking = data.Editable && request.URL.Query().Get("pick") == "1"
+	if !data.Picking {
+		return data, nil
+	}
+	err = gallery.accountPictures(request, &data)
+	return data, err
+}
+
+func (gallery *Gallery) accountPictures(request *http.Request, data *pages.AccountData) error {
+	const pageSize = 24
+	generation := gallery.snapshot()
+	if generation == nil {
+		return nil
+	}
+	result, err := gallery.executeQuery(request, generation.entries, "", true)
+	if err != nil {
+		return err
+	}
+	var pictures []pages.AccountPicture
+	for _, entry := range result.Entries {
+		if preview := picturePreview(entry); preview != "" {
+			pictures = append(pictures, pages.AccountPicture{ID: entryID(entry), Preview: "../files/" + preview})
+		}
+	}
+	offset, _ := strconv.Atoi(request.URL.Query().Get("offset"))
+	offset = min(max(offset, 0), len(pictures))
+	end := min(offset+pageSize, len(pictures))
+	data.Pictures = pictures[offset:end]
+	if offset > 0 {
+		data.Previous = "?pick=1&offset=" + strconv.Itoa(max(offset-pageSize, 0))
+	}
+	if end < len(pictures) {
+		data.Next = "?pick=1&offset=" + strconv.Itoa(end)
+	}
+	return nil
 }

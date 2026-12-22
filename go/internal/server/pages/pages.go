@@ -66,34 +66,41 @@ type Link struct {
 // Base is the relative path from the request to the admin page, the start of
 // every form action. Notice is the result of the last change when no row shows it.
 type AdminData struct {
-	AssetBase string
-	Notice    string
-	Editable  bool
-	Error     string
-	Base      string
-	Users     []AdminUser
-	Columns   []string
-	Span      int
-	Groups    []AdminGroup
+	AssetBase       string
+	Notice          string
+	Editable        bool
+	Error           string
+	Base            string
+	Users           []AdminUser
+	Columns         []string
+	Span            int
+	Groups          []AdminGroup
+	Invites         []AdminInvite
+	CanCreateInvite bool
+	InviteExpiry    string
 }
 
-// AdminUser is one user of the admin page. InviteLink is empty without a
-// pending invite and InviteNote says until when it holds; CanInvite is true
-// while a configured provider is left to link.
+type AdminInvite struct {
+	Token    string
+	Link     string
+	Filter   string
+	Expires  string
+	Status   string
+	UsesLeft int
+	Admin    bool
+}
+
 type AdminUser struct {
-	Username   string
-	Name       string
-	Filter     string
-	Admin      bool
-	Access     string
-	Notice     string // the result of the last change to this user
-	SignIn     string
-	Links      []Link
-	CanInvite  bool
-	InviteLink string
-	InviteNote string
-	CanShare   bool
-	ShareLink  string
+	Username  string
+	Name      string
+	Filter    string
+	Admin     bool
+	Access    string
+	Notice    string
+	SignIn    string
+	Links     []Link
+	CanShare  bool
+	ShareLink string
 }
 
 // AdminGroup is one kind of row of the table; Omitted counts the rows left out.
@@ -108,16 +115,24 @@ type AdminRow struct {
 	Counts []int
 }
 
-// AccountData is what the account page shows. Picture is the id of the photo
-// the form holds and Preview the URL of its image, both empty for no picture.
+type AccountPicture struct {
+	ID      string
+	Preview string
+}
+
 type AccountData struct {
 	AssetBase   string
 	Editable    bool
 	Error       string
 	Username    string
 	Name        string
-	Picture     string
+	Proposed    AccountPicture
+	Picking     bool
+	Pictures    []AccountPicture
+	Previous    string
+	Next        string
 	Preview     string
+	HasPicture  bool
 	HasPassword bool
 	Admin       bool
 	SignOut     bool

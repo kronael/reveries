@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -31,9 +32,9 @@ func TestFollowAddsAndRemovesOneUser(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for index, user := range after {
+		for index, user := range after.Users {
 			if user.Username != "bob" {
-				if !reflect.DeepEqual(user, before[index]) {
+				if !reflect.DeepEqual(user, before.Users[index]) {
 					t.Errorf("follow changed %s: %+v", user.Username, user)
 				}
 				continue
@@ -45,12 +46,12 @@ func TestFollowAddsAndRemovesOneUser(t *testing.T) {
 			if !slices.Equal(user.Follows, want) {
 				t.Errorf("follows = %v, want %v", user.Follows, want)
 			}
-			user.Follows = before[index].Follows
-			if !reflect.DeepEqual(user, before[index]) {
+			user.Follows = before.Users[index].Follows
+			if !reflect.DeepEqual(user, before.Users[index]) {
 				t.Errorf("follow changed bob's other fields: %+v", user)
 			}
 		}
-		if !reflect.DeepEqual(gallery.access().users, after) {
+		if !reflect.DeepEqual(gallery.access().users, after.Users) {
 			t.Error("follow did not update the active users")
 		}
 	}
@@ -218,10 +219,14 @@ func TestAccountRoutesRefuseARequestWithoutAUser(t *testing.T) {
 	}
 }
 
-func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
+func TestAccountPicturePickerOnlyShowsEligiblePhotos(t *testing.T) {
 	gallery, file := newUsersGallery(t, rootUsers+bobUsers)
 	routes := gallery.routes()
 	own, other := picturePair(t, routes)
+	picker := getPage(routes, "/auth/?pick=1&offset=0", "bob:bobpw")
+	if !strings.Contains(picker, previewOf(t, own)) || strings.Contains(picker, previewOf(t, other)) {
+		t.Fatal("the picker must show only the visible photo")
+	}
 	before := readBytes(t, file)
 
 	refused := postAs("bob:bobpw", "/auth/account",
@@ -259,6 +264,12 @@ func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
 		t.Errorf("the saved picture is not on the page: %.600s", page)
 	}
 
+	renamed := postAs("bob:bobpw", "/auth/account", url.Values{"name": {"Bobby"}}).serve(routes)
+	user = stateUser(t, routes, "bob:bobpw")
+	if renamed.Code != http.StatusSeeOther || user.Name != "Bobby" || user.Picture != previewOf(t, own) {
+		t.Fatalf("name-only save: %d, user %+v", renamed.Code, user)
+	}
+
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		users[userIndex(users, "bob")].Filter = text("id:" + other.ID[:10])
 		return users, nil
@@ -267,7 +278,7 @@ func TestAccountPictureIsAPhotoTheUsersFilterShows(t *testing.T) {
 		t.Fatal(err)
 	}
 	user = stateUser(t, routes, "bob:bobpw")
-	if user == nil || user.Name != "Bob" || user.Picture != "" {
+	if user == nil || user.Name != "Bobby" || user.Picture != "" {
 		t.Errorf("page state user after the filter hides the photo = %+v, want no picture", user)
 	}
 	page = getPage(routes, "/auth/", "bob:bobpw")
@@ -429,5 +440,38 @@ func TestFiveWrongCurrentPasswordsAnswerTooManyRequests(t *testing.T) {
 	}
 	if string(readBytes(t, file)) != string(before) {
 		t.Error("a limited password change changed the users file")
+	}
+}
+
+func TestAccountPicturePickerPagesAfterFiltering(t *testing.T) {
+	var entries []json.RawMessage
+	for index := range 25 {
+		id := fmt.Sprintf("%040x", index+1)
+		entries = append(entries, json.RawMessage(fmt.Sprintf(
+			`{"id":%q,"type":"image","tags":["visible"],"previews":[%q]}`, id, previewName(id))))
+	}
+	entries = append(entries,
+		json.RawMessage(`{"id":"`+aliceEntry+`","type":"video","tags":["visible"],"previews":["`+previewName(aliceEntry)+`"]}`),
+		json.RawMessage(`{"id":"`+bobEntry+`","type":"image","tags":["hidden"],"previews":["`+previewName(bobEntry)+`"]}`),
+	)
+	gallery := stateTestGallery(t, entries)
+	_, file := newUsersGallery(t, rootUsers)
+	gallery.config.Server.Auth = &authConfig{UsersFile: file}
+	current, err := gallery.newAccess([]userConfig{
+		{Username: "root", Password: "{PLAIN}rootpw", Admin: true, Filter: text("tag:visible")},
+		{Username: "empty", Password: "{PLAIN}empty", Filter: text("tag:missing")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	routes := gallery.routes()
+	first := getPage(routes, "/auth/?pick=1&offset=0", "root:rootpw")
+	second := getPage(routes, "/auth/?pick=1&offset=24", "root:rootpw")
+	empty := getPage(routes, "/auth/?pick=1", "empty:empty")
+	if strings.Count(first, `name="picture"`) != 24 || !strings.Contains(first, "Next photos") ||
+		strings.Count(second, `name="picture"`) != 1 || strings.Contains(second, "Next photos") ||
+		!strings.Contains(second, "Previous photos") || !strings.Contains(empty, "No photos to choose from.") {
+		t.Fatal("picker did not page across exactly 25 visible photos with eligible previews")
 	}
 }

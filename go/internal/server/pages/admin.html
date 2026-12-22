@@ -7,6 +7,35 @@
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
+<section id="invites">
+  <h2>Invites</h2>
+  {{if .CanCreateInvite}}
+  <details{{if .Error}} open{{end}}>
+    <summary>Create invite</summary>
+    <form method="post" action="{{.Base}}invites">
+      <label>Photos invitees can see<input name="filter" placeholder="All photos"></label>
+      <label><input type="checkbox" name="admin" value="1">Admin</label>
+      <p class="note">Admins can manage all users and issue invites.</p>
+      <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{.InviteExpiry}}" required></label>
+      <label>Maximum uses<input type="number" name="maxUses" min="1" value="1" required></label>
+      <button class="primary" type="submit">Create invite link</button>
+    </form>
+  </details>
+  {{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+  {{range .Invites}}
+  <details class="admin-user"{{if .Link}} open{{end}}>
+    <summary>{{.Status}} · {{.UsesLeft}} uses left · {{.Expires}}</summary>
+    <div class="admin-actions">
+      <p>{{if .Admin}}Admin{{else}}Member{{end}} · {{.Filter}}</p>
+      {{if .Link}}<label>Invite link<input readonly value="{{.Link}}"></label>{{end}}
+      <form method="post" action="{{$.Base}}invites/revoke">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <button type="submit">Revoke invite</button>
+      </form>
+    </div>
+  </details>
+  {{else}}<p class="note">No invites.</p>{{end}}
+</section>
 <div class="admin-toolbar">
   <h2>Users</h2>
   {{if .Editable}}<details class="admin-create"{{if .Error}} open{{end}}>
@@ -40,16 +69,6 @@
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
   {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$username}}/unlink/{{.Name}}">
     <button type="submit">Unlink {{.Label}} from {{$username}}</button>
-  </form>{{end}}
-  {{end}}
-  {{if .InviteLink}}<label>Invite link<input readonly aria-describedby="invite-help-{{.Username}}" value="{{.InviteLink}}"></label>
-  <p class="note" id="invite-help-{{.Username}}">Send this link to {{.Username}}. {{.InviteNote}}</p>{{end}}
-  {{if $.Editable}}
-  {{if .CanInvite}}<form method="post" action="{{$.Base}}users/{{$username}}/invite">
-    <button type="submit">{{if .InviteLink}}Replace invite link{{else}}Invite {{$username}}{{end}}</button>
-  </form>{{end}}
-  {{if .InviteLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-invite">
-    <button type="submit">Cancel invite for {{$username}}</button>
   </form>{{end}}
   {{end}}
   {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}

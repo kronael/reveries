@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
@@ -146,18 +148,18 @@ func TestUsersFileHoldsEveryPasswordSchemeAndRoundTrips(t *testing.T) {
 			Password: "{SHA256-salted}FkcbhhcHYW0DdE9u.P9Ik9MG8ldtO0fzGB+RV186vi8PZMomsya5OWC0AEiA=",
 		},
 		{Username: "provider", Google: "1234567890", Facebook: "42", Picture: "abc"},
-		{Username: "invited", Invite: "token", Invited: "2026-10-18T10:00:00Z"},
+		{Username: "invited"},
 		{Username: "shared", Share: "share-token", Filter: text("tag:wedding")},
 	}
 	file := filepath.Join(t.TempDir(), "users.yml")
-	if err := writeUsersFile(file, users); err != nil {
+	if err := writeUsersFile(file, usersFile{Users: users}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := readUsersFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, users) {
+	if !reflect.DeepEqual(got.Users, users) {
 		t.Errorf("read back %+v, want %+v", got, users)
 	}
 }
@@ -338,7 +340,8 @@ func TestASaveWritesAPasswordTheGateAccepts(t *testing.T) {
 	if status, _ := visibleCount(routes, "dana:other"); status != 401 {
 		t.Errorf("dana with another password: status %d, want 401", status)
 	}
-	users, err := readUsersFile(file)
+	snapshot, err := readUsersFile(file)
+	users := snapshot.Users
 	if err != nil || len(users) != 2 || users[1].Password != hashed {
 		t.Errorf("file holds %+v, %v", users, err)
 	}
@@ -426,7 +429,8 @@ func TestConcurrentSavesLeaveAFileThatParses(t *testing.T) {
 		}()
 	}
 	group.Wait()
-	users, err := readUsersFile(file)
+	snapshot, err := readUsersFile(file)
+	users := snapshot.Users
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,5 +463,69 @@ func TestARequestKeepsTheAccessItWasAdmittedUnder(t *testing.T) {
 	handler.ServeHTTP(httptest.NewRecorder(), request)
 	if len(shown) != 1 {
 		t.Errorf("a removed user's request in flight saw %d entries, want 1", len(shown))
+	}
+}
+
+func TestUsersFileMigratesLegacyInvites(t *testing.T) {
+	users := rootUsers + bobUsers + "  google: g-1\n  invite: legacy\n  invited: 2026-10-18T10:00:00Z\n" +
+		"- username: share\n  share: share-token\n  filter: id:e268dbb03b\n"
+	rig := newOAuthRig(t, users)
+	before := readBytes(t, rig.file)
+	rig.refused(rig.start("google", url.Values{"invite": {"legacy"}}, nil), before, "legacy token")
+	if response := rig.signIn("google", ""); cookieNamed(response, sessionCookie) == nil {
+		t.Fatal("legacy Google binding failed to sign in")
+	}
+	shared := adminCall{path: "/auth/share/share-token"}.serve(rig.routes)
+	if cookieNamed(shared, sessionCookie) == nil {
+		t.Fatal("legacy share token failed to sign in")
+	}
+	response := postAs("bob:bobpw", "/auth/account", url.Values{"name": {"Bob"}}).serve(rig.routes)
+	if response.Code != http.StatusSeeOther {
+		t.Fatalf("save: %d", response.Code)
+	}
+	after := string(readBytes(t, rig.file))
+	if strings.Contains(after, "invite:") || strings.Contains(after, "invited:") ||
+		!strings.HasPrefix(after, "- username: root") {
+		t.Fatalf("expected a sequence with no legacy invite fields: %s", after)
+	}
+}
+
+func TestInviteSaveFailureChangesNeitherUsersNorUses(t *testing.T) {
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
+	before := readBytes(t, rig.file)
+	state := stateOf(t, rig.start("google", url.Values{"invite": {"tok"}}, nil))
+	original := rig.file + ".original"
+	if err := os.Rename(rig.file, original); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(rig.file, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	response := rig.finish("google", state, "c", stateCookie+"="+state)
+	snapshot := rig.gallery.access()
+	if response.Code != http.StatusInternalServerError || cookieNamed(response, sessionCookie) != nil ||
+		len(snapshot.users) != 2 || snapshot.invites[0].Used != 0 || !bytes.Equal(before, readBytes(t, original)) {
+		t.Fatalf("save failure: %d, users %d, uses %d", response.Code, len(snapshot.users), snapshot.invites[0].Used)
+	}
+}
+
+func TestUsersFileRejectsMalformedInviteRecords(t *testing.T) {
+	valid := usersWithInvite(rootUsers, "tok", time.Now().Add(time.Hour), 1)
+	for value, replacement := range map[string]string{
+		"token: tok":            "token: ''",
+		"expires: ":             "expires: invalid-",
+		"maxUses: 1":            "maxUses: 0",
+		"    used: 0\n":         "",
+		"used: 0":               "used: 2",
+		"filter: id:e268dbb03b": "unknown: true",
+	} {
+		file := filepath.Join(t.TempDir(), "users.yml")
+		if err := os.WriteFile(file, []byte(strings.Replace(valid, value, replacement, 1)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		config := newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+file+"\n")
+		if _, err := loadGallery(config); err == nil {
+			t.Errorf("startup accepted %q", replacement)
+		}
 	}
 }
