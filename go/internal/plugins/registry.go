@@ -23,12 +23,13 @@ type compiledExtension struct {
 // ExtensionRegistry validates and collects plugin extensions in registration
 // order.
 type ExtensionRegistry struct {
-	mu         sync.RWMutex
-	cacheMutex sync.Mutex
-	plugins    []*PluginContext
-	services   []*RemoteService
-	extensions []compiledExtension
-	failed     []ServiceStatus
+	mu          sync.RWMutex
+	cacheMutex  sync.Mutex
+	healthMutex sync.Mutex
+	plugins     []*PluginContext
+	services    []*RemoteService
+	extensions  []compiledExtension
+	failed      []ServiceStatus
 }
 
 func NewExtensionRegistry() *ExtensionRegistry {
@@ -100,6 +101,10 @@ func (registry *ExtensionRegistry) registerCompiled(
 }
 
 func (registry *ExtensionRegistry) RefreshHealth(ctx context.Context) {
+	if ctx.Err() != nil || !registry.healthMutex.TryLock() {
+		return
+	}
+	defer registry.healthMutex.Unlock()
 	registry.mu.RLock()
 	services := append([]*RemoteService(nil), registry.services...)
 	registry.mu.RUnlock()

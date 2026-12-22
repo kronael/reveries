@@ -93,6 +93,7 @@ type RemoteService struct {
 	readyTTL       time.Duration
 	now            func() time.Time
 	readyUntil     time.Time
+	probing        chan struct{}
 	mu             sync.RWMutex
 }
 
@@ -266,19 +267,40 @@ func (registry *Services) Catalog() []ServiceStatus {
 }
 
 func (service *RemoteService) Probe(ctx context.Context) error {
-	service.mu.Lock()
-	defer service.mu.Unlock()
-	current := service.now()
-	if current.Before(service.readyUntil) {
-		if !service.Ready {
-			return errors.New(service.Error)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return nil
+		service.mu.Lock()
+		if service.now().Before(service.readyUntil) {
+			ready, message := service.Ready, service.Error
+			service.mu.Unlock()
+			if !ready {
+				return errors.New(message)
+			}
+			return nil
+		}
+		if service.probing == nil {
+			service.probing = make(chan struct{})
+			service.mu.Unlock()
+			break
+		}
+		probing := service.probing
+		service.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-probing:
+		}
 	}
 	probeContext, cancel := context.WithTimeout(ctx, discoveryTimeout)
 	defer cancel()
 	var body any
 	err := service.requestJSON(probeContext, http.MethodGet, "/ready", nil, &body)
+	service.mu.Lock()
+	defer service.mu.Unlock()
+	close(service.probing)
+	service.probing = nil
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

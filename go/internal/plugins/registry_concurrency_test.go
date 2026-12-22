@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -178,5 +179,59 @@ func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 		if len(cache.Services) != 1 || cache.Services[0].Descriptor.Version != "31" {
 			t.Fatalf("persisted services = %+v", cache.Services)
 		}
+	})
+}
+
+func TestHealthRefreshSharesWorkersAndLetsCallersCancel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		started, release := make(chan struct{}, 16), make(chan struct{})
+		client := &http.Client{Transport: discoveryTransport(func(request *http.Request) (*http.Response, error) {
+			started <- struct{}{}
+			select {
+			case <-release:
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+			case <-request.Context().Done():
+				return nil, request.Context().Err()
+			}
+		})}
+		registry := NewExtensionRegistry()
+		for range 16 {
+			registry.services = append(registry.services, &RemoteService{
+				URL: "http://service.test", client: client, timeout: time.Second,
+				maxBody: 1024, now: time.Now, readyTTL: time.Second,
+			})
+		}
+		var group sync.WaitGroup
+		group.Go(func() { registry.RefreshHealth(t.Context()) })
+		synctest.Wait()
+		secondDone := make(chan struct{})
+		group.Go(func() {
+			registry.RefreshHealth(t.Context())
+			close(secondDone)
+		})
+		ctx, cancel := context.WithCancel(t.Context())
+		result := make(chan error, 1)
+		group.Go(func() { result <- registry.services[0].Probe(ctx) })
+		synctest.Wait()
+		cancel()
+		synctest.Wait()
+		select {
+		case err := <-result:
+			if err != context.Canceled {
+				t.Errorf("probe returned %v", err)
+			}
+		default:
+			t.Error("canceled probe waited for network")
+		}
+		select {
+		case <-secondDone:
+		default:
+			t.Error("concurrent refresh waited for network")
+		}
+		if len(started) != 8 {
+			t.Errorf("%d active probes, want 8", len(started))
+		}
+		close(release)
+		group.Wait()
 	})
 }
