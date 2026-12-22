@@ -548,7 +548,7 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	}
 	style := body[strings.Index(body, "<style>"):strings.Index(body, "</style>")]
 	for _, rule := range []string{
-		"main { max-width: 720px; margin: 0 auto; padding: clamp(32px, 8vh, 80px) 20px; }",
+		"main { max-width: 720px; margin: 0 auto; padding: clamp(28px, 6vh, 64px) 20px; }",
 		".scroll { overflow-x: auto;",
 		"* { box-sizing: border-box; }",
 		"input:not([type=\"checkbox\"]) { display: block; width: 100%;",
@@ -693,7 +693,7 @@ func TestAdminDenialIsAPageWithALinkBackToTheGallery(t *testing.T) {
 	if denied.Code != http.StatusForbidden ||
 		!strings.HasPrefix(denied.Header().Get("Content-Type"), "text/html") ||
 		!strings.Contains(body, "Only an admin may open this page") ||
-		!strings.Contains(body, `<a class="button" href="/">Back to gallery</a>`) {
+		!strings.Contains(body, `<a class="button primary" href="/">Back to gallery</a>`) {
 		t.Errorf("status %d: %.400s", denied.Code, body)
 	}
 }

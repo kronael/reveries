@@ -1,7 +1,9 @@
 {{define "title"}}Admin{{end}}
 {{define "content"}}
-<a href="{{.AssetBase}}">Back to gallery</a>
-<h1>Admin</h1>
+<header class="page-heading">
+  <h1>Admin</h1>
+  <a href="{{.AssetBase}}">Back to gallery</a>
+</header>
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
@@ -16,7 +18,7 @@
     <p class="note" id="create-filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
     <label><input type="checkbox" name="admin" value="1">Admin</label>
     <label>Password (optional)<input type="password" name="password" autocomplete="new-password"></label>
-    <button type="submit">Create user</button>
+    <button class="primary" type="submit">Create user</button>
   </form>
   </details>{{end}}
 </div>

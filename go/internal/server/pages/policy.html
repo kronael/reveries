@@ -1,5 +1,6 @@
 {{define "title"}}{{if .Privacy}}Privacy policy{{else}}Terms of service{{end}}{{end}}
 {{define "content"}}
+<article class="policy">
 <h1>{{template "title" .}}</h1>
 <p>Effective <time datetime="2026-12-22">22 December 2026</time></p>
 <p>Reveries is a private family photo and video gallery that the owner runs on a home server.</p>
@@ -23,13 +24,18 @@
 <h2>Other gallery activity</h2>
 <p>If you sign in with Facebook, Reveries uses your Facebook account ID to find your gallery
   account. The gallery records the tags and comments you add.</p>
-<p><a href="{{.AssetBase}}terms">Terms of service</a></p>
+
 {{else}}
 <p>Use the gallery only with the owner's permission. The owner can revoke access at any time.
   Ask the owner before sharing an invitation, account, or gallery content.</p>
 <p>The owner provides the gallery without warranty.</p>
 <p>For questions about access, contact the gallery owner through the channel you used to get access.</p>
-<p><a href="{{.AssetBase}}privacy">Privacy policy</a></p>
+
 {{end}}
-<p><a href="{{.AssetBase}}">Back to gallery</a></p>
+<nav class="policy-nav" aria-label="Related pages">
+  <a href="{{.AssetBase}}">Back to gallery</a>
+  {{if .Privacy}}<a href="{{.AssetBase}}terms">Terms of service</a>
+  {{else}}<a href="{{.AssetBase}}privacy">Privacy policy</a>{{end}}
+</nav>
+</article>
 {{end}}

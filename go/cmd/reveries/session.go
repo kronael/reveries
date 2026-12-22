@@ -265,10 +265,15 @@ func (gallery *Gallery) renderSignIn(
 		query.Set("invite", invite)
 	}
 	for _, name := range gallery.providerNames() {
-		data.Providers = append(data.Providers, pages.SignInProvider{
+		provider := pages.SignInProvider{
 			Label: providers[name].label,
 			Href:  gallery.publicBase() + "auth/" + name + "?" + query.Encode(),
-		})
+		}
+		if name == "google" {
+			data.Providers = slices.Insert(data.Providers, 0, provider)
+		} else {
+			data.Providers = append(data.Providers, provider)
+		}
 	}
 	if err := pages.SignIn(writer, status, data); err != nil {
 		gallery.errorf("Failed to serve the sign-in page: %s", server.ErrorChain(err))

@@ -56,8 +56,13 @@ test.describe('sign-in, admin, account and slideshow', () => {
           for (const name of ['Sign in with Google', 'Continue with Facebook']) {
             await expect(page.getByRole('link', { name })).toBeVisible()
           }
+          const option = page.getByText('Sign in with a password', { exact: true })
+          const password = page.getByLabel('Password', { exact: true })
+          await expect(password).toBeHidden()
+          await press(option, device)
+          await expect(password).toBeVisible()
           await pageFits(page)
-          expect(await smallTargets(page, '.short-form a')).toEqual([])
+          expect(await smallTargets(page, '.short-form a, .short-form summary')).toEqual([])
         })
 
         test('a request without credentials is answered with the sign-in page', async ({ page }) => {
@@ -65,7 +70,8 @@ test.describe('sign-in, admin, account and slideshow', () => {
 
           expect(response.status()).toBe(200)
           expect(response.headers()['www-authenticate']).toBeUndefined()
-          await expect(page.getByLabel('Password', { exact: true })).toBeVisible()
+          await expect(page.getByText('Sign in with a password', { exact: true })).toBeVisible()
+          await expect(page.getByLabel('Password', { exact: true })).toBeHidden()
           await pageFits(page)
         })
       })
