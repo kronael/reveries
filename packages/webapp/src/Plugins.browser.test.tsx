@@ -26,8 +26,8 @@ it('shows service identity, cache status, and plugin details', async () => {
   const field = 'plugin.photoMetadata.internationalPressTelecommunicationsCouncil'
   worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({
     data: [
-      {name: 'PhotoMetadata', kind: 'service', state: 'registered', ready: false,
-        url: 'http://127.0.0.1:8001', cached: true, healthError: 'Connection refused',
+      {name: 'PhotoMetadata', kind: 'service', state: 'registered', ready: true,
+        url: 'http://127.0.0.1:8001', cached: true, warning: 'Live plugin discovery failed. Using the cached descriptor.',
         version: '1.2.3', apiVersion: '1.0', extensions: [],
         capabilities: [{name: 'editorialClassification', hooks: ['database'],
           entryFields: [field]}]},
@@ -46,9 +46,9 @@ it('shows service identity, cache status, and plugin details', async () => {
   await userEvent.click(plugins)
   const serviceURL = await screen.findByText('http://127.0.0.1:8001')
   const service = within(serviceURL.closest('li')!)
-  expect(service.getByText('Unavailable')).toBeVisible()
+  expect(service.getByText('Ready')).toBeVisible()
   expect(service.getByText('Cached descriptor')).toBeVisible()
-  expect(service.getByText('Connection refused')).toBeVisible()
+  expect(service.getByText('Live plugin discovery failed. Using the cached descriptor.')).toBeVisible()
   expect(screen.getByText('http://127.0.0.1:8002')).toBeVisible()
   expect(screen.getByText('Registration failed')).toBeVisible()
   expect(screen.getByText('Duplicate plugin name')).toBeVisible()

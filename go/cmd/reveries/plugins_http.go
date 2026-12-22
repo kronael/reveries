@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 
 	"github.com/kronael/reveries/go/internal/plugins"
 )
@@ -20,6 +21,7 @@ type pluginAPIDescriptor struct {
 	Error        string                    `json:"error,omitempty"`
 	Ready        bool                      `json:"ready"`
 	Cached       bool                      `json:"cached,omitempty"`
+	Warning      string                    `json:"warning,omitempty"`
 	HealthError  string                    `json:"healthError,omitempty"`
 	Requires     []string                  `json:"requires"`
 	Capabilities []pluginAPICapability     `json:"capabilities"`
@@ -42,9 +44,10 @@ func (gallery *Gallery) handlePlugins(
 	if gallery.plugins != nil {
 		gallery.plugins.RefreshHealth(request.Context())
 		for _, status := range gallery.plugins.Catalog() {
+			address := publicPluginURL(status.URL)
 			name := status.Name
 			if name == "" {
-				name = status.URL
+				name = firstNonempty(address, "Plugin service")
 			}
 			state := "registered"
 			if status.RegistrationFailed {
@@ -73,14 +76,20 @@ func (gallery *Gallery) handlePlugins(
 					MediaTypes:  capability.MediaTypes, EntryFields: fields,
 				}
 			}
-			healthError := ""
-			if !status.Ready {
-				healthError = firstNonempty(status.HealthError, status.Warning)
+			registrationError, healthError, warning := "", "", ""
+			if status.Error != "" {
+				registrationError = "Plugin registration failed. Check the service descriptor and plugin list."
+			}
+			if status.HealthError != "" {
+				healthError = "Plugin health check failed."
+			}
+			if status.Warning != "" {
+				warning = "Live plugin discovery failed. Using the cached descriptor."
 			}
 			data = append(data, pluginAPIDescriptor{
 				Name: name, Version: version, Kind: status.Kind, State: state,
-				URL: status.URL, APIVersion: apiVersion, Error: status.Error,
-				Ready: status.Ready, Cached: status.Cached, HealthError: healthError,
+				URL: address, APIVersion: apiVersion, Error: registrationError,
+				Ready: status.Ready, Cached: status.Cached, HealthError: healthError, Warning: warning,
 				Requires: requires, Capabilities: capabilities,
 				Extensions: append([]plugins.ExtensionStatus{}, status.Extensions...),
 			})
@@ -88,4 +97,12 @@ func (gallery *Gallery) handlePlugins(
 	}
 	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, pluginAPIResponse{Data: data})
+}
+
+func publicPluginURL(address string) string {
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return ""
+	}
+	return (&url.URL{Scheme: parsed.Scheme, Host: parsed.Host, Path: parsed.Path, RawPath: parsed.RawPath}).String()
 }

@@ -12,6 +12,7 @@ type Plugin = {
   cached?: boolean
   error?: string
   healthError?: string
+  warning?: string
   capabilities: {name: string, hooks: string[], entryFields: string[]}[]
   extensions: {name: string, type: string}[]
 }
@@ -58,6 +59,7 @@ export default function Plugins() {
                 <p className="text-(--ink-2)">{plugin.url}</p>}
               {plugin.kind === 'compiled' && <p className="text-(--ink-2)">Compiled</p>}
               {plugin.cached && <p className="text-(--ink-2)">Cached descriptor</p>}
+              {plugin.warning && <p className="text-(--danger)">{plugin.warning}</p>}
               {error && <p className="text-(--ink-2)">{error}</p>}
               {hasDetails && <details>
                 <summary className="w-fit rounded px-2 text-(--accent)">Details</summary>

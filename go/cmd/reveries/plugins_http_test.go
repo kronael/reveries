@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -33,12 +35,19 @@ func TestHTTPPluginDescriptors(t *testing.T) {
 		}
 	}))
 	t.Cleanup(service.Close)
-	failed := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+	failed := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		user, password, ok := request.BasicAuth()
+		if request.URL.Path != "/plugin.json" || request.URL.Query().Get("token") != "plugin-token" ||
+			!ok || user != "plugin-user" || password != "plugin-password" {
+			t.Error("discovery request did not retain the configured authentication")
+		}
 		writeError(writer, http.StatusServiceUnavailable, "not ready")
 	}))
 	t.Cleanup(failed.Close)
 	gallery := newHTTPTestGallery(t,
-		"pluginManager: {plugins: [{url: "+service.URL+"}, {url: "+failed.URL+"}]}\n",
+		"extractor: {apiServer: {url: ''}}\n"+
+			fmt.Sprintf("pluginManager: {plugins: [{url: %q}, {url: %q}]}\n",
+				service.URL, strings.Replace(failed.URL, "://", "://plugin-user:plugin-password@", 1)+"?token=plugin-token"),
 	)
 	httpServer := startHTTPTestGallery(t, gallery)
 
@@ -53,10 +62,15 @@ func TestHTTPPluginDescriptors(t *testing.T) {
 		`"name":"objects"`, `"kind":"service"`, `"state":"registered"`,
 		`"ready":true`, `"entryFields":["plugin.objects"]`,
 		`"name":"` + failed.URL + `"`, `"state":"failed"`,
-		`"error":"request to ` + failed.URL + `/plugin.json failed: HTTP 503"`,
+		`"error":"Plugin registration failed.`,
 	} {
 		if !strings.Contains(string(body), value) {
 			t.Errorf("plugin response lacks %s: %s", value, body)
+		}
+	}
+	for _, secret := range []string{"plugin-user", "plugin-password", "plugin-token"} {
+		if strings.Contains(string(body), secret) {
+			t.Errorf("plugin response leaked %s: %s", secret, body)
 		}
 	}
 }
@@ -132,26 +146,83 @@ func TestHTTPPluginListingBeforeTheFirstDatabase(t *testing.T) {
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
 	config := writeConfig(t, "database: {file: "+filepath.Join(t.TempDir(), "missing.db")+"}\n"+
 		"storage: {dir: "+t.TempDir()+"}\n"+
-		"server: {prefix: /reveries, basePath: /reveries, importSources: false}\n"+
+		"extractor: {apiServer: {url: ''}}\n"+
+		fmt.Sprintf("server: {prefix: /reveries, basePath: /reveries, port: %d, openBrowser: false}\n", availablePort(t))+
 		"pluginManager: {plugins: [{url: "+service.URL+"}]}\n")
+	runtime, err := defaultCLIRuntime()
+	if err != nil {
+		t.Fatal(err)
+	}
 	gallery, err := loadGallery(config)
 	if err != nil {
 		t.Fatal(err)
 	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	result := make(chan error, 1)
+	go func() { result <- runCLI(ctx, []string{"serve", "--config", config}, runtime) }()
+	base := "http://" + gallery.Address + "/reveries"
+	waitForHTTPStatus(t, result, base+"/api/plugins.json", http.StatusOK)
 	for _, test := range []struct {
 		path string
 		code int
 		body string
 	}{
-		{"/reveries/plugin-status", http.StatusOK, `"items":[]`},
-		{"/reveries/api/plugins.json", http.StatusOK, `"state":"failed"`},
-		{"/reveries/", http.StatusServiceUnavailable, "Database file is not loaded yet."},
+		{"/plugin-status", http.StatusOK, `"items":[]`},
+		{"/api/plugins.json", http.StatusOK, `"state":"failed"`},
+		{"/", http.StatusServiceUnavailable, "Database file is not loaded yet."},
 	} {
-		recorder := httptest.NewRecorder()
-		gallery.routes().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, test.path, nil))
-		if recorder.Code != test.code || !strings.Contains(recorder.Body.String(), test.body) {
-			t.Errorf("%s = %d %s", test.path, recorder.Code, recorder.Body.String())
+		code, _, body := httpCall(t, &http.Client{Timeout: time.Second}, http.MethodGet, base+test.path, "", nil)
+		if code != test.code || !strings.Contains(string(body), test.body) {
+			t.Errorf("%s = %d %s", test.path, code, body)
 		}
+	}
+	cancel()
+	if err := waitForServeResult(t, result); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHTTPPluginShowsDiscoveryWarningWithReadyCache(t *testing.T) {
+	var malformed atomic.Bool
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			if malformed.Load() {
+				fmt.Fprint(writer, "{")
+				return
+			}
+			writeJSON(writer, http.StatusOK, plugins.RemoteDescriptor{
+				Name: "objects", Version: "1.0.0", APIVersion: "1.0",
+				Capabilities: []plugins.RemoteCapability{{
+					Name: "objects", Hooks: []string{"database"},
+					EntrySuffix: "objects.json", MediaTypes: []string{"image"},
+				}},
+			})
+		case "/ready":
+			writeJSON(writer, http.StatusOK, map[string]bool{"ready": true})
+		}
+	}))
+	t.Cleanup(service.Close)
+	options := plugins.ServiceOptions{CacheFile: filepath.Join(t.TempDir(), "cache.json")}
+	if _, err := plugins.LoadServices(t.Context(), []string{service.URL}, options); err != nil {
+		t.Fatal(err)
+	}
+	malformed.Store(true)
+	registry := plugins.NewExtensionRegistry()
+	if _, err := plugins.LoadServicesInto(t.Context(), registry, []string{service.URL}, options); err != nil {
+		t.Fatal(err)
+	}
+	gallery := &Gallery{plugins: registry}
+	response := httptest.NewRecorder()
+	gallery.handlePlugins(response, httptest.NewRequest(http.MethodGet, "/", nil))
+	var result pluginAPIResponse
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Data) != 1 || !result.Data[0].Ready || !result.Data[0].Cached ||
+		result.Data[0].Warning == "" || result.Data[0].HealthError != "" {
+		t.Fatalf("plugin inventory = %+v", result.Data)
 	}
 }
 

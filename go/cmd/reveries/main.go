@@ -394,7 +394,8 @@ func runSourceLifecycle(
 		return nil
 	}
 	if err := validateImportServices(launch.Options.Services); err != nil {
-		return fmt.Errorf("prepare source import: %w", err)
+		gallery.errorf("Source import disabled: %s", err)
+		return nil
 	}
 	options := launch.Options
 	options.Logf = gallery.logf

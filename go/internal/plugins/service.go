@@ -383,7 +383,22 @@ func (service *RemoteService) requestJSON(
 ) error {
 	requestContext, cancel := context.WithTimeout(ctx, service.timeout)
 	defer cancel()
-	request, err := http.NewRequestWithContext(requestContext, method, service.URL+path, bytes.NewReader(body))
+	address, err := url.Parse(service.URL)
+	if err != nil {
+		return err
+	}
+	endpoint, err := url.Parse(path)
+	if err != nil {
+		return err
+	}
+	address = address.JoinPath(endpoint.Path)
+	if endpoint.RawQuery != "" {
+		if address.RawQuery != "" {
+			address.RawQuery += "&"
+		}
+		address.RawQuery += endpoint.RawQuery
+	}
+	request, err := http.NewRequestWithContext(requestContext, method, address.String(), bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
