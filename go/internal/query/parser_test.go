@@ -154,6 +154,8 @@ func TestAListOfIdsParsesAsOneValuePerId(t *testing.T) {
 		{"id in (" + first + ")", []string{first}},
 		{"id in (" + first + ", " + second + ")", []string{first, second}},
 		{"tags in (b2b)", []string{"b2b"}},
+		{"tags in (trip/alps trip/coast trip/forest trip/lake trip/city trip/river trip/park trip/hill trip/island trip/road)",
+			[]string{"trip/alps", "trip/coast", "trip/forest", "trip/lake", "trip/city", "trip/river", "trip/park", "trip/hill", "trip/island", "trip/road"}},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {

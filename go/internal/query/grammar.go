@@ -81,7 +81,7 @@ func queryGrammar() *grammar {
 		r("List", []symbol{t("lparen"), n("_"), n("ListValues"), n("_"), t("rparen")}, list),
 		r("ListValues", []symbol{n("Value")}, listValue),
 		r("ListValues", []symbol{n("Value"), n("_"), t("comma"), n("_"), n("ListValues")}, listValuesComma),
-		r("ListValues", []symbol{n("Value"), n("_"), n("ListValues")}, listValuesAdjacent),
+		r("ListValues", []symbol{n("Value"), n("__"), n("ListValues")}, listValuesAdjacent),
 		r("Range", []symbol{t("lbracket"), n("_"), n("RangeValue"), n("_"), t("colon"), n("_"), n("RangeValue"), n("_"), t("rbracket")}, rangeExpression),
 		r("RangeValue", []symbol{t("text")}, textValue),
 		r("RangeValue", []symbol{n("SimpleValue")}, id),

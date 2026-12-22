@@ -127,21 +127,6 @@ than the adapters, is not checked.
   gallery models and proposed Whisper adapter against the current HTTP fixtures
   and 3 GiB RSS budget before proposing any migration.
 
-## RV214 — A list of slash words parses in exponential time (2026-12-06, open)
-
-`ListValues` allows an empty `_` between two values, and a word such as `a/b`
-lexes as an identifier, a slash and a word, so it can also be read as several
-list values. Each such word multiplies the parses. `tags in (a/b a/b a/b a/b
-a/b a/b a/b a/b a/b a/b)`, ten words, is refused as `query too complex`.
-
-- **Severity:** low
-- **Scope:** query parser, `tags in (...)`, `tags all in (...)`
-- **Affected:** a list of about ten words that hold a slash
-- **Source:** `go/internal/query/grammar.go` `ListValues`
-- **Status:** open
-- **Fix:** make `_` unambiguous between list values, or lex a word as one
-  value up to a delimiter, and compare every contract query result.
-
 ## RV190 — The gallery image health check ignores a port set only in the configuration file (2026-10-20, open)
 
 The check probes `127.0.0.1:${REVERIES_PORT:-49179}` (`Dockerfile:72`). A
