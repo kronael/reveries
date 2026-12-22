@@ -10,16 +10,19 @@ import (
 	"github.com/kronael/reveries/go/internal/query"
 )
 
-func listName(text string) (title string, nameable bool) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "All photos", false
+func listName(text string) (title string, nameable bool, orderOffset *int) {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return "All photos", false, nil
 	}
 	parsed, err := query.Parse(text)
 	if err != nil {
-		return text, false
+		return trimmed, false, nil
 	}
-	return listTitle(text, parsed), hasRequiredFace(parsed)
+	if parsed.HasOrderBy {
+		orderOffset = &parsed.OrderBy.Offset
+	}
+	return listTitle(trimmed, parsed), hasRequiredFace(parsed), orderOffset
 }
 
 func hasRequiredFace(node *query.Node) bool {

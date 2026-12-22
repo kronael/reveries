@@ -74,6 +74,24 @@ func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 	if len(entry.Files) != 1 || entry.Files[0].Index != "photos" || len(entry.Previews) != 1 {
 		t.Fatalf("entry files=%+v previews=%v", entry.Files, entry.Previews)
 	}
+	if entry.Files[0].MtimeMs != item.MtimeMs || entry.Files[0].CtimeMs != item.CtimeMs ||
+		entry.Date != item.Mtime {
+		t.Fatalf("source times = %+v, date = %q", entry.Files[0], entry.Date)
+	}
+	for _, test := range []struct {
+		mtime, ctime float64
+		fields       string
+	}{
+		{0, 0, `"mtimeMs":0`},
+		{12.25, 34.5, `"mtimeMs":12.25,"ctimeMs":34.5`},
+	} {
+		item.MtimeMs, item.CtimeMs = test.mtime, test.ctime
+		raw, err := json.Marshal(orderedFile(item, "photos", "image"))
+		want := `{"id":"` + item.SHA1Sum + `","index":"photos","type":"image","size":3,"filename":"one.jpg",` + test.fields + "}"
+		if err != nil || string(raw) != want {
+			t.Errorf("file JSON = %s, %v; want %s", raw, err, want)
+		}
+	}
 	before, err := os.ReadFile(databaseFile)
 	if err != nil {
 		t.Fatal(err)
@@ -798,6 +816,14 @@ func TestBuildProjectsJournalWithoutMutatingIndex(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sourceDir, "two.jpg"), []byte("two"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	original := filepath.Join(sourceDir, "one.jpg")
+	mtime := time.Unix(1600000000, 123500000)
+	if err := os.Chtimes(original, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(original, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true, Journal: "next"}); err != nil {
 		t.Fatal(err)
 	}
@@ -813,6 +839,23 @@ func TestBuildProjectsJournalWithoutMutatingIndex(t *testing.T) {
 	if err != nil || len(index.Data) != 1 {
 		t.Fatalf("journal mutated index: entries=%d err=%v", len(index.Data), err)
 	}
+	journal, err := galleryindex.ReadJournal(indexFile, "next")
+	if err != nil || len(journal.Data.Changes) != 1 {
+		t.Fatalf("journal changes = %+v, %v", journal.Data.Changes, err)
+	}
+	changed := journal.Data.Changes[0]
+	if changed.MtimeMs != 1600000000123.5 || changed.CtimeMs == index.Data[0].CtimeMs {
+		t.Fatalf("indexed file = %+v", changed)
+	}
+	for _, entry := range readBuildDocument(t, databaseFile).Data {
+		if entry.ID == changed.SHA1Sum {
+			if entry.Files[0].MtimeMs != changed.MtimeMs || entry.Files[0].CtimeMs != changed.CtimeMs {
+				t.Fatalf("projected file = %+v, indexed = %+v", entry.Files[0], changed)
+			}
+			return
+		}
+	}
+	t.Fatalf("projected catalogue is missing %s", changed.SHA1Sum)
 }
 
 type buildDocument struct {
@@ -821,8 +864,11 @@ type buildDocument struct {
 		ID    string `json:"id"`
 		Hash  string `json:"hash"`
 		Type  string `json:"type"`
+		Date  string `json:"date"`
 		Files []struct {
-			Index string `json:"index"`
+			Index   string  `json:"index"`
+			MtimeMs float64 `json:"mtimeMs"`
+			CtimeMs float64 `json:"ctimeMs"`
 		} `json:"files"`
 		Previews []string `json:"previews"`
 	} `json:"data"`

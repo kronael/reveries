@@ -181,19 +181,29 @@ curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
 ## Ordering
 
 Put one `order by` clause at the end of the query.
-The supported core keys are `date`, `updated`, `duration`, `width`, `height`, `filesize`, and `random`.
+The supported core keys are `date`, `filename`, `mtime`, `ctime`, `updated`,
+`duration`, `width`, `height`, `filesize`, and `random`.
 The supported count keys are `files`, `tags`, `faces`, and `objects`.
 
 ```text
 type:video order by duration desc
 tag:holiday order by date asc
+path:"holiday/2020" order by filename asc
 order by count(tags) desc
 order by random
 ```
 
-Known keys and counts default to descending order. Add `asc` or `desc` to override that default.
-Equal values use the entry date as a tie breaker in the same direction.
+Keys and counts default to descending order. `filename` defaults to ascending.
+Add `asc` or `desc` to override the default.
 `random` shuffles the results and ignores a direction.
+
+`date` uses the stored photo date, which comes from EXIF or falls back to the
+indexed modification time. `filename` compares the primary file's basename,
+including the extension, in lowercase lexical order. `mtime` and `ctime` use the
+primary file's indexed modification time and file status change time.
+These four keys place missing values last in either direction and break ties
+by basename, source index, full filename, and entry ID in ascending order.
+The other comparable keys use the entry date as a tie breaker in the same direction.
 
 Search and suggestion routes add `order by date desc` when no order clause
 exists, including year, semantic, similar-image, and face searches. The database

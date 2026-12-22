@@ -26,7 +26,8 @@ type Node struct {
 	Direction    any
 	HasDirection bool
 
-	Col int
+	Col    int
+	Offset int `json:"-"`
 
 	Data    string
 	HasData bool

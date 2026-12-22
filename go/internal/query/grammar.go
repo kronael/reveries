@@ -131,17 +131,20 @@ func queryTerms(data []any, _ int) any {
 
 func orderExpression(data []any, _ int) any {
 	orderBy := nodeAt(data, 0)
-	return &Node{Type: "orderBy", Value: nodeAt(data, 2), HasValue: true, Direction: false, HasDirection: true, Col: orderBy.Col}
+	return &Node{Type: "orderBy", Value: nodeAt(data, 2), HasValue: true,
+		Direction: false, HasDirection: true, Col: orderBy.Col, Offset: orderBy.Offset}
 }
 
 func orderExpressionDirection(data []any, _ int) any {
 	orderBy := nodeAt(data, 0)
 	direction := nodeAt(data, 4)
-	return &Node{Type: "orderBy", Value: nodeAt(data, 2), HasValue: true, Direction: direction.Value, HasDirection: true, Col: orderBy.Col}
+	return &Node{Type: "orderBy", Value: nodeAt(data, 2), HasValue: true,
+		Direction: direction.Value, HasDirection: true, Col: orderBy.Col, Offset: orderBy.Offset}
 }
 
 func orderBy(data []any, _ int) any {
-	return &Node{Col: tokenAt(data, 0).Col}
+	token := tokenAt(data, 0)
+	return &Node{Col: token.Col, Offset: token.Offset}
 }
 
 func orderKey(data []any, _ int) any {

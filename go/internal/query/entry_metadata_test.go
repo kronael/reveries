@@ -44,11 +44,10 @@ func TestPreparedEntryPreservesDateComparisons(t *testing.T) {
 		entries = append(entries, entryOf(t, string(raw)))
 	}
 	for _, direction := range []string{orderAscending, orderDescending} {
-		generic := sortBy(func(entry *Entry) any { return entry.field("date") }, direction)
-		prepared := sortDate(direction, generic)
+		compare := sortDate(direction)
 		for _, left := range entries {
 			for _, right := range entries {
-				if got, want := prepared(PrepareEntry(left), PrepareEntry(right)), generic(left, right); got != want {
+				if got, want := compare(PrepareEntry(left), PrepareEntry(right)), compare(left, right); got != want {
 					t.Fatalf("%s %s %s: got %v, want %v", direction, left.Raw, right.Raw, got, want)
 				}
 			}

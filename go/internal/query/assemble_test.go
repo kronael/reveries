@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -31,6 +32,11 @@ type queryRun struct {
 
 func run(t *testing.T, text string, fail func(*Node) error) queryRun {
 	t.Helper()
+	return runWithEntries(t, text, fail, libraryEntries)
+}
+
+func runWithEntries(t *testing.T, text string, fail func(*Node) error, rows []string) queryRun {
+	t.Helper()
 	outcome := queryRun{ids: []string{}}
 	context := &Context{
 		Text: func(entry *Entry) (string, error) { return StringifyEntry(entry.Fields) },
@@ -42,8 +48,8 @@ func run(t *testing.T, text string, fail func(*Node) error) queryRun {
 			return false, nil
 		},
 	}
-	entries := make([]*Entry, len(libraryEntries))
-	for index, text := range libraryEntries {
+	entries := make([]*Entry, len(rows))
+	for index, text := range rows {
 		entries[index] = entryOf(t, text)
 	}
 
@@ -174,6 +180,30 @@ func TestAssembleOrdering(t *testing.T) {
 		}
 		if !slices.Equal(got.ids, want) {
 			t.Errorf("%q: ids = %v, want %v", text, got.ids, want)
+		}
+	}
+}
+
+func TestAssemblePhotoOrdering(t *testing.T) {
+	rows := []string{
+		`{"id":"f","date":"2026-01-03","files":[{"filename":"z/IMG_2.jpg","mtimeMs":1.25,"ctimeMs":4.5}]}`,
+		`{"id":"d","date":"2026-01-03","files":[{"filename":"z/IMG_10.jpg","index":"b","mtimeMs":1.5,"ctimeMs":4.5}]}`,
+		`{"id":"c","date":"2026-01-03","files":[{"filename":"z/img_10.jpg","index":"a","mtimeMs":1.5,"ctimeMs":4.5}]}`,
+		`{"id":"b","date":"2026-01-03","files":[{"filename":"z/IMG_10.jpg","index":"a","mtimeMs":1.5,"ctimeMs":4.5}]}`,
+		`{"id":"a","date":"2026-01-03","files":[{"filename":"z/IMG_10.jpg","index":"a","mtimeMs":1.5,"ctimeMs":4.5}]}`,
+		`{"id":"e","date":"2026-01-02","files":[{"filename":"x/B.jpg","mtimeMs":0,"ctimeMs":2},{"filename":"aaa","mtimeMs":500,"ctimeMs":500}]}`,
+		`{"id":"g","files":[{"filename":"a.jpg"}]}`,
+		`{"id":"h","files":[null,{"filename":"aaa","mtimeMs":1,"ctimeMs":1}]}`,
+	}
+	for _, test := range []struct{ clause, ids string }{
+		{"date", "abcdfegh"}, {"date asc", "eabcdfgh"}, {"date desc", "abcdfegh"},
+		{"filename", "geabcdfh"}, {"filename asc", "geabcdfh"}, {"filename desc", "fabcdegh"},
+		{"mtime", "abcdfegh"}, {"mtime asc", "efabcdgh"}, {"mtime desc", "abcdfegh"},
+		{"ctime", "abcdfegh"}, {"ctime asc", "eabcdfgh"}, {"ctime desc", "abcdfegh"},
+	} {
+		got := runWithEntries(t, "order by "+test.clause, nil, rows)
+		if got.err != nil || len(got.reasons) != 0 || !slices.Equal(got.ids, strings.Split(test.ids, "")) {
+			t.Errorf("%s: got %+v, want %s", test.clause, got, test.ids)
 		}
 	}
 }

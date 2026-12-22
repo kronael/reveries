@@ -1,6 +1,8 @@
 package query
 
 import (
+	"cmp"
+	"math"
 	"math/rand/v2"
 
 	"github.com/kronael/reveries/go/internal/common"
@@ -48,8 +50,13 @@ func assembleOrderBy(node *Node) {
 		direction = orderAscending
 	}
 	compare := sortBy(score, direction)
-	if value.Type == "orderKey" && value.Value == "date" {
-		compare = sortDate(direction, compare)
+	if value.Type == "orderKey" {
+		switch key := value.Value; key {
+		case "date":
+			compare = sortDate(direction)
+		case "filename", "mtime", "ctime":
+			compare = sortPrimaryFile(key.(string), direction)
+		}
 	}
 	node.Sort = func(entries []*Entry) ([]*Entry, error) {
 		common.SortJS(entries, compare)
@@ -62,6 +69,10 @@ func assembleOrderKey(node *Node, context *Context) error {
 	switch key {
 	case "date", "updated", "duration", "width", "height":
 		node.Score = func(entry *Entry) any { return entry.field(key) }
+		node.Direction = orderDescending
+	case "filename":
+		node.Direction = orderAscending
+	case "mtime", "ctime":
 		node.Direction = orderDescending
 	case "filesize":
 		node.Score = firstFileSize
@@ -166,20 +177,86 @@ func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry
 	}
 }
 
-func sortDate(direction any, fallback func(*Entry, *Entry) float64) func(*Entry, *Entry) float64 {
-	value := float64(1)
-	if common.JSLooseEqual(direction, orderAscending) {
-		value = -1
-	}
+func sortDate(direction any) func(*Entry, *Entry) float64 {
+	descending := direction == orderDescending
 	return func(left, right *Entry) float64 {
-		a, aText := left.date()
-		b, bText := right.date()
-		if !aText || !bText || a == "" || b == "" {
-			return fallback(left, right)
+		a, _ := left.date()
+		b, _ := right.date()
+		order := comparePresent(common.CompareUTF16(a, b), a != "", b != "", descending)
+		if order != 0 {
+			return float64(order)
 		}
-		if common.CompareUTF16(a, b) <= 0 {
-			return value
-		}
-		return -value
+		return float64(compareFileTies(left, right, primaryFile(left), primaryFile(right)))
 	}
+}
+
+func sortPrimaryFile(key string, direction any) func(*Entry, *Entry) float64 {
+	descending := direction == orderDescending
+	return func(left, right *Entry) float64 {
+		first, second := primaryFile(left), primaryFile(right)
+		var order int
+		if key == "filename" {
+			a, b := primaryBasename(first), primaryBasename(second)
+			order = comparePresent(common.CompareUTF16(a, b), a != "", b != "", descending)
+		} else {
+			a, hasA := fileMillis(first[key+"Ms"])
+			b, hasB := fileMillis(second[key+"Ms"])
+			order = comparePresent(cmp.Compare(a, b), hasA, hasB, descending)
+		}
+		if order != 0 {
+			return float64(order)
+		}
+		return float64(compareFileTies(left, right, first, second))
+	}
+}
+
+func primaryFile(entry *Entry) map[string]any {
+	files, _ := entry.Fields["files"].([]any)
+	if len(files) == 0 {
+		return nil
+	}
+	file, _ := files[0].(map[string]any)
+	return file
+}
+
+func primaryBasename(file map[string]any) string {
+	filename, _ := file["filename"].(string)
+	return ToLower(Basename(filename))
+}
+
+func fileMillis(value any) (float64, bool) {
+	number, ok := value.(float64)
+	return number, ok && !math.IsNaN(number) && !math.IsInf(number, 0)
+}
+
+func comparePresent(order int, hasLeft, hasRight, descending bool) int {
+	switch {
+	case hasLeft && !hasRight:
+		return -1
+	case !hasLeft && hasRight:
+		return 1
+	case !hasLeft:
+		return 0
+	case descending:
+		return -order
+	default:
+		return order
+	}
+}
+
+func compareFileTies(left, right *Entry, first, second map[string]any) int {
+	a, b := primaryBasename(first), primaryBasename(second)
+	if order := comparePresent(common.CompareUTF16(a, b), a != "", b != "", false); order != 0 {
+		return order
+	}
+	for _, field := range []string{"index", "filename"} {
+		a, _ := first[field].(string)
+		b, _ := second[field].(string)
+		if order := common.CompareUTF16(a, b); order != 0 {
+			return order
+		}
+	}
+	leftID, _ := left.Fields["id"].(string)
+	rightID, _ := right.Fields["id"].(string)
+	return common.CompareUTF16(leftID, rightID)
 }

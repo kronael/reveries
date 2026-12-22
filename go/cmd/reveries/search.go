@@ -38,6 +38,12 @@ type searchMonth struct {
 	Offset int    `json:"offset"`
 }
 
+type searchOrder struct {
+	Start     int    `json:"start"`
+	Key       string `json:"key,omitempty"`
+	Direction string `json:"direction,omitempty"`
+}
+
 type searchPage struct {
 	Total     int            `json:"total"`
 	Offset    int            `json:"offset"`
@@ -47,6 +53,7 @@ type searchPage struct {
 	Items     []searchItem   `json:"items"`
 	Title     string         `json:"title"`
 	Nameable  bool           `json:"nameable"`
+	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -93,7 +100,25 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
-	page.Title, page.Nameable = listName(text)
+	var orderOffset *int
+	page.Title, page.Nameable, orderOffset = listName(text)
+	order := result.QueryAST.OrderBy
+	if orderOffset != nil {
+		page.OrderBy = &searchOrder{Start: *orderOffset}
+		if order != nil {
+			key, _ := order.Value.(*query.Node)
+			if key != nil && key.Type == "orderKey" {
+				switch key.Value {
+				case "date", "filename", "mtime", "ctime":
+					page.OrderBy.Key = key.Value.(string)
+					page.OrderBy.Direction, _ = order.Direction.(string)
+					if page.OrderBy.Direction == "" {
+						page.OrderBy.Direction, _ = key.Direction.(string)
+					}
+				}
+			}
+		}
+	}
 	entries := result.Entries
 	page.Total = len(entries)
 	if values, found := params["around"]; found {
@@ -107,7 +132,6 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			page.Offset = index / page.Limit * page.Limit
 		}
 	}
-	order := result.QueryAST.OrderBy
 	isDateOrdered := order == nil
 	if order != nil {
 		key, _ := order.Value.(*query.Node)
