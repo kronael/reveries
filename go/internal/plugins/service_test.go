@@ -344,6 +344,8 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	appDescriptor := descriptor("app")
 	appDescriptor.Requires = []string{"core@1.2", "media"}
 	mediaDescriptor := descriptor("media")
+	mediaDescriptor.Capabilities[0].Name = "media"
+	mediaDescriptor.Capabilities[0].EntrySuffix = "media.json"
 	app := pluginServiceServer(t, appDescriptor)
 	defer app.Close()
 	media := pluginServiceServer(t, mediaDescriptor)
@@ -376,12 +378,6 @@ func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) 
 	); err != nil {
 		t.Fatal(err)
 	}
-	broken := &Plugin{Name: "broken", Version: "1.0.0", Requires: []string{"absent"}}
-	if err := registry.RegisterExtractor(
-		broken, compiledTestExtractor{name: "valid"},
-	); err != nil {
-		t.Fatal(err)
-	}
 	duplicate := pluginServiceServer(t, descriptor("core"))
 	defer duplicate.Close()
 	services, err := LoadServicesInto(
@@ -391,14 +387,27 @@ func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) 
 		t.Fatal(err)
 	}
 	catalog := services.Catalog()
-	var compiledFailure, dependencyFailure, serviceFailure bool
+	var compiledFailure, serviceFailure bool
 	for _, status := range catalog {
 		compiledFailure = compiledFailure || status.Kind == "compiled" && status.Error != ""
-		dependencyFailure = dependencyFailure || status.Name == "broken" && strings.Contains(status.Error, "Missing required dependency absent")
 		serviceFailure = serviceFailure || status.Kind == "service" && strings.Contains(status.Error, "duplicate plugin name")
 	}
-	if !compiledFailure || !dependencyFailure || !serviceFailure {
+	if !compiledFailure || !serviceFailure {
 		t.Fatalf("catalog does not expose both failures: %+v", catalog)
+	}
+}
+
+func TestRegistryFailsWhenARequiredPluginIsAbsent(t *testing.T) {
+	registry := NewExtensionRegistry()
+	broken := &Plugin{Name: "broken", Version: "1.0.0", Requires: []string{"absent"}}
+	if err := registry.RegisterExtractor(
+		broken, compiledTestExtractor{name: "valid"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	_, err := LoadServicesInto(context.Background(), registry, nil, ServiceOptions{})
+	if err == nil || !strings.Contains(err.Error(), "Missing required dependency absent") {
+		t.Fatalf("expected a missing dependency error, got %v", err)
 	}
 }
 

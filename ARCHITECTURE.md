@@ -830,7 +830,8 @@ artifact suffixes, media types, hooks, dependencies, and destination field
 paths. A service does not ship a mapper module. Remote descriptors bind only
 the `extractor` and `database` hooks; `query` and `ui` hooks fail registration,
 as do duplicate names or capabilities and the artifact suffixes the gallery
-keeps for itself ([reserved suffixes](go/internal/plugins/artifacts.go)). A
+keeps for itself ([reserved suffixes](go/internal/plugins/artifacts.go)). An
+unsatisfied plugin dependency fails registry startup. A
 configured service that fails to register stays visible in
 `GET /api/plugins.json`, and a failed extraction leaves a failure manifest;
 neither is skipped silently. See the

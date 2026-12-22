@@ -778,76 +778,23 @@ func writeRemotePath(target map[string]any, path string, value any) error {
 func (registry *ExtensionRegistry) resolveDependencies() error {
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
-	for {
-		ordered, err := Resolve(registry.plugins)
-		if err == nil {
-			registry.plugins = ordered
-			byName := map[string]*RemoteService{}
-			for _, service := range registry.services {
-				byName[service.Descriptor.Name] = service
-			}
-			services := make([]*RemoteService, 0, len(registry.services))
-			for _, item := range ordered {
-				if service := byName[item.Plugin.Name]; service != nil {
-					services = append(services, service)
-				}
-			}
-			registry.services = services
-			return nil
-		}
-		resolveErr, ok := err.(*ResolveError)
-		if !ok {
-			return err
-		}
-		serviceIndex := -1
-		for index, service := range registry.services {
-			if service.Descriptor.Name == resolveErr.Name {
-				serviceIndex = index
-				break
-			}
-		}
-		if serviceIndex < 0 {
-			pluginIndex := -1
-			var plugin *Plugin
-			for index, context := range registry.plugins {
-				if context.Plugin.Name == resolveErr.Name {
-					pluginIndex = index
-					plugin = context.Plugin
-					break
-				}
-			}
-			if pluginIndex < 0 {
-				return err
-			}
-			registry.recordFailureLocked("compiled", plugin, "", err)
-			registry.plugins = append(
-				registry.plugins[:pluginIndex], registry.plugins[pluginIndex+1:]...,
-			)
-			extensions := registry.extensions[:0]
-			for _, extension := range registry.extensions {
-				if extension.plugin.Name != resolveErr.Name {
-					extensions = append(extensions, extension)
-				}
-			}
-			registry.extensions = extensions
-			continue
-		}
-		service := registry.services[serviceIndex]
-		plugin := &Plugin{
-			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-			Requires: service.Descriptor.Requires,
-		}
-		registry.recordFailureLocked("service", plugin, service.URL, err)
-		registry.services = append(
-			registry.services[:serviceIndex], registry.services[serviceIndex+1:]...,
-		)
-		for index, context := range registry.plugins {
-			if context.Plugin.Name == resolveErr.Name {
-				registry.plugins = append(registry.plugins[:index], registry.plugins[index+1:]...)
-				break
-			}
+	ordered, err := Resolve(registry.plugins)
+	if err != nil {
+		return err
+	}
+	registry.plugins = ordered
+	byName := map[string]*RemoteService{}
+	for _, service := range registry.services {
+		byName[service.Descriptor.Name] = service
+	}
+	services := make([]*RemoteService, 0, len(registry.services))
+	for _, item := range ordered {
+		if service := byName[item.Plugin.Name]; service != nil {
+			services = append(services, service)
 		}
 	}
+	registry.services = services
+	return nil
 }
 
 func (registry *Services) writeCache() error {

@@ -86,29 +86,6 @@ contract work.
 - **Status:** proposed
 - **Fix:** one page over `/api/plugins.json`, no new process.
 
-## RV53 — An unmet plugin dependency is skipped, not failed (2026-09-28, proposed)
-
-`resolveValid` catches the resolve error, logs a warning, drops the plugin and
-retries with the rest. A plugin whose dependency is missing therefore
-disappears: nothing it registered is present, no command fails, and the
-extraction or database stage it owned simply does not run. This is the silent
-skip that ARCHITECTURE.md (Extension model) forbids for plugin services, still
-in force for the dependency check that precedes registration.
-
-It is not fixed here because the blast radius is every plugin with a
-`requires` entry, not just services.
-
-`GET /api/plugins.json` covers the service case: a descriptor that never
-registered keeps an entry with its reason. A compiled plugin dropped this way
-still vanishes.
-
-- **Severity:** medium
-- **Scope:** plugin dependency resolution
-- **Affected:** any plugin with an unsatisfied `requires`
-- **Source:** `go/internal/plugins/resolve.go` `ResolveValid`
-- **Status:** proposed
-- **Fix:** fail the registry startup.
-
 ## RV61 — A required key uncomments its whole branch in the example config (2026-09-30, proposed)
 
 `schema-to-yaml` renders a required property uncommented and propagates that
