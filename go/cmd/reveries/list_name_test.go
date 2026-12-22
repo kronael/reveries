@@ -2,6 +2,17 @@ package main
 
 import "testing"
 
+func TestListNameReportsAuthoredOrderOffset(t *testing.T) {
+	text := `  tag:"😀 order by date" order by ctime`
+	title, nameable, start := listName(text)
+	if title != text[2:] || nameable || start == nil || *start != 25 {
+		t.Fatalf("listName(%q) = %q, %v, %v", text, title, nameable, start)
+	}
+	if _, _, start := listName(`tag:"order by date"`); start != nil {
+		t.Fatal("quoted text reported an order clause")
+	}
+}
+
 func TestListNameTitles(t *testing.T) {
 	for _, row := range [][2]string{
 		{`(year:2026) (path:"cars")`, "Year 2026 · Folder cars"},
@@ -34,7 +45,7 @@ func TestListNameTitles(t *testing.T) {
 		{"unknown:value", "unknown:value"},
 		{"face:abc(x)", "face:abc(x)"},
 	} {
-		if title, _ := listName(row[0]); title != row[1] {
+		if title, _, _ := listName(row[0]); title != row[1] {
 			t.Errorf("listName(%q) = %q, want %q", row[0], title, row[1])
 		}
 	}
@@ -64,7 +75,7 @@ func TestListNameable(t *testing.T) {
 		{"person:m1", false},
 		{"person:m1 and face:abc.0", true},
 	} {
-		if _, nameable := listName(row.query); nameable != row.want {
+		if _, nameable, _ := listName(row.query); nameable != row.want {
 			t.Errorf("listName(%q) nameable = %v, want %v", row.query, nameable, row.want)
 		}
 	}

@@ -66,14 +66,33 @@ func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {
 	if page.Months == nil || len(*page.Months) != 3 || (*page.Months)[1] != (searchMonth{"2025-02", 1}) {
 		t.Fatalf("months = %+v", page.Months)
 	}
+	if page.OrderBy != nil {
+		t.Fatalf("implicit order = %+v", page.OrderBy)
+	}
 	searchResponse(t, gallery, "/api/search.json?limit=2&around="+searchThirdID[:12], &page)
 	if page.Offset != 2 || len(page.Items) != 1 || page.Items[0].ID != searchThirdID {
 		t.Fatalf("around page = %+v", page)
 	}
 	page = searchPage{}
 	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape("order by width asc"), &page)
-	if page.Months != nil || page.Items[0].ID != searchThirdID {
+	if page.Months != nil || page.Items[0].ID != searchThirdID ||
+		page.OrderBy == nil || *page.OrderBy != (searchOrder{Start: 0}) {
 		t.Fatalf("width page = %+v", page)
+	}
+	for _, test := range []struct {
+		query string
+		order searchOrder
+	}{
+		{`  tag:"😀 order by date" order by filename`, searchOrder{25, "filename", "asc"}},
+		{"order by date ASC", searchOrder{0, "date", "asc"}},
+		{"order by mtime", searchOrder{0, "mtime", "desc"}},
+		{"order by ctime asc", searchOrder{0, "ctime", "asc"}},
+	} {
+		var ordered searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(test.query), &ordered)
+		if ordered.OrderBy == nil || *ordered.OrderBy != test.order {
+			t.Errorf("%q order = %+v, want %+v", test.query, ordered.OrderBy, test.order)
+		}
 	}
 	searchResponse(t, gallery, "/api/search.json?offset=999", &page)
 	if page.Total != 3 || len(page.Items) != 0 {
@@ -163,6 +182,14 @@ func TestSearchAndEntryEnforceVisibility(t *testing.T) {
 	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1&around="+searchThirdID, &page)
 	if page.Total != 2 || page.Offset != 1 || len(page.Items) != 1 || page.Items[0].ID == searchThirdID {
 		t.Fatalf("hidden around page = %+v", page)
+	}
+	for _, paging := range []string{"offset=1", "around=" + searchFirstID, "slideshow=1&offset=1"} {
+		var ordered searchPage
+		searchResponse(t, gallery, "/api/search.json?q=order+by+filename&limit=1&"+paging, &ordered)
+		if ordered.Total != 2 || ordered.Offset != 1 || ordered.Months != nil ||
+			len(ordered.Items) != 1 || ordered.Items[0].ID != searchFirstID {
+			t.Errorf("%s ordered page = %+v", paging, ordered)
+		}
 	}
 	var entry map[string]any
 	searchResponse(t, gallery, "/api/entry/"+searchFirstID[:12], &entry)

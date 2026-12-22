@@ -889,11 +889,16 @@ func round(value float64, digits int) float64 {
 }
 
 func orderedFile(item galleryindex.Entry, indexName, mediaType string) *common.JSObject {
-	return &common.JSObject{Properties: []common.Property{
+	file := &common.JSObject{Properties: []common.Property{
 		{Name: "id", Value: item.SHA1Sum}, {Name: "index", Value: indexName},
 		{Name: "type", Value: mediaType}, {Name: "size", Value: item.Size},
 		{Name: "filename", Value: filepath.ToSlash(item.Filename)},
+		{Name: "mtimeMs", Value: item.MtimeMs},
 	}}
+	if item.CtimeMs != 0 {
+		setProperty(file, "ctimeMs", item.CtimeMs)
+	}
+	return file
 }
 
 func appendFile(entry *common.JSObject, file *common.JSObject) {
