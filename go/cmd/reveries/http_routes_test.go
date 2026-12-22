@@ -179,6 +179,18 @@ func TestHashedAssetsAreImmutable(t *testing.T) {
 	}
 }
 
+func TestManifestHasItsMediaType(t *testing.T) {
+	gallery := newHTTPTestGallery(t, "")
+	if err := os.WriteFile(filepath.Join(gallery.webapp, "manifest.webmanifest"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := startHTTPTestGallery(t, gallery)
+	status, header, _ := httpCall(t, server.Client(), http.MethodGet, server.URL+"/manifest.webmanifest", "", nil)
+	if status != http.StatusOK || header.Get("Content-Type") != "application/manifest+json" {
+		t.Fatalf("status = %d, Content-Type = %q", status, header.Get("Content-Type"))
+	}
+}
+
 func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
 	server := startHTTPTestGallery(t, gallery)

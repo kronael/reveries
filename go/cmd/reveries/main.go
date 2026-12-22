@@ -672,6 +672,9 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				if strings.HasPrefix(request.URL.Path, "/assets/") {
 					writer.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 				}
+				if strings.HasSuffix(request.URL.Path, ".webmanifest") {
+					writer.Header().Set("Content-Type", "application/manifest+json")
+				}
 				server.ServeOpenFile(writer, request, handle, info)
 				return
 			}
