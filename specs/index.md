@@ -29,3 +29,4 @@
 | [4/3-people.md](4/3-people.md) | shipped | Face groups recomputed per database, named once through person tags |
 | [4/4-user-tags.md](4/4-user-tags.md) | shipped | Tags named @user/<name>, hidden until followed, browsed as Users rows |
 | [4/5-organize.md](4/5-organize.md) | draft | File source copies by folder or suggested date group, restore from per-set Trash, and expire after 180 days |
+| [4/6-photo-ordering.md](4/6-photo-ordering.md) | planned | Order photo lists by photo date, file name, modification time, or status change time |
