@@ -517,7 +517,8 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		page.Level, page.Limit = "home", 0
 		page.Categories = []browseRow{}
 		for _, row := range categories {
-			if row.Count == 0 {
+			hasUndo := row.Key == "people" && user.Username != "" && user.Share == "" && len(merges.history) > 0 && !gallery.personMergeEditingDisabled()
+			if row.Count == 0 && !hasUndo {
 				continue
 			}
 			if row.Key == "all" {

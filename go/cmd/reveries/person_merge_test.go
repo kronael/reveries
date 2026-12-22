@@ -188,4 +188,32 @@ func TestNamedPeopleMergeChain(t *testing.T) {
 	if index := gallery.snapshot().peopleMerges; len(index.history) != 1 || index.history[0].ID != first {
 		t.Fatal("undo did not restore the first merge")
 	}
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	read := func(browse string) browsePage {
+		res := adminCall{path: "/api/suggest.json?browse=" + browse, login: alicePass}.serve(routes)
+		var page browsePage
+		if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &page) != nil {
+			t.Fatalf("%s: %d", browse, res.Code)
+		}
+		return page
+	}
+	if page := read("people"); len(page.Merges) != 1 || page.Merges[0].ID != first {
+		t.Fatal("empty People section lost undo")
+	}
+	emptyPeople := func(row browseRow) bool { return row.Key == "people" && row.Count == 0 }
+	if !slices.ContainsFunc(read("home").Categories, emptyPeople) {
+		t.Fatal("author cannot reach empty People section to undo")
+	}
+	gallery.config.Webapp = &webappConfig{Disabled: []string{"edit"}}
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	if slices.ContainsFunc(read("home").Categories, emptyPeople) {
+		t.Fatal("empty People category when editing disabled")
+	}
+	gallery.config.Webapp = nil
+	change(url.Values{"undo": {first}}, 204)
 }
