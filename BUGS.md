@@ -61,6 +61,20 @@ apt packages are unpinned. `.github/workflows/build-docker-images.yml` and
 - **Fix:** pin the bases by digest and the apt packages by version, push
   `:latest` from tags only.
 
+### Tagged gallery images omit release metadata
+
+The build job passes `SOURCE_COMMIT` and leaves `SOURCE_VERSION` and
+`SOURCE_CREATED` unset. About displays `development` and has no explicit
+build date for the tagged image.
+
+- **Severity:** low
+- **Scope:** image workflow
+- **Affected:** tagged gallery images
+- **Source:** `.github/workflows/build-docker-images.yml:60`, `Dockerfile`
+- **Measured:** no test — ops
+- **Status:** open
+- **Fix:** pass the tag and build timestamp as Docker build arguments.
+
 ## RV169 — Large-gallery requests can exceed the latency bound (2026-10-13, open)
 
 A first or newly typed request at 100,000 entries can exceed the 50 ms bound.

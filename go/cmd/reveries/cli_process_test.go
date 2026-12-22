@@ -244,6 +244,17 @@ server: {host: 127.0.0.1, port: %d, openBrowser: false}
 	)
 	databaseURL := fmt.Sprintf("http://127.0.0.1:%d/api/database.json", port)
 	waitForRealEntries(t, process, databaseURL, 1, 8*time.Second)
+	fullVersion := runGalleryProcess(t, binary, directory, nil, "--full-version")
+	_, created, _ := strings.Cut(strings.TrimSpace(fullVersion), " at ")
+	if _, err := time.Parse(time.RFC3339, created); err != nil {
+		t.Fatalf("executable build date = %q: %v", created, err)
+	}
+	aboutURL := fmt.Sprintf("http://127.0.0.1:%d/about", port)
+	status, _, about := httpCall(t, &http.Client{Timeout: time.Second}, http.MethodGet, aboutURL, "", nil)
+	if status != http.StatusOK || !strings.Contains(string(about), "<dt>Build date</dt><dd>"+created+"</dd>") {
+		t.Fatalf("About page = %d %s", status, about)
+	}
+
 	writeNativeImage(t, filepath.Join(sourceDir, "two.jpg"))
 	waitForRealEntries(t, process, databaseURL, 2, 16*time.Second)
 	stopRealGallery(t, process)
