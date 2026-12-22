@@ -332,15 +332,12 @@ func (auth *Auth) CheckPassword(username, secret, clientIP string) int {
 	if auth == nil || username == "" {
 		return http.StatusUnauthorized
 	}
-	if auth.guesses.IsLimited(username, clientIP) {
+	if !auth.guesses.Allow(username, clientIP) {
 		return http.StatusTooManyRequests
 	}
 	if auth.Matches(username, secret) {
 		auth.guesses.Forget(username, clientIP)
 		return http.StatusOK
-	}
-	if !auth.guesses.Fail(username, clientIP) {
-		return http.StatusTooManyRequests
 	}
 	return http.StatusUnauthorized
 }

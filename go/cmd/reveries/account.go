@@ -12,6 +12,8 @@ import (
 
 const pictureSuffix = "-image-preview-128.jpg"
 
+var errPasswordLimited = errors.New("too many wrong passwords: try again in 15 minutes")
+
 var errWrongPassword = errors.New("the current password is wrong")
 
 func (gallery *Gallery) accountRoutes() map[string]http.Handler {
@@ -186,13 +188,6 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 	address := server.ClientIP(
 		request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted,
 	)
-	if gallery.guesses.IsLimited(user.Username, address) {
-		gallery.renderAccount(
-			writer, request, http.StatusTooManyRequests,
-			"too many wrong passwords: try again in 15 minutes", "",
-		)
-		return
-	}
 	current := request.PostFormValue("current")
 	secret := request.PostFormValue("password")
 	if secret == "" {
@@ -206,18 +201,23 @@ func (gallery *Gallery) handlePasswordSave(writer http.ResponseWriter, request *
 			return nil, errors.New("this user is gone")
 		}
 		stored := users[index].Password
-		if stored != "" && !server.PasswordMatches(stored, current) {
-			return nil, errWrongPassword
+		if stored != "" {
+			if !gallery.guesses.Allow(user.Username, address) {
+				return nil, errPasswordLimited
+			}
+			if !server.PasswordMatches(stored, current) {
+				return nil, errWrongPassword
+			}
+			gallery.guesses.Forget(user.Username, address)
 		}
 		users[index].Password = server.HashPassword(secret)
 		return users, nil
 	})
+	if errors.Is(err, errPasswordLimited) {
+		gallery.renderAccount(writer, request, http.StatusTooManyRequests, err.Error(), "")
+		return
+	}
 	if errors.Is(err, errWrongPassword) {
-		if !gallery.guesses.Fail(user.Username, address) {
-			gallery.renderAccount(writer, request, http.StatusTooManyRequests,
-				"too many wrong passwords: try again in 15 minutes", "")
-			return
-		}
 		gallery.renderAccount(writer, request, http.StatusForbidden, err.Error(), "")
 		return
 	}

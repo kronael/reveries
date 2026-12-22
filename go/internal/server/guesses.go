@@ -33,20 +33,12 @@ type Guesses struct {
 
 func NewGuesses() *Guesses { return &Guesses{failed: map[guessKey]guess{}} }
 
-func (guesses *Guesses) IsLimited(username, address string) bool {
+// Allow reserves an attempt before password verification.
+func (guesses *Guesses) Allow(username, address string) bool {
 	guesses.mutex.Lock()
 	defer guesses.mutex.Unlock()
 	now := time.Now()
 	guesses.prune(now)
-	key := guessKey{sha256.Sum256([]byte(username)), address}
-	held := guesses.failed[key]
-	return held.count >= guessLimit && now.Sub(held.last) < guessWindow
-}
-
-func (guesses *Guesses) Fail(username, address string) bool {
-	guesses.mutex.Lock()
-	defer guesses.mutex.Unlock()
-	now := time.Now()
 	key := guessKey{sha256.Sum256([]byte(username)), address}
 	held, exists := guesses.failed[key]
 	if !exists && len(guesses.failed) >= guessPairs {
@@ -54,6 +46,9 @@ func (guesses *Guesses) Fail(username, address string) bool {
 	}
 	if now.Sub(held.last) >= guessWindow {
 		held.count = 0
+	}
+	if held.count >= guessLimit {
+		return false
 	}
 	guesses.failed[key] = guess{count: held.count + 1, last: now}
 	return true
