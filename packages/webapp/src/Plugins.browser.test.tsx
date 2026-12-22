@@ -12,8 +12,8 @@ it('scrolls to the end of the plugin inventory', async () => {
     })),
   })))
   renderGallery('/plugin-status')
-  const inventory = await screen.findByRole('region', {name: 'Plugin status'})
-  expect(inventory.textContent).toContain('plugin 99')
+  await screen.findByRole('heading', {name: 'plugin 99'})
+  const inventory = screen.getByRole('region', {name: 'Plugin status'})
   inventory.scrollTop = inventory.scrollHeight
   expect(inventory.scrollTop).toBeGreaterThan(0)
 })
