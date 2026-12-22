@@ -234,7 +234,7 @@ func (gallery *Gallery) editAdminUser(
 }
 
 func (gallery *Gallery) handleAdminInvite(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", "", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "../../", "invited", func(user *userConfig) error {
 		user.Invite = rand.Text()
 		user.Invited = time.Now().UTC().Format(time.RFC3339)
 		return nil
@@ -346,24 +346,45 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		}
 		links := gallery.links(user)
 		shown := pages.AdminUser{
-			Username: user.Username,
-			Name:     user.Name,
-			Filter:   filter,
-			Admin:    user.Admin,
-			Access:   access[user.Username],
-			CanShare: !user.Admin && strings.TrimSpace(filter) != "",
-			CannotSignIn: user.Password == "" && user.Google == "" &&
-				user.Facebook == "" && user.Invite == "" && user.Share == "",
+			Username:  user.Username,
+			Name:      user.Name,
+			Filter:    filter,
+			Admin:     user.Admin,
+			Access:    access[user.Username],
+			CanShare:  !user.Admin && strings.TrimSpace(filter) != "",
 			Links:     links,
 			CanInvite: slices.ContainsFunc(links, func(link pages.Link) bool { return !link.Linked }),
+		}
+		var signIn []string
+		if user.Password != "" {
+			signIn = append(signIn, "Password")
+		}
+		for _, link := range links {
+			if link.Linked {
+				signIn = append(signIn, link.Label)
+			}
 		}
 		if user.Invite != "" && len(links) > 0 {
 			shown.InviteLink = gallery.inviteLink(user.Invite)
 			shown.InviteNote = inviteNote(user)
+			if shown.InviteNote == "expired" {
+				signIn = append(signIn, "Invite expired")
+			} else {
+				signIn = append(signIn, "Invite pending")
+			}
 		}
 		if user.Share != "" {
 			shown.ShareLink = strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") +
 				"/auth/share/" + user.Share
+			signIn = append(signIn, "Share link")
+		}
+		if len(signIn) == 0 {
+			shown.SignIn = "No sign-in"
+		} else {
+			shown.SignIn = strings.Join(signIn, " · ")
+		}
+		if shown.InviteLink != "" && request.URL.Query().Get("invited") == user.Username {
+			shown.Notice = "Invite link created for " + user.Username + "."
 		}
 		if user.Username == noticeUser {
 			shown.Notice, data.Notice = noticeText, ""

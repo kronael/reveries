@@ -5,9 +5,10 @@
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
-{{if .Editable}}
-<section>
-  <h2>Create user</h2>
+<div class="admin-toolbar">
+  <h2>Users</h2>
+  {{if .Editable}}<details class="admin-create"{{if .Error}} open{{end}}>
+  <summary>Create user</summary>
   <form method="post" action="{{$.Base}}users">
     <input type="hidden" name="new" value="1">
     <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
@@ -17,16 +18,22 @@
     <label>Password (optional)<input type="password" name="password" autocomplete="new-password"></label>
     <button type="submit">Create user</button>
   </form>
-</section>
-{{end}}
-<h2>Users</h2>
+  </details>{{end}}
+</div>
+<div class="admin-users">
+<div class="admin-columns" aria-hidden="true"><span>Name</span><span>Role</span><span>Access</span><span>Sign-in</span></div>
 {{range .Users}}
-<section id="user-{{.Username}}">
+<details class="admin-user" id="user-{{.Username}}"{{if .Notice}} open{{end}}>
+  <summary>
+    <span class="admin-columns">
+      <span>{{if .Name}}<strong>{{.Name}}</strong><small>{{.Username}}</small>{{else}}<strong>{{.Username}}</strong>{{end}}</span>
+      <span>{{if .Admin}}Admin{{else}}Member{{end}}</span>
+      <span><span class="sr-only">Current access: </span>{{.Access}}</span>
+      <span>{{.SignIn}}</span>
+    </span>
+  </summary>
+  <div class="admin-actions">
   {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
-  <h3>{{.Username}}{{if .Admin}} <small>admin</small>{{end}}</h3>
-  {{if .Name}}<p>{{.Name}}</p>{{end}}
-  <p>Current access: {{.Access}}.</p>
-  {{if .CannotSignIn}}<p class="note">No password: this user cannot sign in.</p>{{end}}
   {{$username := .Username}}
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
   {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$username}}/unlink/{{.Name}}">
@@ -71,8 +78,12 @@
   {{else}}
   <p>Filter: <code>{{if .Filter}}{{.Filter}}{{else}}none{{end}}</code></p>
   {{end}}
-</section>
+  </div>
+</details>
+{{else}}
+<p>No users to show.</p>
 {{end}}
+</div>
 <h2>Who sees what</h2>
 <p class="note">Visible photos per user.</p>
 <div class="scroll">

@@ -312,7 +312,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	link := `value="https://example.com/reveries/auth/share/` + string(share[1]) + `"`
 	if !strings.Contains(page, link) || !strings.Contains(page, "Remove share link for anna") ||
 		strings.Contains(page, "Create share link for anna") ||
-		strings.Contains(page, "this user cannot sign in") {
+		!strings.Contains(page, "Share link</span>") {
 		t.Fatal("admin page lacks the share link or shows the wrong sign-in state")
 	}
 
@@ -565,8 +565,11 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
 		t.Error("the who-sees-what table is not inside the scrolling wrapper")
 	}
-	if sections := strings.Count(body, "<section"); sections != 5 {
-		t.Errorf("%d sections, want one per user and one to add a user", sections)
+	if users := strings.Count(body, `<details class="admin-user" id="user-`); users != 4 {
+		t.Errorf("%d user disclosures, want 4", users)
+	}
+	if !strings.Contains(body, `<details class="admin-create">`) {
+		t.Error("the create user form is not in a disclosure")
 	}
 }
 
@@ -656,7 +659,7 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 			t.Errorf("?%s lacks %q", query, want)
 		}
 	}
-	if !strings.Contains(getPage(routes, "/admin/", "root:rootpw"), "Current access: 1 photo.") {
+	if !strings.Contains(getPage(routes, "/admin/", "root:rootpw"), "Current access: </span>1 photo") {
 		t.Error("the count is not labelled as current access")
 	}
 	if strings.Contains(getPage(routes, "/admin/?added=nobody", "root:rootpw"), "nobody added") {
@@ -718,8 +721,11 @@ func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
 func TestAdminShowsTheResultInsideTheAffectedRowAndExplainsShareLinks(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers+"- username: anna\n  filter: tag:wedding\n")
 	page := getPage(gallery.routes(), "/admin/?saved=bob", "root:rootpw")
-	row := page[strings.Index(page, `id="user-bob"`):]
-	row = row[:strings.Index(row, "</section>")]
+	_, row, found := strings.Cut(page, `id="user-bob" open>`)
+	if !found {
+		t.Fatal("bob's row is missing or closed after saving")
+	}
+	row, _, _ = strings.Cut(row, "</details>")
 	if !strings.Contains(row, `<p role="status">bob saved. Sees 1 photo.</p>`) ||
 		strings.Count(page, `role="status"`) != 1 {
 		t.Errorf("the result is not alone in bob's row: %.500s", row)

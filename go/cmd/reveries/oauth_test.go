@@ -379,7 +379,7 @@ func TestUnlinkAndANewInviteMakeTheOldLinkUseless(t *testing.T) {
 	}
 
 	invited := postAs("root:rootpw", "/admin/users/bob/invite", nil).serve(rig.routes)
-	if invited.Code != http.StatusSeeOther || invited.Header().Get("Location") != "../../" {
+	if invited.Code != http.StatusSeeOther || invited.Header().Get("Location") != "../../?invited=bob#user-bob" {
 		t.Fatalf("invite: status %d to %q", invited.Code, invited.Header().Get("Location"))
 	}
 	fresh := rig.bob().Invite

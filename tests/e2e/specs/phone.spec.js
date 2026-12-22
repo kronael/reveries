@@ -77,15 +77,17 @@ test.describe('sign-in, admin, account and slideshow', () => {
         test('the admin page adds a user and scrolls its table inside a wrapper', async ({ page }) => {
           const username = `guest-${view}`
           await page.goto('admin/')
+          await press(page.locator('summary').filter({ hasText: 'Create user' }), device)
           const form = page.locator('form', { has: page.getByRole('button', { name: 'Create user' }) })
           await form.getByLabel('Username').fill(username)
           await form.getByLabel('Photos this user can see').fill('index = source')
           await form.getByLabel('Password').fill('guest-e2e')
           await form.getByRole('button', { name: 'Create user' }).click()
 
-          await expect(page.getByRole('heading', { name: username })).toBeVisible()
-          await expect(page.getByRole('heading', { name: username }).locator('..'))
-            .toContainText(/Sees [1-9]\d* (photos?|videos?|items)\./)
+          const row = page.locator(`#user-${username}`)
+          await expect(row.locator(':scope > summary')).toContainText(username)
+          await expect(row.getByRole('status')).toHaveText(new RegExp(
+            `^${username} added\\. Sees [1-9]\\d* (photos?|videos?|items)\\.$`))
           await pageFits(page)
           expect(await smallTargets(page, controls)).toEqual([])
           const wrapper = await page.locator('.scroll').evaluate(node => node.scrollWidth > node.clientWidth)

@@ -49,6 +49,26 @@ table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--bg); }
 thead th, .group th { background: var(--surface); color: var(--ink-2); font-weight: 600; }
+.admin-toolbar { position: relative; min-height: 48px; }
+.admin-toolbar h2 { padding-block: 12px; }
+.admin-create { border: 0; }
+.admin-create > summary { position: absolute; inset: 0 0 auto auto; color: var(--accent); }
+.admin-create form, .admin-actions { max-width: 560px; }
+.admin-users { margin-bottom: 32px; border-bottom: 1px solid var(--line); }
+.admin-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) repeat(2, minmax(0, 1.4fr)); gap: 4px 12px; }
+.admin-users > .admin-columns { color: var(--ink-2); padding: 4px 8px 8px 24px; font-size: 14px; }
+.admin-user > summary { padding-inline: 8px; }
+.admin-user > summary:hover, .admin-user[open] > summary { background: var(--surface); }
+.admin-user summary > .admin-columns { display: inline-grid; width: calc(100% - 18px); vertical-align: middle; }
+.admin-user summary strong, .admin-user summary small { display: block; overflow-wrap: anywhere; }
+.admin-user summary strong { font-weight: 600; }
+.admin-user summary .admin-columns > span { overflow-wrap: anywhere; }
+.admin-actions { padding: 12px 8px 4px 24px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 520px) {
+  .admin-users > .admin-columns { display: none; }
+  .admin-user summary > .admin-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
 </style>
 </head>
 <body>

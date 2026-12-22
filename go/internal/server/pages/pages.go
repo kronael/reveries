@@ -69,19 +69,19 @@ type AdminData struct {
 // pending invite and InviteNote says until when it holds; CanInvite is true
 // while a configured provider is left to link.
 type AdminUser struct {
-	Username     string
-	Name         string
-	Filter       string
-	Admin        bool
-	Access       string
-	Notice       string // the result of the last change to this user
-	CannotSignIn bool
-	Links        []Link
-	CanInvite    bool
-	InviteLink   string
-	InviteNote   string
-	CanShare     bool
-	ShareLink    string
+	Username   string
+	Name       string
+	Filter     string
+	Admin      bool
+	Access     string
+	Notice     string // the result of the last change to this user
+	SignIn     string
+	Links      []Link
+	CanInvite  bool
+	InviteLink string
+	InviteNote string
+	CanShare   bool
+	ShareLink  string
 }
 
 // AdminGroup is one kind of row of the table; Omitted counts the rows left out.
