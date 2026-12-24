@@ -92,34 +92,14 @@ func (gallery *Gallery) renderAdmin(
 
 func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error) {
 	current := gallery.accessFor(request)
-	columns := make([]string, 0, len(current.users)+1)
-	for _, user := range current.users {
-		columns = append(columns, user.Username)
-	}
-	columns = append(columns, server.AnonymousUsername)
-
 	var entries []*query.Entry
 	generation := gallery.snapshot()
 	if generation != nil {
 		entries = generation.entries
 	}
-	seen := make([][]*query.Entry, len(columns))
-	for column, name := range columns {
-		username := name
-		if name == server.AnonymousUsername {
-			username = ""
-		}
-		result, err := gallery.queryAs(
-			request.Context(), current,
-			server.RequestInfo{
-				Method: http.MethodGet, IgnoreAuth: username == "", Username: username,
-			},
-			entries, "", true,
-		)
-		if err != nil {
-			return pages.AdminData{}, fmt.Errorf("count what %s sees: %w", name, err)
-		}
-		seen[column] = result.Entries
+	columns, seen, err := gallery.adminVisibleEntries(request, current, entries)
+	if err != nil {
+		return pages.AdminData{}, err
 	}
 
 	access := map[string]string{}
@@ -142,7 +122,46 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	data.CanCreateInvite = data.Editable && len(gallery.providerNames()) > 0
 	data.JoinURL = gallery.joinURL()
 	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
-	for _, invite := range current.invites {
+	data.Invites = gallery.adminInvites(current.invites, now)
+	data.Links = gallery.adminPhotoLinks(request, current.links, now)
+	for _, user := range current.users {
+		data.Users = append(data.Users, gallery.adminUser(request, user, access[user.Username]))
+	}
+	return data, nil
+}
+
+func (gallery *Gallery) adminVisibleEntries(request *http.Request, current *access,
+	entries []*query.Entry,
+) ([]string, [][]*query.Entry, error) {
+	columns := make([]string, 0, len(current.users)+1)
+	for _, user := range current.users {
+		columns = append(columns, user.Username)
+	}
+	columns = append(columns, server.AnonymousUsername)
+	seen := make([][]*query.Entry, len(columns))
+	for column, name := range columns {
+		username := name
+		if name == server.AnonymousUsername {
+			username = ""
+		}
+		result, err := gallery.queryAs(
+			request.Context(), current,
+			server.RequestInfo{
+				Method: http.MethodGet, IgnoreAuth: username == "", Username: username,
+			},
+			entries, "", true,
+		)
+		if err != nil {
+			return nil, nil, fmt.Errorf("count what %s sees: %w", name, err)
+		}
+		seen[column] = result.Entries
+	}
+	return columns, seen, nil
+}
+
+func (gallery *Gallery) adminInvites(invites []inviteConfig, now time.Time) []pages.AdminInvite {
+	var rows []pages.AdminInvite
+	for _, invite := range invites {
 		shown := pages.AdminInvite{
 			Token: invite.Token, Path: url.PathEscape(invite.Token),
 			Uses:    fmt.Sprintf("%d of %d used", invite.Used, invite.MaxUses),
@@ -162,57 +181,65 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.Link = gallery.joinURL() + url.PathEscape(invite.Token)
 			shown.Email = gallery.inviteEmail(invite)
 		}
-		data.Invites = append(data.Invites, shown)
+		rows = append(rows, shown)
 	}
-	for _, link := range current.links {
+	return rows
+}
+
+func (gallery *Gallery) adminPhotoLinks(request *http.Request,
+	links []photoLinkConfig, now time.Time,
+) []pages.AdminPhotoLink {
+	var rows []pages.AdminPhotoLink
+	for _, link := range links {
 		status := "Active"
 		if !now.Before(link.Expires) {
 			status = "Expired"
 		}
-		data.Links = append(data.Links, pages.AdminPhotoLink{
+		rows = append(rows, pages.AdminPhotoLink{
 			Name: link.Name, Path: url.PathEscape(link.Name), URL: gallery.photoLinkURL(request, link.Name),
 			Photo: link.Photo, User: link.User, Status: status,
 			Expires: link.Expires.UTC().Format("2006-01-02 15:04 UTC"),
 		})
 	}
-	for _, user := range current.users {
-		filter := ""
-		if user.Filter != nil {
-			filter = *user.Filter
-		}
-		links := gallery.links(user)
-		shown := pages.AdminUser{
-			Username: user.Username,
-			Path:     url.PathEscape(user.Username),
-			Name:     user.Name,
-			Filter:   filter,
-			Admin:    user.Admin,
-			Access:   access[user.Username],
-			CanShare: !user.Admin && strings.TrimSpace(filter) != "",
-			Links:    links,
-		}
-		var signIn []string
-		if user.Password != "" {
-			signIn = append(signIn, "Password")
-		}
-		for _, link := range links {
-			if link.Linked {
-				signIn = append(signIn, link.Label)
-			}
-		}
-		if user.Share != "" {
-			shown.ShareLink = strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") +
-				"/auth/share/" + user.Share
-			signIn = append(signIn, "Share link")
-		}
-		if len(signIn) == 0 {
-			shown.SignIn = "No sign-in"
-		} else {
-			shown.SignIn = strings.Join(signIn, " · ")
-		}
-		data.Users = append(data.Users, shown)
+	return rows
+}
+
+func (gallery *Gallery) adminUser(request *http.Request, user userConfig, access string) pages.AdminUser {
+	filter := ""
+	if user.Filter != nil {
+		filter = *user.Filter
 	}
-	return data, nil
+	links := gallery.links(user)
+	shown := pages.AdminUser{
+		Username: user.Username,
+		Path:     url.PathEscape(user.Username),
+		Name:     user.Name,
+		Filter:   filter,
+		Admin:    user.Admin,
+		Access:   access,
+		CanShare: !user.Admin && strings.TrimSpace(filter) != "",
+		Links:    links,
+	}
+	var signIn []string
+	if user.Password != "" {
+		signIn = append(signIn, "Password")
+	}
+	for _, link := range links {
+		if link.Linked {
+			signIn = append(signIn, link.Label)
+		}
+	}
+	if user.Share != "" {
+		shown.ShareLink = strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") +
+			"/auth/share/" + user.Share
+		signIn = append(signIn, "Share link")
+	}
+	if len(signIn) == 0 {
+		shown.SignIn = "No sign-in"
+	} else {
+		shown.SignIn = strings.Join(signIn, " · ")
+	}
+	return shown
 }
 
 func whoSeesWhat(generation *galleryGeneration, seen [][]*query.Entry) []pages.AdminGroup {
