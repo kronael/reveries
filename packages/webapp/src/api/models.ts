@@ -120,4 +120,5 @@ export interface BrowsePage {
   sections?: BrowseRow[]
   groups?: BrowseGroup[]
   merges?: {id: string, title: string}[]
+  note?: string
 }

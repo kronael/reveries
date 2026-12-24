@@ -3,7 +3,7 @@ import { href, Redirect } from '../history'
 import { useAppContext } from '../AppContext'
 import { browse, changePersonMerge, followUser } from '../api/api'
 import type { BrowsePage, BrowseRow } from '../api/models'
-import { photosPath } from '../routes'
+import { photosPath, viewerPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { SearchPanel } from '../panels/SearchPanel'
@@ -90,6 +90,7 @@ interface RailProps {
 function Rail({category, section, active, restoreFocus, selected, selectPerson}: RailProps) {
   const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
+  const similar = category.startsWith('similar:')
   const [followError, setFollowError] = useState('')
   const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
   function follow(username: string, checked: boolean) {
@@ -199,8 +200,11 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
             onChange={event => follow(section.key, event.target.checked)} /> Show tags
         </label>}
       </> : <>
-        {!disabled('date') && <h2>{section.title}</h2>}
+        {(similar || !disabled('date')) && <h2>{section.title}</h2>}
         <span>{plural(section.count, 'item')}</span>
+        {similar && <a href={href(photosPath(section.query))}
+          aria-label={`Open all ${section.count} from ${section.title}`}
+          onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
       </>}
       {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
@@ -230,15 +234,18 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
         const selectable = selected !== undefined && group.kind === 'person'
         const marked = !!selected?.some(row => row.key === group.key)
         const Card = selectable ? 'button' : 'a'
+        const photo = group.kind === 'photo'
+        const to = photo ? viewerPath(group.key, group.query) : photosPath(group.query)
         return <Card className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + data.groups!.indexOf(group)}
-          href={selectable ? undefined : href(photosPath(group.query))}
+          href={selectable ? undefined : href(to)}
+          aria-label={photo ? `Open photo from ${group.title}` : undefined}
           aria-pressed={selectable ? marked : undefined}
           disabled={selectable && !marked && selected.length === 2}
           onClick={event => {
             event.preventDefault()
             if (selectable) selectPerson(group)
-            else go(photosPath(group.query))
+            else go(to)
           }}>
           {group.face ? <div className="group-cover face" style={{
             backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
@@ -246,13 +253,13 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
           }} /> : <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
-          <strong>{group.title}</strong>
-          <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
-            {plural(group.count, 'item')}</small>
+          {!photo && <><strong>{group.title}</strong>
+            <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
+              {plural(group.count, 'item')}</small></>}
         </Card>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
-        <span role="status">Loading groups…</span></div>}
+        <span role="status" className={similar ? 'sr-only' : undefined}>Loading groups…</span></div>}
       <div className="rail-space" style={{width: data ?
         Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
         Math.max(0, total.current - offset - 1) * layout.step}} />
@@ -339,7 +346,7 @@ export function Browse() {
   }, [sections.data])
   if (home.error) return <main className="empty-state" role="alert">{home.error}
     <button onClick={home.retry}>Retry</button></main>
-  if (home.data && route.category && !categories.some(row => row.key === route.category))
+  if (home.data && route.name === 'browse' && !categories.some(row => row.key === route.category))
     return <Redirect to="/" />
   const focusSection = sections.data?.sections?.find(section => section.key === position?.section) ||
     sections.data?.sections?.[Math.max(0, Math.min(sections.data.sections.length - 1,
@@ -353,7 +360,7 @@ export function Browse() {
       <h1>Users</h1>
       {window.__homeGallery?.user?.admin && <a href={toAbsoluteUrl('admin/')}>Manage users</a>}
       <p>Show personal tags in Albums, Details and Edit tags.</p>
-    </header> : <Categories rows={categories} category={category} />}
+    </header> : route.name !== 'similar' && <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
     {canMerge && <div className="person-merge">
       {selected ? <>
@@ -382,6 +389,7 @@ export function Browse() {
           selected={canMerge ? selected : undefined} selectPerson={selectPerson}
           restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
       </section>)}
+      {sections.data?.note && <p>{sections.data.note}</p>}
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
       {sections.data && (sections.data.offset + (sections.data.sections?.length ?? 0) < sections.data.total
         ? <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>

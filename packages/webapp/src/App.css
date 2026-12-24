@@ -448,10 +448,8 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   }
   .tab-bar > button[aria-current="page"] { color: var(--ink); font-weight: 600; }
   .tab-bar .avatar { width: 24px; height: 24px; }
-  .gallery:has(> .tab-bar) > .gallery-bar > :is([aria-label="Home"], [aria-label="Search"]),
-  .gallery:has(> .tab-bar) > .gallery-bar > .menu:has(> [aria-label="Settings"]),
-  .gallery:has(> .tab-bar) > .gallery-bar:has(> .page-title:empty:last-child),
-  .categories button[data-focus="category:all"], .site-footer { display: none; }
+  .tabbed :is(.in-tabs, .categories [data-focus="category:all"]) { display: none; }
+  .tabbed .site-footer { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
   .gallery-bar:has(.menu-actions), .tab-bar:has(.menu-actions) { z-index: 40; }
   .map-view { isolation: isolate; }
   .menu-backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / .6); }
@@ -465,3 +463,4 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
     min-height: 52px; border-bottom: 1px solid var(--line); border-radius: 0;
   }
 }
+

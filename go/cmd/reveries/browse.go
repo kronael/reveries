@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/kronael/reveries/go/internal/query"
@@ -61,6 +63,7 @@ type browsePage struct {
 	Sections   []browseRow    `json:"sections"`
 	Groups     []browseGroup  `json:"groups"`
 	Merges     []mergeSummary `json:"merges,omitempty"`
+	Note       string         `json:"note,omitempty"`
 }
 
 var browseCategories = []browseRow{
@@ -267,6 +270,24 @@ func browseSectionQuery(section string) string {
 	return "year:" + section
 }
 
+func browseIsOnDay(metadata *entryMetadata, day string) bool {
+	date := metadata.item.Date
+	return len(date) >= 10 && metadata.browseYear < day[:4] && date[4:10] == day[4:]
+}
+
+func browseWindow(page *browsePage, params url.Values, rows []browseRow) (int, int, error) {
+	page.Total = len(rows)
+	if params.Has("around") {
+		index := slices.IndexFunc(rows, func(row browseRow) bool { return row.Key == params.Get("around") })
+		if index < 0 {
+			return 0, 0, errors.New("browse anchor not found")
+		}
+		page.Offset = index / page.Limit * page.Limit
+	}
+	start := min(page.Offset, len(rows))
+	return start, start + min(page.Limit, len(rows)-start), nil
+}
+
 func addBrowseGroup(groups map[string]*browseGroup, template *suggestion,
 	metadata *entryMetadata, text string,
 ) (*browseGroup, error) {
@@ -300,12 +321,15 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	entries []*query.Entry, text string, limit int,
 ) (browsePage, int, error) {
 	params := request.URL.Query()
-	for _, key := range []string{"browse", "section", "around"} {
+	for _, key := range []string{"browse", "section", "around", "day"} {
 		if len(params[key]) > 1 {
 			return browsePage{}, 400, fmt.Errorf("%s must appear once", key)
 		}
 	}
 	category := params.Get("browse")
+	if seed, found := strings.CutPrefix(category, "similar:"); found {
+		return gallery.browseSimilar(request, generation, entries, text, seed, limit)
+	}
 	isCategory := slices.ContainsFunc(browseCategories, func(row browseRow) bool {
 		return row.Key == category
 	})
@@ -326,6 +350,15 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	page := browsePage{Level: "sections", Category: category, Scope: strings.TrimSpace(text), Offset: offset, Limit: limit,
 		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{}}
 	section := params.Get("section")
+	day, onThisDay := strings.CutPrefix(section, "day:")
+	if !onThisDay {
+		day = params.Get("day")
+	}
+	if onThisDay || params.Has("day") {
+		if _, err := time.Parse(time.DateOnly, day); err != nil || category != "years" {
+			return browsePage{}, 400, errors.New("invalid browse day")
+		}
+	}
 	if params.Has("section") {
 		if category == "users" {
 			isUser := slices.ContainsFunc(gallery.listedUsers(request), func(user userConfig) bool {
@@ -334,7 +367,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			if !isUser {
 				return browsePage{}, 400, errors.New("invalid browse user")
 			}
-		} else if section != "all" && section != "undated" {
+		} else if !onThisDay && section != "all" && section != "undated" {
 			year, err := strconv.Atoi(section)
 			if err != nil || year < 1000 || year > 9999 || strconv.Itoa(year) != section {
 				return browsePage{}, 400, errors.New("invalid browse section")
@@ -379,6 +412,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: allTitle}
 	peoplePhotos := &suggestion{Query: "object:person", browseKey: "object:person", browseKind: "object", browseTitle: "Photos with people"}
 	templates := []*suggestion{}
+	onThisDayCount := 0
 	visibleSeeds := map[string]bool{}
 	user, _ := gallery.requestUser(request)
 	var merges mergeView
@@ -428,11 +462,15 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		if !datesEnabled {
 			sectionKey = "all"
 		}
-		if page.Level == "groups" && sectionKey != section {
+		isOnDay := day != "" && browseIsOnDay(metadata, day)
+		if page.Level == "groups" && (onThisDay && !isOnDay || !onThisDay && sectionKey != section) {
 			continue
 		}
 		page.Count++
 		if page.Level == "sections" {
+			if isOnDay {
+				onThisDayCount++
+			}
 			row := sections[sectionKey]
 			if row == nil {
 				title := sectionKey
@@ -449,6 +487,17 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			continue
 		}
 		templates = templates[:0]
+		if onThisDay {
+			year := metadata.browseYear
+			row, err := addBrowseGroup(groups, &suggestion{name: year, browseKind: "day",
+				browseKey: "day:" + year, browseTitle: year}, metadata,
+				browseQuery(scope, order, dayQuery(metadata.item.Date)))
+			if err != nil {
+				return browsePage{}, 500, err
+			}
+			row.Key = "day:" + year
+			continue
+		}
 		if category == "people" && metadata.personObject {
 			templates = append(templates, peoplePhotos)
 		}
@@ -536,6 +585,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		if category != "users" {
 			slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(left.Key, right.Key) })
 		}
+		if onThisDayCount > 0 {
+			rows = slices.Insert(rows, 0, browseRow{Key: "day:" + day, Title: "On this day", Count: onThisDayCount})
+		}
 	} else {
 		groupRows := make([]browseGroup, 0, len(groups))
 		for _, row := range groups {
@@ -580,16 +632,10 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 		}
 		page.Groups = groupRows
 	}
-	page.Total = len(rows)
-	if params.Has("around") {
-		index := slices.IndexFunc(rows, func(row browseRow) bool { return row.Key == params.Get("around") })
-		if index < 0 {
-			return browsePage{}, 404, errors.New("browse anchor not found")
-		}
-		page.Offset = index / limit * limit
+	start, end, err := browseWindow(&page, params, rows)
+	if err != nil {
+		return browsePage{}, 404, err
 	}
-	start := min(page.Offset, len(rows))
-	end := start + min(limit, len(rows)-start)
 	if page.Level == "sections" {
 		page.Sections = rows[start:end]
 	} else {

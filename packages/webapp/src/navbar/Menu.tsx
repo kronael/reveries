@@ -38,7 +38,7 @@ export function Menu({tab = false}: {tab?: boolean}) {
   }
   const tagChanges = editable && tagWrites.length > 0 &&
     <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>
-  return <div className="menu" ref={ref}
+  return <div className={`menu ${settings && !tab ? 'in-tabs' : ''}`} ref={ref}
     onBlur={event => { if (open && event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu('') }}>
     <button className={tab ? undefined : 'icon'} aria-label={label} title={label} aria-expanded={open}
       onClick={() => { if (panel === 'search') openPanel(null, true); setMenu(open ? '' : place) }}>{settings && user?.picture

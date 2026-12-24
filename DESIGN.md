@@ -84,7 +84,7 @@ and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
 Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
 
-Budgets are 3868 handwritten lines and 463000 shipped JavaScript bytes.
+Budgets are 3884 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
 partial next-card cues, no page-wide horizontal overflow and keyboard/touch
 paths. V1 has no WebGL/atlas/frame-interval acceptance.
@@ -291,6 +291,6 @@ WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
 2 CSS px, held responses that fall back to DOM, context loss, and twenty
 open/close cycles that leave no texture or idle RAF. Test instrumentation
 belongs in the existing browser projects and native Playwright flows. The
-browser limits are 3868 handwritten lines and 463000 shipped JavaScript bytes.
+browser limits are 3884 handwritten lines and 463000 shipped JavaScript bytes.
 A budget miss is a design constraint to resolve, not permission to substitute
 CSS for WebGL.

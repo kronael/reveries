@@ -9,7 +9,8 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, then year rows, oldest on top, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Labelled category strip, On this day when earlier years have photos of today's month and day, one card per year, then year rows, oldest on top, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Similar `/similar/:id` | The photo's own album or day first, then a lane for each moment that holds a similar photo, best match first; a lane starts at that photo and continues through its album, or through the same day | List for the flat result, Open all for a lane's whole group, open a photo |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Users `/browse/users` | One row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Show their tags, Manage users for an admin |
 | Photos `/photos?q=` | Ordinary justified grid, title and count; near-identical shots of one moment share a tile with their number, which opens them in place | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |

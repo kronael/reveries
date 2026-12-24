@@ -122,6 +122,10 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-sections", "/api/suggest.json?browse=years"},
 		{"browse-groups", "/api/suggest.json?browse=years&section=2024"},
 		{"slideshow", "/api/search.json?limit=200&slideshow=1"},
+		{"browse-similar", "/api/suggest.json?limit=48&browse=similar:" + fmt.Sprintf("%040x", 1)},
+		{"browse-similar-lane", fmt.Sprintf("/api/suggest.json?limit=48&browse=similar:%040x&section=%040x", 1, 1)},
+		{"browse-on-this-day", "/api/suggest.json?limit=48&browse=years&day=2030-06-15"},
+		{"browse-on-this-day-row", "/api/suggest.json?limit=48&browse=years&section=day:2030-06-15"},
 	}
 	semanticMeasured := false
 	for _, test := range cases {

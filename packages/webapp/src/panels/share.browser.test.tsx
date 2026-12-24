@@ -11,9 +11,9 @@ const link = {name: 'summer-lake', url: 'https://g.example/s/summer-lake', expir
 
 afterEach(async () => { vi.restoreAllMocks(); await page.viewport(1000, 700) })
 
-async function openShare(share?: typeof link, type: 'image' | 'video' = 'image') {
+async function openShare(share?: typeof link, type: 'image' | 'video' = 'image', editable = true) {
   window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one', type})]),
-    user: {username: 'anna'}}
+    user: {username: 'anna', editable}}
   let current = share
   const requests: string[] = []
   worker.use(
@@ -90,4 +90,12 @@ it('stops sharing after a question and returns to the form', async () => {
   expect(await panel.findByRole('button', {name: 'Create link'})).toBeTruthy()
   expect(panel.getByText('Anyone with the link can see this video, without an account.')).toBeTruthy()
   expect(requests).toEqual(['stop summer-lake'])
+})
+
+it('gives an account the gallery cannot save the photo address', async () => {
+  const {panel} = await openShare(undefined, 'image', false)
+  expect((await panel.findByRole<HTMLInputElement>('textbox', {name: 'Link'})).value).toMatch(/\/view\/one$/)
+  expect(panel.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+  expect(panel.getByText('Only people who can open this gallery can open the link.')).toBeTruthy()
+  expect(panel.queryByRole('button', {name: 'Create link'})).toBeNull()
 })

@@ -66,6 +66,9 @@ func (gallery *Gallery) photoLinkURL(request *http.Request, name string) string 
 }
 
 func (gallery *Gallery) ownPhotoLink(request *http.Request, photo, username string) *photoLinkAnswer {
+	if gallery.isShareUser(request) {
+		return nil
+	}
 	links := gallery.accessFor(request).links
 	index := slices.IndexFunc(links, func(link photoLinkConfig) bool {
 		return username != "" && link.Photo == photo && link.User == username && time.Now().Before(link.Expires)
@@ -131,6 +134,12 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: now.AddDate(0, 0, days)}
 	taken := false
 	err = gallery.editUsersFile(func(snapshot *usersFile) error {
+		if slices.ContainsFunc(snapshot.Links, func(link photoLinkConfig) bool {
+			return link.Photo == photo && link.User == username && now.Before(link.Expires)
+		}) {
+			taken, takenMessage = true, "You already share this photo"
+			return errors.New("photo already shared")
+		}
 		taken = nameTaken(snapshot.Links)
 		if taken {
 			return errors.New("photo link name taken")

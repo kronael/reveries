@@ -350,18 +350,6 @@ Before the retry existed, the same gallery disabled import for its lifetime.
 - **Default if nothing is decided:** (a).
 - **Fix:** (c) is a defaults and docs change; (b) needs a re-extraction trigger.
 
-## RV248 — The viewer offers Use as my picture to an account the gallery cannot save (2026-12-24, open)
-
-Account saves a picture only for users in the users file. A user from inline
-configuration still gets the viewer link, and Account opens without a proposed
-picture (`packages/webapp/src/single/Tools.tsx:34`, `go/cmd/reveries/account.go:286`).
-
-- **Severity:** low
-- **Scope:** viewer and Account
-- **Measured:** Sol review 2026-12-24, by reading the code
-- **Status:** open
-- **Fix:** send whether the account is editable with the page user and hide the link otherwise.
-
 ## RV249 — Actions can open an empty panel (2026-12-24, open)
 
 An empty list with Map disabled and no pending tag writes opens an Actions
@@ -395,3 +383,16 @@ preview first, so the public page does not leak it.
 - **Source:** `go/internal/extractor/pipeline.go`, `extractVideo`
 - **Status:** open
 - **Fix:** delete the stored video previews once and import again.
+
+## RV252 — Each Similar lane scans the catalogue again (2026-12-24, open)
+
+A Similar page asks for its lane list and then for each lane as it scrolls into
+view. Every request counts the albums of all visible photos and sorts the whole
+moment before it takes 24 cards.
+
+- **Severity:** low
+- **Scope:** `GET /api/suggest.json?browse=similar:<id>&section=<id>`
+- **Source:** `go/cmd/reveries/browse_similar.go`, `similarLanes`
+- **Measured:** 2026-12-24, 100,000 photos, first request, gate memory limit, on the build VM: lane list 300 to 450 ms, one lane 140 to 170 ms. Not measured on arm64.
+- **Status:** open
+- **Fix:** measure on the live host first; then keep the album sizes per generation and user filter.

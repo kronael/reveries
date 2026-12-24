@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -57,6 +58,11 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(body, `"share":{"name":"beach-sunset"`) {
 		t.Errorf("list: %d %s", status, body)
 	}
+	form.Set("name", "")
+	if status, _ := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, form); status != http.StatusConflict {
+		t.Errorf("a second link for a shared photo: %d, want 409", status)
+	}
+	form.Set("name", "beach-sunset")
 	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/beach-sunset", photoLinksBob, nil); status != http.StatusNotFound {
 		t.Errorf("bob stops alice's link through the API: %d, want 404", status)
 	}
@@ -138,6 +144,10 @@ links:
 	if got := (adminCall{path: "/s/live"}).serve(routes).Code; got != http.StatusOK {
 		t.Errorf("a live link answers %d", got)
 	}
+	stopped := adminCall{method: http.MethodDelete, path: "/api/links/live", login: "root:rootpw"}.serve(routes)
+	if stopped.Code != http.StatusNoContent {
+		t.Fatalf("stop: %d %s", stopped.Code, stopped.Body)
+	}
 	reused := postAs("root:rootpw", "/api/links", url.Values{
 		"photo": {"e268dbb03b404267f39cec9de368d0d5700e8075"}, "name": {"old"}, "days": {"1"},
 	}).serve(routes)
@@ -180,5 +190,35 @@ func TestAStillWithAVideoSharesOnlyTheStill(t *testing.T) {
 	still.Fields["type"] = "video"
 	if video := sharedVideo(still); video != "b-video-preview-720.mp4" {
 		t.Errorf("a video shares %q", video)
+	}
+}
+
+func TestAnAlbumVisitorDoesNotSeeTheMembersPhotoLink(t *testing.T) {
+	server := newAccessServer(t)
+	photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice,
+		url.Values{"photo": {aliceEntry}, "name": {"mine"}, "days": {"7"}})
+	photoLinkCall(t, server, http.MethodPost, "/admin/users/alice/share", photoLinksBob, url.Values{})
+	_, page := photoLinkCall(t, server, http.MethodGet, "/admin/users/alice", photoLinksBob, nil)
+	_, rest, _ := strings.Cut(page, "/auth/share/")
+	token, _, _ := strings.Cut(rest, `"`)
+	client := *server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	opened, err := client.Get(server.URL + "/auth/share/" + token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = opened.Body.Close()
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/api/entry/"+aliceEntry, nil)
+	for _, cookie := range opened.Cookies() {
+		request.AddCookie(cookie)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || strings.Contains(string(body), "/s/mine") {
+		t.Errorf("an album visitor gets %d %s", response.StatusCode, body)
 	}
 }

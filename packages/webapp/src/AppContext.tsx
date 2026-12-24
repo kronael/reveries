@@ -38,6 +38,7 @@ function useGallery() {
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
+  const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set())
   const [menu, setMenu] = useState<'' | 'bar' | 'tab'>('')
   const anchor = useRef('')
   const lastViewed = useRef('')
@@ -140,7 +141,7 @@ function useGallery() {
   function restoreFocus() {
     if (route.category || restorePending.current || windowPage.loading || focused.current === location.key || !position?.focus) return
     let target = Array.from(document.querySelectorAll<HTMLElement>('[data-focus], [data-photo], [aria-label]'))
-      .find(node => node.dataset.focus === position.focus || node.dataset.photo === position.focus || node.getAttribute('aria-label') === position.focus)
+      .find(node => node.dataset.focus === position.focus || node.dataset.photo === position.focus || node.dataset.stack?.split(' ').includes(position.focus) || node.getAttribute('aria-label') === position.focus)
     if (!target && windowPage.page.items.some(item => item.id === position.focus)) return
     target ||= document.querySelector<HTMLElement>('[data-photo]') || undefined
     if (target) {
@@ -326,7 +327,7 @@ function useGallery() {
     toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
     entryError, retryEntry: () => setRefresh(value => value + 1), refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position,
-    lastViewed, submit, openItem, back, refreshAll: () => refreshWindow.current()}
+    lastViewed, openStacks, setOpenStacks, submit, openItem, back, refreshAll: () => refreshWindow.current()}
 }
 
 export type App = ReturnType<typeof useGallery>

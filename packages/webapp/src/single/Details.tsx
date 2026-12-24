@@ -50,7 +50,7 @@ export function Details() {
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     <details><summary>Technical details</summary><p>{entry.id} · {entry.type}</p></details>
-    {window.__homeGallery?.user && entry.type === 'image' && entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
+    {window.__homeGallery?.user?.editable && entry.type === 'image' && entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}
   </div>
 }

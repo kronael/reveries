@@ -5,7 +5,7 @@ import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
 
 export function List() {
-  const {page, loading, error, reset, route, home, openPanel, panel, selectMode} = useAppContext()
+  const {page, loading, error, reset, route, home, openPanel, panel, selectMode, openStacks: open, setOpenStacks: setOpen} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState(0)
   const [active, setActive] = useState(false)
@@ -15,7 +15,6 @@ export function List() {
   const [dragged, setDragged] = useState<number | null>(null)
   const phone = window.innerWidth < 768
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? new Set(page.items.map(item => item.id)) : open)
     return fluent(stacks.map(stack => stack.item), {width: width || window.innerWidth,
@@ -30,12 +29,13 @@ export function List() {
   }
   function jump(offset: number) {
     setOverview(false)
-    void reset(offset).then(next => next &&
+    return reset(offset).then(next => next &&
       setJumped(({count}) => ({id: next.items[offset - next.offset]?.id || '', count: count + 1})))
   }
   useEffect(() => {
     if (dragged === null) return
-    const rest = setTimeout(() => { jump(dragged); setDragged(null) }, 150)
+    const rest = setTimeout(() => void jump(dragged).finally(() =>
+      setDragged(current => current === dragged ? null : current)), 150)
     return () => clearTimeout(rest)
   }, [dragged])
   const position = dragged ?? page.offset + visible

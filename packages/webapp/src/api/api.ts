@@ -70,6 +70,7 @@ export function browse(category: string, section = '', offset = 0,
   around = '', signal?: AbortSignal, query = '') {
   const params = new URLSearchParams({browse: category})
   if (query) params.set('q', query)
+  else if (category === 'years' && !section) params.set('day', new Date().toLocaleDateString('en-CA'))
   if (category !== 'home') { params.set('offset', String(offset)); params.set('limit', '48') }
   if (section) params.set('section', section)
   if (around) params.set('around', around)

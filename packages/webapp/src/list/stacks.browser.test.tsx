@@ -13,7 +13,8 @@ function seed(total = 5) {
   const items = [item({id: 'first'}), item({id: 'shot-1'}), item({id: 'shot-2', burst: true, play: 3}),
     item({id: 'shot-3', burst: true, play: 1}), item({id: 'last'})]
   window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage(items, 0, total)}
-  worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))))
+  worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(items, 0, total))),
+    http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))))
 }
 const shown = () => Array.from(document.querySelectorAll<HTMLElement>('[data-photo]'), node => node.dataset.photo)
 
@@ -30,6 +31,17 @@ it.each([[390, 844], [1000, 700]])('folds a burst under its best photo and opens
   await userEvent.click(count)
   await waitFor(() => expect(shown()).toEqual(['first', 'shot-1', 'shot-2', 'shot-3', 'last']))
   expect(screen.queryByRole('button', {name: /similar photos/})).toBeNull()
+})
+
+it('returns to an opened burst with the viewed shot in focus', async () => {
+  seed()
+  renderGallery('/photos?q=')
+  await userEvent.click(await screen.findByRole('button', {name: 'Show all 3 similar photos'}))
+  await userEvent.click(await findTile('shot-3'))
+  await screen.findByRole('button', {name: 'Next photo'})
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(document.activeElement).toBe(tile('shot-3')))
+  expect(shown()).toEqual(['first', 'shot-1', 'shot-2', 'shot-3', 'last'])
 })
 
 it('steps through every photo of a burst in the viewer and returns to its tile', async () => {

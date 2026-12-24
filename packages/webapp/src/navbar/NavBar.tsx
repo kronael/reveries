@@ -16,7 +16,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
   const text = route.viewer ? caption : route.home ? config.title :
-    route.name === 'plugin-status' ? 'Plugins' : route.category ? '' : page.title + count
+    route.name === 'plugin-status' ? 'Plugins' : route.name === 'similar' ? 'Similar' : route.category ? '' : page.title + count
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
@@ -31,9 +31,9 @@ export function NavBar({children}: {children?: ReactNode}) {
     go(route.name === 'search' && query ? searchPath(query) : photosPath(query))
   }
   if (selectMode && panel === 'tag') return null
-  return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
+  return <header className={`gallery-bar ${route.category && !text ? 'in-tabs' : ''} ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
     {!selectMode && (!route.home || route.query) && !disabled('nav') &&
-      <button className="icon" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
+      <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>
@@ -56,7 +56,9 @@ export function NavBar({children}: {children?: ReactNode}) {
         <option value="ctime desc">File status changed · Newest first</option>
         <option value="ctime asc">File status changed · Oldest first</option>
       </select>}
-      {canSearch && !route.query && <button className={route.home ? "icon primary" : "icon"} aria-label="Search" title="Search"
+      {route.name === 'similar' && <button onClick={() =>
+        go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
+      {canSearch && !route.query && <button className={route.home ? "icon in-tabs primary" : "icon in-tabs"} aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}

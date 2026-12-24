@@ -27,6 +27,7 @@ export function AppRoutes() {
   })
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
+    route.name === 'similar' && disabled('similar') ||
     route.category === 'years' && disabled('date') ||
     route.category === 'people' && (disabled('people') || disabled('tag')) ||
     route.category === 'trips' && (disabled('journey') || disabled('tag')) ||
@@ -36,7 +37,8 @@ export function AppRoutes() {
   if (route.name === 'years') return <Redirect to={route.query ? photosPath(route.query) : '/browse/years'} />
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
   const dark = route.viewer || route.name === 'play'
-  return <div data-reduce-motion={reduceMotion || undefined} className={`gallery ${dark ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''}`}>
+  const tabbed = !dark && !selectMode && !disabled('nav')
+  return <div data-reduce-motion={reduceMotion || undefined} className={`gallery ${dark ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''} ${tabbed ? 'tabbed' : ''}`}>
     {route.name === 'play' ? <><Slideshow /><PanelSlot /></> : <>
       <NavBar />
       <div className="gallery-content">
@@ -45,7 +47,7 @@ export function AppRoutes() {
           route.home || route.category ? <Browse /> : <List key={route.query} />}
         {panel !== 'search' && <PanelSlot />}
       </div>
-      {!route.viewer && !selectMode && !disabled('nav') && <TabBar />}
+      {tabbed && <TabBar />}
     </>}
   </div>
 }

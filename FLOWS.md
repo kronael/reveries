@@ -184,6 +184,9 @@ Details prioritizes date, location, filenames, dimensions and recorded exposure
 settings. Show in all photos appears only for a limiting query. Source flags
 control originals.
 
+Wander: choose Similar on a photo. Each lane down is another moment that resembles it; going right stays
+in that moment. Open a photo there and choose Similar again to go on.
+
 Comment: open Details, write in Add a comment and choose Post. The newest comment is on top, the text
 first and the name and date small below it. An unsent text stays with its photo until the page reloads.
 Delete, on one's own comment, asks first.

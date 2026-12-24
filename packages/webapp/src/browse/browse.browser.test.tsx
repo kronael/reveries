@@ -1006,3 +1006,88 @@ describe('menu and suggestions', () => {
     expect(screen.queryByText(/^Describe a photo/)).toBeNull()
   })
 })
+
+/** Similar is one lane per moment; a photo opens inside its lane and Back returns. */
+describe('similar lanes', () => {
+  function lanes() {
+    const requests: URLSearchParams[] = []
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') !== 'similar:seed') return HttpResponse.json(params.get('browse') === 'home'
+        ? {categories: []} : suggested)
+      requests.push(params)
+      const section = params.get('section')
+      if (!section) return HttpResponse.json({offset: 0, total: 2, note: 'No other photos here.', sections: [
+        {key: 'seed', title: 'Trips', count: 30, query: 'path:"Trips"'},
+        {key: 'other', title: '1 June 2024', count: 1, query: 'year:2024 month:06 day:01'},
+      ]})
+      return HttpResponse.json({offset: 0, total: 1, groups: [{key: section, kind: 'photo',
+        title: section === 'seed' ? 'Trips' : '1 June 2024', count: 1,
+        query: section === 'seed' ? 'path:"Trips"' : 'year:2024 month:06 day:01',
+        covers: [item({id: section})]}]})
+    }))
+    return requests
+  }
+
+  it('shows lanes, opens a photo with its lane and returns to it', async () => {
+    const requests = lanes()
+    const {router} = renderGallery('/similar/seed?q=tag%3Aold')
+    expect(await screen.findByRole('heading', {name: 'Trips'})).toBeTruthy()
+    expect(screen.getByRole('heading', {name: '1 June 2024'})).toBeTruthy()
+    expect(screen.getByText('Similar')).toBeTruthy()
+    expect(screen.getByText('No other photos here.')).toBeTruthy()
+    expect(screen.queryByRole('navigation', {name: 'Photo categories'})).toBeNull()
+    expect(screen.getByRole('link', {name: 'Open all 30 from Trips'}).getAttribute('href'))
+      .toMatch(/\/photos\?q=path%3A%22Trips%22$/)
+    expect(requests[0].get('q')).toBe('tag:old')
+    const photo = await screen.findByRole('link', {name: 'Open photo from 1 June 2024'})
+    await userEvent.click(photo)
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe('/view/other?q=year%3A2024+month%3A06+day%3A01'))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(document.activeElement?.getAttribute('aria-label'))
+      .toBe('Open photo from 1 June 2024'))
+  })
+
+  it('opens the similar photos as a flat list', async () => {
+    lanes()
+    renderGallery('/similar/seed?q=tag%3Aold')
+    await userEvent.click(await screen.findByRole('button', {name: 'List'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=similar%3Aseed+tag%3Aold'))
+    expect(await screen.findByRole('combobox', {name: 'Sort by'})).toBeTruthy()
+  })
+
+  it('leaves Similar for Home where the page is disabled', async () => {
+    lanes()
+    window.__homeGallery!.pages = {disabled: ['similar']}
+    renderGallery('/similar/seed')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+  })
+})
+
+/** Home asks for the browser's day and shows the row the server answers. */
+describe('on this day', () => {
+  it('sends the local date for the years of Home only', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    vi.useFakeTimers({toFake: ['Date'], now: new Date(2028, 1, 29, 23, 30)})
+    const days: (string | null)[] = []
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'years', title: 'Years', count: 1, query: ''}]})
+      if (params.get('browse') !== 'years') return HttpResponse.json(suggested)
+      if (params.has('section')) return HttpResponse.json({offset: 0, total: 1, groups: [{key: 'day:2024',
+        kind: 'day', title: '2024', count: 2, query: 'year:2024 month:02 day:29', covers: []}]})
+      days.push(params.get('day'))
+      return HttpResponse.json({offset: 0, total: 1, sections: [
+        {key: 'day:2028-02-29', title: 'On this day', count: 2, query: ''}]})
+    }))
+    renderGallery('/')
+    expect(await screen.findByRole('heading', {name: 'On this day'})).toBeTruthy()
+    const card = await screen.findByRole('link', {name: /2024 2 items/})
+    expect(card.getAttribute('href')).toMatch(/\/photos\?q=year%3A2024\+month%3A02\+day%3A29$/)
+    expect(days).toEqual(['2028-02-29'])
+    vi.useRealTimers()
+  })
+})

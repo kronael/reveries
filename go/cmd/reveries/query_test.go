@@ -407,9 +407,12 @@ func TestAShareAddressesTheForwardedHost(t *testing.T) {
 }
 
 func TestAnOldShareAddressOpensThePhoto(t *testing.T) {
-	response := call{path: "/share/0123456?q=x", peer: remote}.serve(newRoutes(t, ""))
-	if response.Code != http.StatusSeeOther || landing(t, "/share/0123456", response) != "/view/0123456" {
-		t.Errorf("status %d to %q, want 303 to the photo", response.Code, response.Header().Get("Location"))
+	routes := newRoutes(t, "")
+	for _, path := range []string{"/share/0123456", "/share/0123456/"} {
+		response := call{path: path + "?q=x", peer: remote}.serve(routes)
+		if response.Code != http.StatusSeeOther || landing(t, path, response) != "/view/0123456" {
+			t.Errorf("%s: status %d to %q, want 303 to the photo", path, response.Code, response.Header().Get("Location"))
+		}
 	}
 }
 

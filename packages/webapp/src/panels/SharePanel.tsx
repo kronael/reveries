@@ -7,18 +7,21 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 export function SharePanel() {
   const {fullEntry: entry, retryEntry, config} = useAppContext()
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
   useEffect(() => setMessage(''), [entry?.id, entry?.share?.url])
   if (!entry) return <p role="status">Loading photo…</p>
   const {id, share} = entry
-  const signedIn = !!window.__homeGallery?.user
-  const url = share?.url ?? (signedIn ? '' : toAbsoluteUrl(`view/${id}`))
+  const canLink = !!window.__homeGallery?.user?.editable
+  const url = share?.url ?? (canLink ? '' : toAbsoluteUrl(`view/${id}`))
   const link = encodeURIComponent(url)
 
   async function change(path: string, options: RequestInit) {
+    setSaving(true)
     try {
       await request(path, options)
       retryEntry()
     } catch (reason) { setMessage((reason as Error).message) }
+    setSaving(false)
   }
   async function copy() {
     try {
@@ -39,7 +42,7 @@ export function SharePanel() {
     <label>Link works for<select name="days" defaultValue="30">
       <option value="7">7 days</option><option value="30">30 days</option>
       <option value="365">1 year</option></select></label>
-    <button className="primary">Create link</button>
+    <button className="primary" disabled={saving}>Create link</button>
     {message && <p role="alert">{message}</p>}
   </form>
   return <div className="share">

@@ -21,7 +21,7 @@ function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (memb
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
-    data-photo={item.id} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
+    data-photo={item.id} data-stack={members.map(item => item.id).join(' ')} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
     <button aria-label={tileName(item)} aria-pressed={selectMode ? selected.has(item.id) : undefined}
       onPointerDown={event => {
         pressed.current = false

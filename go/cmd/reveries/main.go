@@ -704,9 +704,11 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
-	outer.Handle("GET /share/{id}", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		redirect(writer, "../view/"+url.PathEscape(request.PathValue("id")))
-	}))
+	for pattern, up := range map[string]string{"GET /share/{id}": "../", "GET /share/{id}/{$}": "../../"} {
+		outer.Handle(pattern, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			redirect(writer, up+"view/"+url.PathEscape(request.PathValue("id")))
+		}))
+	}
 	outer.Handle("GET /s/{name}", http.HandlerFunc(gallery.handlePhotoLink))
 	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(sharedPhoto))
 	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(sharedVideo))

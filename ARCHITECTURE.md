@@ -883,6 +883,13 @@ choice, then the newest members, ties broken by full ID. A People card keeps
 one face cover. Requests without `browse` keep the
 suggestion response. See [browse projection](go/cmd/reveries/suggest.go).
 
+`GET /api/suggest.json?browse=similar:<id>` returns the lanes of a photo, at most 24:
+its own moment, then one per moment of the photos ranked by the compatible-embedding
+similarity. A moment is the smallest album or folder of at least two visible photos,
+else the calendar day. `&section=<photo id>` returns one lane of at most 24 photos that
+starts at that photo. `browse=years&day=YYYY-MM-DD` puts the On this day row before the
+years; the browser sends its own date.
+
 ## Extension model
 
 Go extensions are compiled packages. They register extractor, database, or

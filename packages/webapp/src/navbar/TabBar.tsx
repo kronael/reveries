@@ -7,7 +7,7 @@ export function TabBar() {
   const {route, panel, disabled, openPanel, home, searchHome, go} = useAppContext()
   const searching = panel === 'search' || route.name === 'search'
   return <nav className="tab-bar" aria-label="Main">
-    <button aria-current={!searching && (!route.name || route.category) ? 'page' : undefined}
+    <button aria-current={!searching && (!route.name || route.name === 'browse') ? 'page' : undefined}
       onClick={() => { openPanel(null); home() }}><Icon name="home" />Home</button>
     <button aria-current={!searching && route.name === 'photos' ? 'page' : undefined} onClick={() => {
       openPanel(null)

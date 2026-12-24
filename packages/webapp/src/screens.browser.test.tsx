@@ -143,8 +143,8 @@ describe('responsive screens', () => {
     expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
     list.unmount()
     seed()
-    window.__homeGallery!.searchQuery = 'similar:seed'
-    renderGallery('/similar/seed')
+    window.__homeGallery!.searchQuery = 'face:seed.1'
+    renderGallery('/faces/seed/1')
     expect(await screen.findByRole('button', {name: 'Clear search'})).toBeTruthy()
   })
 
@@ -613,7 +613,7 @@ describe('responsive screens', () => {
   /** A signed-in user gets account links and their picture on Settings. */
   it('links a signed-in user to the account page and shows their picture on Settings', async () => {
     seed()
-    window.__homeGallery!.user = {username: 'anna', picture: 'ab/cd/abcd-image-preview-128.jpg'}
+    window.__homeGallery!.user = {username: 'anna', editable: true, picture: 'ab/cd/abcd-image-preview-128.jpg'}
     const home = renderGallery('/')
     const settings = await screen.findByRole('button', {name: 'Settings'})
     expect(settings.querySelector('img')!.getAttribute('src')).toMatch(/\/files\/ab\/cd\/abcd-image-preview-128\.jpg$/)
@@ -674,7 +674,7 @@ describe('responsive screens', () => {
     ['an image without a 128 px preview', {previews: ['image-preview-1024.jpg']}, 'Summer image.jpg'],
   ])('offers no picture link for %s', async (_, entry, detail) => {
     seed()
-    window.__homeGallery!.user = {username: 'anna'}
+    window.__homeGallery!.user = {username: 'anna', editable: true}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'photo-0', ...entry}))))
     renderGallery('/view/photo-0')
     await menuAction('Details')
@@ -798,12 +798,12 @@ describe('responsive screens', () => {
 
   it('uses position for unordered results and shows a named context with its seed thumbnail', async () => {
     seed()
-    window.__homeGallery!.searchQuery = 'similar:seed'
+    window.__homeGallery!.searchQuery = 'face:seed.1'
     delete window.__homeGallery!.searchPage!.months
-    window.__homeGallery!.searchPage!.title = 'Similar to seed'
-    renderGallery('/similar/seed')
+    window.__homeGallery!.searchPage!.title = 'Unnamed person'
+    renderGallery('/faces/seed/1')
     expect(await screen.findByRole('img', {name: 'Search reference'})).toBeTruthy()
-    expect(screen.getByTitle('similar:seed').textContent).toBe('Similar to seed')
+    expect(screen.getByTitle('face:seed.1').textContent).toBe('Unnamed person')
     expect(screen.getByRole('button', {name: /Browse dates/}).textContent).toBe('1 / 2')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
