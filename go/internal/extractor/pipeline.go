@@ -620,7 +620,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 }
 
 func videoFFmpegArguments(entry *storage.Entry, options PipelineOptions) []string {
-	arguments := []string{}
+	arguments := []string{"-map_metadata", "-1"}
 	if len(options.CustomFFmpegArgs) != 0 {
 		arguments = append(arguments, flattenFFmpegArguments(options.CustomFFmpegArgs)...)
 		if videoIsPortrait(entry) {
@@ -1182,6 +1182,27 @@ func renderTranscode(ctx context.Context, options PipelineOptions, entry *storag
 	}
 	entry.Files = append(entry.Files, storage.EntryStorageName(entry.SHA1Sum, suffix))
 	return nil
+}
+
+// StripVideoMetadata rewrites a video preview without its title, location and
+// other tags. The streams stay as they are.
+func StripVideoMetadata(ctx context.Context, filename string) error {
+	temporary, err := atomicfile.Create(filename, ".gallery-write-")
+	if err != nil {
+		return err
+	}
+	name := temporary.Name()
+	// gone after the rename
+	defer os.Remove(name) //nolint:errcheck
+	if err := temporary.Close(); err != nil {
+		return err
+	}
+	output, err := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
+		"-map", "0", "-map_metadata", "-1", "-c", "copy", "-movflags", "+faststart", "-f", "mp4", name).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
+	}
+	return os.Rename(name, filename)
 }
 
 func maxPreviewSize(sizes []int) int {

@@ -692,7 +692,7 @@ func TestVideoFFmpegArgumentsHonorConfiguredOptionsAndRotation(t *testing.T) {
 	}
 	options := PipelineOptions{VideoPreviewSize: 720, VideoExtension: "mov", VideoScale: "-2:'min(720,ih)'", VideoFrameRate: 25, MaxVideoBitRate: 2000, VideoEncoder: "h264_qsv", VideoPreset: "faster", VideoProfile: "high", VideoLevel: "4.2", AddFFmpegArgs: []string{"-global_quality 25"}}
 	actual := videoFFmpegArguments(entry, options)
-	want := []string{"-c:v", "h264_qsv", "-c:a", "aac", "-r", "25", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "faster", "-tune", "film", "-profile:v", "high", "-level:v", "4.2", "-maxrate", "2000k", "-bufsize", "4000k", "-movflags", "+faststart", "-b:a", "128k", "-global_quality", "25", "-f", "mov"}
+	want := []string{"-map_metadata", "-1", "-c:v", "h264_qsv", "-c:a", "aac", "-r", "25", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "faster", "-tune", "film", "-profile:v", "high", "-level:v", "4.2", "-maxrate", "2000k", "-bufsize", "4000k", "-movflags", "+faststart", "-b:a", "128k", "-global_quality", "25", "-f", "mov"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
 	}
@@ -700,7 +700,7 @@ func TestVideoFFmpegArgumentsHonorConfiguredOptionsAndRotation(t *testing.T) {
 	custom.CustomFFmpegArgs = []string{"-c:v", "libx264", "-vf", "scale=-2:'min(720,ih)',format=yuv420p"}
 	custom.AddFFmpegArgs = nil
 	actual = videoFFmpegArguments(entry, custom)
-	want = []string{"-c:v", "libx264", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-f", "mov"}
+	want = []string{"-map_metadata", "-1", "-c:v", "libx264", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-f", "mov"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("custom args=%q\nwant=%q", actual, want)
 	}

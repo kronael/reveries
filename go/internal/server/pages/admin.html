@@ -4,6 +4,7 @@
 <nav class="console-nav" aria-label="Admin">
   <a href="{{.Base}}"{{if eq .Section "users"}} aria-current="page"{{end}}>Users</a>
   <a href="{{.Base}}invites"{{if eq .Section "invites"}} aria-current="page"{{end}}>Invites</a>
+  <a href="{{.Base}}links"{{if eq .Section "links"}} aria-current="page"{{end}}>Links</a>
   <a href="{{.Base}}access"{{if eq .Section "access"}} aria-current="page"{{end}}>Access</a>
   <a href="{{.AssetBase}}">Gallery</a>
 </nav>
@@ -23,6 +24,8 @@
 {{else if eq .View "invites"}}{{template "invites" .}}
 {{else if eq .View "invite"}}{{template "invite" .}}
 {{else if eq .View "create-invite"}}{{template "create-invite" .}}
+{{else if eq .View "links"}}{{template "links" .}}
+{{else if eq .View "link"}}{{template "link" .}}
 {{else}}{{template "access" .}}{{end}}
 </div>
 </div>
@@ -179,6 +182,42 @@
   </form>
 </section>
 {{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+{{end}}
+
+{{define "links"}}
+<div class="list">
+  {{if .Links}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Shared by</span><span>Expires</span></div>{{end}}
+  {{range .Links}}
+  <a class="row" href="{{$.Base}}links/{{.Path}}">
+    <span><strong>{{.Name}}</strong></span>
+    <span>{{.Status}}</span>
+    <span>{{.User}}</span>
+    <span>{{.Expires}}</span>
+  </a>
+  {{else}}<p class="note">No photo links. A user shares a photo from its Share button.</p>{{end}}
+</div>
+{{end}}
+
+{{define "link"}}
+{{with .Link}}
+<section class="box">
+  <h2>Summary</h2>
+  <dl>
+    <div><dt>Status</dt><dd>{{.Status}}</dd></div>
+    <div><dt>Shared by</dt><dd>{{.User}}</dd></div>
+    <div><dt>Expires</dt><dd>{{.Expires}}</dd></div>
+  </dl>
+  <label>Photo link<input readonly value="{{.URL}}"></label>
+  <a class="button" href="{{$.AssetBase}}view/{{.Photo}}">Open the photo in the gallery</a>
+</section>
+<section class="box">
+  <h2>Stop sharing</h2>
+  <form method="post" action="{{$.Base}}links/{{.Path}}/stop">
+    <p class="note">The link stops working for everyone.</p>
+    <button class="danger" type="submit">Stop sharing</button>
+  </form>
+</section>
+{{end}}
 {{end}}
 
 {{define "access"}}

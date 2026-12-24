@@ -43,6 +43,8 @@ var errUsersInline = errors.New(
 type usersFile struct {
 	Users   []userConfig   `json:"users" yaml:"users"`
 	Invites []inviteConfig `json:"invites" yaml:"invites"`
+
+	Links []photoLinkConfig `json:"links" yaml:"links,omitempty"`
 }
 
 type access struct {
@@ -50,6 +52,7 @@ type access struct {
 	queries *plugins.QueryExecutor
 	users   []userConfig
 	invites []inviteConfig
+	links   []photoLinkConfig
 	gated   bool
 }
 
@@ -156,7 +159,10 @@ func (snapshot usersFile) validate() error {
 	if err := validateUsers(snapshot.Users); err != nil {
 		return err
 	}
-	return validateInvites(snapshot.Invites)
+	if err := validateInvites(snapshot.Invites); err != nil {
+		return err
+	}
+	return validatePhotoLinks(snapshot.Links)
 }
 
 func validateUniqueUsernames(users []userConfig) error {
@@ -223,7 +229,7 @@ func validateUsers(users []userConfig) error {
 
 func writeUsersFile(file string, snapshot usersFile) error {
 	var contents any = snapshot.Users
-	if len(snapshot.Invites) != 0 {
+	if len(snapshot.Invites)+len(snapshot.Links) != 0 {
 		contents = snapshot
 	}
 	data, err := yaml.Marshal(contents)
@@ -267,10 +273,15 @@ func (gallery *Gallery) editUsersFile(edit func(*usersFile) error) error {
 	gallery.usersMutex.Lock()
 	defer gallery.usersMutex.Unlock()
 	before := gallery.access()
-	next := usersFile{Users: slices.Clone(before.users), Invites: slices.Clone(before.invites)}
+	next := usersFile{
+		Users: slices.Clone(before.users), Invites: slices.Clone(before.invites), Links: slices.Clone(before.links),
+	}
 	if err := edit(&next); err != nil {
 		return err
 	}
+	next.Links = slices.DeleteFunc(next.Links, func(link photoLinkConfig) bool {
+		return userIndex(next.Users, link.User) < 0
+	})
 	if err := next.validate(); err != nil {
 		return err
 	}
@@ -278,7 +289,7 @@ func (gallery *Gallery) editUsersFile(edit func(*usersFile) error) error {
 	if err != nil {
 		return err
 	}
-	built.invites = next.Invites
+	built.invites, built.links = next.Invites, next.Links
 	if err := writeUsersFile(file, next); err != nil {
 		return fmt.Errorf("write %s: %w", file, err)
 	}

@@ -53,7 +53,7 @@ func newAccessServer(t *testing.T) *httptest.Server {
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
 	database := filepath.Join(t.TempDir(), "database.db")
 	if err := replaceDatabase(database, []json.RawMessage{
-		json.RawMessage(`{"id":"` + aliceEntry + `","type":"image","tags":["a"],` +
+		json.RawMessage(`{"id":"` + aliceEntry + `","type":"image","tags":["a"],"description":"family secret",` +
 			`"files":[{"index":"photos","filename":"a.jpg"},{"index":"photos","filename":"page.html"}],` +
 			`"previews":["` + previewName(aliceEntry) + `"]}`),
 		json.RawMessage(`{"id":"` + bobEntry + `","type":"image","tags":["b"],` +

@@ -72,7 +72,7 @@ func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 	title = directoryPattern.ReplaceAllString(title, "")
 
 	description := describeEntry(entry)
-	preview := largestImagePreview(entry.Previews)
+	preview := LargestImagePreview(entry.Previews)
 
 	id := entry.ID
 	if len(id) > 7 {
@@ -112,7 +112,8 @@ func describeEntry(entry MetaEntry) string {
 	return strings.Join(parts, " | ")
 }
 
-func largestImagePreview(previews []string) string {
+// LargestImagePreview names the biggest still among previews, or nothing.
+func LargestImagePreview(previews []string) string {
 	selected := ""
 	largest := -1
 	for _, preview := range previews {
@@ -127,6 +128,17 @@ func largestImagePreview(previews []string) string {
 		}
 	}
 	return selected
+}
+
+// VideoPreview names the playable video among previews, or nothing.
+func VideoPreview(previews []string) string {
+	index := slices.IndexFunc(previews, func(preview string) bool {
+		return strings.Contains(preview, "-video-preview-")
+	})
+	if index < 0 {
+		return ""
+	}
+	return previews[index]
 }
 
 // InjectSocialMetaTags places the meta tags before the closing head tag. A body

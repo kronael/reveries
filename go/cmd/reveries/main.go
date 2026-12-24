@@ -194,7 +194,7 @@ func loadConfiguredGallery(
 			}
 		}
 	}
-	gallery.accessState.invites = snapshot.Invites
+	gallery.accessState.invites, gallery.accessState.links = snapshot.Invites, snapshot.Links
 	if err := gallery.reload(); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
@@ -575,6 +575,10 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 			return
 		}
 	}
+	gallery.serveStored(writer, request, name, gallery.cacheScope(request))
+}
+
+func (gallery *Gallery) serveStored(writer http.ResponseWriter, request *http.Request, name, scope string) {
 	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
 	if err != nil {
 		writeError(writer, http.StatusNotFound, "File not found")
@@ -582,7 +586,7 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 	}
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
-	writer.Header().Set("Cache-Control", gallery.cacheScope(request)+", no-cache")
+	writer.Header().Set("Cache-Control", scope+", no-cache")
 	writer.Header().Set("ETag", fmt.Sprintf("\"%x-%x\"", info.Size(), info.ModTime().UnixNano()))
 	server.ServeOpenFile(writer, request, handle, info)
 }
@@ -675,6 +679,9 @@ func (gallery *Gallery) routes() http.Handler {
 	for pattern, handler := range gallery.adminRoutes() {
 		protected.Handle(pattern, gallery.admin(handler))
 	}
+	for pattern, handler := range gallery.photoLinkRoutes() {
+		protected.Handle(pattern, gallery.signedIn(handler))
+	}
 	for pattern, handler := range gallery.accountRoutes() {
 		protected.Handle(pattern, gallery.signedIn(handler))
 	}
@@ -697,6 +704,9 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
+	outer.Handle("GET /s/{name}", http.HandlerFunc(gallery.handlePhotoLink))
+	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(server.LargestImagePreview))
+	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(server.VideoPreview))
 	outer.Handle("GET /join/{token}", http.HandlerFunc(gallery.handleJoin))
 	for pattern, handler := range gallery.oauthRoutes() {
 		outer.Handle(pattern, handler)

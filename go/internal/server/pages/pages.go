@@ -19,6 +19,7 @@ var (
 	account = template.Must(template.ParseFS(files, "base.html", "account.html"))
 	signIn  = template.Must(template.ParseFS(files, "base.html", "sign-in.html"))
 	noUser  = template.Must(template.ParseFS(files, "base.html", "no-user.html"))
+	photo   = template.Must(template.ParseFS(files, "base.html", "photo.html"))
 	denied  = template.Must(template.ParseFS(files, "base.html", "denied.html"))
 )
 
@@ -31,6 +32,23 @@ type AboutData struct {
 
 func About(writer http.ResponseWriter, data AboutData) error {
 	return render(writer, http.StatusOK, about, data)
+}
+
+// PhotoData is what the public page of one shared photo shows. URL is its full
+// address, for link previews, and Path the same without the host.
+type PhotoData struct {
+	AssetBase string
+	URL       string
+	Path      string
+	Date      string
+	Width     string
+	Height    string
+	Video     bool
+}
+
+// Photo writes the page of a photo link.
+func Photo(writer http.ResponseWriter, data PhotoData) error {
+	return render(writer, http.StatusOK, photo, data)
 }
 
 // SignInData holds the password and provider sign-in form data.
@@ -90,6 +108,8 @@ type AdminData struct {
 	Count           int
 	User            *AdminUser
 	Invite          *AdminInvite
+	Links           []AdminPhotoLink
+	Link            *AdminPhotoLink
 }
 
 // Show selects the page: a list, the access table, a create form, or the user
@@ -101,6 +121,15 @@ func (data *AdminData) Show(view, name string) bool {
 		data.Title, data.Count = "Users", len(data.Users)
 	case "invites":
 		data.Title, data.Count = "Invites", len(data.Invites)
+	case "links":
+		data.Title, data.Count = "Links", len(data.Links)
+	case "link":
+		index := slices.IndexFunc(data.Links, func(link AdminPhotoLink) bool { return link.Name == name })
+		if index < 0 {
+			return false
+		}
+		data.Section, data.Parent, data.ParentPath = "links", "Links", "links"
+		data.Link, data.Title = &data.Links[index], name
 	case "access":
 		data.Title = "Who sees what"
 	case "user", "create-user":
@@ -125,6 +154,16 @@ func (data *AdminData) Show(view, name string) bool {
 		}
 	}
 	return true
+}
+
+type AdminPhotoLink struct {
+	Name    string
+	Path    string
+	URL     string
+	Photo   string
+	User    string
+	Status  string
+	Expires string
 }
 
 type AdminInvite struct {
@@ -236,7 +275,7 @@ func render(
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Cache-Control", "no-store")
 	header.Set("Content-Security-Policy",
-		"default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; "+
+		"default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; media-src 'self'; "+
 			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	// a failed write is the client's gone

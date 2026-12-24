@@ -57,7 +57,7 @@ func routePaths(routes map[string]http.Handler, unknown string) []string {
 	paths := []string{unknown}
 	for pattern := range routes {
 		paths = append(paths, strings.NewReplacer(
-			"{name}", "bob", "{token}", "tok", "{provider}", "google", "{$}", "",
+			"{name}", "bob", "{token}", "tok", "{link}", "beach", "{provider}", "google", "{$}", "",
 		).Replace(pattern))
 	}
 	slices.Sort(paths)
@@ -923,6 +923,7 @@ func TestAdminConsolePagesMarkTheirSection(t *testing.T) {
 		"/admin/invites":       {"Invites <small>(1)</small>", "invites"},
 		"/admin/invites/tok":   {"tok", "invites"},
 		"/admin/create-invite": {"Create invite", "invites"},
+		"/admin/links":         {"Links", "links"},
 		"/admin/access":        {"Who sees what", "access"},
 	} {
 		page := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
@@ -933,7 +934,7 @@ func TestAdminConsolePagesMarkTheirSection(t *testing.T) {
 			t.Errorf("%s: status %d, want %q in section %q", path, page.Code, want.heading, want.section)
 		}
 	}
-	for _, path := range []string{"/admin/users/nobody", "/admin/invites/nothing"} {
+	for _, path := range []string{"/admin/users/nobody", "/admin/invites/nothing", "/admin/links/nothing"} {
 		page := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
 		if page.Code != http.StatusNotFound || !strings.Contains(page.Body.String(), `role="alert"`) {
 			t.Errorf("%s: status %d, want 404 with a message", path, page.Code)

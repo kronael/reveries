@@ -16,7 +16,7 @@ import (
 
 const inviteExpiryLayout = "2006-01-02T15:04"
 
-var inviteName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+var linkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 var (
 	errInviteUnavailable = errors.New("this invite link is not valid")

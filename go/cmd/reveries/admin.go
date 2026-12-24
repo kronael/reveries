@@ -30,7 +30,12 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		"/admin/create-user":     gallery.adminPage("create-user"),
 		"/admin/invites/{token}": gallery.adminPage("invite"),
 		"/admin/create-invite":   gallery.adminPage("create-invite"),
-		"/admin/access":          gallery.adminPage("access"),
+		"/admin/links":           gallery.adminPage("links"),
+		"/admin/links/{link}":    gallery.adminPage("link"),
+		"/admin/links/{link}/stop": methods(
+			http.HandlerFunc(gallery.handleAdminLinkStop), http.MethodPost,
+		),
+		"/admin/access": gallery.adminPage("access"),
 		"/admin/users": methods(
 			http.HandlerFunc(gallery.handleAdminSave), http.MethodPost,
 		),
@@ -93,7 +98,7 @@ func redirect(writer http.ResponseWriter, location string) {
 
 func (gallery *Gallery) adminPage(view string) http.Handler {
 	return methods(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		gallery.renderAdmin(writer, request, http.StatusOK, "", view, request.PathValue("name")+request.PathValue("token"))
+		gallery.renderAdmin(writer, request, http.StatusOK, "", view, request.PathValue("name")+request.PathValue("token")+request.PathValue("link"))
 	}), http.MethodGet, http.MethodHead)
 }
 
@@ -279,7 +284,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
 			"Leave the link name blank for an admin invite. A name can be guessed.", "create-invite", "")
 		return
-	case !inviteName.MatchString(invite.Token):
+	case !linkName.MatchString(invite.Token):
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
 			"Use lowercase letters, digits and single hyphens in the link name.", "create-invite", "")
 		return
@@ -331,6 +336,16 @@ func (gallery *Gallery) editAdminInvites(
 		return
 	}
 	redirect(writer, page)
+}
+
+func (gallery *Gallery) handleAdminLinkStop(writer http.ResponseWriter, request *http.Request) {
+	name := request.PathValue("link")
+	err := gallery.stopPhotoLink(name, func(photoLinkConfig) bool { return true })
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "link", name)
+		return
+	}
+	redirect(writer, gallery.adminBase()+"links")
 }
 
 func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
@@ -459,6 +474,17 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.Email = gallery.inviteEmail(invite)
 		}
 		data.Invites = append(data.Invites, shown)
+	}
+	for _, link := range current.links {
+		status := "Active"
+		if !now.Before(link.Expires) {
+			status = "Expired"
+		}
+		data.Links = append(data.Links, pages.AdminPhotoLink{
+			Name: link.Name, Path: url.PathEscape(link.Name), URL: gallery.photoLinkURL(request, link.Name),
+			Photo: link.Photo, User: link.User, Status: status,
+			Expires: link.Expires.UTC().Format("2006-01-02 15:04 UTC"),
+		})
 	}
 	for _, user := range current.users {
 		filter := ""
