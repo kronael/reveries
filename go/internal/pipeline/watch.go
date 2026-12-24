@@ -28,12 +28,8 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	if watch.PollInterval <= 0 {
 		watch.PollInterval = time.Second
 	}
-	if watch.Delay < 0 {
-		watch.Delay = 0
-	}
-	if watch.MaxDelay < 0 {
-		watch.MaxDelay = 0
-	}
+	watch.Delay = max(0, watch.Delay)
+	watch.MaxDelay = max(0, watch.MaxDelay)
 	observed, err := sourceFingerprint(options.Sources)
 	if err != nil {
 		return err
@@ -41,16 +37,12 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	var pendingSince time.Time
 	var lastChange time.Time
 	if watch.ImportOnStart {
-		runErr := runAndReport(ctx, options, report)
-		if errors.Is(runErr, context.Canceled) {
-			return runErr
+		var retry bool
+		observed, retry, err = importAndScan(ctx, options, report, observed)
+		if err != nil {
+			return err
 		}
-		after, scanErr := sourceFingerprint(options.Sources)
-		if scanErr != nil {
-			after = observed
-		}
-		if after != observed || runErr != nil {
-			observed = after
+		if retry {
 			pendingSince = time.Now()
 			lastChange = pendingSince
 		}
@@ -60,58 +52,67 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	lastScanError := ""
 	asked := false
 	for {
+		var now time.Time
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-watch.Again:
 			asked = true
-		case now := <-ticker.C:
-			current, scanErr := sourceFingerprint(options.Sources)
-			if scanErr != nil {
-				if scanErr.Error() != lastScanError && report != nil {
-					if err := report(ImportResult{}, scanErr); err != nil {
-						return err
-					}
-				}
-				lastScanError = scanErr.Error()
-				continue
-			}
-			lastScanError = ""
-			if current != observed {
-				observed = current
-				lastChange = now
-				if pendingSince.IsZero() {
-					pendingSince = now
+			continue
+		case now = <-ticker.C:
+		}
+		current, scanErr := sourceFingerprint(options.Sources)
+		if scanErr != nil {
+			if scanErr.Error() != lastScanError && report != nil {
+				if err := report(ImportResult{}, scanErr); err != nil {
+					return err
 				}
 			}
-			if pendingSince.IsZero() && !asked {
-				continue
-			}
-			dueQuiet := watch.Delay == 0 || now.Sub(lastChange) >= watch.Delay
-			dueMaximum := watch.MaxDelay > 0 && now.Sub(pendingSince) >= watch.MaxDelay
-			if !dueQuiet && !dueMaximum && !asked {
-				continue
-			}
-			asked = false
-			before := observed
-			runErr := runAndReport(ctx, options, report)
-			if errors.Is(runErr, context.Canceled) {
-				return runErr
-			}
-			after, scanErr := sourceFingerprint(options.Sources)
-			if scanErr != nil {
-				after = before
-			}
-			if after != before || runErr != nil {
-				observed = after
+			lastScanError = scanErr.Error()
+			continue
+		}
+		lastScanError = ""
+		if current != observed {
+			observed = current
+			lastChange = now
+			if pendingSince.IsZero() {
 				pendingSince = now
-				lastChange = now
-				continue
 			}
-			observed = after
+		}
+		if pendingSince.IsZero() && !asked {
+			continue
+		}
+		dueQuiet := watch.Delay == 0 || now.Sub(lastChange) >= watch.Delay
+		dueMaximum := watch.MaxDelay > 0 && now.Sub(pendingSince) >= watch.MaxDelay
+		if !dueQuiet && !dueMaximum && !asked {
+			continue
+		}
+		asked = false
+		var retry bool
+		observed, retry, err = importAndScan(ctx, options, report, observed)
+		if err != nil {
+			return err
+		}
+		if retry {
+			pendingSince, lastChange = now, now
+		} else {
 			pendingSince = time.Time{}
 		}
 	}
+}
+
+func importAndScan(ctx context.Context, options ImportOptions,
+	report func(ImportResult, error) error, before string,
+) (fingerprint string, retry bool, err error) {
+	runErr := runAndReport(ctx, options, report)
+	if errors.Is(runErr, context.Canceled) {
+		return before, false, runErr
+	}
+	after, scanErr := sourceFingerprint(options.Sources)
+	if scanErr != nil {
+		after = before
+	}
+	return after, after != before || runErr != nil, nil
 }
 
 func runAndReport(ctx context.Context, options ImportOptions, report func(ImportResult, error) error) error {
