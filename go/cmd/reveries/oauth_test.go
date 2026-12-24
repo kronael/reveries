@@ -390,7 +390,7 @@ func TestAnExpiredInviteBindsNothing(t *testing.T) {
 func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "pending", time.Now().Add(time.Hour), 1))
 	state := stateOf(t, rig.start("google", url.Values{"invite": {"pending"}}, nil))
-	cancel := postAs("root:rootpw", "/admin/invites/revoke", url.Values{"token": {"pending"}}).serve(rig.routes)
+	cancel := postAs("root:rootpw", "/admin/invites/pending/revoke", nil).serve(rig.routes)
 	if cancel.Code != http.StatusSeeOther {
 		t.Fatalf("cancel invite: status %d, want 303", cancel.Code)
 	}
@@ -418,7 +418,7 @@ func TestUnlinkEndsAnExistingProviderSession(t *testing.T) {
 	token := cookieNamed(rig.signIn("google", ""), sessionCookie).Value
 
 	unlinked := postAs("root:rootpw", "/admin/users/bob/unlink/google", nil).serve(rig.routes)
-	if unlinked.Code != http.StatusSeeOther || unlinked.Header().Get("Location") != "../../../" {
+	if unlinked.Code != http.StatusSeeOther || unlinked.Header().Get("Location") != "/reveries/admin/users/bob" {
 		t.Fatalf("unlink: status %d to %q: %s", unlinked.Code, unlinked.Header().Get("Location"), unlinked.Body)
 	}
 	if rig.bob().Google != "" {
@@ -590,7 +590,7 @@ func TestTheReturnAddressStaysUnderThePublicBaseThroughTheFlow(t *testing.T) {
 
 func TestAdminAndAccountShowLinkedProviders(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers+"  facebook: f-1\n")
-	page := getPage(rig.routes, "/admin/", "root:rootpw")
+	page := getPage(rig.routes, "/admin/users/bob", "root:rootpw")
 	if !strings.Contains(page, "Facebook: linked") || !strings.Contains(page, "Google: not linked") ||
 		!strings.Contains(page, "Unlink Facebook from bob") {
 		t.Errorf("the admin page shows no linked state or buttons: %.1500s", page)
@@ -613,7 +613,7 @@ func TestAdminAndAccountShowLinkedProviders(t *testing.T) {
 		}
 	}
 	for _, path := range []string{
-		"/admin/invites", "/admin/invites/revoke", "/admin/users/bob/unlink/facebook",
+		"/admin/users", "/admin/invites/tok/revoke", "/admin/users/bob/unlink/facebook",
 	} {
 		recorder := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
 		if recorder.Code != http.StatusMethodNotAllowed {

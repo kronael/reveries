@@ -6,6 +6,8 @@ import (
 	"embed"
 	"html/template"
 	"net/http"
+	"net/url"
+	"slices"
 )
 
 //go:embed *.html
@@ -63,8 +65,8 @@ type Link struct {
 
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
-// Base is the relative path from the request to the admin page, the start of
-// every form action. Notice is the result of the last change when no row shows it.
+// Base is the path of the admin pages. Notice is the result of the last change,
+// and Form holds the answers of a refused form.
 type AdminData struct {
 	AssetBase       string
 	Notice          string
@@ -79,26 +81,71 @@ type AdminData struct {
 	CanCreateInvite bool
 	InviteExpiry    string
 	JoinURL         string
+	Form            url.Values
+	View            string
+	Section         string
+	Title           string
+	Parent          string
+	ParentPath      string
+	Count           int
+	User            *AdminUser
+	Invite          *AdminInvite
+}
+
+// Show selects the page: a list, the access table, a create form, or the user
+// or invite called name. It reports false when there is none of that name.
+func (data *AdminData) Show(view, name string) bool {
+	data.View, data.Section = view, view
+	switch view {
+	case "users":
+		data.Title, data.Count = "Users", len(data.Users)
+	case "invites":
+		data.Title, data.Count = "Invites", len(data.Invites)
+	case "access":
+		data.Title = "Who sees what"
+	case "user", "create-user":
+		data.Section, data.Parent, data.ParentPath = "users", "Users", ""
+		data.Title = "Create user"
+		if view == "user" {
+			index := slices.IndexFunc(data.Users, func(user AdminUser) bool { return user.Username == name })
+			if index < 0 {
+				return false
+			}
+			data.User, data.Title = &data.Users[index], name
+		}
+	case "invite", "create-invite":
+		data.Section, data.Parent, data.ParentPath = "invites", "Invites", "invites"
+		data.Title = "Create invite"
+		if view == "invite" {
+			index := slices.IndexFunc(data.Invites, func(invite AdminInvite) bool { return invite.Token == name })
+			if index < 0 {
+				return false
+			}
+			data.Invite, data.Title = &data.Invites[index], name
+		}
+	}
+	return true
 }
 
 type AdminInvite struct {
-	Token    string
-	Link     string
-	Email    string
-	Filter   string
-	Expires  string
-	Status   string
-	UsesLeft int
-	Admin    bool
+	Token   string
+	Path    string
+	Link    string
+	Email   string
+	Filter  string
+	Expires string
+	Status  string
+	Uses    string
+	Admin   bool
 }
 
 type AdminUser struct {
 	Username  string
+	Path      string
 	Name      string
 	Filter    string
 	Admin     bool
 	Access    string
-	Notice    string
 	SignIn    string
 	Links     []Link
 	CanShare  bool

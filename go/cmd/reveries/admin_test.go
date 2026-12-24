@@ -57,7 +57,7 @@ func routePaths(routes map[string]http.Handler, unknown string) []string {
 	paths := []string{unknown}
 	for pattern := range routes {
 		paths = append(paths, strings.NewReplacer(
-			"{name}", "bob", "{provider}", "google", "{$}", "",
+			"{name}", "bob", "{token}", "tok", "{provider}", "google", "{$}", "",
 		).Replace(pattern))
 	}
 	slices.Sort(paths)
@@ -144,7 +144,7 @@ func TestAdminAndAccountFormsRefuseACrossSitePost(t *testing.T) {
 		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
 		form: form, headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
 	}.serve(routes)
-	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "./?added=mallory#user-mallory" {
+	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "/admin/users/mallory?added=mallory" {
 		t.Errorf("same-origin post: status %d to %q, want 303 to the added user",
 			same.Code, same.Header().Get("Location"))
 	}
@@ -206,7 +206,7 @@ func TestAdminAddsReplacesAndDeletesUsers(t *testing.T) {
 	}
 
 	deleted := post("/admin/users/carol/delete", nil)
-	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "../../?deleted=carol" {
+	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "/admin/?deleted=carol" {
 		t.Errorf("delete: status %d to %q", deleted.Code, deleted.Header().Get("Location"))
 	}
 	if status, _ := visibleCount(routes, "carol:reset"); status != 401 {
@@ -295,14 +295,14 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 		"- username: anna\n  filter: tag:wedding\n")
 	gallery.config.Server.PublicURL = "https://example.com/reveries/"
 	routes := gallery.routes()
-	page := getPage(routes, "/admin/", "root:rootpw")
+	page := getPage(routes, "/admin/users/anna", "root:rootpw")
 	if !strings.Contains(page, "Create share link for anna") ||
-		strings.Contains(page, "Create share link for root") {
+		strings.Contains(getPage(routes, "/admin/users/root", "root:rootpw"), "Create share link") {
 		t.Fatal("share creation is not limited to a filtered non-admin user")
 	}
 
 	created := postAs("root:rootpw", "/admin/users/anna/share", nil).serve(routes)
-	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "../../?shared=anna#user-anna" {
+	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "/reveries/admin/users/anna?shared=anna" {
 		t.Fatalf("create share: status %d to %q, want 303 to anna's row",
 			created.Code, created.Header().Get("Location"))
 	}
@@ -310,11 +310,11 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	if share == nil {
 		t.Fatalf("users file lacks a 26-character share token: %s", readBytes(t, file))
 	}
-	page = getPage(routes, "/admin/", "root:rootpw")
+	page = getPage(routes, "/admin/users/anna", "root:rootpw")
 	link := `value="https://example.com/reveries/auth/share/` + string(share[1]) + `"`
 	if !strings.Contains(page, link) || !strings.Contains(page, "Remove share link for anna") ||
 		strings.Contains(page, "Create share link for anna") ||
-		!strings.Contains(page, "Share link</span>") {
+		!strings.Contains(page, "<dd>Share link</dd>") {
 		t.Fatal("admin page lacks the share link or shows the wrong sign-in state")
 	}
 
@@ -325,7 +325,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 	cancelled := postAs("root:rootpw", "/admin/users/anna/cancel-share", nil).serve(routes)
 	if cancelled.Code != http.StatusSeeOther ||
-		cancelled.Header().Get("Location") != "../../?unshared=anna#user-anna" {
+		cancelled.Header().Get("Location") != "/reveries/admin/users/anna?unshared=anna" {
 		t.Fatalf("cancel share: status %d to %q", cancelled.Code, cancelled.Header().Get("Location"))
 	}
 	if strings.Contains(string(readBytes(t, file)), "share:") {
@@ -334,7 +334,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	if got := request.serve(routes).Code; got != http.StatusUnauthorized {
 		t.Errorf("anna's revoked session: status %d, want 401", got)
 	}
-	page = getPage(routes, "/admin/", "root:rootpw")
+	page = getPage(routes, "/admin/users/anna", "root:rootpw")
 	if strings.Contains(page, "/auth/share/") || !strings.Contains(page, "Create share link for anna") {
 		t.Error("the admin page keeps the cancelled share link")
 	}
@@ -346,9 +346,10 @@ func TestAdminRefusesAlbumShareLinksWithoutAFilterOrForAnAdmin(t *testing.T) {
 		"- username: boss\n  admin: true\n  filter: tag:wedding\n")
 	routes := gallery.routes()
 	before := string(readBytes(t, file))
-	page := getPage(routes, "/admin/", "root:rootpw")
-	if strings.Contains(page, "Create share link") {
-		t.Error("the admin page offers share creation for an ineligible user")
+	for _, name := range []string{"root", "boss", "anna", "empty"} {
+		if strings.Contains(getPage(routes, "/admin/users/"+name, "root:rootpw"), "Create share link") {
+			t.Errorf("the page of %s offers share creation", name)
+		}
 	}
 	for _, name := range []string{"root", "boss", "anna", "empty", "nobody"} {
 		path := "/admin/users/" + name + "/share"
@@ -451,7 +452,7 @@ func parseTable(t *testing.T, page string) whoSees {
 func TestAdminTableCountsWhatEachUserSees(t *testing.T) {
 	gallery := newSourcedGallery(t)
 	routes := gallery.routes()
-	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
+	page := adminCall{path: "/admin/access", login: "root:rootpw"}.serve(routes)
 	if page.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", page.Code, page.Body)
 	}
@@ -542,7 +543,7 @@ var fixedWidth = regexp.MustCompile(`(?:^|[\s{;])(?:min-)?width:\s*(\d+)px`)
 
 func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	gallery := newSourcedGallery(t)
-	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(gallery.routes())
+	page := adminCall{path: "/admin/access", login: "root:rootpw"}.serve(gallery.routes())
 	body := page.Body.String()
 
 	if !strings.Contains(body, `<meta name="viewport" content="width=device-width, initial-scale=1">`) {
@@ -567,11 +568,9 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
 		t.Error("the who-sees-what table is not inside the scrolling wrapper")
 	}
-	if users := strings.Count(body, `<details class="admin-user" id="user-`); users != 4 {
-		t.Errorf("%d user disclosures, want 4", users)
-	}
-	if !strings.Contains(body, `<details class="admin-create">`) {
-		t.Error("the create user form is not in a disclosure")
+	list := getPage(gallery.routes(), "/admin/", "root:rootpw")
+	if users := strings.Count(list, `<a class="row" id="user-`); users != 4 {
+		t.Errorf("%d user rows, want 4", users)
 	}
 }
 
@@ -595,19 +594,14 @@ func formActions(t *testing.T, requestPath, body string) []string {
 func TestAnAdminErrorPageKeepsItsFormsPointingAtTheAdminRoutes(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
 	routes := gallery.routes()
-	home := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
-	want := formActions(t, "/admin/", home.Body.String())
-	if len(want) == 0 {
-		t.Fatal("the admin page has no forms")
-	}
-
-	for _, path := range []string{
-		"/admin/users/root/delete",
-		"/admin/invites",
-		"/admin/users/nobody/share",
-		"/admin/users/nobody/cancel-share",
-		"/admin/users/bob/unlink/google",
+	for path, page := range map[string]string{
+		"/admin/users/root/delete":         "/admin/users/root",
+		"/admin/invites":                   "/admin/create-invite",
+		"/admin/users/nobody/share":        "/admin/",
+		"/admin/users/nobody/cancel-share": "/admin/",
+		"/admin/users/bob/unlink/google":   "/admin/users/bob",
 	} {
+		want := formActions(t, page, getPage(routes, page, "root:rootpw"))
 		recorder := adminCall{
 			method: http.MethodPost, path: path, login: "root:rootpw", form: url.Values{},
 		}.serve(routes)
@@ -628,7 +622,7 @@ func TestAdminShareLinkWithoutPublicUrlUsesThePagesOwnAddress(t *testing.T) {
 	if share == nil {
 		t.Fatal("users file lacks a share token")
 	}
-	page := getPage(routes, "/admin/", "root:rootpw")
+	page := getPage(routes, "/admin/users/anna", "root:rootpw")
 	if want := `value="http://localhost:3000/auth/share/` + string(share[1]) + `"`; !strings.Contains(page, want) {
 		t.Errorf("share field lacks %s", want)
 	}
@@ -641,22 +635,22 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	added := postAs("root:rootpw", "/admin/users", url.Values{
 		"username": {"carol"}, "filter": {"id:e268dbb03b"}, "password": {"pw"},
 	}).serve(routes)
-	if got := added.Header().Get("Location"); got != "./?added=carol#user-carol" {
+	if got := added.Header().Get("Location"); got != "/admin/users/carol?added=carol" {
 		t.Fatalf("add redirects to %q", got)
 	}
 	saved := postAs("root:rootpw", "/admin/users", url.Values{"username": {"bob"}, "filter": {"id:0"}}).serve(routes)
-	if got := saved.Header().Get("Location"); got != "./?saved=bob#user-bob" {
+	if got := saved.Header().Get("Location"); got != "/admin/users/bob?saved=bob" {
 		t.Fatalf("save redirects to %q", got)
 	}
-	page := getPage(routes, "/admin/?added=carol", "root:rootpw")
-	if !strings.Contains(page, "carol added. Sees 1 photo.") || !strings.Contains(page, `id="user-carol"`) {
-		t.Errorf("the page lacks the added notice or the user's anchor: %.600s", page)
+	page := getPage(routes, "/admin/users/carol?added=carol", "root:rootpw")
+	if !strings.Contains(page, "carol added. Sees 1 photo.") || !strings.Contains(page, "<h1>carol</h1>") {
+		t.Errorf("the page lacks the added notice or the user's name: %.600s", page)
 	}
 	for query, want := range map[string]string{
 		"saved=carol":    "carol saved. Sees 1 photo.",
 		"unshared=carol": "carol lost the share link. Sees 1 photo.",
 	} {
-		if !strings.Contains(getPage(routes, "/admin/?"+query, "root:rootpw"), want) {
+		if !strings.Contains(getPage(routes, "/admin/users/carol?"+query, "root:rootpw"), want) {
 			t.Errorf("?%s lacks %q", query, want)
 		}
 	}
@@ -668,22 +662,24 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	}
 
 	deleted := postAs("root:rootpw", "/admin/users/carol/delete", nil).serve(routes)
-	if got := deleted.Header().Get("Location"); got != "../../?deleted=carol" {
+	if got := deleted.Header().Get("Location"); got != "/admin/?deleted=carol" {
 		t.Fatalf("delete redirects to %q", got)
 	}
 	page = getPage(routes, "/admin/?deleted=carol", "root:rootpw")
 	if !strings.Contains(page, "Deleted carol.") ||
-		!strings.Contains(page, "Yes, delete bob") {
-		t.Errorf("the page lacks the deleted notice or the delete confirmation: %.600s", page)
+		!strings.Contains(getPage(routes, "/admin/users/bob", "root:rootpw"), "Yes, delete bob") {
+		t.Errorf("the pages lack the deleted notice or the delete confirmation: %.600s", page)
 	}
 }
 
 func TestAdminFilterFieldsSayWhatEmptyMeans(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers)
-	page := getPage(gallery.routes(), "/admin/", "root:rootpw")
-	if strings.Count(page, "Photos this user can see") != 3 ||
-		strings.Count(page, "Leave blank for all photos, or enter a search such as <code>tag:wedding</code>") != 3 {
-		t.Error("each filter field lacks its label or its help line")
+	for _, path := range []string{"/admin/users/bob", "/admin/create-user"} {
+		page := getPage(gallery.routes(), path, "root:rootpw")
+		if !strings.Contains(page, "Photos this user can see") ||
+			!strings.Contains(page, "Leave blank for all photos, or enter a search such as <code>tag:wedding</code>") {
+			t.Errorf("the filter field of %s lacks its label or its help line", path)
+		}
 	}
 }
 
@@ -708,7 +704,8 @@ func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
 		"new": {"1"}, "username": {"bob"}, "filter": {"id:0"},
 	}).serve(routes)
 	if refused.Code != http.StatusBadRequest ||
-		!strings.Contains(refused.Body.String(), "bob already exists: change them in their own row") {
+		!strings.Contains(refused.Body.String(), "bob already exists: change them on their own page") ||
+		!strings.Contains(refused.Body.String(), `name="filter" value="id:0"`) {
 		t.Errorf("duplicate add: status %d: %.300s", refused.Code, refused.Body)
 	}
 	if string(readBytes(t, file)) != string(before) {
@@ -719,19 +716,14 @@ func TestAdminAddRefusesAnExistingUsernameAndChangesNothing(t *testing.T) {
 	}
 }
 
-func TestAdminShowsTheResultInsideTheAffectedRowAndExplainsShareLinks(t *testing.T) {
+func TestAdminShowsTheResultOnTheAffectedPageAndExplainsShareLinks(t *testing.T) {
 	gallery, _ := newUsersGallery(t, rootUsers+bobUsers+"- username: anna\n  filter: tag:wedding\n")
-	page := getPage(gallery.routes(), "/admin/?saved=bob", "root:rootpw")
-	_, row, found := strings.Cut(page, `id="user-bob" open>`)
-	if !found {
-		t.Fatal("bob's row is missing or closed after saving")
-	}
-	row, _, _ = strings.Cut(row, "</details>")
-	if !strings.Contains(row, `<p role="status">bob saved. Sees 1 photo.</p>`) ||
+	page := getPage(gallery.routes(), "/admin/users/bob?saved=bob", "root:rootpw")
+	if !strings.Contains(page, `<p role="status">bob saved. Sees 1 photo.</p>`) ||
 		strings.Count(page, `role="status"`) != 1 {
-		t.Errorf("the result is not alone in bob's row: %.500s", row)
+		t.Errorf("the result is not alone on bob's page: %.500s", page)
 	}
-	if !strings.Contains(page, "Read-only access for anyone with the link, including guests.") {
+	if !strings.Contains(getPage(gallery.routes(), "/admin/users/anna", "root:rootpw"), "Read-only access for anyone with the link, including guests.") {
 		t.Error("Create share link has no line on who gets access")
 	}
 }
@@ -786,11 +778,11 @@ func TestAdminShareLinkKeepsTheServerPrefix(t *testing.T) {
 	}
 	gallery := newGallery(t, "server:\n  prefix: /reveries\n  auth:\n    usersFile: "+file+
 		"\n    public: {filter: 'id:0 and not id:0'}\n")
-	page := getPage(gallery.routes(), "/reveries/admin/", "root:rootpw")
+	page := getPage(gallery.routes(), "/reveries/admin/users/anna", "root:rootpw")
 	if !strings.Contains(page, `value="http://localhost:3000/reveries/auth/share/TOKEN"`) {
 		t.Errorf("the share link drops the prefix: %.800s", page)
 	}
-	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/?shared=anna", "root:rootpw"), "anna got a share link.") {
+	if !strings.Contains(getPage(gallery.routes(), "/reveries/admin/users/anna?shared=anna", "root:rootpw"), "anna got a share link.") {
 		t.Error("a created share link is not shown")
 	}
 }
@@ -826,8 +818,8 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 	}
 	response := postAs("root:rootpw", "/admin/invites", create).serve(rig.routes)
 	snapshot := rig.gallery.access()
-	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "./#invites" ||
-		len(snapshot.users) != 2 || len(snapshot.invites) != 1 {
+	if response.Code != http.StatusSeeOther || len(snapshot.users) != 2 || len(snapshot.invites) != 1 ||
+		response.Header().Get("Location") != "/reveries/admin/invites/"+snapshot.invites[0].Token {
 		t.Fatalf("create: got %d, %d users and %d invites", response.Code, len(snapshot.users), len(snapshot.invites))
 	}
 	invite := snapshot.invites[0]
@@ -835,22 +827,22 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 		invite.Filter == nil || *invite.Filter != "id:e268dbb03b" {
 		t.Fatalf("unexpected grant: %+v", invite)
 	}
-	page := adminCall{login: "root:rootpw", path: "/admin/"}.serve(rig.routes)
+	page := adminCall{login: "root:rootpw", path: "/admin/invites/" + invite.Token}.serve(rig.routes)
 	if !strings.Contains(page.Body.String(), "https://h/reveries/join/"+invite.Token) ||
 		page.Header().Get("Referrer-Policy") != "no-referrer" || page.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("Admin must show the prefix-safe invite link with private response headers")
 	}
-	revoke := url.Values{"token": {invite.Token}}
-	if response := postAs("bob:bobpw", "/admin/invites/revoke", revoke).serve(rig.routes); response.Code != http.StatusForbidden {
+	revoke := "/admin/invites/" + invite.Token + "/revoke"
+	if response := postAs("bob:bobpw", revoke, nil).serve(rig.routes); response.Code != http.StatusForbidden {
 		t.Fatalf("member revoke: got %d", response.Code)
 	}
-	crossSite.path, crossSite.form = "/admin/invites/revoke", revoke
+	crossSite.path, crossSite.form = revoke, nil
 	if response := crossSite.serve(rig.routes); response.Code != http.StatusForbidden {
 		t.Fatalf("cross-origin revoke: got %d", response.Code)
 	}
 	for range 2 {
-		response := postAs("root:rootpw", "/admin/invites/revoke", revoke).serve(rig.routes)
-		if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "../#invites" ||
+		response := postAs("root:rootpw", revoke, nil).serve(rig.routes)
+		if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/reveries/admin/invites" ||
 			len(rig.gallery.access().invites) != 0 {
 			t.Fatalf("revoke: got %d", response.Code)
 		}
@@ -868,7 +860,7 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 	if response := create("summer-2026", nil); response.Code != http.StatusSeeOther {
 		t.Fatalf("create: got %d", response.Code)
 	}
-	page := getPage(rig.routes, "/admin/", "root:rootpw")
+	page := getPage(rig.routes, "/admin/invites/summer-2026", "root:rootpw")
 	if !strings.Contains(page, `value="https://h/reveries/join/summer-2026"`) {
 		t.Fatalf("Admin does not show the named link: %.1200s", page)
 	}
@@ -896,7 +888,7 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 func TestAdminEmailsAnInvite(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers, "summer-2026",
 		time.Date(2999, 1, 2, 15, 4, 0, 0, time.UTC), 1))
-	page := html.UnescapeString(getPage(rig.routes, "/admin/", "root:rootpw"))
+	page := html.UnescapeString(getPage(rig.routes, "/admin/invites/summer-2026", "root:rootpw"))
 	_, rest, _ := strings.Cut(page, `href="mailto:`)
 	href, _, _ := strings.Cut(rest, `"`)
 	if strings.Contains(href, "+") {
@@ -917,7 +909,34 @@ func TestAdminEmailsAnInvite(t *testing.T) {
 			t.Errorf("the message lacks %q: %q", want, message.Get("body"))
 		}
 	}
-	if !strings.Contains(page, "1 use left") {
-		t.Error("Admin must count one use in the singular")
+	if !strings.Contains(page, "0 of 1 used") {
+		t.Error("the invite page does not count its uses")
+	}
+}
+
+func TestAdminConsolePagesMarkTheirSection(t *testing.T) {
+	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 2))
+	for path, want := range map[string]struct{ heading, section string }{
+		"/admin/":              {"Users <small>(2)</small>", ""},
+		"/admin/users/bob":     {"bob", ""},
+		"/admin/create-user":   {"Create user", ""},
+		"/admin/invites":       {"Invites <small>(1)</small>", "invites"},
+		"/admin/invites/tok":   {"tok", "invites"},
+		"/admin/create-invite": {"Create invite", "invites"},
+		"/admin/access":        {"Who sees what", "access"},
+	} {
+		page := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
+		body := page.Body.String()
+		if page.Code != http.StatusOK || !strings.Contains(body, "<h1>"+want.heading+"</h1>") ||
+			!strings.Contains(body, `href="/reveries/admin/`+want.section+`" aria-current="page"`) ||
+			strings.Count(body, `aria-current="page"`) != 1 {
+			t.Errorf("%s: status %d, want %q in section %q", path, page.Code, want.heading, want.section)
+		}
+	}
+	for _, path := range []string{"/admin/users/nobody", "/admin/invites/nothing"} {
+		page := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
+		if page.Code != http.StatusNotFound || !strings.Contains(page.Body.String(), `role="alert"`) {
+			t.Errorf("%s: status %d, want 404 with a message", path, page.Code)
+		}
 	}
 }

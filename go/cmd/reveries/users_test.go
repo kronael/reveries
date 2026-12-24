@@ -551,7 +551,7 @@ invites:
 		if gallery.isInviteActive(token) {
 			t.Fatalf("invite %s is active", token)
 		}
-		response := postAs("root:rootpw", "/admin/invites/revoke", url.Values{"token": {token}}).serve(gallery.routes())
+		response := postAs("root:rootpw", "/admin/invites/"+token+"/revoke", nil).serve(gallery.routes())
 		if response.Code != http.StatusSeeOther {
 			t.Fatalf("revoke %s returned %d: %s", token, response.Code, response.Body)
 		}

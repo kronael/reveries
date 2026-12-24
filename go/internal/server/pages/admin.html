@@ -1,115 +1,187 @@
-{{define "title"}}Admin{{end}}
+{{define "title"}}{{.Title}} · Admin{{end}}
 {{define "content"}}
+<div class="console">
+<nav class="console-nav" aria-label="Admin">
+  <a href="{{.Base}}"{{if eq .Section "users"}} aria-current="page"{{end}}>Users</a>
+  <a href="{{.Base}}invites"{{if eq .Section "invites"}} aria-current="page"{{end}}>Invites</a>
+  <a href="{{.Base}}access"{{if eq .Section "access"}} aria-current="page"{{end}}>Access</a>
+  <a href="{{.AssetBase}}">Gallery</a>
+</nav>
+<div class="console-page">
+{{if .Parent}}<p class="crumbs"><a href="{{.Base}}{{.ParentPath}}">{{.Parent}}</a> / {{.Title}}</p>{{end}}
 <header class="page-heading">
-  <h1>Admin</h1>
-  <a href="{{.AssetBase}}">Back to gallery</a>
+  <h1>{{.Title}}{{if .Count}} <small>({{.Count}})</small>{{end}}</h1>
+  {{if and .Editable (eq .View "users")}}<a class="button primary" href="{{.Base}}create-user">Create user</a>{{end}}
+  {{if and .CanCreateInvite (eq .View "invites")}}<a class="button primary" href="{{.Base}}create-invite">Create invite</a>{{end}}
 </header>
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
-<section id="invites">
-  <h2>Invites</h2>
-  {{if .CanCreateInvite}}
-  <details{{if .Error}} open{{end}}>
-    <summary>Create invite</summary>
-    <form method="post" action="{{.Base}}invites">
-      <label>Link name (optional)<input name="name" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <p class="note" id="invite-name-help">The name summer-2026 gives <code>{{.JoinURL}}summer-2026</code>. Anyone who knows the name can join until the invite expires or has no uses left. Leave blank for a random link.</p>
-      <label>Photos invitees can see<input name="filter" placeholder="All photos"></label>
-      <label><input type="checkbox" name="admin" value="1">Admin</label>
-      <p class="note">Admins can manage all users and issue invites. An admin invite always has a random link.</p>
-      <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{.InviteExpiry}}" required></label>
-      <label>Maximum uses<input type="number" name="maxUses" min="1" value="1" required></label>
-      <button class="primary" type="submit">Create invite link</button>
-    </form>
-  </details>
-  {{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
-  {{range .Invites}}
-  <details class="admin-user"{{if .Link}} open{{end}}>
-    <summary>{{.Status}} · {{.UsesLeft}} {{if eq .UsesLeft 1}}use{{else}}uses{{end}} left · {{.Expires}}</summary>
-    <div class="admin-actions">
-      <p>{{if .Admin}}Admin{{else}}Member{{end}} · {{.Filter}}</p>
-      {{if .Link}}<label>Invite link<input readonly value="{{.Link}}"></label>
-      <p><a class="button" href="{{.Email}}">Email this invite</a></p>
-      {{else}}<p>Link name: <code>{{.Token}}</code></p>{{end}}
-      <form method="post" action="{{$.Base}}invites/revoke">
-        <input type="hidden" name="token" value="{{.Token}}">
-        <button type="submit">Revoke invite</button>
-      </form>
-    </div>
-  </details>
-  {{else}}<p class="note">No invites.</p>{{end}}
+{{if eq .View "users"}}{{template "users" .}}
+{{else if eq .View "user"}}{{template "user" .}}
+{{else if eq .View "create-user"}}{{template "create-user" .}}
+{{else if eq .View "invites"}}{{template "invites" .}}
+{{else if eq .View "invite"}}{{template "invite" .}}
+{{else if eq .View "create-invite"}}{{template "create-invite" .}}
+{{else}}{{template "access" .}}{{end}}
+</div>
+</div>
+{{end}}
+
+{{define "users"}}
+<div class="list">
+  <div class="row list-head" aria-hidden="true"><span>User</span><span>Role</span><span>Access</span><span>Sign-in</span></div>
+  {{range .Users}}
+  <a class="row" id="user-{{.Username}}" href="{{$.Base}}users/{{.Path}}">
+    <span>{{if .Name}}<strong>{{.Name}}</strong><small>{{.Username}}</small>{{else}}<strong>{{.Username}}</strong>{{end}}</span>
+    <span>{{if .Admin}}Admin{{else}}Member{{end}}</span>
+    <span><span class="sr-only">Current access: </span>{{.Access}}</span>
+    <span>{{.SignIn}}</span>
+  </a>
+  {{else}}<p class="note">No users to show.</p>{{end}}
+</div>
+{{end}}
+
+{{define "user"}}
+{{with .User}}
+<section class="box">
+  <h2>Summary</h2>
+  <dl>
+    {{if .Name}}<div><dt>Display name</dt><dd>{{.Name}}</dd></div>{{end}}
+    <div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>
+    <div><dt>Current access</dt><dd>{{.Access}}</dd></div>
+    <div><dt>Sign-in</dt><dd>{{.SignIn}}</dd></div>
+    <div><dt>Photo filter</dt><dd>{{if .Filter}}<code>{{.Filter}}</code>{{else}}All photos{{end}}</dd></div>
+  </dl>
 </section>
-<div class="admin-toolbar">
-  <h2>Users</h2>
-  {{if .Editable}}<details class="admin-create"{{if .Error}} open{{end}}>
-  <summary>Create user</summary>
+{{if $.Editable}}
+<section class="box">
+  <h2>Access and password</h2>
   <form method="post" action="{{$.Base}}users">
+    <input type="hidden" name="username" value="{{.Username}}">
+    <label>Photos this user can see<input name="filter" aria-describedby="filter-help" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
+    <label>New password<input aria-describedby="password-help" type="password" name="password" autocomplete="new-password"></label>
+    <p class="note" id="password-help">Leave blank to keep the current password.</p>
+    <button class="primary" type="submit">Save {{.Username}}</button>
+  </form>
+</section>
+{{end}}
+{{if .Links}}
+<section class="box">
+  <h2>Linked accounts</h2>
+  {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
+  {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$.User.Path}}/unlink/{{.Name}}">
+    <button type="submit">Unlink {{.Label}} from {{$.User.Username}}</button>
+  </form>{{end}}
+  {{end}}
+</section>
+{{end}}
+{{if or .ShareLink .CanShare}}
+<section class="box">
+  <h2>Album share link</h2>
+  {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
+  {{if $.Editable}}
+  {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{.Path}}/cancel-share">
+    <button type="submit">Remove share link for {{.Username}}</button>
+  </form>{{else}}<form method="post" action="{{$.Base}}users/{{.Path}}/share">
+    <p class="note">Read-only access for anyone with the link, including guests.</p>
+    <button type="submit">Create share link for {{.Username}}</button>
+  </form>{{end}}
+  {{end}}
+</section>
+{{end}}
+{{if $.Editable}}
+<section class="box">
+  <h2>Delete user</h2>
+  <form method="post" action="{{$.Base}}users/{{.Path}}/delete">
+    <label><input type="checkbox" required>Yes, delete {{.Username}}: they lose all access</label>
+    <button class="danger" type="submit">Delete {{.Username}}</button>
+  </form>
+</section>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "create-user"}}
+{{if .Editable}}
+<section class="box">
+  <form method="post" action="{{.Base}}users">
     <input type="hidden" name="new" value="1">
-    <label>Username<input name="username" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <label>Photos this user can see<input name="filter" aria-describedby="create-filter-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="create-filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
-    <label><input type="checkbox" name="admin" value="1">Admin</label>
+    <label>Username<input name="username" value="{{.Form.Get "username"}}" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Photos this user can see<input name="filter" value="{{.Form.Get "filter"}}" aria-describedby="filter-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="filter-help">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
+    <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
     <label>Password (optional)<input type="password" name="password" autocomplete="new-password"></label>
     <button class="primary" type="submit">Create user</button>
   </form>
-  </details>{{end}}
-</div>
-<div class="admin-users">
-<div class="admin-columns" aria-hidden="true"><span>Name</span><span>Role</span><span>Access</span><span>Sign-in</span></div>
-{{range .Users}}
-<details class="admin-user" id="user-{{.Username}}"{{if .Notice}} open{{end}}>
-  <summary>
-    <span class="admin-columns">
-      <span>{{if .Name}}<strong>{{.Name}}</strong><small>{{.Username}}</small>{{else}}<strong>{{.Username}}</strong>{{end}}</span>
-      <span>{{if .Admin}}Admin{{else}}Member{{end}}</span>
-      <span><span class="sr-only">Current access: </span>{{.Access}}</span>
-      <span>{{.SignIn}}</span>
-    </span>
-  </summary>
-  <div class="admin-actions">
-  {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
-  {{$username := .Username}}
-  {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
-  {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$username}}/unlink/{{.Name}}">
-    <button type="submit">Unlink {{.Label}} from {{$username}}</button>
-  </form>{{end}}
-  {{end}}
-  {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
-  {{if $.Editable}}
-  {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{$username}}/cancel-share">
-    <button type="submit">Remove share link for {{$username}}</button>
-  </form>{{else if .CanShare}}<form method="post" action="{{$.Base}}users/{{$username}}/share">
-    <button type="submit">Create share link for {{$username}}</button>
-    <p class="note">Read-only access for anyone with the link, including guests.</p>
-  </form>{{end}}
-  <details><summary>Edit access and password</summary>
-  <form method="post" action="{{$.Base}}users">
-    <input type="hidden" name="username" value="{{.Username}}">
-    <label>Photos this user can see<input name="filter" aria-describedby="filter-help-{{.Username}}" value="{{.Filter}}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="filter-help-{{.Username}}">Leave blank for all photos, or enter a search such as <code>tag:wedding</code></p>
-    <label><input type="checkbox" name="admin" value="1"{{if .Admin}} checked{{end}}>Admin</label>
-    <label>New password<input aria-describedby="password-help-{{.Username}}" type="password" name="password" autocomplete="new-password"></label>
-    <p class="note" id="password-help-{{.Username}}">Leave blank to keep the current password.</p>
-    <button type="submit">Save {{.Username}}</button>
-  </form>
-  </details>
-  <details><summary>Delete user</summary>
-  <form method="post" action="{{$.Base}}users/{{.Username}}/delete">
-    <label><input type="checkbox" required>Yes, delete {{.Username}}: they lose all access</label>
-    <button type="submit">Delete {{.Username}}</button>
-  </form>
-  </details>
-  {{else}}
-  <p>Filter: <code>{{if .Filter}}{{.Filter}}{{else}}none{{end}}</code></p>
-  {{end}}
-  </div>
-</details>
-{{else}}
-<p>No users to show.</p>
+</section>
 {{end}}
+{{end}}
+
+{{define "invites"}}
+{{if and .Editable (not .CanCreateInvite)}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+<div class="list">
+  {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Access</span><span>Expires</span></div>{{end}}
+  {{range .Invites}}
+  <a class="row" href="{{$.Base}}invites/{{.Path}}">
+    <span><strong>{{.Token}}</strong><small>{{if .Admin}}Admin{{else}}Member{{end}}</small></span>
+    <span>{{.Status}}<small>{{.Uses}}</small></span>
+    <span>{{.Filter}}</span>
+    <span>{{.Expires}}</span>
+  </a>
+  {{else}}<p class="note">No invites. An invite is a link that lets a person create their own account.</p>{{end}}
 </div>
-<h2>Who sees what</h2>
+{{end}}
+
+{{define "invite"}}
+{{with .Invite}}
+{{if .Link}}
+<section class="box">
+  <h2>Send this invite</h2>
+  <label>Invite link<input readonly value="{{.Link}}"></label>
+  <a class="button primary" href="{{.Email}}">Email this invite</a>
+</section>
+{{end}}
+<section class="box">
+  <h2>Summary</h2>
+  <dl>
+    <div><dt>Status</dt><dd>{{.Status}}</dd></div>
+    <div><dt>Uses</dt><dd>{{.Uses}}</dd></div>
+    <div><dt>Expires</dt><dd>{{.Expires}}</dd></div>
+    <div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>
+    <div><dt>Access</dt><dd>{{.Filter}}</dd></div>
+  </dl>
+</section>
+<section class="box">
+  <h2>Revoke invite</h2>
+  <form method="post" action="{{$.Base}}invites/{{.Path}}/revoke">
+    <p class="note">The link stops working. Accounts it created stay.</p>
+    <button class="danger" type="submit">Revoke invite</button>
+  </form>
+</section>
+{{end}}
+{{end}}
+
+{{define "create-invite"}}
+{{if .CanCreateInvite}}
+<section class="box">
+  <form method="post" action="{{.Base}}invites">
+    <label>Link name (optional)<input name="name" value="{{.Form.Get "name"}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="note" id="invite-name-help">The name summer-2026 gives <code>{{.JoinURL}}summer-2026</code>. Anyone who knows the name can join until the invite expires or has no uses left. Leave blank for a random link.</p>
+    <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{or (.Form.Get "expires") .InviteExpiry}}" required></label>
+    <label>Maximum uses<input type="number" name="maxUses" min="1" value="{{or (.Form.Get "maxUses") 1}}" required></label>
+    <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
+    <p class="note">Admins can manage all users and issue invites. An admin invite always has a random link.</p>
+    <button class="primary" type="submit">Create invite link</button>
+  </form>
+</section>
+{{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+{{end}}
+
+{{define "access"}}
 <p class="note">Visible photos per user.</p>
 <div class="scroll">
 <table>

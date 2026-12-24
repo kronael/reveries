@@ -66,13 +66,18 @@ picture, and changes the password. In the viewer, Use as my picture opens that
 page with the photo filled in. A password change needs the current password
 when one is set.
 
-Administer: an admin opens Settings, then the admin page at `/admin/`, adds a user with a filter, sets a
-password or sends an invite, unlinks a provider, deletes a user, and reads the
-Who sees what table. A saved change holds on the next request. A user who is
+Administer: an admin opens Settings, then Admin at `/admin/`. Users lists everyone; Create user adds one
+with a filter, and a user's page changes access or the password, unlinks a provider or deletes the user.
+Access shows the Who sees what table.
+
+Invite: an admin opens Admin, then Invites, and chooses Create invite. A link name gives a link that can be
+said aloud. The invite's page emails the link in a ready message, counts its uses and revokes it.
+
+A saved admin change holds on the next request. A user who is
 deleted, or whose existing password or provider link changes, loses their sessions.
 
 Share an album: an admin adds a user with the album's query as its filter,
-then chooses Create share link and sends the link. Opening the link signs the
+then opens the user's page, chooses Create share link and sends the link. Opening the link signs the
 recipient in and shows that album, read-only, without an account. Remove share
 link ends the recipient's sessions and makes the link invalid.
 

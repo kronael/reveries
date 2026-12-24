@@ -240,9 +240,12 @@ and passwords, and see who sees what. A quoted password `"{PLAIN}secret"`
 also works until its owner changes it on the account page at `/auth/`.
 
 On Admin, open Invites and choose Create invite. Enter the photo filter,
-expiry in UTC and maximum number of accounts. Select Admin only for people
-who should manage users and invites. Copy the link and send it to the
-recipients. Each recipient signs in with Google or Facebook, then chooses a
+expiry in UTC and maximum number of accounts. A link name such as `summer-2026`
+gives `<publicUrl>join/summer-2026`; a blank name gives a random link. Anyone who
+knows the name can join until the invite expires, has no uses left or is revoked.
+Select Admin only for people who should manage users and invites; an admin invite
+always has a random link. Choose Email this invite for a message with the link, the
+sign-in providers and the expiry, or copy the link. Each recipient signs in with Google or Facebook, then chooses a
 display name and picture in Account. Revoke a link to close it to new accounts.
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy

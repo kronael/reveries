@@ -25,9 +25,12 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		"/admin": methods(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 			redirect(writer, "admin/")
 		}), http.MethodGet, http.MethodHead),
-		"/admin/{$}": methods(
-			http.HandlerFunc(gallery.handleAdmin), http.MethodGet, http.MethodHead,
-		),
+		"/admin/{$}":             gallery.adminPage("users"),
+		"/admin/users/{name}":    gallery.adminPage("user"),
+		"/admin/create-user":     gallery.adminPage("create-user"),
+		"/admin/invites/{token}": gallery.adminPage("invite"),
+		"/admin/create-invite":   gallery.adminPage("create-invite"),
+		"/admin/access":          gallery.adminPage("access"),
 		"/admin/users": methods(
 			http.HandlerFunc(gallery.handleAdminSave), http.MethodPost,
 		),
@@ -35,9 +38,9 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 			http.HandlerFunc(gallery.handleAdminDelete), http.MethodPost,
 		),
 		"/admin/invites": methods(
-			http.HandlerFunc(gallery.handleAdminInviteCreate), http.MethodPost,
+			http.HandlerFunc(gallery.handleAdminInvites), http.MethodGet, http.MethodHead, http.MethodPost,
 		),
-		"/admin/invites/revoke": methods(
+		"/admin/invites/{token}/revoke": methods(
 			http.HandlerFunc(gallery.handleAdminInviteRevoke), http.MethodPost,
 		),
 		"/admin/users/{name}/share": methods(
@@ -88,22 +91,31 @@ func redirect(writer http.ResponseWriter, location string) {
 	writer.WriteHeader(http.StatusSeeOther)
 }
 
-func (gallery *Gallery) handleAdmin(writer http.ResponseWriter, request *http.Request) {
-	gallery.renderAdmin(writer, request, http.StatusOK, "", "./")
+func (gallery *Gallery) adminPage(view string) http.Handler {
+	return methods(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		gallery.renderAdmin(writer, request, http.StatusOK, "", view, request.PathValue("name")+request.PathValue("token"))
+	}), http.MethodGet, http.MethodHead)
+}
+
+func (gallery *Gallery) adminBase() string {
+	return gallery.publicBase() + "admin/"
+}
+
+func (gallery *Gallery) userPage(username string) string {
+	return gallery.adminBase() + "users/" + url.PathEscape(username)
 }
 
 // notice words the result of the last change; the redirect carries it in its
-// query as one of these keys with the user's name. A deleted user has no row,
-// so the page shows that result alone. Otherwise it names the user the notice
-// belongs in the row of, and what they see now. A result the current users
-// contradict, such as a deleted user who exists again, is not shown. access is
-// what each user sees and shared says who has a share link.
-func notice(query url.Values, access map[string]string, shared map[string]bool) (user, text string) {
+// query as one of these keys with the user's name. Except for a deletion, the
+// text says what the user sees now. A result the current users contradict, such
+// as a deleted user who exists again, is not shown. access is what each user
+// sees and shared says who has a share link.
+func notice(query url.Values, access map[string]string, shared map[string]bool) string {
 	if name := query.Get("deleted"); name != "" {
 		if _, exists := access[name]; !exists {
-			return "", "Deleted " + name + ". They can no longer sign in or see photos."
+			return "Deleted " + name + ". They can no longer sign in or see photos."
 		}
-		return "", ""
+		return ""
 	}
 	for key, done := range map[string]string{
 		"added": "added", "saved": "saved",
@@ -114,9 +126,9 @@ func notice(query url.Values, access map[string]string, shared map[string]bool) 
 		if !found || key == "shared" && !shared[name] || key == "unshared" && shared[name] {
 			continue
 		}
-		return name, fmt.Sprintf("%s %s. Sees %s.", name, done, seen)
+		return fmt.Sprintf("%s %s. Sees %s.", name, done, seen)
 	}
-	return "", ""
+	return ""
 }
 
 // accessText counts what a user sees, naming the media only when it is one kind.
@@ -143,11 +155,6 @@ func accessText(generation *galleryGeneration, entries []*query.Entry) string {
 	return fmt.Sprintf("%d %s", len(entries), noun)
 }
 
-// rowOf is the redirect to a user's row with the result key.
-func rowOf(back, key, username string) string {
-	return back + "?" + key + "=" + url.QueryEscape(username) + "#user-" + url.PathEscape(username)
-}
-
 func parseForm(writer http.ResponseWriter, request *http.Request) error {
 	request.Body = http.MaxBytesReader(writer, request.Body, formSize)
 	return request.ParseForm()
@@ -155,7 +162,7 @@ func parseForm(writer http.ResponseWriter, request *http.Request) error {
 
 func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *http.Request) {
 	if err := parseForm(writer, request); err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "users", "")
 		return
 	}
 	username := request.PostFormValue("username")
@@ -163,16 +170,19 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 	filter := strings.TrimSpace(request.PostFormValue("filter"))
 	admin := request.PostFormValue("admin") != ""
 	secret := request.PostFormValue("password")
-	added := false
+	view, result := "user", "saved"
+	if adding {
+		view = "create-user"
+	}
 	err := gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
 		index := userIndex(users, username)
 		if adding && index >= 0 {
-			return nil, fmt.Errorf("%s already exists: change them in their own row", username)
+			return nil, fmt.Errorf("%s already exists: change them on their own page", username)
 		}
 		if index < 0 {
 			users = append(users, userConfig{Username: username})
 			index = len(users) - 1
-			added = true
+			result = "added"
 		}
 		user := &users[index]
 		user.Filter = nil
@@ -186,14 +196,10 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 		return users, nil
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), view, username)
 		return
 	}
-	if added {
-		redirect(writer, rowOf("./", "added", username))
-		return
-	}
-	redirect(writer, rowOf("./", "saved", username))
+	redirect(writer, gallery.userPage(username)+"?"+result+"="+url.QueryEscape(username))
 }
 
 func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *http.Request) {
@@ -206,14 +212,14 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 		return slices.Delete(users, index, index+1), nil
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "../../")
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "user", username)
 		return
 	}
-	redirect(writer, "../../?deleted="+url.QueryEscape(username))
+	redirect(writer, gallery.adminBase()+"?deleted="+url.QueryEscape(username))
 }
 
 func (gallery *Gallery) editAdminUser(
-	writer http.ResponseWriter, request *http.Request, back, result string,
+	writer http.ResponseWriter, request *http.Request, result string,
 	change func(user *userConfig) error,
 ) {
 	username := request.PathValue("name")
@@ -225,37 +231,43 @@ func (gallery *Gallery) editAdminUser(
 		return users, change(&users[index])
 	})
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), back)
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "user", username)
 		return
 	}
+	page := gallery.userPage(username)
 	if result != "" {
-		back = rowOf(back, result, username)
+		page += "?" + result + "=" + url.QueryEscape(username)
 	}
-	redirect(writer, back)
+	redirect(writer, page)
 }
 
-func (gallery *Gallery) handleAdminInviteCreate(writer http.ResponseWriter, request *http.Request) {
+func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *http.Request) {
+	if request.Method != http.MethodPost {
+		gallery.renderAdmin(writer, request, http.StatusOK, "", "invites", "")
+		return
+	}
 	setInviteHeaders(writer)
 	if err := parseForm(writer, request); err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 		return
 	}
 	expires, timeErr := time.Parse(inviteExpiryLayout, request.PostFormValue("expires"))
 	maxUses, countErr := strconv.Atoi(request.PostFormValue("maxUses"))
 	if timeErr != nil || !time.Now().Before(expires) || countErr != nil || maxUses < 1 {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Choose a future expiry in UTC and a positive number of uses.", "./")
+			"Choose a future expiry in UTC and a positive number of uses.", "create-invite", "")
 		return
 	}
 	if len(gallery.providerNames()) == 0 {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, "Configure a sign-in provider to create invites.", "./")
+		gallery.renderAdmin(writer, request, http.StatusBadRequest,
+			"Configure a sign-in provider to create invites.", "create-invite", "")
 		return
 	}
 	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Admin: request.PostFormValue("admin") != ""}
 	if filter := strings.TrimSpace(request.PostFormValue("filter")); filter != "" {
 		invite.Filter = &filter
 		if err := gallery.validateInviteFilter(invite.Filter); err != nil {
-			gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "./")
+			gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 			return
 		}
 	}
@@ -265,14 +277,15 @@ func (gallery *Gallery) handleAdminInviteCreate(writer http.ResponseWriter, requ
 		invite.Token = rand.Text()
 	case invite.Admin:
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Leave the link name blank for an admin invite. A name can be guessed.", "./")
+			"Leave the link name blank for an admin invite. A name can be guessed.", "create-invite", "")
 		return
 	case !inviteName.MatchString(invite.Token):
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Use lowercase letters, digits and single hyphens in the link name.", "./")
+			"Use lowercase letters, digits and single hyphens in the link name.", "create-invite", "")
 		return
 	}
-	gallery.editAdminInvites(writer, request, "./", func(invites []inviteConfig) ([]inviteConfig, error) {
+	page := gallery.adminBase() + "invites/" + url.PathEscape(invite.Token)
+	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) ([]inviteConfig, error) {
 		if inviteIndex(invites, invite.Token) >= 0 {
 			return nil, fmt.Errorf("an invite named %s exists; revoke it to use the name again", invite.Token)
 		}
@@ -282,12 +295,8 @@ func (gallery *Gallery) handleAdminInviteCreate(writer http.ResponseWriter, requ
 
 func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, request *http.Request) {
 	setInviteHeaders(writer)
-	if err := parseForm(writer, request); err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "../")
-		return
-	}
-	token := request.PostFormValue("token")
-	gallery.editAdminInvites(writer, request, "../", func(invites []inviteConfig) ([]inviteConfig, error) {
+	token := request.PathValue("token")
+	gallery.editAdminInvites(writer, request, "invites", gallery.adminBase()+"invites", func(invites []inviteConfig) ([]inviteConfig, error) {
 		return slices.DeleteFunc(invites, func(invite inviteConfig) bool {
 			return invite.Token == token
 		}), nil
@@ -295,7 +304,7 @@ func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, requ
 }
 
 func (gallery *Gallery) editAdminInvites(
-	writer http.ResponseWriter, request *http.Request, back string,
+	writer http.ResponseWriter, request *http.Request, view, page string,
 	edit func([]inviteConfig) ([]inviteConfig, error),
 ) {
 	username, _ := server.RequestUser(request.Context())
@@ -318,21 +327,21 @@ func (gallery *Gallery) editAdminInvites(
 		return
 	}
 	if err != nil {
-		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), back)
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), view, "")
 		return
 	}
-	redirect(writer, back+"#invites")
+	redirect(writer, page)
 }
 
 func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", "shared", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "shared", func(user *userConfig) error {
 		user.Share = rand.Text()
 		return nil
 	})
 }
 
 func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, request *http.Request) {
-	gallery.editAdminUser(writer, request, "../../", "unshared", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "unshared", func(user *userConfig) error {
 		user.Share = ""
 		return nil
 	})
@@ -340,7 +349,7 @@ func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, reque
 
 func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("provider")
-	gallery.editAdminUser(writer, request, "../../../", "", func(user *userConfig) error {
+	gallery.editAdminUser(writer, request, "", func(user *userConfig) error {
 		if _, known := providers[name]; !known {
 			return fmt.Errorf("no sign-in provider %q", name)
 		}
@@ -353,13 +362,21 @@ func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *h
 }
 
 func (gallery *Gallery) renderAdmin(
-	writer http.ResponseWriter, request *http.Request, status int, message, base string,
+	writer http.ResponseWriter, request *http.Request, status int, message, view, name string,
 ) {
 	setInviteHeaders(writer)
 	data, err := gallery.adminData(request)
 	if err == nil {
-		data.Error = message
-		data.Base = base
+		data.Error, data.Form = message, request.PostForm
+		if !data.Show(view, name) {
+			data.Error = fmt.Sprintf("No %s %q.", view, name)
+			if status == http.StatusOK {
+				status = http.StatusNotFound
+			} else {
+				data.Error = message
+			}
+			data.Show(view+"s", "")
+		}
 		err = pages.Admin(writer, status, data)
 	}
 	if err != nil {
@@ -407,10 +424,11 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		access[user.Username] = accessText(generation, seen[column])
 		shared[user.Username] = user.Share != ""
 	}
-	noticeUser, noticeText := notice(request.URL.Query(), access, shared)
+	result := notice(request.URL.Query(), access, shared)
 	data := pages.AdminData{
 		AssetBase: gallery.publicBase(),
-		Notice:    noticeText,
+		Base:      gallery.adminBase(),
+		Notice:    result,
 		Editable:  gallery.config.usersFile() != "",
 		Columns:   columns,
 		Span:      len(columns) + 1,
@@ -422,8 +440,10 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
 	for _, invite := range current.invites {
 		shown := pages.AdminInvite{
-			Token: invite.Token, Expires: invite.Expires.UTC().Format("2006-01-02 15:04 UTC"),
-			Admin: invite.Admin, Filter: "All photos",
+			Token: invite.Token, Path: url.PathEscape(invite.Token),
+			Uses:    fmt.Sprintf("%d of %d used", invite.Used, invite.MaxUses),
+			Expires: invite.Expires.UTC().Format("2006-01-02 15:04 UTC"),
+			Admin:   invite.Admin, Filter: "All photos",
 		}
 		if invite.Filter != nil && *invite.Filter != "" {
 			shown.Filter = *invite.Filter
@@ -435,7 +455,6 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.Status = "Exhausted"
 		default:
 			shown.Status = "Active"
-			shown.UsesLeft = invite.MaxUses - invite.Used
 			shown.Link = gallery.joinURL() + url.PathEscape(invite.Token)
 			shown.Email = gallery.inviteEmail(invite)
 		}
@@ -449,6 +468,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		links := gallery.links(user)
 		shown := pages.AdminUser{
 			Username: user.Username,
+			Path:     url.PathEscape(user.Username),
 			Name:     user.Name,
 			Filter:   filter,
 			Admin:    user.Admin,
@@ -474,9 +494,6 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 			shown.SignIn = "No sign-in"
 		} else {
 			shown.SignIn = strings.Join(signIn, " · ")
-		}
-		if user.Username == noticeUser {
-			shown.Notice, data.Notice = noticeText, ""
 		}
 		data.Users = append(data.Users, shown)
 	}

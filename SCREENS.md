@@ -21,12 +21,16 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Privacy `/privacy` and Terms `/terms` | Public gallery policies | Read without signing in |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Admin for an admin |
-| Admin `/admin/` | Create user form, one section per user with name, filter, admin flag, provider state, invite link, share link and the count of photos the user sees, then a Who sees what table that scrolls sideways | Save, Invite, Cancel the invite, Create share link, Remove share link, Unlink, Delete, Create user |
+| Admin Users `/admin/`, a user `/admin/users/:name` | A row per user with name, role, count of visible photos and sign-in; a user's page has a summary, access and password, linked accounts, album share link and deletion | Create user, open a user, Save, Unlink, Create share link, Remove share link, Delete |
+| Admin Invites `/admin/invites`, an invite `/admin/invites/:name` | A row per invite with link name, status, uses, access and expiry; an invite's page has its link, a summary and revocation | Create invite, open an invite, Email this invite, Revoke invite |
+| Admin Access `/admin/access` | The Who sees what table, which scrolls sideways | Read |
 
 Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 
 The sign-in, account and admin pages are server-rendered HTML with no script.
-Account and admin forms use a 720 px maximum width. Sign-in and status pages
+Admin has Users, Invites, Access and Gallery links beside the page, and in a bar at the bottom edge
+of a phone; its lists show two-column rows there. Admin uses a 1080 px maximum width, its forms 560 px,
+and Account 720 px. Sign-in and status pages
 use 480 px. Both layouts use 20 px gutters and 48 px controls.
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single covers.

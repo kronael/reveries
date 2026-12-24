@@ -204,8 +204,9 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
-| `POST /admin/invites`, `POST /admin/invites/revoke` | Create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
-| `GET /admin/`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The admin page and its user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
+| `GET /join/<name>` | Redirects to the sign-in page of an invite, outside the gate | [invites](go/cmd/reveries/invites.go) |
+| `GET /admin/invites`, `GET /admin/invites/{token}`, `GET /admin/create-invite`, `POST /admin/invites`, `POST /admin/invites/{token}/revoke` | List, show, create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
+| `GET /admin/`, `GET /admin/users/{name}`, `GET /admin/create-user`, `GET /admin/access`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The user list, a user, the create form, the access table and the user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
 
 [about]: go/cmd/reveries/about.go
@@ -544,7 +545,10 @@ mapping with `users` and `invites` sequences. Each invite has a unique
 and `admin`. The reader accepts legacy user keys `invite` and `invited`
 for decoding only. The file is saved with mode 0600.
 
-Admin issues a link at `<publicUrl>auth/sign-in?invite=<token>`. Revocation
+Admin issues a link at `<publicUrl>join/<token>`, which redirects to
+`<publicUrl>auth/sign-in?invite=<token>`. The token is a name the admin chose, in
+lowercase letters, digits and single hyphens, or 26 random characters. A grant with
+the admin flag refuses a name. Revocation
 removes the invite and leaves created accounts active. Expired and spent
 invites stay revocable, even if a query extension needed by their filter is
 unavailable. Account saves display
