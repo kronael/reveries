@@ -55,6 +55,7 @@ type searchPage struct {
 	Items     []searchItem   `json:"items"`
 	Title     string         `json:"title"`
 	Nameable  bool           `json:"nameable"`
+	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
 }
 
@@ -121,6 +122,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			}
 		}
 	}
+	page.Notice = result.Notice
 	entries := result.Entries
 	page.Total = len(entries)
 	if values, found := params["around"]; found {
@@ -280,10 +282,28 @@ func (gallery *Gallery) handleSearch(writer http.ResponseWriter, request *http.R
 	}
 	page, status, err := gallery.searchGenerationPage(request, generation)
 	if err != nil {
-		writeError(writer, status, server.ErrorChain(err))
+		writeError(writer, status, searchError(err))
+		return
+	}
+	if page.Notice != "" {
+		writeSearchJSON(writer, request, page)
 		return
 	}
 	gallery.writeAnswer(writer, request, generation, page)
+}
+
+// searchError says what Search could not read without the parser's own report.
+func searchError(err error) string {
+	var unread *query.ParseError
+	if errors.As(err, &unread) && unread.Kind != query.ParseErrorLimit {
+		return "Search could not read this. Check the quotes and operators, or type plain words."
+	}
+	var unknown *query.UnknownKeyError
+	if errors.As(err, &unknown) {
+		return "Search does not understand “" + unknown.Key + ":”. " +
+			"Type plain words, or a filter such as tag:holiday or year:2024."
+	}
+	return server.ErrorChain(err)
 }
 
 func writeSearchJSON(writer http.ResponseWriter, request *http.Request, value any) {

@@ -45,6 +45,7 @@ export function List() {
     {error && <div role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
     {loading && <p role="status" className="loading">Loading photos…</p>}
+    {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
       <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
       {!(route.home && panel === 'search') && <button className="primary" onClick={() => {

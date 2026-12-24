@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/query"
@@ -156,6 +157,8 @@ type QueryResult struct {
 	Entries     []*query.Entry
 	QueryAST    *query.Node
 	Stringified string
+	// Notice says what a query could not do, for the person who asked.
+	Notice string
 }
 
 // QueryError is a failed query phase. Message is what the Node executor's
@@ -173,6 +176,8 @@ func (err *QueryError) Unwrap() error {
 	return err.Cause
 }
 
+func isWordRune(letter rune) bool { return unicode.IsLetter(letter) || unicode.IsDigit(letter) }
+
 // Execute selects the entries that satisfy text, in the order text asks for.
 // entries is not modified.
 //
@@ -187,6 +192,13 @@ func (executor *QueryExecutor) Execute(
 	queryContext *query.Context,
 ) (*QueryResult, error) {
 	parsed, err := query.Parse(text)
+	// What a person types into Search is plain words unless it holds an
+	// operator, so punctuation and a dangling "or" are no syntax error there.
+	if err != nil && queryContext.Plugin["search"] == true &&
+		!strings.ContainsAny(text, ":=<>~") && strings.IndexFunc(text, isWordRune) >= 0 {
+		parsed, err = &query.Node{Type: "query", HasValue: true,
+			Value: &query.Node{Type: "text", Value: text, HasValue: true}}, nil
+	}
 	if err != nil {
 		return nil, &QueryError{
 			Message: "Failed to parse query '" + text + "': " + common.JSError(err),
@@ -258,5 +270,6 @@ func (executor *QueryExecutor) Execute(
 			Cause:   err,
 		}
 	}
-	return &QueryResult{Entries: sorted, QueryAST: ast, Stringified: stringified}, nil
+	notice, _ := queryContext.Plugin["notice"].(string)
+	return &QueryResult{Entries: sorted, QueryAST: ast, Stringified: stringified, Notice: notice}, nil
 }

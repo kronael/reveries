@@ -62,8 +62,15 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 	}
 	result, err := gallery.executeQuery(request, generation.entries, text, true)
 	if err != nil {
-		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
+		writeError(writer, http.StatusBadRequest, searchError(err))
 		return
+	}
+	// A degraded answer is not kept: the next request may do better.
+	answer := gallery.writeAnswer
+	if result.Notice != "" {
+		answer = func(writer http.ResponseWriter, request *http.Request, _ *galleryGeneration, value any) {
+			writeSearchJSON(writer, request, value)
+		}
 	}
 	entries := result.Entries
 	if params.Has("browse") {
@@ -72,10 +79,10 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			writeError(writer, status, err.Error())
 			return
 		}
-		gallery.writeAnswer(writer, request, generation, body)
+		answer(writer, request, generation, body)
 		return
 	}
-	prefix := strings.ToLower(params.Get("text"))
+	prefix := server.FoldText(params.Get("text"))
 	user, _ := gallery.requestUser(request)
 	tags := map[*suggestion]*suggestion{}
 	directories := map[*suggestion]*suggestion{}
@@ -150,17 +157,18 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			}
 		}
 	}
-	gallery.writeAnswer(writer, request, generation, body)
+	answer(writer, request, generation, body)
 }
 
-// tagMatches takes a personal tag, @user/name, on the name as well as the
-// stored text, so what its author typed finds it.
+// tagMatches takes a personal tag, @user/name, and a person/ or journey/ tag on
+// the name as well as the stored text, so what a person types finds it.
 func tagMatches(lower, prefix string) bool {
 	if strings.HasPrefix(lower, prefix) {
 		return true
 	}
-	_, name, personal := strings.Cut(lower, "/")
-	return personal && strings.HasPrefix(lower, "@") && strings.HasPrefix(name, prefix)
+	kind, name, found := strings.Cut(lower, "/")
+	return found && (strings.HasPrefix(kind, "@") || kind == "person" || kind == "journey") &&
+		strings.HasPrefix(name, prefix)
 }
 
 func addSuggestion(rows map[*suggestion]*suggestion, template *suggestion, metadata *entryMetadata) {

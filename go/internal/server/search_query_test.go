@@ -43,16 +43,16 @@ func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(plain.Stringified, "semantic") || len(stub.calls()) != 1 {
+	if strings.Contains(plain.Stringified, "words") || len(stub.calls()) != 1 {
 		t.Fatalf("database query changed: %s", plain.Stringified)
 	}
 }
 
 func TestSearchTransformsKeepBooleanStructure(t *testing.T) {
 	for text, want := range map[string]string{
-		"red boat tag:harbor": `and(tag = harbor, semantic : "red boat") orderBy(date) asc`,
-		"red or blue":         `or(semantic : "red", semantic : "blue") orderBy(date) asc`,
-		"not red":             `not(semantic : "red") orderBy(date) asc`,
+		"red boat tag:harbor": `and(tag = harbor, words : "red boat") orderBy(relevance) asc`,
+		"red or blue":         `or(words : "red", words : "blue") orderBy(relevance) asc`,
+		"not red":             `not(words : "red") orderBy(relevance) asc`,
 		"tag:beach":           `tag = beach orderBy(date) asc`,
 		"order by width asc":  `orderBy(width) asc`,
 	} {

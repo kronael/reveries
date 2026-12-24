@@ -19,11 +19,8 @@ const initial = new Map(expected.initial.map(entry => [entry.filename, entry]))
 
 const watchPage = page => {
   const problems = []
-  let expectedTextFailure = false
   page.on('console', message => {
-    const expectedFailure = expectedTextFailure && (message.text().includes('400 (Bad Request)') ||
-      message.text().includes('deterministic inference failure'))
-    if (message.type() === 'error' && !expectedFailure) problems.push(`console: ${message.text()}`)
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', error => problems.push(`page: ${error}`))
   page.on('requestfailed', request => {
@@ -38,18 +35,9 @@ const watchPage = page => {
     if (api && contentType.includes('text/html')) {
       problems.push(`api html: ${response.url()}`)
     }
-    if (response.status() >= 400) {
-      const allowed = expectedTextFailure && response.status() === 400 &&
-        (url.pathname.endsWith('/api/search.json') || url.pathname.endsWith('/api/suggest.json'))
-      if (!allowed) problems.push(`response: ${response.status()} ${response.url()}`)
-    }
+    if (response.status() >= 400) problems.push(`response: ${response.status()} ${response.url()}`)
   })
-  return {
-    problems,
-    expectTextFailure(value) {
-      expectedTextFailure = value
-    },
-  }
+  return {problems}
 }
 
 const assertClean = (...watches) => {
@@ -545,13 +533,11 @@ test('fresh import survives writes and restart, then reloads every incremental s
   expect((await semanticResponse.json()).items.map(item => item.id)).toContain(initial.get('golden-retriever.jpg').id)
   await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
 
-  pageWatch.expectTextFailure(true)
   await search(page, 'broken', 'button')
-  await expect(page.getByRole('alert')).toContainText('deterministic inference failure')
+  await expect(page.getByText('Description search is unavailable.')).toBeVisible()
   await search(page, 'dog', 'button')
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByText('Description search is unavailable.')).toHaveCount(0)
   await expect(photo(page, 'golden-retriever.jpg')).toBeVisible()
-  pageWatch.expectTextFailure(false)
 
   const stream = second.waitForResponse(response => response.url().endsWith('/api/events/stream'))
   await Promise.all([

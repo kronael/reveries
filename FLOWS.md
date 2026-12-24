@@ -135,8 +135,9 @@ Category, album, viewer and map surfaces contain no search field or icon.
 Typing changes the draft, not the heading of submitted results. Choosing a
 suggestion submits its complete server query. No hidden category context is
 added to Home search. The server interprets semantic text, structured filters
-and explicit ordering. Bare descriptions still default to date-ascending
-results. Ranking by meaning requires the existing explicit score order.
+and explicit ordering. Plain words find names, tags, folders, places, dates
+and pictures: photos whose text matches come first, then the most similar
+pictures. When descriptions cannot be searched, a line says so.
 
 A failed search retains the input and reports its reason with Retry. No matches
 retains Edit search and Clear search. Search state is not stored in a catalogue

@@ -88,7 +88,7 @@ describe('basic browse', () => {
   /** The count stays whole when the heading is long; the heading wraps instead. */
   it('keeps the result count in one piece beside a long heading', async () => {
     await page.viewport(390, 844)
-    const title = 'Visual matches for “' + 'horse '.repeat(12) + '”'
+    const title = 'Results for “' + 'horse '.repeat(12) + '”'
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'horse '.repeat(12).trim(),
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title}}
     renderGallery('/search/' + encodeURIComponent('horse '.repeat(12).trim()))
@@ -373,9 +373,9 @@ describe('basic browse', () => {
   it('shows the server title of free-text results and counts mixed results as items', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'a horse',
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'clip', type: 'video'})]),
-        title: 'Visual matches for “a horse”'}}
+        title: 'Results for “a horse”'}}
     renderGallery('/search/a%20horse')
-    expect(await screen.findByRole('heading', {name: 'Visual matches for “a horse”'})).toBeTruthy()
+    expect(await screen.findByRole('heading', {name: 'Results for “a horse”'})).toBeTruthy()
     expect(screen.getByText('2 items')).toBeTruthy()
   })
 

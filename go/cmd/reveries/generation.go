@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 type entryMetadata struct {
@@ -130,11 +130,11 @@ func prepareSuggestion(rows map[string]*suggestion, name, key string) *suggestio
 	if row := rows[name]; row != nil {
 		return row
 	}
-	row := &suggestion{Name: name, name: name, lower: strings.ToLower(name)}
+	row := &suggestion{Name: name, name: name, lower: server.FoldText(name)}
 	switch key {
 	case "path:":
 		row.Path, row.Name = name, ""
-		row.basename = strings.ToLower(query.Basename(name))
+		row.basename = server.FoldText(query.Basename(name))
 	case "year:":
 		row.Year, _ = strconv.Atoi(name)
 		row.Name = ""

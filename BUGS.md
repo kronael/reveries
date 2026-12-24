@@ -104,6 +104,10 @@ the fixture measures 369.9 MiB live Go heap and 476.0 MiB peak RSS.
 Peak RSS passes the 512 MiB bound. These synthetic measurements do not
 establish production latency or a cache guarantee.
 
+A search for bare words also builds the text of every entry, about 10 µs each
+in a benchmark of one entry on 24 cores, so about 1 s of cold cost at 100,000
+entries. The latency gate measures cached answers and does not show it.
+
 - **Severity:** low
 - **Scope:** server search latency
 - **Affected:** the first or newly typed search and suggestion request over large result lists
@@ -186,21 +190,6 @@ directory.
 - **Measured:** no test — the leaked file after the suite is the evidence
 - **Status:** open
 - **Fix:** give the shared test runtime a `HOME` under `t.TempDir()`.
-
-## RV235 — Search shows a service error for a name it already suggests (2026-12-24, needs sign-off)
-
-With the inference service unavailable, typing “cars” offers the cars folder
-with 10 items. Enter submits the text as a description. The list then shows
-the service error with its internal address, and Retry repeats it. Choosing
-the folder works.
-
-- **Severity:** medium
-- **Scope:** Home search, free text
-- **Source:** `packages/webapp/src/navbar/SearchInput.tsx:28-32`, `packages/webapp/src/list/List.tsx:31-32`, `packages/webapp/src/api/api.ts:13-14`
-- **Status:** needs sign-off
-- **Options:** (a) keep; (b) replace the service error with “Photo descriptions are unavailable” and keep the folder, tag and date suggestions under it beside Retry; (c) when the text equals exactly one suggested name or folder, submit that suggestion's query, as a personal tag already is.
-- **Default if nothing is decided:** (a).
-- **Fix:** (b), in `List.tsx` and `SearchPanel.tsx`, with a browser test that fails the text search and still offers the folder.
 
 ## RV236 — A pending Retry sits under another photo's thumbnail (2026-12-24, needs sign-off)
 

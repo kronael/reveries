@@ -22,12 +22,21 @@ const (
 	semanticCacheSize     = 32
 	semanticMinSimilarity = 0.05
 	semanticModel         = "siglip"
+
+	// wordsEmbedWait is how long a search waits for the embedding of its words
+	// before it answers by text alone.
+	wordsEmbedWait = 5 * time.Second
+
+	descriptionsUnavailable = "Description search is unavailable. " +
+		"These results match only names, tags, folders, places and dates."
 )
 
 // SemanticQuery answers the explicit semantic: term of a query: the text is
 // embedded by the inference service and an entry matches when its stored image
 // embedding lies close enough, in the same embedding space. Free text is not
-// rewritten into a semantic term; it stays a bag of words match.
+// rewritten into a semantic term; it stays a bag of words match. The search
+// route's words term also matches by similarity, and keeps answering by text
+// alone when no embedding can be had.
 //
 // An embedding is kept for the last 32 distinct terms, keyed by the lowercased
 // text, and a term being fetched is awaited by every query that needs it.
@@ -35,6 +44,7 @@ type SemanticQuery struct {
 	url     string
 	timeout time.Duration
 	client  *http.Client
+	logf    func(string, ...any)
 
 	mutex sync.Mutex
 	cache map[string]*embeddingRequest
@@ -63,6 +73,7 @@ type semanticScore struct {
 type semanticState struct {
 	comparisons map[*query.Node]*semanticScore
 	scores      []*semanticScore
+	named       map[*query.Entry]bool
 }
 
 // NewSemanticQuery builds the plugin for the inference service at
@@ -74,6 +85,7 @@ func NewSemanticQuery(apiServerURL string, timeout time.Duration) *SemanticQuery
 		timeout: apiServerTimeout(timeout),
 		client:  common.LocalInferenceClient(0),
 		cache:   map[string]*embeddingRequest{},
+		logf:    func(string, ...any) {},
 	}
 }
 
@@ -152,6 +164,10 @@ func isSemanticComparison(node *query.Node) bool {
 	return node.Type == "cmp" && node.Key == "semantic" && node.Operation == ":"
 }
 
+func isWordsComparison(node *query.Node) bool {
+	return node.Type == "cmp" && node.Key == wordsKey && node.Operation == ":"
+}
+
 // findAST lists the nodes of a tree that satisfy matches, parents before
 // children. A node whose value is a list is searched through that list only;
 // the order of such a node is not searched.
@@ -191,7 +207,29 @@ func findAST(node *query.Node, matches func(*query.Node) bool) []*query.Node {
 func (semantic *SemanticQuery) PrepareQuery(
 	ctx context.Context, ast *query.Node, queryContext *query.Context,
 ) error {
-	state := &semanticState{comparisons: map[*query.Node]*semanticScore{}}
+	state := &semanticState{
+		comparisons: map[*query.Node]*semanticScore{}, named: map[*query.Entry]bool{},
+	}
+	for _, comparison := range findAST(ast, isWordsComparison) {
+		text := strings.TrimFunc(semanticText(comparison.Value), isJSWhitespace)
+		if text == "" {
+			continue
+		}
+		waiting, cancel := context.WithTimeout(ctx, wordsEmbedWait)
+		embedding, err := semantic.embedding(waiting, text)
+		cancel()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			semantic.logf("Search answered by text alone: %s", err)
+			queryContext.Plugin["notice"] = descriptionsUnavailable
+			continue
+		}
+		score := &semanticScore{embedding: embedding, scores: map[*query.Entry]float64{}}
+		state.comparisons[comparison] = score
+		state.scores = append(state.scores, score)
+	}
 	for _, comparison := range findAST(ast, isSemanticComparison) {
 		text := strings.TrimFunc(semanticText(comparison.Value), isJSWhitespace)
 		if text == "" {
@@ -222,7 +260,7 @@ func (semantic *SemanticQuery) embedding(
 	key := query.ToLower(text)
 	request, owner := semantic.lookup(key)
 	if owner {
-		semantic.fetch(request, key, text)
+		go semantic.fetch(request, key, text)
 	}
 	select {
 	case <-request.done:
@@ -345,6 +383,34 @@ func (semantic *SemanticQuery) HandleQuery(
 ) (bool, error) {
 	state, _ := queryContext.Plugin["semantic"].(*semanticState)
 	switch {
+	case isWordsComparison(node):
+		var score *semanticScore
+		if state != nil {
+			score = state.comparisons[node]
+		}
+		words := textWords(semanticText(node.Value))
+		node.Filter = func(entry *query.Entry) (bool, error) {
+			text, err := queryContext.Text(entry)
+			if err != nil {
+				return false, err
+			}
+			named := hasWords(words, text, entryDate(entry))
+			if named && state != nil {
+				state.named[entry] = true
+			}
+			if score == nil {
+				return named, nil
+			}
+			pictured, err := score.matches(entry)
+			if err != nil {
+				queryContext.Plugin["notice"] = descriptionsUnavailable
+			}
+			return named || pictured, nil
+		}
+		return true, nil
+	case node.Type == "orderKey" && node.Value == "relevance" && state != nil:
+		node.Sort = sortRelevance(state)
+		return true, nil
 	case isSemanticComparison(node):
 		var score *semanticScore
 		if state != nil {

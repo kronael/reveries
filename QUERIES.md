@@ -8,7 +8,7 @@ vector comparisons, and ordering.
 
 | Entry point | Query behavior |
 | --- | --- |
-| `GET /api/search.json` and `/api/suggest.json` | Bare text becomes a semantic image query. Structured fields filter metadata. Default order is date descending |
+| `GET /api/search.json` and `/api/suggest.json` | Bare text matches names, tags, folders, places and dates, and what a picture shows. Structured fields filter metadata |
 | `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
 | MCP `search` | Uses the database API contract |
 | CLI query options | Use Go query execution with the command's compiled plugin context |
@@ -205,8 +205,10 @@ These four keys place missing values last in either direction and break ties
 by basename, source index, full filename, and entry ID in ascending order.
 The other comparable keys use the entry date as a tie breaker in the same direction.
 
-Search and suggestion routes add `order by date asc` when no order clause
-exists, including year, semantic, similar-image, and face searches. The database
+Search and suggestion routes order a query with bare words or `semantic:` by
+relevance when it has no order clause: entries whose text matched come first,
+oldest first, then the rest by picture similarity. Every other query, including
+year, similar-image, and face searches, gets `order by date asc`. The database
 API preserves catalogue order when no plugin adds an order.
 The semantic plugin also accepts `order by semantic` with a semantic comparison.
 It defaults to descending similarity. An explicit `asc` reverses that order.
@@ -236,10 +238,25 @@ for similar-image and face searches. The seed resolves through the same user
 filter as the results. Hidden or missing seeds produce no matches.
 Configured user filters cannot contain similar or face seeds.
 
-Search-route bare text becomes a semantic expression. For `red boat tag:harbor`,
-Go embeds `red boat` and keeps the tag filter. Database-route bare text searches
-flattened metadata: short ID, type, date, camera and location text, first
-filename, tags, objects, face expressions, and face age decades.
+Database-route bare text searches flattened metadata: short ID, type, date,
+camera and location text, first filename, tags, objects, face expressions, and
+face age decades.
+
+Search-route bare text matches an entry in either of two ways. For `red boat
+tag:harbor`, the tag filter applies and an entry also needs one of:
+
+- Every word starts a word of that same metadata text, ignoring case and
+  diacritics. A word shorter than three letters must be a whole word. A month
+  name, English or Czech, matches the month of the entry date.
+- Its picture is similar to `red boat`, as `semantic:` decides it.
+
+When no embedding arrives within five seconds, the service is down or not
+configured, or a stored embedding is incompatible, the answer matches the text
+alone and its `notice` field says so. Such an answer is not cached. An explicit
+`semantic:` term still fails instead.
+
+Search-route text that does not parse, holds a letter or digit, and holds none
+of `:`, `=`, `<`, `>`, `~` is searched as words, so `Anna, Petr` is no error.
 
 Semantic and similar-image embedding comparisons require equal model, version, optional
 revision, and dimensions. Both absent revision fields match. Python's native
@@ -275,7 +292,9 @@ adapter](go/internal/plugins/service.go), and
 
 ## Errors and unknown expressions
 
-A syntax error stops execution and returns HTTP 400. The browser shows an
+A syntax error stops execution and returns HTTP 400, apart from the plain text
+that [search routes read as words](#prepared-query-keys). The search routes
+answer it in one sentence without the parser's report. The browser shows an
 alert with a retry action. Unsupported comparisons and `key:value` expressions
 also fail with HTTP 400, including `unknown:value tag:holiday` and
 `not unknown:value`.

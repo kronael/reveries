@@ -297,6 +297,7 @@ function useGallery() {
 
   function submit(query: string) {
     openPanel(null)
+    if (route.name === 'search') searchDraft.current = route.query
     go(query ? searchPath(query) : photosPath(''))
     submittedSearch.current = query
     searchDraft.current = query

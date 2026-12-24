@@ -33,6 +33,7 @@ export interface Page {
   items: Item[]
   title: string
   nameable: boolean
+  notice?: string
   orderBy?: {start: number, key?: 'date' | 'filename' | 'mtime' | 'ctime', direction?: 'asc' | 'desc'}
 }
 

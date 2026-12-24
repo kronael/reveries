@@ -74,8 +74,12 @@ embedding arrays, similarity hashes, or face descriptors.
 
 ## Query semantics
 
-Search and suggestion routes convert bare text to `semantic:` and default to
-`order by date asc`, including year lists. Explicit ordering is respected.
+Search and suggestion routes match bare text against names, tags, folders,
+places and dates and against picture similarity, and order such a query by
+relevance. Other queries, including year lists, default to `order by date asc`.
+Explicit ordering is respected. Without an embedding, bare text still matches
+the metadata and the page says that description search is unavailable.
+[QUERIES.md](../../QUERIES.md#prepared-query-keys) owns the rules.
 The database route keeps metadata bare-text search and its established order
 rules because `fetch`, `cast`, and MCP search use that route.
 

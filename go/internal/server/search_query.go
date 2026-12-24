@@ -23,10 +23,15 @@ func (searchQuery) QueryTransformRules() []query.TransformRule {
 			node.Value = searchTerms(value)
 			if !node.HasOrderBy || node.OrderBy == nil {
 				node.HasOrderBy = true
+				key := "date"
+				searched, _ := node.Value.(*query.Node)
+				if len(findAST(searched, isPictureTerm)) > 0 {
+					key = "relevance"
+				}
 				node.OrderBy = &query.Node{
 					Type: "orderBy", HasValue: true,
 					Value: &query.Node{
-						Type: "orderKey", Value: "date", HasValue: true,
+						Type: "orderKey", Value: key, HasValue: true,
 					},
 					Direction: "asc", HasDirection: true,
 				}
@@ -34,6 +39,10 @@ func (searchQuery) QueryTransformRules() []query.TransformRule {
 			return node
 		},
 	}}
+}
+
+func isPictureTerm(node *query.Node) bool {
+	return isSemanticTerm(node) || node.Key == wordsKey
 }
 
 func searchTerms(node *query.Node) *query.Node {
@@ -44,7 +53,7 @@ func searchTerms(node *query.Node) *query.Node {
 	case "text", "identifier", "comboundValue", "value":
 		value := *node
 		value.Type = "text"
-		return query.ComparisonAST("semantic", ":", &value, node.Col)
+		return query.ComparisonAST(wordsKey, ":", &value, node.Col)
 	case "terms", "and":
 		children, _ := node.Value.([]*query.Node)
 		kept := make([]*query.Node, 0, len(children))
@@ -62,7 +71,7 @@ func searchTerms(node *query.Node) *query.Node {
 			value := &query.Node{
 				Type: "text", Value: strings.Join(words, " "), HasValue: true,
 			}
-			kept = append(kept, query.ComparisonAST("semantic", ":", value))
+			kept = append(kept, query.ComparisonAST(wordsKey, ":", value))
 		}
 		node.Value = kept
 	case "or":

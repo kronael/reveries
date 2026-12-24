@@ -14,6 +14,23 @@ function seed() {
 }
 
 describe('gallery routes', () => {
+  it('shows what a search could not do', async () => {
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(
+      {...searchPage(), title: 'Results for “sea”', notice: 'Description search is unavailable.'})))
+    renderGallery('/search/sea')
+    expect(await screen.findByText('Description search is unavailable.')).toBeTruthy()
+  })
+
+  it('shows the earlier search in its input again after Back', async () => {
+    const {router} = renderGallery('/search/sea')
+    const input = await screen.findByRole<HTMLInputElement>('textbox')
+    await userEvent.fill(input, 'alps')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/search/alps'))
+    await act(() => router.navigate(-1))
+    await waitFor(() => expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('sea'))
+  })
+
   it('changes the Photos order through the URL and restores it with Back', async () => {
     seed()
     const orders: string[] = []

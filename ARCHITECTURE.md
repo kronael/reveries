@@ -855,8 +855,11 @@ paths. See [MCP registration](go/cmd/reveries/mcp.go).
 
 ## Query paths
 
-All gallery searches run in Go. Search and suggestion routes convert bare text
-to a semantic comparison and default to ascending date order. The database
+All gallery searches run in Go. Search and suggestion routes match bare text
+against the entry's names, tags, folders, places and dates, and against the picture
+by similarity, and order it by relevance: text matches first, then pictures. Other
+queries default to ascending date order. Without the inference service, bare text
+matches by text alone and the answer carries a `notice`; it is not cached. The database
 API keeps bare text as flattened metadata search and preserves catalogue order
 unless a query or plugin sets an order. MCP search uses that database contract.
 An explicit `semantic:` term works on both paths. MCP forwards the query

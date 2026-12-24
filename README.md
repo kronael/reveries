@@ -109,7 +109,8 @@ records each output's source, author, license, and changes.
   Demo A/B and automatic face groups from the recurring astronauts, Trips Paris,
   and Places. Open an Unnamed person card and use Name this person.
   Compare Paris clusters and distant beach map markers.
-- Search `tag:beach`, `semantic:"dog"`, and `type:video`. Try similar and face searches.
+- Search plain words such as `dog on a beach`, a tag, a folder or a date. `tag:beach`,
+  `semantic:"dog"` and `type:video` narrow a search. Try similar and face searches.
 - Open Details, zoom into the panorama, and download originals. Enable
   Home → Settings → Debug → Show annotations for face and object overlays.
 - Select photos and edit tags. Check server-sent event updates in a second tab and saved tags after reload.

@@ -17,6 +17,9 @@ func listName(text string) (title string, nameable bool, orderOffset *int) {
 	}
 	parsed, err := query.Parse(text)
 	if err != nil {
+		if !strings.ContainsAny(trimmed, ":=<>~") {
+			return "Results for “" + trimmed + "”", false, nil
+		}
 		return trimmed, false, nil
 	}
 	if parsed.HasOrderBy {
@@ -51,7 +54,7 @@ func listTitle(text string, parsed *query.Node) string {
 	if slices.ContainsFunc(terms, func(term *query.Node) bool { return term.Type != "text" && term.Type != "value" }) {
 		return listLabels(text, parsed, terms)
 	}
-	return "Visual matches for “" + text + "”"
+	return "Results for “" + text + "”"
 }
 
 func listLabels(text string, parsed *query.Node, terms []*query.Node) string {
@@ -108,7 +111,7 @@ func termLabel(term *query.Node) string {
 			return "Videos"
 		}
 	case "similar":
-		return "Similar to " + value
+		return "Similar photos"
 	case "face":
 		return "Unnamed person"
 	case "person":

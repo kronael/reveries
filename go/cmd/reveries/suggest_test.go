@@ -12,6 +12,8 @@ func TestTagMatchesAPersonalTagOnItsNameAsWellAsItsStoredText(t *testing.T) {
 		{"@viewer/dog", "dog", true},
 		{"@viewer/dog", "viewer", false},
 		{"a/dog", "dog", false},
+		{"person/nevesta", "nev", true},
+		{"journey/alps", "alp", true},
 		{"summer", "dog", false},
 	} {
 		if got := tagMatches(test.tag, test.prefix); got != test.want {

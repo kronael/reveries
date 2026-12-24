@@ -37,9 +37,11 @@ func NewQueryExecutor(
 	settings QuerySettings, logf func(string, ...any),
 ) (*plugins.QueryExecutor, error) {
 	executor := plugins.NewQueryExecutor()
+	semantic := NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout)
+	semantic.logf = logf
 	executor.AddQueryPlugins([]plugins.QueryPlugin{
 		searchQuery{},
-		NewSemanticQuery(settings.APIServerURL, settings.APIServerTimeout),
+		semantic,
 		mediaQuery{key: "similar", executor: executor},
 		mediaQuery{key: "face", executor: executor},
 	})
