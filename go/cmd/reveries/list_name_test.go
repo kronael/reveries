@@ -5,7 +5,7 @@ import "testing"
 func TestListNameReportsAuthoredOrderOffset(t *testing.T) {
 	text := `  tag:"😀 order by date" order by ctime`
 	title, nameable, start := listName(text)
-	if title != text[2:] || nameable || start == nil || *start != 25 {
+	if title != "Tag 😀 order by date" || nameable || start == nil || *start != 25 {
 		t.Fatalf("listName(%q) = %q, %v, %v", text, title, nameable, start)
 	}
 	if _, _, start := listName(`tag:"order by date"`); start != nil {
@@ -39,7 +39,10 @@ func TestListNameTitles(t *testing.T) {
 		{"   ", "All photos"},
 		{"red boat", "Results for “red boat”"},
 		{`"sunset at beach"`, "Results for “\"sunset at beach\"”"},
-		{"tag:x order by date asc", "tag:x order by date asc"},
+		{"tag:x order by date asc", "Tag x"},
+		{"red boat order by date asc", "Results for “red boat”"},
+		{"order by date asc", "All photos"},
+		{"(year:2026) (object:person)", "Year 2026 · Photos with people"},
 		{"not tag:x", "not tag:x"},
 		{"(year:2024 tag:x)", "(year:2024 tag:x)"},
 		{"unknown:value", "unknown:value"},

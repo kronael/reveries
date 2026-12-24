@@ -13,7 +13,7 @@ export function Menu({tab = false}: {tab?: boolean}) {
   const shareSession = window.__homeGallery?.shareSession
   const place = tab ? 'tab' : 'bar'
   const open = menu === place
-  const settings = tab || route.home
+  const settings = tab || route.home && !route.query
   const label = settings ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
   function name() {
@@ -63,13 +63,13 @@ export function Menu({tab = false}: {tab?: boolean}) {
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
       </details></> : <>
         {tagChanges}
-        {editable && route.name !== 'map' && !route.category && page.total > 0 &&
+        {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 &&
           config.sources?.some(source => source.downloadable) &&
           <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>
-            Download album</a>}
+            Download as ZIP</a>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

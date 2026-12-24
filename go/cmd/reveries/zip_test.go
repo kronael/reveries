@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -80,13 +82,14 @@ func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 		name    string
 		query   string
 		headers map[string]string
+		archive string
 		files   []string
 	}{
-		{"filtered", "", basicHeader(alicePass), []string{"photos/a.jpg"}},
-		{"unfiltered", "", basicHeader(bobPass), []string{"photos/b.jpg", "photos/a.jpg"}},
-		{"query", "tag:b", basicHeader(bobPass), []string{"photos/b.jpg"}},
-		{"ordered", "order by date desc", basicHeader(bobPass), []string{"photos/a.jpg", "photos/b.jpg"}},
-		{"share", "", map[string]string{"Cookie": cookies[0].String()}, []string{"photos/a.jpg"}},
+		{"filtered", "", basicHeader(alicePass), `"All photos.zip"`, []string{"photos/a.jpg"}},
+		{"unfiltered", "", basicHeader(bobPass), `"All photos.zip"`, []string{"photos/b.jpg", "photos/a.jpg"}},
+		{"query", "tag:b", basicHeader(bobPass), `"Tag b.zip"`, []string{"photos/b.jpg"}},
+		{"ordered", "order by date desc", basicHeader(bobPass), `"All photos.zip"`, []string{"photos/a.jpg", "photos/b.jpg"}},
+		{"share", "", map[string]string{"Cookie": cookies[0].String()}, `"All photos.zip"`, []string{"photos/a.jpg"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			response := call{
@@ -98,7 +101,8 @@ func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 			}
 			header := response.Header()
 			if header.Get("Content-Type") != "application/zip" ||
-				header.Get("Content-Disposition") != `attachment; filename="photos.zip"` ||
+				header.Get("Content-Disposition") != "attachment; filename="+test.archive ||
+				header.Get("Content-Length") != strconv.Itoa(response.Body.Len()) ||
 				header.Get("Cache-Control") != "private, no-store" {
 				t.Errorf("zip headers = %v", header)
 			}
@@ -167,36 +171,57 @@ func TestZipRejectsEmptyAndInvalidQueries(t *testing.T) {
 	}
 }
 
-func TestZipValidatesEveryFileBeforeWritingTheArchive(t *testing.T) {
-	for _, filename := range []string{"a.jpg", "b.jpg"} {
-		t.Run(filename, func(t *testing.T) {
-			gallery, source := newZipTestGallery(t)
-			if err := os.Remove(filepath.Join(source, filename)); err != nil {
-				t.Fatal(err)
-			}
-			response := call{
-				path: "/api/zip?q=", peer: remote, headers: basicHeader(bobPass),
-			}.serve(gallery.routes())
-			id := aliceEntry
-			if filename == "b.jpg" {
-				id = bobEntry
-			}
-			message := "File " + filename + " of " + id + " is missing"
-			if response.Code != http.StatusInternalServerError ||
-				!strings.Contains(response.Body.String(), message) ||
-				bytes.Contains(response.Body.Bytes(), []byte("PK\x03\x04")) ||
-				response.Header().Get("Content-Type") == "application/zip" {
-				t.Fatalf("missing file = %d %s %v", response.Code, response.Body, response.Header())
-			}
-			if filename == "b.jpg" {
-				visible := call{
-					path: "/api/zip?q=", peer: remote, headers: basicHeader(alicePass),
-				}.serve(gallery.routes())
-				if visible.Code != http.StatusOK {
-					t.Fatalf("hidden missing file = %d %s", visible.Code, visible.Body)
-				}
-			}
-		})
+func TestZipOfSelectedPhotos(t *testing.T) {
+	gallery, _ := newZipTestGallery(t)
+	form := url.Values{"q": {"id:" + aliceEntry + " or id:" + bobEntry}}
+	request := httptest.NewRequest(http.MethodPost, "/api/zip", strings.NewReader(form.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.RemoteAddr = remote
+	request.SetBasicAuth("bob", "pb")
+	response := httptest.NewRecorder()
+	gallery.routes().ServeHTTP(response, request)
+	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if err != nil {
+		t.Fatalf("zip = %d %s: %v", response.Code, response.Body, err)
+	}
+	if len(archive.File) != 2 || response.Header().Get("Content-Disposition") != "attachment; filename=photos.zip" {
+		t.Fatalf("%d files, %v", len(archive.File), response.Header())
+	}
+}
+
+func TestZipListsMissingOriginals(t *testing.T) {
+	gallery, source := newZipTestGallery(t)
+	if err := os.Remove(filepath.Join(source, "a.jpg")); err != nil {
+		t.Fatal(err)
+	}
+	response := call{path: "/api/zip?q=", peer: remote, headers: basicHeader(bobPass)}.serve(gallery.routes())
+	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if err != nil {
+		t.Fatalf("zip = %d %s: %v", response.Code, response.Body, err)
+	}
+	if response.Header().Get("Content-Length") != strconv.Itoa(response.Body.Len()) ||
+		len(archive.File) != 2 || archive.File[0].Name != "photos/b.jpg" {
+		t.Fatalf("zip = %v, first %+v", response.Header(), archive.File[0])
+	}
+	note, err := fs.ReadFile(archive, "Missing photos.txt")
+	if err != nil || !strings.Contains(string(note), "photos/a.jpg") {
+		t.Fatalf("note = %q, %v", note, err)
+	}
+	response = call{path: "/api/zip?q=", peer: remote, headers: basicHeader(alicePass)}.serve(gallery.routes())
+	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "PK") {
+		t.Fatalf("nothing left = %d %s", response.Code, response.Body)
+	}
+}
+
+func TestZipNamesOpenOnWindows(t *testing.T) {
+	for name, want := range map[string]string{
+		"photos/Žlutý kůň.jpg":                "photos/Žlutý kůň.jpg",
+		"photos/Léto.../2024-06-01 12:30.jpg": "photos/Léto/2024-06-01 12_30.jpg",
+		`photos/what? "yes" <a|b>*\.jpg`:      "photos/what_ _yes_ _a_b___.jpg",
+	} {
+		if got := windowsPath(name); got != want {
+			t.Errorf("windowsPath(%q) = %q, want %q", name, got, want)
+		}
 	}
 }
 
@@ -213,7 +238,7 @@ func (response *failingZipResponse) Write(data []byte) (int, error) {
 	return response.ResponseRecorder.Write(data)
 }
 
-func TestZipWriteFailureLogsAndLeavesATruncatedArchive(t *testing.T) {
+func TestZipWriteFailureAbortsTheDownload(t *testing.T) {
 	gallery, source := newZipTestGallery(t)
 	mustReplaceBytes(t, filepath.Join(source, "a.jpg"), bytes.Repeat([]byte("a"), 65536))
 	var console bytes.Buffer
@@ -226,7 +251,14 @@ func TestZipWriteFailureLogsAndLeavesATruncatedArchive(t *testing.T) {
 	request := httptest.NewRequest(http.MethodGet, "/api/zip?q=", nil)
 	request.RemoteAddr = remote
 	request.SetBasicAuth("bob", "pb")
-	gallery.routes().ServeHTTP(response, request)
+	func() {
+		defer func() {
+			if reason := recover(); reason != http.ErrAbortHandler {
+				t.Errorf("handler ended with %v, want an aborted response", reason)
+			}
+		}()
+		gallery.routes().ServeHTTP(response, request)
+	}()
 	if response.Code != http.StatusOK || response.Body.Len() == 0 ||
 		!strings.Contains(console.String(), "fixture output failure") {
 		t.Fatalf("write failure = %d, %d bytes, log %s",

@@ -38,6 +38,10 @@ export function NavBar({children}: {children?: ReactNode}) {
     {selectMode ? <div className="selection-actions">
       <span role="status">{selected.size} selected</span>
       <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>
+      {selected.size > 0 && config.sources?.some(source => source.downloadable) &&
+        <form method="post" action="api/zip">
+          <input type="hidden" name="q" value={[...selected].map(id => `id:${id}`).join(' or ')} />
+          <button type="submit">Download</button></form>}
       <button onClick={() => setSelected(new Set(page.items.map(item => item.id)))}>Select all loaded</button>
       {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
       <button onClick={() => openPanel(null)}>Done</button>

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/kronael/reveries/go/internal/query"
 )
@@ -24,6 +25,7 @@ func listName(text string) (title string, nameable bool, orderOffset *int) {
 	}
 	if parsed.HasOrderBy {
 		orderOffset = &parsed.OrderBy.Offset
+		trimmed = strings.TrimSpace(string(utf16.Decode(utf16.Encode([]rune(text))[:*orderOffset])))
 	}
 	return listTitle(trimmed, parsed), hasRequiredFace(parsed), orderOffset
 }
@@ -44,8 +46,8 @@ func hasRequiredFace(node *query.Node) bool {
 
 func listTitle(text string, parsed *query.Node) string {
 	root, _ := parsed.Value.(*query.Node)
-	if root == nil || parsed.HasOrderBy {
-		return text
+	if root == nil {
+		return "All photos"
 	}
 	terms := []*query.Node{root}
 	if root.Type == "terms" {
@@ -106,6 +108,10 @@ func termLabel(term *query.Node) string {
 		return "Tag " + value
 	case "city":
 		return value
+	case "object":
+		if value == "person" {
+			return "Photos with people"
+		}
 	case "type":
 		if value == "video" {
 			return "Videos"

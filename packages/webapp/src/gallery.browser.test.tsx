@@ -414,7 +414,7 @@ describe('gallery routes', () => {
     await userEvent.keyboard('{Enter}')
     expect((await screen.findByRole('alert')).textContent).toContain('disk full')
     await userEvent.click(screen.getByRole('button', {name: 'Select two'}))
-    await userEvent.click(screen.getByRole('button', {name: 'Retry beach'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Retry adding beach to 1 photo'}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
@@ -443,7 +443,7 @@ describe('gallery routes', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     finish!()
     await menuAction('Tag changes (1)')
-    await userEvent.click(await screen.findByRole('button', {name: 'Retry holiday'}))
+    await userEvent.click(await screen.findByRole('button', {name: /^Retry adding holiday to/}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
     expect(events[1].targetIds).toEqual(['one'])
@@ -468,7 +468,7 @@ describe('gallery routes', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
     await userEvent.click(await screen.findByRole('button', {name: 'Tag changes (1)'}))
-    await userEvent.click(await screen.findByRole('button', {name: 'Retry holiday'}))
+    await userEvent.click(await screen.findByRole('button', {name: /^Retry adding holiday to/}))
     await waitFor(() => expect(events).toHaveLength(2))
     expect(events[1]).toEqual(events[0])
   })
@@ -550,20 +550,20 @@ describe('gallery routes', () => {
   })
 
   /** A list with downloadable originals offers its query as a zip, including read-only lists. */
-  it.each([false, true])('offers Download album with editing disabled: %s', async readOnly => {
+  it.each([false, true])('offers Download as ZIP with editing disabled: %s', async readOnly => {
     window.__homeGallery = {disabled: readOnly ? ['serverEvents', 'edit'] : ['serverEvents'],
       sources: [{indexName: 'Camera roll', downloadable: true}],
       searchQuery: 'tag:summer', searchPage: searchPage()}
     renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    const link = screen.getByRole('link', {name: 'Download album'})
+    const link = screen.getByRole('link', {name: 'Download as ZIP'})
     expect(link.getAttribute('href')).toBe('api/zip?q=tag%3Asummer')
     expect(link.hasAttribute('download')).toBe(true)
   })
 
   /** Empty lists and sources without downloadable originals offer no album download. */
   it.each(['no sources', 'not downloadable', 'no results'])(
-    'omits Download album with %s', async condition => {
+    'omits Download as ZIP with %s', async condition => {
       const results = searchPage(condition === 'no results' ? [] : [item()])
       window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
         sources: condition === 'no sources' ? [] : [{indexName: 'Camera roll',
@@ -571,20 +571,34 @@ describe('gallery routes', () => {
       worker.use(http.get('*/api/search.json', () => HttpResponse.json(results)))
       renderGallery('/photos?q=tag%3Asummer')
       await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-      expect(screen.queryByRole('link', {name: 'Download album'})).toBeNull()
+      expect(screen.queryByRole('link', {name: 'Download as ZIP'})).toBeNull()
     })
 
+  it('offers search results and selected photos as a ZIP', async () => {
+    seed()
+    window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
+    renderGallery('/search/tag%3Asummer')
+    await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
+    expect(screen.getByRole('link', {name: 'Download as ZIP'}).getAttribute('href')).toBe('api/zip?q=tag%3Asummer')
+    await menuAction('Select photos')
+    expect(screen.queryByRole('button', {name: 'Download'})).toBeNull()
+    await userEvent.click(await findTile('photo-1'))
+    const form = screen.getByRole('button', {name: 'Download'}).closest('form')!
+    expect([form.method, form.getAttribute('action'), new FormData(form).get('q')])
+      .toEqual(['post', 'api/zip', 'id:photo-1'])
+  })
+
   /** Home, map, category and single-photo routes offer no album download. */
-  it.each(['/', '/search/tag%3Asummer', '/map?q=tag%3Asummer',
+  it.each(['/', '/map?q=tag%3Asummer',
     '/browse/albums', '/view/one'])(
-    'omits Download album on %s', async path => {
+    'omits Download as ZIP on %s', async path => {
       seed()
       window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
       renderGallery(path)
       const menu = screen.queryByRole('button', {name: 'Actions'}) ||
         screen.queryByRole('button', {name: 'Settings'})
       if (menu) await userEvent.click(menu)
-      expect(screen.queryByRole('link', {name: 'Download album'})).toBeNull()
+      expect(screen.queryByRole('link', {name: 'Download as ZIP'})).toBeNull()
     })
 
   it('has one tab stop per tile', async () => {
@@ -696,7 +710,7 @@ describe('long tags', () => {
     const tag = 'Grandparentsandgrandchildrentogether'.repeat(3)
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), tag)
     await userEvent.keyboard('{Enter}')
-    await screen.findByRole('button', {name: `Retry ${tag}`})
+    await screen.findByRole('button', {name: new RegExp(`^Retry adding ${tag}`)})
     const panel = screen.getByRole('complementary', {name: 'Edit tags panel'})
     expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
     await page.viewport(1000, 700)
