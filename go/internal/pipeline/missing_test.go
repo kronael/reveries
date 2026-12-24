@@ -124,7 +124,7 @@ func TestImportAddsOnlyTheMissingTextToPhotosItAlreadyHas(t *testing.T) {
 	if _, err := Import(context.Background(), options); err != nil {
 		t.Fatalf("a failing text service failed the import: %v", err)
 	}
-	if after.texts.Load() != count || len(logged) != 2 {
+	if after.texts.Load() != missingBatch || len(logged) != 1 {
 		t.Fatalf("requests = %d, log = %q", after.texts.Load(), logged)
 	}
 

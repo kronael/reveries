@@ -20,10 +20,7 @@ import (
 	"github.com/kronael/reveries/go/internal/plugins"
 )
 
-const (
-	missingBatch     = 100
-	maxFailedBatches = 3
-)
+const missingBatch = 100
 
 // Source is one source directory and its durable index.
 type Source struct {
@@ -72,6 +69,8 @@ type WatchOptions struct {
 	Delay         time.Duration
 	MaxDelay      time.Duration
 	ImportOnStart bool
+	// Again asks for an import although no source changed.
+	Again <-chan struct{}
 }
 
 // Import publishes the database and commits online index journals after each
@@ -91,7 +90,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		indexFiles = append(indexFiles, source.IndexFile)
 	}
 	var result ImportResult
-	failed, failedBatches := 0, 0
+	failed := 0
 	for {
 		batch, err := importBatch(ctx, options)
 		if err != nil {
@@ -109,11 +108,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 			return result, err
 		}
 		failures := countFailedEntries(missing.Failures)
-		failedBatches++
-		if missing.Processed > failures {
-			failedBatches = 0
-		}
-		if missing.Processed == 0 || failedBatches == maxFailedBatches {
+		if missing.Processed == failures {
 			return result, nil
 		}
 		result.Extracted += missing.Processed - failures
@@ -203,6 +198,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	extractOptions.Services = options.Services
 	extractOptions.Runner = options.Runner
 	extractOptions.Now = options.Now
+	extractOptions.LateRemote = true
 	extracted, err := extractor.RunPipeline(ctx, extractOptions)
 	if err != nil {
 		return result, fmt.Errorf("extract: %w", err)
@@ -268,6 +264,15 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case _, open := <-watch.Again:
+			if !open {
+				watch.Again = nil
+				continue
+			}
+			lastChange = time.Now()
+			if pendingSince.IsZero() {
+				pendingSince = lastChange
+			}
 		case now := <-ticker.C:
 			current, scanErr := sourceFingerprint(options.Sources)
 			if scanErr != nil {

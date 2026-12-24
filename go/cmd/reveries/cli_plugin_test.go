@@ -163,8 +163,11 @@ func TestCLIConfiguredServiceTimeoutAppliesToImportAndServer(t *testing.T) {
 			default:
 				t.Fatal("service extraction boundary was not reached")
 			}
-			if err == nil || !strings.Contains(err.Error(), "extraction failed") {
-				t.Fatalf("command error = %v", err)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(runtime.workingDir, "database.db")); err != nil {
+				t.Fatalf("the photo is not imported: %v", err)
 			}
 		})
 	}

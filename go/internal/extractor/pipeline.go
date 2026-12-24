@@ -91,6 +91,7 @@ type PipelineOptions struct {
 	RemoteConcurrent     int
 	DisabledCapabilities []string
 	MissingRemote        bool
+	LateRemote           bool
 	Now                  func() time.Time
 	remoteSlots          chan struct{}
 	geo                  *geoCoordinator
@@ -465,6 +466,9 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 		return entry, failures
 	}
 	failures := extractRemote(ctx, options, mediaType, &entry)
+	if options.LateRemote && ctx.Err() == nil {
+		return entry, nil
+	}
 	return entry, failures
 }
 
@@ -1238,13 +1242,9 @@ func StripVideoMetadata(ctx context.Context, filename string) error {
 	if err := temporary.Close(); err != nil {
 		return err
 	}
-	muxer := strings.TrimPrefix(filepath.Ext(filename), ".")
-	if muxer == "mkv" {
-		muxer = "matroska"
-	}
 	output, err := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
 		"-map", "0:v", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-movflags", "+faststart",
-		"-f", muxer, name).CombinedOutput()
+		"-f", strings.TrimPrefix(filepath.Ext(filename), "."), name).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
 	}

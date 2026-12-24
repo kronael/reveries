@@ -987,6 +987,9 @@ func (registry *Services) writeCache(rebuild bool) error {
 	if err != nil {
 		return err
 	}
+	if written, err := os.ReadFile(registry.options.CacheFile); err == nil && bytes.Equal(written, data) {
+		return nil
+	}
 	return writeServiceCache(registry.options.CacheFile, data)
 }
 

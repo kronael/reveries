@@ -50,18 +50,6 @@ func entryDate(entry *query.Entry) string {
 // gallery browses, and then the rest by the similarity of their pictures.
 func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, error) {
 	return func(entries []*query.Entry) ([]*query.Entry, error) {
-		for _, entry := range entries {
-			for _, matchesText := range state.matchesText {
-				if state.named[entry] || len(state.matchesText) == 1 {
-					break
-				}
-				named, err := matchesText(entry)
-				if err != nil {
-					return nil, err
-				}
-				state.named[entry] = named
-			}
-		}
 		best := func(entry *query.Entry) float64 {
 			similarity := float64(-1)
 			if state.named[entry] {

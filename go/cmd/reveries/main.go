@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/kronael/reveries/go/internal/common"
 	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
 	"github.com/kronael/reveries/go/internal/plugins"
@@ -281,8 +283,6 @@ func newHTTPServer(address string, handler http.Handler) *http.Server {
 
 var pluginRetryInterval = 5 * time.Second
 
-var pluginStaleWait = 5 * time.Minute
-
 func serveWithContext(
 	ctx context.Context,
 	gallery *Gallery,
@@ -342,14 +342,15 @@ func serveWithContext(
 	sourceDone := make(chan struct{})
 	go func() {
 		defer close(sourceDone)
-		if err := discoverPlugins(lifecycleContext, gallery, sources.Options.Services); err != nil {
-			if lifecycleContext.Err() != nil {
-				err = nil
-			}
-			sourceResults <- err
-			return
-		}
-		sourceResults <- runSourceLifecycle(lifecycleContext, gallery, sources)
+		discovered := make(chan struct{}, 1)
+		sources.WatchOptions.Again = discovered
+		group, groupContext := errgroup.WithContext(lifecycleContext)
+		group.Go(func() error {
+			defer close(discovered)
+			return discoverPlugins(groupContext, gallery, sources.Options.Services, discovered)
+		})
+		group.Go(func() error { return runSourceLifecycle(groupContext, gallery, sources) })
+		sourceResults <- group.Wait()
 	}()
 
 	var runErr error
@@ -396,26 +397,39 @@ func serveWithContext(
 	return errors.Join(runErr, shutdownErr)
 }
 
-// discoverPlugins retries the services without a descriptor every
-// pluginRetryInterval, and for pluginStaleWait also those that run on a cached
-// one, so that an upgraded service that starts late is known before the first
-// import. A registration error ends the server, as it does at start.
-func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
-	stale := time.Now().Add(pluginStaleWait)
-	for services != nil && (len(services.Pending()) > 0 || len(services.Stale()) > 0 && time.Now().Before(stale)) {
+// discoverPlugins asks the services that have not answered every
+// pluginRetryInterval and signals each time one does. A registration error ends
+// the server, as it does at start.
+func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services, discovered chan<- struct{}) error {
+	if services == nil {
+		return nil
+	}
+	for {
+		waiting := len(services.Pending()) + len(services.Stale())
+		if waiting == 0 {
+			return nil
+		}
 		select {
 		case <-ctx.Done():
-			return ctx.Err()
+			return nil
 		case <-time.After(pluginRetryInterval):
 		}
 		if err := services.Retry(ctx); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
 			return fmt.Errorf("plugin discovery: %w", err)
 		}
-		if len(services.Pending())+len(services.Stale()) == 0 {
-			gallery.logf("plugin discovery complete")
+		left := len(services.Pending()) + len(services.Stale())
+		if left == waiting {
+			continue
+		}
+		gallery.logf("a plugin service answered late, %d still missing", left)
+		select {
+		case discovered <- struct{}{}:
+		default:
 		}
 	}
-	return nil
 }
 
 func runSourceLifecycle(
@@ -424,10 +438,6 @@ func runSourceLifecycle(
 	launch sourceLaunch,
 ) error {
 	if !launch.Import {
-		return nil
-	}
-	if err := validateImportServices(launch.Options.Services); err != nil {
-		gallery.errorf("Source import disabled: %s", err)
 		return nil
 	}
 	options := launch.Options
@@ -442,7 +452,7 @@ func runSourceLifecycle(
 		)
 		return nil
 	}
-	if !launch.Watch {
+	for again := true; again && !launch.Watch; _, again = <-launch.WatchOptions.Again {
 		result, err := gallerypipeline.Import(ctx, options)
 		if reportErr := report(result, err); reportErr != nil {
 			if errors.Is(reportErr, context.Canceled) && ctx.Err() != nil {
@@ -450,6 +460,8 @@ func runSourceLifecycle(
 			}
 			return fmt.Errorf("import sources: %w", reportErr)
 		}
+	}
+	if !launch.Watch {
 		return nil
 	}
 	err := gallerypipeline.Watch(
@@ -651,7 +663,7 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
 	))
 	protected.Handle("/api/zip", methods(
-		http.HandlerFunc(gallery.handleZip), http.MethodGet,
+		http.HandlerFunc(gallery.handleZip), http.MethodGet, http.MethodPost,
 	))
 	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
 	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))

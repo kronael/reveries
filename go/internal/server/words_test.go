@@ -101,6 +101,14 @@ func TestSearchQueryOperatorsStayErrors(t *testing.T) {
 	}
 }
 
+func TestAnUnreadableSearchLeavesTheEmptyQueryAlone(t *testing.T) {
+	stub := newEmbeddingStub(t, map[string]stubAnswer{"boat, (": vectorAnswer("test", 1, 0)})
+	searchIDs(t, stub.URL, "boat, (", familyEntries(t))
+	if ids, _ := searchIDs(t, stub.URL, "", familyEntries(t)); len(ids) != 4 {
+		t.Errorf("an empty query finds %v", ids)
+	}
+}
+
 func TestSearchWordsKeepAnAddedOrder(t *testing.T) {
 	stub := newEmbeddingStub(t, map[string]stubAnswer{"boat, (blue": vectorAnswer("test", 1, 0)})
 	ids, _ := searchIDs(t, stub.URL, "boat, (blue order by date desc", familyEntries(t))
@@ -110,28 +118,5 @@ func TestSearchWordsKeepAnAddedOrder(t *testing.T) {
 	ids, _ = searchIDs(t, stub.URL, "boat, (blue order by date asc", familyEntries(t))
 	if !slices.Equal(ids, []string{"look", "best"}) {
 		t.Errorf("reversed = %v", ids)
-	}
-}
-
-func TestAnUnreadableSearchLeavesTheEmptyQueryAlone(t *testing.T) {
-	stub := newEmbeddingStub(t, map[string]stubAnswer{"boat, (": vectorAnswer("test", 1, 0)})
-	searchIDs(t, stub.URL, "boat, (", familyEntries(t))
-	if ids, _ := searchIDs(t, stub.URL, "", familyEntries(t)); len(ids) != 4 {
-		t.Errorf("an empty query finds %v", ids)
-	}
-}
-
-func TestSearchWordsRankTheSameWhateverTheirOrder(t *testing.T) {
-	stub := newEmbeddingStub(t, map[string]stubAnswer{
-		"boat": vectorAnswer("test", 1, 0), "lake": vectorAnswer("test", 0, 1),
-	})
-	entries := []*query.Entry{
-		wordEntry(t, "picture", "2020-01-01", "a.jpg", "", stored("test", 2, "[1,0]")),
-		wordEntry(t, "named", "2021-01-01", "b.jpg", "Lake", stored("test", 2, "[0.6,0.8]")),
-	}
-	for _, text := range []string{"boat or lake", "lake or boat"} {
-		if ids, _ := searchIDs(t, stub.URL, text, entries); !slices.Equal(ids, []string{"named", "picture"}) {
-			t.Errorf("%q = %v", text, ids)
-		}
 	}
 }

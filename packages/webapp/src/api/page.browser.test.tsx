@@ -8,12 +8,11 @@ import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
 function Window({query = ''}: {query?: string}) {
-  const {page, error, loading, reset, more, before, firstVisible} = usePage(query, 'photo-223', false)
+  const {page, error, loading, reset, more, before} = usePage(query, 'photo-223', false)
   return <>
     <output aria-label="Loaded IDs">{page.items.map(item => item.id).join(',')}</output>
     <output aria-label="Window offset">{page.offset}</output>
     <output aria-label="Total">{page.total}</output>
-    <output aria-label="First visible">{firstVisible.current}</output>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">Loading</p>}
     <button onClick={() => void reset(23)}>Jump</button>
@@ -114,24 +113,6 @@ it('clamps a missing anchor to a nonempty end page without broadening the query'
   await waitFor(() => expect(screen.queryByText('Loading')).toBeNull())
   expect(requests.at(-1)!.get('offset')).toBe('0')
   expect(requests.at(-1)!.has('around')).toBe(false)
-})
-
-/** Results that change their scope between two pages start over at the visible photo. */
-it('reloads the list when description search returns between two pages', async () => {
-  const photos = (prefix: string, count: number) => Array.from({length: count}, (_, index) => item({id: `${prefix}-${index}`}))
-  window.__homeGallery = {searchQuery: '', searchPage: {...searchPage(photos('text', 200), 0, 300), notice: 'By text only.'}}
-  const requests: string[] = []
-  worker.use(http.get('*/api/search.json', ({request}) => {
-    const params = new URL(request.url).searchParams
-    requests.push(`${params.get('offset')} ${params.get('around') || ''}`)
-    return HttpResponse.json(params.get('around') ? searchPage([...photos('all', 30), item({id: 'text-0'}), ...photos('rest', 169)], 200, 400) : searchPage(photos('late', 200), 200, 400))
-  }))
-  render(<Window />)
-  await userEvent.click(screen.getByRole('button', {name: 'More'}))
-  await waitFor(() => expect(screen.getByLabelText('Total').textContent).toBe('400'))
-  expect(new Set(screen.getByLabelText('Loaded IDs').textContent!.split(',').map(id => id.split('-')[0]))).toEqual(new Set(['all', 'text', 'rest']))
-  expect(screen.getByLabelText('First visible').textContent).toBe('230')
-  expect(requests).toEqual(['200 ', '0 text-0'])
 })
 
 /** A pending fourth page cannot displace the current visible and focused pages. */

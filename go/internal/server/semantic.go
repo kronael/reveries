@@ -74,7 +74,6 @@ type semanticState struct {
 	comparisons map[*query.Node]*semanticScore
 	scores      []*semanticScore
 	named       map[*query.Entry]bool
-	matchesText []func(*query.Entry) (bool, error)
 }
 
 // NewSemanticQuery builds the plugin for the inference service at
@@ -390,18 +389,12 @@ func (semantic *SemanticQuery) HandleQuery(
 			score = state.comparisons[node]
 		}
 		words := query.TextWords(semanticText(node.Value))
-		matchesText := func(entry *query.Entry) (bool, error) {
-			text, err := queryContext.Text(entry)
-			return err == nil && hasWords(words, text+entry.RecognizedText(), entryDate(entry)), err
-		}
-		if state != nil {
-			state.matchesText = append(state.matchesText, matchesText)
-		}
 		node.Filter = func(entry *query.Entry) (bool, error) {
-			named, err := matchesText(entry)
+			text, err := queryContext.Text(entry)
 			if err != nil {
 				return false, err
 			}
+			named := hasWords(words, text+entry.RecognizedText(), entryDate(entry))
 			if named && state != nil {
 				state.named[entry] = true
 			}

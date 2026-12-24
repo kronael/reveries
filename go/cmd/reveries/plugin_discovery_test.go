@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -15,7 +17,9 @@ import (
 	"github.com/kronael/reveries/go/internal/plugins"
 )
 
-func TestServerRetriesPluginDiscoveryUntilTheServiceAnswers(t *testing.T) {
+// A service that is down does not hold the photos back: they import without it,
+// and get its fields once it answers.
+func TestServerImportsBeforeALateServiceAnswers(t *testing.T) {
 	previous := pluginRetryInterval
 	pluginRetryInterval = 20 * time.Millisecond
 	t.Cleanup(func() { pluginRetryInterval = previous })
@@ -37,7 +41,7 @@ func TestServerRetriesPluginDiscoveryUntilTheServiceAnswers(t *testing.T) {
 storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
-extractor: {geoReverse: {geonames: ''}, apiServer: {url: %q}}
+extractor: {geoReverse: {geonames: ''}, image: {previewSizes: [16]}, apiServer: {url: %q}}
 server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 			filepath.Join(directory, "storage"),
@@ -46,11 +50,6 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 		if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
 			t.Fatal(err)
 		}
-	}
-
-	writeConfig("")
-	if err := runCLI(t.Context(), []string{"run", "import", "--config", configFile}, testCLIRuntime(t)); err != nil {
-		t.Fatal(err)
 	}
 
 	writeConfig("http://" + pluginAddress)
@@ -63,9 +62,8 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 		result <- runCLI(ctx, []string{"server", "--config", configFile}, runtime)
 	}()
 
-	readyURL := fmt.Sprintf("http://127.0.0.1:%d/ready", serverPort)
-	waitForHTTPStatus(t, result, readyURL, http.StatusOK)
-	time.Sleep(100 * time.Millisecond)
+	databaseURL := fmt.Sprintf("http://127.0.0.1:%d/api/database.json", serverPort)
+	waitForServedEntries(t, result, databaseURL, 1)
 	if len(runtime.plugins.PendingServices()) != 1 {
 		t.Fatalf("pending = %v", runtime.plugins.PendingServices())
 	}
@@ -93,15 +91,20 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 	defer plugin.Close()
 
 	deadline := time.Now().Add(8 * time.Second)
-	for len(runtime.plugins.PendingServices()) > 0 && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
-	found := false
-	for _, status := range runtime.plugins.Catalog() {
-		found = found || status.Name == "vision"
-	}
-	if !found {
-		t.Fatalf("vision is not registered: %+v", runtime.plugins.Catalog())
+	for body := ""; !strings.Contains(body, `"score":0.5`); {
+		if time.Now().After(deadline) {
+			t.Fatalf("the photo has no score: %s", body)
+		}
+		time.Sleep(50 * time.Millisecond)
+		response, err := http.Get(databaseURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(response.Body)
+		if err := errors.Join(err, response.Body.Close()); err != nil {
+			t.Fatal(err)
+		}
+		body = string(data)
 	}
 	cancel()
 	if err := waitForServeResult(t, result); err != nil {
@@ -110,7 +113,7 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 }
 
 // A late service whose dependency is missing ends discovery with the error
-// that a start with the service up returns, instead of letting import start.
+// that a start with the service up returns.
 func TestPluginDiscoveryFailsOnALateServiceWithAMissingDependency(t *testing.T) {
 	previous := pluginRetryInterval
 	pluginRetryInterval = 20 * time.Millisecond
@@ -138,7 +141,7 @@ func TestPluginDiscoveryFailsOnALateServiceWithAMissingDependency(t *testing.T) 
 	plugin.Listener = listener
 	plugin.Start()
 	defer plugin.Close()
-	err = discoverPlugins(t.Context(), &Gallery{}, services)
+	err = discoverPlugins(t.Context(), &Gallery{}, services, make(chan struct{}, 1))
 	if err == nil || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("discovery error = %v, want the missing dependency", err)
 	}

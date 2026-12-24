@@ -197,7 +197,7 @@ func (executor *QueryExecutor) Execute(
 	if err != nil && queryContext.Plugin["search"] == true &&
 		!strings.ContainsAny(text, ":=<>~") && strings.IndexFunc(text, isWordRune) >= 0 {
 		words, order := text, ""
-		if start := strings.LastIndex(strings.ToLower(text), " order by "); start >= 0 && len(strings.ToLower(text)) == len(text) {
+		if start := strings.LastIndex(text, " order by "); start >= 0 {
 			words, order = text[:start], text[start:]
 		}
 		var ordered *query.Node
