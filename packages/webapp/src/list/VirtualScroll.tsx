@@ -9,7 +9,9 @@ function visible(items: Row[], top: number, height: number) {
   return {start, end}
 }
 
-export function VirtualScroll<T extends Row>({items, children, onVisible, onScroll, onWidth, initial = {id: '', delta: 0}, pending = false}: {
+export function VirtualScroll<T extends Row>({
+  items, children, onVisible, onScroll, onWidth, initial = {id: '', delta: 0}, pending = false,
+}: {
   items: T[], children: (row: T) => ReactNode,
   onVisible: (first: number, last: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
   initial?: {id: string, delta: number}, pending?: boolean,

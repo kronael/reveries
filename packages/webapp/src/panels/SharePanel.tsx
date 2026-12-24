@@ -57,7 +57,8 @@ export function SharePanel() {
     {share ? <>
       <small>Works until {formatDay(share.expires, config.format?.date)}.</small>
       <button className="failed" onClick={() => {
-        if (window.confirm('Stop sharing? The link stops working for everyone.')) void change(`api/links/${encodeURIComponent(share.name)}`, {method: 'DELETE'})
+        if (window.confirm('Stop sharing? The link stops working for everyone.'))
+          void change(`api/links/${encodeURIComponent(share.name)}`, {method: 'DELETE'})
       }}>Stop sharing</button>
     </> : <small>Only people who can open this gallery can open the link.</small>}
   </div>

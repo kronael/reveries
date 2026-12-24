@@ -48,11 +48,14 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
         <div className="map-photos">
           {cluster.entries.slice(0, 16).map(entry =>
             <button key={entry.id} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
-              <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
+              <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined}
+                alt={`Photo ${entry.date} ${entry.id}`} />
             </button>)}
         </div>
         {cluster.length > 16 &&
-          <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>and view {cluster.length - 16} more...</button></p>
+          <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>
+            and view {cluster.length - 16} more...
+          </button></p>
         }
         <ClusterDate cluster={cluster} dispatch={dispatch}/>
       </Popup>

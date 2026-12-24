@@ -28,7 +28,9 @@ export const EntryMarker = ({entry, dispatch}) => {
   return (
     <Marker key={entry.id} position={position} icon={icon}>
       <Popup closeButton={false} minWidth={width} maxWidth={width}>
-        <img src={getHigherPreviewUrl(entry.previews, 320) || undefined} alt={`Photo ${entry.date} ${entry.id}`} width={width} height={height} onClick={() => dispatch({type: 'entryClick', entry})}/>
+        <img src={getHigherPreviewUrl(entry.previews, 320) || undefined}
+          alt={`Photo ${entry.date} ${entry.id}`} width={width} height={height}
+          onClick={() => dispatch({type: 'entryClick', entry})} />
         <button onClick={() => dispatch({type: 'entryClick', entry})}>Open photo</button>
         <p>Date: {formatDate('%d.%m.%Y %H:%M', entry.date)}</p>
       </Popup>

@@ -759,7 +759,8 @@ describe('responsive screens', () => {
     await waitFor(() => {
       const photo = tile('photo-23')
       expect(photo).toBeTruthy()
-      expect(Math.abs(photo!.getBoundingClientRect().top - screen.getByLabelText('Photo stream').getBoundingClientRect().top)).toBeLessThanOrEqual(4)
+      expect(Math.abs(photo!.getBoundingClientRect().top -
+        screen.getByLabelText('Photo stream').getBoundingClientRect().top)).toBeLessThanOrEqual(4)
     })
   })
 
@@ -832,7 +833,8 @@ describe('responsive screens', () => {
 })
 
 describe('part 3 screenshots', () => {
-  it.each([[390, 844], [1440, 900]])('captures Home, Photos, the viewer at both scroll states and the slideshow at %s by %s', async (width, height) => {
+  it.each([[390, 844], [1440, 900]])(
+    'captures Home, Photos, the viewer at both scroll states and the slideshow at %s by %s', async (width, height) => {
     await page.viewport(width, height)
     const shoot = (name: string) => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)

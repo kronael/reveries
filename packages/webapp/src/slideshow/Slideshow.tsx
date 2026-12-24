@@ -133,7 +133,8 @@ export function Slideshow() {
     item && `${(index + 1).toLocaleString()} of ${page.total.toLocaleString()}`].filter(Boolean).join(' · ')
   return <>
     <NavBar>
-      <button className="icon" aria-label="Previous" title="Previous" disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
+      <button className="icon" aria-label="Previous" title="Previous"
+        disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
       <button className="icon primary" aria-label={label} title={label} disabled={!item} onClick={toggle}>
         <Icon name={playing ? 'pause' : 'play'} /></button>
       <button className="icon" aria-label="Next" title="Next" disabled={!item} onClick={next}><Icon name="next" /></button>

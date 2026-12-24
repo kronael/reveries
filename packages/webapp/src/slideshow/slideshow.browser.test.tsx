@@ -247,7 +247,8 @@ describe('slideshow', () => {
   it('plays the planned wipe and then shows one photo', async () => {
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
     const photos = [item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10}),
-      item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10, transition: {from: 'one', id: 'wipe', ms: 300, seed: 1, amount: 0.5, direction: 1}})]
+      item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10,
+        transition: {from: 'one', id: 'wipe', ms: 300, seed: 1, amount: 0.5, direction: 1}})]
     play(photos)
     const main = screen.getByRole('main', {name: 'Slideshow'})
     await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
@@ -265,7 +266,8 @@ describe('slideshow', () => {
   it('crossfades when the plan names another predecessor', async () => {
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: false}}))
     const wipe = {from: 'one', id: 'wipe', ms: 300, seed: 1, amount: 0.5, direction: 1}
-    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10, transition: wipe}), item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10, transition: wipe})])
+    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10, transition: wipe}),
+      item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10, transition: wipe})])
     const main = screen.getByRole('main', {name: 'Slideshow'})
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))
     await waitFor(() => expect(main.querySelectorAll('img')).toHaveLength(1))
@@ -278,7 +280,8 @@ describe('slideshow', () => {
   /** Animations off cuts to the incoming photo. */
   it('cuts when Animations is off', async () => {
     localStorage.removeItem('gallery-single-view')
-    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10}), item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10})])
+    play([item({id: 'one', previews: ['one-image-preview-1024.jpg'], play: 10}),
+      item({id: 'two', previews: ['two-image-preview-1024.jpg'], play: 10})])
     const main = screen.getByRole('main', {name: 'Slideshow'})
     await waitFor(() => expect(main.querySelector('img')!.naturalWidth).toBeGreaterThan(0))
     await userEvent.click(screen.getByRole('button', {name: 'Next'}))

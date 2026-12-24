@@ -101,7 +101,8 @@ describe('gallery routes', () => {
       expect(screen.queryByRole('combobox', {name: 'Sort by'})).toBeNull()
     })
 
-  it.each([['Anna, Petr!', 'Anna Petr'], ['Nevěsta & svatba-2023', 'Nevěsta svatba-2023'], ['tag:sea, or', 'tag:sea, or'], ['boat, (blue', 'boat blue'],
+  it.each([['Anna, Petr!', 'Anna Petr'], ['Nevěsta & svatba-2023', 'Nevěsta svatba-2023'],
+    ['tag:sea, or', 'tag:sea, or'], ['boat, (blue', 'boat blue'],
     ['(cat or dog) beach', '(cat or dog) beach'],
     ['IMG_1234.jpg', 'IMG_1234.jpg']])('searches %s as %s', async (typed, query) => {
     seed()

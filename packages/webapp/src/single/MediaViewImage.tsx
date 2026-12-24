@@ -33,8 +33,13 @@ export const MediaViewImage = (props) => {
   return (
     <>
       <div className="relative w-full h-full">
-        <img aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
-        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} onError={() => best && best !== src ? setSrc(best) : props.onError()} />
+        <img aria-hidden="true" alt=""
+          className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2"
+          src={smallUrl} />
+        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'}
+          className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2"
+          src={src}
+          onError={() => best && best !== src ? setSrc(best) : props.onError()} />
         {showAnnotations && <MediaAnnotations media={props.media} imgRef={imgRef} src={src} />}
       </div>
     </>

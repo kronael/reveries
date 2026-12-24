@@ -811,7 +811,8 @@ describe('basic browse', () => {
   })
 
   /** Reload retains focused groups and reordered years; the new first group clamps at the rail edge. */
-  it.each([[false, false], [true, false], [false, true]])('retains scoped browse anchors on reload (year reordered: %s, second visible group: %s)', async (moveYear, second) => {
+  it.each([[false, false], [true, false], [false, true]])(
+    'retains scoped browse anchors on reload (year reordered: %s, second visible group: %s)', async (moveYear, second) => {
     await page.viewport(1000, 700)
     class Source {
       static current: Source
@@ -845,7 +846,8 @@ describe('basic browse', () => {
       const section = params.get('section')!
       const ids = Array.from({length: 200}, (_, index) => index)
       if (moved && section === year) { ids.splice(80, 1); ids.unshift(80) }
-      const rank = params.has('around') ? ids.findIndex(id => `tag:${section}:${id}` === params.get('around')) : Number(params.get('offset'))
+      const rank = params.has('around')
+        ? ids.findIndex(id => `tag:${section}:${id}` === params.get('around')) : Number(params.get('offset'))
       const offset = Math.max(0, rank)
       return HttpResponse.json({...base, offset, level: 'groups', total: 200,
         groups: ids.slice(offset, offset + 48).map(id => ({key: `tag:${section}:${id}`, kind: 'tag',

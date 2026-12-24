@@ -28,8 +28,11 @@ export function Details() {
       : <p>{date}</p>}
     {!disabled('nav') && route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
     {place && <p>{place}</p>}
-    {!disabled('map') && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({lat: String(entry.latitude),
-      lng: String(entry.longitude), zoom: '14', q: route.query})}`)}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
+    {!disabled('map') && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
+      lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,
+    })}`)}>
+      Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})
+    </button>}
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>
       tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tag.name}</button>
@@ -48,7 +51,8 @@ export function Details() {
         <p key={`${file.index}:${file.filename}`} title={file.filename}>
           {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
       <p>{entry.id} · {entry.type}</p></details>
-    {window.__homeGallery?.user?.editable && entry.type === 'image' && entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
+    {window.__homeGallery?.user?.editable && entry.type === 'image' &&
+      entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}
   </div>
 }

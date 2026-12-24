@@ -32,9 +32,12 @@ function MapPhotos() {
   const entries = page?.items.filter((item): item is GeoItem => Number.isFinite(item.lat) && Number.isFinite(item.lng)) || []
   return <>
     {error ? <div className="map-message" role="alert">{error}
-      <button onClick={() => setBounds(map.getBounds())}>Retry</button></div> : page && <div className="map-message" role="status">{page.total > entries.length
-      ? `Showing ${entries.length} of ${page.total} photos. Zoom in to see more.`
-      : entries.length ? `${entries.length} photos` : 'No photos have a location.'}</div>}
+      <button onClick={() => setBounds(map.getBounds())}>Retry</button></div> :
+      page && <div className="map-message" role="status">
+        {page.total > entries.length
+          ? `Showing ${entries.length} of ${page.total} photos. Zoom in to see more.`
+          : entries.length ? `${entries.length} photos` : 'No photos have a location.'}
+      </div>}
     <ClusterMarkers entries={entries} width={map.getSize().x} dispatch={(action: any) => {
       if (action.type === 'entryClick') openItem(action.entry.id)
       if (action.type === 'clusterClick') {

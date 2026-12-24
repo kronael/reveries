@@ -21,7 +21,8 @@ function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (memb
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const cancel = () => { if (timer.current) clearTimeout(timer.current) }
   return <div className={`tile ${selected.has(item.id) ? 'selected' : ''}`}
-    data-photo={item.id} data-stack={members.map(item => item.id).join(' ')} style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
+    data-photo={item.id} data-stack={members.map(item => item.id).join(' ')}
+    style={{width, height, backgroundColor: item.color || 'var(--surface-2)'}}>
     <button aria-label={tileName(item)} aria-pressed={selectMode ? selected.has(item.id) : undefined}
       onPointerDown={event => {
         pressed.current = false
@@ -54,14 +55,19 @@ export function FluentList({rows, jumped, onOpen, onVisible, onScroll, onWidth}:
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto,
     restoreFocus} = useAppContext()
-  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth} initial={jumped ? {id: jumped, delta: 0} : {id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}} onVisible={(first, last) => {
-    firstVisible.current = page.offset + first
-    onVisible(first)
-    restoreFocus()
-    if (loading || error) return
-    if (first < 10 && page.offset > 0) void before()
-    else if (last >= page.items.length - 15) void more()
-  }}>{row => <div className="photo-row">
-    {row.columns.map(cell => <Cell key={cell.item.id} {...cell} onOpen={onOpen} />)}
-  </div>}</VirtualScroll>
+  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth}
+    initial={jumped ? {id: jumped, delta: 0} :
+      {id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}}
+    onVisible={(first, last) => {
+      firstVisible.current = page.offset + first
+      onVisible(first)
+      restoreFocus()
+      if (loading || error) return
+      if (first < 10 && page.offset > 0) void before()
+      else if (last >= page.items.length - 15) void more()
+    }}>
+    {row => <div className="photo-row">
+      {row.columns.map(cell => <Cell key={cell.item.id} {...cell} onOpen={onOpen} />)}
+    </div>}
+  </VirtualScroll>
 }

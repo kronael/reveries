@@ -7,7 +7,9 @@ import { worker } from '../test/server'
 import { MediaViewImage } from './MediaViewImage'
 import { AppContextProvider } from '../AppContext'
 
-const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUCAIAAAAVyRqTAAAAHUlEQVR4nGNooBlgGDV61OhRo0eNHjV61OihaDQA+o2ELgHZadsAAAAASUVORK5CYII='), c => c.charCodeAt(0))
+const PNG = Uint8Array.from(atob(
+  'iVBORw0KGgoAAAANSUhEUgAAAB4AAAAUCAIAAAAVyRqTAAAAHUlEQVR4nGNooBlgGDV61OhRo0eNHjV61OihaDQA+o2ELgHZadsAAAAASUVORK5CYII='
+), c => c.charCodeAt(0))
 const png = () => new HttpResponse(PNG, {headers: {'Content-Type': 'image/png'}})
 
 describe('annotations', () => {

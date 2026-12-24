@@ -38,7 +38,9 @@ export function AppRoutes() {
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
   const dark = route.viewer || route.name === 'play'
   const tabbed = !dark && !selectMode && !disabled('nav')
-  return <div data-reduce-motion={reduceMotion || undefined} className={`gallery ${dark ? 'is-viewer' : ''} ${selectMode ? 'select-mode' : ''} ${tabbed ? 'tabbed' : ''}`}>
+  const classes = ['gallery', dark ? 'is-viewer' : '',
+    selectMode ? 'select-mode' : '', tabbed ? 'tabbed' : ''].join(' ')
+  return <div data-reduce-motion={reduceMotion || undefined} className={classes}>
     {route.name === 'play' ? <><Slideshow /><PanelSlot /></> : <>
       <NavBar />
       <div className="gallery-content">

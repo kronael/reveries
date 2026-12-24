@@ -55,7 +55,8 @@ export function TagPanel() {
       return <div key={chip.event.id}>
         <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
           onClick={() => void sendTag(chip.event)}>
-          {chip.error ? 'Retry ' : ''}{action === 'addTag' ? 'adding' : 'removing'} {value} {action === 'addTag' ? 'to' : 'from'} {plural(chip.event.targetIds.length, 'photo')}
+          {chip.error ? 'Retry ' : ''}{action === 'addTag' ? 'adding' : 'removing'} {value}{' '}
+          {action === 'addTag' ? 'to' : 'from'} {plural(chip.event.targetIds.length, 'photo')}
         </button>
         {chip.error && <p role="alert">{chip.error}</p>}</div>
     })}</div></section>}

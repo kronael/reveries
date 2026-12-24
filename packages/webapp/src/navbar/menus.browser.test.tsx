@@ -163,7 +163,8 @@ describe('desktop', () => {
     await userEvent.click(button('Settings'))
     expect(box('.menu-actions').width).toBeLessThan(400)
     expect(box('.menu-actions').top).toBeLessThan(80)
-    expect(within(screen.getByRole('group', {name: 'Settings'})).getByRole('link', {name: 'About'}).getAttribute('href')).toMatch(/\/about$/)
+    expect(within(screen.getByRole('group', {name: 'Settings'}))
+      .getByRole('link', {name: 'About'}).getAttribute('href')).toMatch(/\/about$/)
   })
 
   it('shows one Home button on a list', async () => {

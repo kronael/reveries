@@ -61,7 +61,8 @@ describe('media elements', () => {
     'a photo whose small size fails: sizes %j, the largest %s', async (sizes, largest) => {
       const pixel = await (await fetch('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')).arrayBuffer()
       worker.use(http.get('*/files/*', async ({request}) => {
-        if (request.url.includes('1920') && largest === 'works') return HttpResponse.arrayBuffer(pixel, {headers: {'Content-Type': 'image/gif'}})
+        if (request.url.includes('1920') && largest === 'works')
+          return HttpResponse.arrayBuffer(pixel, {headers: {'Content-Type': 'image/gif'}})
         await delay(request.url.includes('1920') ? 20 : 80)
         return new HttpResponse(null, {status: 404})
       }))

@@ -17,13 +17,26 @@ export function NavBar({children}: {children?: ReactNode}) {
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
-  const text = route.viewer ? caption : route.home ? config.title :
-    route.name === 'plugin-status' ? 'Plugins' : route.name === 'similar' ? 'Similar' : route.category ? '' : page.title + count
+  const text = route.viewer ? caption
+    : route.home ? config.title
+    : route.name === 'plugin-status' ? 'Plugins'
+    : route.name === 'similar' ? 'Similar'
+    : route.category ? '' : page.title + count
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
   if (selectMode && (panel === 'tag' || panel === 'move')) return null
-  return <header className={`gallery-bar ${route.category && !text ? 'in-tabs' : ''} ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
+  const classes = [
+    'gallery-bar',
+    route.category && !text ? 'in-tabs' : '',
+    route.viewer ? 'viewer-bar' : '',
+    route.viewer && !chrome ? 'chrome-hidden' : '',
+    route.home && route.query ? 'search-results-bar' : '',
+    route.name === 'play' ? 'play-bar' : '',
+  ].join(' ')
+  const showStatus = route.name !== 'play' && route.name !== 'plugin-status' &&
+    !route.home && !route.viewer && !route.category && !selectMode
+  return <header className={classes}>
     {!selectMode && (!route.home || route.query) && !disabled('nav') &&
       <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
@@ -39,6 +52,6 @@ export function NavBar({children}: {children?: ReactNode}) {
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
-    {route.name !== 'play' && route.name !== 'plugin-status' && !route.home && !route.viewer && !route.category && !selectMode && <StatusStrip />}
+    {showStatus && <StatusStrip />}
   </header>
 }
