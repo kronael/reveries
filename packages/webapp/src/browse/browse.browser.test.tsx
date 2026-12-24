@@ -85,7 +85,13 @@ describe('basic browse', () => {
     expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
   })
 
-  /** The count stays whole when the heading is long; the heading wraps instead. */
+  it.each(['/search/', '/search/summer'])('keeps categories reachable without a Home button at %s', async path => {
+    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: path === '/search/' ? [] : ['nav']}}
+    renderGallery(path)
+    await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+  })
+
   it('keeps the result count in one piece beside a long heading', async () => {
     await page.viewport(390, 844)
     const title = 'Results for “' + 'horse '.repeat(12) + '”'
@@ -95,6 +101,13 @@ describe('basic browse', () => {
     const count = await screen.findByText('2 photos')
     expect(count.getBoundingClientRect().height).toBeLessThan(24)
     expect(count.getBoundingClientRect().width).toBeGreaterThan(50)
+    const heading = screen.getByRole('heading', {name: title})
+    expect(heading.getBoundingClientRect().width).toBe(1)
+    await userEvent.click(screen.getByRole('textbox'))
+    await userEvent.fill(screen.getByRole('textbox'), 'another query')
+    await userEvent.keyboard('{Escape}')
+    expect(heading.getBoundingClientRect().width).toBeGreaterThan(100)
+    expect(count.getBoundingClientRect().height).toBeLessThan(24)
   })
 
   /** An admin finds the user management page from Users. */
@@ -299,7 +312,8 @@ describe('basic browse', () => {
     await screen.findByRole('heading', {name: 'Tag summer'})
     expect(screen.getByLabelText('Current URL').textContent).toBe('/search/tag%3Asummer')
     expect(await screen.findByRole('button', {name: /^Open /})).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', {name: 'Years'}))
+    expect(screen.queryByRole('navigation', {name: 'Photo categories'})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Home'}))
     await screen.findByRole('heading', {name: '2025'})
     expect(screen.getByLabelText('Current URL').textContent).toBe('/')
   })
@@ -495,6 +509,8 @@ describe('basic browse', () => {
     localStorage.setItem('gallery-single-view', JSON.stringify({state: {showAnnotations: true}}))
     renderGallery('/')
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    expect(screen.getByText('Debug').closest('details')!.open).toBe(false)
+    await userEvent.click(screen.getByText('Debug'))
     const annotations = screen.getByRole('checkbox', {name: 'Show annotations'})
     const animations = screen.getByRole('checkbox', {name: 'Animations'})
     expect((annotations as HTMLInputElement).checked).toBe(false)
@@ -710,7 +726,7 @@ describe('basic browse', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
     expect(screen.getByRole('textbox').getAttribute('placeholder')).toBe('Search')
     const folder = await screen.findByRole('link', {name: 'Trips/Summer'})
-    expect(folder.textContent).toBe('Summer2 items')
+    expect(folder.textContent).toBe('Summer 2 items')
     expect(folder.closest('.group-rail')).toBeTruthy()
     const chip = screen.getByRole('button', {name: 'summer'})
     expect(chip.textContent).toBe('summer 3')
@@ -736,7 +752,8 @@ describe('basic browse', () => {
     expect(screen.getByRole('button', {name: 'Select photos'})).toBeTruthy()
     await userEvent.fill(screen.getByRole('textbox'), 'tag:missing')
     await userEvent.keyboard('{Enter}')
-    await screen.findByText('No photos match tag:missing.')
+    await screen.findByText('No photos found.')
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('tag:missing')
     expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
     expect(screen.queryByText('0 photos')).toBeNull()
     await userEvent.click(screen.getByRole('button', {name: 'Edit search'}))
@@ -1002,7 +1019,7 @@ describe('menu and suggestions', () => {
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await screen.findByText(/^Describe a photo/)
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
-    expect(await screen.findByRole('group', {name: 'Actions'})).toBeTruthy()
+    expect(await screen.findByRole('group', {name: 'Settings'})).toBeTruthy()
     expect(screen.queryByText(/^Describe a photo/)).toBeNull()
   })
 })

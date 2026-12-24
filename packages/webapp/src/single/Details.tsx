@@ -35,15 +35,10 @@ export function Details() {
     {place && <p>{place}</p>}
     {!disabled('map') && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({lat: String(entry.latitude),
       lng: String(entry.longitude), zoom: '14', q: route.query})}`)}>Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})</button>}
-    {!!entry.files?.length && <section><h3>Files</h3>{entry.files.map(file =>
-      <p key={`${file.index}:${file.filename}`} title={file.filename}>
-        {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
-    <p>{entry.width} × {entry.height}</p>
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>
       tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tag.name}</button>
         : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>}
-    {!!exposure.length && <p>{exposure.join(' · ')}</p>}
     {showAnnotations && !disabled('annotation') && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} <button
@@ -51,7 +46,13 @@ export function Details() {
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     {text && <section><h3>Text in the photo</h3><p className="photo-text">{text}</p></section>}
-    <details><summary>Technical details</summary><p>{entry.id} · {entry.type}</p></details>
+    <details><summary>Technical details</summary>
+      <p>{entry.width} × {entry.height}</p>
+      {!!exposure.length && <p>{exposure.join(' · ')}</p>}
+      {!!entry.files?.length && <section><h3>Files</h3>{entry.files.map(file =>
+        <p key={`${file.index}:${file.filename}`} title={file.filename}>
+          {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
+      <p>{entry.id} · {entry.type}</p></details>
     {window.__homeGallery?.user?.editable && entry.type === 'image' && entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}
   </div>

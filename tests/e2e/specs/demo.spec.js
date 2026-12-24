@@ -156,6 +156,7 @@ if (process.env.DEMO_PHASE === 'restart') {
       await linked.close()
       await page.goto('./')
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
+      await page.getByText('Debug', { exact: true }).click()
       await page.getByRole('checkbox', { name: 'Show annotations' }).check()
       await page.getByRole('button', { name: 'Settings', exact: true }).click()
       await page.goto(`view/${ids['People/together.jpg']}`)

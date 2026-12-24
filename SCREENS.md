@@ -9,45 +9,45 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, On this day when earlier years have photos of today's month and day, one card per year, then year rows, oldest on top, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Category strip. On this day comes first when earlier years have photos from today's month and day, with one card per matching year. Year lanes and their album cards run oldest first. | Search, Play and Settings where available. Choose Years, People, Trips, Albums or Places when present. All photos is in the desktop strip and the Photos tab on phone. |
 | Similar `/similar/:id` | The photo's own album or day first, then a lane for each moment that holds a similar photo, best match first; a lane starts at that photo and continues through its album, or through the same day | List for the flat result, Open all for a lane's whole group, open a photo |
-| Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
-| Users `/browse/users` | One row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Show their tags, Manage users for an admin |
-| Photos `/photos?q=` | Ordinary justified grid, title and count; near-identical shots of one moment share a tile with their number, which opens them in place | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
-| Home search `/search/:term` | One inline input above the title Results for “term”, its count, a line when description search is unavailable, and ordinary matching photos, best match first; suggestions open when the input has focus | Search, Clear search, Home, Play and Select photos when there are results, Edit search when nothing matches |
+| Category `/browse/:category` | Category strip above year lanes. Each lane holds horizontal group cards with a cover, name and count. | Home, category choices and viewport-step arrows on overflowing lanes with a fine pointer. People also offers Merge people to eligible editors. |
+| Users `/browse/users` | One row per user with their picture, name, count and a lane of their tag cards. Other users have a Show tags checkbox. | Home, Show tags, Manage users for an admin |
+| Photos `/photos?q=` | Full-width justified grid with 2 px gaps. The bar shows the title, count and Sort by icon. Near-identical shots share a numbered burst badge that opens them in place. | Home, Sort by outside album-share sessions, Play and Actions where available. Actions includes Select photos, Name this person, Download album and Open map when permitted. |
+| Home search `/search/:term` | One inline input and suggestions on focus. Matching photos default to best match first. The result count stays visible on phone and the result heading stays accessible. The availability notice appears when description search is unavailable. | Search and Clear search beside the input. Home for categories. Sort by, Play and Select photos where available. Edit search after No photos found. |
+| Photo selection | The photo grid with marked targets and a bar that wraps on phone. The bar shows the selected count and highlights Done. | Edit tags, Select all loaded, Clear selection when any are selected, Done |
+| Map `/map` | Photo markers on the map with a map status message above the attribution links. | Zoom, open a marker, open a photo and switch to View photos from Actions |
 | Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and position | Home, Previous, Pause or Play, Next, Open and, except on touch screens, Shortcuts (`?`) in the bar; Space or the remote's play key while no button or link has focus; arrows and Escape always |
-| Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Add to my tags to a signed-in user | Home, Shortcuts (`?`) except on touch screens, the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture on a photo for a signed-in user outside a shared page |
-| Settings | Tag changes after a failed tag write, Account and Users for a signed-in user, Admin for an admin, Animations, off, Tool labels, on, Shortcuts, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, open Shortcuts, toggle any preference and Close |
-| Sign-in `/auth/sign-in` and private gallery home | Gallery name, configured providers, username and password | Sign in, open Privacy or Terms |
-| Share, a sheet over the viewer | Without a link: an optional link name, how long it works and Create link. With one: the link and its end date | Create link, Share with an app where the browser has a share menu, Copy link, WhatsApp, Facebook, X, Email, Stop sharing |
-| Shared photo `/s/:name` | One photo or video and its date, for anyone; a stopped or expired name says the photo is no longer shared | Play a video |
+| Viewer | Contained photo or native video with an open toolbox at the photo's lower edge. Scrolling shrinks the photo to 45 percent of viewport height and reveals Details below. | Home, Shortcuts on fine pointers, photo tools and movement when adjacent results exist. Edit tags offers Add to my tags to signed-in users. Open Details by scrolling, swiping up, pressing `i` or using the Details tool. Swipe down or Escape closes a panel, then returns to the photo, then goes back. |
+| Details, below the viewer | Description and comments first, then date, location, video duration and tags when present. Technical details starts collapsed and holds dimensions, exposure, files, ID and type. | Post a comment or delete your own when permitted. Follow date and tag links, show the photo on the map or in all photos, expand Technical details, or choose Use as my picture when available. |
+| Settings | Account, Users and Admin by permission. Animations defaults off and Tool labels defaults on. Debug starts collapsed when annotations are available. | Open Tag changes for pending writes, Account, Users, Admin, Shortcuts, Plugins or About when available. Expand Debug to reach Show annotations. |
+| Sign-in `/auth/sign-in` and private gallery home | Configured providers and a Sign in with a password disclosure. A provider-free sign-in shows the password form directly. A password error leaves the form open. | Choose a provider or submit username and password. Open Privacy or Terms. |
+| Join `/join/:name` | A valid invite opens the Join Reveries page with its configured providers. | Choose a provider to join the gallery. |
+| Share, a side panel or phone sheet over the viewer | Optional link name and lifetime before creation. The link state shows the address and, for public photo links, the expiry. The phone sheet starts at half height. | Create link, Share with an app when supported, Copy link and direct links to WhatsApp, Facebook, X and Email. Stop sharing for an active photo link. |
+| Shared photo `/s/:name` | One photo or video across the page, contained to the viewport with its date below. A stopped or expired name says the photo is no longer shared. | Play a video |
 | Privacy `/privacy` and Terms `/terms` | Public gallery policies | Read without signing in |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Admin for an admin |
 | Admin Users `/admin/`, a user `/admin/users/:name` | A row per user with name, role, count of visible photos and sign-in; a user's page has a summary, access and password, linked accounts, album share link and deletion | Create user, open a user, Save, Unlink, Create share link, Remove share link, Delete |
 | Admin Invites `/admin/invites`, an invite `/admin/invites/:name` | A row per invite with link name, status, uses, access and expiry; an invite's page has its link, a summary and revocation | Create invite, open an invite, Email this invite, Revoke invite |
 | Admin Links `/admin/links`, a link `/admin/links/:name` | A row per photo link with name, status, creator and expiry; a link's page adds its address | Open a link, Open the photo in the gallery, Stop sharing |
-| Admin Access `/admin/access` | The Who sees what table, which scrolls sideways | Read |
+| Admin Access `/admin/access` | Who sees what table in a labelled, focusable scroll region. Row names wrap in the sticky first column. | Scroll the table horizontally. |
 
 Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 
-The sign-in, account and admin pages are server-rendered HTML with no script.
-Admin has Users, Invites, Links, Access and Gallery beside the page, and in a bar at the bottom edge
-of a phone; its lists show two-column rows there. Admin uses a 1080 px maximum width, its forms 560 px,
-and Account 720 px. Sign-in and status pages
-use 480 px. Both layouts use 20 px gutters and 48 px controls.
+The server renders sign-in, account and admin pages as HTML. Sign-in uses a 480 px column
+and a full-width submit button. Account uses a 720 px column. Its picture picker uses
+square thumbnails with 2 px gaps. Admin uses a 1080 px maximum width and 560 px forms. A detail page
+links back to its parent above the heading. Users, Invites, Links, Access and Gallery stay
+in a sticky sidebar on desktop and a fixed bottom bar on phone. Phone lists run to the edges
+with two columns. Detail summaries also use two columns. Fields such as link addresses take
+a full row. The server layouts use 20 px gutters and 48 px form controls. Below 380 px
+the server footer uses three columns.
 
-Below 768 px a bar at the bottom edge holds Home, Photos, Search and Settings on every screen
-except the viewer, the slideshow and photo selection. The top bar then keeps the title and this
-screen's own controls. Settings and Actions open as sheets from the bottom edge. While a photo list
-scrolls, a handle at its right edge scrolls fast and names the month.
-
-Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single covers.
-Face covers are square; other covers are 3:2.
-Cards use 80 to 85 percent of available width with names/counts below the image.
-Desktop at 1440 by 900 has a 1200 px maximum column and 240 to 280 px card covers.
-Only designated strips scroll horizontally. A small library stays compact.
-V1 has no mosaic hero, shader/canvas, unpack effect or animation machinery.
+Below 768 px, the gallery uses a bottom bar for Home, Photos, Search and Settings where
+navigation is enabled. The viewer, slideshow and selection use their own controls. Settings
+and Actions open as sheets from the bottom edge. When a photo list scrolls or its slider has
+keyboard focus, the slider appears at the right edge. Dated lists show the current month.
 
 People shows face groups, named through `person/` tags, and Trips shows derived and supplied journey tags.
 Missing groups stay absent.
@@ -77,7 +77,6 @@ Show annotations is under Settings then Debug. A fresh preference origin is off;
 annotation preferences do not opt in. Explicit off persists through the existing
 preference module and clears overlays/raw rows immediately. Annotation flags
 suppress debug. Useful People names remain normal tag labels.
-V1 shows Details in a column below the photo and keeps the exact tag editor.
 Acceptance and browser/device
 limits are listed in DESIGN.md.
 
@@ -90,8 +89,8 @@ next or previous photo. Escape leaves the slideshow.
 
 ## Later advanced screen target
 
-This target adds group mosaics, WebGL photo transitions and server-chosen
-slideshow effects to the V1 screens. [Photo browse home](specs/4/1-photo-browse-home.md)
+This target uses group mosaics in WebGL photo transitions and adds server-chosen
+slideshow effects. [Photo browse home](specs/4/1-photo-browse-home.md)
 owns its timings and limits.
 
 ### Home, categories and photos

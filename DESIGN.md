@@ -7,70 +7,70 @@ SCREENS owns composition and FLOWS owns tasks.
 
 ## V1 release graphics
 
-Use ordinary DOM images and CSS layout with the existing dark surfaces,
-locally bundled Source Sans 3 and sand-colored focus/selection treatment. A real group has one cover,
-a plain name and a count below it. Face covers are square; other covers are 3:2.
-No cover text scrim, decorative depth, blur/glass,
-hover lift, animated skeleton, mosaic hero, WebGL/canvas or texture atlas belongs
-to V1. Loading reserves image geometry with a static neutral placeholder.
+Use DOM images, dark surfaces, locally bundled Source Sans 3 and the sand-colored accent for
+focus and selection. A group cover and its caption form one target. Face covers use a square
+crop. Other covers use a 3:2 mosaic of up to four member photos with 2 px gaps. Captions place
+the name and muted count together below the cover. Loading keeps a static neutral cover.
+Text uses at least 4.5:1 contrast. Keep surfaces flat and free of gradients, decorative
+shadows and glass effects. The Animations switch controls optional motion.
+The [gallery stylesheet](packages/webapp/src/App.css) defines the shared roles and layout.
 
-Phone uses 16 px outer gutters and 12 px card gaps. Cards occupy 80 to 85 percent
-of available width, exposing the next card edge. Desktop uses 16 px gutters,
-a 1200 px maximum column, 240 to 280 px covers and 16 px gaps. Year headings
-have 24 px between sections. Do not pad a small library to look larger.
-Group cover/title is one target. Category choices are ordinary labelled buttons
-in a horizontal strip with a visible active underline/border and focus.
+The justified photo grid spans the full width of its scroll area with 2 px gaps. Browse lanes,
+their headings and search controls use 16 px minimum gutters and a 1680 px maximum column.
+Desktop cards are 260 px wide with 16 px gaps. Phone cards use 82 percent of the lane with 12 px
+gaps so the next card shows. Lane headings use 20 to 24 px type and leave 12 px below each section.
+Category choices are labelled buttons in a horizontal strip, with focus and an active underline.
 
-Controls retain at least 44 px hit areas. Home Search is a labelled magnifier
-with at least a 48 px target; it expands inline. Home stays in the bar.
+Controls retain at least 44 px hit areas. Desktop Home Search is a labelled magnifier with a
+48 px target. It expands one inline form. Phones use the Search tab.
 Browser Back goes back. Escape also goes back in the slideshow, and in the
 viewer once it shows the whole photo. `?` and the bar's Shortcuts button open
 the Shortcuts panel.
 Useful photo actions sit in one open viewer toolbox.
 
-A phone gets one bar at the bottom edge: Home, Photos, Search and Settings, each a 24 px icon over a
-13 px name in a target at least 56 px high, the current one in `--ink`. Its menus are sheets: full
-width, 16 px top corners, the page dimmed behind, rows of at least 52 px with a thin divider. The
-fast-scroll handle is an accent pill at the right edge, shown only while the list moves.
+The phone bottom bar uses a 24 px icon over a 13 px name in a target at least 56 px high.
+The current tab uses `--ink`. Phone menus fill the width with 16 px top corners and dim
+the page behind them. Rows use a thin divider and are at least 52 px high. The fast-scroll
+handle is an accent pill at the right edge with a 44 px wide touch target.
+Scrolling or keyboard focus reveals the handle.
 
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
 `--surface-2` on hover and while their menu is open, and the accent focus ring.
-Each names itself through `aria-label`: a house is
-Home, a magnifier is Search, a gear is Settings, three dots are Actions. A
-signed-in user's picture replaces the gear as a 32 px circle. Every
-screen orders them Home, title, Search, Settings or Actions; the title
-takes the free width, so Settings or Actions sits at the right edge on desktop
-and phone alike. The viewer bar has no Actions. Menu items are full-width,
-left-aligned 48 px rows in `--ink`. The category strip uses the same ghost buttons:
-the current category in `--ink` with a text underline, the others in
-`--ink-2`. Rail arrows are ghost chevrons, shown only on a fine pointer and
-only when the rail overflows. The one filled style, `.primary`, uses the accent with
-`--bg` text and marks the primary action of a panel; other buttons keep the
-bordered `--surface` box.
+Home, Search, Settings and Actions have accessible names. A signed-in user's picture replaces
+the gear as a 32 px circle in the top bar and a 24 px circle in the phone tab bar. The title
+takes the free width. Screen actions sit to its right. The viewer keeps its tools over the
+photo and uses a flat translucent black top bar. Sort by uses a native select over a 48 px
+icon with an accent for explicit order and a focus ring. Menu items are full-width,
+left-aligned rows in `--ink` and at least 48 px high on desktop. The category
+strip uses `--ink` and a text underline for the current category and `--ink-2`
+for other choices. Rail arrows use plain chevrons on a fine pointer when the
+rail overflows. A panel's primary action uses an accent fill with `--bg` text.
 
 Stream tiles and group covers share `--tile-radius`. Hovering a
 stream tile adds a fine inset frame and shows the selection ring; a
-selected tile has a 3 px accent outline and a filled check circle. Opened photos use object-fit contain
-and native videos keep native controls. Details is a plain 720 px column below the photo.
+selected tile has a 3 px accent outline and a filled check circle. A burst count uses a black
+badge at the tile's lower right. Opened photos use object-fit contain and videos keep native
+controls. Details is a 720 px column below the photo. Comments use 18 px text with the author
+and date below. A native Technical details disclosure holds file and camera information.
 Shortcuts is a plain panel: one 44 px row per key, the keys in 14 px monospace
 boxes with a 1 px `--line` border on the left and the action on the right. In
 the slideshow it sits on the bottom right on desktop and as the sheet on a phone.
 
-Search suggestions are one-line chips, the name and then the count in
-`--ink-2`, for tags, years, places and videos. Folders are 144 px group cards,
-cover, full relative path and count, in a horizontal rail. A suggestion with a zero count is
-not shown. The input's placeholder is Search. On search results the input stays
-above the photos, the query heading carries the count, and the bar has no
-magnifier; a click outside the input and suggestions closes them. Select photos
-appears only when there are results, and no match offers Edit search.
+Search uses one rounded surface for the input, Search and Clear search. Suggestions show chips
+for tags, years, places and videos with positive counts. Folder cards are 144 px wide and show
+a cover, the folder name and count. The full relative path names the link. Results keep the
+input above the grid. On phones the count and Select photos share one row. The heading
+remains accessible and appears when the input contains an unfinished draft so people
+can identify the results they are about to select.
 
 Year and card scrollers use native mandatory snap with normal stops. Travel can
 pass intermediate cards, then settle at a discrete reachable position. Buttons
 move about a viewport on a fine pointer and swipes move rails on touch, so rails
-hide their native scrollbar and keep 8 px under the captions. The folder
-suggestion rail has no arrows and keeps a thin scrollbar on a fine pointer. V1 adds no smooth
-programmatic animation, spring physics or perpetual RAF. Wheel/touch remain
-native and tall sections stay readable. Photo/search grids do not use year snap.
+hide their native scrollbar and keep 8 px under the captions. The desktop footer sits at
+the end of the last page of lanes. The phone tab layout collapses the footer while it
+remains a snap target. The folder suggestion rail keeps a thin scrollbar on a fine pointer.
+Wheel and touch stay native. Tall sections allow reading between snap points.
+Photo and search grids scroll freely.
 
 Animations default off. Settings exposes Animations for retained fades,
 panel motion and the viewer's photo resize. The operating system’s reduced-motion preference overrides
@@ -79,21 +79,24 @@ this switch.
 Tool labels default on. Settings → Tool labels off shows the viewer toolbox as
 icons only. The choice persists through the same preference module.
 
-Annotations default off. Settings then Debug then Show annotations gates boxes
+Annotations default off. Settings opens with Debug collapsed. Show annotations gates boxes
 and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
 Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
 
+Share uses a 400 px side panel on desktop and a full-width sheet at half the viewport height
+on phones. The sheet has 16 px top corners and a handle that expands it. Copy link and the
+available device share button span the panel. Direct destinations use a two-column grid.
+
 Budgets are 3905 handwritten lines and 463000 shipped JavaScript bytes.
-Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
-partial next-card cues, no page-wide horizontal overflow and keyboard/touch
-paths. V1 has no WebGL/atlas/frame-interval acceptance.
+Acceptance uses 320 and 390 px portrait phones, an 844 by 390 px landscape phone,
+and 1440 by 900 and 1920 by 1080 px desktop views. Check readable cards, the partial
+next card, horizontal overflow, and keyboard and touch paths.
 
 ## Later advanced visual target
 
-The following language includes planned group mosaics, WebGL transitions,
-slideshow effects. It does not apply those
-requirements to V1. Shared neutral tokens remain useful in both scopes.
+This target defines further layout changes, WebGL transitions and slideshow effects.
+Shared neutral tokens apply in both scopes.
 
 ### Color and type
 
@@ -113,8 +116,8 @@ Use the same language across Home, rails, photos, viewer and editing.
 | `--accent` | `#dfc99e` | Focus and selected state |
 | `--danger` | `#ff9b8e` | Named errors |
 | `--space-1` to `--space-5` | `4`, `8`, `16`, `24`, `32` px | Spacing scale for gaps and padding |
-| `--content` | `1200px` | Content width of every screen's column, the photo stream included |
-| `--gutter` | `max(16px, (100cqw - 1200px) / 2)` | Inline padding that centres the column inside its screen |
+| `--content` | `1680px` | Shared content width in the gallery stylesheet |
+| `--gutter` | `max(16px, (100cqw - 1680px) / 2)` | Inline padding that centres the column inside its screen |
 | `--tile-radius` | `0` | Corner radius of photo tiles and group covers |
 
 `:root` sets `color-scheme: dark`, so native scrollbars and form controls

@@ -7,16 +7,24 @@ retain their existing CLI/server boundary.
 
 ## V1 release flows
 
-Browse: Home category choice, vertical year section, horizontal group card,
-ordinary photo grid, then viewer. A category and group are two selections to
-reach photos. All photos opens `/photos?q=` directly. People groups faces on its
-own; Trips needs supplied tags.
+Browse. From [Home](SCREENS.md#v1-release-screens), choose a category, scroll to a year
+and pick a group card. Open a photo in the group's grid. All photos or the phone's Photos
+tab opens `/photos?q=` directly. On this day opens photos from today's date in an earlier
+year. People groups faces automatically. Trips uses journey tags.
 
-Find: Home Search, one inline input, submit, photos beneath it, open a photo.
-Browser Back or viewer Escape restores query, draft and photo position. An empty submission opens All
-photos, not the Home root. Home from a photo shows category choices and the
-year rows. Browser Back on that Home restores the previous exact photo/query.
-Category, group, viewer and map have no global Search control.
+Find. Open Search on Home or use the phone's Search tab. Type in the inline input or
+choose a suggestion. The results appear below the input. If none match, the input
+keeps your query and Edit search opens suggestions. An empty submission opens All photos.
+Editing the input leaves the submitted results in place until the next search.
+Use Home to reach categories from results. When navigation is disabled the categories
+stay above the results. Browser Back or viewer Escape restores the
+prior query, draft and photo position. Browser Back from Home restores the photo and its query.
+
+Sort and move through photos. Choose the Sort by icon on [Photos or search results](SCREENS.md#v1-release-screens).
+Pick a direction for photo date, file name, modification time or file status change time.
+The URL keeps the order with the current filter. Automatic clears the explicit order.
+On a phone, drag the right-edge slider after scrolling to reach a distant part of the list.
+Tap a burst count to open its shots in the grid.
 
 Slide: native vertical year scrolling and horizontal group scrolling settle at
 discrete positions. Flings can pass intermediate stops. Viewport-step buttons
@@ -30,15 +38,30 @@ Home/panel changes. Browsing a group never activates selection.
 Name this person on an Unnamed person list tags every loaded photo
 `person/<name>`, and the group's other photos follow.
 
-Follow a user's tags: Open Settings → Users, then tick Show their tags on that user's row.
-Their tags join Albums, Details and the Tag panel.
+Follow a user's tags. Open Settings, choose Users and tick Show tags on that user's row.
+Their tags join Albums, Details and Edit tags.
 
-Inspect: normal photo/Details shows no raw detection output. Settings then Debug
-then Show annotations explicitly enables supported diagnostic boxes/rows.
+Inspect. Open [Details](SCREENS.md#v1-release-screens) below the photo for the date, location
+and tags. Expand Technical details for dimensions, exposure, files and the photo ID.
+In Settings, expand Debug and switch on Show annotations for diagnostic boxes and data.
 Turning it off immediately removes them and persists the explicit off choice.
 Default is off, legacy true preferences do not grant consent, and shared scope
 never expands into diagnostic or global navigation. Existing zoom, video,
 originals and ordinary copied-link behavior remain.
+
+Comment. Open Details, write in Add a comment and choose Post. The newest comment
+appears first with the author and date below its text. If you choose Delete on your
+own comment, confirm to remove it.
+
+Share a photo. Open Share in the viewer. If you can create a public photo link, choose
+how long it works, add a name if desired and choose Create link. Copy the address or
+send it with the device share menu, WhatsApp, Facebook, X or Email. Anyone with a
+public photo link can open that photo. Confirm Stop sharing to end it early.
+If Share offers the gallery address, the recipient needs gallery access.
+
+Find similar photos. Choose Similar in the viewer. Scroll down to another moment or
+across to the photos in one moment. Open a photo, choose Open all for that group
+or choose List for the flat result.
 
 Play: choose the Play icon in the bar, or press `p` or the remote's play key, on
 Home, Photos, search results or the viewer. The slideshow plays that list on black, each photo for the
@@ -54,24 +77,28 @@ press Enter, press `p`, step with the arrow keys, pause with Space or the play
 key, and leave with Escape. `?` lists the keys of the current screen, and Escape
 closes the list.
 
-Sign in: when address rules require credentials, a request without them gets the sign-in page. Choose Continue
-with Google or Facebook, or enter your username and password. The sign-in
-page links to Privacy and Terms. A person without an account at the gallery opens the invite link
-an admin sends, which binds the provider account to their user at the first
-sign-in. The session lasts 30 days, and a server restart ends it. Sign out is
-on the account page.
+Sign in. When address rules require credentials, choose a configured provider or open
+Sign in with a password and submit your credentials. The password form is already visible
+when the gallery has no providers. After a password error, the form stays open for retry.
+Privacy and Terms are available from the footer. The session lasts 30 days, and a server
+restart ends it. Sign out is on the account page.
 
 Account: Settings then Account opens `/auth/`. The user sets a name and a
 picture, and changes the password. In the viewer, Use as my picture opens that
 page with the photo filled in. A password change needs the current password
 when one is set.
 
-Administer: an admin opens Settings, then Admin at `/admin/`. Users lists everyone; Create user adds one
-with a filter, and a user's page changes access or the password, unlinks a provider or deletes the user.
-Access shows the Who sees what table. Links lists every photo link and stops any of them.
+Administer. Open Settings, then Admin at `/admin/`. Choose Users and Create user to
+add a user with a filter. Open a user to edit access or the password, unlink a provider
+or delete the user. The link above the title returns to the list. Use Access to compare
+visible photos and scroll the table within its labelled region. Open Links, then a link,
+to visit the photo or stop sharing.
 
-Invite: an admin opens Admin, then Invites, and chooses Create invite. A link name gives a link that can be
-said aloud. The invite's page emails the link in a ready message, counts its uses and revokes it.
+Invite. Open Admin, choose Invites and create an invite. You can give it a name that
+the recipient can type. Open the saved invite and use Email this invite to prepare a message.
+The recipient opens the link and signs in with a provider on the Join Reveries page.
+The first sign-in creates the gallery user and spends one use. The invite page shows
+uses and offers Revoke invite.
 
 A saved admin change holds on the next request. A user who is
 deleted, or whose existing password or provider link changes, loses their sessions.
@@ -87,6 +114,12 @@ visual-viewport browser checks name their limits; physical OS keyboard behavior
 remains unverified without device access. Graphics acceptance belongs only
 to the later target. A keyboard-only path, Home, Tab, Enter, `p`, the arrow
 keys and Escape, is part of V1.
+
+Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
+[grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
+[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx) and
+[photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
+[password sign-in](tests/e2e/specs/auth.spec.js) and the [Admin console](tests/e2e/specs/admin.spec.js).
 
 ## Later advanced user flows
 

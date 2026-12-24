@@ -127,6 +127,7 @@ describe('phone sheets', () => {
         () => userEvent.click(document.querySelector('.menu-backdrop')!, {position: {x: 10, y: 10}}),
       ]) {
         await userEvent.click(opener)
+        if (name === 'Settings') await userEvent.click(screen.getByText('Debug'))
         await waitFor(expectSheet)
         expect(document.querySelectorAll('.menu-actions')).toHaveLength(1)
         await close()
@@ -157,12 +158,12 @@ describe('desktop', () => {
     renderGallery('/')
     await screen.findByRole('button', {name: 'All photos'})
     expect(tabs()).toBeNull()
-    expect(screen.getByRole('contentinfo')).toBeTruthy()
+    expect(await screen.findByRole('contentinfo')).toBeTruthy()
     for (const name of ['Search', 'Settings']) expect(screen.getAllByRole('button', {name})).toHaveLength(1)
     await userEvent.click(button('Settings'))
     expect(box('.menu-actions').width).toBeLessThan(400)
     expect(box('.menu-actions').top).toBeLessThan(80)
-    expect(within(screen.getByRole('group', {name: 'Actions'})).getByRole('link', {name: 'About'}).getAttribute('href')).toMatch(/\/about$/)
+    expect(within(screen.getByRole('group', {name: 'Settings'})).getByRole('link', {name: 'About'}).getAttribute('href')).toMatch(/\/about$/)
   })
 
   it('shows one Home button on a list', async () => {

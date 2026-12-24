@@ -20,15 +20,14 @@ export function NavBar({children}: {children?: ReactNode}) {
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
-  const showSort = !window.__homeGallery?.shareSession &&
-    (route.name === 'photos' || route.name === 'search' && !!route.query)
+  const showSort = !window.__homeGallery?.shareSession && (route.name === 'photos' || route.home && route.query)
   const order = pageQuery === route.query ? page.orderBy : undefined
   const sort = order ? order.key ? `${order.key} ${order.direction}` : 'custom' : ''
   function setSort(value: string) {
     const filter = route.query.slice(0, order?.start).trimEnd()
     const query = value ? [filter, `order by ${value}`].filter(Boolean).join(' ') : filter
     app.lastViewed.current = ''
-    go(route.name === 'search' && query ? searchPath(query) : photosPath(query))
+    go(route.home && query ? searchPath(query) : photosPath(query))
   }
   if (selectMode && panel === 'tag') return null
   return <header className={`gallery-bar ${route.category && !text ? 'in-tabs' : ''} ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
@@ -46,8 +45,8 @@ export function NavBar({children}: {children?: ReactNode}) {
       {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
-      {showSort && <select aria-label="Sort by" value={sort}
-        disabled={pageQuery !== route.query || loading || !!error}
+      {showSort && <label className="icon sort-control" title="Sort by"><Icon name="sort" />
+      <select aria-label="Sort by" value={sort} disabled={pageQuery !== route.query || loading || !!error}
         onChange={event => setSort(event.target.value)}>
         <option value="">Automatic</option>
         {sort === 'custom' && <option value="custom" disabled>Custom order</option>}
@@ -59,10 +58,10 @@ export function NavBar({children}: {children?: ReactNode}) {
         <option value="mtime asc">File modified · Oldest first</option>
         <option value="ctime desc">File status changed · Newest first</option>
         <option value="ctime asc">File status changed · Oldest first</option>
-      </select>}
+      </select></label>}
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
-      {canSearch && !route.query && <button className={route.home ? "icon in-tabs primary" : "icon in-tabs"} aria-label="Search" title="Search"
+      {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}

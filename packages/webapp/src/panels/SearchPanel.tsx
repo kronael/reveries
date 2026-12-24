@@ -21,7 +21,7 @@ export function SearchPanel() {
   }
   const folders = data?.directories.filter(row => row.count > 0) || []
   return <>
-    <p>Describe a photo, or choose a tag, folder or date.</p>
+    <p className="sr-only">Describe a photo, or choose a tag, folder or date.</p>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading suggestions…</p>}
     {data && <>
@@ -32,7 +32,7 @@ export function SearchPanel() {
           onClick={event => { event.preventDefault(); submit(row.query) }}>
           <div className="group-cover">{row.cover &&
             <img src={toAbsoluteUrl(`files/${row.cover}`)} alt="" />}</div>
-          <strong>{row.path!.split('/').pop()}</strong>
+          <strong>{row.path!.split('/').pop()}</strong>{' '}
           <small>{plural(row.count, 'item')}</small>
         </a>)}</div></section>}
       {!disabled('date') && rows('Years', data.years)}

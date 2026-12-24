@@ -58,6 +58,7 @@ describe('standalone map', () => {
     const credit = document.querySelector('.leaflet-control-attribution')!
     expect(getComputedStyle(credit).backgroundColor).toBe('rgb(33, 33, 30)')
     expect(getComputedStyle(credit).color).toBe('rgb(190, 187, 178)')
+    expect(credit.querySelector('a')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     expect(document.querySelector('.map-message')!.getBoundingClientRect().bottom)
       .toBeLessThanOrEqual(credit.getBoundingClientRect().top)
     await page.viewport(1000, 700)

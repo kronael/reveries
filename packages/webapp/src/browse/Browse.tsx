@@ -253,7 +253,7 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
           }} /> : <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
-          {!photo && <><strong>{group.title}</strong>
+          {!photo && <><strong>{group.title}</strong>{' '}
             <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
               {plural(group.count, 'item')}</small></>}
         </Card>
@@ -268,10 +268,9 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
 }
 
 export function Browse() {
-  const {route, panel, openPanel, page, position, disabled, loading, editable,
+  const {route, panel, openPanel, page, position, disabled, loading, editable, searchText,
     startSelection, selectMode, refresh, refreshAll, locationKey} = useAppContext()
   const home = useBrowse('home')
-  const showHomeFooter = route.home && !route.query && !!window.__homeGallery?.user
   const categories = (home.data?.categories || []).filter(row =>
     !(row.key === 'years' && disabled('date') || row.key === 'people' &&
       (disabled('people') || disabled('tag')) || row.key === 'trips' &&
@@ -360,7 +359,7 @@ export function Browse() {
       <h1>Users</h1>
       {window.__homeGallery?.user?.admin && <a href={toAbsoluteUrl('admin/')}>Manage users</a>}
       <p>Show personal tags in Albums, Details and Edit tags.</p>
-    </header> : route.name !== 'similar' && <Categories rows={categories} category={category} />}
+    </header> : (route.name === 'browse' || route.home && (!route.query || disabled('nav'))) && <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home && <div className="inline-search"><SearchInput />{suggestions}</div>}
     {canMerge && <div className="person-merge">
       {selected ? <>
@@ -374,7 +373,7 @@ export function Browse() {
       {mergeError && <span role="alert">{mergeError}</span>}
     </div>}
     {!category ? (home.data || route.query) && <>
-      <div className="search-caption"><h2>{route.query ? page.title : 'Recent photos'}</h2>
+      <div className="search-caption" data-draft={searchText !== route.query || undefined}><h2>{route.query ? page.title : 'Recent photos'}</h2>
         {!loading && page.total > 0 && <span>{countLabel(page)}</span>}
         {editable && !selectMode && (page.total > 0 || (route.query && loading)) &&
           <button disabled={loading} onClick={startSelection}>Select photos</button>}
@@ -393,8 +392,8 @@ export function Browse() {
       {sections.data && !sections.data.total && <p>{category === 'users' ? 'No users to show' : 'No photos in this category'}</p>}
       {sections.data && (sections.data.offset + (sections.data.sections?.length ?? 0) < sections.data.total
         ? <button onClick={() => setOffset(offset + 48)}>Next {category === 'users' ? 'users' : 'years'}</button>
-        : !showHomeFooter && <SiteFooter />)}
+        : <SiteFooter />)}
     </div>}
-    {showHomeFooter && <SiteFooter />}
+    {!category && route.home && !route.query && window.__homeGallery?.user && <SiteFooter />}
   </main>
 }

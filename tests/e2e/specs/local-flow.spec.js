@@ -219,7 +219,7 @@ test('plain browse rails and native media gestures use real previews', async ({b
   })
   expect(fonts.length).toBeGreaterThan(0)
   for (const font of fonts) expect(font.after).toBe(font.before * 2)
-  await page.setViewportSize({width: 320, height: 300})
+  await page.setViewportSize({width: 320, height: 270})
   const years = page.locator('.year-sections')
   await expect.poll(() => years.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(120)
   const horizontal = await rail.evaluate(node => node.scrollLeft)

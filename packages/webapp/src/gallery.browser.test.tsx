@@ -57,7 +57,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(sort.value).toBe('filename desc'))
   })
 
-  it('replaces only the authored clause on a Search reload', async () => {
+  it.each(['/search/', '/?q='])('replaces only the authored clause on a Search reload at %s', async path => {
     seed()
     const filter = '  tag:"😀 order by date"'
     const custom = `${filter} order by width asc`
@@ -67,7 +67,7 @@ describe('gallery routes', () => {
         query === filter ? undefined : {start: filter.length + 1, key: 'ctime', direction: 'asc'}
       return HttpResponse.json({...searchPage([]), orderBy})
     }))
-    renderGallery(`/search/${encodeURIComponent(custom)}`)
+    renderGallery(path + encodeURIComponent(custom))
     const sort = screen.getByRole<HTMLSelectElement>('combobox', {name: 'Sort by'})
     await waitFor(() => expect(sort.value).toBe('custom'))
     await userEvent.selectOptions(sort, 'ctime asc')
@@ -671,13 +671,20 @@ describe('gallery routes', () => {
   it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {
     await page.viewport(width, height)
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
-      searchPage: searchPage(Array.from({length: 30}, (_, index) => item({id: `photo-${index}`})))}
+      searchPage: {...searchPage(Array.from({length: 30}, (_, index) => item({id: `photo-${index}`}))), notice: 'Text matches only'}}
     renderGallery('/photos?q=')
     const stream = await screen.findByLabelText('Photo stream')
     await screen.findAllByRole('button', {name: /^Open /})
     const style = getComputedStyle(stream)
     const right = stream.getBoundingClientRect().left + stream.clientWidth - parseFloat(style.paddingRight)
-    expect(right - stream.getBoundingClientRect().left - parseFloat(style.paddingLeft)).toBeLessThanOrEqual(1200)
+    expect(stream.getBoundingClientRect().width).toBe(width)
+    const notice = screen.getByText('Text matches only')
+    expect(stream.getBoundingClientRect().top).toBe(notice.getBoundingClientRect().bottom)
+    expect(stream.getBoundingClientRect().bottom).toBe(screen.getByRole('main').getBoundingClientRect().bottom)
+    expect([style.paddingLeft, style.paddingRight]).toEqual(['0px', '0px'])
+    const first = document.querySelectorAll('.tile')
+    expect(first[0].getBoundingClientRect().left).toBe(0)
+    expect(first[1].getBoundingClientRect().left - first[0].getBoundingClientRect().right).toBe(2)
     for (const tile of document.querySelectorAll('.tile'))
       expect(tile.getBoundingClientRect().right).toBeLessThanOrEqual(right + 1)
     expect(stream.scrollWidth).toBeLessThanOrEqual(stream.clientWidth)

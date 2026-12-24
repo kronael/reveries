@@ -18,7 +18,7 @@ export function List() {
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? new Set(page.items.map(item => item.id)) : open)
     return fluent(stacks.map(stack => stack.item), {width: width || window.innerWidth,
-      padding: phone ? 2 : 4, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260, maxPotraitHeight: phone ? 200 : 320})
+      padding: 2, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260, maxPotraitHeight: phone ? 200 : 320})
       .map(row => ({...row, columns: row.columns.map(cell =>
         ({...cell, index: stacks[cell.index].end, members: stacks[cell.index].members}))}))
   }, [page.items, width, phone, open, selectMode])
@@ -42,12 +42,12 @@ export function List() {
   const date = dragged !== null ? page.months?.filter(month => month.offset <= dragged).at(-1)?.month || ''
     : page.months ? page.items[visible]?.date.slice(0, 7) || '' : ''
   return <main className="stream">
-    {error && <div role="alert">{error}
+    {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
     {loading && <p role="status" className="loading">Loading photos…</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
-      <p>{route.query ? `No photos match ${route.query}.` : 'No photos yet.'}</p>
+      <p>{route.query ? route.home ? 'No photos found.' : `No photos match ${route.query}.` : 'No photos yet.'}</p>
       {!(route.home && panel === 'search') && <button className="primary" onClick={() => {
         if (!route.query) void reset()
         else if (route.home) openPanel('search')

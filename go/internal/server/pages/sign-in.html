@@ -12,15 +12,18 @@
   <a class="button secondary" href="{{.Href}}">Continue with {{.Label}}</a>
   {{end}}
   {{end}}
-  {{if not .Invite}}<details class="password-sign-in"{{if or .Error (not .Providers)}} open{{end}}>
+  {{if not .Invite}}
+  {{if .Providers}}<details class="password-sign-in"{{if .Error}} open{{end}}>
     <summary>Sign in with a password</summary>
+  {{end}}
     {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
-    <form method="post" action="{{.AssetBase}}auth/sign-in">
+    <form method="post" action="{{.AssetBase}}auth/sign-in" aria-label="Sign in with a password">
       <input type="hidden" name="return" value="{{.Return}}">
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
       <button class="primary">Sign in</button>
     </form>
-  </details>{{end}}
+  {{if .Providers}}</details>{{end}}
+  {{end}}
 </div>
 {{end}}

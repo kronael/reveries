@@ -45,7 +45,7 @@ export function Menu({tab = false}: {tab?: boolean}) {
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={settings ? 'settings' : 'more'} />}{tab && label}</button>
     {open && <><div className="menu-backdrop" onClick={dismiss} />
-    <div className="menu-actions" role="group" aria-label="Actions">
+    <div className="menu-actions" role="group" aria-label={label}>
       {settings ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
         {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
@@ -58,10 +58,10 @@ export function Menu({tab = false}: {tab?: boolean}) {
         <button onClick={() => openPanel('help')}>Shortcuts</button>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
         <a href={toAbsoluteUrl('about')}>About</a>
-        <details open><summary>Debug</summary>
-        {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
-          onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
-      </details></> : <>
+        {!disabled('annotation') && <details><summary>Debug</summary>
+          <label><input type="checkbox" checked={showAnnotations}
+            onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>
+        </details>}</> : <>
         {tagChanges}
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}

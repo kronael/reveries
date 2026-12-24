@@ -564,7 +564,7 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 			t.Errorf("a fixed width of %dpx does not fit a 390px phone with 20px gutters", width)
 		}
 	}
-	if !strings.Contains(body, `<div class="scroll">`+"\n<table>") {
+	if !strings.Contains(body, `<div class="scroll" role="region" aria-labelledby="access-label" tabindex="0">`+"\n<table>") {
 		t.Error("the who-sees-what table is not inside the scrolling wrapper")
 	}
 	list := getPage(gallery.routes(), "/admin/", "root:rootpw")

@@ -9,7 +9,7 @@
   <a href="{{.AssetBase}}">Gallery</a>
 </nav>
 <div class="console-page">
-{{if .Parent}}<p class="crumbs"><a href="{{.Base}}{{.ParentPath}}">{{.Parent}}</a> / {{.Title}}</p>{{end}}
+{{if .Parent}}<p class="crumbs"><a href="{{.Base}}{{.ParentPath}}">{{.Parent}}</a></p>{{end}}
 <header class="page-heading">
   <h1>{{.Title}}{{if .Count}} <small>({{.Count}})</small>{{end}}</h1>
   {{if and .Editable (eq .View "users")}}<a class="button primary" href="{{.Base}}create-user">Create user</a>{{end}}
@@ -221,8 +221,8 @@
 {{end}}
 
 {{define "access"}}
-<p class="note">Visible photos per user.</p>
-<div class="scroll">
+<p class="note" id="access-label">Visible photos per user.</p>
+<div class="scroll" role="region" aria-labelledby="access-label" tabindex="0">
 <table>
   <thead>
     <tr><th scope="col"></th>{{range .Columns}}<th scope="col">{{.}}</th>{{end}}</tr>

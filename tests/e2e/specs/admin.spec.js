@@ -31,10 +31,10 @@ test.describe('the admin page', () => {
     await context.dispose()
   })
 
-  test('fits a 390 px phone with no sideways page scroll', async ({ browser }) => {
+  for (const width of [320, 390]) test(`fits a ${width} px phone with no sideways page scroll`, async ({ browser }) => {
     const context = await browser.newContext({
       baseURL,
-      viewport: { width: 390, height: 844 },
+      viewport: { width, height: 844 },
     })
     await signIn(context, baseURL, owner)
     const page = await context.newPage()
@@ -48,7 +48,17 @@ test.describe('the admin page', () => {
         window: window.innerWidth,
       }))
       expect(widths.page, path).toBeLessThanOrEqual(widths.window)
+      if (path === 'admin/create-user') {
+        const label = page.locator('label').filter({ has: page.getByRole('checkbox', { name: 'Admin' }) })
+        expect((await label.boundingBox()).height).toBeGreaterThanOrEqual(44)
+      }
     }
+    const region = page.getByRole('region', { name: 'Visible photos per user.' })
+    await region.focus()
+    await expect(region).toBeFocused()
+    await expect(region.getByRole('table')).toBeVisible()
+    const first = region.getByRole('rowheader').first()
+    expect((await first.boundingBox()).width).toBeGreaterThanOrEqual(112)
     await context.close()
   })
 })
