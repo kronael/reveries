@@ -381,3 +381,23 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .site-footer a:hover { background: transparent; text-decoration: underline; }
 .site-footer img { width: 24px; height: 24px; }
 
+.fast-scroll { display: none; }
+@media (max-width: 767px) {
+  .fast-scroll {
+    display: block; position: absolute; z-index: 5; right: 0; top: 0; width: 32px; height: 100%; min-height: 0; margin: 0; padding: 0;
+    border: 0; background: none; appearance: none; writing-mode: vertical-lr; opacity: 0; pointer-events: none; touch-action: none;
+    transition: opacity 150ms;
+  }
+  .fast-scroll:is(.active, :focus-visible) { opacity: 1; }
+  .fast-scroll::-webkit-slider-thumb {
+    appearance: none; width: 32px; height: 56px; border: 8px solid transparent; border-right-width: 4px; border-radius: 24px;
+    background: var(--accent) padding-box;
+  }
+  .fast-scroll::-moz-range-thumb {
+    box-sizing: border-box; width: 32px; height: 56px; border: 8px solid transparent; border-right-width: 4px; border-radius: 24px;
+    background: var(--accent) padding-box;
+  }
+  .fast-scroll.active::-webkit-slider-thumb { pointer-events: auto; }
+  .fast-scroll.active::-moz-range-thumb { pointer-events: auto; }
+  .scrubber { right: 40px; top: calc(28px + var(--at) * (100% - 56px)); transform: translateY(-50%); }
+}

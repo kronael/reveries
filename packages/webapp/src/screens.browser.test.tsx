@@ -761,6 +761,42 @@ describe('responsive screens', () => {
     })
   })
 
+  it('scrolls fast through a long list with the phone slider and names the month', async () => {
+    await page.viewport(390, 844)
+    const items = (offset: number) => Array.from({length: 200}, (_, index) => item({id: `photo-${offset + index}`}))
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: {...searchPage(items(0), 0, 1000),
+      months: [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]}}
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const offset = Number(new URL(request.url).searchParams.get('offset'))
+      return HttpResponse.json({...searchPage(items(offset), offset, 1000),
+        months: [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]})
+    }))
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const slider = screen.getByRole<HTMLInputElement>('slider', {name: 'Scroll through photos'})
+    const edge = slider.getBoundingClientRect()
+    expect(document.elementFromPoint(edge.left + 16, edge.top + 28)).not.toBe(slider)
+    act(() => fireEvent.scroll(screen.getByLabelText('Photo stream')))
+    await waitFor(() => expect(document.elementFromPoint(edge.left + 16, edge.top + 28)).toBe(slider))
+    expect(document.elementFromPoint(edge.left + 16, edge.top + edge.height / 2)).not.toBe(slider)
+    expect(edge.right).toBe(390)
+    fireEvent.change(slider, {target: {value: '800'}})
+    const pill = screen.getByRole('button', {name: /Browse dates: 2022-08, 801 of 1000/})
+    expect(pill.textContent).toBe('2022-08')
+    const box = pill.getBoundingClientRect()
+    expect(Math.abs((box.top + box.height / 2 - edge.top - 28) / (edge.height - 56) - 0.8)).toBeLessThan(0.02)
+    expect(box.right).toBeLessThanOrEqual(358)
+    await waitFor(() => expect(tile('photo-800')).toBeTruthy())
+    expect(Number(slider.value)).toBeGreaterThanOrEqual(796)
+  })
+
+  it('leaves the slider out on a desktop', async () => {
+    seed(100)
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    expect(screen.queryByRole('slider', {name: 'Scroll through photos'})).toBeNull()
+  })
+
   it('uses position for unordered results and shows a named context with its seed thumbnail', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'similar:seed'
