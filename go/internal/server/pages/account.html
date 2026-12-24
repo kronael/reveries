@@ -20,11 +20,14 @@
 </section>
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to change your account here.</p>{{else}}
 <section>
-  <h2>Name and picture</h2>
+  <h2>Name</h2>
   <form method="post" action="account">
     <label>Name<input name="name" value="{{.Name}}" autocomplete="name"></label>
-    <button class="primary" type="submit">Save</button>
+    <button class="primary" type="submit">Save name</button>
   </form>
+</section>
+<section>
+  <h2>Picture</h2>
   {{if .Proposed.ID}}
   <form method="post" action="account">
     <img src="{{.Proposed.Preview}}" alt="Proposed picture">

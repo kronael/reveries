@@ -6,7 +6,7 @@ import (
 	"github.com/kronael/reveries/go/internal/server/pages"
 )
 
-var buildVersion = "development"
+var buildVersion = "1.20.0"
 
 func (gallery *Gallery) handleAbout(writer http.ResponseWriter, _ *http.Request) {
 	metadata := currentBuildMetadata()

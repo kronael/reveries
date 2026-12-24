@@ -27,14 +27,14 @@ export const MediaViewImage = (props) => {
   }, [appConfig])
 
   const imgRect = useClientRect(imgRef);
-  const src = useZoomableSrc(imgRect, media, downloadableIndices, zoomFactor, smallUrl)
+  const [src, setSrc, best] = useZoomableSrc(imgRect, media, downloadableIndices, zoomFactor, smallUrl)
   usePrevNextLoading(prev, next, imgRect)
 
   return (
     <>
       <div className="relative w-full h-full">
         <img aria-hidden="true" alt="" className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={smallUrl} />
-        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} />
+        <img ref={imgRef} alt={media.files?.[0]?.filename || 'Media image'} className="absolute object-contain w-full h-full -translate-x-1/2 -translate-y-1/2 top-1/2 left-1/2" src={src} onError={() => best && best !== src ? setSrc(best) : props.onError()} />
         {showAnnotations && <MediaAnnotations media={props.media} imgRef={imgRef} src={src} />}
       </div>
     </>
@@ -103,38 +103,23 @@ function getRequiredSize(rect: {width: number, height: number}, media: {width: n
   return requiredSize
 }
 
-function useZoomableSrc(imgRect: DOMRect | null, media: any, downloadableIndices: string[], zoomFactor, initialSrc: string) {
+/** Shows the small preview until the best one is here. A failed image tries the best one itself. */
+function useZoomableSrc(imgRect: DOMRect | null, media: any, downloadableIndices: string[], zoomFactor: number, initialSrc: string) {
   const [src, setSrc] = useState(initialSrc)
+  const best = imgRect && media?.width && media?.height ? getRequiredMediaPreview(
+    getMediaPreviews(media, zoomFactor > 1 ? downloadableIndices : []), getRequiredSize(imgRect, media, zoomFactor))?.url : undefined
 
   useEffect(() => {
-    if (!imgRect || !media?.width || !media?.height) {
-      return
-    }
-
-    const requiredSize = getRequiredSize(imgRect, media, zoomFactor)
-    const previews = getMediaPreviews(media, zoomFactor > 1 ? downloadableIndices : [])
-    const preview = getRequiredMediaPreview(previews, requiredSize)
-    if (!preview || preview.url == src) {
-      return
-    }
-
-    function handleLoad() {
-      if (!preview) {
-        return
-      }
-      setSrc(preview.url)
-    }
-
+    if (!best || best === src) return
+    const show = () => setSrc(best)
+    if (!src) return show()
     const img = new Image()
-    img.addEventListener('load', handleLoad)
-    img.src = preview.url
+    img.addEventListener('load', show)
+    img.src = best
+    return () => img.removeEventListener('load', show)
+  }, [best])
 
-    return () => {
-      img.removeEventListener('load', handleLoad)
-    }
-  }, [imgRect, media, zoomFactor]);
-
-  return src
+  return [src, setSrc, best] as const
 }
 
 function usePrevNextLoading(prev, next, imgRect) {

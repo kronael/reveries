@@ -2,7 +2,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { renderGallery } from '../test/gallery'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
@@ -35,6 +35,19 @@ describe('standalone map', () => {
     const q = requests.find(url => url.searchParams.get('limit') === '1000')!.searchParams.get('q')!
     expect(q).toMatch(/^latitude in \[.+\] longitude in \[.+\] tag:summer$/)
     expect(screen.getByRole('button', {name: 'Marker'})).toBeTruthy()
+  })
+
+  it('shows only the failure when a refresh fails, and recovers on Retry', async () => {
+    let failing = true
+    worker.use(http.get('*/api/search.json', () => failing
+      ? new HttpResponse('down', {status: 500}) : HttpResponse.json(searchPage([]))))
+    renderGallery('/map')
+    await screen.findByRole('alert')
+    expect(screen.queryByText('No photos have a location.')).toBeNull()
+    failing = false
+    await userEvent.click(screen.getByRole('button', {name: 'Retry'}))
+    expect(await screen.findByText('No photos have a location.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('keeps the map credit readable and below the status', async () => {

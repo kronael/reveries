@@ -94,7 +94,7 @@ var mcpEntryID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 	handler := mcp.NewStreamableHTTPHandler(func(original *http.Request) *mcp.Server {
-		instance := mcp.NewServer(&mcp.Implementation{Name: "reveries", Version: defaultVersion}, nil)
+		instance := mcp.NewServer(&mcp.Implementation{Name: "reveries", Version: buildVersion}, nil)
 		read := func(ctx context.Context, target string) (json.RawMessage, error) {
 			return mcpREST(ctx, original, routes, http.MethodGet, target, nil)
 		}

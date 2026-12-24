@@ -119,7 +119,7 @@ test.describe('sign-in, admin, account and slideshow', () => {
           await page.goto('auth/')
 
           await page.getByLabel('Name', { exact: true }).fill(`Owner ${view}`)
-          await page.getByRole('button', { name: 'Save' }).click()
+          await page.getByRole('button', { name: 'Save name' }).click()
           await expect(page.getByText(`Owner ${view}`, { exact: true })).toBeVisible()
 
           await page.goto('photos?q=')

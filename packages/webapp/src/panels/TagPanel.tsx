@@ -50,13 +50,15 @@ export function TagPanel() {
     <small>Other gallery users can browse these tags in Settings → Users.</small></>}
     {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
-    <div className="chips">{chips.map(chip => <div key={chip.event.id}>
-      <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
-        onClick={() => void sendTag(chip.event)}>
-        {chip.error ? 'Retry' : 'Sending'} {chip.event.actions[0].value}
-      </button><small> {plural(chip.event.targetIds.length, 'photo')}</small>
-      {chip.error && <p role="alert">{chip.error}</p>}
-    </div>)}</div>
+    {!!chips.length && <section><h3>Not saved yet</h3><div className="chips">{chips.map(chip => {
+      const {action, value} = chip.event.actions[0]
+      return <div key={chip.event.id}>
+        <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
+          onClick={() => void sendTag(chip.event)}>
+          {chip.error ? 'Retry ' : ''}{action === 'addTag' ? 'adding' : 'removing'} {value} {action === 'addTag' ? 'to' : 'from'} {plural(chip.event.targetIds.length, 'photo')}
+        </button>
+        {chip.error && <p role="alert">{chip.error}</p>}</div>
+    })}</div></section>}
     {!names.size && !!targets.length &&
       <p>No tags on {targets.length === 1 ? 'this photo' : 'these photos'} yet.</p>}
     {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {

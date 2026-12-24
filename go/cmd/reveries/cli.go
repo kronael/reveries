@@ -21,8 +21,6 @@ import (
 	"github.com/kronael/reveries/go/internal/plugins"
 )
 
-const defaultVersion = "1.20.0"
-
 var (
 	buildCommit    string
 	buildCreated   string
@@ -476,7 +474,7 @@ func applyOptionEnv(
 
 func currentBuildMetadata() buildMetadata {
 	metadata := buildMetadata{
-		Version: defaultVersion, Commit: buildCommit,
+		Version: buildVersion, Commit: buildCommit,
 		Created: buildCreated, CreatedBy: buildCreatedBy,
 	}
 	if info, ok := debug.ReadBuildInfo(); ok {

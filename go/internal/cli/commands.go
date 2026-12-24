@@ -429,11 +429,11 @@ func AllCommands() []Command {
 				{
 					Name:     "api-server",
 					String:   true,
-					Describe: "ML API server URL",
+					Describe: "Inference service URL",
 				},
 				{
 					Name:     "api-server-timeout",
-					Describe: "ML API request timeout in seconds",
+					Describe: "Inference service request timeout in seconds",
 				},
 			},
 		},

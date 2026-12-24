@@ -30,7 +30,7 @@ func TestPolicyPagesArePublic(t *testing.T) {
 				`>Sign in with Google</a>`,
 			}},
 			{"/about", []string{
-				"<h1>About Reveries</h1>", "<dt>Version</dt><dd>development</dd>", "<dt>Commit</dt>",
+				"<h1>About Reveries</h1>", "<dt>Version</dt><dd>1.20.0</dd>", "<dt>Commit</dt>",
 				`href="https://github.com/kronael"`, `href="https://github.com/kronael/reveries"`,
 			}},
 			{"/privacy", []string{

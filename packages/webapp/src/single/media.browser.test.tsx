@@ -45,6 +45,34 @@ describe('media elements', () => {
     expect(alert.textContent).toBe('entry not foundRetry')
   })
 
+  it('says when a photo cannot load and loads it on Retry', async () => {
+    const previews = ['on/e0/none-image-preview-800.jpg']
+    const shownPhoto = '.viewer-media img:not([aria-hidden])'
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one', previews})])}
+    renderGallery('/view/one')
+    fireEvent.error(document.querySelector(shownPhoto)!)
+    expect((await screen.findByRole('alert')).textContent).toContain("Photo couldn't load.")
+    expect(document.querySelector('.viewer-media img')).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Retry'}))
+    expect(document.querySelector('.viewer-media img')).toBeTruthy()
+  })
+
+  it.each([[[320, 1920], 'works'], [[320, 1920], 'fails'], [[1920], 'fails']] as const)(
+    'a photo whose small size fails: sizes %j, the largest %s', async (sizes, largest) => {
+      const pixel = await (await fetch('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')).arrayBuffer()
+      worker.use(http.get('*/files/*', async ({request}) => {
+        if (request.url.includes('1920') && largest === 'works') return HttpResponse.arrayBuffer(pixel, {headers: {'Content-Type': 'image/gif'}})
+        await delay(request.url.includes('1920') ? 20 : 80)
+        return new HttpResponse(null, {status: 404})
+      }))
+      const onError = vi.fn()
+      render(<div style={{width: 800, height: 600}}><MediaViewImage onError={onError} media={item({id: largest,
+        width: 4000, height: 3000, previews: sizes.map(size => `on/e0/${largest}${sizes.length}-image-preview-${size}.jpg`)})} /></div>)
+      if (largest === 'fails') return waitFor(() => expect(onError).toHaveBeenCalled())
+      await waitFor(() => expect(document.querySelector<HTMLImageElement>('img:not([aria-hidden])')!.src).toContain('1920'))
+      expect(onError).not.toHaveBeenCalled()
+    })
+
   it('titles the browser tab with the viewer position', async () => {
     seedViewer()
     renderGallery('/view/one')

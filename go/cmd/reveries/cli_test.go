@@ -400,7 +400,7 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 		in:         strings.NewReader(""),
 		out:        &bytes.Buffer{},
 		err:        &bytes.Buffer{},
-		env:        map[string]string{},
+		env:        map[string]string{"HOME": t.TempDir()},
 		workingDir: workingDir,
 		homeDir:    t.TempDir(),
 		galleryDir: galleryDir,
