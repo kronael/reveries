@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf16"
 
+	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/query"
 )
 
@@ -16,11 +17,8 @@ func listName(text string) (title string, nameable bool, orderOffset *int) {
 	if trimmed == "" {
 		return "All photos", false, nil
 	}
-	parsed, err := query.Parse(text)
+	parsed, err := plugins.ParseSearch(text)
 	if err != nil {
-		if !strings.ContainsAny(trimmed, ":=<>~") {
-			return "Results for “" + trimmed + "”", false, nil
-		}
 		return trimmed, false, nil
 	}
 	if parsed.HasOrderBy {

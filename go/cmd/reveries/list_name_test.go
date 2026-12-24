@@ -8,6 +8,9 @@ func TestListNameReportsAuthoredOrderOffset(t *testing.T) {
 	if title != "Tag 😀 order by date" || nameable || start == nil || *start != 25 {
 		t.Fatalf("listName(%q) = %q, %v, %v", text, title, nameable, start)
 	}
+	if _, _, start := listName("žába, ( order by date"); start == nil || *start != 8 {
+		t.Fatalf("order offset after punctuation = %v", start)
+	}
 	if _, _, start := listName(`tag:"order by date"`); start != nil {
 		t.Fatal("quoted text reported an order clause")
 	}
@@ -42,6 +45,7 @@ func TestListNameTitles(t *testing.T) {
 		{"tag:x order by date asc", "Tag x"},
 		{"red boat order by date asc", "Results for “red boat”"},
 		{"order by date asc", "All photos"},
+		{"Grandma, ( order by date desc", "Results for “Grandma, (”"},
 		{"(year:2026) (object:person)", "Year 2026 · Photos with people"},
 		{"not tag:x", "not tag:x"},
 		{"(year:2024 tag:x)", "(year:2024 tag:x)"},

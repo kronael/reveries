@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/query"
@@ -176,6 +177,30 @@ func (err *QueryError) Unwrap() error {
 	return err.Cause
 }
 
+// ParseSearch reads what a person types. It is plain words unless it holds an
+// operator, so punctuation and a dangling "or" are no syntax error.
+func ParseSearch(text string) (*query.Node, error) {
+	parsed, err := query.Parse(text)
+	if err == nil || strings.ContainsAny(text, ":=<>~") || strings.IndexFunc(text, isWordRune) < 0 {
+		return parsed, err
+	}
+	words, order := text, ""
+	if start := strings.LastIndex(text, " order by "); start >= 0 {
+		words, order = text[:start], text[start:]
+	}
+	ordered, err := query.Parse(order)
+	if err != nil {
+		return nil, err
+	}
+	parsed = &query.Node{Type: "query", HasValue: true, HasOrderBy: ordered.HasOrderBy,
+		Value: &query.Node{Type: "text", Value: words, HasValue: true}}
+	if ordered.HasOrderBy {
+		parsed.OrderBy = query.CloneAST(ordered.OrderBy)
+		parsed.OrderBy.Offset += len(utf16.Encode([]rune(words)))
+	}
+	return parsed, nil
+}
+
 func isWordRune(letter rune) bool { return unicode.IsLetter(letter) || unicode.IsDigit(letter) }
 
 // Execute selects the entries that satisfy text, in the order text asks for.
@@ -191,23 +216,11 @@ func (executor *QueryExecutor) Execute(
 	text string,
 	queryContext *query.Context,
 ) (*QueryResult, error) {
-	parsed, err := query.Parse(text)
-	// What a person types into Search is plain words unless it holds an
-	// operator, so punctuation and a dangling "or" are no syntax error there.
-	if err != nil && queryContext.Plugin["search"] == true &&
-		!strings.ContainsAny(text, ":=<>~") && strings.IndexFunc(text, isWordRune) >= 0 {
-		words, order := text, ""
-		if start := strings.LastIndex(text, " order by "); start >= 0 {
-			words, order = text[:start], text[start:]
-		}
-		var ordered *query.Node
-		ordered, err = query.Parse(order)
-		if err == nil {
-			parsed = &query.Node{Type: "query", HasValue: true,
-				Value:      &query.Node{Type: "text", Value: words, HasValue: true},
-				HasOrderBy: ordered.HasOrderBy, OrderBy: ordered.OrderBy}
-		}
+	parse := query.Parse
+	if queryContext.Plugin["search"] == true {
+		parse = ParseSearch
 	}
+	parsed, err := parse(text)
 	if err != nil {
 		return nil, &QueryError{
 			Message: "Failed to parse query '" + text + "': " + common.JSError(err),
