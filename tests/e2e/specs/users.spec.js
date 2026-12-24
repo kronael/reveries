@@ -160,16 +160,17 @@ test('a signed-in user shares one photo by a named public link', async ({ browse
   const page = await context.newPage()
   const guestContext = await browser.newContext({ baseURL })
   const guest = await guestContext.newPage()
-  const name = `photo-${randomUUID()}`
+  let name
   try {
     const entry = (await (await context.request.get('api/database.json')).json()).data
       .find(item => item.type === 'image')
     await page.goto(`view/${entry.id}`)
     await page.getByRole('button', { name: 'Share', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Link name, optional' }).fill(name)
+    await page.getByRole('textbox', { name: 'Link name, optional' }).fill('summer-lake')
     await page.getByRole('button', { name: 'Create link' }).click()
     const url = await page.getByRole('textbox', { name: 'Link', exact: true }).inputValue()
-    expect(url).toMatch(new RegExp(`/s/${name}$`))
+    name = url.split('/').pop()
+    expect(name).toMatch(/^summer-lake-[a-z2-7]{8}$/)
     expect((await guest.goto(`s/${name}`)).status()).toBe(200)
     await guest.getByRole('img', { name: 'Shared photo' }).evaluate(image => image.decode())
     expect((await guestContext.request.get(`api/entry/${entry.id}`)).status()).not.toBe(200)
@@ -178,7 +179,7 @@ test('a signed-in user shares one photo by a named public link', async ({ browse
     await expect(page.getByRole('button', { name: 'Create link' })).toBeVisible()
     expect((await guest.goto(`s/${name}`)).status()).toBe(404)
   } finally {
-    await context.request.delete(`api/links/${name}`)
+    if (name) await context.request.delete(`api/links/${name}`)
     await guestContext.close()
     await context.close()
   }

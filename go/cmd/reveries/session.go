@@ -1,10 +1,14 @@
 package main
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,7 +22,6 @@ const (
 	sessionCookie = "reveries_session"
 	sessionLife   = 30 * 24 * time.Hour
 	pendingLife   = 10 * time.Minute
-	pendingLimit  = 1000
 	returnLimit   = 2048
 )
 
@@ -28,34 +31,24 @@ type session struct {
 }
 
 type pendingSignIn struct {
-	provider string
 	returnTo string
 	invite   string
-	expires  time.Time
 }
 
 type sessionStore struct {
 	mutex   sync.Mutex
 	byToken map[string]session
-	pending map[string]pendingSignIn
+	key     []byte
 }
 
 func newSessionStore() *sessionStore {
-	return &sessionStore{
-		byToken: map[string]session{},
-		pending: map[string]pendingSignIn{},
-	}
+	return &sessionStore{byToken: map[string]session{}, key: []byte(rand.Text() + rand.Text())}
 }
 
 func (store *sessionStore) dropExpired(now time.Time) {
 	for token, held := range store.byToken {
 		if now.After(held.expires) {
 			delete(store.byToken, token)
-		}
-	}
-	for state, held := range store.pending {
-		if now.After(held.expires) {
-			delete(store.pending, state)
 		}
 	}
 }
@@ -70,28 +63,33 @@ func (store *sessionStore) start(username string) string {
 	return token
 }
 
-func (store *sessionStore) begin(provider, returnTo, invite string) (string, bool) {
-	store.mutex.Lock()
-	defer store.mutex.Unlock()
-	now := time.Now()
-	store.dropExpired(now)
-	if len(store.pending) >= pendingLimit {
-		return "", false
-	}
-	state := rand.Text() + rand.Text()
-	store.pending[state] = pendingSignIn{
-		provider: provider, returnTo: returnTo, invite: invite,
-		expires: now.Add(pendingLife),
-	}
-	return state, true
+// begin returns the provider state and the signed cookie that remembers the
+// sign-in. The server keeps nothing, so strangers cannot use up its places.
+func (store *sessionStore) begin(provider, returnTo, invite string) (state, cookie string) {
+	state = rand.Text()
+	expires := strconv.FormatInt(time.Now().Add(pendingLife).Unix(), 10)
+	held := strings.Join([]string{state, provider, expires, invite, returnTo}, "\n")
+	return state, base64.RawURLEncoding.EncodeToString(append(store.sign(held), held...))
 }
 
-func (store *sessionStore) take(state string) (pendingSignIn, bool) {
-	store.mutex.Lock()
-	defer store.mutex.Unlock()
-	held, found := store.pending[state]
-	delete(store.pending, state)
-	return held, found && time.Now().Before(held.expires)
+func (store *sessionStore) sign(text string) []byte {
+	mac := hmac.New(sha256.New, store.key)
+	mac.Write([]byte(text))
+	return mac.Sum(nil)
+}
+
+func (store *sessionStore) pending(cookie, provider, state string) (pendingSignIn, bool) {
+	data, err := base64.RawURLEncoding.DecodeString(cookie)
+	if err != nil || len(data) < sha256.Size {
+		return pendingSignIn{}, false
+	}
+	held := string(data[sha256.Size:])
+	parts := strings.SplitN(held, "\n", 5)
+	if !hmac.Equal(data[:sha256.Size], store.sign(held)) || parts[0] != state || parts[1] != provider {
+		return pendingSignIn{}, false
+	}
+	expires, err := strconv.ParseInt(parts[2], 10, 64)
+	return pendingSignIn{invite: parts[3], returnTo: parts[4]}, err == nil && time.Now().Unix() < expires
 }
 
 func (store *sessionStore) endUser(username string) {
@@ -233,7 +231,10 @@ func (gallery *Gallery) handleShareSignIn(writer http.ResponseWriter, request *h
 		return
 	}
 	user := users[index]
-	gallery.startSession(writer, user.Username)
+	member := userIndex(users, gallery.sessionUser(request))
+	if member < 0 || users[member].Share != "" || users[member].Filter != nil {
+		gallery.startSession(writer, user.Username)
+	}
 	gallery.usersMutex.Unlock()
 	http.Redirect(writer, request, gallery.publicBase()+"photos?q="+url.QueryEscape(*user.Filter),
 		http.StatusSeeOther)

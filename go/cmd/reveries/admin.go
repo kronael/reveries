@@ -282,24 +282,14 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 			return
 		}
 	}
-	invite.Token = strings.TrimSpace(request.PostFormValue("name"))
-	switch {
-	case invite.Token == "":
-		invite.Token = rand.Text()
-	case invite.Admin:
-		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Leave the link name blank for an admin invite. A name can be guessed.", "create-invite", "")
-		return
-	case !linkName.MatchString(invite.Token):
-		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Use lowercase letters, digits and single hyphens in the link name.", "create-invite", "")
+	var err error
+	invite.Token, err = secretName(strings.TrimSpace(request.PostFormValue("name")))
+	if err != nil {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "create-invite", "")
 		return
 	}
 	page := adminBase(request) + "invites/" + url.PathEscape(invite.Token)
 	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) ([]inviteConfig, error) {
-		if inviteIndex(invites, invite.Token) >= 0 {
-			return nil, fmt.Errorf("an invite named %s exists; revoke it to use the name again", invite.Token)
-		}
 		return append(invites, invite), nil
 	})
 }

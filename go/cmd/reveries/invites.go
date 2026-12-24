@@ -18,6 +18,18 @@ const inviteExpiryLayout = "2006-01-02T15:04"
 
 var linkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// secretName ends a chosen link name with random characters, because a
+// stranger who guesses a link gets in.
+func secretName(name string) (string, error) {
+	if name == "" {
+		return rand.Text(), nil
+	}
+	if !linkName.MatchString(name) {
+		return "", errors.New("use lowercase letters, digits and single hyphens in the link name")
+	}
+	return name + "-" + strings.ToLower(rand.Text()[:8]), nil
+}
+
 var (
 	errInviteUnavailable = errors.New("this invite link is not valid")
 	errInviteLinked      = errors.New("this account is already linked")

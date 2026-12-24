@@ -593,8 +593,9 @@ outside the gate: the `state` cookie and `SameSite=Lax` guard them.
 Five wrong passwords for one username from one client address, through Basic,
 the sign-in form or the account page, cause subsequent attempts to answer 429
 until 15 minutes after the last failure. Configured and unknown usernames use
-the same limit. The in-memory table holds at most 4,096 pairs. When it is full,
-a wrong password for an untracked pair also receives 429.
+the same limit. One client address may fail 100 times over all usernames in the
+same window. An IPv6 client counts by its /64 network. The in-memory table holds
+at most 4,096 entries. When it is full, the oldest one makes room.
 
 ### Every response carries security headers
 

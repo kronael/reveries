@@ -172,12 +172,12 @@
 <section class="box">
   <form method="post" action="{{.Base}}invites">
     <label>Link name (optional)<input name="name" value="{{.Form.Get "name"}}" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="note" id="invite-name-help">The name summer-2026 gives <code>{{.JoinURL}}summer-2026</code>. Anyone who knows the name can join until the invite expires or has no uses left. Leave blank for a random link.</p>
+    <p class="note" id="invite-name-help">The name summer-2026 gives <code>{{.JoinURL}}summer-2026-</code> and eight random characters, so nobody can guess it.</p>
     <label>Photos invitees can see<input name="filter" value="{{.Form.Get "filter"}}" placeholder="All photos" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{or (.Form.Get "expires") .InviteExpiry}}" required></label>
     <label>Maximum uses<input type="number" name="maxUses" min="1" value="{{or (.Form.Get "maxUses") 1}}" required></label>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
-    <p class="note">Admins can manage all users and issue invites. An admin invite always has a random link.</p>
+    <p class="note">Admins can manage all users and issue invites.</p>
     <button class="primary" type="submit">Create invite link</button>
   </form>
 </section>

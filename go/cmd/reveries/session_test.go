@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -266,37 +267,6 @@ func TestPasswordFormCreatesASessionAndSharesTheBasicGuessLimit(t *testing.T) {
 	}
 }
 
-func TestThePendingSignInsAreTakenOnceAndExpire(t *testing.T) {
-	store := newSessionStore()
-	state, _ := store.begin("google", "/reveries/", "tok")
-	other, _ := store.begin("google", "/reveries/", "")
-
-	if state == other || len(state) < 32 {
-		t.Errorf("states %q and %q are not fresh and long", state, other)
-	}
-	held, found := store.take(state)
-	if !found || held.provider != "google" || held.returnTo != "/reveries/" || held.invite != "tok" {
-		t.Errorf("take = %+v, %v, want what begin stored", held, found)
-	}
-	if _, found := store.take(state); found {
-		t.Error("a taken state was taken again")
-	}
-
-	store.pending[other] = pendingSignIn{provider: "google", expires: time.Now().Add(-time.Second)}
-	if _, found := store.take(other); found {
-		t.Error("an expired state was taken")
-	}
-	if len(store.pending) != 0 {
-		t.Errorf("a taken state stayed in the store: %v", store.pending)
-	}
-
-	store.pending["old"] = pendingSignIn{expires: time.Now().Add(-time.Second)}
-	store.begin("google", "/", "")
-	if _, found := store.pending["old"]; found {
-		t.Error("beginning a sign-in kept an expired one")
-	}
-}
-
 func TestASaveThatRemovesAUserOrReplacesACredentialEndsItsSessions(t *testing.T) {
 	cases := []struct {
 		label    string
@@ -396,34 +366,31 @@ func TestSafeReturnKeepsOnlyAPlainPathUnderTheBase(t *testing.T) {
 	}
 }
 
-func TestTheStoreRefusesNewPendingSignInsWhenFull(t *testing.T) {
-	store := newSessionStore()
-	for range pendingLimit {
-		if _, began := store.begin("google", "/", ""); !began {
-			t.Fatal("a sign-in under the limit was refused")
+func TestAPendingSignInOpensOnlyWithItsOwnCookie(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		store := newSessionStore()
+		state, cookie := store.begin("google", "/photos?q=a%0Ab", "summer-abc")
+		held, found := store.pending(cookie, "google", state)
+		if !found || held.returnTo != "/photos?q=a%0Ab" || held.invite != "summer-abc" {
+			t.Fatalf("pending = %+v, %v", held, found)
 		}
-	}
-	if state, began := store.begin("google", "/", ""); began || state != "" {
-		t.Errorf("a sign-in over the limit began: %q", state)
-	}
-
-	for state := range store.pending {
-		store.pending[state] = pendingSignIn{expires: time.Now().Add(-time.Second)}
-		break
-	}
-	if _, began := store.begin("google", "/", ""); !began {
-		t.Error("an expired sign-in did not free its place")
-	}
-}
-
-func TestAStartWithTheStoreFullAnswers503(t *testing.T) {
-	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n")
-	for range pendingLimit {
-		rig.gallery.sessions.begin("google", "/", "")
-	}
-	recorder := rig.start("google", url.Values{}, nil)
-	if recorder.Code != http.StatusServiceUnavailable || cookieNamed(recorder, stateCookie) != nil {
-		t.Errorf("start with a full store: status %d, state cookie %v",
-			recorder.Code, cookieNamed(recorder, stateCookie))
-	}
+		_, foreign := newSessionStore().begin("google", "/", "")
+		forged := []byte(cookie)
+		forged[50]++
+		for name, row := range map[string][3]string{
+			"another state":    {cookie, "google", "x"},
+			"another provider": {cookie, "facebook", state},
+			"another key":      {foreign, "google", state},
+			"a changed cookie": {string(forged), "google", state},
+			"an empty cookie":  {"", "google", state},
+		} {
+			if _, found := store.pending(row[0], row[1], row[2]); found {
+				t.Errorf("%s opened the sign-in", name)
+			}
+		}
+		time.Sleep(pendingLife)
+		if _, found := store.pending(cookie, "google", state); found {
+			t.Error("an expired sign-in opened")
+		}
+	})
 }

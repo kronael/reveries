@@ -71,6 +71,13 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 				t.Fatalf("session cookies = %v", cookies)
 			}
 			headers := map[string]string{"Cookie": cookies[0].String()}
+			member := httptest.NewRecorder()
+			gallery.startSession(member, "owner")
+			kept := adminCall{path: base + "auth/share/album-token",
+				headers: map[string]string{"Cookie": member.Result().Cookies()[0].String()}}.serve(routes)
+			if len(kept.Result().Cookies()) != 0 || kept.Header().Get("Location") != opened.Header().Get("Location") {
+				t.Errorf("a member lost their session: %v", kept.Header())
+			}
 			search := adminCall{path: base + "api/search.json?q=", headers: headers}.serve(routes)
 			var page searchPage
 			if err := json.Unmarshal(search.Body.Bytes(), &page); err != nil {

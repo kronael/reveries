@@ -116,12 +116,8 @@ func (gallery *Gallery) handleProviderStart(
 		}
 	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
-	state, began := gallery.sessions.begin(name, returnTo, invite)
-	if !began {
-		writeError(writer, http.StatusServiceUnavailable, "Too many sign-ins are waiting. Try again later")
-		return
-	}
-	gallery.setCookie(writer, stateCookie, state, int(pendingLife/time.Second))
+	state, held := gallery.sessions.begin(name, returnTo, invite)
+	gallery.setCookie(writer, stateCookie, held, int(pendingLife/time.Second))
 
 	dialog := url.Values{
 		"client_id":     {settings.ClientID},
@@ -146,8 +142,8 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	gallery.setCookie(writer, stateCookie, "", -1)
 	query := request.URL.Query()
-	pending, found := gallery.sessions.take(cookie.Value)
-	if !found || pending.provider != name || query.Get("state") != cookie.Value {
+	pending, found := gallery.sessions.pending(cookie.Value, name, query.Get("state"))
+	if !found {
 		writeError(writer, http.StatusBadRequest, "The sign-in expired or did not start here")
 		return
 	}

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -25,19 +26,33 @@ func photoLinkCall(t *testing.T, server *httptest.Server, method, path, login st
 	return status, string(body)
 }
 
+func createPhotoLink(t *testing.T, server *httptest.Server, login string, form url.Values) string {
+	t.Helper()
+	status, body := photoLinkCall(t, server, http.MethodPost, "/api/links", login, form)
+	var created photoLinkAnswer
+	if err := json.Unmarshal([]byte(body), &created); err != nil || status != http.StatusCreated {
+		t.Fatalf("create: %d %s", status, body)
+	}
+	return created.Name
+}
+
 func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 	server := newAccessServer(t)
 	form := url.Values{"photo": {aliceEntry}, "name": {"beach-sunset"}, "days": {"7"}}
 	status, body := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, form)
 	var created photoLinkAnswer
 	if err := json.Unmarshal([]byte(body), &created); err != nil || status != http.StatusCreated ||
-		created.URL != server.URL+"/s/beach-sunset" {
+		!regexp.MustCompile(`^beach-sunset-[a-z2-7]{8}$`).MatchString(created.Name) || created.URL != server.URL+"/s/"+created.Name {
 		t.Fatalf("create: %d %s", status, body)
 	}
+	name := created.Name
+	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset", "", nil); status != http.StatusNotFound {
+		t.Errorf("the chosen name alone opens the photo: %d", status)
+	}
 
-	status, page := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset", "", nil)
-	if status != http.StatusOK || !strings.Contains(page, `property="og:image" content="`+server.URL+`/s/beach-sunset/photo"`) ||
-		!strings.Contains(page, `<img src="beach-sunset/photo"`) {
+	status, page := photoLinkCall(t, server, http.MethodGet, "/s/"+name, "", nil)
+	if status != http.StatusOK || !strings.Contains(page, `property="og:image" content="`+server.URL+`/s/`+name+`/photo"`) ||
+		!strings.Contains(page, `<img src="`+name+`/photo"`) {
 		t.Fatalf("page: %d %.900s", status, page)
 	}
 	for _, private := range []string{aliceEntry, "a.jpg", "alice", "family secret", "nádraží"} {
@@ -45,17 +60,17 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 			t.Errorf("the public page names %q", private)
 		}
 	}
-	if status, body := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset/photo", "", nil); status != http.StatusOK || body != "preview-alice" {
+	if status, body := photoLinkCall(t, server, http.MethodGet, "/s/"+name+"/photo", "", nil); status != http.StatusOK || body != "preview-alice" {
 		t.Errorf("photo: %d %q", status, body)
 	}
-	for _, path := range []string{"/s/beach-sunset/video", "/s/other", "/s/other/photo"} {
+	for _, path := range []string{"/s/" + name + "/video", "/s/other", "/s/other/photo"} {
 		if status, _ := photoLinkCall(t, server, http.MethodGet, path, "", nil); status != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", path, status)
 		}
 	}
 
 	status, body = photoLinkCall(t, server, http.MethodGet, "/api/entry/"+aliceEntry, photoLinksAlice, nil)
-	if status != http.StatusOK || !strings.Contains(body, `"share":{"name":"beach-sunset"`) {
+	if status != http.StatusOK || !strings.Contains(body, `"share":{"name":"`+name+`"`) {
 		t.Errorf("list: %d %s", status, body)
 	}
 	form.Set("name", "")
@@ -63,21 +78,17 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 		t.Errorf("a second link for a shared photo: %d, want 409", status)
 	}
 	form.Set("name", "beach-sunset")
-	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/beach-sunset", photoLinksBob, nil); status != http.StatusNotFound {
+	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/"+name, photoLinksBob, nil); status != http.StatusNotFound {
 		t.Errorf("bob stops alice's link through the API: %d, want 404", status)
 	}
-	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/beach-sunset", photoLinksAlice, nil); status != http.StatusNoContent {
+	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/"+name, photoLinksAlice, nil); status != http.StatusNoContent {
 		t.Errorf("stop: %d, want 204", status)
 	}
-	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset/photo", "", nil); status != http.StatusNotFound {
+	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/"+name+"/photo", "", nil); status != http.StatusNotFound {
 		t.Errorf("a stopped link serves the photo: %d", status)
 	}
-	reuse := url.Values{"photo": {bobEntry}, "name": {"beach-sunset"}, "days": {"7"}}
-	if status, _ := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksBob, reuse); status != http.StatusConflict {
-		t.Errorf("bob takes over the name of alice's old link: %d, want 409", status)
-	}
 	if status, _ := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, form); status != http.StatusCreated {
-		t.Errorf("alice cannot use her own name again: %d", status)
+		t.Errorf("alice cannot share the photo again: %d", status)
 	}
 }
 
@@ -93,7 +104,6 @@ func TestAPhotoLinkRefusesWhatItsCreatorMayNotShare(t *testing.T) {
 	}{
 		"another user's photo": {photoLinksAlice, "photo", bobEntry, http.StatusNotFound},
 		"an unknown photo":     {photoLinksAlice, "photo", strings.Repeat("c", 40), http.StatusNotFound},
-		"a taken name":         {photoLinksAlice, "name", "mine", http.StatusConflict},
 		"a bad name":           {photoLinksAlice, "name", "My Photo", http.StatusBadRequest},
 		"no lifetime":          {photoLinksAlice, "days", "0", http.StatusBadRequest},
 		"a guest":              {"", "name", "guest", http.StatusUnauthorized},
@@ -113,14 +123,14 @@ func TestAPhotoLinkEndsWithItsCreatorsAccess(t *testing.T) {
 	} {
 		t.Run(label, func(t *testing.T) {
 			server := newAccessServer(t)
-			photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice,
+			name := createPhotoLink(t, server, photoLinksAlice,
 				url.Values{"photo": {aliceEntry}, "name": {"mine"}, "days": {"7"}})
-			if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/mine/photo", "", nil); status != http.StatusOK {
+			if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/"+name+"/photo", "", nil); status != http.StatusOK {
 				t.Fatalf("before: %d", status)
 			}
 			form, _ := url.ParseQuery(test.form)
 			photoLinkCall(t, server, http.MethodPost, test.path, photoLinksBob, form)
-			for _, path := range []string{"/s/mine", "/s/mine/photo"} {
+			for _, path := range []string{"/s/" + name, "/s/" + name + "/photo"} {
 				if status, _ := photoLinkCall(t, server, http.MethodGet, path, "", nil); status != http.StatusNotFound {
 					t.Errorf("GET %s = %d after alice lost the photo", path, status)
 				}
@@ -152,31 +162,31 @@ links:
 		"photo": {"e268dbb03b404267f39cec9de368d0d5700e8075"}, "name": {"old"}, "days": {"1"},
 	}).serve(routes)
 	if reused.Code != http.StatusCreated {
-		t.Fatalf("an expired name is not free: %d %s", reused.Code, reused.Body)
+		t.Fatalf("a photo cannot be shared again after its link ended: %d %s", reused.Code, reused.Body)
 	}
 	saved, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
 	snapshot, err := readUsersFile(file)
-	if err != nil || len(snapshot.Links) != 2 || snapshot.validate() != nil {
+	if err != nil || len(snapshot.Links) != 3 || snapshot.validate() != nil {
 		t.Errorf("users file: %v %s", err, saved)
 	}
 }
 
 func TestAdminStopsAnyPhotoLink(t *testing.T) {
 	server := newAccessServer(t)
-	photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice,
+	name := createPhotoLink(t, server, photoLinksAlice,
 		url.Values{"photo": {aliceEntry}, "name": {"mine"}, "days": {"7"}})
-	if _, page := photoLinkCall(t, server, http.MethodGet, "/admin/links/mine", photoLinksBob, nil); !strings.Contains(page, server.URL+"/s/mine") ||
+	if _, page := photoLinkCall(t, server, http.MethodGet, "/admin/links/"+name, photoLinksBob, nil); !strings.Contains(page, server.URL+"/s/"+name) ||
 		!strings.Contains(page, "<dd>alice</dd>") {
 		t.Fatalf("the admin page does not describe the link: %.600s", page)
 	}
-	if status, _ := photoLinkCall(t, server, http.MethodPost, "/admin/links/mine/stop", photoLinksAlice, url.Values{}); status != http.StatusForbidden {
+	if status, _ := photoLinkCall(t, server, http.MethodPost, "/admin/links/"+name+"/stop", photoLinksAlice, url.Values{}); status != http.StatusForbidden {
 		t.Errorf("a member stops a link through Admin: %d", status)
 	}
-	photoLinkCall(t, server, http.MethodPost, "/admin/links/mine/stop", photoLinksBob, url.Values{})
-	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/mine", "", nil); status != http.StatusNotFound {
+	photoLinkCall(t, server, http.MethodPost, "/admin/links/"+name+"/stop", photoLinksBob, url.Values{})
+	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/"+name, "", nil); status != http.StatusNotFound {
 		t.Errorf("the stopped link answers %d", status)
 	}
 }
@@ -195,7 +205,7 @@ func TestAStillWithAVideoSharesOnlyTheStill(t *testing.T) {
 
 func TestAnAlbumVisitorDoesNotSeeTheMembersPhotoLink(t *testing.T) {
 	server := newAccessServer(t)
-	photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice,
+	name := createPhotoLink(t, server, photoLinksAlice,
 		url.Values{"photo": {aliceEntry}, "name": {"mine"}, "days": {"7"}})
 	photoLinkCall(t, server, http.MethodPost, "/admin/users/alice/share", photoLinksBob, url.Values{})
 	_, page := photoLinkCall(t, server, http.MethodGet, "/admin/users/alice", photoLinksBob, nil)
@@ -218,7 +228,7 @@ func TestAnAlbumVisitorDoesNotSeeTheMembersPhotoLink(t *testing.T) {
 	}
 	defer response.Body.Close()
 	body, _ := io.ReadAll(response.Body)
-	if response.StatusCode != http.StatusOK || strings.Contains(string(body), "/s/mine") {
+	if response.StatusCode != http.StatusOK || strings.Contains(string(body), "/s/"+name) {
 		t.Errorf("an album visitor gets %d %s", response.StatusCode, body)
 	}
 }

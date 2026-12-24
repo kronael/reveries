@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -147,11 +148,21 @@ func (rig *oauthRig) start(name string, query url.Values, headers map[string]str
 
 func (rig *oauthRig) finish(name, state, code string, cookies ...string) *httptest.ResponseRecorder {
 	rig.t.Helper()
-	query := url.Values{"state": {state}, "code": {code}}
+	query := url.Values{"state": {sentState(state)}, "code": {code}}
 	return adminCall{
 		path:    "/auth/" + name + "/callback?" + query.Encode(),
 		headers: map[string]string{"Cookie": strings.Join(cookies, "; ")},
 	}.serve(rig.routes)
+}
+
+// sentState reads the state the provider got out of the cookie that holds it.
+func sentState(cookie string) string {
+	data, err := base64.RawURLEncoding.DecodeString(cookie)
+	if err != nil || len(data) < sha256.Size {
+		return cookie
+	}
+	state, _, _ := strings.Cut(string(data[sha256.Size:]), "\n")
+	return state
 }
 
 func stateOf(t *testing.T, recorder *httptest.ResponseRecorder) string {
@@ -268,7 +279,7 @@ func TestStartingASignInRedirectsToTheDialogAndKeepsTheStateInACookie(t *testing
 		wantClient := map[string]string{"google": "gid", "facebook": "fid"}[name]
 		if query.Get("client_id") != wantClient || query.Get("response_type") != "code" ||
 			query.Get("redirect_uri") != "https://h/reveries/auth/"+name+"/callback" ||
-			query.Get("state") != state {
+			query.Get("state") != sentState(state) {
 			t.Errorf("%s: dialog query %v, state cookie %q", name, query, state)
 		}
 		if query.Get("scope") != scope || query.Has("scope") != (scope != "") {
@@ -397,7 +408,7 @@ func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 	for name, path := range map[string]string{
 		"start":    "/auth/google?invite=pending",
 		"sign-in":  "/auth/sign-in?invite=pending",
-		"callback": "/auth/google/callback?" + url.Values{"state": {state}, "code": {"c"}}.Encode(),
+		"callback": "/auth/google/callback?" + url.Values{"state": {sentState(state)}, "code": {"c"}}.Encode(),
 	} {
 		t.Run(name, func(t *testing.T) {
 			page := adminCall{path: path, headers: map[string]string{
@@ -441,7 +452,7 @@ func TestAnIdBoundToAnotherUserDoesNotBindWithThisInvite(t *testing.T) {
 	rig.refused(recorder, before, "an id of another user")
 }
 
-func TestAStateIsUsedOnceAndOnlyWhereItStarted(t *testing.T) {
+func TestAStateWorksOnlyWhereItStarted(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n")
 	before := readBytes(t, rig.file)
 	started := func() string {
@@ -452,7 +463,6 @@ func TestAStateIsUsedOnceAndOnlyWhereItStarted(t *testing.T) {
 	if first := rig.finish("google", state, "c", stateCookie+"="+state); first.Code != http.StatusSeeOther {
 		t.Fatalf("first use: status %d: %s", first.Code, first.Body)
 	}
-	rig.refused(rig.finish("google", state, "c", stateCookie+"="+state), before, "a replayed state")
 
 	state = started()
 	rig.refused(rig.finish("google", "other", "c", stateCookie+"="+state), before,
@@ -468,13 +478,6 @@ func TestAStateIsUsedOnceAndOnlyWhereItStarted(t *testing.T) {
 	state = started()
 	rig.refused(rig.finish("google", state, "", stateCookie+"="+state), before,
 		"a callback without a code")
-
-	state = started()
-	rig.gallery.sessions.pending[state] = pendingSignIn{
-		provider: "google", returnTo: "/reveries/", expires: time.Now().Add(-time.Second),
-	}
-	rig.refused(rig.finish("google", state, "c", stateCookie+"="+state), before,
-		"a pending sign-in older than ten minutes")
 }
 
 func TestAProviderThatAnswersWrongCreatesNoSessionAndNoBinding(t *testing.T) {

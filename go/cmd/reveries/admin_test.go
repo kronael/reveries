@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"html"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -882,33 +881,30 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 func TestAdminNamesAnInviteLink(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers)
 	expires := time.Now().UTC().Add(time.Hour).Format(inviteExpiryLayout)
-	create := func(name string, extra url.Values) *httptest.ResponseRecorder {
+	create := func(name string) *httptest.ResponseRecorder {
 		form := url.Values{"expires": {expires}, "maxUses": {"1"}, "name": {name}}
-		maps.Copy(form, extra)
 		return postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
 	}
-	if response := create("summer-2026", nil); response.Code != http.StatusSeeOther {
+	if response := create("summer-2026"); response.Code != http.StatusSeeOther {
 		t.Fatalf("create: got %d", response.Code)
 	}
-	page := getPage(rig.routes, "/admin/invites/summer-2026", "root:rootpw")
-	if !strings.Contains(page, `value="https://h/reveries/join/summer-2026"`) {
+	name := rig.gallery.access().invites[0].Token
+	if !regexp.MustCompile(`^summer-2026-[a-z2-7]{8}$`).MatchString(name) {
+		t.Fatalf("invite name = %q", name)
+	}
+	page := getPage(rig.routes, "/admin/invites/"+name, "root:rootpw")
+	if !strings.Contains(page, `value="https://h/reveries/join/`+name+`"`) {
 		t.Fatalf("Admin does not show the named link: %.1200s", page)
 	}
-	join := adminCall{path: "/join/summer-2026"}.serve(rig.routes)
+	join := adminCall{path: "/join/" + name}.serve(rig.routes)
 	if join.Code != http.StatusSeeOther ||
-		landing(t, "/join/summer-2026", join) != "/auth/sign-in?invite=summer-2026" ||
+		landing(t, "/join/"+name, join) != "/auth/sign-in?invite="+name ||
 		join.Header().Get("Referrer-Policy") != "no-referrer" || join.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("join: got %d to %q", join.Code, join.Header().Get("Location"))
 	}
 	before := string(readBytes(t, rig.file))
-	for name, extra := range map[string]url.Values{
-		"summer-2026": nil,
-		"Summer 2026": nil,
-		"-summer":     nil,
-		"a/b":         nil,
-		"helpers":     {"admin": {"1"}},
-	} {
-		if response := create(name, extra); response.Code != http.StatusBadRequest ||
+	for _, name := range []string{"Summer 2026", "-summer", "a/b"} {
+		if response := create(name); response.Code != http.StatusBadRequest ||
 			string(readBytes(t, rig.file)) != before {
 			t.Errorf("create %q: got %d, want 400 and an intact file", name, response.Code)
 		}

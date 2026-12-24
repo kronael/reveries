@@ -1,7 +1,6 @@
 package main
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -87,16 +86,14 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		return
 	}
 	photo := request.PostFormValue("photo")
-	name := strings.TrimSpace(request.PostFormValue("name"))
 	days, err := strconv.Atoi(request.PostFormValue("days"))
 	if err != nil || days < 1 || days > photoLinkDays {
 		writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", photoLinkDays))
 		return
 	}
-	if name == "" {
-		name = rand.Text()
-	} else if !linkName.MatchString(name) {
-		writeError(writer, http.StatusBadRequest, "Use lowercase letters, digits and single hyphens in the link name")
+	name, err := secretName(strings.TrimSpace(request.PostFormValue("name")))
+	if err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
 		return
 	}
 	generation := gallery.snapshot()
@@ -115,15 +112,6 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		return
 	}
 	now := time.Now().UTC().Truncate(time.Second)
-	nameTaken := func(links []photoLinkConfig) bool {
-		index := photoLinkIndex(links, name)
-		return index >= 0 && (now.Before(links[index].Expires) || links[index].User != username)
-	}
-	takenMessage := fmt.Sprintf("The link name %s is taken. Choose another", name)
-	if nameTaken(gallery.accessFor(request).links) {
-		writeError(writer, http.StatusConflict, takenMessage)
-		return
-	}
 	if video := sharedVideo(generation.byID[photo]); video != "" {
 		if err := extractor.StripVideoMetadata(request.Context(), filepath.Join(gallery.StorageDir, video)); err != nil {
 			gallery.errorf("Failed to prepare a shared video: %s", server.ErrorChain(err))
@@ -132,25 +120,20 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		}
 	}
 	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: now.AddDate(0, 0, days)}
-	taken := false
+	shared := false
 	err = gallery.editUsersFile(func(snapshot *usersFile) error {
 		if slices.ContainsFunc(snapshot.Links, func(link photoLinkConfig) bool {
 			return link.Photo == photo && link.User == username && now.Before(link.Expires)
 		}) {
-			taken, takenMessage = true, "You already share this photo"
+			shared = true
 			return errors.New("photo already shared")
 		}
-		taken = nameTaken(snapshot.Links)
-		if taken {
-			return errors.New("photo link name taken")
-		}
-		snapshot.Links = slices.DeleteFunc(snapshot.Links, func(link photoLinkConfig) bool { return link.Name == name })
 		snapshot.Links = append(snapshot.Links, link)
 		return nil
 	})
 	switch {
-	case taken:
-		writeError(writer, http.StatusConflict, takenMessage)
+	case shared:
+		writeError(writer, http.StatusConflict, "You already share this photo")
 	case errors.Is(err, errUsersInline):
 		writeError(writer, http.StatusConflict, err.Error())
 	case err != nil:

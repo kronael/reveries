@@ -38,7 +38,7 @@ export function SharePanel() {
   }}>
     <p>Anyone with the link can see this {entry.type === 'video' ? 'video' : 'photo'}, without an account.</p>
     <label>Link name, optional<input name="name" placeholder="summer-lake" autoCapitalize="none" autoComplete="off" /></label>
-    <small>Leave the name blank for a link that nobody can guess.</small>
+    <small>Eight random characters follow the name, so nobody can guess the link.</small>
     <label>Link works for<select name="days" defaultValue="30">
       <option value="7">7 days</option><option value="30">30 days</option>
       <option value="365">1 year</option></select></label>
