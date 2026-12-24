@@ -5,13 +5,13 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 import { createUuid } from '../panels/useTagWrites'
 
-export function Menu({tab = false}: {tab?: boolean}) {
+export function Menu({place}: {place: 'tab' | 'bar'}) {
   const {route, config, page, panel, disabled, editable, openPanel, go, startSelection,
     tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const shareSession = window.__homeGallery?.shareSession
-  const place = tab ? 'tab' : 'bar'
+  const tab = place === 'tab'
   const open = menu === place
   const settings = tab || route.home && !route.query
   const label = settings ? 'Settings' : 'Actions'
@@ -36,8 +36,6 @@ export function Menu({tab = false}: {tab?: boolean}) {
     setMenu('')
     ref.current!.querySelector('button')!.focus()
   }
-  const tagChanges = editable && tagWrites.length > 0 &&
-    <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>
   return <div className={`menu ${settings && !tab ? 'in-tabs' : ''}`} ref={ref}
     onBlur={event => { if (open && event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu('') }}>
     <button className={tab ? undefined : 'icon'} aria-label={label} title={label} aria-expanded={open}
@@ -46,7 +44,9 @@ export function Menu({tab = false}: {tab?: boolean}) {
         : <Icon name={settings ? 'settings' : 'more'} />}{tab && label}</button>
     {open && <><div className="menu-backdrop" onClick={dismiss} />
     <div className="menu-actions" role="group" aria-label={label}>
-      {settings ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
+      {editable && tagWrites.length > 0 &&
+        <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>}
+      {settings ? <>{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
         {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
         {user?.move && <button onClick={() => go(photosPath('path:"Trash"'))}>Trash</button>}
@@ -63,7 +63,6 @@ export function Menu({tab = false}: {tab?: boolean}) {
           <label><input type="checkbox" checked={showAnnotations}
             onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>
         </details>}</> : <>
-        {tagChanges}
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {editable && page.nameable && <button onClick={name}>Name this person</button>}

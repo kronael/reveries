@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+line_limit=3907
+byte_limit=463000
 mapfile -d '' sources < <(find packages/webapp/src -type f \( -name '*.ts' -o -name '*.tsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' -print0 | sort -z)
 wait "$!"
@@ -13,8 +15,9 @@ for source in "${sources[@]}"; do
 done
 lines=$(cat "${handwritten[@]}" | wc -l)
 bytes=$(find packages/webapp/dist -type f -name '*.js' -printf '%s\n' | awk '{sum += $1} END {print sum+0}')
-printf 'handwritten TS/TSX: %s / 3932 lines\nshipped JavaScript: %s / 463000 bytes\n' "$lines" "$bytes"
-(( lines <= 3932 && bytes > 0 && bytes <= 463000 )) || exit 1
+printf 'handwritten TS/TSX: %s / %s lines\nshipped JavaScript: %s / %s bytes\n' \
+  "$lines" "$line_limit" "$bytes" "$byte_limit"
+(( lines <= line_limit && bytes > 0 && bytes <= byte_limit )) || exit 1
 mapfile -d '' scan < <(find packages/webapp/src packages/webapp/public -type f \
   \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' ! -path '*/store/single-view-store.ts' -print0)

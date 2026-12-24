@@ -115,9 +115,8 @@ function useGallery() {
       restorePending.current = false
       restoring.current = !!position?.focus
       if (position) {
-        searchDraft.current = position.draft
         submittedSearch.current = position.submitted
-        setSearchText(position.draft)
+        setDraft(position.draft)
         lastViewed.current = position.photo
         if (!route.viewer && !route.category) restorePending.current = true
       }
@@ -162,8 +161,7 @@ function useGallery() {
   useEffect(() => {
     if (!position && route.name === 'search' && route.query !== submittedSearch.current) {
       submittedSearch.current = route.query
-      searchDraft.current = route.query
-      setSearchText(route.query)
+      setDraft(route.query)
     }
   }, [location.key])
   function setDraft(value: string) {
@@ -187,9 +185,8 @@ function useGallery() {
       restoring.current = false
       restorePending.current = false
       focused.current = ''
-      searchDraft.current = ''
       submittedSearch.current = ''
-      setSearchText('')
+      setDraft('')
     }
     window.addEventListener('gallery-auth-error', clear)
     return () => window.removeEventListener('gallery-auth-error', clear)
@@ -201,9 +198,13 @@ function useGallery() {
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
   const canSearch = !disabled('search') && route.home
-  const availablePanels = panels.filter(item => (!item.flag || !disabled(item.flag)) &&
-    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) && (item.id !== 'move' || selectMode && window.__homeGallery?.user?.move) &&
-    (item.id !== 'share' || route.viewer && !window.__homeGallery?.shareSession))
+  const availablePanels = panels.filter(({id}) => {
+    if (id === 'search') return canSearch
+    if (id === 'tag') return editable
+    if (id === 'move') return selectMode && window.__homeGallery?.user?.move
+    if (id === 'share') return route.viewer && !window.__homeGallery?.shareSession
+    return true
+  })
   const index = route.viewer ? windowPage.page.items.findIndex(item => item.id.startsWith(route.id)) : -1
 
   async function move(position: number) {
@@ -221,13 +222,9 @@ function useGallery() {
   }
 
   useEffect(() => {
-    if (!availablePanels.some(item => item.id === panel) || (panel === 'tag' && !route.viewer)) setPanel(null)
-    if (selectMode) {
-      setSelected(new Set())
-      setSelectMode(false)
-      anchor.current = ''
-      setPanel(null)
-    }
+    if (selectMode || (panel === 'tag' && !route.viewer) ||
+      !availablePanels.some(item => item.id === panel)) setPanel(null)
+    if (selectMode) clearSelection()
     setMenu('')
     setChrome(true)
   }, [location.pathname, location.search])
@@ -272,12 +269,14 @@ function useGallery() {
     const value = next === panel ? null : next
     setPanel(value)
     setMenu('')
-    if (value !== 'tag' && !keepSelection) {
-      setSelected(new Set())
-      setSelectMode(false)
-      anchor.current = ''
-    }
+    if (value !== 'tag' && !keepSelection) clearSelection()
     setChrome(true)
+  }
+
+  function clearSelection() {
+    setSelected(new Set())
+    setSelectMode(false)
+    anchor.current = ''
   }
 
   function toggle(id: string, range = false) {
@@ -301,8 +300,7 @@ function useGallery() {
     if (route.name === 'search') searchDraft.current = route.query
     go(query ? searchPath(query) : photosPath(''))
     submittedSearch.current = query
-    searchDraft.current = query
-    setSearchText(query)
+    setDraft(query)
   }
 
   function startSelection() {

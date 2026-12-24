@@ -19,8 +19,7 @@ function press(label: string) {
 
 function close(app: App) {
   if (app.menu) { app.setMenu(''); document.querySelector<HTMLElement>('.menu > [aria-expanded="true"]')?.focus() }
-  else if (app.panel) app.openPanel(null, true)
-  else app.openPanel(null)
+  else app.openPanel(null, !!app.panel)
 }
 
 function search(app: App) {

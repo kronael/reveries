@@ -228,7 +228,7 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
         }
       }}>
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
-      {data?.groups?.map(group => {
+      {data?.groups?.map((group, index) => {
         const cover = group.covers[0]
         const size = group.covers.length > 1 ? 320 : 512
         const selectable = selected !== undefined && group.kind === 'person'
@@ -237,7 +237,7 @@ function Rail({category, section, active, restoreFocus, selected, selectPerson}:
         const photo = group.kind === 'photo'
         const to = photo ? viewerPath(group.key, group.query) : photosPath(group.query)
         return <Card className="group-card" key={group.key} data-group={group.key}
-          data-offset={data.offset + data.groups!.indexOf(group)}
+          data-offset={data.offset + index}
           href={selectable ? undefined : href(to)}
           aria-label={photo ? `Open photo from ${group.title}` : undefined}
           aria-pressed={selectable ? marked : undefined}

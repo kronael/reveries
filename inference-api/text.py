@@ -204,12 +204,11 @@ def crop_line(image: ImageArray, box: FloatArray) -> ImageArray:
 def decode_line(scores: FloatArray, characters: list[str]) -> str:
     indexes = scores.argmax(axis=1)
     is_new = np.concatenate(([True], indexes[1:] != indexes[:-1]))
-    kept = np.flatnonzero((indexes != 0) & is_new)
-    if not kept.size or scores[kept, indexes[kept]].mean() < MIN_TEXT_SCORE:
+    keep = (indexes != 0) & is_new
+    labels = indexes[keep]
+    if not labels.size or scores[keep, labels].mean() < MIN_TEXT_SCORE:
         return ""
     line = "".join(
-        characters[index] for index in cast(list[int], indexes[kept].tolist())
+        characters[index] for index in cast(list[int], labels.tolist())
     ).strip()
-    if not any(character.isalnum() for character in line):
-        return ""
-    return line
+    return line if any(character.isalnum() for character in line) else ""

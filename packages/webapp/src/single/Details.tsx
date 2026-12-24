@@ -6,11 +6,6 @@ import { Comments } from './Comments'
 import { faceLabel } from './face-label'
 import { photosPath, viewerPath } from '../routes'
 
-export function sourceUrl(index: string, filename: string) {
-  const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
-  return toAbsoluteUrl(`api/sources/${encodeURIComponent(index)}/${path}`)
-}
-
 export function Details() {
   const {fullEntry: entry, entryError, config, disabled, go, route,
     showAnnotations} = useAppContext()

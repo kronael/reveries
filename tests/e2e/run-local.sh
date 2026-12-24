@@ -321,14 +321,14 @@ export LOCAL_BEACH_FIXTURE="$PWD/tests/fixtures/gallery/storage/67/84/\
 274f53a6c8e20461ea2077cddda4dae3e916-image-preview-800.jpg"
 export LOCAL_MOUNTAIN_FIXTURE="$PWD/tests/fixtures/gallery/storage/40/3e/\
 b372e8727ba9a6b3509f54721a20a900dea6-image-preview-800.jpg"
-take() {
+seed_move_photo() {
   bounded "$short_timeout" cp "$1" "$work/move/source/Camera/$2"
   bounded "$short_timeout" touch -d "$3" "$work/move/source/Camera/$2"
 }
-take "$work/source/city-night.jpg" city.jpg 2026-05-17T20:00Z
-take "$work/source/golden-retriever.jpg" dog.jpg 2026-05-18T09:00Z
-take "$LOCAL_BEACH_FIXTURE" beach.jpg 2026-05-18T12:30Z
-take "$LOCAL_MOUNTAIN_FIXTURE" mountain.jpg 2026-05-18T16:00Z
+seed_move_photo "$work/source/city-night.jpg" city.jpg 2026-05-17T20:00Z
+seed_move_photo "$work/source/golden-retriever.jpg" dog.jpg 2026-05-18T09:00Z
+seed_move_photo "$LOCAL_BEACH_FIXTURE" beach.jpg 2026-05-18T12:30Z
+seed_move_photo "$LOCAL_MOUNTAIN_FIXTURE" mountain.jpg 2026-05-18T16:00Z
 start move "$REVERIES_BIN" serve --config "$work/move/auth/reveries.config.yml"
 wait_for move "${MOVE_REVERIES_URL}ready"
 

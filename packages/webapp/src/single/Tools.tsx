@@ -1,7 +1,12 @@
 import { useAppContext } from '../AppContext'
 import { Icon, type IconName } from '../navbar/Icon'
 import { plural } from '../utils/format'
-import { sourceUrl } from './Details'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+
+function sourceUrl(index: string, filename: string) {
+  const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
+  return toAbsoluteUrl(`api/sources/${encodeURIComponent(index)}/${path}`)
+}
 
 export function Tools({onDetails}: {onDetails: () => void}) {
   const {route, disabled, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()

@@ -70,15 +70,7 @@ function getMediaPreviews(media, downloadableIndices: string[] = []) {
 }
 
 function getRequiredMediaPreview(previews: MediaPreview[], requiredSize: number) {
-  if (previews.length == 0) {
-    return null
-  }
-  const preview = previews.find(p => p.size >= requiredSize)
-  if (preview) {
-    return preview
-  }
-
-  return previews[previews.length - 1]
+  return previews.find(preview => preview.size >= requiredSize) ?? previews.at(-1)
 }
 
 function getRequiredSize(rect: {width: number, height: number}, media: {width: number, height: number}, zoomFactor: number = 1) {
@@ -103,7 +95,6 @@ function getRequiredSize(rect: {width: number, height: number}, media: {width: n
   return requiredSize
 }
 
-/** Shows the small preview until the best one is here. A failed image tries the best one itself. */
 function useZoomableSrc(imgRect: DOMRect | null, media: any, downloadableIndices: string[], zoomFactor: number, initialSrc: string) {
   const [src, setSrc] = useState(initialSrc)
   const best = imgRect && media?.width && media?.height ? getRequiredMediaPreview(

@@ -15,6 +15,6 @@ export function TabBar() {
     }}><Icon name="photos" />Photos</button>
     {!disabled('search') && <button aria-current={searching ? 'page' : undefined}
       onClick={searchHome}><Icon name="search" />Search</button>}
-    <Menu tab />
+    <Menu place="tab" />
   </nav>
 }

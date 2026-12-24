@@ -181,7 +181,7 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 }
 .viewer > [role="alert"] button { margin-left: 8px; min-height: 48px; min-width: 48px; }
 .viewer-media { background: var(--viewer); position: sticky; top: 0; height: 100%; overflow: hidden; transition: height 200ms, top 200ms; }
-.viewer-controls { position: absolute; inset: 0; }
+.viewer-controls { position: absolute; inset: 0; pointer-events: none; transition: opacity 150ms; }
 .gallery-content:has(> .panel) .viewer:not([data-details]) .viewer-media { top: var(--bar-height); height: calc(100% - var(--bar-height)); }
 .viewer[data-details] .viewer-media { height: 45dvh; }
 .viewer-details { min-height: 100%; max-width: 720px; margin: 0 auto; padding: 96px var(--space-3) var(--space-5); }
@@ -192,7 +192,6 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
   background: rgb(0 0 0 / .72);
 }
 .viewer-caption { font-size: 14px; }
-.viewer-controls { pointer-events: none; transition: opacity 150ms; }
 .viewer-controls > button {
   position: absolute; z-index: 5; top: calc(50% - 24px); pointer-events: auto;
   border: 0; border-radius: 50%; background: rgb(0 0 0 / .65); color: var(--ink);
@@ -218,11 +217,10 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 .toolbox p { flex-basis: 100%; margin: 0; padding: var(--space-2); background: var(--surface); text-align: center; }
 .chrome-hidden { opacity: 0; pointer-events: none; visibility: hidden; }
 .slideshow {
-  flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: var(--space-2); padding-bottom: var(--space-3); background: var(--viewer); text-align: center;
 }
 .slideshow img { flex: 0 1 auto; min-height: 0; width: 100%; object-fit: contain; }
-.slideshow { position: relative; }
 .slideshow .leaving { position: absolute; }
 .slideshow p { flex-shrink: 0; margin: 0; padding-inline: 16px; max-width: var(--content); }
 .caption {

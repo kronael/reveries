@@ -68,7 +68,7 @@ export function NavBar({children}: {children?: ReactNode}) {
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
-      {route.name === 'play' ? children : !route.category && !route.viewer && route.name !== 'plugin-status' && <Menu />}
+      {route.name === 'play' ? children : !route.category && !route.viewer && route.name !== 'plugin-status' && <Menu place="bar" />}
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}
     </>}
