@@ -9,7 +9,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, then year rows, oldest on top and undated last, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Labelled category strip, then year rows, oldest on top, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Users `/browse/users` | One row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Show their tags, Manage users for an admin |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |
@@ -18,20 +18,28 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Viewer | Photo or native video filling the screen, its tools in an open toolbox at the bottom edge of the photo; scrolling down shrinks the photo to 45 percent and shows Details in one column below; the Tag panel offers Add to my tags to a signed-in user | Home, Shortcuts (`?`) except on touch screens, the toolbox, tap/swipe/keyboard movement when possible, scroll down, swipe up, `i` or the Details tool for Details; swipe down or Escape closes a panel first, then scrolls back to the photo, then goes back; Use as my picture on a photo for a signed-in user outside a shared page |
 | Settings | Tag changes after a failed tag write, Account and Users for a signed-in user, Admin for an admin, Animations, off, Tool labels, on, Shortcuts, and Debug → Show annotations, off; the user's picture as a 32 px circle on the control | Open Tag changes, open Account, open Shortcuts, toggle any preference and Close |
 | Sign-in `/auth/sign-in` and private gallery home | Gallery name, configured providers, username and password | Sign in, open Privacy or Terms |
+| Share, a sheet over the viewer | Without a link: an optional link name, how long it works and Create link. With one: the link and its end date | Create link, Share with an app where the browser has a share menu, Copy link, WhatsApp, Facebook, X, Email, Stop sharing |
+| Shared photo `/s/:name` | One photo or video and its date, for anyone; a stopped or expired name says the photo is no longer shared | Play a video |
 | Privacy `/privacy` and Terms `/terms` | Public gallery policies | Read without signing in |
 | No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
 | Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Save, Change password, Sign out for a session, Admin for an admin |
 | Admin Users `/admin/`, a user `/admin/users/:name` | A row per user with name, role, count of visible photos and sign-in; a user's page has a summary, access and password, linked accounts, album share link and deletion | Create user, open a user, Save, Unlink, Create share link, Remove share link, Delete |
 | Admin Invites `/admin/invites`, an invite `/admin/invites/:name` | A row per invite with link name, status, uses, access and expiry; an invite's page has its link, a summary and revocation | Create invite, open an invite, Email this invite, Revoke invite |
+| Admin Links `/admin/links`, a link `/admin/links/:name` | A row per photo link with name, status, creator and expiry; a link's page adds its address | Open a link, Open the photo in the gallery, Stop sharing |
 | Admin Access `/admin/access` | The Who sees what table, which scrolls sideways | Read |
 
 Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
 
 The sign-in, account and admin pages are server-rendered HTML with no script.
-Admin has Users, Invites, Access and Gallery links beside the page, and in a bar at the bottom edge
+Admin has Users, Invites, Links, Access and Gallery beside the page, and in a bar at the bottom edge
 of a phone; its lists show two-column rows there. Admin uses a 1080 px maximum width, its forms 560 px,
 and Account 720 px. Sign-in and status pages
 use 480 px. Both layouts use 20 px gutters and 48 px controls.
+
+Below 768 px a bar at the bottom edge holds Home, Photos, Search and Settings on every screen
+except the viewer, the slideshow and photo selection. The top bar then keeps the title and this
+screen's own controls. Settings and Actions open as sheets from the bottom edge. While a photo list
+scrolls, a handle at its right edge scrolls fast and names the month.
 
 Phone at 390 by 844 uses 16 px gutters, 12 px rail gaps and single covers.
 Face covers are square; other covers are 3:2.
@@ -66,8 +74,8 @@ Photo/search grids remain unsnapped. Touch, wheel, Tab and ordinary buttons work
 
 Show annotations is under Settings then Debug. A fresh preference origin is off; legacy
 annotation preferences do not opt in. Explicit off persists through the existing
-preference module and clears overlays/raw rows immediately. Shared scope and
-annotation flags suppress debug. Useful People names remain normal tag labels.
+preference module and clears overlays/raw rows immediately. Annotation flags
+suppress debug. Useful People names remain normal tag labels.
 V1 shows Details in a column below the photo and keeps the exact tag editor.
 Acceptance and browser/device
 limits are listed in DESIGN.md.
@@ -103,9 +111,11 @@ photos receive the unpack transition; a heading badge is not a destination.
 ### Viewer and photo tools
 
 The viewer uses black behind a contained image. Home stays in the bar; browser Back or Escape goes back.
-An open toolbox at the bottom edge of the photo holds only Edit tags, Details,
-Similar, Download for permitted originals and Copy link, plus Use as my picture
-(`auth/?picture=<id>`) on a photo for a signed-in user outside a shared page. Each tool shows
+An open toolbox at the bottom edge of the photo holds only Share, Details, Edit tags,
+Similar and Download for permitted originals. An album-link visitor gets no Share. A photo
+with comments names the Details tool with their count, such as 3 comments. Details starts with
+the description and the comments and ends with Use as my picture (`auth/?picture=<id>`) for
+a signed-in user. Each tool shows
 its icon over its name; Settings → Tool labels off shows icons only. It has no
 category catalogue or Search. Multiple originals expand inside Download. The
 viewer bar has no Actions menu. Details owns the location link and useful
@@ -164,9 +174,7 @@ states Debug annotations. Model labels, age/gender estimates, confidence and
 object classes appear only there. Normal Details contains none of those rows.
 People cards show automatic face groups and person names, with no dependency on debug overlays.
 
-Shared viewers expose neither Settings nor debug, Home, search, category links,
-face/similar destinations or adjacent navigation. A copied photo link grants
-no new access. Source flags still govern downloads. UI flags never substitute
+Source flags govern downloads. UI flags never substitute
 for server authorization.
 
 ### Restoration, keyboard and failure states

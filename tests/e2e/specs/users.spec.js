@@ -140,7 +140,7 @@ test.describe('comments in a gallery with users', () => {
       await page.reload()
       await page.getByRole('button', { name: /^Details/ }).click()
       const comment = page.getByRole('article').filter({ hasText: text })
-      await expect(comment).toContainText(`${owner.username} ·`)
+      await expect(comment.getByRole('button', { name: 'Delete' })).toBeVisible()
       const removed = page.waitForResponse(response =>
         response.request().method() === 'POST' && response.url().endsWith('/api/events'))
       page.once('dialog', dialog => dialog.accept())

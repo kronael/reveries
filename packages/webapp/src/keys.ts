@@ -18,7 +18,7 @@ function press(label: string) {
 }
 
 function close(app: App) {
-  if (app.menu) { app.setMenu(false); document.querySelector<HTMLElement>('.menu > button')?.focus() }
+  if (app.menu) { app.setMenu(''); document.querySelector<HTMLElement>('.menu > [aria-expanded="true"]')?.focus() }
   else if (app.panel) app.openPanel(null, true)
   else app.openPanel(null)
 }
@@ -47,7 +47,7 @@ function showMap(app: App) {
 
 export const rows: Row[] = [
   {keys: ['Escape'], label: 'Close', screen: 'any',
-    when: app => app.menu || !!app.panel || app.selectMode, run: close},
+    when: app => !!app.menu || !!app.panel || app.selectMode, run: close},
   {keys: ['?'], label: 'Show or hide shortcuts', screen: 'any', run: app => app.openPanel('help', true)},
   {keys: ['p', 'MediaPlayPause'], label: 'Play slideshow', screen: 'any', when: canPlay, button: 'Play slideshow'},
   {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},

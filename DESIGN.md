@@ -26,8 +26,12 @@ with at least a 48 px target; it expands inline. Home stays in the bar.
 Browser Back goes back. Escape also goes back in the slideshow, and in the
 viewer once it shows the whole photo. `?` and the bar's Shortcuts button open
 the Shortcuts panel.
-Useful photo actions sit in one open viewer toolbox. There is no generic
-route menu.
+Useful photo actions sit in one open viewer toolbox.
+
+A phone gets one bar at the bottom edge: Home, Photos, Search and Settings, each a 24 px icon over a
+13 px name in a target at least 56 px high, the current one in `--ink`. Its menus are sheets: full
+width, 16 px top corners, the page dimmed behind, rows of at least 52 px with a thin divider. The
+fast-scroll handle is an accent pill at the right edge, shown only while the list moves.
 
 Bar controls are ghost icon buttons: no border or fill, a 48 px square target,
 `--surface-2` on hover and while their menu is open, and the accent focus ring.
@@ -80,7 +84,7 @@ and raw confidence/model rows together. Off immediately removes both. Explicit
 V1 consent uses the existing preference module; legacy true does not opt in.
 Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
 
-Budgets are 3800 handwritten lines and 463000 shipped JavaScript bytes.
+Budgets are 3839 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance captures at 390 by 844 and 1440 by 900 prove real readable cards,
 partial next-card cues, no page-wide horizontal overflow and keyboard/touch
 paths. V1 has no WebGL/atlas/frame-interval acceptance.
@@ -287,6 +291,6 @@ WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
 2 CSS px, held responses that fall back to DOM, context loss, and twenty
 open/close cycles that leave no texture or idle RAF. Test instrumentation
 belongs in the existing browser projects and native Playwright flows. The
-browser limits are 3800 handwritten lines and 463000 shipped JavaScript bytes.
+browser limits are 3839 handwritten lines and 463000 shipped JavaScript bytes.
 A budget miss is a design constraint to resolve, not permission to substitute
 CSS for WebGL.

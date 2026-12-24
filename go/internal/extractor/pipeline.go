@@ -1198,7 +1198,8 @@ func StripVideoMetadata(ctx context.Context, filename string) error {
 		return err
 	}
 	output, err := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
-		"-map", "0", "-map_metadata", "-1", "-c", "copy", "-movflags", "+faststart", "-f", "mp4", name).CombinedOutput()
+		"-map", "0:v", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-movflags", "+faststart",
+		"-f", strings.TrimPrefix(filepath.Ext(filename), "."), name).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
 	}

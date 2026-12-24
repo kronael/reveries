@@ -344,7 +344,7 @@ describe('basic browse', () => {
     await userEvent.click(card)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/photos?q=year%3A2024+tag%3Asummer'))
-    expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Search'}) === null).toBe(width >= 768)
     await act(() => router.navigate(-1))
     const restored = await screen.findByRole('link', {name: /Summer/})
     await waitFor(() => expect(document.activeElement).toBe(restored))

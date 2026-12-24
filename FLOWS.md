@@ -68,7 +68,7 @@ when one is set.
 
 Administer: an admin opens Settings, then Admin at `/admin/`. Users lists everyone; Create user adds one
 with a filter, and a user's page changes access or the password, unlinks a provider or deletes the user.
-Access shows the Who sees what table.
+Access shows the Who sees what table. Links lists every photo link and stops any of them.
 
 Invite: an admin opens Admin, then Invites, and chooses Create invite. A link name gives a link that can be
 said aloud. The invite's page emails the link in a ready message, counts its uses and revokes it.
@@ -135,7 +135,7 @@ Category, album, viewer and map surfaces contain no search field or icon.
 Typing changes the draft, not the heading of submitted results. Choosing a
 suggestion submits its complete server query. No hidden category context is
 added to Home search. The server interprets semantic text, structured filters
-and explicit ordering. Bare descriptions still default to date-descending
+and explicit ordering. Bare descriptions still default to date-ascending
 results. Ranking by meaning requires the existing explicit score order.
 
 A failed search retains the input and reports its reason with Retry. No matches
@@ -174,16 +174,25 @@ A shared viewer provides no Home excursion or query-expanding Escape action.
 3. Scroll down, swipe up or press `i` for Details below the shrunk photo;
    swipe down or Escape scrolls back to the photo.
 4. Zoom or pan a photo, or use native video playback controls.
-5. Use the toolbox for Details, tags, similar photos, originals, Copy link or,
-   signed in on a photo, Use as my picture.
+5. Use the toolbox to share, comment, tag, find similar photos or download
+   originals. Details ends with Use as my picture for a signed-in user.
 6. Use browser Back, or Escape or a swipe down while the whole photo shows, to
    restore the query photos and viewed row.
 
 A one-result viewer has no movement arrows. Home remains a distinct action.
 Details prioritizes date, location, filenames, dimensions and recorded exposure
 settings. Show in all photos appears only for a limiting query. Source flags
-control originals. Copy link creates an ordinary single-photo URL with no new
-permission; the recipient needs gallery access.
+control originals.
+
+Comment: open Details, write in Add a comment and choose Post. The newest comment is on top, the text
+first and the name and date small below it. An unsent text stays with its photo until the page reloads.
+Delete, on one's own comment, asks first.
+
+Share a photo: a signed-in user chooses Share, may name the link, chooses how long it works and creates
+it. Then they copy it or send it through an app. Anyone with the link sees that photo without an account.
+The link ends at its date, with Stop sharing, or when its creator loses the photo or the account. A name
+stays with the user who made it. In a gallery without users, Share offers the photo's gallery address,
+which needs gallery access.
 
 Up to four ready mosaic cells unpack into the matching photos of the stream
 using a WebGL atlas and shaders. Opening and closing the viewer moves the one
@@ -239,7 +248,7 @@ suppresses it. The legacy overlay preference does not count as debug consent.
 The diagnostic view labels itself Debug annotations. It owns raw model classes,
 confidence, estimates and existing face-search diagnostic actions. Graphics
 context failures appear here for diagnosis when navigation itself succeeds.
-Shared viewers expose no Settings or debug. The switch changes display only,
+The switch changes display only,
 not extraction, authentication or server visibility.
 
 ### Browse a place on the map

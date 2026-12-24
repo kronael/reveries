@@ -5,16 +5,19 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 import { createUuid } from '../panels/useTagWrites'
 
-export function Menu() {
+export function Menu({tab = false}: {tab?: boolean}) {
   const {route, config, page, panel, disabled, editable, openPanel, go, startSelection,
     tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const shareSession = window.__homeGallery?.shareSession
-  const label = route.home ? 'Settings' : 'Actions'
+  const place = tab ? 'tab' : 'bar'
+  const open = menu === place
+  const settings = tab || route.home
+  const label = settings ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
   function name() {
-    setMenu(false)
+    setMenu('')
     const name = window.prompt('Name this person')?.trim()
     if (!name) return
     void sendTag({type: 'userAction', id: createUuid(),
@@ -22,23 +25,28 @@ export function Menu() {
       actions: [{action: 'addTag', value: `person/${name}`}]})
   }
   useEffect(() => {
-    if (!menu) return
+    if (!open) return
     const close = (event: PointerEvent) => {
-      if (!ref.current?.contains(event.target as Node)) setMenu(false)
+      if (!ref.current?.contains(event.target as Node)) setMenu('')
     }
     document.addEventListener('pointerdown', close)
     return () => document.removeEventListener('pointerdown', close)
-  }, [menu])
+  }, [open])
+  function dismiss() {
+    setMenu('')
+    ref.current!.querySelector('button')!.focus()
+  }
   const tagChanges = editable && tagWrites.length > 0 &&
     <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>
   return <div className="menu" ref={ref}
-    onBlur={event => { if (event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu(false) }}>
-    <button className="icon" aria-label={label} title={label} aria-expanded={menu}
-      onClick={() => { if (panel === 'search') openPanel(null, true); setMenu(!menu) }}>{route.home && user?.picture
+    onBlur={event => { if (open && event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu('') }}>
+    <button className={tab ? undefined : 'icon'} aria-label={label} title={label} aria-expanded={open}
+      onClick={() => { if (panel === 'search') openPanel(null, true); setMenu(open ? '' : place) }}>{settings && user?.picture
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
-        : <Icon name={route.home ? 'settings' : 'more'} />}</button>
-    {menu && <div className="menu-actions" role="group" aria-label="Actions">
-      {route.home ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
+        : <Icon name={settings ? 'settings' : 'more'} />}{tab && label}</button>
+    {open && <><div className="menu-backdrop" onClick={dismiss} />
+    <div className="menu-actions" role="group" aria-label="Actions">
+      {settings ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
         {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
         {shareSession && <form method="post" action={toAbsoluteUrl('auth/logout')}>
@@ -49,6 +57,7 @@ export function Menu() {
           onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
         <button onClick={() => openPanel('help')}>Shortcuts</button>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
+        <a href={toAbsoluteUrl('about')}>About</a>
         <details open><summary>Debug</summary>
         {!disabled('annotation') && <label><input type="checkbox" checked={showAnnotations}
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
@@ -66,6 +75,6 @@ export function Menu() {
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
         }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>}
       </>}
-    </div>}
+    </div></>}
   </div>
 }

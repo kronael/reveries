@@ -102,12 +102,18 @@ func (gallery *Gallery) adminPage(view string) http.Handler {
 	}), http.MethodGet, http.MethodHead)
 }
 
-func (gallery *Gallery) adminBase() string {
-	return gallery.publicBase() + "admin/"
+// adminBase is the relative path from the request to the admin pages. It holds
+// behind a proxy that strips a prefix the server does not know.
+func adminBase(request *http.Request) string {
+	_, inside, _ := strings.Cut(request.URL.EscapedPath(), "/admin/")
+	if depth := strings.Count(inside, "/"); depth > 0 {
+		return strings.Repeat("../", depth)
+	}
+	return "./"
 }
 
-func (gallery *Gallery) userPage(username string) string {
-	return gallery.adminBase() + "users/" + url.PathEscape(username)
+func userPage(request *http.Request, username string) string {
+	return adminBase(request) + "users/" + url.PathEscape(username)
 }
 
 // notice words the result of the last change; the redirect carries it in its
@@ -204,7 +210,7 @@ func (gallery *Gallery) handleAdminSave(writer http.ResponseWriter, request *htt
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), view, username)
 		return
 	}
-	redirect(writer, gallery.userPage(username)+"?"+result+"="+url.QueryEscape(username))
+	redirect(writer, userPage(request, username)+"?"+result+"="+url.QueryEscape(username))
 }
 
 func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *http.Request) {
@@ -220,7 +226,7 @@ func (gallery *Gallery) handleAdminDelete(writer http.ResponseWriter, request *h
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "user", username)
 		return
 	}
-	redirect(writer, gallery.adminBase()+"?deleted="+url.QueryEscape(username))
+	redirect(writer, adminBase(request)+"?deleted="+url.QueryEscape(username))
 }
 
 func (gallery *Gallery) editAdminUser(
@@ -239,7 +245,7 @@ func (gallery *Gallery) editAdminUser(
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "user", username)
 		return
 	}
-	page := gallery.userPage(username)
+	page := userPage(request, username)
 	if result != "" {
 		page += "?" + result + "=" + url.QueryEscape(username)
 	}
@@ -289,7 +295,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 			"Use lowercase letters, digits and single hyphens in the link name.", "create-invite", "")
 		return
 	}
-	page := gallery.adminBase() + "invites/" + url.PathEscape(invite.Token)
+	page := adminBase(request) + "invites/" + url.PathEscape(invite.Token)
 	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) ([]inviteConfig, error) {
 		if inviteIndex(invites, invite.Token) >= 0 {
 			return nil, fmt.Errorf("an invite named %s exists; revoke it to use the name again", invite.Token)
@@ -301,7 +307,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, request *http.Request) {
 	setInviteHeaders(writer)
 	token := request.PathValue("token")
-	gallery.editAdminInvites(writer, request, "invites", gallery.adminBase()+"invites", func(invites []inviteConfig) ([]inviteConfig, error) {
+	gallery.editAdminInvites(writer, request, "invites", adminBase(request)+"invites", func(invites []inviteConfig) ([]inviteConfig, error) {
 		return slices.DeleteFunc(invites, func(invite inviteConfig) bool {
 			return invite.Token == token
 		}), nil
@@ -345,7 +351,7 @@ func (gallery *Gallery) handleAdminLinkStop(writer http.ResponseWriter, request 
 		gallery.renderAdmin(writer, request, http.StatusBadRequest, err.Error(), "link", name)
 		return
 	}
-	redirect(writer, gallery.adminBase()+"links")
+	redirect(writer, adminBase(request)+"links")
 }
 
 func (gallery *Gallery) handleAdminShare(writer http.ResponseWriter, request *http.Request) {
@@ -442,7 +448,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	result := notice(request.URL.Query(), access, shared)
 	data := pages.AdminData{
 		AssetBase: gallery.publicBase(),
-		Base:      gallery.adminBase(),
+		Base:      adminBase(request),
 		Notice:    result,
 		Editable:  gallery.config.usersFile() != "",
 		Columns:   columns,

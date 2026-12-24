@@ -272,19 +272,6 @@ valid empty result.
 - **Default if nothing is decided:** (a).
 - **Fix:** (b), in `Map.tsx`.
 
-## RV241 — Copy link shows a browser exception when the clipboard is refused (2026-12-24, needs sign-off)
-
-When the browser refuses clipboard access, the toolbox prints the
-`writeText` exception, and there is no link to copy by hand.
-
-- **Severity:** low
-- **Scope:** viewer Copy link
-- **Source:** `packages/webapp/src/single/Tools.tsx:15-21`, `packages/webapp/src/single/Tools.tsx:37`
-- **Status:** needs sign-off
-- **Options:** (a) keep; (b) on failure, show the share URL in a read-only, selected field with “Copy this link” and the same access reminder.
-- **Default if nothing is decided:** (a).
-- **Fix:** (b), in `Tools.tsx`.
-
 ## RV242 — Generated queries stand in for list titles (2026-12-24, needs sign-off)
 
 A sorted folder shows `path:"cars" order by date asc` as its title. People
@@ -298,19 +285,6 @@ title and the filter chip.
 - **Options:** (a) keep; (b) title a list from its query without the order clause, label `object:person` and year scopes (“Photos with people · 2026”), and keep the raw query in the input and the chip's `title`.
 - **Default if nothing is decided:** (a).
 - **Fix:** (b), in `list_name.go` with `list_name_test.go` cases; `SCREENS.md:41-44` already makes the title server-owned.
-
-## RV243 — Moving to another photo drops an unsent comment (2026-12-24, needs sign-off)
-
-After a failed save, the draft and its error stay in the field. One photo
-forward and back, both are gone.
-
-- **Severity:** low
-- **Scope:** viewer Details, Comments
-- **Source:** `packages/webapp/src/single/Comments.tsx:9-11`, `packages/webapp/src/single/Details.tsx:15-52`
-- **Status:** needs sign-off
-- **Options:** (a) keep; (b) keep unsent drafts in memory by photo ID until saved or cleared; a reload still drops them, as `SCREENS.md:173-174` allows.
-- **Default if nothing is decided:** (a).
-- **Fix:** (b), in `Comments.tsx`.
 
 ## RV244 — Choose picture discards a name being typed (2026-12-24, needs sign-off)
 
@@ -398,3 +372,26 @@ panel with no item (`packages/webapp/src/navbar/Menu.tsx:56`).
 - **Measured:** Sol review 2026-12-24, in Chromium
 - **Status:** open
 - **Fix:** hide Actions when it has no item.
+
+## RV250 — An album link replaces a member's own session (2026-12-24, open)
+
+A signed-in member who opens an album link becomes the read-only album user and
+has to sign in again for their tags, comments and account.
+
+- **Severity:** medium
+- **Scope:** `GET /auth/share/<token>`
+- **Source:** `go/cmd/reveries/session.go:236`
+- **Status:** open
+- **Fix:** keep the member's session when their filter already shows the album; otherwise ask before replacing it.
+
+## RV251 — Video previews made before 2026-12-24 keep their location tag (2026-12-24, open)
+
+A gallery user who downloads such a preview reads where a phone filmed it. The
+gallery shows that place to the same user in Details. A photo link cleans the
+preview first, so the public page does not leak it.
+
+- **Severity:** low
+- **Scope:** stored `video-preview-*` files, album links included
+- **Source:** `go/internal/extractor/pipeline.go`, `extractVideo`
+- **Status:** open
+- **Fix:** delete the stored video previews once and import again.

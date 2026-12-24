@@ -144,7 +144,7 @@ func TestAdminAndAccountFormsRefuseACrossSitePost(t *testing.T) {
 		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
 		form: form, headers: map[string]string{"Sec-Fetch-Site": "same-origin"},
 	}.serve(routes)
-	if same.Code != http.StatusSeeOther || same.Header().Get("Location") != "/admin/users/mallory?added=mallory" {
+	if same.Code != http.StatusSeeOther || landing(t, "/admin/users", same) != "/admin/users/mallory?added=mallory" {
 		t.Errorf("same-origin post: status %d to %q, want 303 to the added user",
 			same.Code, same.Header().Get("Location"))
 	}
@@ -206,7 +206,7 @@ func TestAdminAddsReplacesAndDeletesUsers(t *testing.T) {
 	}
 
 	deleted := post("/admin/users/carol/delete", nil)
-	if deleted.Code != http.StatusSeeOther || deleted.Header().Get("Location") != "/admin/?deleted=carol" {
+	if deleted.Code != http.StatusSeeOther || landing(t, "/admin/users/carol/delete", deleted) != "/admin/?deleted=carol" {
 		t.Errorf("delete: status %d to %q", deleted.Code, deleted.Header().Get("Location"))
 	}
 	if status, _ := visibleCount(routes, "carol:reset"); status != 401 {
@@ -302,7 +302,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 
 	created := postAs("root:rootpw", "/admin/users/anna/share", nil).serve(routes)
-	if created.Code != http.StatusSeeOther || created.Header().Get("Location") != "/reveries/admin/users/anna?shared=anna" {
+	if created.Code != http.StatusSeeOther || landing(t, "/admin/users/anna/share", created) != "/admin/users/anna?shared=anna" {
 		t.Fatalf("create share: status %d to %q, want 303 to anna's row",
 			created.Code, created.Header().Get("Location"))
 	}
@@ -325,7 +325,7 @@ func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	}
 	cancelled := postAs("root:rootpw", "/admin/users/anna/cancel-share", nil).serve(routes)
 	if cancelled.Code != http.StatusSeeOther ||
-		cancelled.Header().Get("Location") != "/reveries/admin/users/anna?unshared=anna" {
+		landing(t, "/admin/users/anna/cancel-share", cancelled) != "/admin/users/anna?unshared=anna" {
 		t.Fatalf("cancel share: status %d to %q", cancelled.Code, cancelled.Header().Get("Location"))
 	}
 	if strings.Contains(string(readBytes(t, file)), "share:") {
@@ -574,6 +574,36 @@ func TestAdminPageFitsAPhoneWithoutPageScroll(t *testing.T) {
 	}
 }
 
+func landing(t *testing.T, requestPath string, response *httptest.ResponseRecorder) string {
+	t.Helper()
+	page, err := url.Parse(requestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := page.Parse(response.Header().Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return target.String()
+}
+
+func currentPages(t *testing.T, requestPath, body string) []string {
+	t.Helper()
+	page, err := url.Parse(requestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pages []string
+	for _, match := range regexp.MustCompile(`href="([^"]*)" aria-current="page"`).FindAllStringSubmatch(body, -1) {
+		target, err := page.Parse(match[1])
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages = append(pages, target.Path)
+	}
+	return pages
+}
+
 func formActions(t *testing.T, requestPath, body string) []string {
 	t.Helper()
 	page, err := url.Parse("http://localhost:3000" + requestPath)
@@ -635,11 +665,11 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	added := postAs("root:rootpw", "/admin/users", url.Values{
 		"username": {"carol"}, "filter": {"id:e268dbb03b"}, "password": {"pw"},
 	}).serve(routes)
-	if got := added.Header().Get("Location"); got != "/admin/users/carol?added=carol" {
+	if got := landing(t, "/admin/users", added); got != "/admin/users/carol?added=carol" {
 		t.Fatalf("add redirects to %q", got)
 	}
 	saved := postAs("root:rootpw", "/admin/users", url.Values{"username": {"bob"}, "filter": {"id:0"}}).serve(routes)
-	if got := saved.Header().Get("Location"); got != "/admin/users/bob?saved=bob" {
+	if got := landing(t, "/admin/users", saved); got != "/admin/users/bob?saved=bob" {
 		t.Fatalf("save redirects to %q", got)
 	}
 	page := getPage(routes, "/admin/users/carol?added=carol", "root:rootpw")
@@ -662,7 +692,7 @@ func TestAdminNamesTheUserAddedAndDeleted(t *testing.T) {
 	}
 
 	deleted := postAs("root:rootpw", "/admin/users/carol/delete", nil).serve(routes)
-	if got := deleted.Header().Get("Location"); got != "/admin/?deleted=carol" {
+	if got := landing(t, "/admin/users/carol/delete", deleted); got != "/admin/?deleted=carol" {
 		t.Fatalf("delete redirects to %q", got)
 	}
 	page = getPage(routes, "/admin/?deleted=carol", "root:rootpw")
@@ -819,7 +849,7 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 	response := postAs("root:rootpw", "/admin/invites", create).serve(rig.routes)
 	snapshot := rig.gallery.access()
 	if response.Code != http.StatusSeeOther || len(snapshot.users) != 2 || len(snapshot.invites) != 1 ||
-		response.Header().Get("Location") != "/reveries/admin/invites/"+snapshot.invites[0].Token {
+		landing(t, "/admin/invites", response) != "/admin/invites/"+snapshot.invites[0].Token {
 		t.Fatalf("create: got %d, %d users and %d invites", response.Code, len(snapshot.users), len(snapshot.invites))
 	}
 	invite := snapshot.invites[0]
@@ -842,7 +872,7 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 	}
 	for range 2 {
 		response := postAs("root:rootpw", revoke, nil).serve(rig.routes)
-		if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/reveries/admin/invites" ||
+		if response.Code != http.StatusSeeOther || landing(t, revoke, response) != "/admin/invites" ||
 			len(rig.gallery.access().invites) != 0 {
 			t.Fatalf("revoke: got %d", response.Code)
 		}
@@ -866,7 +896,7 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 	}
 	join := adminCall{path: "/join/summer-2026"}.serve(rig.routes)
 	if join.Code != http.StatusSeeOther ||
-		join.Header().Get("Location") != "/reveries/auth/sign-in?invite=summer-2026" ||
+		landing(t, "/join/summer-2026", join) != "/auth/sign-in?invite=summer-2026" ||
 		join.Header().Get("Referrer-Policy") != "no-referrer" || join.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("join: got %d to %q", join.Code, join.Header().Get("Location"))
 	}
@@ -929,7 +959,7 @@ func TestAdminConsolePagesMarkTheirSection(t *testing.T) {
 		page := adminCall{path: path, login: "root:rootpw"}.serve(rig.routes)
 		body := page.Body.String()
 		if page.Code != http.StatusOK || !strings.Contains(body, "<h1>"+want.heading+"</h1>") ||
-			!strings.Contains(body, `href="/reveries/admin/`+want.section+`" aria-current="page"`) ||
+			!slices.Contains(currentPages(t, path, body), "/admin/"+want.section) ||
 			strings.Count(body, `aria-current="page"`) != 1 {
 			t.Errorf("%s: status %d, want %q in section %q", path, page.Code, want.heading, want.section)
 		}

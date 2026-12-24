@@ -99,7 +99,7 @@ func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 
 func (gallery *Gallery) handleJoin(writer http.ResponseWriter, request *http.Request) {
 	setInviteHeaders(writer)
-	redirect(writer, gallery.publicBase()+"auth/sign-in?invite="+url.QueryEscape(request.PathValue("token")))
+	redirect(writer, "../auth/sign-in?invite="+url.QueryEscape(request.PathValue("token")))
 }
 
 func (gallery *Gallery) redeemInvite(token, provider, id string) (string, error) {

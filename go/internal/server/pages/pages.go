@@ -35,7 +35,7 @@ func About(writer http.ResponseWriter, data AboutData) error {
 }
 
 // PhotoData is what the public page of one shared photo shows. URL is its full
-// address, for link previews, and Path the same without the host.
+// address, for link previews, and Path the address relative to the page.
 type PhotoData struct {
 	AssetBase string
 	URL       string
@@ -83,7 +83,7 @@ type Link struct {
 
 // AdminData is what the admin page shows. Columns names the users of the
 // who-sees-what table, anonymous last, and Span is the table's width in cells.
-// Base is the path of the admin pages. Notice is the result of the last change,
+// Base is the relative path from the request to the admin pages. Notice is the result of the last change,
 // and Form holds the answers of a refused form.
 type AdminData struct {
 	AssetBase       string

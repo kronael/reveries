@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { Redirect } from './history'
 import { useAppContext } from './AppContext'
 import { NavBar } from './navbar/NavBar'
+import { TabBar } from './navbar/TabBar'
 import { PanelSlot } from './panels/PanelSlot'
 import { List } from './list/List'
 import { MediaView } from './single/MediaView'
@@ -44,6 +45,7 @@ export function AppRoutes() {
           route.home || route.category ? <Browse /> : <List key={route.query} />}
         {panel !== 'search' && <PanelSlot />}
       </div>
+      {!route.viewer && !selectMode && !disabled('nav') && <TabBar />}
     </>}
   </div>
 }

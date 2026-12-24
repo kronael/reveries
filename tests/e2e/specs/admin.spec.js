@@ -38,14 +38,17 @@ test.describe('the admin page', () => {
     })
     await signIn(context, baseURL, owner)
     const page = await context.newPage()
-    await page.goto('admin/')
-
-    await expect(page.getByRole('heading', { name: 'Who sees what' })).toBeVisible()
-    const widths = await page.evaluate(() => ({
-      page: document.documentElement.scrollWidth,
-      window: window.innerWidth,
-    }))
-    expect(widths.page).toBeLessThanOrEqual(widths.window)
+    for (const [path, heading] of [['admin/', /^Users/], ['admin/users/agent', 'agent'],
+      ['admin/create-user', 'Create user'], ['admin/invites', /^Invites/], ['admin/links', /^Links/],
+      ['admin/access', 'Who sees what']]) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+      const widths = await page.evaluate(() => ({
+        page: document.documentElement.scrollWidth,
+        window: window.innerWidth,
+      }))
+      expect(widths.page, path).toBeLessThanOrEqual(widths.window)
+    }
     await context.close()
   })
 })

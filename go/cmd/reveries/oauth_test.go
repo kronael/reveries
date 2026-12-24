@@ -418,7 +418,7 @@ func TestUnlinkEndsAnExistingProviderSession(t *testing.T) {
 	token := cookieNamed(rig.signIn("google", ""), sessionCookie).Value
 
 	unlinked := postAs("root:rootpw", "/admin/users/bob/unlink/google", nil).serve(rig.routes)
-	if unlinked.Code != http.StatusSeeOther || unlinked.Header().Get("Location") != "/reveries/admin/users/bob" {
+	if unlinked.Code != http.StatusSeeOther || landing(t, "/admin/users/bob/unlink/google", unlinked) != "/admin/users/bob" {
 		t.Fatalf("unlink: status %d to %q: %s", unlinked.Code, unlinked.Header().Get("Location"), unlinked.Body)
 	}
 	if rig.bob().Google != "" {

@@ -38,7 +38,7 @@ function useGallery() {
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<'' | 'bar' | 'tab'>('')
   const anchor = useRef('')
   const lastViewed = useRef('')
   const [fullEntry, setFullEntry] = useState<Entry | null>(null)
@@ -172,9 +172,11 @@ function useGallery() {
   function searchHome() {
     setSearchText(searchDraft.current)
     setPanel('search')
-    if (submittedSearch.current && route.query !== submittedSearch.current) {
+    const path = searchPath(submittedSearch.current)
+    if (!route.home) go(path)
+    else if (submittedSearch.current && route.query !== submittedSearch.current) {
       save()
-      navigate(searchPath(submittedSearch.current), {replace: true, state: location.state})
+      navigate(path, {replace: true, state: location.state})
     }
   }
   useEffect(() => {
@@ -224,7 +226,7 @@ function useGallery() {
       anchor.current = ''
       setPanel(null)
     }
-    setMenu(false)
+    setMenu('')
     setChrome(true)
   }, [location.pathname, location.search])
 
@@ -267,7 +269,7 @@ function useGallery() {
     if (next && !availablePanels.some(item => item.id === next)) return
     const value = next === panel ? null : next
     setPanel(value)
-    setMenu(false)
+    setMenu('')
     if (value !== 'tag' && !keepSelection) {
       setSelected(new Set())
       setSelectMode(false)
@@ -303,7 +305,7 @@ function useGallery() {
   function startSelection() {
     if (!editable || route.viewer) return
     setPanel(null)
-    setMenu(false)
+    setMenu('')
     setSelectMode(true)
   }
 

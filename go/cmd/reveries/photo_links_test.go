@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 const photoLinksAlice, photoLinksBob = "alice:pa", "bob:pb"
@@ -34,7 +36,7 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 
 	status, page := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset", "", nil)
 	if status != http.StatusOK || !strings.Contains(page, `property="og:image" content="`+server.URL+`/s/beach-sunset/photo"`) ||
-		!strings.Contains(page, `<img src="/s/beach-sunset/photo"`) {
+		!strings.Contains(page, `<img src="beach-sunset/photo"`) {
 		t.Fatalf("page: %d %.900s", status, page)
 	}
 	for _, private := range []string{aliceEntry, "a.jpg", "alice", "family secret"} {
@@ -63,6 +65,13 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 	}
 	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/beach-sunset/photo", "", nil); status != http.StatusNotFound {
 		t.Errorf("a stopped link serves the photo: %d", status)
+	}
+	reuse := url.Values{"photo": {bobEntry}, "name": {"beach-sunset"}, "days": {"7"}}
+	if status, _ := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksBob, reuse); status != http.StatusConflict {
+		t.Errorf("bob takes over the name of alice's old link: %d, want 409", status)
+	}
+	if status, _ := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, form); status != http.StatusCreated {
+		t.Errorf("alice cannot use her own name again: %d", status)
 	}
 }
 
@@ -159,5 +168,17 @@ func TestAdminStopsAnyPhotoLink(t *testing.T) {
 	photoLinkCall(t, server, http.MethodPost, "/admin/links/mine/stop", photoLinksBob, url.Values{})
 	if status, _ := photoLinkCall(t, server, http.MethodGet, "/s/mine", "", nil); status != http.StatusNotFound {
 		t.Errorf("the stopped link answers %d", status)
+	}
+}
+
+func TestAStillWithAVideoSharesOnlyTheStill(t *testing.T) {
+	still := &query.Entry{Fields: map[string]any{"type": "image",
+		"previews": []any{"a-image-preview-320.jpg", "b-video-preview-720.mp4"}}}
+	if video := sharedVideo(still); video != "" {
+		t.Errorf("a still shares %q", video)
+	}
+	still.Fields["type"] = "video"
+	if video := sharedVideo(still); video != "b-video-preview-720.mp4" {
+		t.Errorf("a video shares %q", video)
 	}
 }

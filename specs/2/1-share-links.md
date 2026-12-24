@@ -15,8 +15,8 @@ file access checks the same filter (`go/cmd/reveries/query.go:57-80`).
 The admin page creates filtered users (`go/cmd/reveries/admin.go:94`)
 and issues share tokens (`go/cmd/reveries/admin.go:177`).
 
-The existing `/share/<entry id>` page grants no access
-(`go/cmd/reveries/bootstrap.go:16-23`).
+`/share/<entry id>` redirects to the photo and grants no access. One photo has its
+own public link (`go/cmd/reveries/photo_links.go`).
 
 ## Approach
 

@@ -106,30 +106,43 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		writeError(writer, http.StatusNotFound, "Photo not found")
 		return
 	}
-	if video := server.VideoPreview(server.MetaEntryOf(generation.byID[photo].Fields).Previews); video != "" {
+	previews := server.MetaEntryOf(generation.byID[photo].Fields).Previews
+	if server.LargestImagePreview(previews) == "" {
+		writeError(writer, http.StatusConflict, "This photo has no preview yet")
+		return
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	nameTaken := func(links []photoLinkConfig) bool {
+		index := photoLinkIndex(links, name)
+		return index >= 0 && (now.Before(links[index].Expires) || links[index].User != username)
+	}
+	takenMessage := fmt.Sprintf("The link name %s is taken. Choose another", name)
+	if nameTaken(gallery.accessFor(request).links) {
+		writeError(writer, http.StatusConflict, takenMessage)
+		return
+	}
+	if video := sharedVideo(generation.byID[photo]); video != "" {
 		if err := extractor.StripVideoMetadata(request.Context(), filepath.Join(gallery.StorageDir, video)); err != nil {
 			gallery.errorf("Failed to prepare a shared video: %s", server.ErrorChain(err))
 			writeError(writer, http.StatusInternalServerError, "Failed to prepare the video for sharing")
 			return
 		}
 	}
-	now := time.Now().UTC().Truncate(time.Second)
 	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: now.AddDate(0, 0, days)}
 	taken := false
 	err = gallery.editUsersFile(func(snapshot *usersFile) error {
-		index := photoLinkIndex(snapshot.Links, name)
-		taken = index >= 0 && now.Before(snapshot.Links[index].Expires)
+		taken = nameTaken(snapshot.Links)
 		if taken {
-			return fmt.Errorf("the link name %s is taken", name)
+			return errors.New("photo link name taken")
 		}
-		if index >= 0 {
-			snapshot.Links = slices.Delete(snapshot.Links, index, index+1)
-		}
+		snapshot.Links = slices.DeleteFunc(snapshot.Links, func(link photoLinkConfig) bool { return link.Name == name })
 		snapshot.Links = append(snapshot.Links, link)
 		return nil
 	})
 	switch {
-	case taken, errors.Is(err, errUsersInline):
+	case taken:
+		writeError(writer, http.StatusConflict, takenMessage)
+	case errors.Is(err, errUsersInline):
 		writeError(writer, http.StatusConflict, err.Error())
 	case err != nil:
 		gallery.errorf("Failed to save a photo link: %s", server.ErrorChain(err))
@@ -142,10 +155,11 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 func (gallery *Gallery) stopPhotoLink(name string, allowed func(photoLinkConfig) bool) error {
 	return gallery.editUsersFile(func(snapshot *usersFile) error {
 		index := photoLinkIndex(snapshot.Links, name)
-		if index < 0 || !allowed(snapshot.Links[index]) {
+		now := time.Now().UTC().Truncate(time.Second)
+		if index < 0 || !allowed(snapshot.Links[index]) || !now.Before(snapshot.Links[index].Expires) {
 			return errPhotoLinkMissing
 		}
-		snapshot.Links = slices.Delete(snapshot.Links, index, index+1)
+		snapshot.Links[index].Expires = now
 		return nil
 	})
 }
@@ -204,9 +218,9 @@ func (gallery *Gallery) handlePhotoLink(writer http.ResponseWriter, request *htt
 		data := pages.PhotoData{
 			AssetBase: gallery.publicBase(),
 			URL:       gallery.photoLinkURL(request, request.PathValue("name")),
-			Path:      gallery.publicBase() + "s/" + url.PathEscape(request.PathValue("name")),
+			Path:      url.PathEscape(request.PathValue("name")),
 			Width:     meta.Width, Height: meta.Height,
-			Video: server.VideoPreview(meta.Previews) != "",
+			Video: sharedVideo(entry) != "",
 		}
 		if taken, err := time.Parse(time.RFC3339, stringValue(entry.Fields["date"], "")); err == nil {
 			data.Date = taken.Format("2 January 2006")
@@ -219,7 +233,18 @@ func (gallery *Gallery) handlePhotoLink(writer http.ResponseWriter, request *htt
 	}
 }
 
-func (gallery *Gallery) handlePhotoLinkFile(preview func([]string) string) http.Handler {
+func sharedVideo(entry *query.Entry) string {
+	if stringValue(entry.Fields["type"], "") != "video" {
+		return ""
+	}
+	return server.VideoPreview(server.MetaEntryOf(entry.Fields).Previews)
+}
+
+func sharedPhoto(entry *query.Entry) string {
+	return server.LargestImagePreview(server.MetaEntryOf(entry.Fields).Previews)
+}
+
+func (gallery *Gallery) handlePhotoLinkFile(preview func(*query.Entry) string) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		entry, err := gallery.linkedPhoto(request)
 		if err != nil || entry == nil {
@@ -227,6 +252,6 @@ func (gallery *Gallery) handlePhotoLinkFile(preview func([]string) string) http.
 			return
 		}
 		writer.Header().Set("X-Robots-Tag", "noindex")
-		gallery.serveStored(writer, request, preview(server.MetaEntryOf(entry.Fields).Previews), "private")
+		gallery.serveStored(writer, request, preview(entry), "private")
 	})
 }

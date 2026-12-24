@@ -204,6 +204,10 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
+| `GET /s/<name>`, `GET /s/<name>/photo`, `GET /s/<name>/video` | One shared photo, its largest preview and its video, outside the gate; 404 for a name that is unknown, stopped or expired | [photo links](go/cmd/reveries/photo_links.go) |
+| `POST /api/links`, `DELETE /api/links/{name}` | Create or stop the signed-in user's photo link; 409 for a name that is taken | [photo links](go/cmd/reveries/photo_links.go) |
+| `GET /share/<id>` | Redirects to `/view/<id>` | [routes](go/cmd/reveries/main.go) |
+| `GET /admin/links`, `GET /admin/links/{name}`, `POST /admin/links/{name}/stop` | List, show or stop every photo link | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /join/<name>` | Redirects to the sign-in page of an invite, outside the gate | [invites](go/cmd/reveries/invites.go) |
 | `GET /admin/invites`, `GET /admin/invites/{token}`, `GET /admin/create-invite`, `POST /admin/invites`, `POST /admin/invites/{token}/revoke` | List, show, create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /admin/`, `GET /admin/users/{name}`, `GET /admin/create-user`, `GET /admin/access`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The user list, a user, the create form, the access table and the user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
@@ -381,7 +385,7 @@ On a photo list with results and a downloadable source, Actions offers
 Download album after Select photos. The [menu](packages/webapp/src/navbar/Menu.tsx)
 uses a plain anchor with `download` and a relative `api/zip?` URL.
 `URLSearchParams` encodes the list query. Home, category pages, the map,
-the viewer and `/share/<entry id>` pages do not offer this action.
+and the viewer do not offer this action.
 
 ### Users live in one file the server owns
 
@@ -539,11 +543,20 @@ The return path has to start with the public base path, hold no `\`, no `//`,
 no control character and no `..` segment, and be at most 2048 bytes. Any other
 value becomes the base path, so a redirect cannot leave the gallery.
 
-The users file is a YAML sequence when it has no invites. Otherwise it is a
-mapping with `users` and `invites` sequences. Each invite has a unique
+The users file is a YAML sequence when it has neither invites nor photo links.
+Otherwise it is a mapping with `users`, `invites` and `links` sequences. Each invite has a unique
 `token`, a UTC RFC 3339 `expires`, `maxUses`, `used`, and optional `filter`
 and `admin`. The reader accepts legacy user keys `invite` and `invited`
 for decoding only. The file is saved with mode 0600.
+
+A photo link has `name`, `photo` (the entry id), `user` (its creator) and `expires`.
+Each request for it checks the expiry and runs the creator's current filter over
+that photo. Stopping sets `expires` to now and keeps the record, so only the same
+user can use the name again. Deleting the user removes their links. The public page
+carries the date and no description, because comments are written into that field.
+Creating a link for a video first rewrites its preview without tags, chapters and
+data streams, because phones store the place there. Previews made by this version
+carry no tags.
 
 Admin issues a link at `<publicUrl>join/<token>`, which redirects to
 `<publicUrl>auth/sign-in?invite=<token>`. The token is a name the admin chose, in
@@ -649,9 +662,10 @@ comment's event id, 403 unless the request's username equals that comment's
 comment event with a second action or target is 400. `events.Comments`
 projects the live comments per target, oldest first; `events.Taggable` and
 `events.Apply` do not carry them. `GET /api/entry/{id}`, and so MCP `get_entry`,
-returns them as `comments` with `own` for the request's username, and omits
-them for a share user. Details lists them at its end and, when editing is on,
-shows a field and Save. A new comment reaches open browsers on the event
+returns them as `comments` with the author's display `name`, and `own` for the
+request's username, and omits them for a share user. A request without a username
+owns none. Details lists them below the description, newest first, with a field
+when editing is on. A new comment reaches open browsers on the event
 stream like a tag. `export meta` writes the live comments of every commented
 entry to `dc:description` (x-default) as one line each, oldest first, in the
 form `<user> <YYYY-MM-DD>: <text>`; an entry with no live comment has no
@@ -837,7 +851,7 @@ paths. See [MCP registration](go/cmd/reveries/mcp.go).
 ## Query paths
 
 All gallery searches run in Go. Search and suggestion routes convert bare text
-to a semantic comparison and default to descending date order. The database
+to a semantic comparison and default to ascending date order. The database
 API keeps bare text as flattened metadata search and preserves catalogue order
 unless a query or plugin sets an order. MCP search uses that database contract.
 An explicit `semantic:` term works on both paths. MCP forwards the query

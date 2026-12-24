@@ -705,11 +705,11 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
 	outer.Handle("GET /share/{id}", http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		redirect(writer, gallery.publicBase()+"view/"+url.PathEscape(request.PathValue("id")))
+		redirect(writer, "../view/"+url.PathEscape(request.PathValue("id")))
 	}))
 	outer.Handle("GET /s/{name}", http.HandlerFunc(gallery.handlePhotoLink))
-	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(server.LargestImagePreview))
-	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(server.VideoPreview))
+	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(sharedPhoto))
+	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(sharedVideo))
 	outer.Handle("GET /join/{token}", http.HandlerFunc(gallery.handleJoin))
 	for pattern, handler := range gallery.oauthRoutes() {
 		outer.Handle(pattern, handler)

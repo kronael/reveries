@@ -2,6 +2,7 @@ const paths = {
   back: 'm15 18-6-6 6-6',
   next: 'm9 18 6-6-6-6',
   home: 'M4 11 12 4l8 7M6 9.5V20h12V9.5',
+  photos: 'M4 5h16v14H4zm0 11 5-5 4 4 3-3 4 4',
   play: 'M7 4v16l13-8z',
   pause: 'M8 5v14M16 5v14',
   tag: 'M3 3h8l10 10-8 8L3 11zm4.5 4.5h.01',
