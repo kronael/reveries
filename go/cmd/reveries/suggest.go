@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
@@ -65,33 +66,41 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		writeError(writer, http.StatusBadRequest, searchError(err))
 		return
 	}
-	// A degraded answer is not kept: the next request may do better.
-	answer := gallery.writeAnswer
-	if result.Notice != "" {
-		answer = func(writer http.ResponseWriter, request *http.Request, _ *galleryGeneration, value any) {
-			writeSearchJSON(writer, request, value)
-		}
-	}
-	entries := result.Entries
+	var body any
 	if params.Has("browse") {
-		body, status, err := gallery.browse(request, generation, entries, text, limit)
+		page, status, err := gallery.browse(request, generation, result.Entries, text, limit)
 		if err != nil {
 			writeError(writer, status, err.Error())
 			return
 		}
-		answer(writer, request, generation, body)
+		body = page
+	} else {
+		prefix := query.FoldText(params.Get("text"))
+		user, _ := gallery.requestUser(request)
+		rows, err := suggest(generation, result.Entries, user, prefix, limit)
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, err.Error())
+			return
+		}
+		body = rows
+	}
+	if result.Notice != "" {
+		writeSearchJSON(writer, request, body)
 		return
 	}
-	prefix := query.FoldText(params.Get("text"))
-	user, _ := gallery.requestUser(request)
+	gallery.writeAnswer(writer, request, generation, body)
+}
+
+func suggest(generation *galleryGeneration, entries []*query.Entry,
+	user userConfig, prefix string, limit int,
+) (suggestions, error) {
 	tags := map[*suggestion]*suggestion{}
 	directories := map[*suggestion]*suggestion{}
 	years := map[*suggestion]*suggestion{}
 	places := map[*suggestion]*suggestion{}
-	body := suggestions{Videos: suggestion{Query: "type:video"}, Recent: []string{}}
-	source := generation.events
+	body := suggestions{Videos: suggestion{Query: "type:video"}}
 	var visible map[string]bool
-	if len(source) > 0 {
+	if len(generation.events) > 0 {
 		visible = make(map[string]bool, len(entries))
 	}
 	for _, entry := range entries {
@@ -131,7 +140,20 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		return right.Year - left.Year
 	})
 	body.Years = body.Years[:min(limit, len(body.Years))]
-	for index := len(source) - 1; index >= 0 && len(body.Recent) < 10; index-- {
+	body.Recent = recentTags(generation.events, visible, user)
+	for _, rows := range [][]suggestion{body.Tags, body.Directories, body.Places} {
+		for _, row := range rows {
+			if row.queryError != nil {
+				return suggestions{}, row.queryError
+			}
+		}
+	}
+	return body, nil
+}
+
+func recentTags(source []events.Event, visible map[string]bool, user userConfig) []string {
+	recent := []string{}
+	for index := len(source) - 1; index >= 0; index-- {
 		event := source[index]
 		allowed := slices.ContainsFunc(event.TargetIDs, func(id string) bool {
 			return visible[id]
@@ -141,23 +163,15 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		}
 		for _, action := range event.Actions {
 			if action.Action == "addTag" && user.canShowTag(action.Value) &&
-				!slices.Contains(body.Recent, action.Value) {
-				body.Recent = append(body.Recent, action.Value)
-				if len(body.Recent) == 10 {
-					break
+				!slices.Contains(recent, action.Value) {
+				recent = append(recent, action.Value)
+				if len(recent) == 10 {
+					return recent
 				}
 			}
 		}
 	}
-	for _, rows := range [][]suggestion{body.Tags, body.Directories, body.Places} {
-		for _, row := range rows {
-			if row.queryError != nil {
-				writeError(writer, http.StatusInternalServerError, row.queryError.Error())
-				return
-			}
-		}
-	}
-	answer(writer, request, generation, body)
+	return recent
 }
 
 // tagMatches takes a personal tag, @user/name, and a person/ or journey/ tag on
