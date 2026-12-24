@@ -26,12 +26,12 @@ const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 describe('media elements', () => {
   afterEach(async () => { await page.viewport(1000, 700) })
 
-  it.each(['/view/one', '/share/one'])('RV102: direct %s ignores a stored excluding query', async path => {
+  it('RV102: a direct viewer address ignores a stored excluding query', async () => {
     localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'tag:excluded'}}))
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
-    renderGallery(path)
+    renderGallery('/view/one')
     expect(await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})).toBeTruthy()
-    expect(screen.getByLabelText('Current URL').textContent).toBe(path)
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -288,8 +288,8 @@ describe('media elements', () => {
   it('Details lists comments, saves a comment and removes one of the user\'s own', async () => {
     seedViewer()
     const comments = [
-      {id: 'c1', user: 'ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true},
-      {id: 'c2', user: 'bo', date: '2024-06-03T10:00:00.000Z', text: 'nice', own: false}]
+      {id: 'c1', name: 'Ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true},
+      {id: 'c2', date: '2024-06-03T10:00:00.000Z', text: 'nice', own: false}]
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', comments}))))
     const events: TagEvent[] = []
     let status = 500
@@ -299,19 +299,26 @@ describe('media elements', () => {
     }))
     renderGallery('/view/one')
     await menuAction('Details')
-    expect(await screen.findByText(/ana .*: the cake/)).toBeTruthy()
-    expect(screen.getByText('All gallery viewers of this photo can read comments, including guests. Share links and photo links hide comments.')).toBeTruthy()
-    expect(screen.getAllByRole('button', {name: 'Remove comment'})).toHaveLength(1)
-    await userEvent.fill(screen.getByRole('textbox', {name: 'Add comment'}), 'Grandpa\'s cake')
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
+    const section = await screen.findByRole('region', {name: 'Comments'})
+    expect(within(section).getAllByRole('article').map(row => row.textContent)).toEqual(
+      ['niceGuest · 3 Jun 2024', 'the cakeAna · 2 Jun 2024Delete'])
+    expect(screen.queryByRole('button', {name: 'Post'})).toBeNull()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Add a comment'}), 'Grandpa\'s cake')
+    await userEvent.click(screen.getByRole('button', {name: 'Post'}))
     expect((await screen.findByRole('alert')).textContent).toBe('Disk full')
-    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe('Grandpa\'s cake')
+    expect((screen.getByRole('textbox', {name: 'Add a comment'}) as HTMLTextAreaElement).value).toBe('Grandpa\'s cake')
     status = 201
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
-    await waitFor(() => expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe(''))
+    await userEvent.click(screen.getByRole('button', {name: 'Post'}))
+    await waitFor(() => expect((screen.getByRole('textbox', {name: 'Add a comment'}) as HTMLInputElement).value).toBe(''))
     expect(events.map(event => event.actions)).toEqual([
       [{action: 'comment', value: 'Grandpa\'s cake'}], [{action: 'comment', value: 'Grandpa\'s cake'}]])
-    await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
+    expect(document.activeElement).toBe(section)
+    await userEvent.click(screen.getByRole('button', {name: 'Delete'}))
+    expect(confirm).toHaveBeenCalledWith('Delete this comment?')
+    expect(events).toHaveLength(2)
+    confirm.mockReturnValue(true)
+    await userEvent.click(screen.getByRole('button', {name: 'Delete'}))
     await waitFor(() => expect(events).toHaveLength(3))
     expect(events[2].actions).toEqual([{action: 'removeComment', value: 'c1'}])
   })
@@ -337,18 +344,18 @@ describe('media elements', () => {
       }))
     renderGallery('/view/one')
     await menuAction('Details')
-    const field = await screen.findByRole('textbox', {name: 'Add comment'})
+    const field = await screen.findByRole('textbox', {name: 'Add a comment'})
     await userEvent.fill(field, 'my draft')
     const before = entries
     act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
     await waitFor(() => expect(entries).toBeGreaterThan(before))
-    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).value).toBe('my draft')
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
-    const saving = await screen.findByRole('button', {name: 'Saving…'})
+    expect((screen.getByRole('textbox', {name: 'Add a comment'}) as HTMLInputElement).value).toBe('my draft')
+    await userEvent.click(screen.getByRole('button', {name: 'Post'}))
+    const saving = await screen.findByRole('button', {name: 'Posting…'})
     expect((saving as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).readOnly).toBe(true)
-    await waitFor(() => expect(screen.getByRole('button', {name: 'Save'})).toBeTruthy())
-    expect((screen.getByRole('textbox', {name: 'Add comment'}) as HTMLInputElement).readOnly).toBe(false)
+    expect((screen.getByRole('textbox', {name: 'Add a comment'}) as HTMLInputElement).readOnly).toBe(true)
+    await waitFor(() => expect(screen.queryByRole('button', {name: 'Posting…'})).toBeNull())
+    expect((screen.getByRole('textbox', {name: 'Add a comment'}) as HTMLInputElement).readOnly).toBe(false)
     expect(events).toHaveLength(1)
   })
 
@@ -378,28 +385,39 @@ describe('media elements', () => {
     await waitFor(() => expect((screen.getByRole('combobox', {name: 'Add tag'}) as HTMLInputElement).disabled).toBe(true))
   })
 
-  /** Only the save unlocks the field it locked, not a removal that finishes first. */
-  it('keeps the comment field locked until its own save ends', async () => {
-    seedViewer()
-    const comments = [{id: 'c1', user: 'ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]
-    worker.use(
-      http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', comments}))),
-      http.post('*/api/events', async ({request}) => {
-        const event = await request.json() as TagEvent
-        if (event.actions[0].action === 'comment') await delay(600)
-        return new HttpResponse(null, {status: 201})
-      }))
+  /** A draft belongs to its photo and outlives a visit to the next one. */
+  it('keeps an unsent comment while the reader looks at the next photo', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))))
     renderGallery('/view/one')
-    await menuAction('Details')
-    const field = await screen.findByRole('textbox', {name: 'Add comment'}) as HTMLInputElement
-    await userEvent.fill(field, 'first')
-    await userEvent.click(screen.getByRole('button', {name: 'Save'}))
-    await screen.findByRole('button', {name: 'Saving…'})
-    await userEvent.click(screen.getByRole('button', {name: 'Remove comment'}))
-    await delay(200)
-    expect(field.readOnly).toBe(true)
-    expect(screen.getByRole('button', {name: 'Saving…'})).toBeTruthy()
-    await waitFor(() => expect(field.readOnly).toBe(false), {timeout: 2000})
+    const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', {name: 'Add a comment'})
+    await userEvent.fill(await screen.findByRole('textbox', {name: 'Add a comment'}), 'half a thought')
+    await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
+    await waitFor(() => expect(field().value).toBe(''))
+    await userEvent.click(screen.getByRole('button', {name: 'Previous photo'}))
+    await waitFor(() => expect(field().value).toBe('half a thought'))
+    await userEvent.fill(field(), '')
+  })
+
+  it('says that the session ended instead of showing the sign-in page source', async () => {
+    seedViewer()
+    worker.use(http.post('*/api/events', () => new HttpResponse('<!doctype html><title>Sign in</title>', {status: 401})))
+    renderGallery('/view/one')
+    await userEvent.fill(await screen.findByRole('textbox', {name: 'Add a comment'}), 'hello')
+    await userEvent.click(screen.getByRole('button', {name: 'Post'}))
+    expect((await screen.findByRole('alert')).textContent).toBe('You are signed out. Sign in from another tab, then try again.')
+    await userEvent.fill(screen.getByRole('textbox', {name: 'Add a comment'}), '')
+  })
+
+  it('counts the comments on the Details tool, and i still opens Details', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', comments: [
+      {id: 'c1', name: 'Ana', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: false}]}))))
+    renderGallery('/view/one')
+    expect((await screen.findByRole('button', {name: 'Details, 1 comment'})).textContent).toBe('1 comment')
+    ;(document.activeElement as HTMLElement)?.blur()
+    await userEvent.keyboard('i')
+    await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
   })
 
   /** Focus that enters Details ends below the photo once the photo has shrunk. */
@@ -415,32 +433,12 @@ describe('media elements', () => {
       .toBeGreaterThanOrEqual(media().getBoundingClientRect().bottom))
   })
 
-  /** Details says so when no place or coordinates are recorded. */
-  it('Details says the location is not recorded without a place or coordinates', async () => {
-    seedViewer()
-    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
-      latitude: undefined, longitude: undefined}))))
-    renderGallery('/view/one')
-    await menuAction('Details')
-    expect(await screen.findByText('Location not recorded')).toBeTruthy()
-  })
-
-  it('Details shows a recorded place instead of the not-recorded line', async () => {
+  it('Details shows a recorded place', async () => {
     seedViewer()
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', city: 'Brno'}))))
     renderGallery('/view/one')
     await menuAction('Details')
     expect(await screen.findByText('Brno')).toBeTruthy()
-    expect(screen.queryByText('Location not recorded')).toBeNull()
-  })
-
-  it('a share shows no comments and no comment field', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
-    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one'}))))
-    renderGallery('/share/one')
-    await menuAction('Details')
-    await screen.findByText('Sat, 1 Jun 2024, 12:00')
-    expect(screen.queryByRole('textbox', {name: 'Add comment'})).toBeNull()
   })
 
   it.each([
@@ -558,7 +556,7 @@ describe('media elements', () => {
     const link = await screen.findByRole('link', {name: 'Download'})
     expect(link.getAttribute('href')).toBe(`${location.origin}/reveries/api/sources/Camera%20roll/Trips/Summer%20image.jpg`)
     expect(getHigherPreviewUrl(item().previews, 100)).toBe(`${location.origin}/reveries/files/image-preview-128.jpg`)
-    expect(toAbsoluteUrl('share/one')).toBe(`${location.origin}/reveries/share/one`)
+    expect(toAbsoluteUrl('view/one')).toBe(`${location.origin}/reveries/view/one`)
   })
 
   it('respects viewer feature flags for controls and hotkeys', async () => {
@@ -569,7 +567,7 @@ describe('media elements', () => {
     expect(screen.queryByRole('button', {name: 'Next photo'})).toBeNull()
     for (const name of ['Details', 'Edit tags', 'Similar'])
       expect(screen.queryByRole('button', {name})).toBeNull()
-    expect(screen.getByRole('toolbar', {name: 'Tools'}).textContent).toBe('Copy link')
+    expect(screen.getByRole('toolbar', {name: 'Tools'}).textContent).toBe('Share')
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('{ArrowRight}isam')
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
@@ -650,12 +648,12 @@ describe('viewer details column', () => {
     place()
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
-    const link = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    const comments = await screen.findByRole('region', {name: 'Comments'})
     ;(document.activeElement as HTMLElement)?.blur()
     await userEvent.keyboard('i')
     await waitFor(() => expect(shown()).toBe(true))
     expect(viewer().scrollTop).toBe(96)
-    expect(Math.abs(link.getBoundingClientRect().top - media().getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
+    expect(Math.abs(comments.getBoundingClientRect().top - media().getBoundingClientRect().bottom)).toBeLessThanOrEqual(1)
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(viewer().scrollTop).toBe(0))
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')

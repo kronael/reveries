@@ -339,9 +339,16 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	if comments := generation.comments[entryID(entries[0])]; len(comments) > 0 && !gallery.isShareUser(request) {
-		fields["comments"], err = json.Marshal(entryComments(comments, user.Username))
+		fields["comments"], err = json.Marshal(entryComments(comments, gallery.accessFor(request).users, user.Username))
 		if err != nil {
 			writeError(writer, http.StatusInternalServerError, "Could not render comments")
+			return
+		}
+	}
+	if link := gallery.ownPhotoLink(request, entryID(entries[0]), user.Username); link != nil {
+		fields["share"], err = json.Marshal(link)
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not render the photo link")
 			return
 		}
 	}
@@ -360,17 +367,22 @@ type tagQuery struct {
 type entryComment struct {
 	ID   string `json:"id"`
 	User string `json:"user,omitempty"`
+	Name string `json:"name,omitempty"`
 	Date string `json:"date"`
 	Text string `json:"text"`
 	Own  bool   `json:"own"`
 }
 
-func entryComments(comments []events.Comment, username string) []entryComment {
+func entryComments(comments []events.Comment, users []userConfig, username string) []entryComment {
 	rows := make([]entryComment, len(comments))
 	for index, comment := range comments {
+		name := comment.User
+		if author := userIndex(users, comment.User); author >= 0 && users[author].Name != "" {
+			name = users[author].Name
+		}
 		rows[index] = entryComment{
-			ID: comment.ID, User: comment.User, Date: comment.Date,
-			Text: comment.Text, Own: comment.User == username,
+			ID: comment.ID, User: comment.User, Name: name, Date: comment.Date,
+			Text: comment.Text, Own: username != "" && comment.User == username,
 		}
 	}
 	return rows

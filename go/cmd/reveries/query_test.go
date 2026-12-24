@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
@@ -371,7 +372,7 @@ func TestAViewPageCarriesItsWindowAndItsMetaTags(t *testing.T) {
 		}
 	}
 
-	for _, path := range []string{"/view/zzzzzz", "/view/ab", "/view/%E2%82%AC%E2%82%AC%E2%82%AC%E2%82%AC", "/share/zzzzzz"} {
+	for _, path := range []string{"/view/zzzzzz", "/view/ab", "/view/%E2%82%AC%E2%82%AC%E2%82%AC%E2%82%AC"} {
 		page := call{path: path, peer: loopback}.serve(routes).Body.String()
 		if got := indexEntryIDs(t, page); len(got) != 0 {
 			t.Errorf("%s: entries %v, want none", path, got)
@@ -399,33 +400,16 @@ func TestAShareAddressesTheForwardedHost(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	routes.ServeHTTP(recorder, request)
 
-	want := `<meta property="og:url" content="https://192.0.2.7:8443/share/` + id + `"/>`
+	want := `<meta property="og:url" content="https://192.0.2.7:8443/view/` + id + `"/>`
 	if !strings.Contains(recorder.Body.String(), want) {
 		t.Errorf("page lacks %s: %s", want, recorder.Body)
 	}
 }
 
-func TestASharePageDisablesWhatItCannotServe(t *testing.T) {
-	routes := newRoutes(t, "webapp: {pages: {disabled: [map], mediaView: {disabled: [nav]}}}\n")
-	all := readDatabaseBody(t, databaseCall("", nil).serve(routes))
-	id := all.Data[0].ID[:7]
-
-	state := readIndexState(t, call{path: "/share/" + id, peer: loopback}.serve(routes).Body.String())
-	for _, name := range []string{"serverEvents", "edit"} {
-		if !contains(state.Disabled, name) {
-			t.Errorf("disabled %v lacks %s", state.Disabled, name)
-		}
-	}
-	if got := state.Pages.Disabled; got[0] != "map" || !contains(got, "video") || !contains(got, "tag") {
-		t.Errorf("pages.disabled = %v", got)
-	}
-	if got := state.Pages.MediaView.Disabled; got[0] != "nav" || !contains(got, "annotation") {
-		t.Errorf("pages.mediaView.disabled = %v", got)
-	}
-
-	view := readIndexState(t, call{path: "/view/" + id, peer: loopback}.serve(routes).Body.String())
-	if contains(view.Disabled, "database") || len(view.Pages.Disabled) != 1 {
-		t.Errorf("a view page changed the disabled lists: %+v", view)
+func TestAnOldShareAddressOpensThePhoto(t *testing.T) {
+	response := call{path: "/share/0123456?q=x", peer: remote}.serve(newRoutes(t, ""))
+	if response.Code != http.StatusSeeOther || response.Header().Get("Location") != "/view/0123456" {
+		t.Errorf("status %d to %q, want 303 to the photo", response.Code, response.Header().Get("Location"))
 	}
 }
 

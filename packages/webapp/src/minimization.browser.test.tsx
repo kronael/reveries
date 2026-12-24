@@ -111,28 +111,6 @@ describe('minimal gallery tasks', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
-  /** Shared links expose only the current photo, including hotkeys and suggestion requests. */
-  it('keeps a shared viewer within its photo scope', async () => {
-    seed()
-    const scopes: string[] = []
-    worker.use(http.get('*/api/suggest.json', ({request}) => {
-      scopes.push(new URL(request.url).searchParams.get('q') || '')
-      return HttpResponse.json(suggested)
-    }))
-    renderGallery('/share/one')
-    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(screen.queryByRole('button', {name: /Back|Next photo|Previous photo/})).toBeNull()
-    await userEvent.keyboard('samc/')
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/share/one')
-    await menuAction('Details')
-    expect(screen.queryByRole('button', {name: /Show on map|Show in all photos|summer|Find similar/})).toBeNull()
-    await menuAction('Edit tags')
-    await waitFor(() => expect(scopes).toEqual(['id:one']))
-    await userEvent.click(screen.getByRole('button', {name: 'Done'}))
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/share/one')
-  })
-
   /** Useful metadata remains visible without sentinel values or duplicate downloads. */
   it('keeps metadata and original choices in their single owning surfaces', async () => {
     seed()

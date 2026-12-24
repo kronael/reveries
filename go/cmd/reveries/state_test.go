@@ -239,7 +239,7 @@ func TestStartupReplayProjectsTagsAcrossAllServedViewsAndRestart(t *testing.T) {
 		if len(selected) != 1 || selected[0]["id"] != stateEntryID {
 			t.Fatalf("restart %d tag query = %#v", restart, selected)
 		}
-		for _, path := range []string{"/", "/view/" + stateEntryID, "/share/" + stateEntryID} {
+		for _, path := range []string{"/", "/view/" + stateEntryID} {
 			response := webappResponse(gallery, path)
 			if response.Code != http.StatusOK ||
 				!strings.Contains(response.Body.String(), `"tags":["old","red"]`) {

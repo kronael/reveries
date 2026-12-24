@@ -83,7 +83,7 @@ test('a page of a query is floored at ten or the number of matches', async ({ re
   expect(paged.data.length).toBe(Math.min(10, whole.data.length))
 })
 
-test('a view page carries its window and meta tags, a share page carries one entry', async ({
+test('a view page carries its window and meta tags, an old share address opens it', async ({
   request,
 }) => {
   const { data } = await (await request.get('api/database.json')).json()
@@ -94,7 +94,7 @@ test('a view page carries its window and meta tags, a share page carries one ent
   expect(view).toContain('<meta property="og:title" content="')
 
   const share = await (await request.get(`share/${id}`)).text()
-  expect(stateOf(share).searchPage.items).toHaveLength(1)
+  expect(stateOf(share).searchPage.items.map(entry => entry.id)).toContain(data[0].id)
 
   const missing = await (await request.get('view/zzzzzz')).text()
   expect(stateOf(missing).searchPage.items).toEqual([])

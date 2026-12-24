@@ -3,58 +3,16 @@ package server
 import (
 	"reflect"
 	"testing"
-
-	"github.com/kronael/reveries/go/internal/common"
 )
 
-func TestSharePath(t *testing.T) {
-	cases := []struct {
-		path, kind, id string
-	}{
-		{"/view/abcd", "view", "abcd"},
-		{"/share/abcd/more/x", "share", "abcd"},
-		{"/Share/ab%20cd", "share", "ab cd"},
-		{"/view/", "", ""},
-		{"/view", "", ""},
-		{"/views/abcd", "", ""},
-		{"/", "", ""},
-		{"/view/%zz", "", ""},
-	}
-	for _, test := range cases {
-		kind, id := SharePath(test.path)
-		if kind != test.kind || id != test.id {
-			t.Errorf("%s: %q %q, want %q %q", test.path, kind, id, test.kind, test.id)
+func TestViewID(t *testing.T) {
+	for path, want := range map[string]string{
+		"/view/abcd": "abcd", "/view/abcd/more/x": "abcd", "/View/ab%20cd": "ab cd",
+		"/view/": "", "/view": "", "/views/abcd": "", "/share/abcd": "", "/": "", "/view/%zz": "",
+	} {
+		if id := ViewID(path); id != want {
+			t.Errorf("%s: %q, want %q", path, id, want)
 		}
-	}
-}
-
-func TestShareWebappStateAppendsAfterWhatIsConfigured(t *testing.T) {
-	state := &common.JSObject{Properties: []common.Property{
-		{Name: "disabled", Value: []string{"map"}},
-		{Name: "pages", Value: &common.JSObject{Properties: []common.Property{
-			{Name: "disabled", Value: []string{"year"}},
-		}}},
-	}}
-	shared := ShareWebappState(state)
-
-	disabled, _ := propertyValue(shared, "disabled").([]string)
-	want := []string{"map", "serverEvents", "edit"}
-	if !reflect.DeepEqual(disabled, want) {
-		t.Errorf("disabled = %v", disabled)
-	}
-	pages := objectProperty(shared, "pages")
-	pagesDisabled, _ := propertyValue(pages, "disabled").([]string)
-	if want := []string{"year", "date", "map", "edit", "video", "tag"}; !reflect.DeepEqual(pagesDisabled, want) {
-		t.Errorf("pages.disabled = %v", pagesDisabled)
-	}
-	mediaView, _ := propertyValue(objectProperty(pages, "mediaView"), "disabled").([]string)
-	if want := []string{"nav", "edit", "map", "similar", "annotation"}; !reflect.DeepEqual(mediaView, want) {
-		t.Errorf("pages.mediaView.disabled = %v", mediaView)
-	}
-
-	original, _ := propertyValue(state, "disabled").([]string)
-	if len(original) != 1 {
-		t.Errorf("the state it was given changed: %v", original)
 	}
 }
 

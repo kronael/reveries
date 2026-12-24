@@ -1,8 +1,11 @@
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Entry, Page, Suggestions, TagEvent, BrowsePage } from './models'
 
-function errorMessage(text: string) {
-  try { return JSON.parse(text).error.message || text } catch { return text }
+function errorMessage(status: number, text: string): string {
+  try { return JSON.parse(text).error.message || text } catch {
+    if (text && !/^\s*</.test(text)) return text
+    return status === 401 ? 'You are signed out. Sign in from another tab, then try again.' : `HTTP ${status}`
+  }
 }
 
 export async function request<T>(path: string, options?: RequestInit): Promise<T> {
@@ -10,8 +13,7 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   if (!response.ok) {
     if (response.status === 401 || response.status === 403)
       window.dispatchEvent(new Event('gallery-auth-error'))
-    const message = errorMessage(await response.text())
-    throw Object.assign(new Error(message || `HTTP ${response.status}`), {status: response.status})
+    throw Object.assign(new Error(errorMessage(response.status, await response.text())), {status: response.status})
   }
   return response.status === 204 ? undefined as T : response.json()
 }
@@ -49,9 +51,8 @@ export async function pushEvent(event: TagEvent) {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify(event),
-  })
-  if (!response.ok)
-    throw new Error(errorMessage(await response.text()) || `HTTP ${response.status}`)
+  }).catch(() => { throw new Error('No connection. Try again.') })
+  if (!response.ok) throw new Error(errorMessage(response.status, await response.text()))
 }
 
 export function eventStream(refresh: () => void) {

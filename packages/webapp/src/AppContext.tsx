@@ -34,7 +34,7 @@ function useGallery() {
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768
-  const windowPage = usePage(route.query, route.id, route.shared, route.name === 'play')
+  const windowPage = usePage(route.query, route.id, route.name === 'play')
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
@@ -187,24 +187,24 @@ function useGallery() {
       submittedSearch.current = ''
       setSearchText('')
     }
-    if (route.shared) clear()
     window.addEventListener('gallery-auth-error', clear)
     return () => window.removeEventListener('gallery-auth-error', clear)
-  }, [route.shared])
+  }, [])
   const preferences = useSingleView()
   const tagWrites = useTagWrites()
   const pageDisabled = config.pages?.disabled || []
   const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
   const disabled = (feature: string) => pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
-  const canSearch = !disabled('search') && !route.shared && route.home
+  const canSearch = !disabled('search') && route.home
   const availablePanels = panels.filter(item => (!item.flag || !disabled(item.flag)) &&
-    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable))
+    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) &&
+    (item.id !== 'share' || route.viewer && !window.__homeGallery?.shareSession))
   const index = route.viewer ? windowPage.page.items.findIndex(item => item.id.startsWith(route.id)) : -1
 
   async function move(position: number) {
     const {page, loading, error, more, before, reset} = windowPage
-    if (disabled('nav') || route.shared || !page.total || loading || error || index < 0) return
+    if (disabled('nav') || !page.total || loading || error || index < 0) return
     const target = Math.max(0, Math.min(page.total - 1, position))
     let next = page
     if (target >= page.offset + page.items.length)
@@ -293,7 +293,6 @@ function useGallery() {
   }
 
   function submit(query: string) {
-    if (route.shared) return
     openPanel(null)
     go(query ? searchPath(query) : photosPath(''))
     submittedSearch.current = query
@@ -314,7 +313,6 @@ function useGallery() {
   }
 
   function back() {
-    if (route.shared) return
     save(true)
     if (location.state?.previous) navigate(-1)
     else navigate(location.state?.returnTo || (route.viewer ? photosPath(route.query) : '/'), {replace: true})

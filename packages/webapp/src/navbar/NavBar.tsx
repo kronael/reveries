@@ -15,7 +15,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
-  const text = route.shared ? 'Single photo' : route.viewer ? caption : route.home ? config.title :
+  const text = route.viewer ? caption : route.home ? config.title :
     route.name === 'plugin-status' ? 'Plugins' : route.category ? '' : page.title + count
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
@@ -32,7 +32,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   }
   if (selectMode && panel === 'tag') return null
   return <header className={`gallery-bar ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
-    {!selectMode && !route.shared && (!route.home || route.query) && !disabled('nav') &&
+    {!selectMode && (!route.home || route.query) && !disabled('nav') &&
       <button className="icon" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">

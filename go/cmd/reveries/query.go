@@ -99,30 +99,28 @@ func rawEntries(entries []*query.Entry) []any {
 	return raws
 }
 
-// sharedPage is what a /view or /share path changes about the index page.
+// sharedPage is what a /view path changes about the index page.
 type sharedPage struct {
 	// shared is false for a path that addresses no entry; the page then
 	// carries the first entries.
-	shared          bool
-	entries         []*query.Entry
-	metaTags        string
-	disableFeatures bool
+	shared   bool
+	entries  []*query.Entry
+	metaTags string
 }
 
-// sharePage looks up the entry a /view/<id> or /share/<id> path addresses
+// sharePage looks up the entry a /view/<id> path addresses
 // among what the requesting user may see. An id that names no visible entry
 // leaves the page with none, and never reveals why.
 func (gallery *Gallery) sharePage(
 	request *http.Request, entries []*query.Entry,
 ) (sharedPage, error) {
-	kind, id := server.SharePath(request.URL.EscapedPath())
-	if kind == "" {
+	id := server.ViewID(request.URL.EscapedPath())
+	if id == "" {
 		return sharedPage{}, nil
 	}
 	page := sharedPage{
-		shared:          true,
-		entries:         []*query.Entry{},
-		disableFeatures: kind == "share",
+		shared:  true,
+		entries: []*query.Entry{},
 	}
 	if !server.IsShareID(id) {
 		return page, nil

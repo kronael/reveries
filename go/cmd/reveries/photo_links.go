@@ -53,7 +53,7 @@ func photoLinkIndex(links []photoLinkConfig, name string) int {
 func (gallery *Gallery) photoLinkRoutes() map[string]http.Handler {
 	return map[string]http.Handler{
 		"/api/links": methods(
-			http.HandlerFunc(gallery.handlePhotoLinks), http.MethodGet, http.MethodHead, http.MethodPost,
+			http.HandlerFunc(gallery.handlePhotoLinkCreate), http.MethodPost,
 		),
 		"/api/links/{name}": methods(
 			http.HandlerFunc(gallery.handlePhotoLinkStop), http.MethodDelete,
@@ -65,24 +65,20 @@ func (gallery *Gallery) photoLinkURL(request *http.Request, name string) string 
 	return strings.TrimSuffix(server.PublicURL(gallery.metaRequest(request)), "/") + "/s/" + url.PathEscape(name)
 }
 
-func (gallery *Gallery) handlePhotoLinks(writer http.ResponseWriter, request *http.Request) {
-	username, _ := server.RequestUser(request.Context())
-	writer.Header().Set("Cache-Control", "no-store")
-	if request.Method == http.MethodPost {
-		gallery.createPhotoLink(writer, request, username)
-		return
+func (gallery *Gallery) ownPhotoLink(request *http.Request, photo, username string) *photoLinkAnswer {
+	links := gallery.accessFor(request).links
+	index := slices.IndexFunc(links, func(link photoLinkConfig) bool {
+		return username != "" && link.Photo == photo && link.User == username && time.Now().Before(link.Expires)
+	})
+	if index < 0 {
+		return nil
 	}
-	photo, now := request.URL.Query().Get("photo"), time.Now()
-	answers := []photoLinkAnswer{}
-	for _, link := range gallery.accessFor(request).links {
-		if link.Photo == photo && link.User == username && now.Before(link.Expires) {
-			answers = append(answers, photoLinkAnswer{link.Name, gallery.photoLinkURL(request, link.Name), link.Expires})
-		}
-	}
-	writeJSON(writer, http.StatusOK, map[string]any{"links": answers})
+	return &photoLinkAnswer{links[index].Name, gallery.photoLinkURL(request, links[index].Name), links[index].Expires}
 }
 
-func (gallery *Gallery) createPhotoLink(writer http.ResponseWriter, request *http.Request, username string) {
+func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, request *http.Request) {
+	username, _ := server.RequestUser(request.Context())
+	writer.Header().Set("Cache-Control", "no-store")
 	if err := parseForm(writer, request); err != nil {
 		writeError(writer, http.StatusBadRequest, err.Error())
 		return

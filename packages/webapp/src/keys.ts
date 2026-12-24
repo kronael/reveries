@@ -5,14 +5,14 @@ type Screen = 'any' | 'home' | 'list' | 'viewer' | 'play'
 export type Row = {keys: string[], label: string, screen: Screen, when?: (app: App) => boolean} &
   ({button: string} | {run: (app: App, event: KeyboardEvent) => void})
 
-export const canPlay = (app: App) => !app.selectMode && !app.route.shared && !app.route.category &&
+export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
-const nav = (app: App) => !app.disabled('nav') && !app.route.shared
+const nav = (app: App) => !app.disabled('nav')
 const canMove = (app: App) => nav(app) && app.page.total > 1
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
 
 function press(label: string) {
-  const button = document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  const button = document.querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)
   button?.click()
   return !!button
 }
@@ -61,8 +61,8 @@ export const rows: Row[] = [
   {keys: ['Escape'], label: 'Back to the photo', screen: 'viewer', when: app => !nav(app), run: leaveViewer},
   {keys: ['i'], label: 'Details', screen: 'viewer', when: app => !app.disabled('detail'), button: 'Details'},
   {keys: ['s'], label: 'Similar', screen: 'viewer',
-    when: app => !app.route.shared && !app.disabled('similar'), button: 'Similar'},
-  {keys: ['m'], label: 'Map', screen: 'viewer', when: app => !app.route.shared && !app.disabled('map'), run: showMap},
+    when: app => !app.disabled('similar'), button: 'Similar'},
+  {keys: ['m'], label: 'Map', screen: 'viewer', when: app => !app.disabled('map'), run: showMap},
   {keys: ['c'], label: 'Show in all photos', screen: 'viewer', when: nav,
     run: app => app.go(viewerPath(app.route.id, ''))},
   {keys: ['t'], label: 'Show or hide controls', screen: 'viewer', run: app => app.setChrome(!app.chrome)},

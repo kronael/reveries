@@ -94,10 +94,10 @@ export function MediaView() {
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={swipe}>
           <MediaViewImage media={media} prev={page.items[index - 1]} next={page.items[index + 1]}
-            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation') && !route.shared} />
+            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation')} />
         </Zoomable>)}
       <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
-        {!disabled('nav') && !route.shared && page.total > 1 && <>
+        {!disabled('nav') && page.total > 1 && <>
           <button className="icon previous" aria-label="Previous photo" title="Previous photo"
             disabled={loading || !!error || index < 0 || page.offset + index <= 0}
             onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>

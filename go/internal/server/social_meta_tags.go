@@ -87,7 +87,7 @@ func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
 		`<meta property="og:image" content="` + html.EscapeString(publicURL+"/files/"+preview) + `"/>`,
 		`<meta property="og:image:width" content="` + html.EscapeString(entry.Width) + `">`,
 		`<meta property="og:image:height" content="` + html.EscapeString(entry.Height) + `"/>`,
-		`<meta property="og:url" content="` + html.EscapeString(publicURL+"/share/"+id) + `"/>`,
+		`<meta property="og:url" content="` + html.EscapeString(publicURL+"/view/"+id) + `"/>`,
 	}
 	return "  " + strings.Join(tags, "\n  ") + "\n"
 }
@@ -150,55 +150,24 @@ func InjectSocialMetaTags(body, metaTags string) string {
 	return strings.Replace(body, "</head>", metaTags+"</head>", 1)
 }
 
-// SharePath reports the kind, "view" or "share", and the id of a request path
-// that addresses one entry: /view/<id> or /share/<id>, with or without more
-// segments after it. The match ignores case, as the TypeScript router does,
-// and the id is the decoded segment. A path that does not address an entry
-// reports no kind.
-func SharePath(escapedPath string) (kind, id string) {
+// ViewID is the id of a request path that addresses one entry, /view/<id> with
+// or without more segments after it, or nothing. The match ignores case, as
+// the TypeScript router does, and the id is the decoded segment.
+func ViewID(escapedPath string) string {
 	segments := strings.SplitN(strings.TrimPrefix(escapedPath, "/"), "/", 3)
-	if len(segments) < 2 || segments[1] == "" {
-		return "", ""
-	}
-	kind = strings.ToLower(segments[0])
-	if kind != "view" && kind != "share" {
-		return "", ""
+	if len(segments) < 2 || !strings.EqualFold(segments[0], "view") {
+		return ""
 	}
 	id, err := url.PathUnescape(segments[1])
 	if err != nil {
-		return "", ""
+		return ""
 	}
-	return kind, id
-}
-
-// ShareWebappState disables editing, event streams and gallery navigation.
-func ShareWebappState(state *common.JSObject) *common.JSObject {
-	pages := objectProperty(state, "pages")
-	mediaView := objectProperty(pages, "mediaView")
-
-	mediaView = AppendDisabled(
-		mediaView, "nav", "edit", "map", "similar", "annotation",
-	)
-	pages = AppendDisabled(
-		pages, "date", "map", "edit", "video", "tag",
-	)
-	pages = withProperty(pages, "mediaView", mediaView)
-
-	state = AppendDisabled(state, "serverEvents", "edit")
-	return withProperty(state, "pages", pages)
+	return id
 }
 
 func AppendDisabled(object *common.JSObject, names ...string) *common.JSObject {
 	disabled, _ := propertyValue(object, "disabled").([]string)
 	return withProperty(object, "disabled", append(slices.Clone(disabled), names...))
-}
-
-func objectProperty(object *common.JSObject, name string) *common.JSObject {
-	value, _ := propertyValue(object, name).(*common.JSObject)
-	if value == nil {
-		return &common.JSObject{}
-	}
-	return value
 }
 
 // MetaEntryOf reads the fields a share page describes from a database entry.

@@ -105,22 +105,17 @@ func TestBootstrapRejectsBracketedQueryParameters(t *testing.T) {
 	}
 }
 
-func TestShareBootstrapContainsOnlyTheVisibleAddressedEntry(t *testing.T) {
+func TestViewBootstrapContainsOnlyVisibleEntries(t *testing.T) {
 	gallery := searchTestGallery(t)
-	filterSearchGallery(t, gallery, "tag:visible")
-	for _, id := range []string{searchFirstID, searchThirdID} {
-		bootstrap := readBootstrap(t, gallery, "/share/"+id)
-		if id == searchFirstID {
-			if bootstrap.Page.Total != 1 || len(bootstrap.Page.Items) != 1 || bootstrap.Page.Items[0].ID != id {
-				t.Fatalf("share = %+v", bootstrap)
-			}
-		} else if bootstrap.Page.Total != 0 || len(bootstrap.Page.Items) != 0 {
-			t.Fatalf("hidden share = %+v", bootstrap)
+	filterSearchGallery(t, gallery, "id:"+searchFirstID)
+	for id, total := range map[string]int{searchFirstID: 1, searchThirdID: 0} {
+		if bootstrap := readBootstrap(t, gallery, "/view/"+id); bootstrap.Page.Total != total || len(bootstrap.Page.Items) != total {
+			t.Fatalf("view of %s = %+v", id, bootstrap)
 		}
-		response := webappResponse(gallery, "/share/"+id)
+		response := webappResponse(gallery, "/view/"+id)
 		for _, secret := range []string{"semanticEmbedding", "similarityHash", `"faces"`, searchSecondID, searchThirdID} {
 			if strings.Contains(response.Body.String(), secret) {
-				t.Fatalf("share contains %s", secret)
+				t.Fatalf("the page of %s contains %s", id, secret)
 			}
 		}
 	}

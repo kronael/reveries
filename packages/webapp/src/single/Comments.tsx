@@ -1,43 +1,49 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { pushEvent } from '../api/api'
+import type { Entry } from '../api/models'
 import { useAppContext } from '../AppContext'
 import { createUuid } from '../panels/useTagWrites'
-import { formatDayTime } from '../utils/format'
+import { formatDay } from '../utils/format'
 
-export function Comments() {
-  const {fullEntry: entry, editable, route, config} = useAppContext()
-  const [text, setText] = useState('')
+const drafts = new Map<string, string>()
+
+export function Comments({entry}: {entry: Entry}) {
+  const {editable, config} = useAppContext()
+  const [text, setText] = useState(drafts.get(entry.id) ?? '')
   const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const comments = entry?.comments ?? []
-  if (!entry || route.shared || !editable && !comments.length) return null
-  const id = entry.id
+  const [sending, setSending] = useState(false)
+  const section = useRef<HTMLElement>(null)
+  const comments = [...entry.comments ?? []].reverse()
+  if (!editable && !comments.length) return null
+
+  function draft(value: string) {
+    drafts.set(entry.id, value)
+    setText(value)
+  }
 
   async function send(action: 'comment' | 'removeComment', value: string) {
     setError('')
-    if (action === 'comment') setSaving(true)
+    setSending(true)
     try {
-      await pushEvent({type: 'userAction', id: createUuid(), targetIds: [id],
-        actions: [{action, value}]})
-      if (action === 'comment') setText('')
-    } catch (reason) {
-      setError((reason as Error).message)
-    }
-    if (action === 'comment') setSaving(false)
+      await pushEvent({type: 'userAction', id: createUuid(), targetIds: [entry.id], actions: [{action, value}]})
+      if (action === 'comment') draft('')
+      section.current?.focus()
+    } catch (reason) { setError((reason as Error).message) }
+    setSending(false)
   }
 
-  return <section>
-    <h3>Comments</h3>
-    {comments.map(comment => <p key={comment.id}>
-      {comment.user} {formatDayTime(comment.date, config.format)}: {comment.text}
-      {editable && comment.own && <button aria-label="Remove comment"
-        onClick={() => void send('removeComment', comment.id)}>×</button>}</p>)}
+  return <section ref={section} tabIndex={-1} className="comments" aria-label="Comments">
     {editable && <form onSubmit={event => { event.preventDefault(); void send('comment', text) }}>
-      <input aria-label="Add comment" placeholder="Add comment" value={text} readOnly={saving}
-        onChange={event => setText(event.target.value)} />
-      <button className="primary" type="submit" disabled={!text.trim() || saving}>{saving ? 'Saving…' : 'Save'}</button>
+      <textarea aria-label="Add a comment" placeholder="Add a comment" rows={1} maxLength={2000}
+        value={text} readOnly={sending} onChange={event => draft(event.target.value)} />
+      {text.trim() && <button className="primary" disabled={sending}>{sending ? 'Posting…' : 'Post'}</button>}
     </form>}
-    {editable && <small>All gallery viewers of this photo can read comments, including guests. Share links and photo links hide comments.</small>}
     {error && <p role="alert">{error}</p>}
+    {comments.map(comment => <article key={comment.id}>
+      <p>{comment.text}</p>
+      <small>{comment.name || 'Guest'} · {formatDay(comment.date, config.format?.date)}</small>
+      {editable && comment.own && <button disabled={sending} onClick={() => {
+        if (window.confirm('Delete this comment?')) void send('removeComment', comment.id)
+      }}>Delete</button>}</article>)}
   </section>
 }

@@ -1,27 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react'
 
-import { throttle } from './throttle'; 
-
-function getBodyDimensions() {
-  const { clientWidth: width, clientHeight: height } = document.documentElement;
-  return {
-    width,
-    height
-  };
-}
+const measure = () => ({width: document.documentElement.clientWidth, height: document.documentElement.clientHeight})
 
 export default function useBodyDimensions() {
-  const [bodyDimensions, setBodyDimensions] = useState(getBodyDimensions());
-
+  const [size, setSize] = useState(measure)
   useEffect(() => {
-    const resizeHandler = throttle(() => {
-      setBodyDimensions(getBodyDimensions());
-    }, 100);
-
-    setBodyDimensions(getBodyDimensions());
-    window.addEventListener('resize', resizeHandler);
-    return () => window.removeEventListener('resize', resizeHandler);
-  }, []);
-
-  return bodyDimensions;
+    let timer = 0
+    const resize = () => { clearTimeout(timer); timer = window.setTimeout(() => setSize(measure()), 100) }
+    window.addEventListener('resize', resize)
+    return () => { clearTimeout(timer); window.removeEventListener('resize', resize) }
+  }, [])
+  return size
 }

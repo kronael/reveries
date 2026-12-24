@@ -130,25 +130,58 @@ test.describe('comments in a gallery with users', () => {
       const database = await context.request.get('api/database.json')
       const entry = (await database.json()).data[0]
       await page.goto(`view/${entry.id}`)
-      await page.getByRole('button', { name: 'Details', exact: true }).click()
-      await page.getByRole('textbox', { name: 'Add comment' }).fill(text)
+      await page.getByRole('button', { name: /^Details/ }).click()
+      await page.getByRole('textbox', { name: 'Add a comment' }).fill(text)
       const saved = page.waitForResponse(response =>
         response.request().method() === 'POST' && response.url().endsWith('/api/events'))
-      await page.getByRole('button', { name: 'Save', exact: true }).click()
+      await page.getByRole('button', { name: 'Post', exact: true }).click()
       expect((await saved).status()).toBe(201)
       await expect(page.getByText(text)).toBeVisible()
       await page.reload()
-      await page.getByRole('button', { name: 'Details', exact: true }).click()
-      await expect(page.getByText(new RegExp(`^${owner.username} .*: ${text}`))).toBeVisible()
+      await page.getByRole('button', { name: /^Details/ }).click()
+      const comment = page.getByRole('article').filter({ hasText: text })
+      await expect(comment).toContainText(`${owner.username} ·`)
       const removed = page.waitForResponse(response =>
         response.request().method() === 'POST' && response.url().endsWith('/api/events'))
-      await page.getByRole('button', { name: 'Remove comment' }).click()
+      page.once('dialog', dialog => dialog.accept())
+      await comment.getByRole('button', { name: 'Delete' }).click()
       expect((await removed).status()).toBe(201)
       await expect(page.getByText(text)).toHaveCount(0)
     } finally {
       await context.close()
     }
   })
+})
+
+/** A named link opens one photo in a browser without an account, and Stop sharing ends it. */
+test('a signed-in user shares one photo by a named public link', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL })
+  await signIn(context, baseURL, owner)
+  const page = await context.newPage()
+  const guestContext = await browser.newContext({ baseURL })
+  const guest = await guestContext.newPage()
+  const name = `photo-${randomUUID()}`
+  try {
+    const entry = (await (await context.request.get('api/database.json')).json()).data
+      .find(item => item.type === 'image')
+    await page.goto(`view/${entry.id}`)
+    await page.getByRole('button', { name: 'Share', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Link name, optional' }).fill(name)
+    await page.getByRole('button', { name: 'Create link' }).click()
+    const url = await page.getByRole('textbox', { name: 'Link', exact: true }).inputValue()
+    expect(url).toMatch(new RegExp(`/s/${name}$`))
+    expect((await guest.goto(`s/${name}`)).status()).toBe(200)
+    await guest.getByRole('img', { name: 'Shared photo' }).evaluate(image => image.decode())
+    expect((await guestContext.request.get(`api/entry/${entry.id}`)).status()).not.toBe(200)
+    page.once('dialog', dialog => dialog.accept())
+    await page.getByRole('button', { name: 'Stop sharing' }).click()
+    await expect(page.getByRole('button', { name: 'Create link' })).toBeVisible()
+    expect((await guest.goto(`s/${name}`)).status()).toBe(404)
+  } finally {
+    await context.request.delete(`api/links/${name}`)
+    await guestContext.close()
+    await context.close()
+  }
 })
 
 test('a signed-in user can merge two People cards and undo after reload', async ({ browser }) => {

@@ -73,7 +73,7 @@ describe('responsive screens', () => {
     const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
     expect(screen.queryByRole('button', {name: 'Actions'})).toBeNull()
     const buttons = within(toolbar).getAllByRole('button')
-    expect(buttons.map(button => button.textContent)).toEqual(['Edit tags', 'Details', 'Similar', 'Copy link'])
+    expect(buttons.map(button => button.textContent)).toEqual(['Share', 'Details', 'Edit tags', 'Similar'])
     for (const button of buttons) {
       const box = button.getBoundingClientRect()
       expect(box.width).toBeGreaterThanOrEqual(48)
@@ -129,7 +129,7 @@ describe('responsive screens', () => {
     const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
     await within(toolbar).findByRole('link', {name: 'Download'})
     const tools = Array.from(toolbar.querySelectorAll('button, a'))
-    expect(tools.map(tool => tool.textContent)).toEqual(['Edit tags', 'Details', 'Similar', 'Download', 'Copy link'])
+    expect(tools.map(tool => tool.textContent)).toEqual(['Share', 'Details', 'Edit tags', 'Similar', 'Download'])
     expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
   })
 
@@ -589,7 +589,7 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await menuAction('Details')
     await screen.findByText('Fileless entry loaded')
-    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Share'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: /Download/})).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -620,27 +620,26 @@ describe('responsive screens', () => {
     await userEvent.click(settings)
     expect(screen.getByRole('link', {name: 'Account'}).getAttribute('href')).toMatch(/\/auth\/$/)
     home.unmount()
-    const viewer = renderGallery('/view/photo-0')
+    renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    expect(screen.getByRole('link', {name: 'Use as my picture'}).getAttribute('href'))
+    expect((await screen.findByRole('link', {name: 'Use as my picture'})).getAttribute('href'))
       .toMatch(/\/auth\/\?picture=photo-0$/)
-    viewer.unmount()
-    renderGallery('/share/photo-0')
-    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
-    expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
 
   /** A share viewer gets a sign-out form and no account link. */
   it('offers a share viewer a sign out and no account link', async () => {
     seed()
     window.__homeGallery!.shareSession = true
-    renderGallery('/')
+    const home = renderGallery('/')
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
     const form = screen.getByRole('button', {name: 'Sign out'}).closest('form')!
     expect(form.getAttribute('method')).toBe('post')
     expect(form.getAttribute('action')).toMatch(/\/auth\/logout$/)
     expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
+    home.unmount()
+    renderGallery('/view/photo-0')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    expect(screen.queryByRole('button', {name: 'Share'})).toBeNull()
   })
 
   /** An unsigned viewer gets no account, picture or sign-out links. */
@@ -655,7 +654,7 @@ describe('responsive screens', () => {
     home.unmount()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Share'})).toBeTruthy()
     expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
   })
 
@@ -692,11 +691,11 @@ describe('responsive screens', () => {
     renderGallery('/view/photo-0')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
     act(() => fireEvent.play(document.querySelector('video')!))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Share$/})).toBeNull())
     await userEvent.keyboard('{ArrowRight}')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Copy link$/})).toBeTruthy())
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Share$/})).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Share$/})).toBeNull(), {timeout: 3000})
   })
 
   it('fades idle viewer chrome, removes its focus targets, and restores it by keyboard', async () => {
@@ -705,16 +704,16 @@ describe('responsive screens', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/photo-1'))
-    await waitFor(() => expect(screen.queryByRole('button', {name: /^Copy link$/})).toBeNull(), {timeout: 3000})
+    await waitFor(() => expect(screen.queryByRole('button', {name: /^Share$/})).toBeNull(), {timeout: 3000})
     await userEvent.keyboard('/')
     expect(screen.queryByRole('textbox', {name: 'Search photos, tags, places'})).toBeNull()
     await userEvent.keyboard('t')
-    await waitFor(() => expect(screen.getByRole('button', {name: /^Copy link$/})).toBeTruthy())
-    const copy = screen.getByRole('button', {name: 'Copy link'})
-    for (let i = 0; i < 10 && document.activeElement !== copy; i++) await userEvent.keyboard('{Tab}')
-    expect(document.activeElement).toBe(copy)
+    await waitFor(() => expect(screen.getByRole('button', {name: /^Share$/})).toBeTruthy())
+    const share = screen.getByRole('button', {name: 'Share'})
+    for (let i = 0; i < 10 && document.activeElement !== share; i++) await userEvent.keyboard('{Tab}')
+    expect(document.activeElement).toBe(share)
     await new Promise(resolve => setTimeout(resolve, 2100))
-    expect(screen.getByRole('button', {name: 'Copy link'})).toBeTruthy()
+    expect(screen.getByRole('button', {name: 'Share'})).toBeTruthy()
   })
 
   it('shows the actual visible date on scroll, hides after rest, and jumps to a server month offset', async () => {

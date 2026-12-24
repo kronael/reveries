@@ -339,7 +339,7 @@ func (gallery *Gallery) removalError(event events.Event) (int, string) {
 		if comment.ID != action.Value {
 			continue
 		}
-		if comment.User != event.User {
+		if event.User == "" || comment.User != event.User {
 			return http.StatusForbidden, "Only the author may remove a comment"
 		}
 		return 0, ""

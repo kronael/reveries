@@ -253,7 +253,7 @@ func TestSocialMetaTagsTakesTheLargestImagePreview(t *testing.T) {
 	if !strings.Contains(tags, `og:image:height" content="3024"`) {
 		t.Error("height tag does not carry the entry height")
 	}
-	if !strings.Contains(tags, `og:url" content="http://host/share/0123456"`) {
+	if !strings.Contains(tags, `og:url" content="http://host/view/0123456"`) {
 		t.Error("share url does not use the seven character id")
 	}
 }

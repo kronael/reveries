@@ -4,7 +4,7 @@ import type { Page } from './models'
 
 const empty: Page = {items: [], offset: 0, total: 0, limit: 200, title: '', nameable: false}
 
-export function usePage(query: string, around: string, shared: boolean, slideshow: boolean) {
+export function usePage(query: string, around: string, slideshow: boolean) {
   const injected = window.__homeGallery
   const initial = injected?.searchQuery === query && !!injected.searchPage?.slideshow === slideshow
     ? injected.searchPage : undefined
@@ -30,10 +30,9 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
     const token = ++sequence.current
     setLoading(true)
     setError('')
-    const scopedQuery = shared ? `id:${around} ${query}`.trim() : query
-    const task = search(scopedQuery, offset, id, controller.current.signal, 200, slideshow)
+    const task = search(query, offset, id, controller.current.signal, 200, slideshow)
       .then(result => mode === 'reset' && result.total && !result.items.length
-        ? search(scopedQuery, Math.max(0, result.total - 200), '', controller.current!.signal, 200, slideshow)
+        ? search(query, Math.max(0, result.total - 200), '', controller.current!.signal, 200, slideshow)
         : result)
       .then(async result => {
         if (sequence.current !== token)
@@ -74,7 +73,7 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
       })
     pending.current = task
     return task
-  }, [query, shared, shared ? around : '', slideshow])
+  }, [query, slideshow])
 
   useEffect(() => {
     if (!initialized.current && initial) {
@@ -109,13 +108,13 @@ export function usePage(query: string, around: string, shared: boolean, slidesho
 
   function more() {
     const next = current.current.offset + current.current.items.length
-    if (shared || next >= current.current.total)
+    if (next >= current.current.total)
       return Promise.resolve(current.current)
     return load('more', next)
   }
 
   function before() {
-    if (shared || current.current.offset === 0)
+    if (current.current.offset === 0)
       return Promise.resolve(current.current)
     return load('before', Math.max(0, current.current.offset - 200))
   }

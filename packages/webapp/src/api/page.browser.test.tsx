@@ -7,8 +7,8 @@ import { usePage } from './usePage'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
-function Window({query = '', shared = false}: {query?: string, shared?: boolean}) {
-  const {page, error, loading, reset, more, before} = usePage(query, 'photo-223', shared, false)
+function Window({query = ''}: {query?: string}) {
+  const {page, error, loading, reset, more, before} = usePage(query, 'photo-223', false)
   return <>
     <output aria-label="Loaded IDs">{page.items.map(item => item.id).join(',')}</output>
     <output aria-label="Window offset">{page.offset}</output>
@@ -61,15 +61,12 @@ describe('page window', () => {
     expect(ids[222]).toBe('photo-222')
   })
 
-  it('resolves around to the server page and restricts shares to their photo', async () => {
+  it('resolves around to the server page that holds the photo', async () => {
     const requests = serverPages()
-    render(<Window shared />)
-    await waitFor(() => expect(screen.getByLabelText('Loaded IDs').textContent).toBe('photo-223'))
-    expect(screen.getByLabelText('Total').textContent).toBe('1')
-    await userEvent.click(screen.getByRole('button', {name: 'More'}))
-    expect(requests).toHaveLength(1)
+    render(<Window />)
+    await waitFor(() => expect(screen.getByLabelText('Window offset').textContent).toBe('200'))
+    expect(screen.getByLabelText('Loaded IDs').textContent!.split(',')).toContain('photo-223')
     expect(requests[0].get('around')).toBe('photo-223')
-    expect(requests[0].get('q')).toBe('id:photo-223')
   })
 
   it('rejects a mismatched bootstrap and ignores an older query response', async () => {
@@ -132,7 +129,7 @@ it('retains its safe six-hundred item window when focus conflicts with eviction'
       item({id: `photo-${600 + index}`})), 600, 1000))
   }))
   function Photos() {
-    const {page, loading, more, firstVisible} = usePage('', '', false, false)
+    const {page, loading, more, firstVisible} = usePage('', '', false)
     return <>
       <output aria-label="Count">{page.items.length}</output>
       <output aria-label="First">{page.items[0]?.id}</output>

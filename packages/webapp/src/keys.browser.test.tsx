@@ -53,7 +53,7 @@ describe('keys', () => {
       await waitFor(() => expect(url()).toBe(played))
     })
 
-  it.each([['a shared page', '/share/one', 2], ['a one-photo viewer', '/view/one', 1], ['an empty list', '/photos?q=', 0]])(
+  it.each([['a one-photo viewer', '/view/one', 1], ['an empty list', '/photos?q=', 0]])(
     'does nothing on p in %s, which has no Play slideshow', async (_, path, count) => {
       const body = searchPage(Array.from({length: count}, (_, index) => item({id: ['one', 'two'][index]})))
       window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: body}
@@ -134,25 +134,16 @@ describe('keys', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
   })
 
-  it('lists only the keys the flags and a shared page leave', async () => {
+  it('lists only the keys the flags leave', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
       pages: {disabled: ['map'], mediaView: {disabled: ['nav', 'detail', 'similar']}},
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
-    const first = renderGallery('/view/one')
+    renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     blur()
     await userEvent.keyboard('?')
     await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo',
       'Show or hide shortcuts', 'Play slideshow', 'Show or hide controls']))
-    first.unmount()
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
-      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
-    renderGallery('/share/one')
-    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    blur()
-    await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo',
-      'Show or hide shortcuts', 'Details', 'Show or hide controls']))
   })
 
   it('offers no Play slideshow on a category, and p does nothing there', async () => {

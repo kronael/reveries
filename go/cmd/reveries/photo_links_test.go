@@ -51,12 +51,9 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 		}
 	}
 
-	status, body = photoLinkCall(t, server, http.MethodGet, "/api/links?photo="+aliceEntry, photoLinksAlice, nil)
-	if status != http.StatusOK || !strings.Contains(body, `"name":"beach-sunset"`) {
+	status, body = photoLinkCall(t, server, http.MethodGet, "/api/entry/"+aliceEntry, photoLinksAlice, nil)
+	if status != http.StatusOK || !strings.Contains(body, `"share":{"name":"beach-sunset"`) {
 		t.Errorf("list: %d %s", status, body)
-	}
-	if _, body := photoLinkCall(t, server, http.MethodGet, "/api/links?photo="+aliceEntry, photoLinksBob, nil); strings.Contains(body, "beach-sunset") {
-		t.Error("bob reads alice's links")
 	}
 	if status, _ := photoLinkCall(t, server, http.MethodDelete, "/api/links/beach-sunset", photoLinksBob, nil); status != http.StatusNotFound {
 		t.Errorf("bob stops alice's link through the API: %d, want 404", status)

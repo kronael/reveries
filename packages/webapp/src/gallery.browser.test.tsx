@@ -77,7 +77,7 @@ describe('gallery routes', () => {
       expect(!!screen.queryByRole('contentinfo')).toBe(footer)
     })
 
-  it.each(['/', '/browse/albums', '/share/one', '/view/one', '/play'])(
+  it.each(['/', '/browse/albums', '/view/one', '/play'])(
     'omits Sort by on %s', path => {
       seed()
       renderGallery(path)
@@ -548,7 +548,7 @@ describe('gallery routes', () => {
 
   /** Home, map, category and single-photo routes offer no album download. */
   it.each(['/', '/search/tag%3Asummer', '/map?q=tag%3Asummer',
-    '/browse/albums', '/view/one', '/share/one'])(
+    '/browse/albums', '/view/one'])(
     'omits Download album on %s', async path => {
       seed()
       window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
@@ -619,10 +619,9 @@ describe('gallery routes', () => {
     expect(document.querySelector('.page-title')?.textContent).toBe('Tag summer')
   })
 
-  it.each([['/share/one', 2], ['/view/one', 1]])('has no Play slideshow in the viewer on %s', async (path, total) => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
-      searchPage: searchPage(['one', 'two'].slice(0, total).map(id => item({id})))}
-    renderGallery(path)
+  it('has no Play slideshow in the viewer of a one-photo list', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
+    renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
   })
