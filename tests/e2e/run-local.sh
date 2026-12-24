@@ -260,7 +260,6 @@ bounded "$short_timeout" sed -i \
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$move_port/" \
   -e "s/__INFERENCE_PORT__/$inference_port/g" \
-  -e 's/downloadable: true/writable: true/' \
   -e 's/importSources: false/importSources: true/' \
   -e 's/watchSources: false/watchSources: true/' "$work/move/auth/reveries.config.yml"
 

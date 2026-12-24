@@ -280,20 +280,10 @@ the established contracts.
 
 ### Moving photos into folders
 
-`writable: true` on a source lets an admin move its photos into folders and
-into Trash from the browser. The default is false, and an `offline` source is
-never changed.
+An admin moves photos into folders and into Trash from the browser.
 
-```yaml
-sources:
-  - dir: /srv/data/reveries/photos
-    index: /srv/data/reveries/photos.idx
-    writable: true
-```
-
-- The gallery renames the original files, so its user needs write access to the
-  source and its folders. In a container that is the container user, and the
-  source must not be mounted read-only.
+- The gallery renames the original files. It offers Move where its user may write
+  to the source. A source that is mounted read-only or `offline` is never changed.
 - Trash is the folder `Trash` at the top of the source. The gallery makes it
   and puts the marker file `.reveries-trash` inside. A photo keeps its folder
   below its last day, 180 days ahead: `Trash/until 2027-06-22/Prague/a.jpg`.
@@ -330,9 +320,9 @@ The inference service is optional. Without it, photos import and the gallery
 works, while ML-backed features are unavailable. When it answers, the next import
 adds what is missing.
 
-Set `downloadable: true` on a source to let everyone who sees its photos download
-the originals: one from the viewer, a selection, or a whole list as a ZIP that
-Windows opens. An album link gives the same for its album.
+Everyone who sees a photo can download its original: one from the viewer, a
+selection, or a whole list as a ZIP that Windows opens. An album link gives the
+same for its album. `downloadable: false` on a source serves its previews only.
 
 ## Extensions and plugins
 

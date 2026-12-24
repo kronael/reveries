@@ -25,8 +25,8 @@ select one photo ─► Same moment ─► Move ─► New folder / Trash / a fo
 
 ## Decisions
 
-1. `sources[].writable: true` turns this on for one source and defaults to
-   false. A source that is `offline` is never changed. Only a signed-in user
+1. A source takes moves when the server's user may write to it and it is not
+   `offline`. There is no switch. Only a signed-in user
    with `admin: true` who is not an album-link visitor gets `user.move`, the
    folder list and the move; everyone else gets 403.
 2. A move is a rename inside one source through `os.Root`, with the file name

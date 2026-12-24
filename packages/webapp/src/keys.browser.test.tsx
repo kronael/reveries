@@ -127,7 +127,7 @@ describe('keys', () => {
     await ready[name]()
     await userEvent.click(screen.getByRole('button', {name: 'Shortcuts'}))
     const panel = await screen.findByRole('complementary', {name: 'Shortcuts panel'})
-    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
+    await waitFor(() => expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(844))
     const bar = document.querySelector('.gallery-bar')!
     expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth)
     await userEvent.keyboard('{Escape}')

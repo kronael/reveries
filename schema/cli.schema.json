@@ -77,16 +77,9 @@
                 ]
               },
               "downloadable": {
-                "description": "Allows the original files to be downloaded via de webapp.\nThis adds a link to images of this source in the details view.\nSources set as `offline` won't be made available",
+                "description": "Everyone who sees a photo can download its original file, alone or in a ZIP.\nSet it to false to serve previews only.\nSources set as `offline` won't be made available",
                 "type": "boolean",
-                "examples": [
-                  true
-                ]
-              },
-              "writable": {
-                "description": "Lets an admin move photos of this source into folders and into Trash.\nThe server deletes the files in the Trash folder it made after 180 days,\nand needs write access to the source.\nSources set as `offline` are never changed",
-                "type": "boolean",
-                "default": false
+                "default": true
               },
               "matcher": {
                 "description": "File matcher for checksum recalculation and detecting file changes",

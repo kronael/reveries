@@ -35,7 +35,7 @@ func (gallery *Gallery) canMove(request *http.Request) bool {
 
 func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Request) {
 	if !gallery.canMove(request) {
-		writeError(writer, http.StatusForbidden, "Only an admin may move photos, and only in a writable source")
+		writeError(writer, http.StatusForbidden, "Only an admin may move photos, and only where the server may write")
 		return
 	}
 	if request.Method == http.MethodGet {

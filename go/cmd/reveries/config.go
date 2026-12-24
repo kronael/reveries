@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"sync"
 	"time"
 
@@ -130,7 +131,6 @@ type sourceConfig struct {
 	Excludes         []string `json:"excludes"`
 	Offline          bool     `json:"offline"`
 	Downloadable     bool     `json:"downloadable"`
-	Writable         bool     `json:"writable"`
 }
 
 func (source *sourceConfig) name() string {
@@ -522,10 +522,13 @@ func (config *galleryConfig) indexFiles() []string {
 	return files
 }
 
+// writableSources lists the sources in which the server's user may rename files.
 func (config *galleryConfig) writableSources() []*sourceConfig {
+	const canWrite = 2
 	var sources []*sourceConfig
 	for index := range config.Sources {
-		if source := &config.Sources[index]; source.Writable && !source.Offline {
+		source := &config.Sources[index]
+		if !source.Offline && syscall.Access(source.Dir, canWrite) == nil {
 			sources = append(sources, source)
 		}
 	}

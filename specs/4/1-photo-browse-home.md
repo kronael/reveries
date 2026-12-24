@@ -90,7 +90,7 @@ Browser Back goes back. Escape scrolls back to the photo, then goes back. Swipe 
 
 Selection and tag editing retain their current targets, pending events and retry behavior. Graphics never own editing state.
 
-Animations defaults off. The saved preference enables these effects. Reduced motion overrides the preference and uses cuts.
+Animations defaults on. The saved preference can turn these effects off. Reduced motion overrides the preference and uses cuts.
 
 Debug → Show annotations controls detection diagnostics. Graphics failures appear only in Debug and the console. They do not appear as photo-loading failures.
 

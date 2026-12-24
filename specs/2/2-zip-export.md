@@ -53,4 +53,4 @@ photos. Home, category pages, the map and the viewer do not offer it.
    order, with matching bytes.
 2. An archive with Czech names, a name with `:` and a folder ending in dots
    passes `unzip -t`, `7z t` and Python's `zipfile`, below and above 4 GiB.
-3. Without a downloadable source neither control shows.
+3. Sources are downloadable by default. With `downloadable: false` neither control shows.

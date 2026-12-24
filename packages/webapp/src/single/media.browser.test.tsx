@@ -21,6 +21,7 @@ const viewer = () => document.querySelector<HTMLElement>('.viewer')!
 const media = () => document.querySelector<HTMLElement>('.viewer-media')!
 const scrollTo = (top: number) => act(() => { viewer().scrollTop = top })
 const shown = () => viewer().hasAttribute('data-details')
+const resized = () => Promise.all(media().getAnimations().map(animation => animation.finished))
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 describe('media elements', () => {
@@ -544,6 +545,7 @@ describe('media elements', () => {
     })
     swipe(500, 300)
     await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
+    await resized()
     expect(viewer().scrollTop).toBe(96)
     await userEvent.wheel(node, {delta: {y: 100}})
     await userEvent.wheel(node, {delta: {y: 100}})
@@ -730,6 +732,7 @@ describe('viewer details column', () => {
     renderGallery('/view/one')
     await menuAction('Details')
     await waitFor(() => expect(viewer().scrollTop).toBe(96))
+    await resized()
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
     expect(viewer().scrollTop).toBe(96)
@@ -742,6 +745,7 @@ describe('viewer details column', () => {
   })
 
   it('resizes the photo at once with Animations off', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: true}}))
     seedViewer()
     renderGallery('/view/one')
     await screen.findByRole('region', {name: 'Details'})

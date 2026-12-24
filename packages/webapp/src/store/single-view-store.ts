@@ -5,10 +5,10 @@ export function useSingleView() {
     try {
       const state = JSON.parse(localStorage.getItem('gallery-single-view') || '{}').state
       return {showAnnotations: state?.debugAnnotations === true,
-        reduceMotion: state?.reduceMotion !== false, toolLabels: state?.toolLabels !== false,
+        reduceMotion: state?.reduceMotion === true, toolLabels: state?.toolLabels !== false,
         personalTags: state?.personalTags === true}
     } catch {
-      return {showAnnotations: false, reduceMotion: true, toolLabels: true, personalTags: false}
+      return {showAnnotations: false, reduceMotion: false, toolLabels: true, personalTags: false}
     }
   })
   function save(next: typeof preferences) {

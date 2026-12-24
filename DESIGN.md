@@ -72,7 +72,7 @@ remains a snap target. The folder suggestion rail keeps a thin scrollbar on a fi
 Wheel and touch stay native. Tall sections allow reading between snap points.
 Photo and search grids scroll freely.
 
-Animations default off. Settings exposes Animations for retained fades,
+Animations default on. Settings exposes Animations for retained fades,
 panel motion and the viewer's photo resize. The operating system’s reduced-motion preference overrides
 this switch.
 
@@ -235,7 +235,7 @@ Headings, controls and accessible images stay in the DOM. One warmed context
 and program serve browse and slideshow effects with one atlas of at most 1024
 by 1024 RGBA pixels. Idle graphics hold no texture, RAF or overlay.
 
-Animations defaults off. Reduced motion, missing images, unavailable WebGL,
+Animations defaults on. Reduced motion, missing images, unavailable WebGL,
 shader failure and context loss show the destination without the effect.
 Reverse mosaic packing and adjacent-photo effects in the ordinary viewer stay
 deferred.

@@ -245,7 +245,6 @@ func newFilingServer(t *testing.T) filingServer {
 		"Camera/IMG_1.jpg":     string(image) + strings.Repeat("\x00", 1<<16),
 		"Camera/IMG_1.jpg.xmp": "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>",
 	})
-	gallery.config.Sources[0].Writable = true
 	everything := ""
 	users := []userConfig{
 		{Username: "admin", Password: "{PLAIN}pw", Admin: true},
@@ -307,9 +306,13 @@ func TestAnAdminCannotMoveFromAReadOnlyOrOfflineSource(t *testing.T) {
 	request := postAs("root:rootpw", "/api/move", url.Values{
 		"folder": {"Prague"}, "id": {familyEntry},
 	})
+	readOnly := t.TempDir()
+	if err := os.Chmod(readOnly, 0o555); err != nil {
+		t.Fatal(err)
+	}
 	for _, source := range []sourceConfig{
-		{Dir: dir, Index: "photos.idx"},
-		{Dir: dir, Index: "photos.idx", Writable: true, Offline: true},
+		{Dir: readOnly, Index: "photos.idx"},
+		{Dir: dir, Index: "photos.idx", Offline: true},
 	} {
 		gallery.config.Sources = []sourceConfig{source}
 		if gallery.config.writableSource("photos") != nil {

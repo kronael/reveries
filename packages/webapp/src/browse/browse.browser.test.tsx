@@ -514,9 +514,10 @@ describe('basic browse', () => {
     const annotations = screen.getByRole('checkbox', {name: 'Show annotations'})
     const animations = screen.getByRole('checkbox', {name: 'Animations'})
     expect((annotations as HTMLInputElement).checked).toBe(false)
-    expect((animations as HTMLInputElement).checked).toBe(false)
+    expect((animations as HTMLInputElement).checked).toBe(true)
     await userEvent.click(annotations)
     await userEvent.click(annotations)
+    await userEvent.click(animations)
     const state = JSON.parse(localStorage.getItem('gallery-single-view')!).state
     expect(state.debugAnnotations).toBe(false)
     expect(state.reduceMotion).toBe(true)
