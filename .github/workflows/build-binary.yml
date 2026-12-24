@@ -55,7 +55,8 @@ jobs:
               run: |
                   sudo apt-get update
                   sudo apt-get install --no-install-recommends -y \
-                      libimage-exiftool-perl ffmpeg imagemagick libvips-tools
+                      libimage-exiftool-perl ffmpeg imagemagick libvips-tools \
+                      libheif-plugin-x265 libheif-plugin-libde265
 
             - name: Install dependencies
               run: make prepare
