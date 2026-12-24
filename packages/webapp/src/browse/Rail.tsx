@@ -1,0 +1,200 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { href } from '../history'
+import { useAppContext } from '../AppContext'
+import { followUser } from '../api/api'
+import type { BrowseRow } from '../api/models'
+import { photosPath, viewerPath } from '../routes'
+import { getHigherPreviewUrl } from '../utils/preview'
+import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { plural } from '../utils/format'
+import { Icon } from '../navbar/Icon'
+import { useBrowse } from './useBrowse'
+
+interface RailProps {
+  category: string
+  section: BrowseRow
+  active: boolean
+  selected?: BrowseRow[]
+  selectPerson: (person: BrowseRow) => void
+  restoreFocus: boolean
+}
+
+export function Rail({category, section, active, restoreFocus, selected, selectPerson}: RailProps) {
+  const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
+  const user = window.__homeGallery?.user
+  const similar = category.startsWith('similar:')
+  const [followError, setFollowError] = useState('')
+  const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
+  function follow(username: string, checked: boolean) {
+    setFollowError('')
+    setFollowed(checked)
+    followUser(username, checked).then(() => {
+      const others = (user!.follows ?? []).filter(name => name !== username)
+      user!.follows = checked ? [...others, username] : others
+      refreshAll()
+    }).catch(reason => {
+      setFollowed(!checked)
+      setFollowError(reason.message)
+    })
+  }
+  const ref = useRef<HTMLDivElement>(null)
+  const key = `rail:${section.key}`
+  const [offset, setOffset] = useState(() => {
+    if (position?.rails[key]) return Math.floor(position.rails[key].offset / 48) * 48
+    const left = position?.scroll[key] || 0
+    const width = category === 'users' ? 192 + (window.innerWidth < 768 ? 12 : 16) :
+      window.innerWidth < 768 ? (window.innerWidth - 32) * .82 + 12 : 276
+    return Math.max(0, Math.floor(left / width / 48) * 48)
+  })
+  const total = useRef(0)
+  const step = useRef(276)
+  const measured = useRef({width: 0, index: 0})
+  const [layout, setLayout] = useState({step: 276, overflow: false})
+  const restored = useRef(false)
+  const lastRefresh = useRef(refresh)
+  if (lastRefresh.current !== refresh) { restored.current = false; lastRefresh.current = refresh }
+  const pendingLeft = useRef<number | null>(null)
+  const {data, error, retry} = useBrowse(category, section.key, offset, active,
+    !restored.current ? position?.rails[key]?.key || '' : '')
+  useEffect(() => { if (!active) restored.current = false }, [active])
+  if (data) total.current = data.total
+  useLayoutEffect(() => {
+    const node = ref.current!
+    const measure = () => {
+      const card = node.querySelector<HTMLElement>('.group-card')
+      if (!card) return
+      const prior = step.current
+      const resized = measured.current.width !== node.clientWidth
+      const index = resized ? measured.current.index :
+        Math.round(node.scrollLeft / prior)
+      step.current = card.getBoundingClientRect().width +
+        (window.innerWidth < 768 ? 12 : 16)
+      if (prior === step.current && resized) node.scrollLeft = index * step.current
+      measured.current.width = node.clientWidth
+      measured.current.index = index
+      const overflow = node.scrollWidth > node.clientWidth + 2
+      setLayout(previous => previous.step === step.current && previous.overflow === overflow
+        ? previous : {step: step.current, overflow})
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    if (pendingLeft.current != null && data && data.offset === offset) {
+      const next = Math.max(0, Math.floor(pendingLeft.current / step.current) - 2)
+      if (next < offset || next >= offset + 40) setOffset(next)
+      else {
+        node.scrollLeft = pendingLeft.current
+        pendingLeft.current = null
+        node.style.scrollSnapType = ''
+      }
+    }
+    if (!restored.current && data) {
+      const saved = position?.rails[key]
+      if (saved) {
+        if (data.offset !== offset) setOffset(data.offset)
+        const index = data.groups?.findIndex(group => group.key === saved.key) ?? -1
+        node.scrollLeft = (index >= 0 ? data.offset + index : saved.offset) * step.current - saved.delta
+      }
+      if (restoreFocus) {
+        const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
+        const index = Math.max(0, Math.min(cards.length - 1, (position?.rails[key]?.offset || 0) - data.offset))
+        ;(cards.find(card => card.dataset.group === position?.focus) || cards[index])?.focus({preventScroll: true})
+      }
+      restored.current = true
+      if (restoreFocus) finishRestore()
+    }
+    return () => observer.disconnect()
+  }, [data])
+  useLayoutEffect(() => {
+    const node = ref.current!
+    node.scrollLeft = measured.current.index * layout.step
+    if (pendingLeft.current != null) pendingLeft.current = node.scrollLeft
+  }, [layout.step])
+  function shift(direction: number) {
+    const node = ref.current!
+    const cards = Math.max(1, Math.floor(node.clientWidth / step.current))
+    node.scrollLeft = Math.max(0, Math.round(node.scrollLeft / step.current) *
+      step.current + direction * cards * step.current)
+  }
+  return <>
+    <div className="rail-heading">
+      {category === 'users' ? <>
+        <div className="user-identity">
+          {section.cover && <img className="avatar"
+            src={toAbsoluteUrl(`files/${section.cover}`)} alt="" />}
+          <div>
+            <h2>{section.title}</h2>
+            <span>{plural(section.count, 'tagged photo')}</span>
+          </div>
+        </div>
+        {section.key !== user?.username && <label>
+          <input type="checkbox" checked={followed} aria-label={`Show tags for ${section.title}`}
+            onChange={event => follow(section.key, event.target.checked)} /> Show tags
+        </label>}
+      </> : <>
+        {(similar || !disabled('date')) && <h2>{section.title}</h2>}
+        <span>{plural(section.count, 'item')}</span>
+        {similar && <a href={href(photosPath(section.query))}
+          aria-label={`Open all ${section.count} from ${section.title}`}
+          onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
+      </>}
+      {followError && <span role="alert">{followError}</span>}
+      {layout.overflow && <div className="rail-buttons"><button className="icon"
+        aria-label={`Previous groups in ${section.title}`}
+        title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>
+        <Icon name="back" /></button>
+      <button className="icon" aria-label={`Next groups in ${section.title}`} title={`Next groups in ${section.title}`}
+        onClick={() => shift(1)}><Icon name="next" /></button></div>}
+    </div>
+    {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
+    <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
+      onScroll={event => {
+        if (event.currentTarget.clientWidth !== measured.current.width || layout.step !== step.current) return
+        measured.current.index = Math.round(event.currentTarget.scrollLeft / step.current)
+        if (pendingLeft.current != null) { pendingLeft.current = event.currentTarget.scrollLeft; return }
+        const next = Math.max(0, Math.floor(event.currentTarget.scrollLeft / step.current) - 2)
+        if (next < offset || next >= offset + 40) {
+          pendingLeft.current = event.currentTarget.scrollLeft
+          event.currentTarget.style.scrollSnapType = 'none'
+          setOffset(next)
+        }
+      }}>
+      <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
+      {data?.groups?.map((group, index) => {
+        const cover = group.covers[0]
+        const size = group.covers.length > 1 ? 320 : 512
+        const selectable = selected !== undefined && group.kind === 'person'
+        const marked = !!selected?.some(row => row.key === group.key)
+        const Card = selectable ? 'button' : 'a'
+        const photo = group.kind === 'photo'
+        const to = photo ? viewerPath(group.key, group.query) : photosPath(group.query)
+        return <Card className="group-card" key={group.key} data-group={group.key}
+          data-offset={data.offset + index}
+          href={selectable ? undefined : href(to)}
+          aria-label={photo ? `Open photo from ${group.title}` : undefined}
+          aria-pressed={selectable ? marked : undefined}
+          disabled={selectable && !marked && selected.length === 2}
+          onClick={event => {
+            event.preventDefault()
+            if (selectable) selectPerson(group)
+            else go(to)
+          }}>
+          {group.face ? <div className="group-cover face" style={{
+            backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
+            backgroundSize: group.face.size, backgroundPosition: group.face.position,
+          }} /> : <div className="group-cover" data-count={group.covers.length}>
+            {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
+              src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
+          {!photo && <><strong>{group.title}</strong>{' '}
+            <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
+              {plural(group.count, 'item')}</small></>}
+        </Card>
+      })}
+      {!data && !error && <div className="group-card"><div className="group-cover" />
+        <span role="status" className={similar ? 'sr-only' : undefined}>Loading groups…</span></div>}
+      <div className="rail-space" style={{width: data ?
+        Math.max(0, data.total - data.offset - (data.groups?.length || 0)) * layout.step :
+        Math.max(0, total.current - offset - 1) * layout.step}} />
+    </div>
+  </>
+}
