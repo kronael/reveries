@@ -111,22 +111,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	var orderOffset *int
 	page.Title, page.Nameable, orderOffset = listName(text)
 	order := result.QueryAST.OrderBy
-	if orderOffset != nil {
-		page.OrderBy = &searchOrder{Start: *orderOffset}
-		if order != nil {
-			key, _ := order.Value.(*query.Node)
-			if key != nil && key.Type == "orderKey" {
-				switch key.Value {
-				case "date", "filename", "mtime", "ctime":
-					page.OrderBy.Key = key.Value.(string)
-					page.OrderBy.Direction, _ = order.Direction.(string)
-					if page.OrderBy.Direction == "" {
-						page.OrderBy.Direction, _ = key.Direction.(string)
-					}
-				}
-			}
-		}
-	}
+	page.OrderBy = searchOrderOf(orderOffset, order)
 	page.Notice = result.Notice
 	entries := result.Entries
 	page.Total = len(entries)
@@ -146,41 +131,78 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 		key, _ := order.Value.(*query.Node)
 		isDateOrdered = key != nil && key.Type == "orderKey" && key.Value == "date"
 		if isDateOrdered {
-			months := []searchMonth{}
-			for index, entry := range entries {
-				month := generation.metadata[entry].month
-				if month == "" {
-					continue
-				}
-				if len(months) == 0 || months[len(months)-1].Month != month {
-					months = append(months, searchMonth{month, index})
-				}
-			}
+			months := searchMonths(entries, generation.metadata)
 			page.Months = &months
 		}
 	}
-	start := min(page.Offset, len(entries))
-	end := start + min(page.Limit, len(entries)-start)
 	user, _ := gallery.requestUser(request)
+	page.Items = searchItems(entries, generation.metadata, user,
+		page.Offset, page.Limit, isDateOrdered, page.Slideshow)
+	return page, http.StatusOK, nil
+}
+
+func searchOrderOf(offset *int, order *query.Node) *searchOrder {
+	if offset == nil {
+		return nil
+	}
+	result := &searchOrder{Start: *offset}
+	if order == nil {
+		return result
+	}
+	key, _ := order.Value.(*query.Node)
+	if key == nil || key.Type != "orderKey" {
+		return result
+	}
+	switch key.Value {
+	case "date", "filename", "mtime", "ctime":
+		result.Key = key.Value.(string)
+		result.Direction, _ = order.Direction.(string)
+		if result.Direction == "" {
+			result.Direction, _ = key.Direction.(string)
+		}
+	}
+	return result
+}
+
+func searchMonths(entries []*query.Entry, metadata map[*query.Entry]*entryMetadata) []searchMonth {
+	months := []searchMonth{}
+	for index, entry := range entries {
+		month := metadata[entry].month
+		if month == "" {
+			continue
+		}
+		if len(months) == 0 || months[len(months)-1].Month != month {
+			months = append(months, searchMonth{month, index})
+		}
+	}
+	return months
+}
+
+func searchItems(entries []*query.Entry, metadata map[*query.Entry]*entryMetadata,
+	user userConfig, offset, limit int, isDateOrdered, isSlideshow bool,
+) []searchItem {
+	start := min(offset, len(entries))
+	end := start + min(limit, len(entries)-start)
+	items := make([]searchItem, 0, end-start)
 	shouldHideTag := func(name string) bool { return !user.canShowTag(name) }
 	for index := start; index < end; index++ {
 		var previous *query.Entry
 		if index > 0 {
 			previous = entries[index-1]
 		}
-		item := generation.metadata[entries[index]].item
+		item := metadata[entries[index]].item
 		if slices.ContainsFunc(item.Tags, shouldHideTag) {
 			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), shouldHideTag)
 		}
 		item.Play = playSeconds(entries[index], previous)
-		item.Burst = isDateOrdered && !page.Slideshow && isBurst(entries[index], previous)
-		if page.Slideshow && len(entries) > 1 {
+		item.Burst = isDateOrdered && !isSlideshow && isBurst(entries[index], previous)
+		if isSlideshow && len(entries) > 1 {
 			plan := slideshow.Between(entries[(index+len(entries)-1)%len(entries)], entries[index], isDateOrdered && index > 0)
 			item.Transition = &plan
 		}
-		page.Items = append(page.Items, item)
+		items = append(items, item)
 	}
-	return page, http.StatusOK, nil
+	return items
 }
 
 func playSeconds(entry, previous *query.Entry) int {
