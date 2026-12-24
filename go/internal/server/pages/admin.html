@@ -13,9 +13,11 @@
   <details{{if .Error}} open{{end}}>
     <summary>Create invite</summary>
     <form method="post" action="{{.Base}}invites">
+      <label>Link name (optional)<input name="name" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, digits and single hyphens" aria-describedby="invite-name-help" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="note" id="invite-name-help">The name summer-2026 gives <code>{{.JoinURL}}summer-2026</code>. Anyone who knows the name can join until the invite expires or has no uses left. Leave blank for a random link.</p>
       <label>Photos invitees can see<input name="filter" placeholder="All photos"></label>
       <label><input type="checkbox" name="admin" value="1">Admin</label>
-      <p class="note">Admins can manage all users and issue invites.</p>
+      <p class="note">Admins can manage all users and issue invites. An admin invite always has a random link.</p>
       <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{.InviteExpiry}}" required></label>
       <label>Maximum uses<input type="number" name="maxUses" min="1" value="1" required></label>
       <button class="primary" type="submit">Create invite link</button>
@@ -24,10 +26,12 @@
   {{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
   {{range .Invites}}
   <details class="admin-user"{{if .Link}} open{{end}}>
-    <summary>{{.Status}} · {{.UsesLeft}} uses left · {{.Expires}}</summary>
+    <summary>{{.Status}} · {{.UsesLeft}} {{if eq .UsesLeft 1}}use{{else}}uses{{end}} left · {{.Expires}}</summary>
     <div class="admin-actions">
       <p>{{if .Admin}}Admin{{else}}Member{{end}} · {{.Filter}}</p>
-      {{if .Link}}<label>Invite link<input readonly value="{{.Link}}"></label>{{end}}
+      {{if .Link}}<label>Invite link<input readonly value="{{.Link}}"></label>
+      <p><a class="button" href="{{.Email}}">Email this invite</a></p>
+      {{else}}<p>Link name: <code>{{.Token}}</code></p>{{end}}
       <form method="post" action="{{$.Base}}invites/revoke">
         <input type="hidden" name="token" value="{{.Token}}">
         <button type="submit">Revoke invite</button>

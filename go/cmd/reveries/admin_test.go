@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"html"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -835,7 +836,7 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 		t.Fatalf("unexpected grant: %+v", invite)
 	}
 	page := adminCall{login: "root:rootpw", path: "/admin/"}.serve(rig.routes)
-	if !strings.Contains(page.Body.String(), "https://h/reveries/auth/sign-in?invite="+invite.Token) ||
+	if !strings.Contains(page.Body.String(), "https://h/reveries/join/"+invite.Token) ||
 		page.Header().Get("Referrer-Policy") != "no-referrer" || page.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("Admin must show the prefix-safe invite link with private response headers")
 	}
@@ -853,5 +854,70 @@ func TestAdminManagesGalleryInvites(t *testing.T) {
 			len(rig.gallery.access().invites) != 0 {
 			t.Fatalf("revoke: got %d", response.Code)
 		}
+	}
+}
+
+func TestAdminNamesAnInviteLink(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers)
+	expires := time.Now().UTC().Add(time.Hour).Format(inviteExpiryLayout)
+	create := func(name string, extra url.Values) *httptest.ResponseRecorder {
+		form := url.Values{"expires": {expires}, "maxUses": {"1"}, "name": {name}}
+		maps.Copy(form, extra)
+		return postAs("root:rootpw", "/admin/invites", form).serve(rig.routes)
+	}
+	if response := create("summer-2026", nil); response.Code != http.StatusSeeOther {
+		t.Fatalf("create: got %d", response.Code)
+	}
+	page := getPage(rig.routes, "/admin/", "root:rootpw")
+	if !strings.Contains(page, `value="https://h/reveries/join/summer-2026"`) {
+		t.Fatalf("Admin does not show the named link: %.1200s", page)
+	}
+	join := adminCall{path: "/join/summer-2026"}.serve(rig.routes)
+	if join.Code != http.StatusSeeOther ||
+		join.Header().Get("Location") != "/reveries/auth/sign-in?invite=summer-2026" ||
+		join.Header().Get("Referrer-Policy") != "no-referrer" || join.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("join: got %d to %q", join.Code, join.Header().Get("Location"))
+	}
+	before := string(readBytes(t, rig.file))
+	for name, extra := range map[string]url.Values{
+		"summer-2026": nil,
+		"Summer 2026": nil,
+		"-summer":     nil,
+		"a/b":         nil,
+		"helpers":     {"admin": {"1"}},
+	} {
+		if response := create(name, extra); response.Code != http.StatusBadRequest ||
+			string(readBytes(t, rig.file)) != before {
+			t.Errorf("create %q: got %d, want 400 and an intact file", name, response.Code)
+		}
+	}
+}
+
+func TestAdminEmailsAnInvite(t *testing.T) {
+	rig := newOAuthRig(t, usersWithInvite(rootUsers, "summer-2026",
+		time.Date(2999, 1, 2, 15, 4, 0, 0, time.UTC), 1))
+	page := html.UnescapeString(getPage(rig.routes, "/admin/", "root:rootpw"))
+	_, rest, _ := strings.Cut(page, `href="mailto:`)
+	href, _, _ := strings.Cut(rest, `"`)
+	if strings.Contains(href, "+") {
+		t.Errorf("a mail app shows + for a space: %q", href)
+	}
+	message, err := url.ParseQuery(strings.TrimPrefix(href, "?"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if message.Get("subject") != "Join Reveries" {
+		t.Errorf("subject = %q", message.Get("subject"))
+	}
+	for _, want := range []string{
+		"\r\nhttps://h/reveries/join/summer-2026\r\n",
+		"sign in with Google or Facebook", "2 January 2999, 15:04 UTC",
+	} {
+		if !strings.Contains(message.Get("body"), want) {
+			t.Errorf("the message lacks %q: %q", want, message.Get("body"))
+		}
+	}
+	if !strings.Contains(page, "1 use left") {
+		t.Error("Admin must count one use in the singular")
 	}
 }

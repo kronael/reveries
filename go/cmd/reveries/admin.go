@@ -259,13 +259,24 @@ func (gallery *Gallery) handleAdminInviteCreate(writer http.ResponseWriter, requ
 			return
 		}
 	}
-	gallery.editAdminInvites(writer, request, "./", func(invites []inviteConfig) []inviteConfig {
-		for {
-			invite.Token = rand.Text()
-			if inviteIndex(invites, invite.Token) < 0 {
-				return append(invites, invite)
-			}
+	invite.Token = strings.TrimSpace(request.PostFormValue("name"))
+	switch {
+	case invite.Token == "":
+		invite.Token = rand.Text()
+	case invite.Admin:
+		gallery.renderAdmin(writer, request, http.StatusBadRequest,
+			"Leave the link name blank for an admin invite. A name can be guessed.", "./")
+		return
+	case !inviteName.MatchString(invite.Token):
+		gallery.renderAdmin(writer, request, http.StatusBadRequest,
+			"Use lowercase letters, digits and single hyphens in the link name.", "./")
+		return
+	}
+	gallery.editAdminInvites(writer, request, "./", func(invites []inviteConfig) ([]inviteConfig, error) {
+		if inviteIndex(invites, invite.Token) >= 0 {
+			return nil, fmt.Errorf("an invite named %s exists; revoke it to use the name again", invite.Token)
 		}
+		return append(invites, invite), nil
 	})
 }
 
@@ -276,16 +287,16 @@ func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, requ
 		return
 	}
 	token := request.PostFormValue("token")
-	gallery.editAdminInvites(writer, request, "../", func(invites []inviteConfig) []inviteConfig {
+	gallery.editAdminInvites(writer, request, "../", func(invites []inviteConfig) ([]inviteConfig, error) {
 		return slices.DeleteFunc(invites, func(invite inviteConfig) bool {
 			return invite.Token == token
-		})
+		}), nil
 	})
 }
 
 func (gallery *Gallery) editAdminInvites(
 	writer http.ResponseWriter, request *http.Request, back string,
-	edit func([]inviteConfig) []inviteConfig,
+	edit func([]inviteConfig) ([]inviteConfig, error),
 ) {
 	username, _ := server.RequestUser(request.Context())
 	demoted := false
@@ -295,7 +306,11 @@ func (gallery *Gallery) editAdminInvites(
 			demoted = true
 			return fmt.Errorf("only an admin may manage invites")
 		}
-		snapshot.Invites = edit(snapshot.Invites)
+		invites, err := edit(snapshot.Invites)
+		if err != nil {
+			return err
+		}
+		snapshot.Invites = invites
 		return nil
 	})
 	if demoted {
@@ -403,6 +418,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 	}
 	now := time.Now().UTC()
 	data.CanCreateInvite = data.Editable && len(gallery.providerNames()) > 0
+	data.JoinURL = gallery.joinURL()
 	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
 	for _, invite := range current.invites {
 		shown := pages.AdminInvite{
@@ -420,7 +436,8 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		default:
 			shown.Status = "Active"
 			shown.UsesLeft = invite.MaxUses - invite.Used
-			shown.Link = gallery.inviteLink(invite.Token)
+			shown.Link = gallery.joinURL() + url.PathEscape(invite.Token)
+			shown.Email = gallery.inviteEmail(invite)
 		}
 		data.Invites = append(data.Invites, shown)
 	}

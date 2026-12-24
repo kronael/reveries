@@ -78,11 +78,13 @@ type AdminData struct {
 	Invites         []AdminInvite
 	CanCreateInvite bool
 	InviteExpiry    string
+	JoinURL         string
 }
 
 type AdminInvite struct {
 	Token    string
 	Link     string
+	Email    string
 	Filter   string
 	Expires  string
 	Status   string

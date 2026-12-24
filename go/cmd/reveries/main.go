@@ -697,6 +697,7 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
+	outer.Handle("GET /join/{token}", http.HandlerFunc(gallery.handleJoin))
 	for pattern, handler := range gallery.oauthRoutes() {
 		outer.Handle(pattern, handler)
 	}

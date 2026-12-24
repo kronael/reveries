@@ -4,6 +4,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -12,6 +15,8 @@ import (
 )
 
 const inviteExpiryLayout = "2006-01-02T15:04"
+
+var inviteName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 var (
 	errInviteUnavailable = errors.New("this invite link is not valid")
@@ -71,6 +76,30 @@ func (gallery *Gallery) isInviteActive(token string) bool {
 	invites := gallery.access().invites
 	index := inviteIndex(invites, token)
 	return index >= 0 && invites[index].isActive(time.Now())
+}
+
+func (gallery *Gallery) joinURL() string {
+	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/join/"
+}
+
+func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
+	labels := []string{}
+	for _, name := range gallery.providerNames() {
+		labels = append(labels, providers[name].label)
+	}
+	slices.Sort(labels)
+	slices.Reverse(labels)
+	body := fmt.Sprintf("You are invited to Reveries, a private photo and video gallery.\r\n\r\n"+
+		"Open this link and sign in with %s:\r\n%s\r\n\r\nThe link works until %s.\r\n",
+		strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token),
+		invite.Expires.UTC().Format("2 January 2006, 15:04 UTC"))
+	query := url.Values{"subject": {"Join Reveries"}, "body": {body}}
+	return "mailto:?" + strings.ReplaceAll(query.Encode(), "+", "%20")
+}
+
+func (gallery *Gallery) handleJoin(writer http.ResponseWriter, request *http.Request) {
+	setInviteHeaders(writer)
+	redirect(writer, gallery.publicBase()+"auth/sign-in?invite="+url.QueryEscape(request.PathValue("token")))
 }
 
 func (gallery *Gallery) redeemInvite(token, provider, id string) (string, error) {

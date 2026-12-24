@@ -1,4 +1,4 @@
-{{define "title"}}Sign in{{end}}
+{{define "title"}}{{if .Invite}}Join Reveries{{else}}Sign in{{end}}{{end}}
 {{define "content"}}
 <h1>{{if .Invite}}Join Reveries{{else}}Sign in to Reveries{{end}}</h1>
 <p>Reveries is a private family photo and video gallery. Invited users can browse their albums,

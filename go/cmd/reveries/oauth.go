@@ -99,10 +99,6 @@ func (gallery *Gallery) links(user userConfig) []pages.Link {
 	return links
 }
 
-func (gallery *Gallery) inviteLink(token string) string {
-	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/auth/sign-in?invite=" + url.QueryEscape(token)
-}
-
 func (gallery *Gallery) callbackURL(name string) string {
 	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/auth/" + name + "/callback"
 }
