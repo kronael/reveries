@@ -11,6 +11,7 @@
 - Near-identical shots of one moment show as one tile.
 - Text inside photos is found by search and shown in Details.
 - A slider on the right edge scrolls long lists by month.
+- `places` in the configuration: photos within a place's radius get its name as a tag, and a place named `Home` is the home point of Trips.
 - Download as ZIP works for a search and for selected photos, and the archive opens on Windows.
 
 ### Changed

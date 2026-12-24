@@ -8,13 +8,13 @@ import (
 	"github.com/kronael/reveries/go/internal/query"
 )
 
-func journeyEvents(entries []*query.Entry) []events.Event {
+func journeyEvents(entries []*query.Entry, home *journeys.Point) []events.Event {
 	photos := make([]journeys.Photo, len(entries))
 	for index, entry := range entries {
 		photos[index] = journeyPhoto(entry)
 	}
 	var derived []events.Event
-	for _, journey := range journeys.Derive(photos) {
+	for _, journey := range journeys.Derive(photos, home) {
 		derived = append(derived, events.Event{
 			Type: "userAction", ID: "journey/" + journey.IDs[0],
 			TargetIDs: journey.IDs,

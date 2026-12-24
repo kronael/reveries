@@ -26,6 +26,41 @@
       "type": "string",
       "default": "{baseDir}/.cache/reveries"
     },
+    "places": {
+      "description": "Your own places. A photo within the radius of a place gets the place name as a tag. A place named Home is the home point of Trips",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "radius": {
+            "description": "Radius in metres",
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "default": 500
+          }
+        }
+      }
+    },
     "sources": {
       "title": "Sources",
       "description": "Sources\n\nList of media source directories. These can be read only.\n\nAll sources are used to build the gallery database. If you need\ndifferent databases or gallery instances use different gallery\nconfigurations",

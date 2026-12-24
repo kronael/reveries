@@ -751,11 +751,23 @@ loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
 
+### Own places are tags derived from coordinates
+
+[Places](go/cmd/reveries/places.go) turns each `places` entry of the
+configuration into one derived `addTag` event, with ID `place/<name>` and no
+date, targeting every entry whose coordinates are within the place's radius.
+A database reload projects these events over the base entries once, and every
+later projection starts from the result, so a tag write does not reapply
+them. A stored `removeTag` of the name wins. The tags reach neither the events
+file, `GET /api/events.json` nor XMP sidecars; `GET /api/database.json` carries
+them, so a fetched copy stores them.
+
 ### Trips derive from dates and coordinates once per database generation
 
 [Journeys](go/internal/journeys/journeys.go) finds trips in the base entries.
-Home is the 0.05° cell with the most distinct shooting days among located,
-dated photos; distance is measured to the centre of that cell. A photo more
+Home is the configured place named `Home`, else the 0.05° cell with the most
+distinct shooting days among located, dated photos; distance is measured to
+the centre of that cell. A photo more
 than 30 km from home is away. A photo without coordinates is unknown, and a
 photo whose date does not parse takes no part. In date order, then ID order,
 a run of away photos ends at a home photo or at a gap over 72 h between two

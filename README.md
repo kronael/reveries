@@ -187,6 +187,25 @@ The inference service also reads the text in a photo, for search and Details. Af
 upgrade, the next import reads the photos already in the gallery, which can take hours on a
 small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
 
+### Places
+
+Name your own places. Every photo taken within `radius` metres of a place,
+500 by default, gets its name as a tag: search `tag:"Grandma's"`, or open it in
+Albums. A place named `Home` is also the home that Trips measures from. Removing
+the tag from a photo keeps it removed. The tags are not written to the events
+file or to XMP sidecars. Restart the server after a change.
+
+```yaml
+places:
+  - name: Home
+    latitude: 50.0755
+    longitude: 14.4378
+  - name: "Grandma's"
+    latitude: 49.1951
+    longitude: 16.6068
+    radius: 200
+```
+
 ### Access
 
 Users make a gallery private. Each user has a filter, and the server ANDs it

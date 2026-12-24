@@ -219,7 +219,7 @@ func TestJourneyReloadLatency(t *testing.T) {
 	base := gallery.snapshot().baseEntries
 	runtime.GC()
 	start := time.Now()
-	derived := journeyEvents(base)
+	derived := journeyEvents(base, nil)
 	deriveTime := time.Since(start)
 	start = time.Now()
 	if _, err := query.ProjectEvents(base, derived); err != nil {

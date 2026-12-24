@@ -26,6 +26,9 @@ type Journey struct {
 	IDs []string
 }
 
+// Point is a position in degrees.
+type Point struct{ Latitude, Longitude float64 }
+
 const (
 	cellDegrees    = 0.05
 	awayKilometres = 30.0
@@ -33,7 +36,8 @@ const (
 	minAway        = 3
 )
 
-func Derive(photos []Photo) []Journey {
+// Derive takes the home point, or infers it from the photos when home is nil.
+func Derive(photos []Photo, home *Point) []Journey {
 	var dated []Photo
 	for _, photo := range photos {
 		if !photo.Date.IsZero() {
@@ -43,9 +47,12 @@ func Derive(photos []Photo) []Journey {
 	slices.SortFunc(dated, func(left, right Photo) int {
 		return cmp.Or(left.Date.Compare(right.Date), strings.Compare(left.ID, right.ID))
 	})
-	latitude, longitude, found := home(dated)
-	if !found {
-		return nil
+	if home == nil {
+		latitude, longitude, found := inferHome(dated)
+		if !found {
+			return nil
+		}
+		home = &Point{latitude, longitude}
 	}
 	var result []Journey
 	first, last, away := 0, 0, 0
@@ -53,7 +60,7 @@ func Derive(photos []Photo) []Journey {
 		if !photo.Located {
 			continue
 		}
-		isHome := kilometres(latitude, longitude, photo.Latitude, photo.Longitude) <= awayKilometres
+		isHome := Kilometres(home.Latitude, home.Longitude, photo.Latitude, photo.Longitude) <= awayKilometres
 		if away > 0 && (isHome || photo.Date.Sub(dated[last].Date) > maxGap) {
 			if away >= minAway {
 				result = append(result, journeyOf(dated[first:last+1]))
@@ -76,7 +83,7 @@ func Derive(photos []Photo) []Journey {
 
 type cell struct{ latitude, longitude int }
 
-func home(photos []Photo) (latitude, longitude float64, found bool) {
+func inferHome(photos []Photo) (latitude, longitude float64, found bool) {
 	days := map[cell]map[string]bool{}
 	for _, photo := range photos {
 		if !photo.Located {
@@ -157,7 +164,8 @@ func months(first, last time.Time) string {
 	return first.Format("January 2006") + " to " + last.Format("January 2006")
 }
 
-func kilometres(latitude1, longitude1, latitude2, longitude2 float64) float64 {
+// Kilometres is the great-circle distance between two positions in degrees.
+func Kilometres(latitude1, longitude1, latitude2, longitude2 float64) float64 {
 	const radius = 6371
 	lat1, lat2 := latitude1*math.Pi/180, latitude2*math.Pi/180
 	dlat := lat2 - lat1

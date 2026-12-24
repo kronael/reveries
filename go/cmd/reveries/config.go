@@ -25,6 +25,7 @@ type galleryConfig struct {
 	Events    eventsConfig
 	Storage   storageConfig
 	Sources   []sourceConfig
+	Places    []placeConfig
 	Webapp    *webappConfig
 	APIServer apiServerConfig
 	Plugins   []pluginEntry
@@ -238,6 +239,7 @@ func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
 		{"events", &config.Events},
 		{"storage", &config.Storage},
 		{"sources", &config.Sources},
+		{"places", &config.Places},
 		{"webapp", &config.Webapp},
 		{"extractor.apiServer", &config.APIServer},
 		{"pluginManager.plugins", &config.Plugins},

@@ -87,9 +87,9 @@ func TestHome(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			latitude, longitude, found := home(test.photos)
+			latitude, longitude, found := inferHome(test.photos)
 			if found != test.found || math.Abs(latitude-test.latitude) > 1e-9 || math.Abs(longitude-test.longitude) > 1e-9 {
-				t.Fatalf("home = %v, %v, %v; want %v, %v, %v", latitude, longitude, found, test.latitude, test.longitude, test.found)
+				t.Fatalf("inferHome = %v, %v, %v; want %v, %v, %v", latitude, longitude, found, test.latitude, test.longitude, test.found)
 			}
 		})
 	}
@@ -133,7 +133,7 @@ func TestDeriveRuns(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got := idsOf(Derive(append(homePhotos(), test.photos...)))
+			got := idsOf(Derive(append(homePhotos(), test.photos...), nil))
 			if !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("Derive = %v; want %v", got, test.want)
 			}
@@ -146,7 +146,7 @@ func TestDeriveIgnoresInputOrder(t *testing.T) {
 		abroad("a", 0), unlocated("u", 3), abroad("b", 6), abroad("c", 12),
 		abroad("d", 85), abroad("e", 91), abroad("f", 97),
 	)
-	want := Derive(photos)
+	want := Derive(photos, nil)
 	if len(want) != 2 {
 		t.Fatalf("Derive found %d journeys; want 2", len(want))
 	}
@@ -154,7 +154,7 @@ func TestDeriveIgnoresInputOrder(t *testing.T) {
 	for index, photo := range photos {
 		reversed[len(photos)-1-index] = photo
 	}
-	if got := Derive(reversed); !reflect.DeepEqual(got, want) {
+	if got := Derive(reversed, nil); !reflect.DeepEqual(got, want) {
 		t.Fatalf("reversed Derive = %v; want %v", got, want)
 	}
 }
@@ -233,7 +233,7 @@ func TestTitle(t *testing.T) {
 		photo.City = "Lisbon"
 		photos = append(photos, photo)
 	}
-	got := Derive(photos)
+	got := Derive(photos, nil)
 	if len(got) != 1 || got[0].Tag != "journey/trip/Lisbon June 2024" {
 		t.Fatalf("Derive = %v; want one journey/trip/Lisbon June 2024", got)
 	}

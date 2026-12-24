@@ -16,6 +16,7 @@ import (
 type galleryGeneration struct {
 	header        *common.JSObject
 	baseEntries   []*query.Entry
+	placedEntries []*query.Entry
 	groups        []*faceGroup
 	peopleMerges  *personIndex
 	journeys      []events.Event
@@ -46,22 +47,28 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
+	placedEntries, err := query.ProjectEvents(baseEntries,
+		placeEvents(gallery.config.Places, baseEntries))
+	if err != nil {
+		gallery.setDatabaseError(err)
+		return err
+	}
 	groups := groupFaces(baseEntries)
-	journeys := journeyEvents(baseEntries)
+	journeys := journeyEvents(baseEntries, homePoint(gallery.config.Places))
 	version := versionOf(gallery.EventsFile)
 	source, err := readEvents(gallery.EventsFile)
 	if err != nil {
 		gallery.setEventsError(err)
 		return err
 	}
-	entries, err := query.ProjectEvents(baseEntries, slices.Concat(journeys, source))
+	entries, err := query.ProjectEvents(placedEntries, slices.Concat(journeys, source))
 	if err != nil {
 		gallery.setEventsError(err)
 		return err
 	}
 	names := personNames(groups, entries)
 	if derived := personEvents(groups, names, entries, source); len(derived) > 0 {
-		entries, err = query.ProjectEvents(baseEntries,
+		entries, err = query.ProjectEvents(placedEntries,
 			slices.Concat(journeys, derived, source))
 		if err != nil {
 			gallery.setEventsError(err)
@@ -71,6 +78,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 	generation := newGeneration(header, baseEntries, entries, source,
 		groups, names)
 	generation.eventsVersion = version
+	generation.placedEntries = placedEntries
 	generation.journeys = journeys
 	gallery.stateMutex.Lock()
 	gallery.generation = generation
@@ -95,7 +103,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	entries, err := query.ProjectEvents(generation.baseEntries,
+	entries, err := query.ProjectEvents(generation.placedEntries,
 		slices.Concat(generation.journeys, source))
 	if err != nil {
 		gallery.setEventsError(err)
@@ -103,7 +111,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 	}
 	names := personNames(generation.groups, entries)
 	if derived := personEvents(generation.groups, names, entries, source); len(derived) > 0 {
-		entries, err = query.ProjectEvents(generation.baseEntries,
+		entries, err = query.ProjectEvents(generation.placedEntries,
 			slices.Concat(generation.journeys, derived, source))
 		if err != nil {
 			gallery.setEventsError(err)
@@ -113,6 +121,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 	updated := newGeneration(generation.header, generation.baseEntries,
 		entries, source, generation.groups, names)
 	updated.eventsVersion = version
+	updated.placedEntries = generation.placedEntries
 	updated.journeys = generation.journeys
 	gallery.stateMutex.Lock()
 	gallery.generation = updated

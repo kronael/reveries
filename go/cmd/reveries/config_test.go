@@ -47,6 +47,36 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"sources", "downloadble"},
 		},
 		{"webapp typo", "webapp: {titel: x}\n", []string{"webapp", "titel"}},
+		{
+			"place without a name",
+			"places: [{latitude: 50, longitude: 14}]\n",
+			[]string{"/places/0", "name"},
+		},
+		{
+			"place with an empty name",
+			"places: [{name: '', latitude: 50, longitude: 14}]\n",
+			[]string{"/places/0/name"},
+		},
+		{
+			"place latitude",
+			"places: [{name: Home, latitude: 91, longitude: 14}]\n",
+			[]string{"/places/0/latitude"},
+		},
+		{
+			"place longitude",
+			"places: [{name: Home, latitude: 50, longitude: -181}]\n",
+			[]string{"/places/0/longitude"},
+		},
+		{
+			"place without coordinates",
+			"places: [{name: Home}]\n",
+			[]string{"/places/0", "latitude", "longitude"},
+		},
+		{
+			"place radius",
+			"places: [{name: Home, latitude: 50, longitude: 14, radius: 0}]\n",
+			[]string{"/places/0/radius"},
+		},
 		{"browser plugins", "webapp: {pluginManager: {plugins: []}}\n", []string{"pluginManager"}},
 		{"offline flag", "webapp: {disabled: [pwa]}\n", []string{"disabled"}},
 		{

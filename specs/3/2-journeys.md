@@ -38,12 +38,13 @@ the journey events of their generation; database reloads derive them again.
   names:
     - "Photo{ID, Date, Located, Latitude, Longitude, City, State, Country}"
     - "Journey{Tag string, IDs []string}"
-    - "Derive(photos []Photo) []Journey"
+    - "Point{Latitude, Longitude}"
+    - "Derive(photos []Photo, home *Point) []Journey"
   never: reads files, entries or events, or keeps state between calls
 - path: go/cmd/reveries/journeys.go (new)
   job: turns base entries into derived addTag events
   names:
-    - "journeyEvents(entries []*query.Entry) []events.Event"
+    - "journeyEvents(entries []*query.Entry, home *journeys.Point) []events.Event"
   never: reads the events file or projected entries
 - path: go/cmd/reveries/state.go (changed)
   job: derives journey events once per database reload, reuses them on event reloads
@@ -56,7 +57,7 @@ the journey events of their generation; database reloads derive them again.
 
 | Rule | Why |
 | --- | --- |
-| Home is the 0.05° cell with the most distinct shooting days among located, dated photos; distance is measured to its centre | Distinct days, not photo counts: a two-week trip has many photos but few days, home has years of days |
+| Home is the [configured place](1-places.md) named `Home`, else the 0.05° cell with the most distinct shooting days among located, dated photos; distance is measured to its centre | Distinct days, not photo counts: a two-week trip has many photos but few days, home has years of days |
 | Away means more than 30 km from home; no coordinates means unknown; an unparsable date takes no part | Daily life stays within 30 km |
 | In date order, then ID order, a run of away photos ends at a home photo or a gap over 72 h; at least 3 away photos make a journey | A user can predict a plain gap rule and fix a rare miss with one tag edit |
 | Members are every dated photo from the first to the last away photo | A camera without GPS still took part in the trip |
@@ -83,8 +84,7 @@ events 596.5 ms and a full database reload 2.65 s on a host at load 3.
 
 ## Not in this spec
 
-A configured `Home` place, journey types scored by SigLIP prompts, experiences
-inside a journey, people on trip cards, a Journeys panel or route, and a
+Journey types scored by SigLIP prompts, experiences inside a journey, people on trip cards, a Journeys panel or route, and a
 `journeys` list in `GET /api/suggest.json`.
 
 ## Risks
