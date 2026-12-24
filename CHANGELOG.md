@@ -1,5 +1,34 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Admin is a console: Users, Invites, Links and Access, each with a list and a page per item.
+- Invites have a chosen name, an end, a number of uses and an email text. Eight random characters end the link.
+- A member shares one photo by its own link, with a chosen name and end, through the phone's share menu, WhatsApp, Facebook, X or email.
+- Similar shows lanes built from one photo: each similar photo with the rest of its album or moment. Home starts with On this day.
+- Near-identical shots of one moment show as one tile.
+- Text inside photos is found by search and shown in Details.
+- A slider on the right edge scrolls long lists by month.
+- Download as ZIP works for a search and for selected photos, and the archive opens on Windows.
+
+### Changed
+
+- Lists run from the oldest photo to the newest.
+- The phone has a bottom tab bar and bottom sheets. The photo grid fills the width, and comments come first in Details.
+- Photos import while the inference service is down; its fields follow when it answers.
+- `reveries --version` prints the version of a tagged build.
+- A configuration with `server.auth` rules or a sign-in provider but no users stops the server, because it would be open to everyone.
+
+### Fixed
+
+- Search finds names, tags, folders, dates and pictures, best matches first.
+- A flood of sign-in attempts no longer blocks other people's sign-in.
+- An album link no longer ends a member's own session.
+- A photo, tag change or map that fails to load says so and offers Retry.
+- New video previews carry no location.
+
 ## [v0.1.8] — 20261207
 
 > Reveries v0.1.8 — comments, written into the photo's sidecar

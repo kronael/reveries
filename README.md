@@ -246,10 +246,9 @@ also works until its owner changes it on the account page at `/auth/`.
 
 On Admin, open Invites and choose Create invite. Enter the photo filter,
 expiry in UTC and maximum number of accounts. A link name such as `summer-2026`
-gives `<publicUrl>join/summer-2026`; a blank name gives a random link. Anyone who
-knows the name can join until the invite expires, has no uses left or is revoked.
-Select Admin only for people who should manage users and invites; an admin invite
-always has a random link. Choose Email this invite for a message with the link, the
+gives `<publicUrl>join/summer-2026-` and eight random characters, so nobody can
+guess it. The link works until the invite expires, has no uses left or is revoked.
+Select Admin only for people who should manage users and invites. Choose Email this invite for a message with the link, the
 sign-in providers and the expiry, or copy the link. Each recipient signs in with Google or Facebook, then chooses a
 display name and picture in Account. Revoke a link to close it to new accounts.
 
@@ -283,8 +282,13 @@ export REVERIES_DATA=/srv/data/reveries
 docker compose up -d reveries
 ```
 
-The inference service is optional. Without it, gallery browsing and the
-native pipeline still work, while ML-backed features are unavailable.
+The inference service is optional. Without it, photos import and the gallery
+works, while ML-backed features are unavailable. When it answers, the next import
+adds what is missing.
+
+Set `downloadable: true` on a source to let everyone who sees its photos download
+the originals: one from the viewer, a selection, or a whole list as a ZIP that
+Windows opens. An album link gives the same for its album.
 
 ## Extensions and plugins
 

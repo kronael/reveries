@@ -209,7 +209,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
 | `GET /s/<name>`, `GET /s/<name>/photo`, `GET /s/<name>/video` | One shared photo, its largest preview and its video, outside the gate; 404 for a name that is unknown, stopped or expired | [photo links](go/cmd/reveries/photo_links.go) |
-| `POST /api/links`, `DELETE /api/links/{name}` | Create or stop the signed-in user's photo link; 409 for a name that is taken | [photo links](go/cmd/reveries/photo_links.go) |
+| `POST /api/links`, `DELETE /api/links/{name}` | Create or stop the signed-in user's photo link; 409 for a photo that already has one. A chosen name ends in eight random characters | [photo links](go/cmd/reveries/photo_links.go) |
 | `GET /share/<id>` | Redirects to `/view/<id>` | [routes](go/cmd/reveries/main.go) |
 | `GET /admin/links`, `GET /admin/links/{name}`, `POST /admin/links/{name}/stop` | List, show or stop every photo link | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /join/<name>` | Redirects to the sign-in page of an invite, outside the gate | [invites](go/cmd/reveries/invites.go) |
@@ -367,26 +367,31 @@ Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
 ### Album downloads stream originals under the user's filter
 
 `GET /api/zip?q=<query>` uses the query executor and the requester's filter.
+`POST /api/zip` takes the same query as a form field, for a selection too long
+for an address.
 Any signed-in user can use it, including a share user.
 The complete result supplies members in query order. Each member is a file
 from a downloadable source, named `<index>/<filename>`, with its original bytes
-and modification time. Sources without downloads contribute no members.
-There is no preview fallback.
+and modification time. Characters that Windows refuses in a name become `_`.
+Sources without downloads contribute no members. There is no preview fallback.
 
 The [zip handler](go/cmd/reveries/zip.go) opens and closes every member through
 `server.OpenRegularFileInRoot` before sending success headers or zip bytes.
-No members returns 404 with "No downloadable photos". An open failure returns
-500 with "File <filename> of <entry id> is missing" before any zip bytes.
+No members returns 404 with "No downloadable photos". A missing original is left
+out and named in `Missing photos.txt` inside the archive; when every original is
+missing the answer is 500.
 
 The response uses `Content-Type: application/zip`,
-`Content-Disposition: attachment; filename="photos.zip"` and
+a file name from the list title (`photos.zip` for a selection), a
+`Content-Length` below 4 GiB and
 `Cache-Control: <cacheScope>, no-store` for the requester.
 The archive streams directly to the response without a copy on disk.
 Members use `zip.Store` without compression because JPEG, HEIC and MP4 do not shrink.
-A read error during streaming logs through `gallery.errorf` and leaves a truncated archive.
+A read error during streaming logs through `gallery.errorf` and aborts the
+connection, so the browser reports a failed download.
 
-On a photo list with results and a downloadable source, Actions offers
-Download album after Select photos. The [menu](packages/webapp/src/navbar/Menu.tsx)
+On a photo list or search with results and a downloadable source, Actions offers
+Download as ZIP, and the selection bar offers Download. The [menu](packages/webapp/src/navbar/Menu.tsx)
 uses a plain anchor with `download` and a relative `api/zip?` URL.
 `URLSearchParams` encodes the list query. Home, category pages, the map,
 and the viewer do not offer this action.
@@ -516,16 +521,16 @@ provider that is not configured answers 404 on both routes, and the sign-in
 page shows no link for it.
 
 1. `GET /auth/<provider>?return=&invite=` checks the invite token, expiry and
-   remaining uses. An unusable invite returns 400. It keeps a pending sign-in in memory for
-   ten minutes under a fresh `state` of at least 256 bits, and sets the
-   `reveries_state` cookie to that state. At most 1000 sign-ins wait, and the
-   1001st gets 503. The limit is shared across providers and clients, and only
-   applies to provider sign-in. It bounds pending memory. The handler redirects
+   remaining uses. An unusable invite returns 400. It draws a fresh random
+   `state` and puts it, the provider, the invite, the return address and an end
+   ten minutes ahead into the `reveries_state` cookie, signed with a key made at
+   server start. The server keeps nothing, so a flood of starts cannot block
+   the family. The handler redirects
    to the authorize URL with `client_id`, `redirect_uri`,
    `response_type=code`, `state`, and `scope` where the table has one.
-2. `GET /auth/<provider>/callback` takes and deletes the pending sign-in under
-   the cookie's state and clears the cookie. A missing cookie or pending
-   sign-in, a provider mismatch, or a query `state` unlike the cookie is 400.
+2. `GET /auth/<provider>/callback` checks the cookie's signature and end and
+   clears the cookie. A missing, changed or expired cookie, a provider
+   mismatch, or a query `state` unlike the cookie's is 400.
 3. The server posts `client_id`, `client_secret`, `code`,
    `grant_type=authorization_code` and `redirect_uri` to the token URL. It
    reads `access_token`, calls the identity URL with `Authorization: Bearer`,
@@ -917,9 +922,11 @@ orders the accepted plugins for execution. Reveries rebuilds a malformed
 descriptor cache from the configured URLs.
 
 A service with no descriptor, fetched or cached, at server start stays pending.
-The server retries only the pending URLs every five seconds with the same
-loader. `/ready` does not wait for them, because the inference service is
-optional. Source import starts once discovery completes.
+So does one that runs on a cached descriptor because it did not answer. The
+server asks both every five seconds with the same loader. `/ready` and the
+source import do not wait for them, because the inference service is optional.
+A new photo imports without the fields the service would add. When the service
+answers, the import runs again and adds them.
 
 The descriptor declares capabilities,
 artifact suffixes, media types, hooks, dependencies, and destination field

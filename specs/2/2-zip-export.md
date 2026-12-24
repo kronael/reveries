@@ -22,54 +22,35 @@ individually; the zip grants no additional access.
 
 ## Route and members
 
-`GET /api/zip?q=<query>` sits inside the gate before the API catch-all
-(`go/cmd/reveries/main.go:586-588`). Any signed-in user can use it, including a
-share user. It runs the complete query result through the requester's filter
-using the query executor (`go/cmd/reveries/zip.go:17-32`).
+`GET /api/zip?q=<query>` and `POST /api/zip` with the same `q` as a form field
+sit inside the gate. Any signed-in user can use them, including a share user.
+The complete query result runs through the requester's filter.
 
 For each result entry, in query order, include each `files` item whose `index`
-names a source in `gallery.sources`. That list contains the downloadable
-sources (`go/internal/server/sources.go:33-46`). Each member is
-`<index>/<filename>`, with its original bytes and file modification time.
-Files from non-downloadable sources contribute no member; there is no preview
-fallback.
+names a downloadable source. Each member is `<index>/<filename>`, stored
+without compression, with its original bytes and modification time. The
+characters `<>:"|?*\` become `_`, and a folder name loses its trailing dots and
+spaces, because Windows refuses them. Names are UTF-8.
 
-Before sending success headers or zip bytes, open and close every member with
-`server.OpenRegularFileInRoot` (`go/internal/server/serve_file.go:29-45`). No
-members returns 404 with "No downloadable photos". An open failure returns 500
-with "File <filename> of <entry id> is missing" and no zip bytes.
+A missing original is left out and named in `Missing photos.txt` inside the
+archive. No members returns 404 with "No downloadable photos"; every original
+missing returns 500.
 
-The successful response carries:
+The response is named after the list title, or `photos.zip` for a selection. It
+carries `Content-Length` below 4 GiB, so the browser shows progress. Above, the
+archive is Zip64 and streams without a length. A read error aborts the
+connection, so the browser reports a failed download.
 
-- `Content-Type: application/zip`
-- `Content-Disposition: attachment; filename="photos.zip"`
-- `Cache-Control: <cacheScope>, no-store`, using the requester's cache scope
-  (`go/cmd/reveries/sources.go:68`).
+## Browser
 
-Each member uses `zip.Store`. A read error after streaming starts ends the
-response and logs through `gallery.errorf`; the client receives a truncated
-archive.
-
-## Browser link
-
-A `/photos?q=` list's Actions menu offers Download album after Select photos
-(`packages/webapp/src/navbar/Menu.tsx:36-42`). It appears when the list has
-results and the gallery has a downloadable source, using the existing download
-availability check without a new fetch. The link is a plain anchor with
-`download` and a relative `api/zip?` URL whose `q` is the list query encoded by
-`URLSearchParams`.
-
-An album link opens that list. Home, the viewer and `/share/<entry id>` pages
-do not offer Download album.
+Actions offers Download as ZIP on a photo list or search with results when a
+source is downloadable. The selection bar offers Download for the selected
+photos. Home, category pages, the map and the viewer do not offer it.
 
 ## Acceptance
 
-1. A source named `photos` holds downloadable `a.jpg` and `b.jpg`; another,
-   non-downloadable source holds `c.jpg`. A user filtered to hide `b.jpg` gets
-   exactly "photos/a.jpg", with matching bytes and method Store. An unfiltered
-   user gets `a.jpg` and `b.jpg`, never `c.jpg`, in query order.
-2. A query with no downloadable members returns 404. Removing `a.jpg` from disk
-   returns 500 naming the file and entry before any zip bytes.
-3. On `/photos?q=tag%3Asummer` with results and a downloadable source, Actions
-   contains Download album with an `href` ending in `api/zip?q=tag%3Asummer`.
-   Without a downloadable source the link is absent.
+1. A filtered user gets exactly the visible downloadable originals, in query
+   order, with matching bytes.
+2. An archive with Czech names, a name with `:` and a folder ending in dots
+   passes `unzip -t`, `7z t` and Python's `zipfile`, below and above 4 GiB.
+3. Without a downloadable source neither control shows.
