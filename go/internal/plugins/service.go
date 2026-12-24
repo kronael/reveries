@@ -222,6 +222,20 @@ func (registry *Services) Stale() []string {
 	return stale
 }
 
+// Answering counts the services that have a fresh descriptor and are ready.
+func (registry *Services) Answering(ctx context.Context) int {
+	registry.registry.mu.RLock()
+	services := slices.Clone(registry.registry.services)
+	registry.registry.mu.RUnlock()
+	count := 0
+	for _, service := range services {
+		if service.discoveryError == "" && service.Probe(ctx) == nil {
+			count++
+		}
+	}
+	return count
+}
+
 // Retry discovers again only the services that have no fresh descriptor yet.
 func (registry *Services) Retry(ctx context.Context) error {
 	pending := append(registry.registry.PendingServices(), registry.Stale()...)

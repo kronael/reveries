@@ -67,7 +67,7 @@ type WatchOptions struct {
 	Delay         time.Duration
 	MaxDelay      time.Duration
 	ImportOnStart bool
-	// Again asks for an import although no source changed.
+	// Again asks for an import on the next poll, without the delay.
 	Again <-chan struct{}
 }
 
@@ -106,8 +106,14 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 			return result, err
 		}
 		failures := countFailedEntries(missing.Failures)
-		if missing.Processed == failures {
+		if missing.Processed == 0 {
 			return result, nil
+		}
+		if missing.Processed == failures {
+			// A photo that failed may still have got some of its fields.
+			batch, err := importBatch(ctx, options)
+			result.Entries, result.Changed = batch.Entries, result.Changed || batch.Changed
+			return result, err
 		}
 		result.Extracted += missing.Processed - failures
 		failed += failures
@@ -258,19 +264,13 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	ticker := time.NewTicker(watch.PollInterval)
 	defer ticker.Stop()
 	lastScanError := ""
+	asked := false
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case _, open := <-watch.Again:
-			if !open {
-				watch.Again = nil
-				continue
-			}
-			lastChange = time.Now()
-			if pendingSince.IsZero() {
-				pendingSince = lastChange
-			}
+		case <-watch.Again:
+			asked = true
 		case now := <-ticker.C:
 			current, scanErr := sourceFingerprint(options.Sources)
 			if scanErr != nil {
@@ -290,14 +290,15 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 					pendingSince = now
 				}
 			}
-			if pendingSince.IsZero() {
+			if pendingSince.IsZero() && !asked {
 				continue
 			}
 			dueQuiet := watch.Delay == 0 || now.Sub(lastChange) >= watch.Delay
 			dueMaximum := watch.MaxDelay > 0 && now.Sub(pendingSince) >= watch.MaxDelay
-			if !dueQuiet && !dueMaximum {
+			if !dueQuiet && !dueMaximum && !asked {
 				continue
 			}
+			asked = false
 			before := observed
 			runErr := runAndReport(ctx, options, report)
 			if errors.Is(runErr, context.Canceled) {

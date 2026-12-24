@@ -130,6 +130,11 @@ type sourceConfig struct {
 	Excludes         []string `json:"excludes"`
 	Offline          bool     `json:"offline"`
 	Downloadable     bool     `json:"downloadable"`
+	Writable         bool     `json:"writable"`
+}
+
+func (source *sourceConfig) name() string {
+	return strings.TrimSuffix(filepath.Base(source.Index), filepath.Ext(source.Index))
 }
 
 type webappConfig struct {
@@ -370,6 +375,11 @@ func (config *galleryConfig) validate() error {
 	if err := config.validateAuth(); err != nil {
 		return err
 	}
+	for _, place := range config.Places {
+		if _, err := suggestionQuery("tag:", place.Name); err != nil {
+			return fmt.Errorf("places: %q cannot be a tag name: %w", place.Name, err)
+		}
+	}
 
 	if timeout := config.APIServer.Timeout; timeout != nil && *timeout < 0 {
 		return fmt.Errorf("extractor.apiServer.timeout: %v is negative", *timeout)
@@ -510,6 +520,25 @@ func (config *galleryConfig) indexFiles() []string {
 		}
 	}
 	return files
+}
+
+func (config *galleryConfig) writableSources() []*sourceConfig {
+	var sources []*sourceConfig
+	for index := range config.Sources {
+		if source := &config.Sources[index]; source.Writable && !source.Offline {
+			sources = append(sources, source)
+		}
+	}
+	return sources
+}
+
+func (config *galleryConfig) writableSource(name string) *sourceConfig {
+	for _, source := range config.writableSources() {
+		if source.name() == name {
+			return source
+		}
+	}
+	return nil
 }
 
 func (config *galleryConfig) downloadableSources() []server.DownloadableSource {

@@ -6,11 +6,12 @@ import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
 import { countLabel, formatDay } from '../utils/format'
+import { sameMoment } from '../list/moments'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
   const {config, route, panel, openPanel, disabled, chrome,
-    canSearch, selectMode, selected, setSelected, page, pageQuery, error,
+    canSearch, selectMode, moved, selected, setSelected, page, pageQuery, error,
     index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
@@ -29,20 +30,22 @@ export function NavBar({children}: {children?: ReactNode}) {
     app.lastViewed.current = ''
     go(route.home && query ? searchPath(query) : photosPath(query))
   }
-  if (selectMode && panel === 'tag') return null
+  if (selectMode && (panel === 'tag' || panel === 'move')) return null
   return <header className={`gallery-bar ${route.category && !text ? 'in-tabs' : ''} ${route.viewer ? 'viewer-bar' : ''} ${route.viewer && !chrome ? 'chrome-hidden' : ''} ${route.home && route.query ? 'search-results-bar' : ''} ${route.name === 'play' ? 'play-bar' : ''}`}>
     {!selectMode && (!route.home || route.query) && !disabled('nav') &&
       <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {selectMode ? <div className="selection-actions">
-      <span role="status">{selected.size} selected</span>
+      <span role="status">{!selected.size && moved || `${selected.size} selected`}</span>
       <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>
+      {window.__homeGallery?.user?.move && <button disabled={!selected.size} onClick={() => openPanel('move', true)}>Move</button>}
       {selected.size > 0 && config.sources?.some(source => source.downloadable) &&
         <form method="post" action="api/zip">
-          <input type="hidden" name="q" value={[...selected].map(id => `id:${id}`).join(' or ')} />
+          {[...selected].map(id => <input key={id} type="hidden" name="id" value={id} />)}
           <button type="submit">Download</button></form>}
-      <button onClick={() => setSelected(new Set(page.items.map(item => item.id)))}>Select all loaded</button>
-      {selected.size > 0 && <button onClick={() => setSelected(new Set())}>Clear selection</button>}
+      {selected.size > 0 && <button onClick={() => setSelected(sameMoment(page.items, selected))}>Same moment</button>}
+      {selected.size > 0 ? <button onClick={() => setSelected(new Set())}>Clear selection</button> :
+        <button onClick={() => setSelected(new Set(page.items.map(item => item.id)))}>Select all loaded</button>}
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
       {showSort && <label className="icon sort-control" title="Sort by"><Icon name="sort" />

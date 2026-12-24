@@ -139,6 +139,11 @@
                   true
                 ]
               },
+              "writable": {
+                "description": "Lets an admin move photos of this source into folders and into Trash.\nThe server deletes the files in the Trash folder it made after 180 days,\nand needs write access to the source.\nSources set as `offline` are never changed",
+                "type": "boolean",
+                "default": false
+              },
               "matcher": {
                 "description": "File matcher for checksum recalculation and detecting file changes",
                 "default": "size-ctime-inode",

@@ -38,6 +38,17 @@ Home/panel changes. Browsing a group never activates selection.
 Name this person on an Unnamed person list tags every loaded photo
 `person/<name>`, and the group's other photos follow.
 
+Move. An admin of a writable source opens Select photos and taps one photo of an event.
+Same moment adds the loaded photos before and after it, with gaps of at most four hours.
+Move lists the folders: choose one, or keep or change the proposed name and choose New
+folder. The bar says "12 photos moved to Prague" and the selection is ready for the next
+event. The photos appear in the folder when the import ends, with their tags and comments.
+If the move is refused, the panel names the file and nothing has moved.
+
+Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
+finds them in Settings, Trash, and moves them to a folder to keep them. The server deletes
+them after 180 days.
+
 Follow a user's tags. Open Settings, choose Users and tick Show tags on that user's row.
 Their tags join Albums, Details and Edit tags.
 
@@ -117,9 +128,11 @@ keys and Escape, is part of V1.
 
 Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
 [grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
-[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx) and
+[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx),
+[moving photos](packages/webapp/src/panels/move.browser.test.tsx) and
 [photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
-[password sign-in](tests/e2e/specs/auth.spec.js) and the [Admin console](tests/e2e/specs/admin.spec.js).
+[password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js)
+and [moving photos](tests/e2e/specs/move.spec.js).
 
 ## Later advanced user flows
 

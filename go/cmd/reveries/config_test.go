@@ -58,6 +58,11 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"/places/0/name"},
 		},
 		{
+			"a place no search can name",
+			"places: [{name: \"Grandma's \\\"Blue\\\" House\", latitude: 50, longitude: 14}]\n",
+			[]string{"cannot be a tag name"},
+		},
+		{
 			"place latitude",
 			"places: [{name: Home, latitude: 91, longitude: 14}]\n",
 			[]string{"/places/0/latitude"},

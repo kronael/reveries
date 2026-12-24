@@ -329,7 +329,7 @@ func newEventTestGallery(filename string) *Gallery {
 		EventsFile:  filename,
 		accessState: &access{},
 		streams:     newEventStreams(),
-		generation:  &galleryGeneration{header: &common.JSObject{}},
+		generation:  &galleryGeneration{header: &common.JSObject{}, trash: &galleryGeneration{}},
 	}
 }
 

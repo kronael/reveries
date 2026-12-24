@@ -83,8 +83,10 @@ type Gallery struct {
 	sessions *sessionStore
 	guesses  *server.Guesses
 
+	importAgain chan struct{}
+
 	refreshMutex  sync.Mutex
-	sidecarMutex  sync.Mutex
+	sourceMutex   sync.Mutex
 	usersMutex    sync.Mutex
 	stateMutex    sync.RWMutex
 	accessState   *access
@@ -183,6 +185,7 @@ func loadConfiguredGallery(
 		streams:             newEventStreams(),
 		sessions:            newSessionStore(),
 		guesses:             server.NewGuesses(),
+		importAgain:         make(chan struct{}, 1),
 	}
 	gallery.accessState, err = gallery.newAccess(snapshot.Users)
 	if err != nil {
@@ -342,12 +345,12 @@ func serveWithContext(
 	sourceDone := make(chan struct{})
 	go func() {
 		defer close(sourceDone)
-		discovered := make(chan struct{}, 1)
-		sources.WatchOptions.Again = discovered
+		sources.WatchOptions.Again = gallery.importAgain
 		group, groupContext := errgroup.WithContext(lifecycleContext)
+		group.Go(func() error { return discoverPlugins(groupContext, gallery, sources.Options.Services) })
 		group.Go(func() error {
-			defer close(discovered)
-			return discoverPlugins(groupContext, gallery, sources.Options.Services, discovered)
+			gallery.emptyTrashLoop(groupContext)
+			return nil
 		})
 		group.Go(func() error { return runSourceLifecycle(groupContext, gallery, sources) })
 		sourceResults <- group.Wait()
@@ -397,18 +400,15 @@ func serveWithContext(
 	return errors.Join(runErr, shutdownErr)
 }
 
-// discoverPlugins asks the services that have not answered every
-// pluginRetryInterval and signals each time one does. A registration error ends
-// the server, as it does at start.
-func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services, discovered chan<- struct{}) error {
+// discoverPlugins asks the services every pluginRetryInterval and requests an
+// import each time one starts to answer. A registration error ends the server,
+// as it does at start.
+func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
 	if services == nil {
 		return nil
 	}
+	answering := services.Answering(ctx)
 	for {
-		waiting := len(services.Pending()) + len(services.Stale())
-		if waiting == 0 {
-			return nil
-		}
 		select {
 		case <-ctx.Done():
 			return nil
@@ -420,15 +420,19 @@ func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Se
 			}
 			return fmt.Errorf("plugin discovery: %w", err)
 		}
-		left := len(services.Pending()) + len(services.Stale())
-		if left == waiting {
-			continue
+		before := answering
+		answering = services.Answering(ctx)
+		if answering > before {
+			gallery.logf("a plugin service answers now")
+			gallery.requestImport()
 		}
-		gallery.logf("a plugin service answered late, %d still missing", left)
-		select {
-		case discovered <- struct{}{}:
-		default:
-		}
+	}
+}
+
+func (gallery *Gallery) requestImport() {
+	select {
+	case gallery.importAgain <- struct{}{}:
+	default:
 	}
 }
 
@@ -452,7 +456,7 @@ func runSourceLifecycle(
 		)
 		return nil
 	}
-	for again := true; again && !launch.Watch; _, again = <-launch.WatchOptions.Again {
+	for !launch.Watch {
 		result, err := gallerypipeline.Import(ctx, options)
 		if reportErr := report(result, err); reportErr != nil {
 			if errors.Is(reportErr, context.Canceled) && ctx.Err() != nil {
@@ -460,9 +464,11 @@ func runSourceLifecycle(
 			}
 			return fmt.Errorf("import sources: %w", reportErr)
 		}
-	}
-	if !launch.Watch {
-		return nil
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-launch.WatchOptions.Again:
+		}
 	}
 	err := gallerypipeline.Watch(
 		ctx,
@@ -579,17 +585,15 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
-	if gallery.accessFor(request).gated {
-		id := storageEntryID(name)
-		shown, err := gallery.visibility(request, gallery.snapshot(), []string{id})
-		if err != nil {
-			writeError(writer, http.StatusInternalServerError, "Could not check access")
-			return
-		}
-		if !shown(id) {
-			writeError(writer, http.StatusNotFound, "File not found")
-			return
-		}
+	id := storageEntryID(name)
+	shown, err := gallery.visibility(request, gallery.withTrash(request, gallery.snapshot(), id), []string{id})
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not check access")
+		return
+	}
+	if !shown(id) {
+		writeError(writer, http.StatusNotFound, "File not found")
+		return
 	}
 	gallery.serveStored(writer, request, name, gallery.cacheScope(request))
 }
@@ -664,6 +668,9 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 	protected.Handle("/api/zip", methods(
 		http.HandlerFunc(gallery.handleZip), http.MethodGet, http.MethodPost,
+	))
+	protected.Handle("/api/move", methods(
+		http.HandlerFunc(gallery.handleMove), http.MethodGet, http.MethodPost,
 	))
 	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
 	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))
@@ -815,7 +822,8 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 			return
 		}
 	} else {
-		share, err = gallery.sharePage(request, generation.entries)
+		id := server.ViewID(request.URL.EscapedPath())
+		share, err = gallery.sharePage(request, gallery.withTrash(request, generation, id).entries)
 		if err != nil {
 			gallery.errorf("Failed to query the shared entry: %s", server.ErrorChain(err))
 			writeError(writer, http.StatusInternalServerError,

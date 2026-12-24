@@ -30,16 +30,8 @@ const ClusterDate = ({cluster, dispatch}) => {
     return [formatDate(format, minDate), formatDate(format, maxDate)]
   }, [minEntry, maxEntry])
 
-  return (
-    <>
-      { fromDate != toDate &&
-        <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all from {fromDate} to {toDate}</button></p>
-      }
-      { fromDate == toDate &&
-        <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>View all at {fromDate}</button></p>
-      }
-    </>
-  )
+  return <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>
+    {fromDate == toDate ? `View all at ${fromDate}` : `View all from ${fromDate} to ${toDate}`}</button></p>
 }
 
 export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: (action: object) => void}) => {
@@ -50,27 +42,21 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
     })
   }, [cluster])
 
-
   return (
-    <>
-      <Marker position={cluster.center} icon={icon}>
-        <Popup closeButton={false}>
-          <div className="map-photos">
-            {cluster.entries.slice(0, 16).map(entry => {
-              return (
-                <button key={entry.id} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
-                  <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
-                </button>
-              )
-            })}
-          </div>
-          {cluster.length > 16 &&
-            <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>and view {cluster.length - 16} more...</button></p>
-          }
-          <ClusterDate cluster={cluster} dispatch={dispatch}/>
-        </Popup>
-      </Marker>
-    </>
+    <Marker position={cluster.center} icon={icon}>
+      <Popup closeButton={false}>
+        <div className="map-photos">
+          {cluster.entries.slice(0, 16).map(entry =>
+            <button key={entry.id} onClick={() => dispatch({type: 'entryClick', entry})} className="hover:cursor-pointer" >
+              <img className="object-cover" src={getHigherPreviewUrl(entry.previews, 48) || undefined} alt={`Photo ${entry.date} ${entry.id}`} />
+            </button>)}
+        </div>
+        {cluster.length > 16 &&
+          <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>and view {cluster.length - 16} more...</button></p>
+        }
+        <ClusterDate cluster={cluster} dispatch={dispatch}/>
+      </Popup>
+    </Marker>
   )
 }
 
@@ -86,21 +72,9 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
   const map = useMap()
   const [bounds, setBounds] = useState(MAX_BOUNDS)
 
-  useMapEvents({
-    load() {
-      setBounds(map.getBounds())
-    },
-    moveend() {
-      setBounds(map.getBounds())
-    },
-    zoomend() {
-      setBounds(map.getBounds())
-    },
-  })
-
-  useEffect(() => {
-    setBounds(map.getBounds())
-  }, [])
+  const update = () => setBounds(map.getBounds())
+  useMapEvents({load: update, moveend: update, zoomend: update})
+  useEffect(update, [])
 
   const distance = useMemo(() => {
     const longitudeDiff = bounds.getEast() - bounds.getWest()
@@ -110,8 +84,6 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
   const [viewClusters, viewEntries] = useMemo(() => {
     const entriesInBound = entries.filter(entry => inBounds(entry, bounds))
     const clusters = clusterEntries(entriesInBound, distance)
-
-
     return clusters.reduce<[Cluster[], Entry[]]>(([clusters, entries], cluster) => {
       if (cluster.length < 5) {
         entries.push(...cluster.entries)
@@ -124,16 +96,10 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
 
   return (
     <>
-      {viewClusters.map(cluster => {
-        return (
-          <ClusterMarker key={cluster.center.join(',')} cluster={cluster} dispatch={dispatch} />
-        )
-      })}
-      {viewEntries.map(entry => {
-        return (
-          <EntryMarker key={`entry-marker-${entry.id}`} entry={entry} dispatch={dispatch}/>
-        )
-      })}
+      {viewClusters.map(cluster =>
+        <ClusterMarker key={cluster.center.join(',')} cluster={cluster} dispatch={dispatch} />)}
+      {viewEntries.map(entry =>
+        <EntryMarker key={`entry-marker-${entry.id}`} entry={entry} dispatch={dispatch}/>)}
     </>
   )
 }

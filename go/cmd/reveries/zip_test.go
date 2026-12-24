@@ -173,7 +173,7 @@ func TestZipRejectsEmptyAndInvalidQueries(t *testing.T) {
 
 func TestZipOfSelectedPhotos(t *testing.T) {
 	gallery, _ := newZipTestGallery(t)
-	form := url.Values{"q": {"id:" + aliceEntry + " or id:" + bobEntry}}
+	form := url.Values{"id": {aliceEntry, bobEntry, strings.Repeat("c", 40), "unknown"}}
 	request := httptest.NewRequest(http.MethodPost, "/api/zip", strings.NewReader(form.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.RemoteAddr = remote
@@ -186,6 +186,24 @@ func TestZipOfSelectedPhotos(t *testing.T) {
 	}
 	if len(archive.File) != 2 || response.Header().Get("Content-Disposition") != "attachment; filename=photos.zip" {
 		t.Fatalf("%d files, %v", len(archive.File), response.Header())
+	}
+}
+
+func TestZipKeepsPhotosWhoseNamesMeetOnWindows(t *testing.T) {
+	gallery, source := newZipTestGallery(t)
+	for _, name := range []string{"12:30.jpg", "12_30.JPG"} {
+		mustReplaceBytes(t, filepath.Join(source, name), []byte(name))
+	}
+	mustReplaceDatabase(t, gallery.DatabaseFile, []json.RawMessage{json.RawMessage(`{"id":"` + aliceEntry + `","type":"image",` +
+		`"files":[{"index":"photos","filename":"12:30.jpg"},{"index":"photos","filename":"12_30.JPG"}]}`)})
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
+	}
+	response := call{path: "/api/zip?q=", peer: remote, headers: basicHeader(bobPass)}.serve(gallery.routes())
+	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
+	if err != nil || len(archive.File) != 2 ||
+		archive.File[0].Name != "photos/12_30.jpg" || archive.File[1].Name != "photos/12_30_.JPG" {
+		t.Fatalf("zip = %d %v, %v", response.Code, archive, err)
 	}
 }
 

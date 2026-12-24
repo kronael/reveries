@@ -584,8 +584,8 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('button', {name: 'Download'})).toBeNull()
     await userEvent.click(await findTile('photo-1'))
     const form = screen.getByRole('button', {name: 'Download'}).closest('form')!
-    expect([form.method, form.getAttribute('action'), new FormData(form).get('q')])
-      .toEqual(['post', 'api/zip', 'id:photo-1'])
+    expect([form.method, form.getAttribute('action'), new FormData(form).get('id')])
+      .toEqual(['post', 'api/zip', 'photo-1'])
   })
 
   /** Home, map, category and single-photo routes offer no album download. */

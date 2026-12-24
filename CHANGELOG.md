@@ -12,6 +12,8 @@
 - Text inside photos is found by search and shown in Details.
 - A slider on the right edge scrolls long lists by month.
 - `places` in the configuration: photos within a place's radius get its name as a tag, and a place named `Home` is the home point of Trips.
+- Move in the selection bar: an admin moves the selected originals into a folder of a source with `writable: true`, with their RAW, XMP and live-photo files. Same moment extends a selection over gaps of at most four hours. The gallery's user needs write access to the source.
+- Trash: a folder the gallery makes at the top of the source. Only admins see its photos, where each photo keeps its folder below its last day, 180 days ahead. The server deletes it when that day is over.
 - Download as ZIP works for a search and for selected photos, and the archive opens on Windows.
 
 ### Changed

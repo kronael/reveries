@@ -26,10 +26,11 @@ func (runner previewRunner) Run(ctx context.Context, name string, arguments ...s
 }
 
 type visionStub struct {
-	hasText  bool
-	failText atomic.Bool
-	objects  atomic.Int32
-	texts    atomic.Int32
+	hasText     bool
+	failObjects bool
+	failText    atomic.Bool
+	objects     atomic.Int32
+	texts       atomic.Int32
 }
 
 func (stub *visionStub) services(t *testing.T) *plugins.Services {
@@ -53,6 +54,10 @@ func (stub *visionStub) services(t *testing.T) *plugins.Services {
 		case "/extract":
 			if request.URL.Query().Get("capability") == "objects" {
 				stub.objects.Add(1)
+				if stub.failObjects {
+					http.Error(writer, "no", http.StatusInternalServerError)
+					return
+				}
 				_, _ = writer.Write([]byte(`{"data":[]}`))
 				return
 			}
@@ -142,5 +147,32 @@ func TestImportAddsOnlyTheMissingTextToPhotosItAlreadyHas(t *testing.T) {
 	}
 	if result, err = Import(context.Background(), options); err != nil || result.Extracted != 0 || result.Changed || after.texts.Load() != count {
 		t.Fatalf("settled import = %+v, %v, requests = %d", result, err, after.texts.Load())
+	}
+}
+
+func TestImportPublishesTheFieldsThatWorkWhenAnotherFails(t *testing.T) {
+	root := t.TempDir()
+	photos := filepath.Join(root, "photos")
+	if err := os.Mkdir(photos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(photos, "a.jpg"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	options := ImportOptions{
+		Sources:    []Source{{Directory: photos, IndexFile: filepath.Join(root, "photos.idx")}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: previewRunner{},
+	}
+	if _, err := Import(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	stub := &visionStub{hasText: true, failObjects: true}
+	options.Services = stub.services(t)
+	if _, err := Import(context.Background(), options); err != nil {
+		t.Fatal(err)
+	}
+	if countTexts(t, options.DatabaseFile) != 1 {
+		t.Fatal("the text of the photo is not in the database")
 	}
 }

@@ -36,9 +36,6 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
-	if err := validateImportServices(services); err != nil {
-		return err
-	}
 	options := configuredImportOptions(config, sources, extractorOptions, services)
 	options.Logf = func(format string, values ...any) {
 		// a closed stderr has nowhere left to report to
@@ -106,19 +103,4 @@ func configuredImportOptions(
 		DatabaseSupportedTypes:  config.Database.SupportedTypes,
 	}
 	return options
-}
-
-func validateImportServices(services *plugins.Services) error {
-	if services == nil {
-		return nil
-	}
-	for _, status := range services.Status() {
-		if status.Error != "" {
-			return fmt.Errorf(
-				"plugin service %s is unavailable: %s",
-				firstNonempty(status.Name, status.URL), status.Error,
-			)
-		}
-	}
-	return nil
 }

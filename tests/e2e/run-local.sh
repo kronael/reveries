@@ -219,16 +219,20 @@ check_children() {
 gallery_port=$(free_port)
 auth_port=$(free_port)
 watch_port=$(free_port)
+move_port=$(free_port)
 control_port=$(free_port)
 inference_port=$(free_port)
 prefix_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
 bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
+bounded "$short_timeout" mkdir -p "$work/move/auth" "$work/move/source/Camera"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/watch/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/auth/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.auth.users.yml" "$work/auth/users.yml"
+bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/move/auth/reveries.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.auth.users.yml" "$work/move/auth/users.yml"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/watch/events.db"
 bounded "$short_timeout" cp "$fixture/empty-events.ndjson" "$work/auth/events.db"
@@ -252,6 +256,13 @@ bounded "$short_timeout" sed -i \
   -e "s/__INFERENCE_PORT__/$inference_port/g" \
   -e 's/importSources: false/importSources: true/' \
   -e 's/watchSources: false/watchSources: true/' "$work/watch/reveries.config.yml"
+
+bounded "$short_timeout" sed -i \
+  -e "s/__AUTH_PORT__/$move_port/" \
+  -e "s/__INFERENCE_PORT__/$inference_port/g" \
+  -e 's/downloadable: true/writable: true/' \
+  -e 's/importSources: false/importSources: true/' \
+  -e 's/watchSources: false/watchSources: true/' "$work/move/auth/reveries.config.yml"
 
 start inference node tests/e2e/local-inference.mjs "$inference_port"
 wait_for inference "http://127.0.0.1:$inference_port/ready"
@@ -292,6 +303,7 @@ wait_for prefix "http://127.0.0.1:$prefix_port/$prefix/health"
 start watch "$REVERIES_BIN" serve --config "$work/watch/reveries.config.yml"
 wait_for watch "http://127.0.0.1:$watch_port/ready"
 
+export MOVE_REVERIES_URL="http://127.0.0.1:$move_port/"
 export LOCAL_WATCH_URL="http://127.0.0.1:$watch_port/"
 export LOCAL_WATCH_SOURCE_DIR="$work/watch/source"
 export LOCAL_CITY_FIXTURE="$work/source/city-night.jpg"
@@ -309,9 +321,20 @@ export LOCAL_BEACH_FIXTURE="$PWD/tests/fixtures/gallery/storage/67/84/\
 274f53a6c8e20461ea2077cddda4dae3e916-image-preview-800.jpg"
 export LOCAL_MOUNTAIN_FIXTURE="$PWD/tests/fixtures/gallery/storage/40/3e/\
 b372e8727ba9a6b3509f54721a20a900dea6-image-preview-800.jpg"
+take() {
+  bounded "$short_timeout" cp "$1" "$work/move/source/Camera/$2"
+  bounded "$short_timeout" touch -d "$3" "$work/move/source/Camera/$2"
+}
+take "$work/source/city-night.jpg" city.jpg 2026-05-17T20:00Z
+take "$work/source/golden-retriever.jpg" dog.jpg 2026-05-18T09:00Z
+take "$LOCAL_BEACH_FIXTURE" beach.jpg 2026-05-18T12:30Z
+take "$LOCAL_MOUNTAIN_FIXTURE" mountain.jpg 2026-05-18T16:00Z
+start move "$REVERIES_BIN" serve --config "$work/move/auth/reveries.config.yml"
+wait_for move "${MOVE_REVERIES_URL}ready"
+
 export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
 bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
-  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js"
+  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js specs/move.spec.js"
 check_children

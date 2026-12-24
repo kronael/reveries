@@ -20,10 +20,6 @@ export class Cluster {
     this.north = entry.lat + distance
   }
 
-  addEntry(entry: Entry) {
-    this.entries.push(entry)
-  }
-
   get center(): [number, number] {
     const sum = this.entries
       .reduce(([lat, lng], e) => ([lat + e.lat, lng + e.lng]), [0, 0])
@@ -45,12 +41,11 @@ export const clusterEntries = (entries: Entry[], distance: number) => {
   for (let entry of entries) {
     const cluster = clusters.find(cluster => cluster.contains(entry))
     if (cluster) {
-      cluster.addEntry(entry)
+      cluster.entries.push(entry)
     } else {
       clusters.push(new Cluster(entry, distance))
     }
   }
 
-  //console.log(`Found ${clusters.length} clusters from ${entries.length} entries in ${Date.now() - t0}ms`)
   return clusters
 }

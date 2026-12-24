@@ -1,0 +1,292 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"net/http"
+	"os"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
+	"github.com/kronael/reveries/go/internal/query"
+)
+
+type sourceFile struct {
+	name string
+	size int64
+}
+
+func (file sourceFile) SidecarFilename() string { return file.name }
+func (file sourceFile) SidecarSize() float64    { return float64(file.size) }
+
+func (gallery *Gallery) canSeeTrash(request *http.Request) bool {
+	user, found := gallery.requestUser(request)
+	return found && user.Admin && user.Share == ""
+}
+
+func (gallery *Gallery) canMove(request *http.Request) bool {
+	return gallery.canSeeTrash(request) && len(gallery.config.writableSources()) > 0
+}
+
+func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Request) {
+	if !gallery.canMove(request) {
+		writeError(writer, http.StatusForbidden, "Only an admin may move photos, and only in a writable source")
+		return
+	}
+	if request.Method == http.MethodGet {
+		gallery.handleFolders(writer, request)
+		return
+	}
+	if err := parseForm(writer, request); err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	source, photos, err := gallery.selectedFiles(request, request.PostForm["id"])
+	if err == nil {
+		folder := strings.Trim(strings.TrimSpace(request.PostFormValue("folder")), "/")
+		gallery.sourceMutex.Lock()
+		err = moveFiles(source.Dir, photos, folder)
+		gallery.sourceMutex.Unlock()
+	}
+	if err != nil {
+		gallery.errorf("Failed to move photos: %s", err)
+		writeError(writer, http.StatusConflict, "Could not move: "+err.Error())
+		return
+	}
+	gallery.requestImport()
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+func (gallery *Gallery) handleFolders(writer http.ResponseWriter, request *http.Request) {
+	entries, err := gallery.query(request, gallery.loadedEntries(), "")
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "Could not list the folders")
+		return
+	}
+	folders := map[string]bool{}
+	for _, entry := range entries {
+		for index, name := range entryFiles(entry) {
+			folder := path.Dir(name)
+			if folder != "." && !strings.HasPrefix(name, trashFolder+"/") && gallery.config.writableSource(index) != nil {
+				folders[folder] = true
+			}
+		}
+	}
+	names := make([]string, 0, len(folders))
+	for folder := range folders {
+		names = append(names, folder)
+	}
+	slices.Sort(names)
+	writer.Header().Set("Cache-Control", "no-store")
+	writeJSON(writer, http.StatusOK, names)
+}
+
+func entryFiles(entry *query.Entry) func(func(index, name string) bool) {
+	return func(yield func(index, name string) bool) {
+		files, _ := entry.Fields["files"].([]any)
+		for _, value := range files {
+			file, _ := value.(map[string]any)
+			if !yield(stringValue(file["index"], ""), stringValue(file["filename"], "")) {
+				return
+			}
+		}
+	}
+}
+
+func (gallery *Gallery) selectedFiles(request *http.Request, ids []string) (*sourceConfig, []string, error) {
+	var source *sourceConfig
+	names := []string{}
+	for _, id := range ids {
+		generation := gallery.withTrash(request, gallery.snapshot(), id)
+		shown, err := gallery.visibility(request, generation, []string{id})
+		if err != nil {
+			return nil, nil, err
+		}
+		if !shown(id) {
+			return nil, nil, errors.New("a selected photo is no longer in the gallery")
+		}
+		for index, name := range entryFiles(generation.byID[id]) {
+			owner := gallery.config.writableSource(index)
+			if owner == nil {
+				return nil, nil, fmt.Errorf("%s lies in %s, which is not writable", name, index)
+			}
+			if source != nil && source != owner {
+				return nil, nil, fmt.Errorf("the photos lie in both %s and %s, select one at a time", source.name(), owner.name())
+			}
+			source = owner
+			names = append(names, name)
+		}
+	}
+	if source == nil {
+		return nil, nil, errors.New("no photo is selected")
+	}
+	return source, names, nil
+}
+
+func moveFiles(dir string, photos []string, folder string) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	// Only renames went through it.
+	defer root.Close() //nolint:errcheck
+	if folder != trashFolder {
+		if err := checkFolder(root, folder); err != nil {
+			return err
+		}
+		return moveTogether(root, photos, folder)
+	}
+	if err := prepareTrash(root); err != nil {
+		return err
+	}
+	folders := map[string][]string{}
+	for _, photo := range photos {
+		if !strings.HasPrefix(photo, trashFolder+"/") {
+			folders[path.Dir(photo)] = append(folders[path.Dir(photo)], photo)
+		}
+	}
+	until := path.Join(trashFolder, trashUntil+time.Now().AddDate(0, 0, trashDays).Format(time.DateOnly))
+	for _, from := range slices.Sorted(maps.Keys(folders)) {
+		if err := moveTogether(root, folders[from], path.Join(until, from)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func moveTogether(root *os.Root, photos []string, folder string) error {
+	files, err := withCompanions(root, photos, folder)
+	if err != nil {
+		return err
+	}
+	if err := checkNames(root, files, folder); err != nil {
+		return err
+	}
+	if err := root.MkdirAll(folder, 0o777); err != nil {
+		return err
+	}
+	for index, file := range files {
+		if err := moveFile(root, file.name, path.Join(folder, path.Base(file.name))); err != nil {
+			for _, moved := range files[:index] {
+				err = errors.Join(err, root.Rename(path.Join(folder, path.Base(moved.name)), moved.name))
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+func moveFile(root *os.Root, from, to string) error {
+	_, err := root.Lstat(to)
+	if err == nil {
+		return fmt.Errorf("%s exists already", to)
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return root.Rename(from, to)
+}
+
+func checkFolder(root *os.Root, folder string) error {
+	if folder == "" {
+		return errors.New("type a folder name")
+	}
+	top, _, _ := strings.Cut(folder, "/")
+	if strings.EqualFold(top, trashFolder) {
+		return fmt.Errorf("%s has no folders of its own", trashFolder)
+	}
+	_, err := suggestionQuery("path:", folder)
+	if err != nil || !filepath.IsLocal(folder) || path.Clean(folder) != folder ||
+		strings.ContainsRune(folder, '\\') || strings.HasPrefix(folder, ".") || strings.Contains(folder, "/.") {
+		return fmt.Errorf("%q cannot be a folder name", folder)
+	}
+	for parent := folder; parent != "."; parent = path.Dir(parent) {
+		if info, err := root.Lstat(parent); err == nil && !info.IsDir() {
+			return fmt.Errorf("%s is not a folder", parent)
+		}
+	}
+	return nil
+}
+
+func withCompanions(root *os.Root, photos []string, folder string) ([]sourceFile, error) {
+	files := []sourceFile{}
+	groups := map[string]*common.SidecarMap[sourceFile]{}
+	for _, photo := range photos {
+		from := path.Dir(photo)
+		if from == folder {
+			continue
+		}
+		if groups[from] == nil {
+			listed, err := listFolder(root, from)
+			if err != nil {
+				return nil, err
+			}
+			groups[from], err = common.MapNameToSidecars(listed)
+			if err != nil {
+				return nil, err
+			}
+		}
+		group, _, err := common.GetSidecarsByFilename(groups[from], photo)
+		if err != nil {
+			return nil, err
+		}
+		isPhoto := func(file sourceFile) bool { return file.name == photo }
+		if group == nil || !slices.ContainsFunc(*group, isPhoto) {
+			return nil, fmt.Errorf("%s is no longer there", photo)
+		}
+		if !slices.ContainsFunc(files, isPhoto) {
+			files = append(files, *group...)
+		}
+	}
+	return files, nil
+}
+
+func checkNames(root *os.Root, files []sourceFile, folder string) error {
+	listed, err := listFolder(root, folder)
+	if err != nil {
+		return err
+	}
+	groups, err := common.MapNameToSidecars(slices.Concat(listed, files))
+	if err != nil {
+		return err
+	}
+	for _, group := range groups.Values() {
+		first := (*group)[0].name
+		for _, file := range *group {
+			if path.Dir(file.name) != path.Dir(first) {
+				return fmt.Errorf("%s and %s would have the same name in %s", first, file.name, folder)
+			}
+		}
+	}
+	return nil
+}
+
+func listFolder(root *os.Root, folder string) ([]sourceFile, error) {
+	rows, err := fs.ReadDir(root.FS(), folder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	files := []sourceFile{}
+	for _, row := range rows {
+		info, err := row.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode().IsRegular() {
+			files = append(files, sourceFile{path.Join(folder, row.Name()), info.Size()})
+		}
+	}
+	return files, nil
+}

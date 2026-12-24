@@ -22,11 +22,11 @@ export function PanelSlot() {
         const distance = event.clientY - start.current
         if (Math.abs(distance) < 30) return
         dragged.current = true
-        if (distance > 0) openPanel(null)
+        if (distance > 0) openPanel(null, panel === 'move')
         else setExpanded(true)
       }}><span /></button>
     <div className="panel-heading"><h2>{item.label}</h2>
-      <button aria-label={panel === 'tag' ? 'Done' : `Close ${item.label}`} onClick={() => openPanel(null)}
+      <button aria-label={panel === 'tag' ? 'Done' : `Close ${item.label}`} onClick={() => openPanel(null, panel === 'move')}
         className={panel === 'tag' ? 'primary' : undefined}>
         {panel === 'tag' ? 'Done' : '×'}</button></div>
     <Component />

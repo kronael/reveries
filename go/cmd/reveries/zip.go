@@ -7,9 +7,11 @@ import (
 	"math"
 	"mime"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 
+	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 )
 
@@ -48,14 +50,15 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
-	result, err := gallery.executeQuery(request, generation.entries, text, true)
+	entries, err := gallery.zipEntries(request, generation, text)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
 		return
 	}
+	names := map[string]bool{}
 	var members []zipMember
 	var missing []string
-	for _, entry := range result.Entries {
+	for _, entry := range entries {
 		files, _ := entry.Fields["files"].([]any)
 		for _, value := range files {
 			file, _ := value.(map[string]any)
@@ -73,10 +76,16 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 					missing = append(missing, source.IndexName+"/"+filename)
 					continue
 				}
+				name := windowsPath(source.IndexName + "/" + filename)
+				for names[strings.ToLower(name)] {
+					extension := path.Ext(name)
+					name = strings.TrimSuffix(name, extension) + "_" + extension
+				}
+				names[strings.ToLower(name)] = true
 				members = append(members, zipMember{
 					root: source.Dir, filename: filename, size: info.Size(),
 					header: zip.FileHeader{
-						Name:   windowsPath(source.IndexName + "/" + filename),
+						Name:   name,
 						Method: zip.Store, Modified: info.ModTime(),
 					},
 				})
@@ -112,6 +121,31 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 		// The browser shows a failed download, not a finished broken file.
 		panic(http.ErrAbortHandler)
 	}
+}
+
+// zipEntries takes the photos named by id, or else those the query finds.
+func (gallery *Gallery) zipEntries(
+	request *http.Request, generation *galleryGeneration, text string,
+) ([]*query.Entry, error) {
+	ids := request.PostForm["id"]
+	if len(ids) == 0 {
+		result, err := gallery.executeQuery(request, generation.entries, text, true)
+		if err != nil {
+			return nil, err
+		}
+		return result.Entries, nil
+	}
+	shown, err := gallery.visibility(request, generation, ids)
+	if err != nil {
+		return nil, err
+	}
+	var entries []*query.Entry
+	for _, id := range ids {
+		if entry := generation.byID[id]; entry != nil && shown(id) {
+			entries = append(entries, entry)
+		}
+	}
+	return entries, nil
 }
 
 func writeZip(writer io.Writer, members []zipMember, note string, write func(io.Writer, zipMember) error) error {

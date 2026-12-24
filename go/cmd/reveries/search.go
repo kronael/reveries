@@ -99,7 +99,13 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	if generation == nil || generation.header == nil {
 		return page, http.StatusServiceUnavailable, errors.New("database is not loaded")
 	}
-	result, err := gallery.executeQuery(request, generation.entries, text, true)
+	filter := text
+	if gallery.canSeeTrash(request) {
+		if scope, order, err := browseScope(text); err == nil && scope == trashQuery {
+			generation, filter = generation.trash, order
+		}
+	}
+	result, err := gallery.executeQuery(request, generation.entries, filter, true)
 	if err != nil {
 		return page, http.StatusBadRequest, err
 	}
@@ -326,6 +332,7 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
+	generation = gallery.withTrash(request, generation, id)
 	entries, err := gallery.query(request, generation.entries, "id:"+id)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))

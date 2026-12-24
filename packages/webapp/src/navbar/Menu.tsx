@@ -49,6 +49,7 @@ export function Menu({tab = false}: {tab?: boolean}) {
       {settings ? <>{tagChanges}{user && <a href={toAbsoluteUrl('auth/')}>Account</a>}
         {user && !shareSession && <button onClick={() => go('/browse/users')}>Users</button>}
         {user?.admin && !shareSession && <a href={toAbsoluteUrl('admin/')}>Admin</a>}
+        {user?.move && <button onClick={() => go(photosPath('path:"Trash"'))}>Trash</button>}
         {shareSession && <form method="post" action={toAbsoluteUrl('auth/logout')}>
           <button type="submit">Sign out</button></form>}
         <label><input type="checkbox" checked={!reduceMotion}

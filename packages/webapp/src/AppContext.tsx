@@ -38,6 +38,7 @@ function useGallery() {
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState(new Set<string>())
   const [selectMode, setSelectMode] = useState(false)
+  const [moved, setMoved] = useState('')
   const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set())
   const [menu, setMenu] = useState<'' | 'bar' | 'tab'>('')
   const anchor = useRef('')
@@ -201,7 +202,7 @@ function useGallery() {
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
   const canSearch = !disabled('search') && route.home
   const availablePanels = panels.filter(item => (!item.flag || !disabled(item.flag)) &&
-    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) &&
+    (item.id !== 'search' || canSearch) && (item.id !== 'tag' || editable) && (item.id !== 'move' || selectMode && window.__homeGallery?.user?.move) &&
     (item.id !== 'share' || route.viewer && !window.__homeGallery?.shareSession))
   const index = route.viewer ? windowPage.page.items.findIndex(item => item.id.startsWith(route.id)) : -1
 
@@ -309,6 +310,13 @@ function useGallery() {
     setPanel(null)
     setMenu('')
     setSelectMode(true)
+    setMoved('')
+  }
+
+  function finishMove(message: string) {
+    setMoved(message)
+    setSelected(new Set())
+    openPanel(null, true)
   }
 
   function openItem(id: string) {
@@ -325,7 +333,7 @@ function useGallery() {
   return {restoreFocus, restoringPhoto: !!position && !route.viewer && !route.category &&
     (restored.current !== location.key || restorePending.current), phone, locationKey: location.key, finishRestore: () => { restoring.current = false }, availablePanels, index, move, ...windowPage, ...preferences, ...tagWrites, route, config, panel, openPanel,
     selected, setSelected,
-    toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
+    moved, finishMove, toggle, selectMode, startSelection, editable, disabled, canSearch, menu, setMenu,
     fullEntry: fullEntry?.id.startsWith(route.id || route.seed) ? fullEntry : null,
     entryError, retryEntry: () => setRefresh(value => value + 1), refresh, chrome, setChrome, searchText, setSearchText: setDraft, home, searchHome, go, positions, position,
     lastViewed, openStacks, setOpenStacks, submit, openItem, back, refreshAll: () => refreshWindow.current()}

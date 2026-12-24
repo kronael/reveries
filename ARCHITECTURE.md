@@ -75,7 +75,8 @@ It takes new files in growing batches and publishes the catalogue after each
 batch. The server reloads each catalogue it sees. The `server.importSources`
 and `server.watchSources` settings default to true. The source watcher polls
 a stable source fingerprint, waits for a quiet period, keeps changes that
-occur during an import, and retries a failed import.
+occur during an import, and retries a failed import. A move in the gallery and a
+plugin service that answers late ask for an import without the quiet period.
 
 When no new files are left, an import adds the artifacts that known photos lack, 100
 photos at a time, from stored previews. A library imported before a capability existed
@@ -194,6 +195,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
 | `GET /api/zip?q=` | Streams the visible query results as a zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
+| `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
@@ -356,6 +358,11 @@ filter sees everything. The invite grant supplies the initial filter for each ac
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
 | `POST /api/events`, MCP `tag` | 403 for a share user, another user's `@` tag or another user's comment removal; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
 | `POST /auth/account` with `picture` | 400 |
+
+A photo whose files all lie in the gallery's own Trash is a hidden entry for
+every user. An admin gets it from `/api/search.json` for the query
+`path:"Trash"`, and from `/api/entry/{id}` and `/files/<name>`
+([trash.go](go/cmd/reveries/trash.go), [Move photos into folders](specs/4/5-organize.md)).
 
 An id that names no entry is hidden from every user. With users configured,
 storage downloads use `Cache-Control: private, no-cache` and an ETag from file

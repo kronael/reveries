@@ -1,11 +1,3 @@
-const defaultOptions : IFluentOptions = {
-	minHeight: 180,
-	maxHeight: 220,
-	maxPotraitHeight: 250,
-	width: 1024,
-	padding: 10
-}
-
 export interface IFluentOptions {
 	minHeight: number;
 	maxHeight: number;
@@ -97,8 +89,8 @@ class EqualHeightRow {
 	}
 }
 
-export const fluent = (items, options) : IFluentRow[] => {
-	const { minHeight, maxHeight, maxPotraitHeight, width, padding } = Object.assign({}, defaultOptions, options);
+export const fluent = (items, options: IFluentOptions) : IFluentRow[] => {
+	const { minHeight, maxHeight, maxPotraitHeight, width, padding } = options;
 
 	const result : IFluentRow[] = [];
 	let row = new EqualHeightRow(items);

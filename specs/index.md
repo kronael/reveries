@@ -27,4 +27,4 @@
 | [4/2-html-fragments.md](4/2-html-fragments.md) | draft | Server HTML with htmx, gestures-only script |
 | [4/3-people.md](4/3-people.md) | shipped | Face groups recomputed per database, named once through person tags |
 | [4/4-user-tags.md](4/4-user-tags.md) | shipped | Tags named @user/<name>, hidden until followed, browsed as Users rows |
-| [4/5-organize.md](4/5-organize.md) | draft | File source copies by folder or suggested date group, restore from per-set Trash, and expire after 180 days |
+| [4/5-organize.md](4/5-organize.md) | shipped | An admin moves selected originals into a folder or Trash, which is wiped after 180 days |

@@ -1,0 +1,428 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+func writeFiles(t *testing.T, dir string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func readTree(t *testing.T, dir string) string {
+	t.Helper()
+	names := []string{}
+	err := filepath.WalkDir(dir, func(name string, row fs.DirEntry, err error) error {
+		if err != nil || name == dir {
+			return err
+		}
+		relative, err := filepath.Rel(dir, name)
+		if row.IsDir() {
+			relative += "/"
+		} else {
+			content, _ := os.ReadFile(name)
+			relative += "=" + string(content[:min(len(content), 8)])
+		}
+		names = append(names, relative)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(names)
+	return strings.Join(names, " ")
+}
+
+func TestMoveTakesTheWholeGroupAndNothingElse(t *testing.T) {
+	for _, test := range []struct{ name, folder, photos, want string }{
+		{"a new nested folder", "Trips/Prague", "in/a.jpg",
+			"Trips/ Trips/Prague/ Trips/Prague/a.jpg.xmp=x Trips/Prague/a.jpg=photo-a Trips/Prague/a.mov=clip " +
+				"in/ in/b.jpg=photo-b old/ old/c.jpg=photo-c"},
+		{"a photo already there", "in", "in/a.jpg old/c.jpg",
+			"in/ in/a.jpg.xmp=x in/a.jpg=photo-a in/a.mov=clip in/b.jpg=photo-b in/c.jpg=photo-c old/"},
+		{"a photo at the top", "old", "top.jpg",
+			"in/ in/a.jpg.xmp=x in/a.jpg=photo-a in/a.mov=clip in/b.jpg=photo-b old/ old/c.jpg=photo-c old/top.jpg=photo-t"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{"in/a.jpg": "photo-a", "in/a.jpg.xmp": "x", "in/a.mov": "clip",
+				"in/b.jpg": "photo-b", "old/c.jpg": "photo-c"})
+			if strings.Contains(test.photos, "top") {
+				writeFiles(t, dir, map[string]string{"top.jpg": "photo-t"})
+			}
+			if err := moveFiles(dir, strings.Fields(test.photos), test.folder); err != nil {
+				t.Fatal(err)
+			}
+			if tree := readTree(t, dir); tree != test.want {
+				t.Errorf("tree =\n%s\nwant\n%s", tree, test.want)
+			}
+		})
+	}
+}
+
+func TestARefusedMoveChangesNothing(t *testing.T) {
+	for _, test := range []struct{ name, folder, photos, want string }{
+		{"the name exists", "old", "in/b.jpg in/a.jpg", "in/a.jpg and old/a.jpg would have the same name"},
+		{"the name would join another photo", "clips", "in/b.jpg in/a.jpg", "would have the same name"},
+		{"two selected photos share a name", "new", "in/a.jpg old/a.jpg", "would have the same name"},
+		{"a file is gone", "new", "in/b.jpg in/gone.jpg", "in/gone.jpg is no longer there"},
+		{"no name", "", "in/b.jpg", "type a folder name"},
+		{"outside", "../out", "in/b.jpg", "cannot be a folder name"},
+		{"absolute", "/out", "in/b.jpg", "cannot be a folder name"},
+		{"hidden", "new/.hidden", "in/b.jpg", "cannot be a folder name"},
+		{"not clean", "new//x", "in/b.jpg", "cannot be a folder name"},
+		{"no query can name it", `it's 5"`, "in/b.jpg", "cannot be a folder name"},
+		{"inside Trash", "trash/x", "in/b.jpg", "no folders of its own"},
+		{"a file", "in/a.jpg", "in/b.jpg", "is not a folder"},
+		{"a link", "link", "in/b.jpg", "is not a folder"},
+		{"below a link", "link/x", "in/b.jpg", "is not a folder"},
+		{"somebody's own Trash", "Trash", "in/b.jpg", "not the gallery's own"},
+		{"a folder in the way", "blocked", "in/b.jpg in/a.jpg", "exists already"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{"in/a.jpg": "photo-a", "in/b.jpg": "photo-b", "old/a.jpg": "other",
+				"clips/a.mov": "clip", "Trash/own.jpg": "own", "blocked/a.jpg/x": "x"})
+			if err := os.Symlink("old", filepath.Join(dir, "link")); err != nil {
+				t.Fatal(err)
+			}
+			before := readTree(t, dir)
+			err := moveFiles(dir, strings.Fields(test.photos), test.folder)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("error = %v, want %q", err, test.want)
+			}
+			if after := readTree(t, dir); after != before {
+				t.Errorf("tree =\n%s\nwant\n%s", after, before)
+			}
+		})
+	}
+}
+
+func TestTrashIsMadeWithAMarkerAndEmptiedAfter180Days(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"in/a.jpg": "photo-a", "in/a.xmp": "x", "in/b.jpg": "photo-b", "in/c.jpg": "photo-c",
+		"other/a.jpg": "photo-e"})
+	if err := moveFiles(dir, []string{"in/a.jpg", "other/a.jpg"}, "Trash"); err != nil {
+		t.Fatal(err)
+	}
+	if err := moveFiles(dir, []string{"in/b.jpg"}, "Trash"); err != nil {
+		t.Fatalf("a second move into the marked Trash: %v", err)
+	}
+	writeFiles(t, dir, map[string]string{"Trash/2020-05-18/old.jpg": "photo-d"})
+	until := "until " + time.Now().AddDate(0, 0, 180).Format(time.DateOnly)
+	if data, err := os.ReadFile(filepath.Join(dir, "Trash", until, "other/a.jpg")); string(data) != "photo-e" {
+		t.Fatalf("a photo of the same name = %q, %v", data, err)
+	}
+	if err := os.Symlink("../in", filepath.Join(dir, "Trash/until 2020-01-01")); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for _, test := range []struct {
+		days    int
+		deleted int
+	}{{0, 0}, {180, 0}, {181, 1}, {182, 0}} {
+		deleted, err := deleteOldTrash(dir, now.AddDate(0, 0, test.days))
+		if err != nil || deleted != test.deleted {
+			t.Errorf("day %d deleted %d files, err %v, want %d", test.days, deleted, err, test.deleted)
+		}
+	}
+	want := "Trash/ Trash/.reveries-trash=Reveries Trash/2020-05-18/ Trash/2020-05-18/old.jpg=photo-d Trash/until 2020-01-01= in/ in/c.jpg=photo-c other/"
+	if tree := readTree(t, dir); tree != want {
+		t.Errorf("tree =\n%s\nwant\n%s", tree, want)
+	}
+}
+
+func TestSomebodysOwnTrashIsNeverEmptied(t *testing.T) {
+	dir, linked := t.TempDir(), t.TempDir()
+	writeFiles(t, dir, map[string]string{"Trash/a.jpg": "photo-a"})
+	writeFiles(t, linked, map[string]string{"mine/a.jpg": "photo-a", "mine/.reveries-trash": trashNote})
+	if err := os.Symlink("mine", filepath.Join(linked, "Trash")); err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{dir, linked, t.TempDir()} {
+		if deleted, err := deleteOldTrash(root, time.Now().AddDate(1, 0, 0)); deleted != 0 || err != nil {
+			t.Errorf("deleted %d files, err %v", deleted, err)
+		}
+	}
+}
+
+func TestOnlyATrashSeenWithoutAMarkerIsShown(t *testing.T) {
+	own, marked := t.TempDir(), t.TempDir()
+	writeFiles(t, own, map[string]string{"Trash/a.jpg": "photo-a"})
+	writeFiles(t, marked, map[string]string{"Trash/a.jpg": "photo-a", trashMarker: trashNote})
+	config := galleryConfig{Sources: []sourceConfig{
+		{Dir: own, Index: "own.idx"}, {Dir: marked, Index: "marked.idx"},
+		{Dir: filepath.Join(own, "unmounted"), Index: "away.idx", Offline: true},
+	}}
+	hidden := config.hiddenTrash()
+	if hidden["own"] || !hidden["marked"] || !hidden["away"] {
+		t.Errorf("hidden = %v", hidden)
+	}
+}
+
+type filingServer struct {
+	t       *testing.T
+	gallery *Gallery
+	url     string
+	dir     string
+}
+
+func (server filingServer) call(user, method, path, body string) (int, string) {
+	server.t.Helper()
+	headers := basicHeader(user)
+	if method == http.MethodPost {
+		headers["Content-Type"] = "application/x-www-form-urlencoded"
+		if strings.HasPrefix(body, "{") {
+			headers["Content-Type"] = "application/json"
+		}
+	}
+	status, _, answer := httpCall(server.t, http.DefaultClient, method, server.url+path, body, headers)
+	return status, string(answer)
+}
+
+func (server filingServer) move(user, folder string, ids ...string) (int, string) {
+	return server.call(user, http.MethodPost, "/api/move", url.Values{"folder": {folder}, "id": ids}.Encode())
+}
+
+func (server filingServer) total(user, query string) int {
+	server.t.Helper()
+	status, body := server.call(user, http.MethodGet, "/api/search.json?"+url.Values{"q": {query}}.Encode(), "")
+	var page searchPage
+	if err := json.Unmarshal([]byte(body), &page); status != http.StatusOK || err != nil {
+		server.t.Fatalf("search %s = %d %s", query, status, body)
+	}
+	return page.Total
+}
+
+func (server filingServer) waitForTotal(user, query string, want int) {
+	server.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for total := -1; total != want; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			server.t.Fatalf("%s sees %d photos for %q, want %d", user, total, query, want)
+		}
+		total = server.total(user, query)
+	}
+}
+
+const (
+	filingAdmin  = "admin:pw"
+	filingMember = "member:pw"
+	filingGuest  = "guest:pw"
+)
+
+func newFilingServer(t *testing.T) filingServer {
+	t.Helper()
+	gallery, launch, _, dir := sourceServerFixture(t)
+	photo := filepath.Join(dir, "Camera", "IMG_1.jpg")
+	if err := os.Mkdir(filepath.Dir(photo), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeImportLifecycleImage(t, photo, "#1166cc")
+	image, err := os.ReadFile(photo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, dir, map[string]string{
+		"Camera/IMG_1.jpg":     string(image) + strings.Repeat("\x00", 1<<16),
+		"Camera/IMG_1.jpg.xmp": "<x:xmpmeta xmlns:x='adobe:ns:meta/'/>",
+	})
+	gallery.config.Sources[0].Writable = true
+	everything := ""
+	users := []userConfig{
+		{Username: "admin", Password: "{PLAIN}pw", Admin: true},
+		{Username: "member", Password: "{PLAIN}pw"},
+		{Username: "guest", Password: "{PLAIN}pw", Admin: true, Share: "token", Filter: &everything},
+	}
+	if gallery.accessState, err = gallery.newAccess(users); err != nil {
+		t.Fatal(err)
+	}
+	launch.WatchOptions.Delay, launch.WatchOptions.MaxDelay = time.Hour, 0
+	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
+	result := make(chan error, 1)
+	ctx := t.Context()
+	go func() { result <- serveWithContext(ctx, gallery, launch) }()
+	t.Cleanup(func() {
+		if err := waitForServeResult(t, result); err != nil {
+			t.Error(err)
+		}
+	})
+	server := filingServer{t: t, gallery: gallery, url: "http://" + gallery.Address, dir: dir}
+	waitForHTTPStatus(t, result, server.url+"/ready", http.StatusOK)
+	server.waitForTotal(filingAdmin, "", 2)
+	return server
+}
+
+func TestOnlyAnAdminOfAWritableSourceMoves(t *testing.T) {
+	server := newFilingServer(t)
+	id := entryID(server.gallery.snapshot().bySource[sourceKey("photos", "Camera/IMG_1.jpg")])
+	before := readTree(t, server.dir)
+	for _, user := range []string{filingMember, filingGuest, "nobody:pw"} {
+		if status, body := server.call(user, http.MethodGet, "/api/move", ""); status != 403 && status != 401 {
+			t.Errorf("%s lists folders = %d %s", user, status, body)
+		}
+		if status, body := server.move(user, "Prague", id); status != 403 && status != 401 {
+			t.Errorf("%s moves = %d %s", user, status, body)
+		}
+	}
+	if status, body := server.call(filingAdmin, http.MethodGet, "/api/move", ""); status != 200 || body != "[\"Camera\"]\n" {
+		t.Errorf("folders = %d %s", status, body)
+	}
+	if status, body := server.move(filingAdmin, "Prague", id, strings.Repeat("0", 40)); status != 409 ||
+		!strings.Contains(body, "no longer in the gallery") {
+		t.Errorf("unknown photo = %d %s", status, body)
+	}
+	if status, body := server.move(filingAdmin, "Prague"); status != 409 || !strings.Contains(body, "no photo is selected") {
+		t.Errorf("no photo = %d %s", status, body)
+	}
+	source := &server.gallery.config.Sources[0]
+	for _, change := range []func(){
+		func() { source.Writable = false },
+		func() { source.Writable, source.Offline = true, true },
+	} {
+		change()
+		if server.gallery.config.writableSource("photos") != nil {
+			t.Error("the source is writable")
+		}
+		if status, _ := server.move(filingAdmin, "Prague", id); status != 403 {
+			t.Errorf("move in a source that is not writable = %d", status)
+		}
+	}
+	if after := readTree(t, server.dir); after != before {
+		t.Errorf("tree =\n%s\nwant\n%s", after, before)
+	}
+}
+
+func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
+	server := newFilingServer(t)
+	id := entryID(server.gallery.snapshot().bySource[sourceKey("photos", "Camera/IMG_1.jpg")])
+	for index, action := range []string{"addTag", "comment"} {
+		event := fmt.Sprintf(`{"type":"userAction","id":"e%d","targetIds":[%q],"actions":[{"action":%q,"value":"sunny"}]}`, index, id, action)
+		if status, body := server.call(filingMember, http.MethodPost, "/api/events", event); status != http.StatusCreated {
+			t.Fatalf("event = %d %s", status, body)
+		}
+	}
+	entry := func(user string) map[string]any {
+		status, body := server.call(user, http.MethodGet, "/api/entry/"+id, "")
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(body), &fields); err != nil || status != http.StatusOK {
+			t.Fatalf("entry = %d %s", status, body)
+		}
+		return fields
+	}
+	before := entry(filingMember)
+	if status, body := server.move(filingAdmin, "Trips/Prague", id); status != http.StatusNoContent {
+		t.Fatalf("move = %d %s", status, body)
+	}
+	server.waitForTotal(filingMember, `path:"Trips/Prague"`, 1)
+	after := entry(filingMember)
+	for _, field := range []string{"id", "tags", "comments", "previews", "date", "width", "vibrantColors"} {
+		if fmt.Sprint(after[field]) != fmt.Sprint(before[field]) || before[field] == nil {
+			t.Errorf("%s = %v, want %v", field, after[field], before[field])
+		}
+	}
+	if files := fmt.Sprint(after["files"]); strings.Count(files, "Trips/Prague/IMG_1.jpg") != 2 || strings.Contains(files, "Camera") {
+		t.Errorf("files = %s", files)
+	}
+
+	if status, body := server.move(filingAdmin, "Trash", id); status != http.StatusNoContent {
+		t.Fatalf("trash = %d %s", status, body)
+	}
+	server.waitForTotal(filingAdmin, trashQuery, 1)
+	preview := "/files/" + before["previews"].([]any)[0].(string)
+	for _, user := range []string{filingAdmin, filingMember, filingGuest} {
+		isAdmin := user == filingAdmin
+		for _, query := range []string{"", "tag:sunny", "id:" + id, trashQuery + " or id:" + id} {
+			want := 0
+			if query == "" {
+				want = 1
+			}
+			if total := server.total(user, query); total != want {
+				t.Errorf("%s sees %d photos for %q, want %d", user, total, query, want)
+			}
+		}
+		if total := server.total(user, trashQuery+" order by date asc"); total == 1 != isAdmin {
+			t.Errorf("%s sees %d photos in Trash", user, total)
+		}
+		for path, visible := range map[string]bool{
+			"/api/entry/" + id: isAdmin, preview: isAdmin,
+			"/api/sources/photos/Trash/IMG_1.jpg": false, "/api/zip?q=id:" + id: false,
+		} {
+			if status, body := server.call(user, http.MethodGet, path, ""); (status == http.StatusOK) != visible {
+				t.Errorf("%s gets %s = %d %.80s", user, path, status, body)
+			}
+		}
+		for _, path := range []string{
+			"/api/database.json", "/api/events.json", "/api/suggest.json", "/api/suggest.json?browse=home",
+			"/api/suggest.json?browse=albums&section=all", "/api/suggest.json?browse=similar:" + id,
+			"/api/database.json?" + url.Values{"q": {trashQuery}}.Encode(), "/view/" + id + "?q=",
+		} {
+			if _, body := server.call(user, http.MethodGet, path, ""); strings.Contains(body, id[4:]) && !(isAdmin && strings.HasPrefix(path, "/view")) ||
+				strings.Contains(body, "Trash") || strings.Contains(body, "sunny") {
+				t.Errorf("%s finds the photo in %s: %s", user, path, body)
+			}
+		}
+	}
+	if status, _ := server.call(filingAdmin, http.MethodPost, "/api/links", "days=7&photo="+id); status != http.StatusNotFound {
+		t.Errorf("a photo link into Trash = %d", status)
+	}
+	request := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_entry","arguments":{"id":"` + id + `"}}}`
+	headers := basicHeader(filingAdmin)
+	headers["Content-Type"], headers["Accept"] = "application/json", "application/json, text/event-stream"
+	if _, _, body := httpCall(t, http.DefaultClient, http.MethodPost, server.url+"/mcp", request, headers); !strings.Contains(string(body), "entry not found") {
+		t.Errorf("MCP = %s", body)
+	}
+
+	if status, body := server.move(filingAdmin, "Trips/Prague", id); status != http.StatusNoContent {
+		t.Fatalf("move out of Trash = %d %s", status, body)
+	}
+	server.waitForTotal(filingMember, "tag:sunny", 1)
+	server.waitForTotal(filingAdmin, trashQuery, 0)
+
+	server.gallery.emptyTrash(time.Now().AddDate(1, 0, 0))
+	if tree := readTree(t, server.dir); !strings.Contains(tree, "Trips/Prague/IMG_1.jpg=") || !strings.Contains(tree, "Trips/Prague/IMG_1.jpg.xmp=") {
+		t.Errorf("tree = %s", tree)
+	}
+}
+
+func TestAPhotoWithACopyOutsideTrashStaysWithoutTheTrashedCopy(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{trashMarker: trashNote})
+	database := filepath.Join(t.TempDir(), "database.db")
+	mustReplaceDatabase(t, database, []json.RawMessage{json.RawMessage(
+		`{"id":"` + aliceEntry + `","type":"image","files":[{"index":"photos","filename":"Trash/a.jpg"},{"index":"photos","filename":"Prague/a.jpg"}],"previews":[]}`)})
+	config := writeConfig(t, "database: {file: "+database+"}\nstorage: {dir: "+t.TempDir()+"}\n"+
+		"sources: [{index: photos.idx, dir: "+dir+"}]\n")
+	t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
+	gallery, err := loadGallery(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	generation := gallery.snapshot()
+	if generation.byID[aliceEntry] == nil || generation.isTrashed(aliceEntry) ||
+		generation.bySource[sourceKey("photos", "Trash/a.jpg")] != nil || strings.Contains(string(generation.byID[aliceEntry].Raw), "Trash") {
+		t.Error("the photo is not served from its live copy alone")
+	}
+	response := call{path: "/api/suggest.json", peer: loopback}.serve(gallery.routes())
+	if body := response.Body.String(); !strings.Contains(body, `"path":"Prague"`) || strings.Contains(body, "Trash") {
+		t.Errorf("suggestions = %s", body)
+	}
+}

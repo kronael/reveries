@@ -37,6 +37,16 @@ describe('standalone map', () => {
     expect(screen.getByRole('button', {name: 'Marker'})).toBeTruthy()
   })
 
+  it('groups photos of one place and opens their dates', async () => {
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(Array.from({length: 5}, (_, index) =>
+      item({id: `photo-${index}`, date: `2024-06-0${index + 1}T12:00:00.000Z`, lat: 0, lng: 0}))))))
+    renderGallery('/map?lat=0&lng=0&zoom=14')
+    await userEvent.click(await screen.findByText('5'))
+    expect(await screen.findAllByRole('img', {name: /^Photo 2024/})).toHaveLength(5)
+    await userEvent.click(screen.getByRole('button', {name: 'View all from 01.06.2024 to 05.06.2024'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toContain('/photos?q=date+in'))
+  })
+
   it('shows only the failure when a refresh fails, and recovers on Retry', async () => {
     let failing = true
     worker.use(http.get('*/api/search.json', () => failing

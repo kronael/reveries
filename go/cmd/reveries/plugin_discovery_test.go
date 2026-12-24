@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -68,6 +69,7 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 		t.Fatalf("pending = %v", runtime.plugins.PendingServices())
 	}
 
+	var probes atomic.Int32
 	listener, err := net.Listen("tcp", pluginAddress)
 	if err != nil {
 		t.Fatal(err)
@@ -81,6 +83,11 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 		case "/extract":
 			_, _ = writer.Write([]byte(`{"score":0.5}`))
 		case "/ready":
+			// The service names itself while its models still load.
+			if probes.Add(1) < 2 {
+				http.Error(writer, "loading", http.StatusServiceUnavailable)
+				return
+			}
 			_, _ = writer.Write([]byte(`{"ready":true}`))
 		default:
 			http.NotFound(writer, request)
@@ -90,7 +97,7 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 	plugin.Start()
 	defer plugin.Close()
 
-	deadline := time.Now().Add(8 * time.Second)
+	deadline := time.Now().Add(20 * time.Second)
 	for body := ""; !strings.Contains(body, `"score":0.5`); {
 		if time.Now().After(deadline) {
 			t.Fatalf("the photo has no score: %s", body)
@@ -141,7 +148,7 @@ func TestPluginDiscoveryFailsOnALateServiceWithAMissingDependency(t *testing.T) 
 	plugin.Listener = listener
 	plugin.Start()
 	defer plugin.Close()
-	err = discoverPlugins(t.Context(), &Gallery{}, services, make(chan struct{}, 1))
+	err = discoverPlugins(t.Context(), &Gallery{}, services)
 	if err == nil || !strings.Contains(err.Error(), "missing") {
 		t.Fatalf("discovery error = %v, want the missing dependency", err)
 	}

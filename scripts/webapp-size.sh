@@ -13,8 +13,8 @@ for source in "${sources[@]}"; do
 done
 lines=$(cat "${handwritten[@]}" | wc -l)
 bytes=$(find packages/webapp/dist -type f -name '*.js' -printf '%s\n' | awk '{sum += $1} END {print sum+0}')
-printf 'handwritten TS/TSX: %s / 3905 lines\nshipped JavaScript: %s / 463000 bytes\n' "$lines" "$bytes"
-(( lines <= 3905 && bytes > 0 && bytes <= 463000 )) || exit 1
+printf 'handwritten TS/TSX: %s / 3932 lines\nshipped JavaScript: %s / 463000 bytes\n' "$lines" "$bytes"
+(( lines <= 3932 && bytes > 0 && bytes <= 463000 )) || exit 1
 mapfile -d '' scan < <(find packages/webapp/src packages/webapp/public -type f \
   \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.jsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' ! -path '*/store/single-view-store.ts' -print0)

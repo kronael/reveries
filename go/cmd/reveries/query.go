@@ -53,12 +53,12 @@ func (gallery *Gallery) queryAs(
 
 // visibility runs the requesting user's filter over the entries ids name, in
 // one query, and answers which ids that user may see. A gated gallery shows an
-// id that names no entry to nobody.
+// id that names no entry to nobody, and an open one hides only the Trash.
 func (gallery *Gallery) visibility(
 	request *http.Request, generation *galleryGeneration, ids []string,
 ) (func(id string) bool, error) {
 	if !gallery.accessFor(request).gated {
-		return func(string) bool { return true }, nil
+		return func(id string) bool { return !generation.isTrashed(id) }, nil
 	}
 	if generation == nil {
 		return func(string) bool { return false }, nil

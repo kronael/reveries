@@ -278,6 +278,31 @@ fields match; the native SigLIP version also includes its checkpoint revision. N
 ordering, persisted SHA-1 file and entry hashes, and JSON field omission keep
 the established contracts.
 
+### Moving photos into folders
+
+`writable: true` on a source lets an admin move its photos into folders and
+into Trash from the browser. The default is false, and an `offline` source is
+never changed.
+
+```yaml
+sources:
+  - dir: /srv/data/reveries/photos
+    index: /srv/data/reveries/photos.idx
+    writable: true
+```
+
+- The gallery renames the original files, so its user needs write access to the
+  source and its folders. In a container that is the container user, and the
+  source must not be mounted read-only.
+- Trash is the folder `Trash` at the top of the source. The gallery makes it
+  and puts the marker file `.reveries-trash` inside. A photo keeps its folder
+  below its last day, 180 days ahead: `Trash/until 2027-06-22/Prague/a.jpg`.
+  **The gallery deletes that folder when the day is over.** Your own `Trash` folder has no
+  marker, and the gallery leaves it alone.
+- Only admins see the photos in Trash, in Settings → Trash. Move them to a
+  folder to keep them.
+- With `server.importSources: false`, a move shows after the next import.
+
 ## Containers
 
 The root `Dockerfile` defines the native runtime image.

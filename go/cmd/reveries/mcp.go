@@ -123,6 +123,9 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 				if !mcpEntryID.MatchString(input.ID) {
 					return nil, errors.New("invalid entry id")
 				}
+				if gallery.snapshot().isTrashed(input.ID) {
+					return nil, errors.New("entry not found")
+				}
 				return read(ctx, "/api/entry/"+input.ID)
 			})
 		addMCPTool(instance, "tag", "Durably add or remove one tag from gallery entries.",

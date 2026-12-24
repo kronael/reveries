@@ -87,6 +87,19 @@ func ProjectEvents(entries []*Entry, source []events.Event) ([]*Entry, error) {
 	return projected, nil
 }
 
+// WithFiles is the entry with other files, in its fields and its raw bytes.
+func (entry *Entry) WithFiles(files []any) (*Entry, error) {
+	data, err := json.Marshal(map[string]any{"files": files})
+	if err != nil {
+		return nil, err
+	}
+	raw, err := mergeEventFields(entry.Raw, data)
+	if err != nil {
+		return nil, err
+	}
+	return DecodeEntry(raw)
+}
+
 func mergeEventFields(raw json.RawMessage, projected []byte) (json.RawMessage, error) {
 	object, err := decodeOrderedObject(raw)
 	if err != nil {
