@@ -69,8 +69,8 @@ func TestSearchPagesUseDateOrderAndAlignedAround(t *testing.T) {
 	if page.OrderBy != nil {
 		t.Fatalf("implicit order = %+v", page.OrderBy)
 	}
-	searchResponse(t, gallery, "/api/search.json?limit=2&around="+searchThirdID[:12], &page)
-	if page.Offset != 2 || len(page.Items) != 1 || page.Items[0].ID != searchThirdID {
+	searchResponse(t, gallery, "/api/search.json?limit=2&around="+searchFirstID[:12], &page)
+	if page.Offset != 2 || len(page.Items) != 1 || page.Items[0].ID != searchFirstID {
 		t.Fatalf("around page = %+v", page)
 	}
 	page = searchPage{}
@@ -106,7 +106,7 @@ func TestSearchItemsAreThinAndKeepVideoSeconds(t *testing.T) {
 		Items []map[string]any `json:"items"`
 	}
 	searchResponse(t, gallery, "/api/search.json", &body)
-	video := body.Items[0]
+	video := body.Items[2]
 	if video["seconds"] != float64(90) || video["color"] != "#222222" || video["lat"] != float64(40) || video["lng"] != float64(18) {
 		t.Fatalf("video = %#v", video)
 	}
@@ -458,13 +458,13 @@ func TestSearchItemsCarryPlayAcrossPageBoundaries(t *testing.T) {
 	searchResponse(t, gallery, "/api/search.json", &all)
 	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &second)
 	plays := []int{all.Items[0].Play, all.Items[1].Play, all.Items[2].Play}
-	if plays[0] != 4 || plays[1] != 1 || plays[2] != 4 {
+	if plays[0] != 4 || plays[1] != 4 || plays[2] != 1 {
 		t.Fatalf("plays = %v", plays)
 	}
-	if len(second.Items) != 1 || second.Items[0].ID != searchSecondID || second.Items[0].Play != 1 {
+	if len(second.Items) != 1 || second.Items[0].ID != searchSecondID || second.Items[0].Play != 4 {
 		t.Fatalf("second page = %+v", second)
 	}
-	if seconds := all.Items[0].Seconds; seconds == nil || *seconds != 90 {
+	if seconds := all.Items[2].Seconds; seconds == nil || *seconds != 90 {
 		t.Fatalf("video seconds = %v", seconds)
 	}
 	if all.Items[1].Seconds != nil {

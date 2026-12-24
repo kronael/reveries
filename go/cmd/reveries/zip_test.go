@@ -83,9 +83,9 @@ func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 		files   []string
 	}{
 		{"filtered", "", basicHeader(alicePass), []string{"photos/a.jpg"}},
-		{"unfiltered", "", basicHeader(bobPass), []string{"photos/a.jpg", "photos/b.jpg"}},
+		{"unfiltered", "", basicHeader(bobPass), []string{"photos/b.jpg", "photos/a.jpg"}},
 		{"query", "tag:b", basicHeader(bobPass), []string{"photos/b.jpg"}},
-		{"ordered", "order by date asc", basicHeader(bobPass), []string{"photos/b.jpg", "photos/a.jpg"}},
+		{"ordered", "order by date desc", basicHeader(bobPass), []string{"photos/a.jpg", "photos/b.jpg"}},
 		{"share", "", map[string]string{"Cookie": cookies[0].String()}, []string{"photos/a.jpg"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -9,7 +9,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Labelled category strip, then year rows, newest on top, each a horizontal row of album cards, newest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
+| Home `/` | Labelled category strip, then year rows, oldest on top and undated last, each a horizontal row of album cards, oldest first | Home-only Search, Play, Settings, Years/People/Trips/Albums/Places when real, All photos |
 | Category `/browse/:category` | Category strip, vertical years, horizontal one-cover group cards | Home, category choices, viewport-step rail buttons on a fine pointer when the rail overflows |
 | Users `/browse/users` | One row per user with their picture, name and count, a Show their tags switch on other users, and a horizontal row of that user's tag cards | Home, Show their tags, Manage users for an admin |
 | Photos `/photos?q=` | Ordinary justified grid, title and count | Home, Play, Select photos when editable, Name this person for a face-group list, Download album when originals are downloadable |

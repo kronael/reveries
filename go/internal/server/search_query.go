@@ -28,7 +28,7 @@ func (searchQuery) QueryTransformRules() []query.TransformRule {
 					Value: &query.Node{
 						Type: "orderKey", Value: "date", HasValue: true,
 					},
-					Direction: "desc", HasDirection: true,
+					Direction: "asc", HasDirection: true,
 				}
 			}
 			return node

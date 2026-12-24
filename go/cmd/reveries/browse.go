@@ -534,10 +534,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			rows = append(rows, *row)
 		}
 		if category != "users" {
-			slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(right.Key, left.Key) })
-		}
-		if category != "users" && len(rows) > 0 && rows[0].Key == "undated" {
-			rows = append(rows[1:], rows[0])
+			slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(left.Key, right.Key) })
 		}
 	} else {
 		groupRows := make([]browseGroup, 0, len(groups))
@@ -552,7 +549,7 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 				return 1
 			}
 			if left.newest != right.newest {
-				return strings.Compare(right.newest, left.newest)
+				return strings.Compare(left.newest, right.newest)
 			}
 			return strings.Compare(left.Key, right.Key)
 		})

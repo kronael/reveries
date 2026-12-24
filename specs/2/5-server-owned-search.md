@@ -58,8 +58,8 @@ entry's `duration` and the query duration grammar keep their contracts.
 Suggestions count the request's visible matching entries. `text` narrows tags,
 directories, and places by case-insensitive prefix; directories also match their
 last segment. Each list defaults to 12 rows and permits at most 1,000.
-A cover is the smallest preview of the newest matching entry. Years sort
-newest first. Recent tags are the last ten distinct `addTag` values with at
+A cover is the smallest preview of the newest matching entry. Suggested years
+sort newest first; the year sections of Home sort oldest first. Recent tags are the last ten distinct `addTag` values with at
 least one exact target visible to the request.
 
 Suggestion rows include ready query strings. Directory queries use exact,
@@ -75,7 +75,7 @@ embedding arrays, similarity hashes, or face descriptors.
 ## Query semantics
 
 Search and suggestion routes convert bare text to `semantic:` and default to
-`order by date desc`, including year lists. Explicit ordering is respected.
+`order by date asc`, including year lists. Explicit ordering is respected.
 The database route keeps metadata bare-text search and its established order
 rules because `fetch`, `cast`, and MCP search use that route.
 

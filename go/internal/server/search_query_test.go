@@ -23,8 +23,8 @@ func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 	other := embeddedEntry(t, "other", stored("test", 2, "[1,0]"))
 	entries := []*query.Entry{first, second, other}
 	for _, test := range []struct{ text, first string }{
-		{"red boat tag:harbor", "second"},
-		{"red boat tag:harbor order by date asc", "first"},
+		{"red boat tag:harbor", "first"},
+		{"red boat tag:harbor order by date desc", "second"},
 	} {
 		queryContext := NewQueryContext(nil, silent)
 		queryContext.Plugin["search"] = true
@@ -50,10 +50,10 @@ func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 
 func TestSearchTransformsKeepBooleanStructure(t *testing.T) {
 	for text, want := range map[string]string{
-		"red boat tag:harbor": `and(tag = harbor, semantic : "red boat") orderBy(date) desc`,
-		"red or blue":         `or(semantic : "red", semantic : "blue") orderBy(date) desc`,
-		"not red":             `not(semantic : "red") orderBy(date) desc`,
-		"tag:beach":           `tag = beach orderBy(date) desc`,
+		"red boat tag:harbor": `and(tag = harbor, semantic : "red boat") orderBy(date) asc`,
+		"red or blue":         `or(semantic : "red", semantic : "blue") orderBy(date) asc`,
+		"not red":             `not(semantic : "red") orderBy(date) asc`,
+		"tag:beach":           `tag = beach orderBy(date) asc`,
 		"order by width asc":  `orderBy(width) asc`,
 	} {
 		node, err := query.Parse(text)

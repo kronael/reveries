@@ -205,7 +205,7 @@ These four keys place missing values last in either direction and break ties
 by basename, source index, full filename, and entry ID in ascending order.
 The other comparable keys use the entry date as a tie breaker in the same direction.
 
-Search and suggestion routes add `order by date desc` when no order clause
+Search and suggestion routes add `order by date asc` when no order clause
 exists, including year, semantic, similar-image, and face searches. The database
 API preserves catalogue order when no plugin adds an order.
 The semantic plugin also accepts `order by semantic` with a semantic comparison.

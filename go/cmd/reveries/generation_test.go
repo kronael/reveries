@@ -169,7 +169,7 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 					}
 				case "sections":
 					if body.Count != 2 || len(body.Sections) != 2 ||
-						body.Sections[0].Key != "2026" || body.Sections[1].Key != "2025" {
+						body.Sections[0].Key != "2025" || body.Sections[1].Key != "2026" {
 						t.Fatalf("old sections = %+v", body)
 					}
 				case "groups":
