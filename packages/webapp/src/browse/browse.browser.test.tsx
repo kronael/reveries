@@ -526,6 +526,13 @@ describe('basic browse', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
+  it('forgets an Animations setting that was saved without a choice', async () => {
+    localStorage.setItem('gallery-single-view', JSON.stringify({state: {reduceMotion: true}, version: 0}))
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    expect((screen.getByRole('checkbox', {name: 'Animations'}) as HTMLInputElement).checked).toBe(true)
+  })
+
   /** Returning to Home keeps a viewer excursion reachable without restoring search into Home. */
   it('returns from Home to the exact viewer and query', async () => {
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',

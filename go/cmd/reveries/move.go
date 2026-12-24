@@ -68,11 +68,15 @@ func (gallery *Gallery) handleFolders(writer http.ResponseWriter, request *http.
 		writeError(writer, http.StatusInternalServerError, "Could not list the folders")
 		return
 	}
+	writable := map[string]bool{}
+	for _, source := range gallery.config.writableSources() {
+		writable[source.name()] = true
+	}
 	folders := map[string]bool{}
 	for _, entry := range entries {
 		for index, name := range entryFiles(entry) {
 			folder := path.Dir(name)
-			if folder != "." && !strings.HasPrefix(name, trashFolder+"/") && gallery.config.writableSource(index) != nil {
+			if folder != "." && !strings.HasPrefix(name, trashFolder+"/") && writable[index] {
 				folders[folder] = true
 			}
 		}
