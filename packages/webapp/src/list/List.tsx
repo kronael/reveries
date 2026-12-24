@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useAppContext } from '../AppContext'
 import { fluent } from './fluent'
+import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
 
 export function List() {
-  const {page, loading, error, reset, route, home, openPanel, panel} = useAppContext()
+  const {page, loading, error, reset, route, home, openPanel, panel, selectMode} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState(0)
   const [active, setActive] = useState(false)
@@ -14,9 +15,14 @@ export function List() {
   const [dragged, setDragged] = useState<number | null>(null)
   const phone = window.innerWidth < 768
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
-  const rows = useMemo(() => fluent(page.items, {width: width || window.innerWidth,
-    padding: phone ? 2 : 4, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260,
-    maxPotraitHeight: phone ? 200 : 320}), [page.items, width, phone])
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
+  const rows = useMemo(() => {
+    const stacks = stackItems(page.items, selectMode ? new Set(page.items.map(item => item.id)) : open)
+    return fluent(stacks.map(stack => stack.item), {width: width || window.innerWidth,
+      padding: phone ? 2 : 4, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260, maxPotraitHeight: phone ? 200 : 320})
+      .map(row => ({...row, columns: row.columns.map(cell =>
+        ({...cell, index: stacks[cell.index].end, members: stacks[cell.index].members}))}))
+  }, [page.items, width, phone, open, selectMode])
   function scrolling() {
     setActive(true)
     if (timer.current) clearTimeout(timer.current)
@@ -48,7 +54,7 @@ export function List() {
       }}>
         {!route.query ? 'Refresh' : route.home ? 'Edit search' : 'Clear search'}</button>}
     </div>}
-    <FluentList key={jumped.count} jumped={jumped.id} rows={rows} onVisible={setVisible} onScroll={scrolling} onWidth={setWidth} />
+    <FluentList key={jumped.count} jumped={jumped.id} rows={rows} onOpen={members => setOpen(new Set([...open, ...members.map(item => item.id)]))} onVisible={setVisible} onScroll={scrolling} onWidth={setWidth} />
     {page.total > 1 && <input type="range" className={`fast-scroll ${active || dragged !== null ? 'active' : ''}`}
       aria-label="Scroll through photos" aria-valuetext={date || undefined} min="0" max={page.total - 1} value={position}
       onChange={event => { scrolling(); setDragged(Number(event.target.value)) }} />}

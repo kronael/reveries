@@ -403,6 +403,16 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .share small { color: var(--ink-2); }
 @media (max-width: 767px) { .panel:has(.share) { height: auto; max-height: calc(100% - var(--bar-height)); } }
 
+.tile .stack-count {
+  position: absolute; right: 0; bottom: 0; min-width: 44px; min-height: 44px; padding: 0 8px 4px 0; border: 0; background: none;
+  display: flex; align-items: flex-end; justify-content: flex-end; color: #fff; font-size: 14px; font-weight: 600;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+}
+.tile .stack-count::before {
+  content: ""; width: 12px; height: 12px; margin: 0 5px 3px 0; border: 2px solid #fff; border-radius: 2px;
+  box-shadow: 3px -3px 0 -1px #fff, 0 0 3px #000;
+}
+
 .fast-scroll { display: none; }
 @media (max-width: 767px) {
   .fast-scroll {

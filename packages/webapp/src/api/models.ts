@@ -9,6 +9,7 @@ export interface Item {
   tags?: string[]
   seconds?: number
   play: number
+  burst?: boolean
   lat?: number
   lng?: number
   transition?: Transition

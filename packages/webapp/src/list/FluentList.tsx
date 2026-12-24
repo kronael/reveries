@@ -4,7 +4,6 @@ import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { formatDay, humanizeDuration } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
-import type { IFluentRow } from './fluent'
 
 function tileName(item: Item) {
   const date = formatDay(item.date)
@@ -13,7 +12,9 @@ function tileName(item: Item) {
     (tag ? `, tagged ${tag}` : '')
 }
 
-function Cell({item, width, height}: {item: Item, width: number, height: number}) {
+type StackCell = {item: Item, members: Item[], index: number, width: number, height: number}
+
+function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (members: Item[]) => void}) {
   const {selected, selectMode, editable, toggle, openItem} = useAppContext()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pressed = useRef(false)
@@ -41,11 +42,13 @@ function Cell({item, width, height}: {item: Item, width: number, height: number}
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="10" /><path d="m7 12 3.5 3.5L17 9" /></svg>
     </button>}
+    {members.length > 1 && <button className="stack-count" aria-label={`Show all ${members.length} similar photos`}
+      onClick={() => onOpen(members)}>{members.length}</button>}
   </div>
 }
 
-export function FluentList({rows, jumped, onVisible, onScroll, onWidth}: {
-  rows: IFluentRow[], jumped: string, onVisible?: (index: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
+export function FluentList({rows, jumped, onOpen, onVisible, onScroll, onWidth}: {
+  rows: {top: number, height: number, columns: StackCell[]}[], jumped: string, onOpen: (members: Item[]) => void, onVisible?: (index: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto,
     restoreFocus} = useAppContext()
@@ -57,6 +60,6 @@ export function FluentList({rows, jumped, onVisible, onScroll, onWidth}: {
     if (first < 10 && page.offset > 0) void before()
     else if (last >= page.items.length - 15) void more()
   }}>{row => <div className="photo-row">
-    {row.columns.map(cell => <Cell key={cell.item.id} {...cell} />)}
+    {row.columns.map(cell => <Cell key={cell.item.id} {...cell} onOpen={onOpen} />)}
   </div>}</VirtualScroll>
 }

@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"slices"
 	"strings"
 	"testing"
 
@@ -561,5 +562,40 @@ func TestSearchPagesAndEntriesNameTheirLists(t *testing.T) {
 	searchResponse(t, gallery, "/api/entry/"+searchFirstID, &entry)
 	if _, found := entry["dayQuery"]; found {
 		t.Fatalf("undated entry = %v", entry)
+	}
+}
+
+func TestSearchMarksABurstOnlyInDateOrder(t *testing.T) {
+	photo := func(id, kind, date, vector string) json.RawMessage {
+		return json.RawMessage(`{"id":"` + id + `","type":"` + kind + `","date":"` + date + `","width":4,"height":3,` +
+			`"semanticEmbedding":{"model":"siglip","version":"v1","revision":"r1","dimensions":2,"data":` + vector + `}}`)
+	}
+	id := func(digit string) string { return strings.Repeat(digit, 40) }
+	gallery := stateTestGallery(t, []json.RawMessage{
+		photo(id("1"), "image", "2025-05-01T10:00:00Z", "[1,0]"),
+		photo(id("2"), "image", "2025-05-01T10:00:02Z", "[1,0.1]"),
+		photo(id("3"), "image", "2025-05-01T10:00:04Z", "[0,1]"),
+		photo(id("4"), "image", "2025-05-01T10:30:00Z", "[0,1]"),
+		photo(id("5"), "video", "2025-05-01T10:30:01Z", "[0,1]"),
+	})
+	for query, want := range map[string][]bool{
+		"":                      {false, true, false, false, false},
+		"order by date desc":    {false, false, false, false, true},
+		"order by filename asc": {false, false, false, false, false},
+	} {
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(query), &page)
+		got := []bool{}
+		for _, item := range page.Items {
+			got = append(got, item.Burst)
+		}
+		if !slices.Equal(got, want) || page.Total != 5 {
+			t.Errorf("%q: bursts %v of %d, want %v", query, got, page.Total, want)
+		}
+	}
+	var second searchPage
+	searchResponse(t, gallery, "/api/search.json?limit=1&offset=1", &second)
+	if len(second.Items) != 1 || !second.Items[0].Burst {
+		t.Errorf("a page that starts inside a burst loses it: %+v", second.Items)
 	}
 }

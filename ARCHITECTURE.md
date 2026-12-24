@@ -830,6 +830,11 @@ The seconds range from 1 to 10, so nothing clamps them. The first item and an
 entry without a compatible embedding are never duplicates. `seconds` stays the
 length of a video. See [the play time](go/cmd/reveries/search.go).
 
+A search item carries `burst` when the list runs by date, both it and the previous
+item are photos taken at most two minutes apart, and the `duplicate` rule holds.
+The photo list folds such a run into one tile led by the item with the longest play
+time. Totals, paging, the viewer and selection count every photo.
+
 ## In-process MCP
 
 The Go server exposes four MCP tools through the same authenticated and

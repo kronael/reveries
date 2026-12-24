@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
@@ -28,6 +29,7 @@ type searchItem struct {
 	Tags       []string        `json:"tags,omitempty"`
 	Seconds    *float64        `json:"seconds,omitempty"`
 	Play       int             `json:"play"`
+	Burst      bool            `json:"burst,omitempty"`
 	Lat        float64         `json:"lat,omitempty"`
 	Lng        float64         `json:"lng,omitempty"`
 	Transition *slideshow.Plan `json:"transition,omitempty"`
@@ -164,6 +166,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 			item.Tags = slices.DeleteFunc(slices.Clone(item.Tags), shouldHideTag)
 		}
 		item.Play = playSeconds(entries[index], previous)
+		item.Burst = isDateOrdered && !page.Slideshow && isBurst(entries[index], previous)
 		if page.Slideshow && len(entries) > 1 {
 			plan := slideshow.Between(entries[(index+len(entries)-1)%len(entries)], entries[index], isDateOrdered && index > 0)
 			item.Transition = &plan
@@ -199,6 +202,20 @@ func isDuplicate(entry, previous *query.Entry) bool {
 		return false
 	}
 	return query.CosineSimilarity(current.Vector, before.Vector) >= 0.9
+}
+
+const burstGap = 2 * time.Minute
+
+func isBurst(entry, previous *query.Entry) bool {
+	if previous == nil || entry.Fields["type"] != "image" || previous.Fields["type"] != "image" {
+		return false
+	}
+	taken, err := time.Parse(time.RFC3339, stringValue(entry.Fields["date"], ""))
+	if err != nil {
+		return false
+	}
+	before, err := time.Parse(time.RFC3339, stringValue(previous.Fields["date"], ""))
+	return err == nil && taken.Sub(before).Abs() <= burstGap && isDuplicate(entry, previous)
 }
 
 func thinItem(entry *query.Entry) searchItem {

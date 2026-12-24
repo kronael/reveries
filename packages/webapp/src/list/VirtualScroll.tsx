@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-type Row = {top: number, height: number, columns: {item: {id: string}, index: number}[]}
+type Row = {top: number, height: number, columns: {item: {id: string}, index: number, members?: {id: string}[]}[]}
 
 function visible(items: Row[], top: number, height: number) {
   const start = Math.max(0, items.findIndex(row => row.top + row.height >= top))
@@ -45,7 +45,8 @@ export function VirtualScroll<T extends Row>({items, children, onVisible, onScro
       setView({top: element.scrollTop, height: element.clientHeight})
     }
     if (previous.current !== items || !pending) {
-      const row = items.find(row => row.columns.some(cell => cell.item.id === anchor.current.id))
+      const row = items.find(row => row.columns.some(cell =>
+        cell.item.id === anchor.current.id || cell.members?.some(item => item.id === anchor.current.id)))
       element.scrollTop = row ? Math.max(0, row.top + anchor.current.delta) : 0
       previous.current = items
     }
