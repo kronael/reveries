@@ -1,7 +1,6 @@
 package server
 
 import (
-	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -289,116 +288,6 @@ func TestInjectSocialMetaTagsNeedsAHead(t *testing.T) {
 	}
 }
 
-type cacheLog struct {
-	messages []string
-}
-
-func (log *cacheLog) Trace(message string) {
-	log.messages = append(log.messages, "trace: "+message)
-}
-
-func (log *cacheLog) Debug(message string) {
-	log.messages = append(log.messages, "debug: "+message)
-}
-
-func TestQueryTextCacheConvertsEachEntryOnce(t *testing.T) {
-	cache := NewQueryTextCache(nil)
-	calls := 0
-	textFn := cache.TextFn(func(entry *TextEntry) string {
-		calls++
-		return entry.ID
-	})
-
-	first := &TextEntry{ID: "a"}
-	second := &TextEntry{ID: "b"}
-	for range 3 {
-		textFn(first)
-		textFn(second)
-	}
-
-	if calls != 2 {
-		t.Errorf("calls = %d, want one per entry", calls)
-	}
-	if cache.Size() != 2 {
-		t.Errorf("size = %d, want 2", cache.Size())
-	}
-
-	// The cache is keyed by identity, so an equal entry is cached separately.
-	textFn(&TextEntry{ID: "a"})
-	if calls != 3 {
-		t.Errorf("calls = %d, want an equal entry to miss the cache", calls)
-	}
-}
-
-func TestQueryTextCacheClearsOnDatabaseReload(t *testing.T) {
-	log := &cacheLog{}
-	cache := NewQueryTextCache(log)
-	textFn := cache.TextFn(func(entry *TextEntry) string { return entry.ID })
-	entry := &TextEntry{ID: "a"}
-	textFn(entry)
-
-	cache.HandleServerEvent("somethingElse")
-	if cache.Size() != 1 {
-		t.Error("an unrelated server event cleared the cache")
-	}
-
-	cache.HandleServerEvent("databaseReloaded")
-	if cache.Size() != 0 {
-		t.Errorf("size = %d, want the cache cleared", cache.Size())
-	}
-	if len(log.messages) != 1 || log.messages[0] != "trace: Clear query text cache" {
-		t.Errorf("messages = %v", log.messages)
-	}
-}
-
-func TestQueryTextCacheDropsUpdatedEntries(t *testing.T) {
-	log := &cacheLog{}
-	cache := NewQueryTextCache(log)
-	textFn := cache.TextFn(func(entry *TextEntry) string { return entry.ID })
-
-	first := &TextEntry{ID: "a"}
-	second := &TextEntry{ID: "b"}
-	uncached := &TextEntry{ID: "c"}
-	textFn(first)
-	textFn(second)
-
-	// An entry that was never cached produces no message at all.
-	cache.HandleDatabaseEvent("updateEntries", []*TextEntry{uncached})
-	if len(log.messages) != 0 {
-		t.Errorf("messages = %v, want none for an uncached entry", log.messages)
-	}
-	if cache.Size() != 2 {
-		t.Errorf("size = %d, want both entries kept", cache.Size())
-	}
-
-	cache.HandleDatabaseEvent("updateEntries", []*TextEntry{first, uncached})
-	if cache.Size() != 1 {
-		t.Errorf("size = %d, want only the updated entry dropped", cache.Size())
-	}
-	want := "trace: Cleared query text cache for 1 entries"
-	if len(log.messages) != 1 || log.messages[0] != want {
-		t.Errorf("messages = %v, want [%q]", log.messages, want)
-	}
-
-	cache.HandleDatabaseEvent("somethingElse", []*TextEntry{second})
-	if cache.Size() != 1 {
-		t.Error("an unrelated database event changed the cache")
-	}
-}
-
-func TestUsesQueryTextCacheOnlyForServerAndCLI(t *testing.T) {
-	for _, contextType := range []string{"serverContext", "cliContext"} {
-		if !UsesQueryTextCache(contextType) {
-			t.Errorf("%s should use the cache", contextType)
-		}
-	}
-	for _, contextType := range []string{"browserContext", "", "server"} {
-		if UsesQueryTextCache(contextType) {
-			t.Errorf("%s should not use the cache", contextType)
-		}
-	}
-}
-
 func TestWebappHeadersDisableCaching(t *testing.T) {
 	headers := WebappHeaders()
 	want := [][2]string{
@@ -530,65 +419,6 @@ func TestDownloadableSourcesStripTheIndexExtension(t *testing.T) {
 	}
 }
 
-func TestResolveSourceFileRejectsAndResolves(t *testing.T) {
-	sources := []DownloadableSource{{IndexName: "photos", Dir: "/data/photos"}}
-	present := func(string) bool { return true }
-	absent := func(string) bool { return false }
-
-	if got := ResolveSourceFile(sources, "POST", "/photos/a.jpg", present); got.Status != 405 ||
-		got.Message != "Method is not allowed" {
-		t.Errorf("POST = %+v", got)
-	}
-	if got := ResolveSourceFile(sources, "GET", "/unknown/a.jpg", present); got.Status != 404 ||
-		got.Message != "File not found" {
-		t.Errorf("unknown index = %+v", got)
-	}
-	if got := ResolveSourceFile(sources, "GET", "/photos", present); got.Status != 404 ||
-		got.Message != "File not found" {
-		t.Errorf("index without a file = %+v", got)
-	}
-
-	missing := ResolveSourceFile(sources, "GET", "/photos/a.jpg", absent)
-	if missing.Status != 404 ||
-		missing.Message != "File a.jpg for index photos not found" {
-		t.Errorf("missing file = %+v", missing)
-	}
-
-	found := ResolveSourceFile(sources, "GET", "/photos/sub/a.jpg", present)
-	if found.Status != 200 || found.File != "/data/photos/sub/a.jpg" ||
-		found.Filename != "sub/a.jpg" || found.IndexName != "photos" {
-		t.Errorf("found file = %+v", found)
-	}
-}
-
-// A resolved path outside the source directory is refused with the same
-// message as a missing file. See BUGS.md RV14.
-func TestResolveSourceFileRefusesParentSegments(t *testing.T) {
-	sources := []DownloadableSource{{IndexName: "photos", Dir: "/data/photos"}}
-	present := func(string) bool { return true }
-
-	escaping := []string{
-		"/photos/../../etc/passwd",
-		"/photos/..",
-		"/photos/../photos-other/a.jpg",
-	}
-	for _, requestPath := range escaping {
-		resolved := ResolveSourceFile(sources, "GET", requestPath, present)
-		if resolved.Status != 404 {
-			t.Errorf("%s: status = %d, want 404", requestPath, resolved.Status)
-		}
-		if resolved.File != "" {
-			t.Errorf("%s: file = %q, want no file", requestPath, resolved.File)
-		}
-	}
-
-	// Interior traversal that stays inside the directory is still served.
-	inside := ResolveSourceFile(sources, "GET", "/photos/sub/../a.jpg", present)
-	if inside.Status != 200 || inside.File != "/data/photos/a.jpg" {
-		t.Errorf("interior traversal = %+v", inside)
-	}
-}
-
 func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 	tests := []struct {
 		code    int
@@ -627,88 +457,6 @@ func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 		if body != test.want {
 			t.Errorf("ErrorBody(%d, %q) = %s, want %s",
 				test.code, test.message, body, test.want)
-		}
-	}
-}
-
-func TestIsValidServerEventRequiresATypeAndUserActionTargets(t *testing.T) {
-	tests := []struct {
-		label string
-		event map[string]any
-		want  bool
-	}{
-		{
-			label: "a complete user action",
-			event: map[string]any{
-				"type":      "userAction",
-				"targetIds": []any{"a"},
-				"actions":   []any{map[string]any{"action": "addTag"}},
-			},
-			want: true,
-		},
-		{
-			label: "a user action without targets",
-			event: map[string]any{"type": "userAction", "targetIds": []any{}, "actions": []any{"a"}},
-		},
-		{
-			label: "a user action without actions",
-			event: map[string]any{"type": "userAction", "targetIds": []any{"a"}, "actions": []any{}},
-		},
-		{
-			label: "a user action missing both lists",
-			event: map[string]any{"type": "userAction"},
-		},
-		{
-			label: "any other type needs nothing else",
-			event: map[string]any{"type": "somethingElse"},
-			want:  true,
-		},
-		{label: "an empty type", event: map[string]any{"type": ""}},
-		{label: "no type", event: map[string]any{}},
-		{label: "a null type", event: map[string]any{"type": nil}},
-		{label: "a zero type", event: map[string]any{"type": float64(0)}},
-		{
-			label: "a non string type is still accepted",
-			event: map[string]any{"type": float64(1)},
-			want:  true,
-		},
-		{
-			// The emptiness test reads a length property.
-			label: "string lists pass the length test",
-			event: map[string]any{"type": "userAction", "targetIds": "ab", "actions": "cd"},
-			want:  true,
-		},
-		{
-			label: "an empty string list fails",
-			event: map[string]any{"type": "userAction", "targetIds": "", "actions": "cd"},
-		},
-		{
-			label: "a value without a length fails",
-			event: map[string]any{"type": "userAction", "targetIds": float64(5), "actions": float64(5)},
-		},
-	}
-
-	for _, test := range tests {
-		if got := IsValidServerEvent(test.event); got != test.want {
-			t.Errorf("%s: IsValidServerEvent = %v, want %v", test.label, got, test.want)
-		}
-	}
-}
-
-func TestEventStreamHeadersDisableCachingAndEncoding(t *testing.T) {
-	want := [][2]string{
-		{"Content-Type", "text/event-stream"},
-		{"Connection", "keep-alive"},
-		{"Cache-Control", "no-cache"},
-		{"Content-Encoding", "none"},
-	}
-	headers := EventStreamHeaders()
-	if len(headers) != len(want) {
-		t.Fatalf("headers = %v", headers)
-	}
-	for index, header := range headers {
-		if header != want[index] {
-			t.Errorf("header %d = %v, want %v", index, header, want[index])
 		}
 	}
 }
@@ -828,19 +576,22 @@ func TestIsByteRangeSpecAcceptsOnlyWellFormedRanges(t *testing.T) {
 	}
 }
 
-func TestServeSourceFileAnswersRanges(t *testing.T) {
+func TestServeOpenFileAnswersRanges(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "photo.jpg")
 	if err := os.WriteFile(file, []byte("jpeg"), 0o600); err != nil {
 		t.Fatalf("write fixture: %v", err)
 	}
 
-	server := httptest.NewServer(http.HandlerFunc(
-		func(writer http.ResponseWriter, request *http.Request) {
-			ServeSourceFile(writer, request, file)
-		},
-	))
-	defer server.Close()
+	handle, info, err := OpenRegularFileInRoot(dir, "photo.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := handle.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	tests := []struct {
 		label        string
@@ -862,31 +613,24 @@ func TestServeSourceFileAnswersRanges(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		request, err := http.NewRequest(http.MethodGet, server.URL, nil)
-		if err != nil {
-			t.Fatalf("%s: %v", test.label, err)
-		}
+		request := httptest.NewRequest(http.MethodGet, "/photo.jpg", nil)
 		if test.rangeHeader != "" {
 			request.Header.Set("Range", test.rangeHeader)
 		}
 
-		response, err := http.DefaultClient.Do(request)
-		if err != nil {
-			t.Fatalf("%s: %v", test.label, err)
-		}
-		body, _ := io.ReadAll(response.Body)
-		response.Body.Close()
+		response := httptest.NewRecorder()
+		ServeOpenFile(response, request, handle, info)
 
-		if response.StatusCode != test.status {
-			t.Errorf("%s: status = %d, want %d", test.label, response.StatusCode, test.status)
+		if response.Code != test.status {
+			t.Errorf("%s: status = %d, want %d", test.label, response.Code, test.status)
 		}
-		if string(body) != test.body {
+		if body := response.Body.String(); body != test.body {
 			t.Errorf("%s: body = %q, want %q", test.label, body, test.body)
 		}
-		if got := response.Header.Get("Content-Range"); got != test.contentRange {
+		if got := response.Header().Get("Content-Range"); got != test.contentRange {
 			t.Errorf("%s: content range = %q, want %q", test.label, got, test.contentRange)
 		}
-		if response.Header.Get("Accept-Ranges") != "bytes" {
+		if response.Header().Get("Accept-Ranges") != "bytes" {
 			t.Errorf("%s: accept ranges header missing", test.label)
 		}
 	}

@@ -611,31 +611,35 @@ func TestGlobalOptionsDeclareEveryFlag(t *testing.T) {
 	}
 }
 
-func TestCLICommandsAreRegisteredInOrder(t *testing.T) {
-	want := []string{
-		"index", "extract", "database", "server", "storage", "export",
-		"fetch", "cast", "interactive", "run", "plugin",
-	}
-	if len(CLICommands) != len(want) {
-		t.Fatalf("commands = %d, want %d", len(CLICommands), len(want))
-	}
-	for index, names := range CLICommands {
-		if names[0] != want[index] {
-			t.Errorf("command %d = %v, want %s", index, names, want[index])
+func commandByName(name string) (Command, bool) {
+	for _, command := range AllCommands() {
+		if len(command.Names) > 0 && command.Names[0] == name {
+			return command, true
 		}
 	}
+	return Command{}, false
+}
 
-	// The interactive command also answers as the default command.
-	if !reflect.DeepEqual(CLICommands[8], []string{"interactive", "$0"}) {
-		t.Errorf("interactive command = %v", CLICommands[8])
+func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
+	want := [][]string{
+		{"index"}, {"extract"}, {"database"}, {"server"}, {"storage"}, {"export"},
+		{"fetch"}, {"cast"}, {"interactive", "$0"}, {"run"}, {"plugin"},
+	}
+	commands := AllCommands()
+	if len(commands) != len(want) {
+		t.Fatalf("commands = %d, want %d", len(commands), len(want))
+	}
+	for index, command := range commands {
+		if !reflect.DeepEqual(command.Names, want[index]) {
+			t.Errorf("command %d = %v, want %v", index, command.Names, want[index])
+		}
 	}
 }
 
 func TestDatabaseCommandDeclaresBothSubcommands(t *testing.T) {
-	command := DatabaseCommand()
-
-	if !reflect.DeepEqual(command.Names, []string{"database"}) {
-		t.Errorf("names = %v", command.Names)
+	command, ok := commandByName("database")
+	if !ok {
+		t.Fatal("database command is missing")
 	}
 	if len(command.Subcommands) != 2 {
 		t.Fatalf("subcommands = %d, want two", len(command.Subcommands))
@@ -685,33 +689,6 @@ func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 			t.Errorf("required path %s has no argument mapping", required)
 		}
 	}
-
-	if DatabaseFailureExitCode != 1 || DatabaseUnchangedCode != "ENOCHANGE" {
-		t.Error("failure contract changed")
-	}
-}
-
-func TestAllCommandsCoverEveryRegisteredCommand(t *testing.T) {
-	commands := AllCommands()
-	if len(commands) != len(CLICommands) {
-		t.Fatalf("commands = %d, want %d", len(commands), len(CLICommands))
-	}
-	for index, command := range commands {
-		if !reflect.DeepEqual(command.Names, CLICommands[index]) {
-			t.Errorf("command %d = %v, want %v", index, command.Names, CLICommands[index])
-		}
-	}
-}
-
-func TestCommandByNameFindsDeclaredCommands(t *testing.T) {
-	for _, names := range CLICommands {
-		if _, ok := CommandByName(names[0]); !ok {
-			t.Errorf("%s is not declared", names[0])
-		}
-	}
-	if _, ok := CommandByName("missing"); ok {
-		t.Error("an unknown command was reported as declared")
-	}
 }
 
 func TestCommandsDeclareTheirSubcommands(t *testing.T) {
@@ -732,7 +709,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		command, ok := CommandByName(test.command)
+		command, ok := commandByName(test.command)
 		if !ok {
 			t.Errorf("%s is not declared", test.command)
 			continue
@@ -754,7 +731,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 // An option may declare its aliases as a list even when there is only one,
 // which the declaration keeps so it round trips exactly.
 func TestOptionAliasListsRoundTrip(t *testing.T) {
-	cast, _ := CommandByName("cast")
+	cast, _ := commandByName("cast")
 	for _, option := range cast.Options {
 		if option.Name != "reverse" {
 			continue

@@ -38,17 +38,6 @@ var fileTypeSpecs = []FileTypeSpec{
 	{FileTypeBin, splitExtensions("exe,dll")},
 }
 
-func FileTypeSpecs() []FileTypeSpec {
-	result := make([]FileTypeSpec, len(fileTypeSpecs))
-	for index, spec := range fileTypeSpecs {
-		result[index] = FileTypeSpec{
-			Type:       spec.Type,
-			Extensions: append([]string(nil), spec.Extensions...),
-		}
-	}
-	return result
-}
-
 func GetFileTypeByExtension(filename string) FileType {
 	extension, ok := fileExtension(filename)
 	if !ok {

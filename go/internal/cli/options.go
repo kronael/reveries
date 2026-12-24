@@ -73,29 +73,3 @@ func LoggerOptions() []Option {
 func GlobalOptions() []Option {
 	return append(BuildOptions(), LoggerOptions()...)
 }
-
-// CLIUsage is the usage line of the top level command.
-const CLIUsage = "Usage: $0 [global options] <command> [options]"
-
-// CLIEpilog closes every help page.
-const CLIEpilog = "Reveries"
-
-// CLIEnvPrefix is the prefix yargs reads options from.
-const CLIEnvPrefix = "REVERIES"
-
-// CLICommands are the commands the cli registers, in order. A command with a
-// second name declares it, and the interactive command also answers as the
-// default command.
-var CLICommands = [][]string{
-	{"index"},
-	{"extract"},
-	{"database"},
-	{"server"},
-	{"storage"},
-	{"export"},
-	{"fetch"},
-	{"cast"},
-	{"interactive", "$0"},
-	{"run"},
-	{"plugin"},
-}

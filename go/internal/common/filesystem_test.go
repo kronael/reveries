@@ -21,10 +21,6 @@ func (entry *filesystemEntry) SidecarSize() float64 {
 	return entry.size
 }
 
-func (entry *filesystemEntry) SidecarList() *[]*filesystemEntry {
-	return entry.sidecars
-}
-
 func (entry *filesystemEntry) SetSidecarList(sidecars *[]*filesystemEntry) {
 	entry.sidecars = sidecars
 }
@@ -54,28 +50,6 @@ func TestGetFileTypeByExtension(t *testing.T) {
 		if actual := GetFileTypeByExtension(filename); actual != expected {
 			t.Errorf("GetFileTypeByExtension(%q) = %q, want %q", filename, actual, expected)
 		}
-	}
-}
-
-func TestFileTypeSpecsAreOrderedCopies(t *testing.T) {
-	t.Parallel()
-
-	specs := FileTypeSpecs()
-	types := make([]FileType, len(specs))
-	for index, spec := range specs {
-		types[index] = spec.Type
-	}
-	want := []FileType{
-		FileTypeImage, FileTypeBinImage, FileTypeRawImage, FileTypeVideo,
-		FileTypeSound, FileTypeGPS, FileTypeText, FileTypeMeta,
-		FileTypeDocument, FileTypeArchive, FileTypeBin,
-	}
-	if !reflect.DeepEqual(types, want) {
-		t.Fatalf("types = %#v, want %#v", types, want)
-	}
-	specs[0].Extensions[0] = "changed"
-	if FileTypeSpecs()[0].Extensions[0] != "ico" {
-		t.Fatal("FileTypeSpecs exposed its backing extension catalog")
 	}
 }
 
@@ -137,7 +111,7 @@ func TestMapNameToSidecarsMatchesJavaScriptOrdering(t *testing.T) {
 	}
 }
 
-func TestGroupAndUngroupSidecarFiles(t *testing.T) {
+func TestGroupSidecarFilesSortsByFilename(t *testing.T) {
 	t.Parallel()
 
 	entries := []*filesystemEntry{
@@ -150,18 +124,6 @@ func TestGroupAndUngroupSidecarFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertEntryIDs(t, grouped, "ascii", "astral", "unicode-high")
-
-	primary := newFilesystemEntry("primary", "IMG.jpg", 100)
-	sidecars := []*filesystemEntry{
-		newFilesystemEntry("xmp", "IMG.jpg.xmp", 2),
-	}
-	primary.sidecars = &sidecars
-	alias := primary.sidecars
-	ungrouped := UngroupSidecarFiles(primary)
-	assertEntryIDs(t, ungrouped, "primary", "xmp")
-	if alias != primary.sidecars || len(*alias) != 0 {
-		t.Fatal("ungroup did not clear the aliased sidecar list")
-	}
 }
 
 func TestPrototypeNamedGroupsFailLoudly(t *testing.T) {

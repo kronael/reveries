@@ -274,12 +274,6 @@ type groupedIndexEntry struct {
 
 func (entry *groupedIndexEntry) SidecarFilename() string { return entry.item.Filename }
 func (entry *groupedIndexEntry) SidecarSize() float64    { return float64(entry.item.Size) }
-func (entry *groupedIndexEntry) SidecarList() *[]*groupedIndexEntry {
-	if entry.sidecars == nil {
-		return nil
-	}
-	return &entry.sidecars
-}
 func (entry *groupedIndexEntry) SetSidecarList(sidecars *[]*groupedIndexEntry) {
 	if sidecars == nil {
 		entry.sidecars = nil

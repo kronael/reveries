@@ -10,8 +10,6 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
-	"sort"
-	"strings"
 	"time"
 
 	"github.com/kronael/reveries/go/internal/database"
@@ -337,8 +335,6 @@ func sourceFingerprint(sources []Source) (string, error) {
 		if source.Offline {
 			continue
 		}
-		names := []string{}
-		values := map[string]string{}
 		root, err := filepath.EvalSymlinks(source.Directory)
 		if err != nil {
 			return "", fmt.Errorf("scan source %s: %w", source.Directory, err)
@@ -362,16 +358,13 @@ func sourceFingerprint(sources []Source) (string, error) {
 				return err
 			}
 			relative = filepath.ToSlash(relative)
-			names = append(names, relative)
-			values[relative] = fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())
+			// hash.Hash.Write never returns an error.
+			_, _ = fmt.Fprintf(hash, "%s\x00%s\x00%d:%d",
+				source.IndexFile, relative, info.Size(), info.ModTime().UnixNano())
 			return nil
 		})
 		if err != nil {
 			return "", fmt.Errorf("scan source %s: %w", source.Directory, err)
-		}
-		sort.Strings(names)
-		for _, name := range names {
-			_, _ = hash.Write([]byte(strings.Join([]string{source.IndexFile, name, values[name]}, "\x00")))
 		}
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil

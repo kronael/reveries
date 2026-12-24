@@ -14,7 +14,6 @@ type SidecarKeyed interface {
 
 type SidecarGroupable[T any] interface {
 	SidecarKeyed
-	SidecarList() *[]T
 	SetSidecarList(*[]T)
 }
 
@@ -104,17 +103,6 @@ func GetSidecarsByFilename[T SidecarKeyed](
 		}
 	}
 	return nil, false, nil
-}
-
-func UngroupSidecarFiles[T SidecarGroupable[T]](entry T) []T {
-	result := make([]T, 0, 1)
-	if sidecars := entry.SidecarList(); sidecars != nil && len(*sidecars) > 0 {
-		result = append(result, (*sidecars)...)
-		*sidecars = (*sidecars)[:0]
-	}
-	result = append(result, entry)
-	sortSidecarsByFilename(result)
-	return result
 }
 
 func (groups *SidecarMap[T]) Keys() []string {

@@ -8,24 +8,7 @@ import (
 	"strings"
 )
 
-// ServeSourceFile sends an original file, answering range requests.
-func ServeSourceFile(writer http.ResponseWriter, request *http.Request, file string) {
-	handle, err := os.Open(file)
-	if err != nil {
-		WriteError(writer, http.StatusNotFound, "File not found")
-		return
-	}
-	// Response is already complete.
-	defer handle.Close() //nolint:errcheck
-	info, err := handle.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		WriteError(writer, http.StatusNotFound, "File not found")
-		return
-	}
-	ServeOpenFile(writer, request, handle, info)
-}
-
-// OpenRegularFileInRoot opens one regular file without permitting the path or
+// OpenRegularFileInRoot rejects paths that escape root.
 func OpenRegularFileInRoot(root, name string) (*os.File, os.FileInfo, error) {
 	if name == "" {
 		return nil, nil, errors.New("empty file name")

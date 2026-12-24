@@ -8,31 +8,3 @@ type Command struct {
 	Options     []Option
 	Subcommands []Command
 }
-
-// DatabaseLogModule is the @home-gallery/logger module name the database
-// command logs under.
-const DatabaseLogModule = "cli.database"
-
-// CommandByName reports the declared command with the given primary name.
-func CommandByName(name string) (Command, bool) {
-	for _, command := range AllCommands() {
-		if len(command.Names) > 0 && command.Names[0] == name {
-			return command, true
-		}
-	}
-	return Command{}, false
-}
-
-// DatabaseCommand is the declarative contract of the database command.
-func DatabaseCommand() Command {
-	command, _ := CommandByName("database")
-	return command
-}
-
-// DatabaseUnchangedCode marks a build that produced no change, which the
-// command reports without failing.
-const DatabaseUnchangedCode = "ENOCHANGE"
-
-// DatabaseFailureExitCode is the status the command exits with when the build
-// fails for any other reason.
-const DatabaseFailureExitCode = 1

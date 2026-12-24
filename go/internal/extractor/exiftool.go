@@ -10,40 +10,6 @@ import (
 	"github.com/kronael/reveries/go/internal/common"
 )
 
-// ExifFeatureTags are the tags the gallery pipeline reads from an extraction.
-//
-// These are the stable contract fields. The rest of the payload carries file
-// system state and the tool's own version, which change with the environment.
-var ExifFeatureTags = []string{
-	"Make",
-	"Model",
-	"ISO",
-	"FNumber",
-	"FocalLength",
-	"ExposureTime",
-	"GPSPosition",
-	"GPSLatitude",
-	"GPSLongitude",
-	"ImageWidth",
-	"ImageHeight",
-	"Orientation",
-	"MIMEType",
-	"FileType",
-}
-
-// ExifVolatileTags carry environment state rather than media metadata.
-var ExifVolatileTags = []string{
-	"SourceFile",
-	"ExifToolVersion",
-	"Directory",
-	"FileName",
-	"FileSize",
-	"FileModifyDate",
-	"FileAccessDate",
-	"FileInodeChangeDate",
-	"FilePermissions",
-}
-
 // gpsNumericTags are read numerically because their printed form rounds the
 // seconds, losing precision the pipeline stores.
 var gpsNumericTags = []string{"GPSLatitude", "GPSLongitude", "GPSPosition"}
@@ -90,42 +56,6 @@ func runExifTool(exiftool string, arguments []string) (map[string]any, error) {
 	return documents[0], nil
 }
 
-// ExifFeatures selects the tags the pipeline reads, skipping the ones the
-// file does not carry.
-//
-// Coordinates are converted from the degrees, minutes and seconds the binary
-// prints into the decimal degrees the pipeline stores.
-func ExifFeatures(tags map[string]any) map[string]any {
-	features := map[string]any{}
-	for _, name := range ExifFeatureTags {
-		value, ok := tags[name]
-		if !ok {
-			continue
-		}
-		switch name {
-		case "GPSLatitude", "GPSLongitude":
-			if text, ok := value.(string); ok {
-				if decimal, converted := ParseGPSCoordinate(text); converted {
-					features[name] = decimal
-					continue
-				}
-			}
-		case "GPSPosition":
-			if text, ok := value.(string); ok {
-				if position, converted := ParseGPSPositionTag(text); converted {
-					features[name] = position
-					continue
-				}
-				// A numeric position already reads as a decimal pair.
-				features[name] = strings.ReplaceAll(text, ", ", " ")
-				continue
-			}
-		}
-		features[name] = value
-	}
-	return features
-}
-
 var gpsCoordinatePattern = regexp.MustCompile(
 	`^(\d+) deg (\d+)' ([0-9.]+)" ([NSEW])$`,
 )
@@ -164,15 +94,4 @@ func ParseGPSPositionTag(value string) (string, bool) {
 		return "", false
 	}
 	return common.JSNumberToString(first) + " " + common.JSNumberToString(second), true
-}
-
-// IsVolatileExifTag reports whether a tag describes the environment rather
-// than the media.
-func IsVolatileExifTag(name string) bool {
-	for _, volatile := range ExifVolatileTags {
-		if volatile == name {
-			return true
-		}
-	}
-	return false
 }

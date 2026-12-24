@@ -77,27 +77,10 @@ func GeoURL(base string, position GeoPosition) string {
 		"&lon=" + position.Longitude + "&polygon_geojson=1"
 }
 
-// IsGeoResponseSuccessful reports whether a response is used. The accepted
-// range is wider than the media api client's: everything below 300 that is not
-// an informational placeholder counts.
+// IsGeoResponseSuccessful accepts HTTP status codes from 100 through 299.
 func IsGeoResponseSuccessful(statusCode int) bool {
 	return statusCode >= 100 && statusCode < 300
 }
 
 // GeoBandwidthLimit is the status that stops every further lookup.
 const GeoBandwidthLimit = 429
-
-func truthyJSValue(value any) bool {
-	switch typed := value.(type) {
-	case nil:
-		return false
-	case bool:
-		return typed
-	case string:
-		return typed != ""
-	case float64:
-		return typed != 0 && !math.IsNaN(typed)
-	default:
-		return true
-	}
-}
