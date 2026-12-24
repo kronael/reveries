@@ -39,8 +39,9 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
   }
   const ref = useRef<HTMLDivElement>(null)
   const key = `rail:${section.key}`
+  const saved = position?.rails[key]
   const [offset, setOffset] = useState(() => {
-    if (position?.rails[key]) return Math.floor(position.rails[key].offset / 48) * 48
+    if (saved) return Math.floor(saved.offset / 48) * 48
     const left = position?.scroll[key] || 0
     const width = category === 'users' ? 192 + (window.innerWidth < 768 ? 12 : 16) :
       window.innerWidth < 768 ? (window.innerWidth - 32) * .82 + 12 : 276
@@ -52,57 +53,71 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
   const [layout, setLayout] = useState({step: 276, overflow: false})
   const restored = useRef(false)
   const lastRefresh = useRef(refresh)
-  if (lastRefresh.current !== refresh) { restored.current = false; lastRefresh.current = refresh }
+  if (lastRefresh.current !== refresh) {
+    restored.current = false
+    lastRefresh.current = refresh
+  }
   const pendingLeft = useRef<number | null>(null)
   const {data, error, retry} = useBrowse(category, section.key, offset, active,
-    !restored.current ? position?.rails[key]?.key || '' : '')
-  useEffect(() => { if (!active) restored.current = false }, [active])
+    !restored.current ? saved?.key || '' : '')
+  useEffect(() => {
+    if (!active) restored.current = false
+  }, [active])
   if (data) total.current = data.total
+
+  function measure(node: HTMLDivElement) {
+    const card = node.querySelector<HTMLElement>('.group-card')
+    if (!card) return
+    const prior = step.current
+    const resized = measured.current.width !== node.clientWidth
+    const index = resized ? measured.current.index : Math.round(node.scrollLeft / prior)
+    step.current = card.getBoundingClientRect().width + (window.innerWidth < 768 ? 12 : 16)
+    if (prior === step.current && resized) node.scrollLeft = index * step.current
+    measured.current.width = node.clientWidth
+    measured.current.index = index
+    const overflow = node.scrollWidth > node.clientWidth + 2
+    setLayout(previous => previous.step === step.current && previous.overflow === overflow
+      ? previous : {step: step.current, overflow})
+  }
+
+  function restorePendingScroll(node: HTMLDivElement) {
+    const left = pendingLeft.current
+    if (left == null || !data || data.offset !== offset) return
+    const next = Math.max(0, Math.floor(left / step.current) - 2)
+    if (next < offset || next >= offset + 40) {
+      setOffset(next)
+    } else {
+      node.scrollLeft = left
+      pendingLeft.current = null
+      node.style.scrollSnapType = ''
+    }
+  }
+
+  function restoreSavedScroll(node: HTMLDivElement) {
+    if (restored.current || !data) return
+    if (saved) {
+      if (data.offset !== offset) setOffset(data.offset)
+      const index = data.groups?.findIndex(group => group.key === saved.key) ?? -1
+      const cardOffset = index >= 0 ? data.offset + index : saved.offset
+      node.scrollLeft = cardOffset * step.current - saved.delta
+    }
+    if (restoreFocus) {
+      const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
+      const index = Math.max(0, Math.min(cards.length - 1, (saved?.offset || 0) - data.offset))
+      const card = cards.find(card => card.dataset.group === position?.focus) || cards[index]
+      card?.focus({preventScroll: true})
+    }
+    restored.current = true
+    if (restoreFocus) finishRestore()
+  }
+
   useLayoutEffect(() => {
     const node = ref.current!
-    const measure = () => {
-      const card = node.querySelector<HTMLElement>('.group-card')
-      if (!card) return
-      const prior = step.current
-      const resized = measured.current.width !== node.clientWidth
-      const index = resized ? measured.current.index :
-        Math.round(node.scrollLeft / prior)
-      step.current = card.getBoundingClientRect().width +
-        (window.innerWidth < 768 ? 12 : 16)
-      if (prior === step.current && resized) node.scrollLeft = index * step.current
-      measured.current.width = node.clientWidth
-      measured.current.index = index
-      const overflow = node.scrollWidth > node.clientWidth + 2
-      setLayout(previous => previous.step === step.current && previous.overflow === overflow
-        ? previous : {step: step.current, overflow})
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
+    measure(node)
+    const observer = new ResizeObserver(() => measure(node))
     observer.observe(node)
-    if (pendingLeft.current != null && data && data.offset === offset) {
-      const next = Math.max(0, Math.floor(pendingLeft.current / step.current) - 2)
-      if (next < offset || next >= offset + 40) setOffset(next)
-      else {
-        node.scrollLeft = pendingLeft.current
-        pendingLeft.current = null
-        node.style.scrollSnapType = ''
-      }
-    }
-    if (!restored.current && data) {
-      const saved = position?.rails[key]
-      if (saved) {
-        if (data.offset !== offset) setOffset(data.offset)
-        const index = data.groups?.findIndex(group => group.key === saved.key) ?? -1
-        node.scrollLeft = (index >= 0 ? data.offset + index : saved.offset) * step.current - saved.delta
-      }
-      if (restoreFocus) {
-        const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
-        const index = Math.max(0, Math.min(cards.length - 1, (position?.rails[key]?.offset || 0) - data.offset))
-        ;(cards.find(card => card.dataset.group === position?.focus) || cards[index])?.focus({preventScroll: true})
-      }
-      restored.current = true
-      if (restoreFocus) finishRestore()
-    }
+    restorePendingScroll(node)
+    restoreSavedScroll(node)
     return () => observer.disconnect()
   }, [data])
   useLayoutEffect(() => {
@@ -115,6 +130,22 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
     const cards = Math.max(1, Math.floor(node.clientWidth / step.current))
     node.scrollLeft = Math.max(0, Math.round(node.scrollLeft / step.current) *
       step.current + direction * cards * step.current)
+  }
+
+  function scroll(node: HTMLDivElement) {
+    if (node.clientWidth !== measured.current.width || layout.step !== step.current) return
+    const left = node.scrollLeft
+    measured.current.index = Math.round(left / step.current)
+    if (pendingLeft.current != null) {
+      pendingLeft.current = left
+      return
+    }
+    const next = Math.max(0, Math.floor(left / step.current) - 2)
+    if (next < offset || next >= offset + 40) {
+      pendingLeft.current = left
+      node.style.scrollSnapType = 'none'
+      setOffset(next)
+    }
   }
   return <>
     <div className="rail-heading">
@@ -148,17 +179,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
     <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
-      onScroll={event => {
-        if (event.currentTarget.clientWidth !== measured.current.width || layout.step !== step.current) return
-        measured.current.index = Math.round(event.currentTarget.scrollLeft / step.current)
-        if (pendingLeft.current != null) { pendingLeft.current = event.currentTarget.scrollLeft; return }
-        const next = Math.max(0, Math.floor(event.currentTarget.scrollLeft / step.current) - 2)
-        if (next < offset || next >= offset + 40) {
-          pendingLeft.current = event.currentTarget.scrollLeft
-          event.currentTarget.style.scrollSnapType = 'none'
-          setOffset(next)
-        }
-      }}>
+      onScroll={event => scroll(event.currentTarget)}>
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map((group, index) => {
         const cover = group.covers[0]
