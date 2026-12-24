@@ -148,6 +148,83 @@ func browseWindow(page *browsePage, params url.Values, rows []browseRow) (int, i
 	return start, start + min(page.Limit, len(rows)-start), nil
 }
 
+type browseRequest struct {
+	category  string
+	section   string
+	day       string
+	scope     string
+	order     string
+	offset    int
+	limit     int
+	onThisDay bool
+}
+
+func (gallery *Gallery) parseBrowseRequest(request *http.Request, params url.Values,
+	category, text string, limit int,
+) (browseRequest, error) {
+	isCategory := slices.ContainsFunc(browseCategories, func(row browseRow) bool {
+		return row.Key == category
+	})
+	if category != "home" && !isCategory {
+		return browseRequest{}, errors.New("invalid browse category")
+	}
+	if gallery.isBrowseDisabled(request, category) {
+		return browseRequest{}, errors.New("browse category is disabled")
+	}
+	offset, err := pageParameter(params, "offset", 0, 0, 0)
+	if err != nil {
+		return browseRequest{}, err
+	}
+	scope, order, err := browseScope(text)
+	if err != nil {
+		return browseRequest{}, err
+	}
+
+	section := params.Get("section")
+	day, onThisDay := strings.CutPrefix(section, "day:")
+	if !onThisDay {
+		day = params.Get("day")
+	}
+	if onThisDay || params.Has("day") {
+		if _, err := time.Parse(time.DateOnly, day); err != nil || category != "years" {
+			return browseRequest{}, errors.New("invalid browse day")
+		}
+	}
+	if params.Has("section") {
+		if err := gallery.validateBrowseSection(request, category, section, onThisDay); err != nil {
+			return browseRequest{}, err
+		}
+	}
+	if category == "home" && (params.Has("section") || params.Has("around") || params.Has("offset")) {
+		return browseRequest{}, errors.New("home browse is not paged")
+	}
+	return browseRequest{category: category, section: section, day: day, scope: scope,
+		order: order, offset: offset, limit: limit, onThisDay: onThisDay}, nil
+}
+
+func (gallery *Gallery) validateBrowseSection(request *http.Request,
+	category, section string, onThisDay bool,
+) error {
+	if category == "users" {
+		for _, user := range gallery.listedUsers(request) {
+			if user.Username == section {
+				return nil
+			}
+		}
+		return errors.New("invalid browse user")
+	}
+	if !onThisDay && section != "all" && section != "undated" {
+		year, err := strconv.Atoi(section)
+		if err != nil || year < 1000 || year > 9999 || strconv.Itoa(year) != section {
+			return errors.New("invalid browse section")
+		}
+	}
+	if gallery.browseFlag("date") != (section == "all") || category == "years" && section == "undated" {
+		return errors.New("invalid browse section for category")
+	}
+	return nil
+}
+
 func (gallery *Gallery) browse(request *http.Request, generation *galleryGeneration,
 	entries []*query.Entry, text string, limit int,
 ) (browsePage, int, error) {
@@ -161,330 +238,67 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 	if seed, found := strings.CutPrefix(category, "similar:"); found {
 		return gallery.browseSimilar(request, generation, entries, text, seed, limit)
 	}
-	isCategory := slices.ContainsFunc(browseCategories, func(row browseRow) bool {
-		return row.Key == category
-	})
-	if category != "home" && !isCategory {
-		return browsePage{}, 400, errors.New("invalid browse category")
-	}
-	if gallery.isBrowseDisabled(request, category) {
-		return browsePage{}, 400, errors.New("browse category is disabled")
-	}
-	offset, err := pageParameter(params, "offset", 0, 0, 0)
+	browse, err := gallery.parseBrowseRequest(request, params, category, text, limit)
 	if err != nil {
 		return browsePage{}, 400, err
 	}
-	scope, order, err := browseScope(text)
-	if err != nil {
-		return browsePage{}, 400, err
-	}
-	page := browsePage{Level: "sections", Category: category, Scope: strings.TrimSpace(text), Offset: offset, Limit: limit,
-		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{}}
-	section := params.Get("section")
-	day, onThisDay := strings.CutPrefix(section, "day:")
-	if !onThisDay {
-		day = params.Get("day")
-	}
-	if onThisDay || params.Has("day") {
-		if _, err := time.Parse(time.DateOnly, day); err != nil || category != "years" {
-			return browsePage{}, 400, errors.New("invalid browse day")
-		}
+	page := browsePage{
+		Level: "sections", Category: category, Scope: strings.TrimSpace(text),
+		Offset: browse.offset, Limit: browse.limit,
+		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{},
 	}
 	if params.Has("section") {
-		if category == "users" {
-			isUser := slices.ContainsFunc(gallery.listedUsers(request), func(user userConfig) bool {
-				return user.Username == section
-			})
-			if !isUser {
-				return browsePage{}, 400, errors.New("invalid browse user")
-			}
-		} else if !onThisDay && section != "all" && section != "undated" {
-			year, err := strconv.Atoi(section)
-			if err != nil || year < 1000 || year > 9999 || strconv.Itoa(year) != section {
-				return browsePage{}, 400, errors.New("invalid browse section")
-			}
-		}
-		if category != "users" && (gallery.browseFlag("date") != (section == "all") ||
-			category == "years" && section == "undated") {
-			return browsePage{}, 400, errors.New("invalid browse section for category")
-		}
 		page.Level = "groups"
 	}
-	if category == "home" && (params.Has("section") || params.Has("around") || params.Has("offset")) {
-		return browsePage{}, 400, errors.New("home browse is not paged")
-	}
-	categories := []browseRow{}
-	if category == "home" {
-		for _, row := range browseCategories {
-			if !gallery.isBrowseDisabled(request, row.Key) {
-				if row.Key == "users" {
-					row.Count = len(gallery.listedUsers(request))
-				}
-				categories = append(categories, row)
-			}
-		}
-	}
-	sections := make(map[string]*browseRow)
-	groups := make(map[string]*browseGroup)
-	if category == "users" {
-		err := gallery.browseUsers(request, generation, entries,
-			scope, order, &page, groups)
-		if err != nil {
-			return browsePage{}, 500, err
-		}
-	}
-	seenIDs := make(map[string]bool, len(entries))
-	tagsEnabled := !gallery.browseFlag("tag")
-	datesEnabled := !gallery.browseFlag("date")
-	allTitle := "All photos"
-	if _, err := strconv.Atoi(section); err == nil {
-		allTitle = "All of " + section
-	}
-	all := &suggestion{Name: "All photos", name: "All photos", browseKind: "all", browseKey: "all:" + section, browseTitle: allTitle}
-	peoplePhotos := &suggestion{Query: "object:person", browseKey: "object:person", browseKind: "object", browseTitle: "Photos with people"}
-	templates := []*suggestion{}
-	onThisDayCount := 0
-	visibleSeeds := map[string]bool{}
+
 	user, _ := gallery.requestUser(request)
 	var merges mergeView
 	if (category == "people" || category == "home") && generation.peopleMerges != nil {
-		view, err := gallery.personMergeView(request, generation)
+		merges, err = gallery.personMergeView(request, generation)
 		if err != nil {
 			return browsePage{}, 500, err
-		}
-		merges = view
-		if category == "people" && page.Level == "sections" && user.Username != "" && user.Share == "" {
-			page.Merges = view.history
-		}
-	}
-	if category == "people" && len(generation.groups) > 0 {
-		seeds := make([]*query.Entry, 0, len(generation.groups))
-		for _, group := range generation.groups {
-			seeds = append(seeds, generation.byID[entryID(group.seed)])
-		}
-		visible, err := gallery.query(request, seeds, "")
-		if err != nil {
-			return browsePage{}, 500, err
-		}
-		for _, seed := range visible {
-			visibleSeeds[entryID(seed)] = true
-		}
-	}
-	for _, entry := range entries {
-		metadata := generation.metadata[entry]
-		mergedPerson := len(merges.byEntry[metadata.item.ID]) != 0
-		if seenIDs[metadata.item.ID] {
-			continue
-		}
-		seenIDs[metadata.item.ID] = true
-		if category == "home" {
-			page.Count++
-			for index := range categories {
-				if browseEligible(metadata, categories[index].Key, tagsEnabled, user, mergedPerson) {
-					categories[index].Count++
-				}
-			}
-			continue
-		}
-		if !browseEligible(metadata, category, tagsEnabled, user, mergedPerson) {
-			continue
-		}
-		sectionKey := metadata.browseYear
-		if !datesEnabled {
-			sectionKey = "all"
-		}
-		isOnDay := day != "" && browseIsOnDay(metadata, day)
-		if page.Level == "groups" && (onThisDay && !isOnDay || !onThisDay && sectionKey != section) {
-			continue
-		}
-		page.Count++
-		if page.Level == "sections" {
-			if isOnDay {
-				onThisDayCount++
-			}
-			row := sections[sectionKey]
-			if row == nil {
-				title := sectionKey
-				if sectionKey == "undated" {
-					title = "Without a date"
-				}
-				if sectionKey == "all" {
-					title = "All dates"
-				}
-				row = &browseRow{Key: sectionKey, Title: title, Query: browseQuery(scope, order, browseSectionQuery(sectionKey))}
-				sections[sectionKey] = row
-			}
-			row.Count++
-			continue
-		}
-		if onThisDay {
-			year := metadata.browseYear
-			_, err := addBrowseGroup(groups, &suggestion{name: year, browseKind: "day",
-				browseKey: "day:" + year, browseTitle: year}, metadata,
-				browseQuery(scope, order, dayQuery(metadata.item.Date)))
-			if err != nil {
-				return browsePage{}, 500, err
-			}
-			continue
-		}
-		templates = templates[:0]
-		if category == "people" && metadata.personObject {
-			templates = append(templates, peoplePhotos)
-		}
-		if category == "years" || category == "all" {
-			templates = append(templates, all)
-		}
-		if category == "places" {
-			templates = append(templates, metadata.place)
-		}
-		if category == "years" || category == "albums" {
-			templates = append(templates, metadata.directories...)
-		}
-		if tagsEnabled {
-			for _, row := range metadata.tags {
-				if !user.canShowTag(row.Name) {
-					continue
-				}
-				if (category == "years" || category == "albums") && row.browseKind == "tag" ||
-					category == "people" && row.browseKind == "person" || category == "trips" && row.browseKind == "journey" {
-					templates = append(templates, row)
-				}
-			}
-			if category == "people" {
-				templates = append(templates, merges.byEntry[metadata.item.ID]...)
-				for _, face := range metadata.faces {
-					group := generation.groups[face.group]
-					if generation.names[face.group] == "" &&
-						visibleSeeds[entryID(group.seed)] {
-						templates = append(templates, metadata.people[face.group])
-					}
-				}
-			}
-		}
-		for _, template := range templates {
-			card := template
-			if merged := merges.aliases[template.browseKey]; category == "people" && merged != nil {
-				card = merged
-			}
-			row, err := addBrowseGroup(groups, card, metadata,
-				browseQuery(scope, order, browseSectionQuery(section), card.Query))
-			if err != nil {
-				return browsePage{}, 500, err
-			}
-			if row.Kind == "person" && metadata.hasStill {
-				for _, face := range metadata.faces {
-					name := generation.names[face.group]
-					if template.name == "" && template != metadata.people[face.group] {
-						continue
-					}
-					if template.name != "" &&
-						(name == "" || query.ToLower(name) != query.ToLower(template.browseTitle)) {
-						continue
-					}
-					box := entry.Faces()[face.index]
-					area := box.Width * box.Height *
-						metadata.item.Width * metadata.item.Height
-					if area > row.faceArea || area == row.faceArea &&
-						row.face != nil && metadata.item.ID < row.face.item.ID {
-						row.face, row.faceIndex, row.faceArea = metadata, face.index, area
-					}
-				}
-			}
 		}
 	}
 	if category == "home" {
 		page.Level, page.Limit = "home", 0
-		page.Categories = []browseRow{}
-		for _, row := range categories {
-			hasUndo := row.Key == "people" && user.Username != "" && user.Share == "" && len(merges.history) > 0 && !gallery.personMergeEditingDisabled()
-			if row.Count == 0 && !hasUndo {
-				continue
-			}
-			if row.Key == "all" {
-				row.Query = browseQuery(scope, order)
-			}
-			page.Categories = append(page.Categories, row)
-		}
+		page.Categories, page.Count = gallery.browseHome(request, browse, generation, entries, user, merges)
 		return page, 200, nil
 	}
-	rows := page.Sections
-	if page.Level == "sections" {
-		for _, row := range sections {
-			rows = append(rows, *row)
+
+	var visibleSeeds map[string]bool
+	if category == "people" && len(generation.groups) > 0 {
+		visibleSeeds, err = gallery.visiblePersonSeeds(request, generation)
+		if err != nil {
+			return browsePage{}, 500, err
 		}
-		if category != "users" {
-			slices.SortFunc(rows, func(left, right browseRow) int { return strings.Compare(left.Key, right.Key) })
-		}
-		if onThisDayCount > 0 {
-			rows = slices.Insert(rows, 0, browseRow{Key: "day:" + day, Title: "On this day", Count: onThisDayCount})
-		}
-	} else {
-		groupRows := make([]browseGroup, 0, len(groups))
-		for _, row := range groups {
-			groupRows = append(groupRows, *row)
-		}
-		slices.SortFunc(groupRows, func(left, right browseGroup) int {
-			if left.Kind == "all" && right.Kind != "all" {
-				return -1
-			}
-			if right.Kind == "all" && left.Kind != "all" {
-				return 1
-			}
-			if left.newest != right.newest {
-				return strings.Compare(left.newest, right.newest)
-			}
-			return strings.Compare(left.Key, right.Key)
-		})
-		if len(groupRows) == 2 && groupRows[0].Kind == "all" && groupRows[0].Count == groupRows[1].Count {
-			groupRows = groupRows[1:]
-		}
-		leads := make(map[string]bool, len(groupRows))
-		shown := make(map[string]bool)
-		for index := range groupRows {
-			group := &groupRows[index]
-			slices.SortStableFunc(group.stills, func(left, right *entryMetadata) int {
-				return browseCoverRank(left, leads, shown) - browseCoverRank(right, leads, shown)
-			})
-			count := browseCoverCount
-			if group.Kind == "person" {
-				count = 1
-			}
-			group.stills = group.stills[:min(len(group.stills), count)]
-			for _, still := range group.stills {
-				shown[still.item.ID] = true
-			}
-			if len(group.stills) > 0 {
-				leads[group.stills[0].item.ID] = true
-			}
-		}
-		for _, row := range groupRows {
-			rows = append(rows, row.browseRow)
-		}
-		page.Groups = groupRows
 	}
-	start, end, err := browseWindow(&page, params, rows)
+	if category == "people" && page.Level == "sections" && user.Username != "" && user.Share == "" {
+		page.Merges = merges.history
+	}
+
+	groups := make(map[string]*browseGroup)
+	switch {
+	case category == "users":
+		err = gallery.browseUsers(request, generation, entries, browse, &page, groups)
+	case page.Level == "sections":
+		page.Sections, page.Count = gallery.browseSections(browse, generation, entries, user, merges)
+	default:
+		page.Count, err = gallery.browseGroups(browse, generation, entries, user, merges, visibleSeeds, groups)
+	}
 	if err != nil {
-		return browsePage{}, 404, err
+		return browsePage{}, 500, err
 	}
 	if page.Level == "sections" {
-		page.Sections = rows[start:end]
-	} else {
-		page.Groups = page.Groups[start:end]
-		for index := range page.Groups {
-			row := &page.Groups[index]
-			if row.face != nil {
-				row.Covers = browseCoverOf(row.face.item)
-				entry := generation.byID[row.face.item.ID]
-				box := entry.Faces()[row.faceIndex]
-				size, position := faceCrop(box.X, box.Y, box.Width, box.Height,
-					row.face.item.Width, row.face.item.Height)
-				row.Face = &browseFace{Size: size, Position: position}
-			} else {
-				for _, still := range row.stills {
-					row.Covers = append(row.Covers, browseCoverOf(still.item)...)
-				}
-			}
+		start, end, err := browseWindow(&page, params, page.Sections)
+		if err != nil {
+			return browsePage{}, 404, err
 		}
+		page.Sections = page.Sections[start:end]
+		return page, 200, nil
+	}
+
+	if err := setBrowseGroupPage(&page, params, groups, generation); err != nil {
+		return browsePage{}, 404, err
 	}
 	return page, 200, nil
 }

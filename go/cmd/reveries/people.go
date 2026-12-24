@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"net/http"
 	"slices"
 
 	"github.com/kronael/reveries/go/internal/events"
@@ -225,4 +226,63 @@ func groupFaces(entries []*query.Entry) []*faceGroup {
 		}
 	}
 	return groups
+}
+
+func (gallery *Gallery) visiblePersonSeeds(request *http.Request,
+	generation *galleryGeneration,
+) (map[string]bool, error) {
+	seeds := make([]*query.Entry, 0, len(generation.groups))
+	for _, group := range generation.groups {
+		seeds = append(seeds, generation.byID[entryID(group.seed)])
+	}
+	visible, err := gallery.query(request, seeds, "")
+	if err != nil {
+		return nil, err
+	}
+	visibleSeeds := make(map[string]bool, len(visible))
+	for _, seed := range visible {
+		visibleSeeds[entryID(seed)] = true
+	}
+	return visibleSeeds, nil
+}
+
+func appendUnnamedPeople(templates []*suggestion, metadata *entryMetadata,
+	generation *galleryGeneration, visibleSeeds map[string]bool,
+) []*suggestion {
+	for _, face := range metadata.faces {
+		group := generation.groups[face.group]
+		if generation.names[face.group] == "" && visibleSeeds[entryID(group.seed)] {
+			templates = append(templates, metadata.people[face.group])
+		}
+	}
+	return templates
+}
+
+func setBestPersonFace(row *browseGroup, template *suggestion, entry *query.Entry,
+	metadata *entryMetadata, names []string,
+) {
+	for _, face := range metadata.faces {
+		name := names[face.group]
+		if template.name == "" && template != metadata.people[face.group] {
+			continue
+		}
+		if template.name != "" &&
+			(name == "" || query.ToLower(name) != query.ToLower(template.browseTitle)) {
+			continue
+		}
+		box := entry.Faces()[face.index]
+		area := box.Width * box.Height * metadata.item.Width * metadata.item.Height
+		if area > row.faceArea || area == row.faceArea &&
+			row.face != nil && metadata.item.ID < row.face.item.ID {
+			row.face, row.faceIndex, row.faceArea = metadata, face.index, area
+		}
+	}
+}
+
+func personBrowseFace(row *browseGroup, generation *galleryGeneration) *browseFace {
+	item := row.face.item
+	entry := generation.byID[item.ID]
+	box := entry.Faces()[row.faceIndex]
+	size, position := faceCrop(box.X, box.Y, box.Width, box.Height, item.Width, item.Height)
+	return &browseFace{Size: size, Position: position}
 }

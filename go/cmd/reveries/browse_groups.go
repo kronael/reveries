@@ -1,7 +1,9 @@
 package main
 
 import (
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/query"
@@ -141,4 +143,185 @@ func addBrowseGroup(groups map[string]*browseGroup, template *suggestion,
 		row.identity, row.Title, row.Query = template.name, template.browseTitle, text
 	}
 	return row, nil
+}
+
+func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGeneration,
+	entries []*query.Entry, user userConfig, merges mergeView, visibleSeeds map[string]bool,
+	groups map[string]*browseGroup,
+) (int, error) {
+	category := browse.category
+	tagsEnabled := !gallery.browseFlag("tag")
+	allTitle := "All photos"
+	if _, err := strconv.Atoi(browse.section); err == nil {
+		allTitle = "All of " + browse.section
+	}
+	all := &suggestion{name: "All photos", browseKind: "all",
+		browseKey: "all:" + browse.section, browseTitle: allTitle}
+	peoplePhotos := &suggestion{Query: "object:person", browseKey: "object:person",
+		browseKind: "object", browseTitle: "Photos with people"}
+	sectionQuery := browseSectionQuery(browse.section)
+	seenIDs := make(map[string]bool, len(entries))
+	var templates []*suggestion
+	count := 0
+	for _, entry := range entries {
+		metadata := generation.metadata[entry]
+		id := metadata.item.ID
+		if seenIDs[id] {
+			continue
+		}
+		seenIDs[id] = true
+		merged := merges.byEntry[id]
+		if !browseEligible(metadata, category, tagsEnabled, user, len(merged) != 0) {
+			continue
+		}
+		if browse.onThisDay {
+			if !browseIsOnDay(metadata, browse.day) {
+				continue
+			}
+			year := metadata.browseYear
+			template := &suggestion{name: year, browseKind: "day",
+				browseKey: "day:" + year, browseTitle: year}
+			text := browseQuery(browse.scope, browse.order, dayQuery(metadata.item.Date))
+			if _, err := addBrowseGroup(groups, template, metadata, text); err != nil {
+				return 0, err
+			}
+			count++
+			continue
+		}
+		if browse.section != "all" && metadata.browseYear != browse.section {
+			continue
+		}
+		count++
+		templates = templates[:0]
+		switch category {
+		case "people":
+			if metadata.personObject {
+				templates = append(templates, peoplePhotos)
+			}
+		case "years":
+			templates = append(templates, all)
+			templates = append(templates, metadata.directories...)
+		case "all":
+			templates = append(templates, all)
+		case "places":
+			templates = append(templates, metadata.place)
+		case "albums":
+			templates = append(templates, metadata.directories...)
+		}
+		if tagsEnabled {
+			templates = appendBrowseTags(templates, metadata.tags, category, user)
+			if category == "people" {
+				templates = append(templates, merged...)
+				templates = appendUnnamedPeople(templates, metadata, generation, visibleSeeds)
+			}
+		}
+		for _, template := range templates {
+			card := template
+			if alias := merges.aliases[template.browseKey]; category == "people" && alias != nil {
+				card = alias
+			}
+			text := browseQuery(browse.scope, browse.order, sectionQuery, card.Query)
+			row, err := addBrowseGroup(groups, card, metadata, text)
+			if err != nil {
+				return 0, err
+			}
+			if row.Kind == "person" && metadata.hasStill {
+				setBestPersonFace(row, template, entry, metadata, generation.names)
+			}
+		}
+	}
+	return count, nil
+}
+
+func appendBrowseTags(templates, tags []*suggestion, category string, user userConfig) []*suggestion {
+	var kind string
+	switch category {
+	case "years", "albums":
+		kind = "tag"
+	case "people":
+		kind = "person"
+	case "trips":
+		kind = "journey"
+	default:
+		return templates
+	}
+	for _, tag := range tags {
+		if tag.browseKind == kind && user.canShowTag(tag.Name) {
+			templates = append(templates, tag)
+		}
+	}
+	return templates
+}
+
+func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
+	rows := make([]browseGroup, 0, len(groups))
+	for _, row := range groups {
+		rows = append(rows, *row)
+	}
+	slices.SortFunc(rows, func(left, right browseGroup) int {
+		if left.Kind == "all" && right.Kind != "all" {
+			return -1
+		}
+		if right.Kind == "all" && left.Kind != "all" {
+			return 1
+		}
+		if left.newest != right.newest {
+			return strings.Compare(left.newest, right.newest)
+		}
+		return strings.Compare(left.Key, right.Key)
+	})
+	if len(rows) == 2 && rows[0].Kind == "all" && rows[0].Count == rows[1].Count {
+		return rows[1:]
+	}
+	return rows
+}
+
+func chooseBrowseStills(groups []browseGroup) {
+	leads := make(map[string]bool, len(groups))
+	shown := make(map[string]bool)
+	for index := range groups {
+		group := &groups[index]
+		slices.SortStableFunc(group.stills, func(left, right *entryMetadata) int {
+			return browseCoverRank(left, leads, shown) - browseCoverRank(right, leads, shown)
+		})
+		count := browseCoverCount
+		if group.Kind == "person" {
+			count = 1
+		}
+		group.stills = group.stills[:min(len(group.stills), count)]
+		for _, still := range group.stills {
+			shown[still.item.ID] = true
+		}
+		if len(group.stills) > 0 {
+			leads[group.stills[0].item.ID] = true
+		}
+	}
+}
+
+func setBrowseGroupPage(page *browsePage, params url.Values,
+	groups map[string]*browseGroup, generation *galleryGeneration,
+) error {
+	groupRows := sortedBrowseGroups(groups)
+	chooseBrowseStills(groupRows)
+	rows := make([]browseRow, 0, len(groupRows))
+	for _, row := range groupRows {
+		rows = append(rows, row.browseRow)
+	}
+	start, end, err := browseWindow(page, params, rows)
+	if err != nil {
+		return err
+	}
+	page.Groups = groupRows[start:end]
+	for index := range page.Groups {
+		row := &page.Groups[index]
+		if row.face != nil {
+			row.Covers = browseCoverOf(row.face.item)
+			row.Face = personBrowseFace(row, generation)
+			continue
+		}
+		for _, still := range row.stills {
+			row.Covers = append(row.Covers, browseCoverOf(still.item)...)
+		}
+	}
+	return nil
 }

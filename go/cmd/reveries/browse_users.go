@@ -22,7 +22,7 @@ func (gallery *Gallery) listedUsers(request *http.Request) []userConfig {
 }
 
 func (gallery *Gallery) browseUsers(request *http.Request,
-	generation *galleryGeneration, entries []*query.Entry, scope, order string,
+	generation *galleryGeneration, entries []*query.Entry, browse browseRequest,
 	page *browsePage, groups map[string]*browseGroup,
 ) error {
 	sections := map[string]*browseRow{}
@@ -47,7 +47,7 @@ func (gallery *Gallery) browseUsers(request *http.Request,
 	if page.Level == "sections" {
 		page.Sections = rows
 	}
-	section := request.URL.Query().Get("section")
+	section := browse.section
 	seenIDs := map[string]bool{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
@@ -72,7 +72,7 @@ func (gallery *Gallery) browseUsers(request *http.Request,
 			template := *tag
 			template.browseTitle = strings.TrimPrefix(tag.Name, "@"+owner+"/")
 			_, err := addBrowseGroup(groups, &template, metadata,
-				browseQuery(scope, order, tag.Query))
+				browseQuery(browse.scope, browse.order, tag.Query))
 			if err != nil {
 				return err
 			}
