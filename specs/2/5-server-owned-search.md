@@ -188,7 +188,8 @@ consistent; multiple requests do not pin one generation.
 
 - `go/cmd/reveries/generation.go` — immutable item and suggestion metadata.
 - `go/cmd/reveries/state.go` — reload, event projection, and publication.
-- `go/cmd/reveries/search.go` — page, entry, and video-seconds projections.
+- `go/cmd/reveries/search.go` — search pages and video-seconds projections.
+- `go/cmd/reveries/entry.go` — single-entry responses.
 - `go/cmd/reveries/suggest.go` — visible counts and ready queries.
 - `go/cmd/reveries/bootstrap.go` — first pages and share scope.
 - `go/internal/server/search_query.go` — search-only transforms.

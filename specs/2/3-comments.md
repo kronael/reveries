@@ -25,7 +25,7 @@ photo's description and its tags (`packages/webapp/src/single/Details.tsx:40`,
 (`packages/webapp/src/panels/TagPanel.tsx:16-22`). Model work sits behind
 HTTP in one Python app that mounts sub-apps (`inference-api/main.py`), and the
 server already forwards one browser request to a model service
-(`go/internal/server/text_embed.go:59`, `go/cmd/reveries/main.go:511`).
+(`go/internal/server/text_embed.go:59`, `go/cmd/reveries/routes.go`).
 
 Nothing holds a comment, and nothing hears: a search of `go/`,
 `packages/webapp/src` and `inference-api/*.py` for `comment`, `whisper`,
@@ -74,7 +74,7 @@ their own filter.
 **Comments live in Details.** Details, the column under the viewer photo, is
 the one place a photo's text already is, so a comment is one key (`i`) or one
 tool away. The entry route carries the comments the way it carries
-`tagQueries` (`go/cmd/reveries/search.go:233-241`); Details lists them
+`tagQueries` (`go/cmd/reveries/entry.go`); Details lists them
 under the description and, when `editable`
 (`packages/webapp/src/AppContext.tsx:201`), ends with a text field, Save and
 Dictate. Save posts one event through `pushEvent`
@@ -292,11 +292,11 @@ file apply its tags and skip the comment lines.
   checks `removeComment` authorship.
 - `go/cmd/reveries/generation.go` — `entryMetadata`, `newGeneration`: the
   comment projection.
-- `go/cmd/reveries/search.go` — `handleEntry`: the `comments` field.
+- `go/cmd/reveries/entry.go` — `handleEntry`: the `comments` field.
 - `go/internal/server/text_embed.go` — `forward`: the proxy `/api/speech`
   reuses.
-- `go/cmd/reveries/main.go` — `routes()`: `/api/speech`; the webapp state
-  and the `dictate` flag.
+- `go/cmd/reveries/routes.go` — `routes()`: `/api/speech`.
+- `go/cmd/reveries/webapp.go` — the webapp state and the `dictate` flag.
 - `go/cmd/reveries/config.go`, `schema/server.schema.json` — `server.speech`.
 - `go/internal/server/social_meta_tags.go` — `appendDisabled`; the share
   state the entry route checks.

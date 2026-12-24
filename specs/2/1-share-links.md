@@ -12,8 +12,8 @@ The owner wants to send one album to someone without an account. The user's
 filter already limits visibility on every route
 ([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route));
 file access checks the same filter (`go/cmd/reveries/query.go:57-80`).
-The admin page creates filtered users (`go/cmd/reveries/admin.go:94`)
-and issues share tokens (`go/cmd/reveries/admin.go:177`).
+The admin page creates filtered users and issues share tokens
+(`go/cmd/reveries/admin.go`).
 
 `/share/<entry id>` redirects to the photo and grants no access. One photo has its
 own public link (`go/cmd/reveries/photo_links.go`).
@@ -46,13 +46,13 @@ either violation and names the user before writing the users file.
 - `POST /admin/users/{name}/cancel-share` clears the token.
 
 These routes use the admin gate and users-file edit path beside the invite
-routes (`go/cmd/reveries/admin.go:21-51`). The buttons appear only for filtered,
+routes (`go/cmd/reveries/admin.go`). The buttons appear only for filtered,
 non-admin users.
 
 ## Sign-in route
 
 `GET /auth/share/{token}` sits outside the gate beside the public password form at `/auth/sign-in`
-(`go/cmd/reveries/main.go:636`). A known token starts a session for its user
+(`go/cmd/reveries/routes.go`). A known token starts a session for its user
 and sets the session cookie, using the existing session store
 (`go/cmd/reveries/session.go:63-71`). The response is 303 to
 `photos?q=<URL-encoded filter>` under the public base. The recipient needs no
@@ -71,7 +71,7 @@ A user with `share` set can view and download only:
   parsing the body (`go/cmd/reveries/events.go:118`). MCP tag writes use this
   endpoint too (`go/cmd/reveries/mcp.go:128-146`).
 - The page state omits `user` and adds `edit` to its top-level `disabled` list
-  (`go/cmd/reveries/main.go:736-740`), so Account and Use as my picture are absent
+  (`go/cmd/reveries/webapp.go`), so Account and Use as my picture are absent
   and editing is disabled (`packages/webapp/src/AppContext.tsx:200`).
 - The account gate refuses share users with 403 (`go/cmd/reveries/account.go:37-45`).
 

@@ -350,7 +350,8 @@ Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain 
 
 - `packages/webapp/src/keys.ts` — the key table and the one `keydown` listener.
 - `go/cmd/reveries/generation.go` — generation-owned group metadata and thin previews.
-- `go/cmd/reveries/suggest.go` — shared visibility filtering, aggregation and additive browse projection.
+- `go/cmd/reveries/suggest.go` — shared visibility filtering and suggestion aggregation.
+- `go/cmd/reveries/browse.go` — browse validation and page selection.
 - `go/cmd/reveries/search.go` — thin photo pages and anchor lookup.
 - `go/internal/server/query_executor.go` — server query composition and visibility.
 - `packages/webapp/src/AppContext.tsx` — submit, route transitions and bounded view snapshots.

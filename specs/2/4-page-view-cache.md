@@ -15,7 +15,7 @@ RV169 in [BUGS.md](../../BUGS.md): at 100,000 entries three cases miss the
 Suggestions with text at 71.0 ms, measured 2026-10-14 at `51d33c8e6665911401d8303a93e8772653089853` by
 `go/cmd/reveries/search_latency_linux_test.go:22` over fifty requests per
 case. Every request filters, sorts, counts and pages the generation again
-(`go/cmd/reveries/query.go:25-50`, `go/cmd/reveries/suggest.go:86-101`),
+(`go/cmd/reveries/query.go:25-50`, `go/cmd/reveries/suggest.go`),
 although most requests a gallery serves are the same few: the first page of
 the home stream, the suggestions with no text, the first page of a section,
 and the request a browser retries. The owner wants the cache in version 1,

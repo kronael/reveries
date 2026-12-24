@@ -331,7 +331,7 @@ source fingerprint under observation. The server can own the same lifecycle
 through `server.importSources` and `server.watchSources`. Sources:
 [import command](go/cmd/reveries/cli_import.go),
 [orchestrator](go/internal/pipeline/import.go), and
-[server lifecycle](go/cmd/reveries/main.go).
+[server lifecycle](go/cmd/reveries/serve.go).
 
 **Output:** The command updates indices and storage, then atomically publishes
 the compressed catalogue. It applies each source journal after the database
@@ -354,7 +354,7 @@ result and records the failure.
 The watcher fingerprints file path, size, and modification time in sorted
 order. It runs an import after the quiet delay or maximum delay. The server
 file watcher loads the new database as one generation. Sources:
-[source fingerprint](go/internal/pipeline/import.go) and
+[source fingerprint](go/internal/pipeline/watch.go) and
 [database watcher](go/cmd/reveries/reload.go).
 
 **Failure:** The server logs a watched source import failure and keeps the import

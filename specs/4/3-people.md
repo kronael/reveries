@@ -115,7 +115,7 @@ events file ──► projection 1 ──► name of each listed group = plurali
    (`go/internal/events/apply.go:10-42`), so a stored `removeTag` wins.
    `export meta` reads the events file (`go/internal/export/meta.go:140-143`).
    `GET /api/events.json` reads that file (`go/cmd/reveries/events.go:86-116`).
-   Recent tags read the file's events (`go/cmd/reveries/suggest.go:123-139`).
+   Recent tags read the file's events (`recentTags` in `go/cmd/reveries/suggest.go`).
    A derived tag reaches no sidecar, event list or Recent tags suggestion.
 
    `state_test.go` checks the sixth photo's tag in `/api/search.json`,
@@ -248,7 +248,7 @@ names and crops run in the gallery process, and pictures are previews under
 
 ## Contract changes this spec authorizes
 
-- `browseGroup` gains `face`, omitted when absent (`go/cmd/reveries/browse.go:30-39`).
+- `browseGroup` gains `face`, omitted when absent (`go/cmd/reveries/browse_groups.go`).
 - `query.Face` gains the box fractions (`go/internal/query/vectors.go:23-26`).
 - The projection applies derived events before the events file
   (`go/cmd/reveries/state.go:37-62`, `:64-92`).
@@ -299,7 +299,8 @@ names and crops run in the gallery process, and pictures are previews under
   they give derived events their order.
 - `go/cmd/reveries/generation.go` — `entryMetadata` gains the entry's faces with
   their groups; `hasPerson` covers listed groups.
-- `go/cmd/reveries/browse.go` — Unnamed person templates, the face cover and `face`.
+- `go/cmd/reveries/people.go` — unnamed person templates and face selection.
+- `go/cmd/reveries/browse_groups.go` — group covers and the `face` field.
 - `go/cmd/reveries/suggest.go` — Recent tags read the file's events, unchanged.
 - `go/internal/export/meta.go` — reads the events file, unchanged.
 - `packages/webapp/src/browse/Browse.tsx` — the cover reads `face`.

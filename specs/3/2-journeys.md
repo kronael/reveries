@@ -11,7 +11,7 @@ category lists it.
 ## Problem
 
 Trips lists cards from `journey/<type>/<title>` tags
-(`go/cmd/reveries/browse.go:121-127`, `:439`), and no code made those tags.
+(`go/cmd/reveries/browse_groups.go`), and no code made those tags.
 A library without hand-made journey tags showed an empty Trips category,
 although every geotagged entry already carries a date and coordinates.
 

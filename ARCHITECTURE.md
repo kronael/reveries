@@ -12,7 +12,7 @@ complement this reference.
 
 | Component | Responsibility | Source |
 | --- | --- | --- |
-| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, fetch, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/main.go) |
+| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, fetch, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
 | Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
 | React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
 | Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application](inference-api/main.py), [service definitions](inference-api/services.py) |
@@ -185,14 +185,14 @@ gate and every other route behind it. A gallery without users has no gate.
 
 | Request | Behavior | Source |
 | --- | --- | --- |
-| `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/internal/server/webapp.go), [main routes](go/cmd/reveries/main.go) |
-| `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [main routes](go/cmd/reveries/main.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
-| `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit`. The minimum limit is ten or the filtered result count, whichever is smaller | [database handler](go/cmd/reveries/main.go) |
+| `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/cmd/reveries/webapp.go), [routes](go/cmd/reveries/routes.go) |
+| `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [routes](go/cmd/reveries/routes.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
+| `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit`. The minimum limit is ten or the filtered result count, whichever is smaller | [database handler](go/cmd/reveries/database.go) |
 | `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets, a `title` for the list and `nameable` when it holds a face search. An `around` that names a missing or hidden entry selects the page at `offset`. `slideshow=1` adds `slideshow: true` and each item's `transition` | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
-| `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/search.go) |
-| `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/main.go), [secure file helper](go/internal/server/serve_file.go) |
+| `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/entry.go) |
+| `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/files.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
 | `GET /api/zip?q=` | Streams the visible query results as a zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
@@ -212,12 +212,12 @@ gate and every other route behind it. A gallery without users has no gate.
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
 | `GET /s/<name>`, `GET /s/<name>/photo`, `GET /s/<name>/video` | One shared photo, its largest preview and its video, outside the gate; 404 for a name that is unknown, stopped or expired | [photo links](go/cmd/reveries/photo_links.go) |
 | `POST /api/links`, `DELETE /api/links/{name}` | Create or stop the signed-in user's photo link; 409 for a photo that already has one. A chosen name ends in eight random characters | [photo links](go/cmd/reveries/photo_links.go) |
-| `GET /share/<id>` | Redirects to `/view/<id>` | [routes](go/cmd/reveries/main.go) |
+| `GET /share/<id>` | Redirects to `/view/<id>` | [routes](go/cmd/reveries/routes.go) |
 | `GET /admin/links`, `GET /admin/links/{name}`, `POST /admin/links/{name}/stop` | List, show or stop every photo link | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /join/<name>` | Redirects to the sign-in page of an invite, outside the gate | [invites](go/cmd/reveries/invites.go) |
 | `GET /admin/invites`, `GET /admin/invites/{token}`, `GET /admin/create-invite`, `POST /admin/invites`, `POST /admin/invites/{token}/revoke` | List, show, create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /admin/`, `GET /admin/users/{name}`, `GET /admin/create-user`, `GET /admin/access`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The user list, a user, the create form, the access table and the user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
-| `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/main.go) |
+| `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/serve.go) |
 
 [about]: go/cmd/reveries/about.go
 
@@ -913,7 +913,8 @@ section and group included, which the browser submits unchanged. An ordinary
 group's covers are up to four visible still-image samples: the first-cover
 choice, then the newest members, ties broken by full ID. A People card keeps
 one face cover. Requests without `browse` keep the
-suggestion response. See [browse projection](go/cmd/reveries/suggest.go).
+suggestion response. See [browse requests](go/cmd/reveries/browse.go) and
+[group cards](go/cmd/reveries/browse_groups.go).
 
 `GET /api/suggest.json?browse=similar:<id>` returns the lanes of a photo, at most 24:
 its own moment, then one per moment of the photos ranked by the compatible-embedding

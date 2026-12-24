@@ -56,7 +56,7 @@ search items, entry, suggestions, browse ──► tag shown when unowned, own o
    The owner travels with the tag. Ownership needs no event field, projection
    change or second store. A HomeGallery reader shows `@alice/summer` as a tag.
    `person/`, `journey/` and `experience/` use the same namespace mechanism
-   (`go/cmd/reveries/browse.go:96-117`).
+   (`browseTag` in `go/cmd/reveries/browse_groups.go`).
 
    `go/cmd/reveries/users_test.go` checks that `tagOwner("@alice/summer")` is
    `alice`. `@alice`, `@al ice/x` and `summer` have no owner.
@@ -227,7 +227,7 @@ Nothing.
 - The users file gains `follows` (`go/cmd/reveries/config.go:86-97`).
 - `POST /auth/follow` joins the account routes (`go/cmd/reveries/account.go:16-35`).
 - `browseRow` gains `cover` and `browseCategories` gains `users`
-  (`go/cmd/reveries/browse.go:23-28`, `:54-61`).
+  (`go/cmd/reveries/browse.go`, `go/cmd/reveries/browse_home.go`).
 - The page state `user` gains `follows` (`go/cmd/reveries/account.go:74-78`).
 - `ARCHITECTURE.md:299-310` lists the user fields and `:446-465` the tag rules;
   both state the rules above.
@@ -261,9 +261,10 @@ Nothing.
 - `go/cmd/reveries/users.go` — the username pattern; `tagOwner` and `canShowTag`
   live beside it; `validateUsers` checks `follows`.
 - `go/cmd/reveries/events.go` — `handlePushEvent` refuses another owner's tag.
-- `go/cmd/reveries/search.go` — items and the entry route apply `canShowTag`.
+- `go/cmd/reveries/search.go`, `go/cmd/reveries/entry.go` — items and the entry route apply `canShowTag`.
 - `go/cmd/reveries/suggest.go` — tags and Recent tags apply `canShowTag`.
-- `go/cmd/reveries/browse.go` — tag templates apply `canShowTag`; the `users` category.
+- `go/cmd/reveries/browse_groups.go` — tag templates apply `canShowTag`.
+- `go/cmd/reveries/browse_users.go` — the `users` category.
 - `go/cmd/reveries/account.go` — `POST /auth/follow`; `webappUser.Follows`.
 - `go/cmd/reveries/config.go` — `userConfig.Follows`.
 - `packages/webapp/src/routes.ts`, `packages/webapp/src/AppRoutes.tsx` — the
