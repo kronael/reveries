@@ -789,6 +789,23 @@ describe('responsive screens', () => {
     expect(Number(slider.value)).toBeGreaterThanOrEqual(796)
   })
 
+  it('keeps the phone month list above the tab bar at the end of a list', async () => {
+    await page.viewport(390, 844)
+    seed(200)
+    window.__homeGallery!.searchPage!.months = [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 150}]
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const stream = screen.getByLabelText('Photo stream')
+    act(() => { stream.scrollTop = stream.scrollHeight; fireEvent.scroll(stream) })
+    await userEvent.click(await screen.findByRole('button', {name: /Browse dates/}))
+    const bar = screen.getByRole('navigation', {name: 'Main'}).getBoundingClientRect()
+    for (const name of ['2019-05', '2022-08']) {
+      const box = screen.getByRole('button', {name}).getBoundingClientRect()
+      expect(box.bottom).toBeLessThanOrEqual(bar.top)
+      expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.textContent).toBe(name)
+    }
+  })
+
   it('leaves the slider out on a desktop', async () => {
     seed(100)
     renderGallery('/photos?q=')

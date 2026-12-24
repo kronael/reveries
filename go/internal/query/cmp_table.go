@@ -34,6 +34,7 @@ const (
 	CompareDuration
 	CompareTag
 	CompareObject
+	CompareRecognizedText
 )
 
 var (
@@ -98,6 +99,7 @@ var compareRules = []compareRule{
 	},
 	{keys: []string{"tag"}, ops: textOps, kind: CompareTag},
 	{keys: []string{"object"}, ops: textOps, kind: CompareObject},
+	{keys: []string{"text"}, ops: textOps, kind: CompareRecognizedText},
 }
 
 // CompareKindOf reports how a comparison reads an entry, or that it cannot.
@@ -226,6 +228,8 @@ func compareEntry(entry map[string]any, key, op, value string, kind CompareKind)
 			values[index] = ToLower(entry["class"])
 		}
 		return CompareTextList(values, op, ToLower(value), present)
+	case CompareRecognizedText:
+		return compareRecognizedText(recognizedText(entry), op, foldPhrase(value))
 	default:
 		return true
 	}

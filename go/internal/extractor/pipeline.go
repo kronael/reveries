@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -89,6 +90,7 @@ type PipelineOptions struct {
 	Registry             *plugins.ExtensionRegistry
 	RemoteConcurrent     int
 	DisabledCapabilities []string
+	MissingRemote        bool
 	Now                  func() time.Time
 	remoteSlots          chan struct{}
 	geo                  *geoCoordinator
@@ -135,7 +137,7 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
 	setPipelineDefaults(&options)
-	if options.GeoURL == "" && options.GeoNames != "" {
+	if options.GeoURL == "" && options.GeoNames != "" && !options.MissingRemote {
 		if err := ensureGeoNames(ctx, options.GeoNames); err != nil {
 			return PipelineResult{}, err
 		}
@@ -320,6 +322,9 @@ func collectJobs(ctx context.Context, options PipelineOptions, excludes *gallery
 			if !eligibleItem(item, options.ChecksumFrom, excludes) {
 				continue
 			}
+			if options.MissingRemote && (len(all) == options.Skip+options.Limit || !lacksRemoteArtifact(options, item)) {
+				continue
+			}
 			all = append(all, extractionJob{indexName: indexName, base: index.Base, item: item, jpeg: companions[sidecarStem(item.Filename)]})
 		}
 	}
@@ -407,6 +412,9 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 		return fail("storage", err)
 	}
 	entry.Files, entry.Meta = existing.Files, existing.Meta
+	if options.MissingRemote {
+		return entry, extractRemote(ctx, options, mediaTypeByName(item.Filename), &entry)
+	}
 	source, err := sourceFilename(job.base, item.Filename)
 	if err != nil {
 		return fail("source", err)
@@ -465,7 +473,7 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 		return nil
 	}
 	var preview []byte
-	if name := inferencePreview(entry, options.StorageDir); name != "" {
+	if name := inferencePreview(entry, options.StorageDir, inferencePreviewSize); name != "" {
 		var err error
 		preview, err = os.ReadFile(name)
 		if err != nil {
@@ -1027,14 +1035,6 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 	if options.Services == nil {
 		return nil
 	}
-	preview := inferencePreview(entry, options.StorageDir)
-	if preview == "" {
-		return nil
-	}
-	data, err := os.ReadFile(preview)
-	if err != nil {
-		return []Failure{{Entry: entry.IndexName + ":" + entry.Filename, Stage: "remote-preview", Error: err.Error()}}
-	}
 	failures := []Failure{}
 	for _, status := range options.Services.Status() {
 		service, found := options.Services.Service(status.Name)
@@ -1042,13 +1042,22 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 			continue
 		}
 		for _, capability := range service.Descriptor.Capabilities {
-			if capabilityDisabled(capability.Name, options.DisabledCapabilities) || !contains(capability.MediaTypes, mediaType) || !contains(capability.Hooks, "extractor") {
+			if !extractsMedia(options, capability, mediaType) {
 				continue
 			}
 			if hasSuffix(entry.Files, entry.SHA1Sum, capability.EntrySuffix) {
-				if status.Name != "inferenceVision" || capability.Name != "faces" || !retryFaceMiss(*entry, status.Version) {
+				if options.MissingRemote || status.Name != "inferenceVision" || capability.Name != "faces" || !retryFaceMiss(*entry, status.Version) {
 					continue
 				}
+			}
+			preview := inferencePreview(entry, options.StorageDir, cmp.Or(capability.PreviewSize, inferencePreviewSize))
+			if preview == "" {
+				continue
+			}
+			data, err := os.ReadFile(preview)
+			if err != nil {
+				failures = append(failures, Failure{Entry: entry.IndexName + ":" + entry.Filename, Capability: status.Name + "." + capability.Name, Stage: "remote-preview", Error: err.Error()})
+				continue
 			}
 			select {
 			case options.remoteSlots <- struct{}{}:
@@ -1067,6 +1076,38 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 		}
 	}
 	return failures
+}
+
+func extractsMedia(options PipelineOptions, capability plugins.RemoteCapability, mediaType string) bool {
+	return !capabilityDisabled(capability.Name, options.DisabledCapabilities) &&
+		contains(capability.MediaTypes, mediaType) && contains(capability.Hooks, "extractor")
+}
+
+func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool {
+	if options.Services == nil {
+		return false
+	}
+	lacks := false
+	for _, status := range options.Services.Status() {
+		service, found := options.Services.Service(status.Name)
+		if !found {
+			continue
+		}
+		for _, capability := range service.Descriptor.Capabilities {
+			if extractsMedia(options, capability, mediaTypeByName(item.Filename)) {
+				_, err := os.Stat(storage.EntryFilename(options.StorageDir, item.SHA1Sum, capability.EntrySuffix))
+				lacks = lacks || errors.Is(err, os.ErrNotExist)
+			}
+		}
+	}
+	if !lacks {
+		return false
+	}
+	stored, err := storage.ReadEntryFiles(storage.Entry{SHA1Sum: item.SHA1Sum}, options.StorageDir)
+	if err != nil {
+		return false
+	}
+	return inferencePreview(&storage.Entry{Files: stored.Files}, options.StorageDir, inferencePreviewSize) != ""
 }
 
 func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
@@ -1089,7 +1130,7 @@ func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
 }
 
 func capabilityDisabled(name string, disabled []string) bool {
-	aliases := map[string]string{"similarDetection": "semanticEmbeddings", "objectDetection": "objects", "faceDetection": "faces"}
+	aliases := map[string]string{"similarDetection": "semanticEmbeddings", "objectDetection": "objects", "faceDetection": "faces", "textRecognition": "text"}
 	for _, value := range disabled {
 		if value == name || aliases[value] == name {
 			return true
@@ -1113,17 +1154,17 @@ const inferencePreviewSize = 800
 
 var imagePreviewName = regexp.MustCompile(`image-preview-(\d+)\.jpg$`)
 
-func inferencePreview(entry *storage.Entry, storageDir string) string {
+func inferencePreview(entry *storage.Entry, storageDir string, limit int) string {
 	name, size := "", 0
 	larger, largerSize := "", 0
 	for _, file := range entry.Files {
 		base := filepath.Base(file)
 		if match := imagePreviewName.FindStringSubmatch(base); match != nil {
 			width, _ := strconv.Atoi(match[1])
-			if width <= inferencePreviewSize && width > size {
+			if width <= limit && width > size {
 				name, size = file, width
 			}
-			if width > inferencePreviewSize && (largerSize == 0 || width < largerSize) {
+			if width > limit && (largerSize == 0 || width < largerSize) {
 				larger, largerSize = file, width
 			}
 		} else if size == 0 && (strings.HasSuffix(base, "video-poster.jpg") || strings.HasSuffix(base, "raw-preview.jpg")) {
@@ -1197,9 +1238,13 @@ func StripVideoMetadata(ctx context.Context, filename string) error {
 	if err := temporary.Close(); err != nil {
 		return err
 	}
+	muxer := strings.TrimPrefix(filepath.Ext(filename), ".")
+	if muxer == "mkv" {
+		muxer = "matroska"
+	}
 	output, err := exec.CommandContext(ctx, "ffmpeg", "-v", "error", "-y", "-i", filename,
 		"-map", "0:v", "-map", "0:a?", "-map_metadata", "-1", "-map_chapters", "-1", "-c", "copy", "-movflags", "+faststart",
-		"-f", strings.TrimPrefix(filepath.Ext(filename), "."), name).CombinedOutput()
+		"-f", muxer, name).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
 	}

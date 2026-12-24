@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 BASE_URL = "http://127.0.0.1:49180"
 SIGLIP_MODEL = "google/siglip-base-patch16-256"
@@ -22,6 +22,10 @@ FACE_DETECTOR_MODEL = "opencv/face_detection_yunet"
 FACE_DETECTOR_REVISION = "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310"
 FACE_RECOGNIZER_MODEL = "opencv/face_recognition_sface"
 FACE_RECOGNIZER_REVISION = "3d7082438a6e4551e840c9b2bb60b71e8da4b524"
+TEXT_DETECTOR_MODEL = "PaddlePaddle/PP-OCRv6_tiny_det_onnx"
+TEXT_DETECTOR_REVISION = "2ba1506c0380b8f0b03dd142459aac66d4421f6c"
+TEXT_RECOGNIZER_MODEL = "PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx"
+TEXT_RECOGNIZER_REVISION = "89d3a50e2c27e2e7cceeab0e944c25c807d5db4f"
 
 
 def get_json(
@@ -105,11 +109,25 @@ def verify_runtime_assets() -> None:
         "face_recognition_sface_2021dec.onnx",
         "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
     )
+    verify_asset(
+        Path("/models/text-detector"),
+        TEXT_DETECTOR_REVISION,
+        "inference.onnx",
+        "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8",
+    )
+    verify_asset(
+        Path("/models/text-recognizer"),
+        TEXT_RECOGNIZER_REVISION,
+        "inference.onnx",
+        "7888113072263cb471b93f66dd5e2ad70548dc526fa1ace760d0d973dd121498",
+    )
     for revision in (
         SIGLIP_REVISION,
         OBJECT_REVISION,
         FACE_DETECTOR_REVISION,
         FACE_RECOGNIZER_REVISION,
+        TEXT_DETECTOR_REVISION,
+        TEXT_RECOGNIZER_REVISION,
     ):
         assert revision in notice
 
@@ -151,6 +169,17 @@ def load_photo(
 def get_empty_photo() -> bytes:
     output = io.BytesIO()
     Image.new("RGB", (320, 320), "black").save(output, format="JPEG")
+    return output.getvalue()
+
+
+def get_sign_photo() -> bytes:
+    image = Image.new("RGB", (900, 300), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.load_default(64)
+    draw.text((40, 40), "HLAVNI NADRAZI", fill="black", font=font)
+    draw.text((40, 160), "Total 249,50", fill="black", font=font)
+    output = io.BytesIO()
+    image.save(output, format="JPEG", quality=85)
     return output.getvalue()
 
 
@@ -202,14 +231,19 @@ def verify_embeddings(corpus: Path, manifest: dict[str, Any]) -> dict[str, objec
 def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
     descriptor = get_json("/vision/plugin.json")
     assert descriptor["name"] == "inferenceVision"
-    assert descriptor["version"] == "1.1.0"
+    assert descriptor["version"] == "1.2.0"
     assert descriptor["apiVersion"] == "1.0"
     capabilities = descriptor["capabilities"]
     assert isinstance(capabilities, list)
-    assert [item["name"] for item in capabilities] == ["objects", "faces"]
+    assert [item["name"] for item in capabilities] == [
+        "objects",
+        "faces",
+        "text",
+    ]
     assert [item["entrySuffix"] for item in capabilities] == [
         "objects.json",
         "faces.json",
+        "text.json",
     ]
     cat_name = manifest["positive_object"]
     cat = load_photo(corpus, manifest, cat_name)
@@ -257,6 +291,17 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
         "image/jpeg",
     )
     assert empty_faces["data"] == []
+    sign = get_sign_photo()
+    text = get_json("/vision/extract?capability=text", sign, "image/jpeg")
+    assert text["srcSha1sum"] == hashlib.sha1(sign).hexdigest()
+    assert text["model"] == "pp-ocr"
+    assert text["version"] == (
+        f"{TEXT_DETECTOR_MODEL}@{TEXT_DETECTOR_REVISION}"
+        f"+{TEXT_RECOGNIZER_MODEL}@{TEXT_RECOGNIZER_REVISION}"
+    )
+    assert text["data"] == "HLAVNI NADRAZI\nTotal 249,50"
+    empty_text = get_json("/vision/extract?capability=text", empty, "image/jpeg")
+    assert empty_text["data"] == ""
     return {
         "cat": cat_name,
         "cat_score": max(item["score"] for item in cats),

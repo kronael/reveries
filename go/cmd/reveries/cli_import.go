@@ -40,6 +40,10 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 		return err
 	}
 	options := configuredImportOptions(config, sources, extractorOptions, services)
+	options.Logf = func(format string, values ...any) {
+		// a closed stderr has nowhere left to report to
+		_, _ = fmt.Fprintf(runtime.err, format+"\n", values...)
+	}
 	report := func(result gallerypipeline.ImportResult, runErr error) error {
 		if runErr == nil {
 			_, err := fmt.Fprintf(runtime.out, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)

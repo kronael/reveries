@@ -111,6 +111,28 @@ describe('minimal gallery tasks', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
   })
 
+  it('shows the text in a photo as selectable lines under one heading', async () => {
+    seed()
+    const plugin = {inferenceVision: {text: {data: 'PRAHA\nHLAVNÍ NÁDRAŽÍ'}}}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', plugin}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    expect(await screen.findByRole('heading', {name: 'Text in the photo'})).toBeTruthy()
+    const text = screen.getByText(/HLAVNÍ NÁDRAŽÍ/)
+    expect(text.innerText).toBe('PRAHA\nHLAVNÍ NÁDRAŽÍ')
+    expect(getComputedStyle(text).userSelect).not.toBe('none')
+  })
+
+  it('shows no text heading for a photo without text', async () => {
+    seed()
+    const plugin = {inferenceVision: {text: {data: ''}}}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', plugin}))))
+    renderGallery('/view/one')
+    await menuAction('Details')
+    await screen.findByText('Technical details')
+    expect(screen.queryByRole('heading', {name: 'Text in the photo'})).toBeNull()
+  })
+
   /** Useful metadata remains visible without sentinel values or duplicate downloads. */
   it('keeps metadata and original choices in their single owning surfaces', async () => {
     seed()

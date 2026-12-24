@@ -385,3 +385,44 @@ moment before it takes 24 cards.
 - **Measured:** 2026-12-24, 100,000 photos, first request, gate memory limit, on the build VM: lane list 300 to 450 ms, one lane 140 to 170 ms. Not measured on arm64.
 - **Status:** open
 - **Fix:** measure on the live host first; then keep the album sizes per generation and user filter.
+
+## RV253 — A page of text that takes over 15 seconds is read only in part (2026-12-24, deliberate limit)
+
+Text recognition stops after 15 s, keeps the lines read so far and stores them as
+the photo's text, because the gallery allows 30 s for one request. Words further
+down such a page are not found.
+
+- **Severity:** low
+- **Scope:** `inference-api/text.py`, `MAX_READ_SECONDS`
+- **Measured:** 2026-12-24, 17 labelled photos, 0.46 s per photo with text on the build VM. Not measured on arm64.
+- **Status:** open
+- **Fix:** measure the slowest page on the live host; raise both limits when it needs more than 15 s.
+
+## RV254 — Text recognition edge cases after an upgrade (2026-12-24, open)
+
+An inference service that first answers more than five minutes after the gallery
+starts keeps its cached descriptor, so a new capability stays unused until the
+gallery restarts. A gallery configured with only previews above 1920 px can send
+one above the 8 MiB limit, and that photo's error stops the import batch, as the
+2 MiB limit did before. Filling 10,000 old photos rebuilds the catalogue 101 times.
+
+- **Severity:** low
+- **Scope:** plugin discovery, extraction, import
+- **Source:** `go/cmd/reveries/main.go` `discoverPlugins`, `inference-api/config.py`, `go/internal/pipeline/import.go`
+- **Measured:** Sol review 2026-12-24
+- **Status:** open
+- **Fix:** refresh a cached descriptor when the health probe first succeeds; skip a preview above the service's limit; widen the batches after measuring on the live host.
+
+## RV255 — Results can shift while the inference service recovers during paging (2026-12-24, open)
+
+When only some words of an `or` search get their description back between two
+pages, the list keeps the same notice and appends the shifted page, which can
+repeat or skip photos. Pictures that match two words of an `or` rank by the word
+that matched first.
+
+- **Severity:** low
+- **Scope:** `or` searches of plain words during an inference outage
+- **Source:** `packages/webapp/src/api/usePage.ts`, `go/internal/server/semantic.go`
+- **Measured:** Sol review 2026-12-24, by reading the code
+- **Status:** open
+- **Fix:** answer every page of one search from the same scope.

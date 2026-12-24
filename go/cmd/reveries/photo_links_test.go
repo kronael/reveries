@@ -40,7 +40,7 @@ func TestAPhotoLinkShowsOnePhotoWithoutAnAccount(t *testing.T) {
 		!strings.Contains(page, `<img src="beach-sunset/photo"`) {
 		t.Fatalf("page: %d %.900s", status, page)
 	}
-	for _, private := range []string{aliceEntry, "a.jpg", "alice", "family secret"} {
+	for _, private := range []string{aliceEntry, "a.jpg", "alice", "family secret", "nádraží"} {
 		if strings.Contains(page, private) {
 			t.Errorf("the public page names %q", private)
 		}

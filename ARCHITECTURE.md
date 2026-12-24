@@ -77,6 +77,10 @@ and `server.watchSources` settings default to true. The source watcher polls
 a stable source fingerprint, waits for a quiet period, keeps changes that
 occur during an import, and retries a failed import.
 
+When no new files are left, an import adds the artifacts that known photos lack, 100
+photos at a time, from stored previews. A library imported before a capability existed
+gets its field this way. A failure is logged and does not fail the import.
+
 The extractor uses ExifTool, FFmpeg, FFprobe, ImageMagick, libvips, and native
 Go image operations. It can also call registered HTTP services. The
 [pipeline](go/internal/extractor/pipeline.go) publishes cache updates only for
@@ -856,7 +860,7 @@ paths. See [MCP registration](go/cmd/reveries/mcp.go).
 ## Query paths
 
 All gallery searches run in Go. Search and suggestion routes match bare text
-against the entry's names, tags, folders, places and dates, and against the picture
+against the entry's names, tags, folders, places, dates and recognised text, and against the picture
 by similarity, and order it by relevance: text matches first, then pictures. Other
 queries default to ascending date order. Without the inference service, bare text
 matches by text alone and the answer carries a `notice`; it is not cached. The database
@@ -935,7 +939,9 @@ import, the server continues to serve the gallery and plugin inventory. A
 failed extraction leaves a failure manifest. See the
 [service loader](go/internal/plugins/service.go).
 
-Extraction sends a JPEG preview to `/extract?capability=<name>`. Reveries
+Extraction sends a JPEG preview to `/extract?capability=<name>`. A capability
+can declare `previewSize`; the gallery sends the largest stored preview within it, 800 px
+by default. Reveries
 validates the JSON response before it writes the artifact. Database mapping
 copies declared fields only from capabilities with the `database` hook. Missing
 source fields remain absent. The service scaffold names its capability

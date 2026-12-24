@@ -15,6 +15,11 @@ async function personalTagQuery(text: string) {
   }
 }
 
+/** Plain words without their punctuation, so that a sort order or a map area can join them. */
+function plainWords(text: string) {
+  return /[:=<>~"]|\(.*\)/.test(text) ? text : text.replace(/[^\p{L}\p{N}\p{M}._@/#'-]+/gu, ' ').trim()
+}
+
 export function SearchInput() {
   const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home,
     locationKey} = useAppContext()
@@ -29,7 +34,7 @@ export function SearchInput() {
     event.preventDefault()
     ref.current?.blur()
     const mine = ++lookup.current
-    void personalTagQuery(text).then(found => { if (mine === lookup.current) submit(found || text) })
+    void personalTagQuery(text).then(found => { if (mine === lookup.current) submit(found || plainWords(text)) })
   }}>
     <input ref={ref} aria-label="Search photos, tags, places" value={text}
       placeholder="Search" onFocus={() => { if (panel !== 'search') openPanel('search', true) }}

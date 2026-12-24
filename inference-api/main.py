@@ -13,13 +13,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from config import Settings, get_settings
 from contract import build_contract_router
 from routes import ApiError, Models, health, router
-from services import SERVICES, Adapter, Service
+from services import SERVICES, Adapter, Service, get_installed
 
 log = logging.getLogger(__name__)
 
 type ModelLoader = Callable[[Settings], Models]
 
-ALL_ADAPTERS = (Adapter.SIGLIP, Adapter.OBJECTS, Adapter.FACES)
+ALL_ADAPTERS = tuple(Adapter)
 
 
 def load_models(settings: Settings, adapters: tuple[Adapter, ...]) -> Models:
@@ -28,11 +28,13 @@ def load_models(settings: Settings, adapters: tuple[Adapter, ...]) -> Models:
     from faces import Faces
     from objects import Objects
     from siglip import Siglip
+    from text import Text
 
     return Models(
         siglip=Siglip.load(settings) if Adapter.SIGLIP in adapters else None,
         objects=Objects.load(settings) if Adapter.OBJECTS in adapters else None,
         faces=Faces.load(settings) if Adapter.FACES in adapters else None,
+        text=Text.load(settings) if Adapter.TEXT in adapters else None,
     )
 
 
@@ -157,7 +159,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         raise ValueError("INFERENCE_APPS names no sub-app")
     return create_inference_app(
         {
-            name: create_app(settings, service=service)
+            name: create_app(
+                settings, service=get_installed(service, settings.model_dir)
+            )
             for name, service in SERVICES.items()
             if name in settings.apps
         }

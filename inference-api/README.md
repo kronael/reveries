@@ -30,6 +30,7 @@ the plugin service contract:
 - `POST /extract?capability=semanticEmbeddings` — raw `image/jpeg`, `/embeddings`
 - `POST /extract?capability=objects` — raw `image/jpeg`, `/vision`
 - `POST /extract?capability=faces` — raw `image/jpeg`, `/vision`
+- `POST /extract?capability=text` — raw `image/jpeg`, `/vision`; declared only when the text models are installed
 - `POST /text-embed` — JSON `{"text":"sunset at beach"}`, `/embeddings`
 
 A route whose model belongs to the other sub-app answers 503

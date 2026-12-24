@@ -13,6 +13,7 @@ from httpx import Response
 from PIL import Image
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+import config
 from config import Settings
 from main import create_app
 from routes import Models
@@ -45,6 +46,15 @@ class FakeDetector:
         return self.result
 
 
+@dataclass
+class FakeText:
+    model_name: str = "pp-ocr"
+    version: str = "test-text"
+
+    def read(self, _: Image.Image) -> str:
+        return "PRAHA\nHLAVNÍ NÁDRAŽÍ"
+
+
 def get_settings() -> Settings:
     return Settings(
         model_dir=Path("/unused"),
@@ -56,6 +66,10 @@ def get_settings() -> Settings:
         face_detector_revision="revision",
         face_recognizer_model="test/recognizer",
         face_recognizer_revision="revision",
+        text_detector_model="test/text-detector",
+        text_detector_revision="revision",
+        text_recognizer_model="test/text-recognizer",
+        text_recognizer_revision="revision",
         host="127.0.0.1",
         port=3001,
         max_bytes=1024 * 1024,
@@ -194,6 +208,13 @@ def test_invalid_requests_have_stable_errors() -> None:
     assert disguised_png.json()["error"]["code"] == "invalid_image"
     assert media.status_code == 415
     assert media.json()["error"]["code"] == "unsupported_media_type"
+
+
+def test_accepts_the_largest_preview_the_gallery_sends(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MAX_BYTES", raising=False)
+    assert config.get_settings().max_bytes == 8 * 1024 * 1024
 
 
 def test_rejects_encoded_images_above_decoded_pixel_limit() -> None:

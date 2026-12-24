@@ -36,6 +36,7 @@ type RemoteCapability struct {
 	EntrySuffix string        `json:"entrySuffix"`
 	MediaTypes  []string      `json:"mediaTypes"`
 	Fields      []RemoteField `json:"fields"`
+	PreviewSize int           `json:"previewSize,omitempty"`
 }
 
 type RemoteDescriptor struct {
@@ -207,9 +208,23 @@ func LoadServicesInto(
 	return services, nil
 }
 
-// Retry discovers again only the services that have no descriptor yet.
+// Stale lists the service URLs that run on a cached descriptor because the
+// service did not answer. It may offer more by now.
+func (registry *Services) Stale() []string {
+	registry.registry.mu.RLock()
+	defer registry.registry.mu.RUnlock()
+	var stale []string
+	for _, service := range registry.registry.services {
+		if service.discoveryError != "" {
+			stale = append(stale, service.URL)
+		}
+	}
+	return stale
+}
+
+// Retry discovers again only the services that have no fresh descriptor yet.
 func (registry *Services) Retry(ctx context.Context) error {
-	pending := registry.registry.PendingServices()
+	pending := append(registry.registry.PendingServices(), registry.Stale()...)
 	if len(pending) == 0 {
 		return nil
 	}

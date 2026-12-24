@@ -7,6 +7,7 @@ type entryMetadata struct {
 	date      string
 	year      float64
 	tags      []string
+	text      string
 	hasDate   bool
 	hasTags   bool
 }
@@ -23,6 +24,7 @@ func PrepareEntry(entry *Entry) *Entry {
 	for index, tag := range tags {
 		metadata.tags[index] = ToLower(tag)
 	}
+	metadata.text = recognizedText(entry.Fields)
 	prepared := *entry
 	prepared.metadata = metadata
 	return &prepared

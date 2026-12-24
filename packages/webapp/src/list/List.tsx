@@ -60,7 +60,7 @@ export function List() {
       aria-label="Scroll through photos" aria-valuetext={date || undefined} min="0" max={page.total - 1} value={position}
       onChange={event => { scrolling(); setDragged(Number(event.target.value)) }} />}
     {page.total > 0 && <div className={`scrubber ${active || overview || dragged !== null ? 'active' : ''}`}
-      style={{'--at': position / Math.max(1, page.total - 1)} as CSSProperties}>
+      style={{'--at': overview ? 0.1 : position / Math.max(1, page.total - 1)} as CSSProperties}>
       <button className="date-pill" aria-label={`Browse dates: ${date}, ${position + 1} of ${page.total}`}
         aria-expanded={overview} onClick={() => setOverview(true)} onPointerMove={event => {
           if (event.buttons) setOverview(true)

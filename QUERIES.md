@@ -8,7 +8,7 @@ vector comparisons, and ordering.
 
 | Entry point | Query behavior |
 | --- | --- |
-| `GET /api/search.json` and `/api/suggest.json` | Bare text matches names, tags, folders, places and dates, and what a picture shows. Structured fields filter metadata |
+| `GET /api/search.json` and `/api/suggest.json` | Bare text matches names, tags, folders, places, dates and text in the photo, and what a picture shows. Structured fields filter metadata |
 | `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
 | MCP `search` | Uses the database API contract |
 | CLI query options | Use Go query execution with the command's compiled plugin context |
@@ -78,6 +78,7 @@ Plugins define their own operators. Semantic search requires `semantic:`.
 | `latitude`, `longitude` | Signed decimal coordinates | `=`, `!=`, `<`, `<=`, `>`, `>=` |
 | `lat`, `lon`, `lng` | Coordinate aliases | Same as coordinates |
 | `geo` | Alias that checks both latitude and longitude | Same as coordinates |
+| `text` | Text recognised in the photo. Matches from the start of a word, without case, accents or punctuation; `:`, `=` and `~` mean contains | `=`, `!=`, `~` |
 | `tag` | Any tag on the entry. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `object` | Any detected object class. Comparisons are case-insensitive | `=`, `!=`, `~` |
 

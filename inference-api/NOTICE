@@ -51,4 +51,9 @@ See licenses/yunet-MIT.txt.
 SFace, contributed by Yaoyao Zhong, ONNX conversion by Chengrui Wang,
 Apache-2.0:
 https://huggingface.co/opencv/face_recognition_sface/tree/3d7082438a6e4551e840c9b2bb60b71e8da4b524
+
+PP-OCRv6 tiny text detection and PP-OCRv5 mobile Latin text recognition,
+PaddlePaddle Authors, Apache-2.0:
+https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx/tree/2ba1506c0380b8f0b03dd142459aac66d4421f6c
+https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx/tree/89d3a50e2c27e2e7cceeab0e944c25c807d5db4f
 See licenses/models-Apache-2.0.txt for all Apache-2.0 model assets.

@@ -707,8 +707,8 @@ func TestVideoFFmpegArgumentsHonorConfiguredOptionsAndRotation(t *testing.T) {
 }
 
 func TestCapabilityDisableAliases(t *testing.T) {
-	disabled := []string{"similarDetection", "objectDetection", "faceDetection", "custom"}
-	for _, name := range []string{"semanticEmbeddings", "objects", "faces", "custom"} {
+	disabled := []string{"similarDetection", "objectDetection", "faceDetection", "textRecognition", "custom"}
+	for _, name := range []string{"semanticEmbeddings", "objects", "faces", "text", "custom"} {
 		if !capabilityDisabled(name, disabled) {
 			t.Errorf("%s was not disabled", name)
 		}

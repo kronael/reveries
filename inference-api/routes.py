@@ -41,6 +41,13 @@ class FaceAdapter(Protocol):
     def detect(self, image: Image.Image) -> list[dict[str, object]]: ...
 
 
+class TextAdapter(Protocol):
+    model_name: str
+    version: str
+
+    def read(self, image: Image.Image) -> str: ...
+
+
 new_slot = partial(asyncio.Semaphore, 1)
 
 
@@ -49,9 +56,11 @@ class Models:
     siglip: SiglipAdapter | None = None
     objects: ObjectAdapter | None = None
     faces: FaceAdapter | None = None
+    text: TextAdapter | None = None
     siglip_slot: asyncio.Semaphore = field(default_factory=new_slot)
     objects_slot: asyncio.Semaphore = field(default_factory=new_slot)
     faces_slot: asyncio.Semaphore = field(default_factory=new_slot)
+    text_slot: asyncio.Semaphore = field(default_factory=new_slot)
 
 
 class TextRequest(BaseModel):
@@ -213,5 +222,21 @@ async def faces(request: Request) -> dict[str, object]:
         "created": get_created(),
         "width": image.width,
         "height": image.height,
+        "data": data,
+    }
+
+
+@router.post("/text")
+async def text(request: Request) -> dict[str, object]:
+    models = get_models(request)
+    model = require_adapter(models.text, "text")
+    async with models.text_slot:
+        body, image = await read_image(request)
+        data = await run_in_threadpool(model.read, image)
+    return {
+        "srcSha1sum": hashlib.sha1(body).hexdigest(),
+        "model": model.model_name,
+        "version": model.version,
+        "created": get_created(),
         "data": data,
     }

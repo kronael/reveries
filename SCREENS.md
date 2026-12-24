@@ -173,6 +173,7 @@ does not enable debug. The annotation feature flag overrides local consent.
 Show annotations gates both overlays and raw face/object rows. Diagnostic Details
 states Debug annotations. Model labels, age/gender estimates, confidence and
 object classes appear only there. Normal Details contains none of those rows.
+Text in the photo lists the recognised lines there, only when a photo has any.
 People cards show automatic face groups and person names, with no dependency on debug overlays.
 
 Source flags govern downloads. UI flags never substitute

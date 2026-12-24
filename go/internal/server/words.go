@@ -5,10 +5,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/kronael/reveries/go/internal/query"
-	"golang.org/x/text/unicode/norm"
 )
 
 // wordsKey is what the search route turns bare text into: it matches the names,
@@ -21,31 +19,13 @@ var monthNames = [...][2]string{
 	{"september", "zari"}, {"october", "rijen"}, {"november", "listopad"}, {"december", "prosinec"},
 }
 
-// FoldText lowercases text and drops its diacritics, so that a name typed
-// without them is found.
-func FoldText(text string) string {
-	text = query.ToLower(text)
-	return strings.Map(func(letter rune) rune {
-		if unicode.Is(unicode.Mn, letter) {
-			return -1
-		}
-		return letter
-	}, norm.NFD.String(text))
-}
-
-func textWords(text string) []string {
-	return strings.FieldsFunc(FoldText(text), func(letter rune) bool {
-		return !unicode.IsLetter(letter) && !unicode.IsDigit(letter)
-	})
-}
-
 // hasWords reports whether each word starts a word of the entry's text, or is
 // the whole of it when shorter than three letters, or names its month.
 func hasWords(words []string, text, date string) bool {
 	if len(words) == 0 {
 		return false
 	}
-	have := textWords(text)
+	have := query.TextWords(text)
 	month := 0
 	if len(date) >= 7 {
 		month, _ = strconv.Atoi(date[5:7])
@@ -70,6 +50,18 @@ func entryDate(entry *query.Entry) string {
 // gallery browses, and then the rest by the similarity of their pictures.
 func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, error) {
 	return func(entries []*query.Entry) ([]*query.Entry, error) {
+		for _, entry := range entries {
+			for _, matchesText := range state.matchesText {
+				if state.named[entry] || len(state.matchesText) == 1 {
+					break
+				}
+				named, err := matchesText(entry)
+				if err != nil {
+					return nil, err
+				}
+				state.named[entry] = named
+			}
+		}
 		best := func(entry *query.Entry) float64 {
 			similarity := float64(-1)
 			if state.named[entry] {

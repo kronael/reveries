@@ -1,12 +1,13 @@
 import io
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from PIL import Image
-from test_api import FakeDetector, FakeSiglip, get_settings
+from test_api import FakeDetector, FakeSiglip, FakeText, get_settings
 
 from main import create_app
 from routes import Models
-from services import EMBEDDINGS_SERVICE, VISION_SERVICE
+from services import EMBEDDINGS_SERVICE, VISION_SERVICE, Adapter, get_installed
 
 
 def get_embeddings_models(_: object) -> Models:
@@ -21,6 +22,7 @@ def get_vision_models(_: object) -> Models:
             [{"bbox": [1.0, 2.0, 3.0, 4.0], "score": 0.9, "class": "cat"}],
         ),
         faces=FakeDetector("face-api", "unused", []),
+        text=FakeText(),
     )
 
 
@@ -58,17 +60,36 @@ def test_descriptor_carries_every_registration_detail() -> None:
     }
 
 
-def test_vision_declares_two_capabilities() -> None:
+def test_vision_declares_three_capabilities() -> None:
     with vision_client() as client:
         descriptor = client.get("/plugin.json").json()
 
     assert descriptor["name"] == "inferenceVision"
-    assert descriptor["version"] == "1.1.0"
-    assert [c["name"] for c in descriptor["capabilities"]] == ["objects", "faces"]
+    assert descriptor["version"] == "1.2.0"
+    assert [c["name"] for c in descriptor["capabilities"]] == [
+        "objects",
+        "faces",
+        "text",
+    ]
     assert [c["entrySuffix"] for c in descriptor["capabilities"]] == [
         "objects.json",
         "faces.json",
+        "text.json",
     ]
+    assert [c["previewSize"] for c in descriptor["capabilities"]] == [800, 800, 1920]
+
+
+def test_vision_without_text_models_declares_what_it_declared_before(
+    tmp_path: Path,
+) -> None:
+    service = get_installed(VISION_SERVICE, tmp_path)
+
+    assert service.adapters == (Adapter.OBJECTS, Adapter.FACES)
+    assert [c.name for c in service.capabilities] == ["objects", "faces"]
+
+    Path(tmp_path, "text-recognizer").mkdir()
+    assert get_installed(VISION_SERVICE, tmp_path) == VISION_SERVICE
+    assert get_installed(EMBEDDINGS_SERVICE, tmp_path) == EMBEDDINGS_SERVICE
 
 
 def test_extract_selects_the_named_capability() -> None:
@@ -85,6 +106,15 @@ def test_extract_selects_the_named_capability() -> None:
             headers={"content-type": "image/jpeg"},
         )
 
+        text = client.post(
+            "/extract?capability=text",
+            content=image,
+            headers={"content-type": "image/jpeg"},
+        )
+
+    assert text.json()["model"] == "pp-ocr"
+    assert text.json()["version"] == "test-text"
+    assert text.json()["data"] == "PRAHA\nHLAVNÍ NÁDRAŽÍ"
     assert objects.json()["model"] == "cocossd"
     assert objects.json()["data"][0]["class"] == "cat"
     assert faces.json()["model"] == "face-api"

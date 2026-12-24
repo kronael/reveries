@@ -180,3 +180,13 @@ func TestAMatchInTheChosenAlbumStillLeadsToItsOwnSmallerAlbum(t *testing.T) {
 		t.Errorf("lanes = %v", got)
 	}
 }
+
+func TestSimilarSaysNothingWhenTheMatchIsInTheSameAlbum(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		discoverEntry(1, "2024-05-01T10:00:00Z", "a.jpg", []string{"Trip"}, "[1,0]"),
+		discoverEntry(2, "2024-05-02T10:00:00Z", "b.jpg", []string{"Trip"}, "[1,0.1]"),
+	})
+	if page := discoverPage(t, gallery, "/api/suggest.json?browse=similar:"+discoverID(1), ""); len(page.Sections) != 1 || page.Note != "" {
+		t.Errorf("lanes %v, note %q", discoverKeys(page), page.Note)
+	}
+}

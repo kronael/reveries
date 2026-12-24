@@ -46,6 +46,7 @@ class Capability:
     fields: tuple[FieldPath, ...]
     schema: dict[str, Any]
     extract: ExtractHandler
+    preview_size: int
 
 
 IMAGE_MEDIA_TYPES = ("image", "rawImage")
@@ -140,6 +141,17 @@ FACES_SCHEMA: dict[str, Any] = {
 }
 
 
+TEXT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "required": ["srcSha1sum", "model", "version", "created", "data"],
+    "properties": {
+        **_IDENTITY_PROPERTIES,
+        "version": {"type": "string"},
+        "data": {"type": "string"},
+    },
+}
+
+
 def _select(by_name: dict[str, Capability], capability: str | None) -> Capability:
     if capability is None:
         if len(by_name) == 1:
@@ -174,6 +186,7 @@ def describe(
                     {"from": field.source, "to": field.target}
                     for field in capability.fields
                 ],
+                "previewSize": capability.preview_size,
             }
             for capability in capabilities
         ],

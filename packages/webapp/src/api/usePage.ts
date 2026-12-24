@@ -38,6 +38,15 @@ export function usePage(query: string, around: string, slideshow: boolean) {
         if (sequence.current !== token)
           return undefined
         const previous = current.current
+        if (mode !== 'reset' && result.notice !== previous.notice) {
+          const shown = previous.items[firstVisible.current - previous.offset]?.id || ''
+          const fresh = await search(query, 0, shown, controller.current!.signal, 200, slideshow)
+          firstVisible.current = fresh.offset + Math.max(0, fresh.items.findIndex(item => item.id === shown))
+          current.current = fresh
+          setPage(fresh)
+          setRevision(value => value + 1)
+          return fresh
+        }
         const next = mode === 'reset' ? result : {
           ...result,
           offset: mode === 'before' ? result.offset : previous.offset,

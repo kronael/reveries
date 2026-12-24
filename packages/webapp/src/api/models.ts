@@ -84,6 +84,7 @@ export interface Entry extends Omit<Item, 'play'> {
   faces?: Face[]
   objects?: (Face & {class: string, score: number})[]
   tagQueries?: {name: string, query?: string, error?: string}[]
+  plugin?: {inferenceVision?: {text?: {data: string}}}
   comments?: {id: string, name?: string, date: string, text: string, own: boolean}[]
   share?: {name: string, url: string, expires: string}
 }

@@ -281,6 +281,8 @@ func newHTTPServer(address string, handler http.Handler) *http.Server {
 
 var pluginRetryInterval = 5 * time.Second
 
+var pluginStaleWait = 5 * time.Minute
+
 func serveWithContext(
 	ctx context.Context,
 	gallery *Gallery,
@@ -395,10 +397,12 @@ func serveWithContext(
 }
 
 // discoverPlugins retries the services without a descriptor every
-// pluginRetryInterval. A registration error ends the server, as it does at
-// start.
+// pluginRetryInterval, and for pluginStaleWait also those that run on a cached
+// one, so that an upgraded service that starts late is known before the first
+// import. A registration error ends the server, as it does at start.
 func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
-	for services != nil && len(services.Pending()) > 0 {
+	stale := time.Now().Add(pluginStaleWait)
+	for services != nil && (len(services.Pending()) > 0 || len(services.Stale()) > 0 && time.Now().Before(stale)) {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -407,7 +411,7 @@ func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Se
 		if err := services.Retry(ctx); err != nil {
 			return fmt.Errorf("plugin discovery: %w", err)
 		}
-		if len(services.Pending()) == 0 {
+		if len(services.Pending())+len(services.Stale()) == 0 {
 			gallery.logf("plugin discovery complete")
 		}
 	}
@@ -755,7 +759,7 @@ func (gallery *Gallery) staticAssets(next http.Handler) http.Handler {
 				server.ServeOpenFile(writer, request, handle, info)
 				return
 			}
-			if filepath.Ext(request.URL.Path) != "" {
+			if filepath.Ext(request.URL.Path) != "" && !strings.HasPrefix(request.URL.Path, "/search/") {
 				writeError(writer, http.StatusNotFound, "File not found")
 				return
 			}

@@ -34,7 +34,7 @@ WORKDIR /srv/app/reveries-inference-api
 
 COPY --from=base /srv/app/reveries-inference-api/.venv .venv
 COPY --from=models --chown=reveries:reveries /models /models
-COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py ./
+COPY config.py contract.py faces.py main.py model_utils.py objects.py routes.py services.py siglip.py text.py ./
 COPY LICENSE NOTICE ./
 COPY licenses/ licenses/
 

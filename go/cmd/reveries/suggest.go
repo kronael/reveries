@@ -82,7 +82,7 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 		answer(writer, request, generation, body)
 		return
 	}
-	prefix := server.FoldText(params.Get("text"))
+	prefix := query.FoldText(params.Get("text"))
 	user, _ := gallery.requestUser(request)
 	tags := map[*suggestion]*suggestion{}
 	directories := map[*suggestion]*suggestion{}

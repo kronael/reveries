@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +68,34 @@ func TestSearchTransformsKeepBooleanStructure(t *testing.T) {
 		if value := query.StringifyAST(got); value != want {
 			t.Errorf("%q = %s, want %s", text, value, want)
 		}
+	}
+}
+
+func TestSearchWordsFindTextInAPhoto(t *testing.T) {
+	stub := newEmbeddingStub(t, map[string]stubAnswer{
+		"nadrazi praha": vectorAnswer("test", 1, 0),
+	})
+	executor := newSemanticExecutor(t, stub.URL, time.Second)
+	sign := embeddedEntry(t, "sign", stored("test", 2, "[0,1]"))
+	sign.Fields["plugin"] = map[string]any{"inferenceVision": map[string]any{
+		"text": map[string]any{"data": "Praha\nHlavní nádraží"},
+	}}
+	partial := embeddedEntry(t, "partial", stored("test", 2, "[0,1]"))
+	partial.Fields["plugin"] = map[string]any{"inferenceVision": map[string]any{
+		"text": map[string]any{"data": "Praha"},
+	}}
+	alike := embeddedEntry(t, "alike", stored("test", 2, "[1,0]"))
+	queryContext := NewQueryContext(nil, silent)
+	queryContext.Plugin["search"] = true
+	result, err := executor.Execute(context.Background(), []*query.Entry{sign, partial, alike}, "nadrazi praha", queryContext)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := []any{}
+	for _, entry := range result.Entries {
+		found = append(found, entry.Fields["id"])
+	}
+	if len(found) != 2 || !slices.Contains(found, any("sign")) || !slices.Contains(found, any("alike")) {
+		t.Fatalf("found = %v, want sign and alike", found)
 	}
 }

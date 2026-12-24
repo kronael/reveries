@@ -15,6 +15,10 @@ def get_settings() -> Settings:
         face_detector_revision="detector-revision",
         face_recognizer_model="opencv/sface",
         face_recognizer_revision="recognizer-revision",
+        text_detector_model="paddle/detector",
+        text_detector_revision="text-detector-revision",
+        text_recognizer_model="paddle/recognizer",
+        text_recognizer_revision="text-recognizer-revision",
         host="127.0.0.1",
         port=3001,
         max_bytes=1024,
@@ -23,7 +27,7 @@ def get_settings() -> Settings:
     )
 
 
-def test_downloads_pinned_models_and_only_runtime_face_assets() -> None:
+def test_downloads_pinned_models_and_only_runtime_assets() -> None:
     calls: list[dict[str, object]] = []
 
     def record_download(**kwargs: object) -> None:
@@ -55,5 +59,17 @@ def test_downloads_pinned_models_and_only_runtime_face_assets() -> None:
             "revision": "recognizer-revision",
             "local_dir": Path("/models/face-recognizer"),
             "allow_patterns": ["face_recognition_sface_2021dec.onnx"],
+        },
+        {
+            "repo_id": "paddle/detector",
+            "revision": "text-detector-revision",
+            "local_dir": Path("/models/text-detector"),
+            "allow_patterns": ["inference.onnx"],
+        },
+        {
+            "repo_id": "paddle/recognizer",
+            "revision": "text-recognizer-revision",
+            "local_dir": Path("/models/text-recognizer"),
+            "allow_patterns": ["inference.onnx", "inference.yml"],
         },
     ]

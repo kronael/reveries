@@ -20,6 +20,7 @@ export function Details() {
   const date = formatDayTime(entry.date, config.format)
   const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
+  const text = entry.plugin?.inferenceVision?.text?.data
   const exposure = [entry.iso && entry.iso > 0 ? `ISO ${entry.iso}` : '',
     entry.aperture && entry.aperture > 0 ? `Aperture ${entry.aperture}` : '',
     entry.ShutterSpeedRaw && !/^unknown$/i.test(entry.ShutterSpeedRaw) ? `Shutter ${entry.ShutterSpeedRaw}` : '',
@@ -49,6 +50,7 @@ export function Details() {
         onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button></p>)}
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
+    {text && <section><h3>Text in the photo</h3><p className="photo-text">{text}</p></section>}
     <details><summary>Technical details</summary><p>{entry.id} · {entry.type}</p></details>
     {window.__homeGallery?.user?.editable && entry.type === 'image' && entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}

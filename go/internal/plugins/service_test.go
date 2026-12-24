@@ -679,3 +679,53 @@ func TestBrowserDatabaseMapperDoesNotOwnServerFields(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryReplacesACachedDescriptorWhenTheServiceAnswers(t *testing.T) {
+	version := atomic.Value{}
+	version.Store("1.1.0")
+	var down atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		if down.Load() {
+			http.Error(writer, "warming", http.StatusServiceUnavailable)
+			return
+		}
+		switch request.URL.Path {
+		case "/plugin.json":
+			value := descriptor("vision")
+			value.Version = version.Load().(string)
+			writePluginJSON(t, writer, value)
+		case "/extract.schema.json":
+			writePluginJSON(t, writer, map[string]any{"type": "object"})
+		default:
+			writePluginJSON(t, writer, map[string]any{"ready": true})
+		}
+	}))
+	defer server.Close()
+	options := ServiceOptions{CacheFile: filepath.Join(t.TempDir(), "plugins.json")}
+	load := func() *Services {
+		services, err := LoadServicesInto(context.Background(), NewExtensionRegistry(), []string{server.URL}, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return services
+	}
+	if stale := load().Stale(); len(stale) != 0 {
+		t.Fatalf("a fresh service is stale: %v", stale)
+	}
+	down.Store(true)
+	services := load()
+	if len(services.Pending()) != 0 || len(services.Stale()) != 1 {
+		t.Fatalf("pending %v, stale %v", services.Pending(), services.Stale())
+	}
+	if err := services.Retry(context.Background()); err != nil || len(services.Stale()) != 1 {
+		t.Fatalf("retry while down: %v, stale %v", err, services.Stale())
+	}
+	version.Store("1.2.0")
+	down.Store(false)
+	if err := services.Retry(context.Background()); err != nil || len(services.Stale()) != 0 {
+		t.Fatalf("retry: %v, stale %v", err, services.Stale())
+	}
+	if service, found := services.Service("vision"); !found || service.Descriptor.Version != "1.2.0" {
+		t.Errorf("service = %+v", service)
+	}
+}

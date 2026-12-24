@@ -196,8 +196,17 @@ func (executor *QueryExecutor) Execute(
 	// operator, so punctuation and a dangling "or" are no syntax error there.
 	if err != nil && queryContext.Plugin["search"] == true &&
 		!strings.ContainsAny(text, ":=<>~") && strings.IndexFunc(text, isWordRune) >= 0 {
-		parsed, err = &query.Node{Type: "query", HasValue: true,
-			Value: &query.Node{Type: "text", Value: text, HasValue: true}}, nil
+		words, order := text, ""
+		if start := strings.LastIndex(strings.ToLower(text), " order by "); start >= 0 && len(strings.ToLower(text)) == len(text) {
+			words, order = text[:start], text[start:]
+		}
+		var ordered *query.Node
+		ordered, err = query.Parse(order)
+		if err == nil {
+			parsed = &query.Node{Type: "query", HasValue: true,
+				Value:      &query.Node{Type: "text", Value: words, HasValue: true},
+				HasOrderBy: ordered.HasOrderBy, OrderBy: ordered.OrderBy}
+		}
 	}
 	if err != nil {
 		return nil, &QueryError{

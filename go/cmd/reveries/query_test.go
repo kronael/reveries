@@ -406,6 +406,16 @@ func TestAShareAddressesTheForwardedHost(t *testing.T) {
 	}
 }
 
+func TestAFileNameSearchReloads(t *testing.T) {
+	routes := newRoutes(t, "")
+	if response := (call{path: "/search/IMG_1234.jpg", peer: loopback}).serve(routes); response.Code != http.StatusOK {
+		t.Errorf("status %d", response.Code)
+	}
+	if response := (call{path: "/missing.jpg", peer: loopback}).serve(routes); response.Code != http.StatusNotFound {
+		t.Errorf("a missing asset: status %d", response.Code)
+	}
+}
+
 func TestAnOldShareAddressOpensThePhoto(t *testing.T) {
 	routes := newRoutes(t, "")
 	for _, path := range []string{"/share/0123456", "/share/0123456/"} {

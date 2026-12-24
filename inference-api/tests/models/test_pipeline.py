@@ -365,6 +365,18 @@ def _verify_face_artifacts(
     return detections
 
 
+def _verify_text_artifacts(documents: dict[str, dict], settings: Settings) -> None:
+    version = (
+        f"{settings.text_detector_model}@{settings.text_detector_revision}"
+        f"+{settings.text_recognizer_model}@{settings.text_recognizer_revision}"
+    )
+    for document in documents.values():
+        assert document["model"] == "pp-ocr"
+        assert document["version"] == version
+        assert isinstance(document["data"], str)
+    assert any(document["data"] for document in documents.values())
+
+
 def _verify_database(
     database: Path,
     sha1_by_name: dict[str, str],
@@ -413,6 +425,8 @@ def _verify_database(
         assert isinstance(vision["objects"]["data"], list)
         assert vision["faces"]["descriptorModel"] == descriptor_model
         assert isinstance(vision["faces"]["data"], list)
+        assert vision["text"]["model"] == "pp-ocr"
+        assert isinstance(vision["text"]["data"], str)
     assert object_detections > 0
     assert face_detections > 0
     return {
@@ -522,8 +536,8 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         _assert_descriptor(
             read_json(f"{vision_url}/plugin.json", 2.0),
             "inferenceVision",
-            "1.1.0",
-            {"objects": "objects.json", "faces": "faces.json"},
+            "1.2.0",
+            {"objects": "objects.json", "faces": "faces.json", "text": "text.json"},
         )
         _write_config(
             embeddings_config,
@@ -661,6 +675,11 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         sha1_by_name,
         "faces.json",
     )
+    texts, text_evidence = _artifact_documents(
+        storage,
+        sha1_by_name,
+        "text.json",
+    )
     _verify_semantic_artifacts(semantic, storage, sha1_by_name, settings)
     object_detections = _verify_object_artifacts(
         objects,
@@ -675,6 +694,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         sha1_by_name,
         settings,
     )
+    _verify_text_artifacts(texts, settings)
     database_evidence = _verify_database(database, sha1_by_name, settings)
     failure_manifest = storage / "extraction-failures.ndjson"
     assert failure_manifest.is_file()
@@ -689,6 +709,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             "semantic-embeddings.json": semantic_evidence,
             "objects.json": object_evidence,
             "faces.json": face_evidence,
+            "text.json": text_evidence,
             "object_detections": object_detections,
             "face_detections": face_detections,
         },

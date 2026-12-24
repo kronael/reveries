@@ -111,7 +111,7 @@ func (lane *similarLane) arrange() {
 
 func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryGeneration,
 	entries []*query.Entry, scope, order string, chosen *entryMetadata, ranks bool,
-) ([]*similarLane, error) {
+) ([]*similarLane, bool, error) {
 	user, _ := gallery.requestUser(request)
 	moments := similarMoments{user: user, tags: !gallery.browseFlag("tag"),
 		datesEnabled: !gallery.browseFlag("date")}
@@ -144,7 +144,7 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 		return nil
 	}
 	if err := add(chosen); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	var ranked []*query.Entry
 	if ranks {
@@ -152,9 +152,10 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 		ranked, err = gallery.query(request, generation.entries,
 			browseQuery(scope, "", "similar:"+chosen.item.ID)+" order by similar desc")
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
+	matched := false
 	for _, entry := range ranked {
 		metadata := generation.metadata[entry]
 		if len(lanes) == similarLaneLimit {
@@ -163,8 +164,9 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 		if metadata.item.ID == chosen.item.ID {
 			continue
 		}
+		matched = true
 		if err := add(metadata); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	for _, entry := range entries {
@@ -181,7 +183,7 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 	for _, lane := range lanes {
 		lane.arrange()
 	}
-	return lanes, nil
+	return lanes, matched, nil
 }
 
 func (gallery *Gallery) visiblePhoto(request *http.Request,
@@ -235,7 +237,7 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 	if start == nil {
 		return browsePage{}, 404, errors.New("entry not found")
 	}
-	lanes, err := gallery.similarLanes(request, generation, entries, scope, order,
+	lanes, matched, err := gallery.similarLanes(request, generation, entries, scope, order,
 		generation.metadata[start], !isLane)
 	if err != nil {
 		return browsePage{}, 500, err
@@ -259,7 +261,7 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 		}
 		if seed.Embedding() == nil && len(seed.SimilarityHash().Data) == 0 {
 			page.Note = "This photo has not been analysed yet, so similar photos cannot be found."
-		} else if len(lanes) == 1 {
+		} else if !matched {
 			page.Note = "No other photos look similar to this one."
 		}
 	}

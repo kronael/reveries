@@ -103,7 +103,7 @@ func previewWidthRunner(ctx context.Context, name string, arguments ...string) (
 	return nil, errors.Join(jpeg.Encode(handle, image.NewRGBA(image.Rect(0, 0, width, width/2)), nil), handle.Close())
 }
 
-func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
+func previewWidthService(t *testing.T, previewSize int) (*httptest.Server, func() []int) {
 	t.Helper()
 	var mutex sync.Mutex
 	widths := []int{}
@@ -114,6 +114,7 @@ func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
 				Name: "probe", Version: "1.0.0", APIVersion: "1.0",
 				Capabilities: []plugins.RemoteCapability{{
 					Name: "probe", Hooks: []string{"extractor"}, EntrySuffix: "probe.json", MediaTypes: []string{"image"},
+					PreviewSize: previewSize,
 				}},
 			})
 		case "/extract.schema.json":
@@ -141,25 +142,29 @@ func previewWidthService(t *testing.T) (*httptest.Server, func() []int) {
 	}
 }
 
-// A service plugin receives the 800 px preview whether or not the previews
-// already exist from an earlier run.
-func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
-	for _, resumed := range []bool{false, true} {
-		name := "fresh"
-		if resumed {
-			name = "resumed"
-		}
-		t.Run(name, func(t *testing.T) {
+// A service plugin receives the preview size it declares, 800 px by default,
+// whether or not the previews already exist from an earlier run.
+func TestRemoteServiceReceivesItsPreviewSizeOnFreshAndResumedRuns(t *testing.T) {
+	for _, test := range []struct {
+		name           string
+		resumed        bool
+		declared, want int
+	}{
+		{"fresh", false, 0, 800},
+		{"resumed", true, 0, 800},
+		{"declared", false, 1920, 1920},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			indexFile, _ := createPipelineIndex(t, root, "one.jpg")
 			storageDir := filepath.Join(root, "storage")
 			runner := runnerFunc(previewWidthRunner)
-			if resumed {
+			if test.resumed {
 				if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner}); err != nil {
 					t.Fatal(err)
 				}
 			}
-			server, widths := previewWidthService(t)
+			server, widths := previewWidthService(t, test.declared)
 			services, err := plugins.LoadServices(context.Background(), []string{server.URL}, plugins.ServiceOptions{})
 			if err != nil {
 				t.Fatal(err)
@@ -167,8 +172,8 @@ func TestRemoteServiceReceivesThe800PreviewOnFreshAndResumedRuns(t *testing.T) {
 			if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: runner, Services: services}); err != nil {
 				t.Fatal(err)
 			}
-			if got := widths(); len(got) != 1 || got[0] != 800 {
-				t.Fatalf("service received preview widths %v, want [800]", got)
+			if got := widths(); len(got) != 1 || got[0] != test.want {
+				t.Fatalf("service received preview widths %v, want [%d]", got, test.want)
 			}
 		})
 	}
@@ -244,7 +249,7 @@ func TestInferencePreviewFallsBackToTheSmallestLargerPreview(t *testing.T) {
 			if test.want != "" {
 				want = filepath.Join("dir", test.want)
 			}
-			if got := inferencePreview(&storage.Entry{Files: test.files}, "dir"); got != want {
+			if got := inferencePreview(&storage.Entry{Files: test.files}, "dir", inferencePreviewSize); got != want {
 				t.Fatalf("inferencePreview = %q, want %q", got, want)
 			}
 		})

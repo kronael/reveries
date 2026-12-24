@@ -133,7 +133,8 @@
                     "enum": [
                       "similarDetection",
                       "objectDetection",
-                      "faceDetection"
+                      "faceDetection",
+                      "textRecognition"
                     ]
                   }
                 ]

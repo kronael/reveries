@@ -156,6 +156,7 @@ func assembleCompare(node *Node, context *Context) error {
 	}
 	rightTag := ToLower(text)
 	rightYear := jsNumber(text)
+	rightText := foldPhrase(text)
 	node.Filter = func(entry *Entry) (bool, error) {
 		if entry.metadata != nil {
 			switch {
@@ -165,6 +166,8 @@ func assembleCompare(node *Node, context *Context) error {
 			case kind == CompareDateField && node.Key == "year":
 				return CompareNumbers(entry.metadata.year, node.Operation,
 					rightYear), nil
+			case kind == CompareRecognizedText:
+				return compareRecognizedText(entry.metadata.text, node.Operation, rightText), nil
 			}
 		}
 		return compareEntry(entry.Fields, node.Key, node.Operation, text, kind), nil

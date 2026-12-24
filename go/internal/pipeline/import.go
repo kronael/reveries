@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -17,6 +18,11 @@ import (
 	"github.com/kronael/reveries/go/internal/extractor"
 	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/plugins"
+)
+
+const (
+	missingBatch     = 100
+	maxFailedBatches = 3
 )
 
 // Source is one source directory and its durable index.
@@ -69,20 +75,23 @@ type WatchOptions struct {
 }
 
 // Import publishes the database and commits online index journals after each
-// batch. Sources must not share an index file. If a batch fails, Import removes
+// batch. With no new files left, it adds the artifacts that known entries lack,
+// a batch at a time; a failure there is logged and does not fail the import.
+// Sources must not share an index file. If a batch fails, Import removes
 // its auto-named journals and keeps caller-named journals for recovery.
 func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 	if len(options.Sources) == 0 {
 		return ImportResult{}, errors.New("import requires at least one source")
 	}
-	indexFiles := map[string]bool{}
+	indexFiles := []string{}
 	for _, source := range options.Sources {
-		if indexFiles[source.IndexFile] {
+		if slices.Contains(indexFiles, source.IndexFile) {
 			return ImportResult{}, fmt.Errorf("sources share index file %s", source.IndexFile)
 		}
-		indexFiles[source.IndexFile] = true
+		indexFiles = append(indexFiles, source.IndexFile)
 	}
 	var result ImportResult
+	failed, failedBatches := 0, 0
 	for {
 		batch, err := importBatch(ctx, options)
 		if err != nil {
@@ -92,10 +101,53 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		result.Extracted += batch.Extracted
 		result.Entries = batch.Entries
 		result.Changed = result.Changed || batch.Changed
-		if !batch.hasMore {
+		if batch.hasMore {
+			continue
+		}
+		missing, err := extractMissing(ctx, options, indexFiles, failed)
+		if err != nil {
+			return result, err
+		}
+		failures := countFailedEntries(missing.Failures)
+		failedBatches++
+		if missing.Processed > failures {
+			failedBatches = 0
+		}
+		if missing.Processed == 0 || failedBatches == maxFailedBatches {
 			return result, nil
 		}
+		result.Extracted += missing.Processed - failures
+		failed += failures
 	}
+}
+
+func extractMissing(
+	ctx context.Context, options ImportOptions, indexFiles []string, skip int,
+) (extractor.PipelineResult, error) {
+	extractOptions := options.Extractor
+	extractOptions.IndexFiles = indexFiles
+	extractOptions.StorageDir = options.StorageDir
+	extractOptions.Services = options.Services
+	extractOptions.Now = options.Now
+	extractOptions.MissingRemote = true
+	extractOptions.Skip = skip
+	extractOptions.Limit = missingBatch
+	result, err := extractor.RunPipeline(ctx, extractOptions)
+	if err != nil && len(result.Failures) > 0 {
+		if options.Logf != nil {
+			options.Logf("Add missing fields to %d existing photos: %s", countFailedEntries(result.Failures), err)
+		}
+		return result, nil
+	}
+	return result, err
+}
+
+func countFailedEntries(failures []extractor.Failure) int {
+	entries := map[string]bool{}
+	for _, failure := range failures {
+		entries[failure.Entry] = true
+	}
+	return len(entries)
 }
 
 func importBatch(ctx context.Context, options ImportOptions) (importBatchResult, error) {

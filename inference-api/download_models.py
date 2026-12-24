@@ -37,6 +37,18 @@ def download_models(
             settings.model_dir / "face-recognizer",
             ["face_recognition_sface_2021dec.onnx"],
         ),
+        (
+            settings.text_detector_model,
+            settings.text_detector_revision,
+            settings.model_dir / "text-detector",
+            ["inference.onnx"],
+        ),
+        (
+            settings.text_recognizer_model,
+            settings.text_recognizer_revision,
+            settings.model_dir / "text-recognizer",
+            ["inference.onnx", "inference.yml"],
+        ),
     ]
     for repo, revision, path, allow_patterns in downloads:
         download_fn(

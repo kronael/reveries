@@ -183,6 +183,10 @@ webapp:
 This development example is an open instance because it has no `server.auth`
 users. Caption generation is deferred.
 
+The inference service also reads the text in a photo, for search and Details. After an
+upgrade, the next import reads the photos already in the gallery, which can take hours on a
+small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
+
 ### Access
 
 Users make a gallery private. Each user has a filter, and the server ANDs it

@@ -28,7 +28,7 @@ const (
 	wordsEmbedWait = 5 * time.Second
 
 	descriptionsUnavailable = "Description search is unavailable. " +
-		"These results match only names, tags, folders, places and dates."
+		"These results match only names, tags, folders, places, dates and text in photos."
 )
 
 // SemanticQuery answers the explicit semantic: term of a query: the text is
@@ -74,6 +74,7 @@ type semanticState struct {
 	comparisons map[*query.Node]*semanticScore
 	scores      []*semanticScore
 	named       map[*query.Entry]bool
+	matchesText []func(*query.Entry) (bool, error)
 }
 
 // NewSemanticQuery builds the plugin for the inference service at
@@ -388,13 +389,19 @@ func (semantic *SemanticQuery) HandleQuery(
 		if state != nil {
 			score = state.comparisons[node]
 		}
-		words := textWords(semanticText(node.Value))
-		node.Filter = func(entry *query.Entry) (bool, error) {
+		words := query.TextWords(semanticText(node.Value))
+		matchesText := func(entry *query.Entry) (bool, error) {
 			text, err := queryContext.Text(entry)
+			return err == nil && hasWords(words, text+entry.RecognizedText(), entryDate(entry)), err
+		}
+		if state != nil {
+			state.matchesText = append(state.matchesText, matchesText)
+		}
+		node.Filter = func(entry *query.Entry) (bool, error) {
+			named, err := matchesText(entry)
 			if err != nil {
 				return false, err
 			}
-			named := hasWords(words, text, entryDate(entry))
 			if named && state != nil {
 				state.named[entry] = true
 			}

@@ -55,6 +55,7 @@ func newAccessServer(t *testing.T) *httptest.Server {
 	if err := replaceDatabase(database, []json.RawMessage{
 		json.RawMessage(`{"id":"` + aliceEntry + `","type":"image","tags":["a"],"description":"family secret",` +
 			`"files":[{"index":"photos","filename":"a.jpg"},{"index":"photos","filename":"page.html"}],` +
+			`"plugin":{"inferenceVision":{"text":{"data":"Hlavní nádraží"}}},` +
 			`"previews":["` + previewName(aliceEntry) + `"]}`),
 		json.RawMessage(`{"id":"` + bobEntry + `","type":"image","tags":["b"],` +
 			`"files":[{"index":"photos","filename":"b.jpg"}],` +

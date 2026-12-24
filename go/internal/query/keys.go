@@ -24,7 +24,7 @@ var rangeKeys = append(append([]string{}, numericKeys...), "date")
 
 var textKeys = []string{
 	"road", "person", "id", "type", "index", "file", "filename", "path", "ext", "model",
-	"make", "description", "country", "state", "city", "tag", "object",
+	"make", "description", "country", "state", "city", "tag", "object", "text",
 }
 
 var keyValueKeys = append(append([]string{}, numericKeys...), textKeys...)

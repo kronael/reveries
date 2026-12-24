@@ -6,7 +6,7 @@ from pathlib import Path
 
 from conftest import load_jpeg, verify_model
 from fastapi.testclient import TestClient
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from config import Settings
 from main import create_app
@@ -28,6 +28,16 @@ def test_pinned_vision_routes_detect_real_subjects_and_preserve_empty_results(
         settings.model_dir / "face-recognizer",
         settings.face_recognizer_revision,
         "face_recognition_sface_2021dec.onnx",
+    )
+    verify_model(
+        settings.model_dir / "text-detector",
+        settings.text_detector_revision,
+        "inference.onnx",
+    )
+    verify_model(
+        settings.model_dir / "text-recognizer",
+        settings.text_recognizer_revision,
+        "inference.onnx",
     )
     root, manifest = corpus
     output = io.BytesIO()
@@ -86,6 +96,23 @@ def test_pinned_vision_routes_detect_real_subjects_and_preserve_empty_results(
         )
         assert contract.status_code == 200, contract.text
         assert contract.json()["data"] == []
+        sign = Image.new("RGB", (900, 300), "white")
+        draw = ImageDraw.Draw(sign)
+        font = ImageFont.load_default(64)
+        draw.text((40, 40), "HLAVNI NADRAZI", fill="black", font=font)
+        draw.text((40, 160), "Total 249,50", fill="black", font=font)
+        sign_body = io.BytesIO()
+        sign.save(sign_body, format="JPEG")
+        text = client.post(
+            "/extract?capability=text", content=sign_body.getvalue(), headers=headers
+        )
+        assert text.status_code == 200, text.text
+        assert text.json()["data"] == "HLAVNI NADRAZI\nTotal 249,50"
+        empty_text = client.post(
+            "/extract?capability=text", content=output.getvalue(), headers=headers
+        )
+        assert empty_text.status_code == 200, empty_text.text
+        assert empty_text.json()["data"] == ""
     print(
         json.dumps(
             {

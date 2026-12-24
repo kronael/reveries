@@ -101,6 +101,17 @@ describe('gallery routes', () => {
       expect(screen.queryByRole('combobox', {name: 'Sort by'})).toBeNull()
     })
 
+  it.each([['Anna, Petr!', 'Anna Petr'], ['Nevěsta & svatba-2023', 'Nevěsta svatba-2023'], ['tag:sea, or', 'tag:sea, or'], ['boat, (blue', 'boat blue'],
+    ['(cat or dog) beach', '(cat or dog) beach'],
+    ['IMG_1234.jpg', 'IMG_1234.jpg']])('searches %s as %s', async (typed, query) => {
+    seed()
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await userEvent.fill(await screen.findByRole('textbox', {name: 'Search photos, tags, places'}), typed)
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(`/search/${encodeURIComponent(query)}`))
+  })
+
   it('loads Leaflet only when the map opens', async () => {
     seed()
     performance.clearResourceTimings()
