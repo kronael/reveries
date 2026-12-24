@@ -3,6 +3,7 @@ package plugins
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 )
 
@@ -188,13 +189,9 @@ func (registry *ExtensionRegistry) registerPluginLocked(
 }
 
 func (registry *ExtensionRegistry) dropServiceFailuresLocked(address string) {
-	kept := registry.failed[:0]
-	for _, failure := range registry.failed {
-		if failure.Kind != "service" || failure.URL != address {
-			kept = append(kept, failure)
-		}
-	}
-	registry.failed = kept
+	registry.failed = slices.DeleteFunc(registry.failed, func(failure ServiceStatus) bool {
+		return failure.Kind == "service" && failure.URL == address
+	})
 }
 
 // PendingServices lists the service URLs that have no descriptor, fetched or

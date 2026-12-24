@@ -486,18 +486,17 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			row.Count++
 			continue
 		}
-		templates = templates[:0]
 		if onThisDay {
 			year := metadata.browseYear
-			row, err := addBrowseGroup(groups, &suggestion{name: year, browseKind: "day",
+			_, err := addBrowseGroup(groups, &suggestion{name: year, browseKind: "day",
 				browseKey: "day:" + year, browseTitle: year}, metadata,
 				browseQuery(scope, order, dayQuery(metadata.item.Date)))
 			if err != nil {
 				return browsePage{}, 500, err
 			}
-			row.Key = "day:" + year
 			continue
 		}
+		templates = templates[:0]
 		if category == "people" && metadata.personObject {
 			templates = append(templates, peoplePhotos)
 		}

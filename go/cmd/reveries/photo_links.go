@@ -19,7 +19,10 @@ import (
 
 const photoLinkDays = 3650
 
-var errPhotoLinkMissing = errors.New("no such photo link")
+var (
+	errPhotoLinkMissing   = errors.New("no such photo link")
+	errPhotoAlreadyShared = errors.New("photo already shared")
+)
 
 type photoLinkConfig struct {
 	Name    string    `json:"name" yaml:"name"`
@@ -120,19 +123,17 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		}
 	}
 	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: now.AddDate(0, 0, days)}
-	shared := false
 	err = gallery.editUsersFile(func(snapshot *usersFile) error {
 		if slices.ContainsFunc(snapshot.Links, func(link photoLinkConfig) bool {
 			return link.Photo == photo && link.User == username && now.Before(link.Expires)
 		}) {
-			shared = true
-			return errors.New("photo already shared")
+			return errPhotoAlreadyShared
 		}
 		snapshot.Links = append(snapshot.Links, link)
 		return nil
 	})
 	switch {
-	case shared:
+	case errors.Is(err, errPhotoAlreadyShared):
 		writeError(writer, http.StatusConflict, "You already share this photo")
 	case errors.Is(err, errUsersInline):
 		writeError(writer, http.StatusConflict, err.Error())

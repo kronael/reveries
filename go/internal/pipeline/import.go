@@ -87,6 +87,14 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		}
 		indexFiles = append(indexFiles, source.IndexFile)
 	}
+	missingOptions := options.Extractor
+	missingOptions.IndexFiles = indexFiles
+	missingOptions.StorageDir = options.StorageDir
+	missingOptions.Services = options.Services
+	missingOptions.Now = options.Now
+	missingOptions.MissingRemote = true
+	missingOptions.Limit = missingBatch
+
 	var result ImportResult
 	failed := 0
 	for {
@@ -101,11 +109,17 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		if batch.hasMore {
 			continue
 		}
-		missing, err := extractMissing(ctx, options, indexFiles, failed)
-		if err != nil {
-			return result, err
-		}
+		missingOptions.Skip = failed
+		missing, err := extractor.RunPipeline(ctx, missingOptions)
 		failures := countFailedEntries(missing.Failures)
+		if err != nil {
+			if failures == 0 {
+				return result, err
+			}
+			if options.Logf != nil {
+				options.Logf("Add missing fields to %d existing photos: %s", failures, err)
+			}
+		}
 		if missing.Processed == 0 {
 			return result, nil
 		}
@@ -118,27 +132,6 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		result.Extracted += missing.Processed - failures
 		failed += failures
 	}
-}
-
-func extractMissing(
-	ctx context.Context, options ImportOptions, indexFiles []string, skip int,
-) (extractor.PipelineResult, error) {
-	extractOptions := options.Extractor
-	extractOptions.IndexFiles = indexFiles
-	extractOptions.StorageDir = options.StorageDir
-	extractOptions.Services = options.Services
-	extractOptions.Now = options.Now
-	extractOptions.MissingRemote = true
-	extractOptions.Skip = skip
-	extractOptions.Limit = missingBatch
-	result, err := extractor.RunPipeline(ctx, extractOptions)
-	if err != nil && len(result.Failures) > 0 {
-		if options.Logf != nil {
-			options.Logf("Add missing fields to %d existing photos: %s", countFailedEntries(result.Failures), err)
-		}
-		return result, nil
-	}
-	return result, err
 }
 
 func countFailedEntries(failures []extractor.Failure) int {

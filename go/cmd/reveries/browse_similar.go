@@ -57,25 +57,25 @@ func (moments similarMoments) albums(metadata *entryMetadata) iter.Seq[*suggesti
 	}
 }
 
-func (moments similarMoments) lane(metadata *entryMetadata, sizes map[string]*similarAlbum) (*similarLane, error) {
+func (moments similarMoments) lane(metadata *entryMetadata, sizes map[string]similarAlbum) (*similarLane, error) {
 	var album *suggestion
 	smallest := 0
 	for candidate := range moments.albums(metadata) {
-		row := sizes[candidate.browseKey]
-		if row == nil || row.size < 2 {
+		size := sizes[candidate.browseKey].size
+		if size < 2 {
 			continue
 		}
-		if album == nil || row.size < smallest ||
-			row.size == smallest && candidate.browseKey < album.browseKey {
-			album, smallest = candidate, row.size
+		if album == nil || size < smallest ||
+			size == smallest && candidate.browseKey < album.browseKey {
+			album, smallest = candidate, size
 		}
 	}
 	lane := &similarLane{browseRow: browseRow{Key: metadata.item.ID}, first: metadata}
-	day := similarDay(metadata)
 	if album != nil {
 		lane.key, lane.Query, lane.Title = album.browseKey, album.Query, album.browseTitle
 		return lane, album.queryError
 	}
+	day := similarDay(metadata)
 	date, err := time.Parse(time.DateOnly, day)
 	if err != nil {
 		lane.key, lane.Query, lane.Title = "id:"+metadata.item.ID, "id:"+metadata.item.ID, "Without a date"
@@ -115,17 +115,13 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 	user, _ := gallery.requestUser(request)
 	moments := similarMoments{user: user, tags: !gallery.browseFlag("tag"),
 		datesEnabled: !gallery.browseFlag("date")}
-	sizes := map[string]*similarAlbum{}
+	sizes := map[string]similarAlbum{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
 		for album := range moments.albums(metadata) {
 			row := sizes[album.browseKey]
-			if row == nil {
-				row = &similarAlbum{}
-				sizes[album.browseKey] = row
-			}
 			if row.last != metadata {
-				row.size, row.last = row.size+1, metadata
+				sizes[album.browseKey] = similarAlbum{size: row.size + 1, last: metadata}
 			}
 		}
 	}
@@ -219,17 +215,13 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 		return browsePage{}, 400, err
 	}
 	isLane := params.Has("section")
-	first := id
-	if isLane {
-		first = params.Get("section")
-	}
 	seed, err := gallery.visiblePhoto(request, generation, id)
 	if err != nil {
 		return browsePage{}, 500, err
 	}
 	start := seed
 	if isLane && seed != nil {
-		start, err = gallery.visiblePhoto(request, generation, first)
+		start, err = gallery.visiblePhoto(request, generation, params.Get("section"))
 		if err != nil {
 			return browsePage{}, 500, err
 		}
@@ -243,18 +235,18 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 		return browsePage{}, 500, err
 	}
 	page := browsePage{Level: "sections", Category: "similar:" + id, Scope: strings.TrimSpace(text),
-		Offset: offset, Limit: limit, Count: len(lanes),
+		Offset: offset, Limit: limit,
 		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{}}
 	rows := []browseRow{}
 	cards := []browseGroup{}
 	if isLane {
 		page.Level = "groups"
-		for _, photo := range lanes[0].photos {
-			row := browseRow{Key: photo.item.ID, Title: lanes[0].Title, Count: 1, Query: lanes[0].Query}
+		lane := lanes[0]
+		for _, photo := range lane.photos {
+			row := browseRow{Key: photo.item.ID, Title: lane.Title, Count: 1, Query: lane.Query}
 			rows = append(rows, row)
 			cards = append(cards, browseGroup{browseRow: row, Kind: "photo", Covers: browseCoverOf(photo.item)})
 		}
-		page.Count = len(rows)
 	} else {
 		for _, lane := range lanes {
 			rows = append(rows, lane.browseRow)
@@ -265,6 +257,7 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 			page.Note = "No other photos look similar to this one."
 		}
 	}
+	page.Count = len(rows)
 	from, to, err := browseWindow(&page, params, rows)
 	if err != nil {
 		return browsePage{}, 404, err

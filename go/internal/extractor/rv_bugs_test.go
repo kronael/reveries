@@ -249,7 +249,7 @@ func TestInferencePreviewFallsBackToTheSmallestLargerPreview(t *testing.T) {
 			if test.want != "" {
 				want = filepath.Join("dir", test.want)
 			}
-			if got := inferencePreview(&storage.Entry{Files: test.files}, "dir", inferencePreviewSize); got != want {
+			if got := inferencePreview(test.files, "dir", inferencePreviewSize); got != want {
 				t.Fatalf("inferencePreview = %q, want %q", got, want)
 			}
 		})

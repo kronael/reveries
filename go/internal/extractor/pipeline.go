@@ -477,7 +477,7 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 		return nil
 	}
 	var preview []byte
-	if name := inferencePreview(entry, options.StorageDir, inferencePreviewSize); name != "" {
+	if name := inferencePreview(entry.Files, options.StorageDir, inferencePreviewSize); name != "" {
 		var err error
 		preview, err = os.ReadFile(name)
 		if err != nil {
@@ -1054,7 +1054,8 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 					continue
 				}
 			}
-			preview := inferencePreview(entry, options.StorageDir, cmp.Or(capability.PreviewSize, inferencePreviewSize))
+			limit := cmp.Or(capability.PreviewSize, inferencePreviewSize)
+			preview := inferencePreview(entry.Files, options.StorageDir, limit)
 			if preview == "" {
 				continue
 			}
@@ -1091,27 +1092,25 @@ func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool 
 	if options.Services == nil {
 		return false
 	}
-	lacks := false
+	mediaType := mediaTypeByName(item.Filename)
 	for _, status := range options.Services.Status() {
 		service, found := options.Services.Service(status.Name)
 		if !found {
 			continue
 		}
 		for _, capability := range service.Descriptor.Capabilities {
-			if extractsMedia(options, capability, mediaTypeByName(item.Filename)) {
-				_, err := os.Stat(storage.EntryFilename(options.StorageDir, item.SHA1Sum, capability.EntrySuffix))
-				lacks = lacks || errors.Is(err, os.ErrNotExist)
+			if !extractsMedia(options, capability, mediaType) {
+				continue
 			}
+			filename := storage.EntryFilename(options.StorageDir, item.SHA1Sum, capability.EntrySuffix)
+			if _, err := os.Stat(filename); !errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			stored, err := storage.ReadEntryFiles(storage.Entry{SHA1Sum: item.SHA1Sum}, options.StorageDir)
+			return err == nil && inferencePreview(stored.Files, options.StorageDir, inferencePreviewSize) != ""
 		}
 	}
-	if !lacks {
-		return false
-	}
-	stored, err := storage.ReadEntryFiles(storage.Entry{SHA1Sum: item.SHA1Sum}, options.StorageDir)
-	if err != nil {
-		return false
-	}
-	return inferencePreview(&storage.Entry{Files: stored.Files}, options.StorageDir, inferencePreviewSize) != ""
+	return false
 }
 
 func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
@@ -1158,10 +1157,10 @@ const inferencePreviewSize = 800
 
 var imagePreviewName = regexp.MustCompile(`image-preview-(\d+)\.jpg$`)
 
-func inferencePreview(entry *storage.Entry, storageDir string, limit int) string {
+func inferencePreview(files []string, storageDir string, limit int) string {
 	name, size := "", 0
 	larger, largerSize := "", 0
-	for _, file := range entry.Files {
+	for _, file := range files {
 		base := filepath.Base(file)
 		if match := imagePreviewName.FindStringSubmatch(base); match != nil {
 			width, _ := strconv.Atoi(match[1])

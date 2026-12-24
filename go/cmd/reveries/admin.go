@@ -289,24 +289,25 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 		return
 	}
 	page := adminBase(request) + "invites/" + url.PathEscape(invite.Token)
-	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) ([]inviteConfig, error) {
-		return append(invites, invite), nil
+	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) []inviteConfig {
+		return append(invites, invite)
 	})
 }
 
 func (gallery *Gallery) handleAdminInviteRevoke(writer http.ResponseWriter, request *http.Request) {
 	setInviteHeaders(writer)
 	token := request.PathValue("token")
-	gallery.editAdminInvites(writer, request, "invites", adminBase(request)+"invites", func(invites []inviteConfig) ([]inviteConfig, error) {
+	page := adminBase(request) + "invites"
+	gallery.editAdminInvites(writer, request, "invites", page, func(invites []inviteConfig) []inviteConfig {
 		return slices.DeleteFunc(invites, func(invite inviteConfig) bool {
 			return invite.Token == token
-		}), nil
+		})
 	})
 }
 
 func (gallery *Gallery) editAdminInvites(
 	writer http.ResponseWriter, request *http.Request, view, page string,
-	edit func([]inviteConfig) ([]inviteConfig, error),
+	edit func([]inviteConfig) []inviteConfig,
 ) {
 	username, _ := server.RequestUser(request.Context())
 	demoted := false
@@ -316,11 +317,7 @@ func (gallery *Gallery) editAdminInvites(
 			demoted = true
 			return fmt.Errorf("only an admin may manage invites")
 		}
-		invites, err := edit(snapshot.Invites)
-		if err != nil {
-			return err
-		}
-		snapshot.Invites = invites
+		snapshot.Invites = edit(snapshot.Invites)
 		return nil
 	})
 	if demoted {
@@ -548,11 +545,8 @@ func whoSeesWhat(generation *galleryGeneration, seen [][]*query.Entry) []pages.A
 }
 
 func entrySources(entry *query.Entry) []string {
-	files, _ := entry.Fields["files"].([]any)
 	names := []string{}
-	for _, value := range files {
-		file, _ := value.(map[string]any)
-		name := stringValue(file["index"], "")
+	for name := range entryFiles(entry) {
 		if name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}

@@ -46,15 +46,10 @@ func entryDate(entry *query.Entry) string {
 	return date
 }
 
-// sortRelevance puts the entries whose text matched first, in date order as the
-// gallery browses, and then the rest by the similarity of their pictures.
 func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, error) {
 	return func(entries []*query.Entry) ([]*query.Entry, error) {
 		best := func(entry *query.Entry) float64 {
 			similarity := float64(-1)
-			if state.named[entry] {
-				return similarity
-			}
 			for _, score := range state.scores {
 				if value, scored := score.scores[entry]; scored {
 					similarity = max(similarity, value)
@@ -62,18 +57,20 @@ func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, e
 			}
 			return similarity
 		}
-		rank := func(entry *query.Entry) int {
-			if state.named[entry] {
-				return 0
-			}
-			return 1
-		}
 		slices.SortStableFunc(entries, func(left, right *query.Entry) int {
-			return cmp.Or(
-				cmp.Compare(rank(left), rank(right)),
-				cmp.Compare(best(right), best(left)),
-				strings.Compare(entryDate(left), entryDate(right)),
-			)
+			leftNamed, rightNamed := state.named[left], state.named[right]
+			if leftNamed != rightNamed {
+				if leftNamed {
+					return -1
+				}
+				return 1
+			}
+			if !leftNamed {
+				if order := cmp.Compare(best(right), best(left)); order != 0 {
+					return order
+				}
+			}
+			return strings.Compare(entryDate(left), entryDate(right))
 		})
 		return entries, nil
 	}

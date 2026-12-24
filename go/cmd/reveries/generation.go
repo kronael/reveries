@@ -73,12 +73,9 @@ func newGeneration(
 			metadata.hasPerson = metadata.hasPerson || row.browseKind == "person"
 			metadata.hasJourney = metadata.hasJourney || row.browseKind == "journey"
 		}
-		files, _ := entry.Fields["files"].([]any)
 		seen := map[string]bool{}
-		for _, value := range files {
-			file, _ := value.(map[string]any)
-			filename := stringValue(file["filename"], "")
-			generation.bySource[sourceKey(stringValue(file["index"], ""), filename)] = entry
+		for index, filename := range entryFiles(entry) {
+			generation.bySource[sourceKey(index, filename)] = entry
 			path := query.Dirname(filename)
 			if path != "" && !seen[path] {
 				metadata.directories = append(metadata.directories,
@@ -119,6 +116,18 @@ func newGeneration(
 
 func entryID(entry *query.Entry) string {
 	return stringValue(entry.Fields["id"], "")
+}
+
+func entryFiles(entry *query.Entry) func(func(index, name string) bool) {
+	return func(yield func(index, name string) bool) {
+		files, _ := entry.Fields["files"].([]any)
+		for _, value := range files {
+			file, _ := value.(map[string]any)
+			if !yield(stringValue(file["index"], ""), stringValue(file["filename"], "")) {
+				return
+			}
+		}
+	}
 }
 
 func sourceKey(indexName, filename string) string {

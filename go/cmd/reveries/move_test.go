@@ -293,20 +293,33 @@ func TestOnlyAnAdminOfAWritableSourceMoves(t *testing.T) {
 	if status, body := server.move(filingAdmin, "Prague"); status != 409 || !strings.Contains(body, "no photo is selected") {
 		t.Errorf("no photo = %d %s", status, body)
 	}
-	source := &server.gallery.config.Sources[0]
-	for _, change := range []func(){
-		func() { source.Writable = false },
-		func() { source.Writable, source.Offline = true, true },
+	if after := readTree(t, server.dir); after != before {
+		t.Errorf("tree =\n%s\nwant\n%s", after, before)
+	}
+}
+
+func TestAnAdminCannotMoveFromAReadOnlyOrOfflineSource(t *testing.T) {
+	gallery := newSourcedGallery(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{"2024/holiday/a.jpg": "photo"})
+	before := readTree(t, dir)
+	routes := gallery.routes()
+	request := postAs("root:rootpw", "/api/move", url.Values{
+		"folder": {"Prague"}, "id": {familyEntry},
+	})
+	for _, source := range []sourceConfig{
+		{Dir: dir, Index: "photos.idx"},
+		{Dir: dir, Index: "photos.idx", Writable: true, Offline: true},
 	} {
-		change()
-		if server.gallery.config.writableSource("photos") != nil {
+		gallery.config.Sources = []sourceConfig{source}
+		if gallery.config.writableSource("photos") != nil {
 			t.Error("the source is writable")
 		}
-		if status, _ := server.move(filingAdmin, "Prague", id); status != 403 {
-			t.Errorf("move in a source that is not writable = %d", status)
+		if response := request.serve(routes); response.Code != http.StatusForbidden {
+			t.Errorf("move with offline=%t = %d %s", source.Offline, response.Code, response.Body)
 		}
 	}
-	if after := readTree(t, server.dir); after != before {
+	if after := readTree(t, dir); after != before {
 		t.Errorf("tree =\n%s\nwant\n%s", after, before)
 	}
 }

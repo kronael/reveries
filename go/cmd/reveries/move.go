@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/kronael/reveries/go/internal/common"
-	"github.com/kronael/reveries/go/internal/query"
 )
 
 type sourceFile struct {
@@ -85,18 +84,6 @@ func (gallery *Gallery) handleFolders(writer http.ResponseWriter, request *http.
 	slices.Sort(names)
 	writer.Header().Set("Cache-Control", "no-store")
 	writeJSON(writer, http.StatusOK, names)
-}
-
-func entryFiles(entry *query.Entry) func(func(index, name string) bool) {
-	return func(yield func(index, name string) bool) {
-		files, _ := entry.Fields["files"].([]any)
-		for _, value := range files {
-			file, _ := value.(map[string]any)
-			if !yield(stringValue(file["index"], ""), stringValue(file["filename"], "")) {
-				return
-			}
-		}
-	}
 }
 
 func (gallery *Gallery) selectedFiles(request *http.Request, ids []string) (*sourceConfig, []string, error) {
