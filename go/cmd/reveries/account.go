@@ -313,7 +313,11 @@ func (gallery *Gallery) accountPictures(request *http.Request, data *pages.Accou
 	var pictures []pages.AccountPicture
 	for _, entry := range result.Entries {
 		if preview := picturePreview(entry); preview != "" {
-			pictures = append(pictures, pages.AccountPicture{ID: entryID(entry), Preview: "../files/" + preview})
+			label := "Choose picture " + strconv.Itoa(len(pictures)+1)
+			if date := stringValue(entry.Fields["date"], ""); len(date) >= 10 {
+				label += ", " + date[:10]
+			}
+			pictures = append(pictures, pages.AccountPicture{ID: entryID(entry), Preview: "../files/" + preview, Label: label})
 		}
 	}
 	offset, _ := strconv.Atoi(request.URL.Query().Get("offset"))

@@ -2,6 +2,7 @@
 import { screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { page } from 'vitest/browser'
 import { renderGallery } from '../test/gallery'
 import { item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
@@ -34,5 +35,18 @@ describe('standalone map', () => {
     const q = requests.find(url => url.searchParams.get('limit') === '1000')!.searchParams.get('q')!
     expect(q).toMatch(/^latitude in \[.+\] longitude in \[.+\] tag:summer$/)
     expect(screen.getByRole('button', {name: 'Marker'})).toBeTruthy()
+  })
+
+  it('keeps the map credit readable and below the status', async () => {
+    await page.viewport(390, 844)
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
+    renderGallery('/map')
+    await screen.findByText('No photos have a location.')
+    const credit = document.querySelector('.leaflet-control-attribution')!
+    expect(getComputedStyle(credit).backgroundColor).toBe('rgb(33, 33, 30)')
+    expect(getComputedStyle(credit).color).toBe('rgb(190, 187, 178)')
+    expect(document.querySelector('.map-message')!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(credit.getBoundingClientRect().top)
+    await page.viewport(1000, 700)
   })
 })

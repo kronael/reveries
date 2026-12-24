@@ -38,6 +38,7 @@ main:has(.short-form) { max-width: 480px; }
 .page-heading h1 { margin-bottom: 0; }
 .account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .account-actions form { margin: 0; }
+.account-actions a { display: inline-flex; align-items: center; min-width: 48px; min-height: 48px; }
 .account-password > form { margin-top: 12px; }
 .policy { max-width: 62ch; }
 .policy h2 { margin-top: 20px; }
@@ -50,7 +51,7 @@ h3 { margin: 0; }
 form { margin: 0 0 16px; }
 label { display: block; margin: 8px 0; color: var(--ink-2); }
 input, button { font: inherit; min-height: 48px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); color: var(--ink); padding: 8px 12px; }
-input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; }
+input:not([type="checkbox"]) { display: block; width: 100%; margin-top: 4px; border-color: var(--ink-2); }
 input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; vertical-align: middle; margin-right: 8px; }
 button { cursor: pointer; }
 button:hover, .button:hover { border-color: var(--accent); }

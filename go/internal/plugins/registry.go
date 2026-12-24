@@ -172,13 +172,7 @@ func (registry *ExtensionRegistry) registerPluginLocked(
 				if current.Descriptor.Name == plugin.Name && current.URL == service.URL {
 					registry.services[index] = service
 					registered.Plugin = plugin
-					kept := registry.failed[:0]
-					for _, failure := range registry.failed {
-						if failure.Kind != "service" || failure.URL != service.URL {
-							kept = append(kept, failure)
-						}
-					}
-					registry.failed = kept
+					registry.dropServiceFailuresLocked(service.URL)
 					return nil
 				}
 			}
@@ -187,9 +181,34 @@ func (registry *ExtensionRegistry) registerPluginLocked(
 	}
 	registry.plugins = append(registry.plugins, &PluginContext{Plugin: plugin, Initialized: true})
 	if service != nil {
+		registry.dropServiceFailuresLocked(service.URL)
 		registry.services = append(registry.services, service)
 	}
 	return nil
+}
+
+func (registry *ExtensionRegistry) dropServiceFailuresLocked(address string) {
+	kept := registry.failed[:0]
+	for _, failure := range registry.failed {
+		if failure.Kind != "service" || failure.URL != address {
+			kept = append(kept, failure)
+		}
+	}
+	registry.failed = kept
+}
+
+// PendingServices lists the service URLs that have no descriptor, fetched or
+// cached, so discovery has not finished for them.
+func (registry *ExtensionRegistry) PendingServices() []string {
+	registry.mu.RLock()
+	defer registry.mu.RUnlock()
+	var pending []string
+	for _, failure := range registry.failed {
+		if failure.Kind == "service" && failure.Name == "" {
+			pending = append(pending, failure.URL)
+		}
+	}
+	return pending
 }
 
 func (registry *ExtensionRegistry) recordFailureLocked(
@@ -198,6 +217,9 @@ func (registry *ExtensionRegistry) recordFailureLocked(
 	address string,
 	err error,
 ) {
+	if kind == "service" {
+		registry.dropServiceFailuresLocked(address)
+	}
 	status := ServiceStatus{Kind: kind, URL: address, Error: err.Error(), RegistrationFailed: true}
 	if plugin != nil {
 		status.Name = plugin.Name

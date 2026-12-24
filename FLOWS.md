@@ -41,11 +41,11 @@ never expands into diagnostic or global navigation. Existing zoom, video,
 originals and ordinary copied-link behavior remain.
 
 Play: choose the Play icon in the bar, or press `p` or the remote's play key, on
-Home, Photos, search results, a category screen or the viewer. The slideshow plays that list on black, each photo for the
+Home, Photos, search results or the viewer. The slideshow plays that list on black, each photo for the
 seconds the server sets, from 1 to 10, longer for a favorite or a face and
 shorter for a near-duplicate of the photo before it. The bar offers Previous,
 Pause or Play, Next, Home, Open, which opens the viewer in the same query, and Shortcuts. From the
-viewer it starts at the viewed photo, and a single-result viewer, an empty list or a shared page
+viewer it starts at the viewed photo, and a category screen, a single-result viewer, an empty list or a shared page
 has no Play icon, and `p` does nothing there. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
 the viewer's Tag panel.
 
@@ -170,7 +170,7 @@ A shared viewer provides no Home excursion or query-expanding Escape action.
    swipe down or Escape scrolls back to the photo.
 4. Zoom or pan a photo, or use native video playback controls.
 5. Use the toolbox for Details, tags, similar photos, originals, Copy link or,
-   signed in, Use as my picture.
+   signed in on a photo, Use as my picture.
 6. Use browser Back, or Escape or a swipe down while the whole photo shows, to
    restore the query photos and viewed row.
 

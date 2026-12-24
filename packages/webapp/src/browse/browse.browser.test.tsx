@@ -70,8 +70,8 @@ describe('basic browse', () => {
     await waitFor(() => expect(posts).toEqual(['user=alice&show=1', 'user=alice&show=']))
   })
 
-  /** Albums keep a Search button that opens the home search field. */
-  it('opens search from Albums', async () => {
+  /** A category screen has no global Search button. */
+  it('offers no Search on a category', async () => {
     window.__homeGallery = {disabled: ['serverEvents']}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
@@ -81,9 +81,8 @@ describe('basic browse', () => {
       return HttpResponse.json(suggested)
     }))
     renderGallery('/browse/albums')
-    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
-    expect(await screen.findByRole('textbox', {name: 'Search photos, tags, places'})).toBeTruthy()
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/')
+    await screen.findByRole('navigation', {name: 'Photo categories'})
+    expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
   })
 
   /** The count stays whole when the heading is long; the heading wraps instead. */
@@ -615,6 +614,30 @@ describe('basic browse', () => {
     expect(screen.getByText('1 selected')).toBeTruthy()
   })
 
+  /** Focusing the search field must not drop the selection. */
+  it('keeps the selection and shows suggestions when the search field gets focus', async () => {
+    renderGallery('/search/tag%3Asummer')
+    await findTile('photo-1')
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    await userEvent.click(tile('photo-1')!)
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    await screen.findByRole('complementary', {name: 'Edit tags panel'})
+    await userEvent.click(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
+    expect(await screen.findByText(/^Describe a photo/)).toBeTruthy()
+    expect(screen.getByText('1 selected')).toBeTruthy()
+  })
+
+  /** One press on Select photos starts selection even while suggestions are open. */
+  it('starts selection with one press while suggestions are open', async () => {
+    renderGallery('/search/tag%3Asummer')
+    await findTile('photo-1')
+    await userEvent.click(screen.getByRole('textbox', {name: 'Search photos, tags, places'}))
+    await screen.findByText(/^Describe a photo/)
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
+    expect(await screen.findByText('0 selected')).toBeTruthy()
+    expect(screen.queryByText(/^Describe a photo/)).toBeNull()
+  })
+
   /** Phone Clear search keeps the draft and Escape closes the current task first. */
   it('keeps a phone draft after clearing submitted results and closes selection with Escape', async () => {
     await page.viewport(390, 844)
@@ -970,4 +993,16 @@ it('merges two selected people and undoes the saved merge', async () => {
     'left=person%3Aperson%2Fanna&right=face%3Aseed.0', 'undo=stored-id',
   ]))
   expect(await screen.findByRole('link', {name: /Unnamed person/})).toBeTruthy()
+})
+
+describe('menu and suggestions', () => {
+  it('closes suggestions when Settings opens', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
+    await screen.findByText(/^Describe a photo/)
+    await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
+    expect(await screen.findByRole('group', {name: 'Actions'})).toBeTruthy()
+    expect(screen.queryByText(/^Describe a photo/)).toBeNull()
+  })
 })

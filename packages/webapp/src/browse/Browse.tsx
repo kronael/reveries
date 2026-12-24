@@ -346,7 +346,8 @@ export function Browse() {
       (position?.sectionOffset || 0) - sections.data.offset))]
   const suggestions = panel === 'search' && <SearchPanel />
   return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
-    if (panel === 'search' && !(event.target as Element).closest('.inline-search')) openPanel(null)
+    const inside = (node: Element | null) => !!node?.closest('.inline-search')
+    if (panel === 'search' && !inside(event.target as Element) && !inside(document.activeElement)) openPanel(null, true)
   }}>
     {category === 'users' ? <header className="users-heading">
       <h1>Users</h1>

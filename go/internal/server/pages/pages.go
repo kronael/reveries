@@ -118,6 +118,7 @@ type AdminRow struct {
 type AccountPicture struct {
 	ID      string
 	Preview string
+	Label   string
 }
 
 type AccountData struct {

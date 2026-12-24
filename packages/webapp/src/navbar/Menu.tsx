@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { createUuid } from '../panels/useTagWrites'
 
 export function Menu() {
-  const {route, config, page, disabled, editable, openPanel, go, startSelection,
+  const {route, config, page, panel, disabled, editable, openPanel, go, startSelection,
     tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
@@ -31,9 +31,10 @@ export function Menu() {
   }, [menu])
   const tagChanges = editable && tagWrites.length > 0 &&
     <button onClick={() => openPanel('tag')}>Tag changes ({tagWrites.length})</button>
-  return <div className="menu" ref={ref}>
+  return <div className="menu" ref={ref}
+    onBlur={event => { if (event.relatedTarget && !ref.current?.contains(event.relatedTarget)) setMenu(false) }}>
     <button className="icon" aria-label={label} title={label} aria-expanded={menu}
-      onClick={() => setMenu(!menu)}>{route.home && user?.picture
+      onClick={() => { if (panel === 'search') openPanel(null, true); setMenu(!menu) }}>{route.home && user?.picture
         ? <img className="avatar" src={toAbsoluteUrl(`files/${user.picture}`)} alt="" />
         : <Icon name={route.home ? 'settings' : 'more'} />}</button>
     {menu && <div className="menu-actions" role="group" aria-label="Actions">
@@ -53,7 +54,7 @@ export function Menu() {
           onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>}
       </details></> : <>
         {tagChanges}
-        {editable && route.name !== 'map' && !route.category &&
+        {editable && route.name !== 'map' && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 &&

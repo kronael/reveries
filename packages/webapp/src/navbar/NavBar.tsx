@@ -43,7 +43,6 @@ export function NavBar({children}: {children?: ReactNode}) {
       <button onClick={() => openPanel(null)}>Done</button>
     </div> : <>
       {showSort && <select aria-label="Sort by" value={sort}
-        className="min-w-0 max-w-[55vw] rounded border border-current px-2 py-1 text-sm"
         disabled={pageQuery !== route.query || loading || !!error}
         onChange={event => setSort(event.target.value)}>
         <option value="">Automatic</option>
@@ -59,9 +58,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       </select>}
       {canSearch && !route.query && <button className={route.home ? "icon primary" : "icon"} aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
-      {route.category && !disabled('search') && <button className="icon" aria-label="Search" title="Search"
-        onClick={() => { go('/'); searchHome() }}><Icon name="search" /></button>}
-      {route.name !== 'plugin-status' && canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
+      {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
       {route.name === 'play' ? children : !route.category && !route.viewer && route.name !== 'plugin-status' && <Menu />}
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"

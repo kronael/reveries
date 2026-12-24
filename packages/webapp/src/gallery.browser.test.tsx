@@ -644,3 +644,34 @@ describe('gallery routes', () => {
     await page.viewport(1000, 700)
   })
 })
+
+describe('empty list actions', () => {
+  it('offers no Select photos on an empty list', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:unknown', searchPage: searchPage([])}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
+    renderGallery('/photos?q=tag%3Aunknown')
+    await screen.findByText('No photos match tag:unknown.')
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
+    expect(screen.queryByRole('button', {name: 'Select photos'})).toBeNull()
+    expect(screen.getAllByRole('button', {name: 'Clear search'}).length).toBeGreaterThan(0)
+  })
+})
+
+describe('long tags', () => {
+  it('wraps a long failed tag inside the phone tag panel', async () => {
+    await page.viewport(390, 844)
+    seed()
+    worker.use(http.post('*/api/events', () => new HttpResponse('disk full', {status: 500})))
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    const tag = 'Grandparentsandgrandchildrentogether'.repeat(3)
+    await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), tag)
+    await userEvent.keyboard('{Enter}')
+    await screen.findByRole('button', {name: `Retry ${tag}`})
+    const panel = screen.getByRole('complementary', {name: 'Edit tags panel'})
+    expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth)
+    await page.viewport(1000, 700)
+  })
+})

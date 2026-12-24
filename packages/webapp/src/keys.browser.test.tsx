@@ -41,7 +41,7 @@ const labels = {
 describe('keys', () => {
   afterEach(async () => { await page.viewport(1000, 700) })
 
-  it.each([['/', '/play?q='], ['/browse/albums', '/play?q='], ['/search/beach', '/play?q=beach'],
+  it.each([['/', '/play?q='], ['/search/beach', '/play?q=beach'],
     ['/photos?q=tag%3Asummer', '/play?q=tag%3Asummer'], ['/view/two', '/play?q=']])(
     'starts the slideshow on p from %s, which shows Play slideshow', async (path, played) => {
       window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
@@ -142,7 +142,7 @@ describe('keys', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
+    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo',
       'Show or hide shortcuts', 'Play slideshow', 'Show or hide controls']))
     first.unmount()
     window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
@@ -151,8 +151,39 @@ describe('keys', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
+    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo',
       'Show or hide shortcuts', 'Details', 'Show or hide controls']))
+  })
+
+  it('offers no Play slideshow on a category, and p does nothing there', async () => {
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    renderGallery('/browse/albums')
+    await screen.findByRole('heading', {name: '2024'})
+    expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
+    blur()
+    await userEvent.keyboard('p')
+    expect(url()).toBe('/browse/albums')
+  })
+
+  it('lists no photo movement or Play in a one-photo viewer', async () => {
+    const body = searchPage([item({id: 'one'})])
+    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: body}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(body)))
+    renderGallery('/view/one')
+    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
+    blur()
+    await userEvent.keyboard('?')
+    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo, then back',
+      'Show or hide shortcuts', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls']))
+  })
+
+  it('lists no Play slideshow on Plugins', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({data: []})))
+    renderGallery('/plugin-status')
+    await userEvent.keyboard('?')
+    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts']))
   })
 
   it.each(rows.flatMap(row => 'button' in row ? [[row.button, row.screen] as const] : []))(
@@ -196,5 +227,24 @@ describe('keys', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(url()).toBe('/photos?q='))
+  })
+})
+
+describe('menu focus', () => {
+  it('closes Settings when focus leaves it and returns focus to Settings on Escape', async () => {
+    open('home')
+    await ready.home()
+    const settings = screen.getByRole('button', {name: 'Settings'})
+    settings.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('group', {name: 'Actions'})).toBeTruthy()
+    await userEvent.tab()
+    expect(screen.getByRole('group', {name: 'Actions'}).contains(document.activeElement)).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('group', {name: 'Actions'})).toBeNull()
+    expect(document.activeElement).toBe(settings)
+    await userEvent.keyboard('{Enter}')
+    for (let i = 0; i < 20 && screen.queryByRole('group', {name: 'Actions'}); i++) await userEvent.tab()
+    expect(screen.queryByRole('group', {name: 'Actions'})).toBeNull()
   })
 })

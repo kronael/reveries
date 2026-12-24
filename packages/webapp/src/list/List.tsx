@@ -10,6 +10,7 @@ export function List() {
   const [active, setActive] = useState(false)
   const [overview, setOverview] = useState(false)
   const [width, setWidth] = useState(0)
+  const [jumped, setJumped] = useState({id: '', count: 0})
   const phone = window.innerWidth < 768
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => fluent(page.items, {width: width || window.innerWidth,
@@ -22,7 +23,8 @@ export function List() {
   }
   function jump(offset: number) {
     setOverview(false)
-    void reset(offset)
+    void reset(offset).then(next => next &&
+      setJumped(({count}) => ({id: next.items[offset - next.offset]?.id || '', count: count + 1})))
   }
   const date = page.months ? page.items[visible]?.date.slice(0, 7) || '' : ''
   return <main className="stream">
@@ -38,7 +40,7 @@ export function List() {
       }}>
         {!route.query ? 'Refresh' : route.home ? 'Edit search' : 'Clear search'}</button>}
     </div>}
-    <FluentList rows={rows} onVisible={setVisible} onScroll={scrolling} onWidth={setWidth} />
+    <FluentList key={jumped.count} jumped={jumped.id} rows={rows} onVisible={setVisible} onScroll={scrolling} onWidth={setWidth} />
     {page.total > 0 && <div className={`scrubber ${active || overview ? 'active' : ''}`}>
       <button className="date-pill" aria-label={`Browse dates: ${date}, ${page.offset + visible + 1} of ${page.total}`}
         aria-expanded={overview} onClick={() => setOverview(true)} onPointerMove={event => {

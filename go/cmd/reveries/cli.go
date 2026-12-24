@@ -91,21 +91,23 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		galleryDir:  filepath.Dir(executable),
 		build:       currentBuildMetadata(),
 		plugins:     newExtensionRegistry(),
-		serve: func(launch serverLaunch) error {
-			gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config, launch.Plugins)
-			if err != nil {
-				return err
-			}
-			closer, err := configureServerLogger(gallery, launch.Config.Logger, os.Stdout)
-			if err != nil {
-				return err
-			}
-			if closer != nil {
-				defer closer.Close()
-			}
-			return serveWithContext(launch.Context, gallery, launch.Sources)
-		},
+		serve:       serveGallery,
 	}, nil
+}
+
+func serveGallery(launch serverLaunch) error {
+	gallery, err := loadConfiguredGallery(launch.ConfigFile, launch.Config, launch.Plugins)
+	if err != nil {
+		return err
+	}
+	closer, err := configureServerLogger(gallery, launch.Config.Logger, os.Stdout)
+	if err != nil {
+		return err
+	}
+	if closer != nil {
+		defer closer.Close()
+	}
+	return serveWithContext(launch.Context, gallery, launch.Sources)
 }
 
 func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {

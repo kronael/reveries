@@ -15,6 +15,55 @@ function seed(count = 2) {
 }
 
 describe('responsive screens', () => {
+  it('opens a photo from a tap on its corner until selection starts', async () => {
+    seed()
+    renderGallery('/photos?q=')
+    const open = await findTile('photo-1')
+    const box = open.getBoundingClientRect()
+    const corner = () => document.elementFromPoint(box.left + 22, box.top + 22)?.closest('button')
+    expect(corner()).toBe(open)
+    await menuAction('Select photos')
+    expect(corner()?.getAttribute('aria-label')).toBe('Select photo-1')
+  })
+
+  it('keeps the phone title, count and Actions menu on screen at 390 px', async () => {
+    await page.viewport(390, 844)
+    seed()
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    window.__homeGallery!.searchPage!.title = 'Tag summer'
+    renderGallery('/photos?q=tag%3Asummer')
+    await findTile('photo-0')
+    const title = document.querySelector<HTMLElement>('.page-title')!
+    expect(title.textContent).toBe('Tag summer · 2 photos')
+    expect(title.getBoundingClientRect().width).toBeGreaterThanOrEqual(120)
+    const actions = screen.getByRole('button', {name: 'Actions'})
+    const home = screen.getByRole('button', {name: 'Home'}).getBoundingClientRect()
+    const box = actions.getBoundingClientRect()
+    expect(box.top).toBe(home.top)
+    expect(box.right).toBeLessThanOrEqual(390)
+    const sort = screen.getByRole('combobox', {name: 'Sort by'}).getBoundingClientRect()
+    expect(sort.top).toBeGreaterThanOrEqual(box.bottom)
+    expect(sort.width).toBeGreaterThanOrEqual(300)
+    await userEvent.click(actions)
+    const menu = document.querySelector('.menu-actions')!.getBoundingClientRect()
+    expect(menu.left).toBeGreaterThanOrEqual(0)
+    expect(menu.right).toBeLessThanOrEqual(390)
+  })
+
+  /** A long phone title wraps instead of clipping the count that shares its line. */
+  it('shows the whole long title and its count at 390 px', async () => {
+    await page.viewport(390, 844)
+    seed()
+    window.__homeGallery!.searchQuery = 'tag:summer'
+    window.__homeGallery!.searchPage!.title = 'Tag summer holidays at the northern lakes'
+    renderGallery('/photos?q=tag%3Asummer')
+    await findTile('photo-0')
+    const title = document.querySelector<HTMLElement>('.page-title')!
+    expect(title.textContent).toBe('Tag summer holidays at the northern lakes · 2 photos')
+    expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth)
+    expect(screen.getByRole('button', {name: 'Actions'}).getBoundingClientRect().right).toBeLessThanOrEqual(390)
+  })
+
   /** The phone toolbox clears the sheet and retains accessible names without labels. */
   it('shows the viewer tools in an open toolbox and icons only without Tool labels', async () => {
     await page.viewport(390, 844)
@@ -620,6 +669,20 @@ describe('responsive screens', () => {
     expect(await screen.findByText('Duration 00:01')).toBeTruthy()
   })
 
+  /** Account accepts only an image with a 128 px preview, so other entries offer no picture link. */
+  it.each([
+    ['a video', {type: 'video' as const, duration: 1, previews: ['video-preview-720.mp4']}, 'Duration 00:01'],
+    ['an image without a 128 px preview', {previews: ['image-preview-1024.jpg']}, 'Summer image.jpg'],
+  ])('offers no picture link for %s', async (_, entry, detail) => {
+    seed()
+    window.__homeGallery!.user = {username: 'anna'}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'photo-0', ...entry}))))
+    renderGallery('/view/photo-0')
+    await menuAction('Details')
+    expect(await screen.findAllByText(new RegExp(detail))).not.toHaveLength(0)
+    expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
+  })
+
   it('restarts idle fade when a playing video changes to a photo', async () => {
     seed()
     worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({
@@ -674,6 +737,28 @@ describe('responsive screens', () => {
     await userEvent.click(screen.getByRole('button', {name: /Browse dates/}))
     await userEvent.click(screen.getByRole('button', {name: '2023-01'}))
     await waitFor(() => expect(offsets).toContain('23'))
+  })
+
+  it('scrolls a month jump to its first photo while the old row stays loaded', async () => {
+    await page.viewport(1000, 700)
+    seed(100)
+    const items = window.__homeGallery!.searchPage!.items
+    window.__homeGallery!.searchPage!.months = [{month: '2024-06', offset: 0}, {month: '2023-01', offset: 23}]
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(items.slice(23), 23, 100))))
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const stream = screen.getByLabelText('Photo stream')
+    act(() => { stream.scrollTop = 3000; fireEvent.scroll(stream) })
+    const dates = () => screen.getByRole('button', {name: /Browse dates/})
+    await waitFor(() => expect(Number(/(\d+) of 100/.exec(dates().getAttribute('aria-label')!)![1])).toBeGreaterThan(30))
+    act(() => fireEvent.scroll(stream))
+    await userEvent.click(dates())
+    await userEvent.click(screen.getByRole('button', {name: '2023-01'}))
+    await waitFor(() => {
+      const photo = tile('photo-23')
+      expect(photo).toBeTruthy()
+      expect(Math.abs(photo!.getBoundingClientRect().top - screen.getByLabelText('Photo stream').getBoundingClientRect().top)).toBeLessThanOrEqual(4)
+    })
   })
 
   it('uses position for unordered results and shows a named context with its seed thumbnail', async () => {

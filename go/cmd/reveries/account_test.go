@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -473,6 +474,13 @@ func TestAccountPicturePickerPagesAfterFiltering(t *testing.T) {
 	first := getPage(routes, "/auth/?pick=1&offset=0", "root:rootpw")
 	second := getPage(routes, "/auth/?pick=1&offset=24", "root:rootpw")
 	empty := getPage(routes, "/auth/?pick=1", "empty:empty")
+	labels := map[string]bool{}
+	for _, match := range regexp.MustCompile(`aria-label="(Choose picture [^"]+)"`).FindAllStringSubmatch(first, -1) {
+		labels[match[1]] = true
+	}
+	if len(labels) != 24 || !strings.Contains(second, `aria-label="Choose picture 25"`) {
+		t.Fatalf("picture buttons are not individually named: %d distinct labels", len(labels))
+	}
 	if strings.Count(first, `name="picture"`) != 24 || !strings.Contains(first, "Next photos") ||
 		strings.Count(second, `name="picture"`) != 1 || strings.Contains(second, "Next photos") ||
 		!strings.Contains(second, "Previous photos") || !strings.Contains(empty, "No photos to choose from.") {

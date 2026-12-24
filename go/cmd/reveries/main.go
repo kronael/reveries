@@ -279,6 +279,8 @@ func newHTTPServer(address string, handler http.Handler) *http.Server {
 	}
 }
 
+var pluginRetryInterval = 5 * time.Second
+
 func serveWithContext(
 	ctx context.Context,
 	gallery *Gallery,
@@ -338,6 +340,13 @@ func serveWithContext(
 	sourceDone := make(chan struct{})
 	go func() {
 		defer close(sourceDone)
+		if err := discoverPlugins(lifecycleContext, gallery, sources.Options.Services); err != nil {
+			if lifecycleContext.Err() != nil {
+				err = nil
+			}
+			sourceResults <- err
+			return
+		}
 		sourceResults <- runSourceLifecycle(lifecycleContext, gallery, sources)
 	}()
 
@@ -383,6 +392,26 @@ func serveWithContext(
 	default:
 	}
 	return errors.Join(runErr, shutdownErr)
+}
+
+// discoverPlugins retries the services without a descriptor every
+// pluginRetryInterval. A registration error ends the server, as it does at
+// start.
+func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
+	for services != nil && len(services.Pending()) > 0 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pluginRetryInterval):
+		}
+		if err := services.Retry(ctx); err != nil {
+			return fmt.Errorf("plugin discovery: %w", err)
+		}
+		if len(services.Pending()) == 0 {
+			gallery.logf("plugin discovery complete")
+		}
+	}
+	return nil
 }
 
 func runSourceLifecycle(

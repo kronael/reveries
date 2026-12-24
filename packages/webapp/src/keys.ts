@@ -5,9 +5,10 @@ type Screen = 'any' | 'home' | 'list' | 'viewer' | 'play'
 export type Row = {keys: string[], label: string, screen: Screen, when?: (app: App) => boolean} &
   ({button: string} | {run: (app: App, event: KeyboardEvent) => void})
 
-export const canPlay = (app: App) => !app.selectMode && !app.route.shared &&
-  !['map', 'play'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
+export const canPlay = (app: App) => !app.selectMode && !app.route.shared && !app.route.category &&
+  !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
 const nav = (app: App) => !app.disabled('nav') && !app.route.shared
+const canMove = (app: App) => nav(app) && app.page.total > 1
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
 
 function press(label: string) {
@@ -17,7 +18,7 @@ function press(label: string) {
 }
 
 function close(app: App) {
-  if (app.menu) app.setMenu(false)
+  if (app.menu) { app.setMenu(false); document.querySelector<HTMLElement>('.menu > button')?.focus() }
   else if (app.panel) app.openPanel(null, true)
   else app.openPanel(null)
 }
@@ -51,12 +52,13 @@ export const rows: Row[] = [
   {keys: ['p', 'MediaPlayPause'], label: 'Play slideshow', screen: 'any', when: canPlay, button: 'Play slideshow'},
   {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},
   {keys: ['ArrowLeft', 'j', 'Backspace'], label: 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
-    screen: 'viewer', when: nav, run: (app, event) => void app.move(app.page.offset + app.index - step(event))},
+    screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index - step(event))},
   {keys: ['ArrowRight', 'k', 'Space'], label: 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
-    screen: 'viewer', when: nav, run: (app, event) => void app.move(app.page.offset + app.index + step(event))},
-  {keys: ['Home'], label: 'First photo', screen: 'viewer', when: nav, run: app => void app.move(0)},
-  {keys: ['End'], label: 'Last photo', screen: 'viewer', when: nav, run: app => void app.move(app.page.total - 1)},
-  {keys: ['Escape'], label: 'Back to the photo, then back', screen: 'viewer', run: leaveViewer},
+    screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index + step(event))},
+  {keys: ['Home'], label: 'First photo', screen: 'viewer', when: canMove, run: app => void app.move(0)},
+  {keys: ['End'], label: 'Last photo', screen: 'viewer', when: canMove, run: app => void app.move(app.page.total - 1)},
+  {keys: ['Escape'], label: 'Back to the photo, then back', screen: 'viewer', when: nav, run: leaveViewer},
+  {keys: ['Escape'], label: 'Back to the photo', screen: 'viewer', when: app => !nav(app), run: leaveViewer},
   {keys: ['i'], label: 'Details', screen: 'viewer', when: app => !app.disabled('detail'), button: 'Details'},
   {keys: ['s'], label: 'Similar', screen: 'viewer',
     when: app => !app.route.shared && !app.disabled('similar'), button: 'Similar'},

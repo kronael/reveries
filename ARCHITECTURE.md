@@ -773,8 +773,8 @@ host at load 3 (`TestJourneyReloadLatency`, gated on derivation under 1 s).
 ### The slideshow plays any list the stream can show
 
 `/play?q=<query>` shows the preview of each item of a query on black, for the
-item's `play` seconds. The Play icon in the bar opens it from Home, Photos,
-search results and the category screens. The slideshow reuses the stream's page
+item's `play` seconds. The Play icon in the bar opens it from Home, Photos
+and search results. The slideshow reuses the stream's page
 window. It asks for the next page when three items remain after the current
 one, and starts again at offset 0 after the last item. Each slide fetches `GET /api/entry/{id}` for the
 caption, the entry `description`, and one line of date, place and camera. A
@@ -877,6 +877,11 @@ Discovery has a five-second limit per service, shortened by a lower configured
 timeout. Registration follows configuration order, and dependency resolution
 orders the accepted plugins for execution. Reveries rebuilds a malformed
 descriptor cache from the configured URLs.
+
+A service with no descriptor, fetched or cached, at server start stays pending.
+The server retries only the pending URLs every five seconds with the same
+loader. `/ready` does not wait for them, because the inference service is
+optional. Source import starts once discovery completes.
 
 The descriptor declares capabilities,
 artifact suffixes, media types, hooks, dependencies, and destination field

@@ -207,6 +207,21 @@ func LoadServicesInto(
 	return services, nil
 }
 
+// Retry discovers again only the services that have no descriptor yet.
+func (registry *Services) Retry(ctx context.Context) error {
+	pending := registry.registry.PendingServices()
+	if len(pending) == 0 {
+		return nil
+	}
+	_, err := LoadServicesInto(ctx, registry.registry, pending, registry.options)
+	return err
+}
+
+// Pending lists the service URLs that still have no descriptor.
+func (registry *Services) Pending() []string {
+	return registry.registry.PendingServices()
+}
+
 func checkServices(count int, check func(int)) {
 	var workers sync.WaitGroup
 	width := min(count, 8)

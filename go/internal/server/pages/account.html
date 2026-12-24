@@ -37,7 +37,7 @@
   {{if .Pictures}}
   <form method="post" action="account" class="picture-grid">
     {{range .Pictures}}
-    <button type="submit" name="picture" value="{{.ID}}" aria-label="Choose picture">
+    <button type="submit" name="picture" value="{{.ID}}" aria-label="{{.Label}}">
       <img src="{{.Preview}}" alt="" loading="lazy" width="128" height="128">
     </button>
     {{end}}

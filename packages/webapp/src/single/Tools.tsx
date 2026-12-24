@@ -31,7 +31,9 @@ export function Tools({onDetails}: {onDetails: () => void}) {
     {files.length > 1 && <details><summary>{tool('download', 'Download')}</summary>{files.map(file =>
       <a key={file.filename} href={sourceUrl(file.index, file.filename)} download>{file.filename}</a>)}</details>}
     <button onClick={() => void copy()}>{tool('link', 'Copy link')}</button>
-    {user && !route.shared && <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: route.id})}`)}>
+    {user && !route.shared && fullEntry?.type === 'image' &&
+      fullEntry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
+      <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: route.id})}`)}>
       {tool('user', 'Use as my picture')}</a>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}

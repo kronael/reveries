@@ -140,23 +140,6 @@ than the adapters, is not checked.
   gallery models and proposed Whisper adapter against the current HTTP fixtures
   and 3 GiB RSS budget before proposing any migration.
 
-## RV216 — The gallery never retries plugin discovery (2026-12-20, open)
-
-The server discovers each plugin service once, at start
-(`go/internal/plugins/service.go:144-157`). A service that is down then, with
-no cached descriptor, is recorded as failed and skipped, and `/ready` still
-answers 200. A gallery started while the inference service loads its models
-therefore runs without embeddings, objects and faces until the next restart.
-
-- **Severity:** medium
-- **Scope:** plugin discovery at server start
-- **Affected:** a host that starts the gallery and inference together, such as after a reboot
-- **Source:** `go/internal/plugins/service.go` service loading
-- **Status:** open
-- **Fix:** Keep readiness at HTTP 503 while a configured URL has no descriptor.
-  Retry only those URLs with the existing loader and publish a complete registry
-  before switching readiness to HTTP 200.
-
 ## RV227 — A full guess table answers 429 to correct passwords (2026-12-22, decision)
 
 The guess limiter reserves an attempt before it checks a password. When an
@@ -191,15 +174,227 @@ and default, so the renderer omits it. No current schema has such a branch.
 - **Status:** open
 - **Fix:** merge branch keywords instead of replacing the property.
 
-## RV232 — The video viewer offers an unusable account picture (2026-12-22, open)
+## RV234 — A Go test writes a log file into the source tree (2026-12-24, open)
 
-The video toolbar offers “Use as my picture,” but Account can only propose
-images with a 128 px preview. The link opens Account without a proposal.
+`go test ./cmd/reveries` leaves `go/cmd/reveries/undefined/.config/reveries/reveries.log`.
+A test runtime without `HOME` resolves the default log path `{env.HOME}/...`
+to `undefined/...` (`go/internal/cli/resolve.go:74`), relative to the package
+directory.
+
+- **Severity:** low
+- **Scope:** Go tests
+- **Measured:** no test — the leaked file after the suite is the evidence
+- **Status:** open
+- **Fix:** give the shared test runtime a `HOME` under `t.TempDir()`.
+
+## RV235 — Search shows a service error for a name it already suggests (2026-12-24, needs sign-off)
+
+With the inference service unavailable, typing “cars” offers the cars folder
+with 10 items. Enter submits the text as a description. The list then shows
+the service error with its internal address, and Retry repeats it. Choosing
+the folder works.
+
+- **Severity:** medium
+- **Scope:** Home search, free text
+- **Source:** `packages/webapp/src/navbar/SearchInput.tsx:28-32`, `packages/webapp/src/list/List.tsx:31-32`, `packages/webapp/src/api/api.ts:13-14`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) replace the service error with “Photo descriptions are unavailable” and keep the folder, tag and date suggestions under it beside Retry; (c) when the text equals exactly one suggested name or folder, submit that suggestion's query, as a personal tag already is.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `List.tsx` and `SearchPanel.tsx`, with a browser test that fails the text search and still offers the folder.
+
+## RV236 — A pending Retry sits under another photo's thumbnail (2026-12-24, needs sign-off)
+
+After a failed “Winter” edit, moving to another photo shows “Retry Winter”
+under “This photo” beside the new thumbnail. The retry still targets the
+original photo. Home can show “0 photos selected” beside a retry for 177.
+
+- **Severity:** medium
+- **Scope:** viewer Edit tags, Home Tag changes
+- **Source:** `packages/webapp/src/panels/TagPanel.tsx:35-37`, `packages/webapp/src/panels/TagPanel.tsx:53-59`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) group pending changes under their own heading and name the action and target count in each button, “Retry adding Winter to 1 photo”; (c) as (b), plus each event's first target thumbnail.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `TagPanel.tsx` only.
+
+## RV237 — A failed photo image leaves the viewer black (2026-12-24, needs sign-off)
+
+With the entry loaded and its image requests blocked, the viewer shows its
+tools and position over black. A small broken-image label sits behind the bar,
+with no explanation and no retry.
+
+- **Severity:** medium
+- **Scope:** viewer
+- **Source:** `packages/webapp/src/single/MediaViewImage.tsx:36-37`, `packages/webapp/src/single/MediaViewImage.tsx:121-133`, `packages/webapp/src/single/MediaView.tsx:87-88`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) on an image `error`, show “Photo couldn't load” with Retry in the existing viewer alert, keeping position and arrows.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), reusing the `.viewer > [role="alert"]` style.
+
+## RV238 — Who sees what hides user names on a phone (2026-12-24, needs sign-off)
+
+At 390 px only “w” of “round1pitcrew” stays above its count. The sticky row
+label takes about 220 of 348 px, and the user names scroll out of view going
+down.
+
+- **Severity:** low
+- **Scope:** admin page
+- **Source:** `go/internal/server/pages/base.html:70-74`, `go/internal/server/pages/admin.html:110-119`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) let row labels wrap within a maximum width and keep the header row sticky inside the scroll wrapper; (c) on a phone, one row per user instead of one column.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), CSS in `base.html` only.
+
+## RV239 — Merge people is offered with nothing to merge (2026-12-24, needs sign-off)
+
+People offers Merge people, then asks for two people and disables the
+confirmation. The only card is the “Photos with people” object group, which
+opens a photo list and cannot be selected.
+
+- **Severity:** low
+- **Scope:** People
+- **Source:** `packages/webapp/src/browse/Browse.tsx:277`, `packages/webapp/src/browse/Browse.tsx:357-367`, `go/cmd/reveries/browse.go:380`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) the sections page reports how many face or person groups exist, and the client offers Merge people only at two or more.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b); rails load lazily, so the count must come from the server.
+
+## RV240 — A failed map refresh sits under the previous result (2026-12-24, needs sign-off)
+
+After a successful load, a failed refresh renders “Failed to fetch” and the
+old “No photos have a location” at the same corner. The failure reads as a
+valid empty result.
+
+- **Severity:** low
+- **Scope:** map
+- **Source:** `packages/webapp/src/map/Map.tsx:34-37`, `packages/webapp/src/App.css:234-237`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) one status element: on error it shows the error and Retry instead of the earlier count.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `Map.tsx`.
+
+## RV241 — Copy link shows a browser exception when the clipboard is refused (2026-12-24, needs sign-off)
+
+When the browser refuses clipboard access, the toolbox prints the
+`writeText` exception, and there is no link to copy by hand.
+
+- **Severity:** low
+- **Scope:** viewer Copy link
+- **Source:** `packages/webapp/src/single/Tools.tsx:15-21`, `packages/webapp/src/single/Tools.tsx:37`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) on failure, show the share URL in a read-only, selected field with “Copy this link” and the same access reminder.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `Tools.tsx`.
+
+## RV242 — Generated queries stand in for list titles (2026-12-24, needs sign-off)
+
+A sorted folder shows `path:"cars" order by date asc` as its title. People
+shows `(year:2026) (object:person)`. Similar repeats a long identifier in the
+title and the filter chip.
+
+- **Severity:** low
+- **Scope:** list titles in the bar and filter chip
+- **Source:** `go/cmd/reveries/list_name.go:42-45`, `go/cmd/reveries/list_name.go:64-67`, `go/cmd/reveries/list_name.go:110-111`, `packages/webapp/src/navbar/StatusStrip.tsx:11`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) title a list from its query without the order clause, label `object:person` and year scopes (“Photos with people · 2026”), and keep the raw query in the input and the chip's `title`.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `list_name.go` with `list_name_test.go` cases; `SCREENS.md:41-44` already makes the title server-owned.
+
+## RV243 — Moving to another photo drops an unsent comment (2026-12-24, needs sign-off)
+
+After a failed save, the draft and its error stay in the field. One photo
+forward and back, both are gone.
+
+- **Severity:** low
+- **Scope:** viewer Details, Comments
+- **Source:** `packages/webapp/src/single/Comments.tsx:9-11`, `packages/webapp/src/single/Details.tsx:15-52`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) keep unsent drafts in memory by photo ID until saved or cleared; a reload still drops them, as `SCREENS.md:173-174` allows.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), in `Comments.tsx`.
+
+## RV244 — Choose picture discards a name being typed (2026-12-24, needs sign-off)
+
+Typing “Jamie” as the name, then Choose picture, reloads the page with the
+saved name. The shared “Name and picture” heading makes the two read as one
+edit.
+
+- **Severity:** low
+- **Scope:** account page
+- **Source:** `go/internal/server/pages/account.html:22-27`, `go/internal/server/pages/account.html:46-51`
+- **Status:** needs sign-off
+- **Options:** (a) keep; (b) split Name and Picture into two sections and label the name button “Save name”.
+- **Default if nothing is decided:** (a).
+- **Fix:** (b), template only, with an `account_test.go` assertion on the label.
+
+## RV245 — The V1 contract says one cover; the gallery ships the plan-08 mosaic (2026-12-24, needs sign-off)
+
+`DESIGN.md:11-12` and `SCREENS.md:13` and `SCREENS.md:32-35` give each V1
+group one cover. Plan-08 deliberately shipped the later target's mosaic
+(`SCREENS.md:90-93`, commit `e66b3a07eae713137aacef86da95099b3e9a5ac3`), along
+with the WebGL transitions that `SCREENS.md:37` and `DESIGN.md:12-14` still
+exclude. The ux3 review finds four half-width crops hard to compare at phone
+size.
+
+- **Severity:** low
+- **Scope:** Home, Years and Albums cards; SCREENS and DESIGN V1 text
+- **Source:** `packages/webapp/src/browse/Browse.tsx:243-248`, `packages/webapp/src/App.css:298-302`
+- **Status:** needs sign-off
+- **Options:** (a) keep the mosaic and move the shipped plan-08 graphics into the V1 sections of SCREENS and DESIGN; (b) render one cover and keep the mosaic in the later target, replacing `browse.browser.test.tsx` `shows group mosaics in fixed cells`.
+- **Default if nothing is decided:** the code keeps the mosaic and the V1 text stays as written.
+- **Fix:** (a) is a documentation step; (b) is about 3 TS lines and the CSS grid rules.
+
+## RV246 — A late plugin service registers after the services that answered first (2026-12-24, open)
+
+Plugin discovery retries a service that is down at start and appends it to the
+registry when it answers (`go/internal/plugins/registry.go:182`). When two
+configured services claim the same capability, the one that answered first
+keeps the claim, while `ARCHITECTURE.md:877` promises configuration order. No
+shipped pair of services claims one capability.
+
+- **Severity:** low
+- **Scope:** plugin discovery retry
+- **Source:** `go/internal/plugins/registry.go`, `go/internal/plugins/service.go` `Retry`
+- **Measured:** Sol review 2026-12-24, by reading the registration path
+- **Status:** open
+- **Fix:** after a retry, order the registered services by their configured URL order before dependency resolution.
+
+## RV247 — An unreachable inference service holds the source import (2026-12-24, needs sign-off)
+
+`README.md:278` says the native pipeline works without inference, but a
+configured service with no descriptor holds the import until it answers
+(`go/cmd/reveries/main.go:343`). The default configuration names
+`http://127.0.0.1:3001` (`go/internal/cli/defaults.go:60`), so a gallery with
+no inference service imports nothing and a fresh one never builds a database.
+Before the retry existed, the same gallery disabled import for its lifetime.
+
+- **Severity:** medium
+- **Scope:** source import without inference
+- **Source:** `go/cmd/reveries/main.go` `discoverPlugins`, `go/cmd/reveries/cli_import.go:107`
+- **Measured:** Sol review 2026-12-24
+- **Status:** needs sign-off
+- **Options:** (a) keep: import waits for every configured service; (b) import at once with the services that answered and extract the missing fields when a late service arrives; (c) leave the default inference URL empty so only a configured service holds the import.
+- **Default if nothing is decided:** (a).
+- **Fix:** (c) is a defaults and docs change; (b) needs a re-extraction trigger.
+
+## RV248 — The viewer offers Use as my picture to an account the gallery cannot save (2026-12-24, open)
+
+Account saves a picture only for users in the users file. A user from inline
+configuration still gets the viewer link, and Account opens without a proposed
+picture (`packages/webapp/src/single/Tools.tsx:34`, `go/cmd/reveries/account.go:286`).
 
 - **Severity:** low
 - **Scope:** viewer and Account
-- **Source:** `packages/webapp/src/single/Tools.tsx`,
-  `go/cmd/reveries/account.go`
-- **Measured:** no test — design
+- **Measured:** Sol review 2026-12-24, by reading the code
 - **Status:** open
-- **Fix:** show the action only for entries eligible for the account picker.
+- **Fix:** send whether the account is editable with the page user and hide the link otherwise.
+
+## RV249 — Actions can open an empty panel (2026-12-24, open)
+
+An empty list with Map disabled and no pending tag writes opens an Actions
+panel with no item (`packages/webapp/src/navbar/Menu.tsx:56`).
+
+- **Severity:** low
+- **Scope:** Actions menu
+- **Measured:** Sol review 2026-12-24, in Chromium
+- **Status:** open
+- **Fix:** hide Actions when it has no item.
