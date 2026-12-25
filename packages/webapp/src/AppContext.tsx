@@ -14,6 +14,12 @@ import { useSavedPosition } from './useSavedPosition'
 import { useSearchDraft, type SearchDraft } from './useSearchDraft'
 import { useSelection } from './useSelection'
 
+// The features whose disabling takes a browse category away.
+const categoryFlags: Record<string, string[]> = {
+  years: ['date'], people: ['people', 'tag'], stories: ['date', 'journey', 'tag'],
+  trips: ['journey', 'tag'], places: ['map'],
+}
+
 function useGallery() {
   const location = useLocation()
   const route = routeOf(location.pathname, location.search)
@@ -24,6 +30,7 @@ function useGallery() {
   const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
   const disabled = (feature: string) =>
     pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
+  const canBrowse = (category: string) => !categoryFlags[category]?.some(disabled)
   const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
   const canSearch = !disabled('search') && route.home
 
@@ -51,7 +58,7 @@ function useGallery() {
 
   return {
     ...position, ...navigation, ...windowPage, ...preferences, ...tagWrites, ...selection, ...fullEntry,
-    phone, locationKey: location.key, route, config, editable, disabled, canSearch,
+    phone, locationKey: location.key, route, config, editable, disabled, canBrowse, canSearch,
     panel: panels.panel, openPanel: panels.openPanel, availablePanels: panels.availablePanels,
     menu: panels.menu, setMenu: panels.setMenu, chrome: panels.chrome, setChrome: panels.setChrome,
     searchText: search.searchText, setSearchText: search.setSearchText, searchHome: search.searchHome,

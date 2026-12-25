@@ -392,11 +392,11 @@ func TestBrowseHomeCountsDistinctVisibleMembersAndRealCategories(t *testing.T) {
 	gallery := browseTestGallery(t)
 	var home browsePage
 	searchResponse(t, gallery, "/api/suggest.json?browse=home", &home)
-	if home.Level != "home" || home.Count != 5 || len(home.Categories) != 6 {
+	if home.Level != "home" || home.Count != 5 || len(home.Categories) != 7 {
 		t.Fatalf("home = %+v", home)
 	}
-	want := []int{3, 3, 3, 4, 3, 5}
-	keys := []string{"years", "people", "trips", "albums", "places", "all"}
+	want := []int{3, 3, 5, 3, 4, 3, 5}
+	keys := []string{"years", "people", "stories", "trips", "albums", "places", "all"}
 	for index, row := range home.Categories {
 		if row.Key != keys[index] || row.Count != want[index] {
 			t.Fatalf("category = %+v", row)
@@ -647,7 +647,7 @@ func TestBrowseFlagsNeverBroadenDisabledCategories(t *testing.T) {
 	if len(page.Groups) != 2 || page.Groups[0].Kind != "folder" || page.Count != 3 {
 		t.Fatalf("folder-only = %+v", page)
 	}
-	for _, category := range []string{"years", "people", "trips", "places"} {
+	for _, category := range []string{"years", "people", "stories", "trips", "places"} {
 		if response := searchResponse(t, gallery, "/api/suggest.json?browse="+category, nil); response.Code != http.StatusBadRequest {
 			t.Fatalf("%s=%d", category, response.Code)
 		}

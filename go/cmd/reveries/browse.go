@@ -58,6 +58,9 @@ func (gallery *Gallery) isBrowseDisabled(request *http.Request, category string)
 	if category == "places" {
 		return slices.Contains(flags, "map")
 	}
+	if category == "stories" {
+		return slices.Contains(flags, "date") || slices.Contains(flags, "tag") || slices.Contains(flags, "journey")
+	}
 	return false
 }
 
@@ -72,7 +75,7 @@ func browseEligible(metadata *entryMetadata, category string,
 	switch category {
 	case "years":
 		return metadata.browseYear != "undated"
-	case "all":
+	case "all", "stories":
 		return true
 	case "albums":
 		if len(metadata.directories) > 0 {
@@ -190,7 +193,7 @@ func (gallery *Gallery) parseBrowseRequest(request *http.Request, params url.Val
 			return browseRequest{}, errors.New("invalid browse day")
 		}
 	}
-	if params.Has("section") {
+	if params.Has("section") && category != "stories" {
 		if err := gallery.validateBrowseSection(request, category, section, onThisDay); err != nil {
 			return browseRequest{}, err
 		}
@@ -225,14 +228,21 @@ func (gallery *Gallery) validateBrowseSection(request *http.Request,
 	return nil
 }
 
+func singleBrowseParameters(params url.Values) error {
+	for _, key := range []string{"browse", "section", "around", "day"} {
+		if len(params[key]) > 1 {
+			return fmt.Errorf("%s must appear once", key)
+		}
+	}
+	return nil
+}
+
 func (gallery *Gallery) browse(request *http.Request, generation *galleryGeneration,
 	entries []*query.Entry, text string, limit int,
 ) (browsePage, int, error) {
 	params := request.URL.Query()
-	for _, key := range []string{"browse", "section", "around", "day"} {
-		if len(params[key]) > 1 {
-			return browsePage{}, 400, fmt.Errorf("%s must appear once", key)
-		}
+	if err := singleBrowseParameters(params); err != nil {
+		return browsePage{}, 400, err
 	}
 	category := params.Get("browse")
 	if seed, found := strings.CutPrefix(category, "similar:"); found {

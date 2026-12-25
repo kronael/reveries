@@ -55,10 +55,12 @@ func TestSearchLatency(t *testing.T) {
 		for tag := range tags {
 			tags[tag] = fmt.Sprintf("tag%02d", (index+tag)%50)
 		}
+		// 5,000 runs of 20 photos over twenty years, one run every 35 hours.
 		fields := map[string]any{
 			"id": fmt.Sprintf("%040x", index+1), "type": "image",
 			"date": time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).
-				Add(-time.Duration(index) * time.Hour * 7 / 4).Format(time.RFC3339),
+				Add(-time.Duration(index/20)*35*time.Hour - time.Duration(index%20)*5*time.Minute).
+				Format(time.RFC3339),
 			"width": 1920, "height": 1080, "tags": tags,
 			"files":    []map[string]any{{"filename": fmt.Sprintf("dir%03d/photo%06d.jpg", index%200, index)}},
 			"previews": []string{fmt.Sprintf("%040x-image-preview-128.jpg", index+1)},
@@ -130,6 +132,9 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-similar-lane", fmt.Sprintf("/api/suggest.json?limit=48&browse=similar:%040x&section=%040x", 1, 1)},
 		{"browse-on-this-day", "/api/suggest.json?limit=48&browse=years&day=2030-06-15"},
 		{"browse-on-this-day-row", "/api/suggest.json?limit=48&browse=years&section=day:2030-06-15"},
+		{"browse-stories", "/api/suggest.json?limit=48&browse=stories"},
+		{"browse-stories-row", "/api/suggest.json?limit=48&browse=stories&section=2024-05"},
+		{"browse-stories-viewer", "/api/search.json?limit=200&q=" + url.QueryEscape(`(story:"2024-05") order by date asc`)},
 	}
 	semanticMeasured := false
 	for _, test := range cases {
@@ -151,7 +156,12 @@ func TestSearchLatency(t *testing.T) {
 			}
 			samples := make([]time.Duration, 50)
 			for index := range samples {
-				request := httptest.NewRequest(http.MethodGet, "http://localhost"+test.path, nil)
+				path := test.path
+				if strings.HasPrefix(test.name, "browse-stories") {
+					// A new address each time, so no answer comes from the answer cache.
+					path += fmt.Sprintf("&sample=%d", index)
+				}
+				request := httptest.NewRequest(http.MethodGet, "http://localhost"+path, nil)
 				response := httptest.NewRecorder()
 				start := time.Now()
 				routes.ServeHTTP(response, request)

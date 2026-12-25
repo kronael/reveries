@@ -61,6 +61,15 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 	if gallery.writeCachedAnswer(writer, request, generation) {
 		return
 	}
+	if params.Get("browse") == "stories" {
+		page, status, err := gallery.browseStories(request, generation, limit)
+		if err != nil {
+			writeError(writer, status, err.Error())
+			return
+		}
+		gallery.writeAnswer(writer, request, generation, page)
+		return
+	}
 	result, err := gallery.executeQuery(request, generation.entries, text, true)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, searchError(err))

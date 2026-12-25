@@ -164,7 +164,7 @@ func TestGenerationKeepsInflightRequestsOnOneSnapshot(t *testing.T) {
 				}
 				switch body.Level {
 				case "home":
-					if body.Count != 2 || len(body.Categories) != 4 {
+					if body.Count != 2 || len(body.Categories) != 5 {
 						t.Fatalf("old home = %+v", body)
 					}
 				case "sections":

@@ -15,7 +15,7 @@ export function routeOf(pathname: string, search: string) {
     home: name === '' || name === 'search',
     seed: name === 'faces' ? value : '',
     id: viewer ? value : '', valid: known.includes(name) && (name !== 'browse' ||
-      ['years', 'people', 'trips', 'albums', 'users', 'places'].includes(value))}
+      ['years', 'people', 'stories', 'trips', 'albums', 'users', 'places'].includes(value))}
 }
 
 export const photosPath = (query: string) => `/photos?${new URLSearchParams({q: query})}`

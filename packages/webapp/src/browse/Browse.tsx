@@ -12,16 +12,10 @@ import { PersonMerge, usePersonMerge } from './PersonMerge'
 import { useBrowse } from './useBrowse'
 
 export function Browse() {
-  const {route, panel, openPanel, page, disabled, loading, editable, searchText,
+  const {route, panel, openPanel, page, disabled, canBrowse, loading, editable, searchText,
     startSelection, selectMode, locationKey} = useAppContext()
   const home = useBrowse('home')
-  const categories = (home.data?.categories || []).filter(({key}) => {
-    if (key === 'years') return !disabled('date')
-    if (key === 'people') return !disabled('people') && !disabled('tag')
-    if (key === 'trips') return !disabled('journey') && !disabled('tag')
-    if (key === 'places') return !disabled('map')
-    return true
-  })
+  const categories = (home.data?.categories || []).filter(({key}) => canBrowse(key))
   const defaultYears = route.home && !route.query && categories.some(row => row.key === 'years')
   const category = route.category || (defaultYears ? 'years' : '')
   const merge = usePersonMerge(category)

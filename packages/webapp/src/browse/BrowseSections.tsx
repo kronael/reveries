@@ -85,7 +85,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
     (position?.sectionOffset || 0) - (data?.offset ?? 0)))
   const focusSection = rows?.find(section => section.key === position?.section) || rows?.[focusIndex]
   const users = category === 'users'
-  const name = users ? 'users' : 'years'
+  const name = users ? 'users' : category === 'stories' ? 'stories' : 'years'
   const hasNext = data && data.offset + (rows?.length ?? 0) < data.total
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}

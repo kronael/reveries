@@ -79,6 +79,15 @@ func compactStories(list []stories.Story, photoCount int) []stories.Story {
 	return slices.Clone(list)
 }
 
+// storyQuery is what the viewer steps through for the story of key.
+func storyQuery(key string) (string, error) {
+	term, err := suggestionQuery("story:", key)
+	if err != nil {
+		return "", err
+	}
+	return browseQuery("", "order by date asc", term), nil
+}
+
 // requestStories supplies the story: key of one request's query.
 type requestStories struct {
 	gallery *Gallery

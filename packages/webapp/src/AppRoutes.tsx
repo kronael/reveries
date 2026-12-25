@@ -18,7 +18,7 @@ const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map}),
 
 export function AppRoutes() {
   const app = useAppContext()
-  const {route, disabled, selectMode, panel, reduceMotion, locationKey} = app
+  const {route, disabled, canBrowse, selectMode, panel, reduceMotion, locationKey} = app
   useLayoutEffect(() => cancel, [locationKey])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => handleKey(event, app)
@@ -28,11 +28,8 @@ export function AppRoutes() {
   if (!route.valid || route.name === 'years' && disabled('date') ||
     route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
     route.name === 'similar' && disabled('similar') ||
-    route.category === 'years' && disabled('date') ||
-    route.category === 'people' && (disabled('people') || disabled('tag')) ||
-    route.category === 'trips' && (disabled('journey') || disabled('tag')) ||
-    route.category === 'users' && !window.__homeGallery?.user ||
-    route.category === 'places' && disabled('map'))
+    !canBrowse(route.category) ||
+    route.category === 'users' && !window.__homeGallery?.user)
     return <Redirect to="/" />
   if (route.name === 'years') return <Redirect to={route.query ? photosPath(route.query) : '/browse/years'} />
   if (route.name === 'tags') return <Redirect to="/browse/albums" />

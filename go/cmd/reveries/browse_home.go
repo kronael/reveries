@@ -9,6 +9,7 @@ import (
 var browseCategories = []browseRow{
 	{Key: "years", Title: "Years"},
 	{Key: "people", Title: "People"},
+	{Key: "stories", Title: "Stories"},
 	{Key: "trips", Title: "Trips"},
 	{Key: "albums", Title: "Albums"},
 	{Key: "users", Title: "Users"},

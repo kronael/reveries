@@ -104,7 +104,7 @@ if (process.env.DEMO_PHASE === 'restart') {
       })
       await page.goto('./')
       const categories = page.getByRole('navigation', { name: 'Photo categories' })
-      for (const name of ['Years', 'People', 'Trips', 'Albums', 'Places', ...mobile ? [] : ['All photos']]) {
+      for (const name of ['Years', 'People', 'Stories', 'Trips', 'Albums', 'Places', ...mobile ? [] : ['All photos']]) {
         await expect(categories.getByRole('button', { name, exact: true })).toBeVisible()
       }
       for (const [category, titles] of [
