@@ -135,6 +135,7 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-stories", "/api/suggest.json?limit=48&browse=stories"},
 		{"browse-stories-row", "/api/suggest.json?limit=48&browse=stories&section=2024-05"},
 		{"browse-stories-viewer", "/api/search.json?limit=200&q=" + url.QueryEscape(`(story:"2024-05") order by date asc`)},
+		{"browse-stories-search", "/api/suggest.json?limit=48&browse=stories&q=tag:tag01"},
 		{"browse-stories-after", "/api/suggest.json?limit=48&browse=after&q=" + url.QueryEscape(`(story:"2024-05") order by date asc`)},
 	}
 	semanticMeasured := false
@@ -154,6 +155,12 @@ func TestSearchLatency(t *testing.T) {
 				if warm.Code != http.StatusOK {
 					t.Fatalf("warm = %d %s", warm.Code, warm.Body)
 				}
+			}
+			if test.name == "browse-stories-search" {
+				gallery.generation.stories.lists = nil
+				start := time.Now()
+				routes.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "http://localhost"+test.path, nil))
+				t.Logf("first build: %s", time.Since(start))
 			}
 			samples := make([]time.Duration, 50)
 			for index := range samples {

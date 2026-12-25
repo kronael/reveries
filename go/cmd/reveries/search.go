@@ -15,6 +15,7 @@ import (
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/slideshow"
+	"github.com/kronael/reveries/go/internal/stories"
 )
 
 type searchItem struct {
@@ -120,8 +121,12 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	page.OrderBy = searchOrderOf(orderOffset, order)
 	page.Notice = result.Notice
 	if key, search := splitStory(text); key != "" && !gallery.isBrowseDisabled(request, "stories") {
-		if story, err := storyQuery(key); err == nil {
-			page.Story = &storyPlace{Search: search, Query: story}
+		if story, err := storyQuery(key, ""); err == nil {
+			page.Story = &storyPlace{Query: story}
+			if search != "" {
+				page.Story.Search = searchLabel(search)
+				page.Title = stories.Title(key) + " · " + page.Story.Search
+			}
 		}
 	}
 	entries := result.Entries

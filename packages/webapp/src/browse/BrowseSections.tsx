@@ -90,6 +90,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}
     ref={ref} data-position="sections" data-offset={offset}>
+    {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous {name}</button>}
     {error && <p role="alert">{error}
       <button onClick={retry}>Retry</button></p>}

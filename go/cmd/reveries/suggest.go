@@ -67,6 +67,10 @@ func (gallery *Gallery) handleSuggest(writer http.ResponseWriter, request *http.
 			writeError(writer, status, err.Error())
 			return
 		}
+		if page.Notice != "" {
+			writeSearchJSON(writer, request, page)
+			return
+		}
 		gallery.writeAnswer(writer, request, generation, page)
 		return
 	}

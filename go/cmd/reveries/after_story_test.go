@@ -27,7 +27,7 @@ func relatedPhoto(number int, date, city, vector string, tags ...string) json.Ra
 
 func endCardScreen(t *testing.T, key string) string {
 	t.Helper()
-	text, err := storyQuery(key)
+	text, err := storyQuery(key, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestRelatedStories(t *testing.T) {
 func TestSearchNamesTheStory(t *testing.T) {
 	gallery := relatedGallery(t)
 	plain := func(key string) string {
-		text, err := storyQuery(key)
+		text, err := storyQuery(key, "")
 		if err != nil {
 			t.Fatal(err)
 		}

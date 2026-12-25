@@ -174,7 +174,7 @@ func TestStoryListMemory(t *testing.T) {
 		current := *gallery.access()
 		request := httptest.NewRequest(http.MethodGet, "/", nil)
 		request = request.WithContext(context.WithValue(request.Context(), accessKey{}, &current))
-		if _, err := gallery.storyList(request, generation); err != nil {
+		if _, _, err := gallery.storyList(request, generation, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

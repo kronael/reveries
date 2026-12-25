@@ -145,3 +145,60 @@ describe('the end of a story', () => {
     await waitFor(() => expect(url()).toBe('/view/first'))
   })
 })
+
+/** A search result can be seen as stories; the viewer shows the search and drops it. */
+describe('a search as stories', () => {
+  const url = () => screen.getByLabelText('Current URL').textContent
+  const searched = '(story:"2025-06") (dog) order by date asc'
+  const viewer = (id: string, query: string) => `/view/${id}?${new URLSearchParams({q: query})}`
+
+  function library() {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/search.json', ({request}) => {
+      const query = new URL(request.url).searchParams.get('q')
+      const page = searchPage([item({id: 'first'}), item({id: 'second'})])
+      if (query === searched) page.story = {search: 'dog', query: june}
+      if (query === june) page.story = {search: '', query: june}
+      return HttpResponse.json(page)
+    }), http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'stories', title: 'Stories', count: 2, query: ''}]})
+      if (params.get('browse') !== 'stories') return HttpResponse.json(suggested)
+      return HttpResponse.json({offset: 0, total: 0, sections: [], note: 'No photos found.',
+        notice: params.get('q') === 'dog' ? 'Description search is unavailable.' : undefined})
+    }))
+  }
+
+  it.each(['/photos?q=dog', '/search/dog'])('opens %s as stories', async path => {
+    library()
+    renderGallery(path)
+    await userEvent.click(await screen.findByRole('button', {name: 'Stories'}))
+    await screen.findByText('Description search is unavailable.')
+    expect(url()).toBe('/browse/stories?q=dog')
+    screen.getByText('No photos found.')
+  })
+
+  it.each(['/photos', '/view/first?q=dog'])('offers no stories button on %s', async path => {
+    library()
+    renderGallery(path)
+    await screen.findByRole('button', {name: 'Play slideshow'})
+    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
+  })
+
+  it('offers no stories button where stories are disabled', async () => {
+    library()
+    window.__homeGallery!.pages = {disabled: ['date']}
+    renderGallery('/photos?q=dog')
+    await screen.findByRole('button', {name: 'Play slideshow'})
+    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
+  })
+
+  it('shows the search of a story and drops it on the same photo', async () => {
+    library()
+    renderGallery(viewer('second', searched))
+    await userEvent.click(await screen.findByRole('button', {name: 'dog ×'}))
+    await waitFor(() => expect(url()).toBe(viewer('second', june)))
+    expect(screen.queryByRole('button', {name: 'dog ×'})).toBeNull()
+  })
+})

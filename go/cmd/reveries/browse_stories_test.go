@@ -124,3 +124,136 @@ func TestStoriesShowOnlyVisiblePhotos(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchAsStories(t *testing.T) {
+	const trip = "journey/trip/Lisbon June 2025"
+	photo := func(number int, date, folder, extra string, tags ...string) json.RawMessage {
+		encoded, _ := json.Marshal(tags)
+		return json.RawMessage(fmt.Sprintf(`{"id":%q,"type":"image","date":%q,"tags":%s,`+
+			`"files":[{"filename":"%s/p%d.jpg"}]%s}`,
+			discoverID(number), date, encoded, folder, number, extra))
+	}
+	vector := func(data string) string {
+		return `,"semanticEmbedding":{"schema":1,"model":"siglip","version":"test",` +
+			`"encoding":"float32","dimensions":2,"data":` + data + `}`
+	}
+	const face = `,"faces":[{"descriptorModel":"face-api","descriptor":[0,0],"width":0.5,"height":0.5}]`
+	gallery := stateTestGallery(t, []json.RawMessage{
+		// One night: it starts in May and stays a May story for any search.
+		photo(1, "2025-05-31T23:00:00Z", "home", vector("[1,0]"), "cat"),
+		photo(2, "2025-06-01T01:00:00Z", "home", vector("[1,0.1]"), "dog"),
+		photo(3, "2025-06-20T10:00:00Z", "holiday", "", "dog", "person/Anna", trip),
+		photo(4, "2025-06-20T10:30:00Z", "holiday", face, trip),
+		photo(5, "2025-07-01T10:00:00Z", "a", vector("[0,1]")+face, "b", "a"),
+		photo(6, "2025-08-01T10:00:00Z", "home", "", "cat"),
+	})
+	routes := gallery.routes()
+	search := func(text string) searchPage {
+		t.Helper()
+		var page searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(text), &page)
+		return page
+	}
+	tests := []struct {
+		search, label string
+		rows          []string
+	}{
+		{"tag:dog", "Tag dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
+		{"dog", "dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
+		{"dog order by date desc", "dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
+		{"tag:person/Anna", "Anna", []string{"Lisbon June 2025 (1): 3"}},
+		{`path:"holiday"`, "Folder holiday", []string{"Lisbon June 2025 (2): 3 4"}},
+		{"a,b", "a,b", []string{"July 2025 (1): 5"}},
+		{`a,"b'`, `a,'b'`, []string{"July 2025 (1): 5"}},
+		{"tag:dog or tag:cat", "tag:dog or tag:cat",
+			[]string{"August 2025 (1): 6", "Lisbon June 2025 (1): 3", "May 2025 (2): 1 2"}},
+		{"similar:" + discoverID(1), "Similar photos", []string{"May 2025 (2): 1 2"}},
+		{"face:" + discoverID(4) + ".0", "Unnamed person",
+			[]string{"July 2025 (1): 5", "Lisbon June 2025 (1): 4"}},
+		{"tag:none", "Tag none", nil},
+	}
+	for _, test := range tests {
+		screen := "browse=stories&q=" + url.QueryEscape(test.search)
+		rows, total := storyRows(t, routes, nil, screen)
+		found := search(test.search)
+		if !slices.Equal(rows, test.rows) || total != found.Total {
+			t.Errorf("%s = %q of %d photos, want %q of %d", test.search, rows, total, test.rows, found.Total)
+		}
+		var page browsePage
+		searchResponse(t, gallery, "/api/suggest.json?"+screen, &page)
+		if page.Notice != found.Notice || (page.Note == "No photos found.") != (len(test.rows) == 0) {
+			t.Errorf("%s rows say %q and %q, the search %q", test.search, page.Notice, page.Note, found.Notice)
+		}
+		if len(page.Sections) == 0 {
+			continue
+		}
+		row := page.Sections[len(page.Sections)-1] // the oldest, which has a next story
+		viewed := search(row.Query)
+		full, err := storyQuery(row.Key, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := storyPlace{Search: test.label, Query: full}
+		if viewed.Story == nil || *viewed.Story != want || viewed.Total != row.Count ||
+			viewed.Title != row.Title+" · "+test.label {
+			t.Errorf("%s: viewer of %s = %+v titled %q", test.search, row.Query, viewed.Story, viewed.Title)
+		}
+		var card browsePage
+		searchResponse(t, gallery, "/api/suggest.json?browse=after&q="+url.QueryEscape(row.Query), &card)
+		if len(card.Sections) == 0 && len(test.rows) > 1 {
+			t.Errorf("%s: end card of %s is empty", test.search, row.Title)
+		}
+		for _, next := range card.Sections {
+			if search(next.Query).Total != next.Count || search(next.Query).Story.Search != test.label {
+				t.Errorf("%s: end card row %s = %s", test.search, next.Title, next.Query)
+			}
+		}
+	}
+	if search("dog").Notice == "" {
+		t.Error("a word search without inference gives no notice")
+	}
+
+	var card browsePage
+	alone := `(story:"2025-07") (a,b) order by date asc`
+	quoted, err := storyQuery("2025-07", "a,b")
+	if err != nil || quoted != `(story:"2025-07") ("a,b") order by date asc` {
+		t.Errorf("story of a,b = %q, %v", quoted, err)
+	}
+	searchResponse(t, gallery, "/api/suggest.json?browse=after&q="+url.QueryEscape(quoted), &card)
+	if len(card.Sections) != 0 || card.Note != "There is no other story to go on to." {
+		t.Errorf("end card of %s = %+v", alone, card)
+	}
+
+	gallery.snapshot().stories.lists = nil
+	storyRows(t, routes, nil, "browse=stories&q=dog")
+	if got := len(gallery.snapshot().stories.lists); got != 1 {
+		t.Errorf("after a search with a notice %d lists are kept, want only the whole one", got)
+	}
+	storyRows(t, routes, nil, "browse=stories&q=tag:dog")
+	if got := len(gallery.snapshot().stories.lists); got != 2 {
+		t.Errorf("after a tag search %d lists are kept, want 2", got)
+	}
+
+	for _, text := range []string{"tag:(", "nokey:value", "similar:xyz"} {
+		path := "?q=" + url.QueryEscape(text)
+		want := searchResponse(t, gallery, "/api/search.json"+path, nil)
+		got := searchResponse(t, gallery, "/api/suggest.json"+path+"&browse=stories", nil)
+		if want.Code == http.StatusOK || got.Code != want.Code || got.Body.String() != want.Body.String() {
+			t.Errorf("%s = %d %s, the search %d %s", text, got.Code, got.Body, want.Code, want.Body)
+		}
+	}
+}
+
+func TestSearchedStoriesShowOnlyVisiblePhotos(t *testing.T) {
+	routes := storyGallery(t).routes()
+	for headers, want := range map[string][]string{
+		"root:rootpw":   {"May 2024 (3): 1 2 3"},
+		"alice:alicepw": {"June 2024 (1): 3", "May 2024 (1): 1"},
+		"bob:bobpw":     {"May 2024 (1): 1"},
+	} {
+		rows, _ := storyRows(t, routes, basicHeader(headers), "browse=stories&q=tag:dog")
+		if !slices.Equal(rows, want) {
+			t.Errorf("%s sees %q, want %q", headers, rows, want)
+		}
+	}
+}

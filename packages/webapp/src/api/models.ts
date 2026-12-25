@@ -124,4 +124,5 @@ export interface BrowsePage {
   groups?: BrowseGroup[]
   merges?: {id: string, title: string}[]
   note?: string
+  notice?: string
 }

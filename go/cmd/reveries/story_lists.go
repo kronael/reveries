@@ -3,9 +3,11 @@ package main
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"unicode/utf16"
 
+	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/stories"
@@ -13,56 +15,99 @@ import (
 
 const storyListLimit = 8
 
-// storyViewer is what the photos a request may see depend on besides the
-// generation, as in answerKey: the access state it was admitted under and the user.
-type storyViewer struct {
-	access   *access
-	username string
+// storyListKey is what a story list depends on besides the generation: as in
+// answerKey the access state and the user, and the search that narrows it.
+type storyListKey struct {
+	access           *access
+	username, search string
 }
 
-// storyLists keeps the stories built for each viewer. It lives and dies with its
-// generation; a viewer past the limit clears it.
+// storyLists keeps the stories built for each viewer and search. It lives and
+// dies with its generation; a list past the limit clears it.
 type storyLists struct {
 	mutex sync.Mutex
-	lists map[storyViewer][]stories.Story
+	lists map[storyListKey][]stories.Story
 }
 
-func (kept *storyLists) get(viewer storyViewer) ([]stories.Story, bool) {
+func (kept *storyLists) get(key storyListKey) ([]stories.Story, bool) {
 	kept.mutex.Lock()
 	defer kept.mutex.Unlock()
-	list, found := kept.lists[viewer]
+	list, found := kept.lists[key]
 	return list, found
 }
 
-func (kept *storyLists) put(viewer storyViewer, list []stories.Story) {
+func (kept *storyLists) put(key storyListKey, list []stories.Story) {
 	kept.mutex.Lock()
 	defer kept.mutex.Unlock()
-	_, found := kept.lists[viewer]
+	_, found := kept.lists[key]
 	if kept.lists == nil || !found && len(kept.lists) == storyListLimit {
-		kept.lists = map[storyViewer][]stories.Story{}
+		kept.lists = map[storyListKey][]stories.Story{}
 	}
-	kept.lists[viewer] = list
+	kept.lists[key] = list
 }
 
 // storyList cuts stories from the photos of generation that the user behind
-// request may see.
+// request may see. A search keeps the stories and photos it matches. A list
+// with a notice is not kept, as Search does not keep such an answer.
 func (gallery *Gallery) storyList(
-	request *http.Request, generation *galleryGeneration,
-) ([]stories.Story, error) {
+	request *http.Request, generation *galleryGeneration, search string,
+) ([]stories.Story, string, error) {
 	username, _ := server.RequestUser(request.Context())
-	viewer := storyViewer{access: gallery.accessFor(request), username: username}
-	if list, found := generation.stories.get(viewer); found {
-		return list, nil
+	key := storyListKey{access: gallery.accessFor(request), username: username, search: search}
+	if list, found := generation.stories.get(key); found {
+		return list, "", nil
 	}
-	visible, err := gallery.queryAs(request.Context(), viewer.access, gallery.requestInfo(request),
-		generation.entries, "order by date asc", false)
-	if err != nil {
-		return nil, err
+	var list []stories.Story
+	var photoCount int
+	var notice string
+	if search == "" {
+		visible, err := gallery.queryAs(request.Context(), key.access, gallery.requestInfo(request),
+			generation.entries, "order by date asc", false)
+		if err != nil {
+			return nil, "", err
+		}
+		list, photoCount = stories.Build(visible.Entries), len(visible.Entries)
+	} else {
+		all, _, err := gallery.storyList(request, generation, "")
+		if err != nil {
+			return nil, "", err
+		}
+		matches, err := gallery.executeQuery(request, generation.entries, search, true)
+		if err != nil {
+			return nil, "", err
+		}
+		list, notice = matchingStories(all, matches.Entries), matches.Notice
+		photoCount = len(matches.Entries)
 	}
-	list := compactStories(stories.Build(visible.Entries), len(visible.Entries),
+	list = compactStories(list, photoCount,
 		func(photo *query.Entry) float64 { return generation.metadata[photo].score })
-	generation.stories.put(viewer, list)
-	return list, nil
+	if notice == "" {
+		generation.stories.put(key, list)
+	}
+	return list, notice, nil
+}
+
+// matchingStories keeps the matched photos of list, without moving a cut.
+func matchingStories(list []stories.Story, matches []*query.Entry) []stories.Story {
+	matched := make(map[*query.Entry]bool, len(matches))
+	for _, photo := range matches {
+		matched[photo] = true
+	}
+	isUnmatched := func(photo *query.Entry) bool { return !matched[photo] }
+	kept := []stories.Story{}
+	for _, story := range list {
+		episodes := [][]*query.Entry{}
+		for _, episode := range story.Episodes {
+			if found := slices.DeleteFunc(slices.Clone(episode), isUnmatched); len(found) > 0 {
+				episodes = append(episodes, found)
+			}
+		}
+		if len(episodes) > 0 {
+			story.Episodes = episodes
+			kept = append(kept, story)
+		}
+	}
+	return kept
 }
 
 // compactStories drops the spare room that building left, so a kept list holds
@@ -85,13 +130,39 @@ func compactStories(list []stories.Story, photoCount int,
 	return slices.Clone(list)
 }
 
-// storyQuery is what the viewer steps through for the story of key.
-func storyQuery(key string) (string, error) {
+// storySearch is the search text asks for, without its order.
+func storySearch(text string) string {
+	if _, _, order := listName(text); order != nil {
+		text = string(utf16.Decode(utf16.Encode([]rune(text))[:*order]))
+	}
+	return strings.TrimSpace(text)
+}
+
+// storyQuery is what the viewer steps through for the story of key, narrowed by
+// search. Plain words that only Search can read are quoted; quote marks and
+// backslashes in them only separate words.
+func storyQuery(key, search string) (string, error) {
 	term, err := suggestionQuery("story:", key)
 	if err != nil {
 		return "", err
 	}
-	return browseQuery("", "order by date asc", term), nil
+	if _, err := query.Parse(search); search != "" && err != nil {
+		search = `"` + strings.NewReplacer(`"`, "'", `\`, " ").Replace(search) + `"`
+	}
+	return browseQuery("", "order by date asc", term, search), nil
+}
+
+// searchLabel names a search on a story: a tag, person or the like by its
+// title, plain words by themselves.
+func searchLabel(search string) string {
+	if parsed, err := plugins.ParseSearch(search); err == nil {
+		if root, _ := parsed.Value.(*query.Node); root != nil {
+			if label := termLabel(root); label != "" {
+				return label
+			}
+		}
+	}
+	return search
 }
 
 func splitStory(text string) (key, search string) {
@@ -121,6 +192,10 @@ func splitStory(text string) (key, search string) {
 		search = string(utf16.Decode(utf16.Encode([]rune(scope))[terms[1].Col-1:]))
 		if len(terms) == 2 && terms[1].Type == "paren" {
 			search = search[1 : len(search)-1]
+			// Quoted words are the words themselves, so they share a list.
+			if inner, _ := terms[1].Value.(*query.Node); inner != nil && inner.Type == "text" {
+				search, _ = inner.Value.(string)
+			}
 		}
 	}
 	return key, search
@@ -135,7 +210,7 @@ type requestStories struct {
 // MembersOf names the photos by id, so that a reload between a request's start
 // and its query does not empty the story.
 func (supplied requestStories) MembersOf(key string) (map[string]bool, error) {
-	list, err := supplied.gallery.storyList(supplied.request, supplied.gallery.snapshot())
+	list, _, err := supplied.gallery.storyList(supplied.request, supplied.gallery.snapshot(), "")
 	if err != nil {
 		return nil, err
 	}

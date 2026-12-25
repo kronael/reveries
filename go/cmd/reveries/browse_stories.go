@@ -10,9 +10,10 @@ import (
 	"github.com/kronael/reveries/go/internal/stories"
 )
 
-// browseStories answers browse=stories with one row per story, and browse=after
-// with the rows that follow the story of the query text. With a section, which
-// is a story's key, it answers the pictures of that row.
+// browseStories answers browse=stories with one row per story that the search
+// of the query text matches, and browse=after with the rows that follow the
+// story of the query text. With a section, which is a story's key, it answers
+// the pictures of that row.
 func (gallery *Gallery) browseStories(request *http.Request,
 	generation *galleryGeneration, text string, limit int,
 ) (browsePage, int, error) {
@@ -24,22 +25,26 @@ func (gallery *Gallery) browseStories(request *http.Request,
 	if err != nil {
 		return browsePage{}, 400, err
 	}
-	list, err := gallery.storyList(request, generation)
-	if err != nil {
-		return browsePage{}, 500, err
-	}
 	page := browsePage{Level: "sections", Category: params.Get("browse"), Offset: browse.offset, Limit: browse.limit,
 		Categories: []browseRow{}, Sections: []browseRow{}, Groups: []browseGroup{}}
+	key, search := "", storySearch(text)
+	if page.Category == "after" {
+		key, search = splitStory(text)
+	}
+	list, notice, err := gallery.storyList(request, generation, search)
+	if err != nil {
+		return browsePage{}, 400, errors.New(searchError(err))
+	}
+	page.Notice = notice
 	if params.Has("section") {
 		index := slices.IndexFunc(list, func(story stories.Story) bool { return story.Key == browse.section })
 		if index < 0 {
 			return browsePage{}, 404, errors.New("story not found")
 		}
-		return storyPictures(page, params, generation, list[index])
+		return storyPictures(page, params, generation, list[index], search)
 	}
 	rows := []browseRow{}
 	if page.Category == "after" {
-		key, _ := splitStory(text)
 		current := slices.IndexFunc(list, func(story stories.Story) bool { return story.Key == key })
 		if current < 0 {
 			return browsePage{}, 404, errors.New("story not found")
@@ -60,6 +65,9 @@ func (gallery *Gallery) browseStories(request *http.Request,
 		for _, story := range newestFirst(list) {
 			rows = append(rows, storyRow(story))
 		}
+		if len(rows) == 0 && search != "" {
+			page.Note = "No photos found."
+		}
 	}
 	for _, row := range rows {
 		page.Count += row.Count
@@ -71,7 +79,7 @@ func (gallery *Gallery) browseStories(request *http.Request,
 	page.Sections = rows[from:to]
 	// Only the rows sent get a query: writing one costs a parse.
 	for index := range page.Sections {
-		page.Sections[index].Query, err = storyQuery(page.Sections[index].Key)
+		page.Sections[index].Query, err = storyQuery(page.Sections[index].Key, search)
 		if err != nil {
 			return browsePage{}, 500, err
 		}
@@ -106,9 +114,9 @@ func newestFirst(list []stories.Story) []stories.Story {
 // storyPictures fills page with the pictures of story, each a
 // card that opens its photo inside the story.
 func storyPictures(page browsePage, params url.Values,
-	generation *galleryGeneration, story stories.Story,
+	generation *galleryGeneration, story stories.Story, search string,
 ) (browsePage, int, error) {
-	text, err := storyQuery(story.Key)
+	text, err := storyQuery(story.Key, search)
 	if err != nil {
 		return browsePage{}, 500, err
 	}

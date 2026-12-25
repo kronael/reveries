@@ -25,6 +25,10 @@ Past the last photo of a story, the viewer opens its end card: the Stories lanes
 category strip. Each heading gives the reason before the story, as in "Next · May 2025". The card
 waits for a tap; nothing starts by itself.
 
+A search result and a filtered list have a Stories button in the bar. It shows the same lanes with
+only the stories and photos the search matches. In the viewer the bar names that search with an ×;
+a tap keeps the photo and shows its whole story.
+
 Controls retain at least 44 px hit areas. Desktop Home Search is a labelled magnifier with a
 48 px target. It expands one inline form. Phones use the Search tab.
 Browser Back goes back. Escape also goes back in the slideshow, and in the

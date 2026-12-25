@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { useAppContext } from '../AppContext'
 import { canPlay } from '../keys'
-import { photosPath, playPath } from '../routes'
+import { photosPath, playPath, viewerPath } from '../routes'
 import { StatusStrip } from './StatusStrip'
 import { Menu } from './Menu'
 import { Icon } from './Icon'
@@ -11,7 +11,7 @@ import { SortControl } from './SortControl'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
-  const {config, route, panel, openPanel, disabled, chrome,
+  const {config, route, panel, openPanel, disabled, canBrowse, chrome,
     canSearch, selectMode, page,
     index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' : `${formatDay(page.items[index].date, config.format?.date)} · ` +
@@ -40,10 +40,14 @@ export function NavBar({children}: {children?: ReactNode}) {
     {!selectMode && (!route.home || route.query) && !disabled('nav') &&
       <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
+    {route.viewer && page.story?.search && <button className="story-search" title="Show the whole story"
+      onClick={() => go(viewerPath(route.id, page.story!.query))}><span>{page.story.search}</span> ×</button>}
     {selectMode ? <SelectionBar /> : <>
       <SortControl />
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
+      {route.query && ['', 'search', 'photos', 'faces'].includes(route.name) && canBrowse('stories') &&
+        <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
