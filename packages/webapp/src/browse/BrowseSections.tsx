@@ -89,7 +89,8 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
   const hasNext = data && data.offset + (rows?.length ?? 0) < data.total
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}
-    ref={ref} data-position="sections" data-offset={offset}>
+    ref={ref} data-position="sections" data-offset={offset}
+    data-walk={category === 'stories' || category === 'after' || undefined}>
     {data?.search && <button title="Show all stories" onClick={() => go('/browse/stories')}>{data.search} ×</button>}
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous {name}</button>}

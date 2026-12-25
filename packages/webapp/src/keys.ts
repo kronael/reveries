@@ -9,6 +9,8 @@ export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
 const nav = (app: App) => !app.disabled('nav')
 const canMove = (app: App) => nav(app) && (app.page.total > 1 || !!app.page.story)
+const walks = (app: App) => ['stories', 'after'].includes(app.route.category) && !app.menu &&
+  !document.activeElement?.closest('.panel')
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
 
 function press(label: string) {
@@ -33,6 +35,41 @@ function leaveViewer(app: App) {
   else if (nav(app)) app.back()
 }
 
+function focusCard(card: HTMLElement) {
+  card.focus({preventScroll: true})
+  card.scrollIntoView({block: 'nearest', inline: 'nearest'})
+}
+
+// A row has no pictures until it is in view; the focus stays where it was while they load.
+function enterRow(row: Element, left: number, from: Element) {
+  const distance = (card: Element) => Math.abs(card.getBoundingClientRect().left - left)
+  const [card] = [...row.querySelectorAll<HTMLElement>('a.group-card')].sort((a, b) => distance(a) - distance(b))
+  if (card) focusCard(card)
+  else if (row.isConnected && document.activeElement === from) requestAnimationFrame(() => enterRow(row, left, from))
+}
+
+/** Arrows walk the pictures of a row, and go up and down the rows and their paging buttons. */
+function moveCard(key: string) {
+  const from = document.activeElement!
+  const lines = [...document.querySelectorAll('.year-sections > :is(section, button)')]
+  const line = lines.findIndex(line => line.contains(from))
+  if (line < 0) {
+    const shown = [...document.querySelectorAll<HTMLElement>('.year-sections a.group-card')].find(card => {
+      const box = card.getBoundingClientRect()
+      return box.left >= 0 && box.top >= card.closest('.year-sections')!.getBoundingClientRect().top
+    })
+    if (shown) focusCard(shown)
+  } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
+    const next = key === 'ArrowLeft' ? from.previousElementSibling : from.nextElementSibling
+    if (next?.matches('a.group-card')) focusCard(next as HTMLElement)
+  } else {
+    const row = lines[line + (key === 'ArrowUp' ? -1 : 1)]
+    row?.scrollIntoView({block: 'start'})
+    if (row instanceof HTMLButtonElement) row.focus()
+    else if (row) enterRow(row, from.getBoundingClientRect().left, from)
+  }
+}
+
 function showMap(app: App) {
   const item = app.page.items[app.index]
   const lat = app.fullEntry?.latitude ?? item?.lat
@@ -50,6 +87,8 @@ export const rows: Row[] = [
   {keys: ['?'], label: 'Show or hide shortcuts', screen: 'any', run: app => app.openPanel('help', true)},
   {keys: ['p', 'MediaPlayPause'], label: 'Play slideshow', screen: 'any', when: canPlay, button: 'Play slideshow'},
   {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},
+  {keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], label: 'Move between pictures',
+    screen: 'list', when: walks, run: (_, event) => moveCard(event.key)},
   {keys: ['ArrowLeft', 'j', 'Backspace'], label: 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
     screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index - step(event))},
   {keys: ['ArrowRight', 'k', 'Space'], label: 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',

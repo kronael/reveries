@@ -221,6 +221,68 @@ describe('keys', () => {
   })
 })
 
+describe('arrows on Stories', () => {
+  afterEach(async () => { await page.viewport(1000, 700) })
+  const months = Array.from({length: 8}, (_, index) => `Month ${index + 1}`)
+
+  function stories(total = months.length) {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') !== 'stories') return HttpResponse.json({categories:
+        [{key: 'stories', title: 'Stories', count: total, query: ''}]})
+      const section = params.get('section')
+      if (!section) return HttpResponse.json({offset: 0, total,
+        sections: months.map(title => ({key: title, title, count: 3, query: ''}))})
+      return HttpResponse.json({offset: 0, total: 3, groups: ['a', 'b', 'c'].map(letter => ({
+        key: `${section} ${letter}`, kind: 'photo', title: section, count: 1, query: '',
+        covers: [item({id: letter})]}))})
+    }))
+    renderGallery('/browse/stories')
+    return waitFor(() => expect(screen.getAllByRole('link', {name: 'Open photo from Month 1'})).toHaveLength(3))
+  }
+  const focused = () => document.activeElement?.getAttribute('data-group')
+  async function arrow(key: string, card: string) {
+    await userEvent.keyboard(`{Arrow${key}}`)
+    await waitFor(() => expect(focused()).toBe(card))
+  }
+
+  it('walks along a row and down to rows that load as they come into view', async () => {
+    await stories()
+    blur()
+    await arrow('Right', 'Month 1 a')
+    await arrow('Left', 'Month 1 a')
+    await arrow('Right', 'Month 1 b')
+    await arrow('Up', 'Month 1 b')
+    for (const month of months.slice(1)) await arrow('Down', `${month} b`)
+    await arrow('Down', 'Month 8 b')
+    await arrow('Up', 'Month 7 b')
+    await arrow('Right', 'Month 7 c')
+  })
+
+  it('reaches the paging button below the last row and returns', async () => {
+    await stories(months.length + 1)
+    blur()
+    await arrow('Down', 'Month 1 a')
+    for (const month of months.slice(1)) await arrow('Down', `${month} a`)
+    await userEvent.keyboard('{ArrowDown}')
+    expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Next stories'}))
+    await arrow('Up', 'Month 8 a')
+  })
+
+  it('lists the arrows on Stories and leaves them to an open menu', async () => {
+    await stories()
+    blur()
+    await userEvent.keyboard('?')
+    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts', 'Move between pictures']))
+    await userEvent.keyboard('{Escape}')
+    await page.viewport(390, 844)
+    await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}')
+    expect(focused()).toBeNull()
+  })
+})
+
 describe('menu focus', () => {
   it('closes Settings when focus leaves it and returns focus to Settings on Escape', async () => {
     open('home')
