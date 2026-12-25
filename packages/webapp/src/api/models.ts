@@ -125,4 +125,5 @@ export interface BrowsePage {
   merges?: {id: string, title: string}[]
   note?: string
   notice?: string
+  search?: string
 }

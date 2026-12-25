@@ -184,6 +184,9 @@ func TestSearchAsStories(t *testing.T) {
 		if page.Notice != found.Notice || (page.Note == "No photos found.") != (len(test.rows) == 0) {
 			t.Errorf("%s rows say %q and %q, the search %q", test.search, page.Notice, page.Note, found.Notice)
 		}
+		if want := searchLabel(storySearch(test.search)); page.Search != want || want == "" {
+			t.Errorf("%s rows name the search %q, want %q", test.search, page.Search, want)
+		}
 		if len(page.Sections) == 0 {
 			continue
 		}

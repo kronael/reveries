@@ -78,7 +78,7 @@ interface BrowseSectionsProps {
 }
 
 export function BrowseSections({category, sections, selected, selectPerson}: BrowseSectionsProps) {
-  const {route, position} = useAppContext()
+  const {route, position, go} = useAppContext()
   const {data, error, retry, ref, offset, setOffset, active} = sections
   const rows = data?.sections
   const focusIndex = Math.max(0, Math.min((rows?.length ?? 0) - 1,
@@ -90,6 +90,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}
     ref={ref} data-position="sections" data-offset={offset}>
+    {data?.search && <button title="Show all stories" onClick={() => go('/browse/stories')}>{data.search} ×</button>}
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous {name}</button>}
     {error && <p role="alert">{error}

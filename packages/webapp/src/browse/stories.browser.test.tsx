@@ -166,7 +166,7 @@ describe('a search as stories', () => {
         categories: [{key: 'stories', title: 'Stories', count: 2, query: ''}]})
       if (params.get('browse') !== 'stories') return HttpResponse.json(suggested)
       return HttpResponse.json({offset: 0, total: 0, sections: [], note: 'No photos found.',
-        notice: params.get('q') === 'dog' ? 'Description search is unavailable.' : undefined})
+        ...params.get('q') === 'dog' && {search: 'dog', notice: 'Description search is unavailable.'}})
     }))
   }
 
@@ -177,9 +177,11 @@ describe('a search as stories', () => {
     await screen.findByText('Description search is unavailable.')
     expect(url()).toBe('/browse/stories?q=dog')
     screen.getByText('No photos found.')
+    await userEvent.click(screen.getByRole('button', {name: 'dog ×'}))
+    await waitFor(() => expect(url()).toBe('/browse/stories'))
   })
 
-  it.each(['/photos', '/view/first?q=dog'])('offers no stories button on %s', async path => {
+  it.each(['/photos', '/view/first?q=dog', '/photos?q=path%3A%22Trash%22'])('offers no stories button on %s', async path => {
     library()
     renderGallery(path)
     await screen.findByRole('button', {name: 'Play slideshow'})

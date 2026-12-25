@@ -26,8 +26,9 @@ category strip. Each heading gives the reason before the story, as in "Next · M
 waits for a tap; nothing starts by itself.
 
 A search result and a filtered list have a Stories button in the bar. It shows the same lanes with
-only the stories and photos the search matches. In the viewer the bar names that search with an ×;
-a tap keeps the photo and shows its whole story.
+only the stories and photos the search matches, below a button that names the search with an ×; a
+tap shows all stories. In the viewer the bar has the same button; a tap keeps the photo and shows
+its whole story.
 
 Controls retain at least 44 px hit areas. Desktop Home Search is a labelled magnifier with a
 48 px target. It expands one inline form. Phones use the Search tab.

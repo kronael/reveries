@@ -47,6 +47,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
       {route.query && ['', 'search', 'photos', 'faces'].includes(route.name) && canBrowse('stories') &&
+        route.query !== 'path:"Trash"' &&
         <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}

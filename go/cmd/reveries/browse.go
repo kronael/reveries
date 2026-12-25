@@ -36,6 +36,7 @@ type browsePage struct {
 	Merges     []mergeSummary `json:"merges,omitempty"`
 	Note       string         `json:"note,omitempty"`
 	Notice     string         `json:"notice,omitempty"`
+	Search     string         `json:"search,omitempty"`
 }
 
 func (gallery *Gallery) isBrowseDisabled(request *http.Request, category string) bool {

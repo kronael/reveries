@@ -62,6 +62,7 @@ func (gallery *Gallery) browseStories(request *http.Request,
 			page.Note = "There is no other story to go on to."
 		}
 	} else {
+		page.Search = searchLabel(search)
 		for _, story := range newestFirst(list) {
 			rows = append(rows, storyRow(story))
 		}
