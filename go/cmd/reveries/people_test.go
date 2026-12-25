@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -9,6 +10,8 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
@@ -517,6 +520,47 @@ func TestANewPhotoMakesTwoGroupsOne(t *testing.T) {
 		t.Fatalf("cards = %v %v, want one of 7 seeded by the grown group",
 			counts, seeds)
 	}
+}
+
+func TestALargerNewGroupKeepsTheSeedOfTheCard(t *testing.T) {
+	card := peoplePhotos(t, 1, 0.1, 0, 0, 0)
+	gallery := stateTestGallery(t, card)
+	_, before := peopleCards(t, gallery)
+	reloadPhotos(t, gallery, card, peoplePhotos(t, 4, 0.3, 1.1, 1.1, 1.1, 1.1, 0.6))
+	counts, after := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{8}) || !slices.Equal(after, before) {
+		t.Fatalf("cards = %v seeds %v, want 8 photos and seed %v",
+			counts, after, before)
+	}
+}
+
+func TestTheWatcherGroupsALargeLibraryInBatches(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gallery := stateTestGallery(t,
+			peoplePhotos(t, 1, 0.1, make([]float64, 3*maxNewFaces+1)...))
+		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{maxNewFaces}) {
+			t.Fatalf("first cards = %v, want one of %d", counts, maxNewFaces)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := gallery.watch(ctx)
+		defer func() {
+			cancel()
+			<-done
+		}()
+		listener := make(chan []byte, 8)
+		defer gallery.streams.add(listener)()
+		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{2 * maxNewFaces}) {
+			t.Fatalf("second cards = %v, want one of %d", counts, 2*maxNewFaces)
+		}
+		time.Sleep(4 * reloadInterval)
+		synctest.Wait()
+		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3*maxNewFaces + 1}) {
+			t.Fatalf("last cards = %v, want one of %d", counts, 3*maxNewFaces+1)
+		}
+		if len(listener) != 1 {
+			t.Fatalf("%d messages, want one after the last batch", len(listener))
+		}
+	})
 }
 
 func TestGroupFacesSurvivesEventReloadAndRebuildsOnDatabaseReload(t *testing.T) {

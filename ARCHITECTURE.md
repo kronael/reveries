@@ -766,9 +766,14 @@ not change, sums those groups again and adds the other faces by the same two
 rules. A kept face is never compared again. At a start no face is kept. A
 running gallery and a restarted one can therefore group a library differently.
 
+A load adds at most 200 faces, so the gallery opens at once. The
+[file watcher](go/cmd/reveries/reload.go) adds the next 200 every 100 ms or
+slower until none is left, and then tells open browsers to refresh. Until then
+People shows the cards of the largest faces.
+
 A group with three or more photos and a face at least 5% of the image wide is
 listed. Its seed is its largest such face and stays the seed while it is in the
-group. The face search of a seed opens its group; the card's count is the number
+group, also when a larger group without a seed absorbs it. The face search of a seed opens its group; the card's count is the number
 of members the user sees.
 
 ```text
@@ -781,10 +786,11 @@ journey events + events file ──► projection 1 ──► group names ──
 database + journey and derived events + events file ──► projection 2 ──► People cards
 ```
 
-Start and reload time, measured on a 24-thread Ryzen AI 9 HX PRO 370 with
-synthetic SFace vectors, 100,000 photos and 60,000 faces in 20,000 groups:
-grouping takes 2 minutes at a start and 1 second in a reload with 200 new
-photos. A start compares every face with every group on one core.
+Grouping time, measured on a 24-thread Ryzen AI 9 HX PRO 370 with synthetic
+SFace vectors, 100,000 photos and 60,000 faces in 20,000 groups: the first step
+after a start takes 0.2 seconds, the longest 3 seconds and all 300 together 5
+minutes, without the projection after each step. One core compares every new
+face with every group. A new tag waits for the running step.
 
 A listed face group takes its name from the
 `person/<name>` tag carried by the most members. Names match without case;

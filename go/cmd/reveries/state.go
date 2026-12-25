@@ -77,6 +77,24 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		generation.trash.baseEntries, generation.groups, generation.journeys)
 }
 
+func (gallery *Gallery) groupWaitingFaces() error {
+	gallery.refreshMutex.Lock()
+	defer gallery.refreshMutex.Unlock()
+	if gallery.faces.waiting == 0 || gallery.readinessError() != nil {
+		return nil
+	}
+	generation := gallery.snapshot()
+	if err := gallery.projectLocked(generation.header, generation.baseEntries,
+		generation.placedEntries, generation.trash.baseEntries,
+		gallery.faces.group(generation.baseEntries), generation.journeys); err != nil {
+		return err
+	}
+	if gallery.faces.waiting == 0 {
+		gallery.streams.publish(databaseReloadMessage)
+	}
+	return nil
+}
+
 func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, trash []*query.Entry,
 	groups []*faceGroup, journeys []events.Event,
 ) (err error) {

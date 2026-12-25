@@ -89,11 +89,18 @@ events file ──► projection 1 ──► name of each listed group = plurali
    again, so a wrong join stays until the gallery restarts, and a restart can
    group the library differently.
 
+   One load adds at most 200 faces and the file watcher adds the rest in steps
+   of 200, so a start does not wait for the whole library. On the
+   public set of decision 1 the steps make 52 cards, 1.16 per person, 4 with two
+   people, and put 2.1% of the faces on another person's card. One pass over all
+   faces puts 0.8% there, and the single-seed rule 12.1%.
+
    The largest face is the sharpest descriptor. One pass needs no index. The
-   memory between reloads is one sum per group and one group per face.
+   memory between reloads is one group per face and no vectors.
 
    `people_test.go` checks a new photo, a deleted photo and a changed
-   descriptor across reloads, and that the same input gives the same groups.
+   descriptor across reloads, that the same input gives the same groups, and
+   that the watcher finishes a library larger than one step.
 
 3. A group lists when it has three or more entries across the whole library
    and a face at least 5 % of the image wide. Its seed is the largest such face
@@ -307,8 +314,10 @@ names and crops run in the gallery process, and pictures are previews under
 - A hidden seed hides the whole card from users who cannot see it.
 - Children and photos decades apart are the hard case: on FG-NET (998 faces, 82
   people) 19 of 129 cards hold two people.
-- A start compares each face with each group on one core: 2 minutes for 60,000
-  faces in 20,000 groups on a desktop CPU. Not measured on a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
+- The steps after a start compare each face with each group on one core: 5
+  minutes of grouping for 60,000 faces in 20,000 groups on a desktop CPU, the
+  longest step 3 seconds. A new tag waits for the running step. Not measured on
+  a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
   gains a bound of 5 s for its synthetic faces and the second projection.
 - A projection with derived events runs twice per accepted event; without a
   named group it runs once.

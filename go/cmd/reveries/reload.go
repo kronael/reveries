@@ -69,6 +69,9 @@ func (gallery *Gallery) watchFiles(
 					continue
 				}
 			}
+			if err := gallery.groupWaitingFaces(); err != nil {
+				gallery.errorf("Face grouping failed: %s", err)
+			}
 		}
 	}
 }

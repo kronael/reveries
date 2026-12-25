@@ -15,6 +15,7 @@ const (
 	faceMergeScale   = 0.92
 	minSeedFaceWidth = 0.05
 	minPersonPhotos  = 3
+	maxNewFaces      = 200
 )
 
 type faceCluster struct {
@@ -27,8 +28,9 @@ type faceCluster struct {
 }
 
 type faceMemory struct {
-	photos map[string]*query.Entry
-	groups map[string]*faceCluster
+	photos  map[string]*query.Entry
+	groups  map[string]*faceCluster
+	waiting int
 }
 
 type candidateFace struct {
@@ -93,10 +95,14 @@ func isSameDescriptor(left, right query.Face) bool {
 		slices.Equal(left.Vector.Data, right.Vector.Data)
 }
 
+// Each call adds at most maxNewFaces faces; memory.waiting counts the rest.
 func (memory *faceMemory) group(entries []*query.Entry) []*faceGroup {
 	faces := memory.collectFaces(entries)
 	clusters := keepClusters(faces)
-	clusters = addFaces(clusters, faces)
+	clusters, memory.waiting = addFaces(clusters, faces)
+	faces = slices.DeleteFunc(faces, func(face *candidateFace) bool {
+		return face.cluster == nil
+	})
 	mergeClusters(clusters, faces)
 	memory.remember(entries, faces)
 	return listGroups(faces)
@@ -145,7 +151,8 @@ func keepClusters(faces []*candidateFace) []*faceCluster {
 		}
 		if copies[old] == nil {
 			copies[old] = &faceCluster{
-				model: old.model, seed: old.seed, sum: make([]float64, len(old.sum)),
+				model: old.model, seed: old.seed,
+				sum: make([]float64, len(face.face.Vector.Data)),
 			}
 			clusters = append(clusters, copies[old])
 		}
@@ -155,11 +162,19 @@ func keepClusters(faces []*candidateFace) []*faceCluster {
 	return clusters
 }
 
-func addFaces(clusters []*faceCluster, faces []*candidateFace) []*faceCluster {
+func addFaces(clusters []*faceCluster, faces []*candidateFace) (
+	all []*faceCluster, waiting int,
+) {
+	added := 0
 	for _, face := range faces {
 		if face.cluster != nil {
 			continue
 		}
+		if added == maxNewFaces {
+			waiting++
+			continue
+		}
+		added++
 		single := face.single()
 		face.cluster = nearestCluster(clusters, single, faceJoinScale)
 		if face.cluster == nil {
@@ -171,7 +186,7 @@ func addFaces(clusters []*faceCluster, faces []*candidateFace) []*faceCluster {
 		face.cluster.add(single)
 		face.cluster.changed = true
 	}
-	return clusters
+	return clusters, waiting
 }
 
 func mergeClusters(clusters []*faceCluster, faces []*candidateFace) {
@@ -188,6 +203,7 @@ func mergeClusters(clusters []*faceCluster, faces []*candidateFace) {
 				cluster, other = other, cluster
 			}
 			cluster.add(other)
+			cluster.seed = cmp.Or(cluster.seed, other.seed)
 			other.count = 0
 			for _, face := range faces {
 				if face.cluster == other {
@@ -206,6 +222,7 @@ func (memory *faceMemory) remember(entries []*query.Entry, faces []*candidateFac
 	memory.groups = make(map[string]*faceCluster, len(faces))
 	for _, face := range faces {
 		memory.groups[face.key()] = face.cluster
+		face.cluster.sum = nil
 	}
 }
 
