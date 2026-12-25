@@ -788,7 +788,7 @@ database + journey and derived events + events file ──► projection 2 ─�
 
 Grouping time, measured on a 24-thread Ryzen AI 9 HX PRO 370 with synthetic
 SFace vectors, 100,000 photos and 60,000 faces in 20,000 groups: the first step
-after a start takes 0.2 seconds, the longest 3 seconds and all 300 together 5
+after a start takes 0.2 seconds, the longest 3 seconds and all 300 together 7
 minutes, without the projection after each step. One core compares every new
 face with every group. A new tag waits for the running step.
 

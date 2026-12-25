@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"slices"
 	"testing"
@@ -546,6 +547,31 @@ func TestADeletedSeedDoesNotReplaceTheSeedOfAMergedCard(t *testing.T) {
 	if !slices.Equal(counts, []int{8}) || !slices.Contains(before, after[0]) {
 		t.Fatalf("cards = %v seeds %v, want 8 photos and a seed of %v",
 			counts, after, before)
+	}
+}
+
+func TestAFailedReloadLeavesNoGroupsOfUnknownPhotos(t *testing.T) {
+	gallery := stateTestGallery(t, peoplePhotos(t, 1, 0.1, 0, 0, 0))
+	if err := os.WriteFile(gallery.EventsFile, []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	many := peoplePhotos(t, 10, 0.1, make([]float64, maxNewFaces+1)...)
+	mustReplaceDatabase(t, gallery.DatabaseFile, many)
+	if err := gallery.reload(); err == nil {
+		t.Fatal("a broken events file loads")
+	}
+	if err := os.Remove(gallery.EventsFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := gallery.groupWaitingFaces(); err != nil {
+		t.Fatal(err)
+	}
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3}) {
+		t.Fatalf("cards = %v, want the served one of 3", counts)
+	}
+	reloadPhotos(t, gallery, many)
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{maxNewFaces}) {
+		t.Fatalf("cards = %v, want one of %d", counts, maxNewFaces)
 	}
 }
 

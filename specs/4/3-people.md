@@ -95,8 +95,10 @@ events file ──► projection 1 ──► name of each listed group = plurali
    people, and put 2.1% of the faces on another person's card. One pass over all
    faces puts 0.8% there, and the single-seed rule 12.1%.
 
-   The largest face is the sharpest descriptor. One pass needs no index. The
-   groups keep no vectors between reloads.
+   A load reads each face once; a step reads only the faces it adds. Until the
+   last step each group holds one vector, its sum, and afterwards none.
+
+   The largest face is the sharpest descriptor. One pass needs no index.
 
    `people_test.go` checks a new photo, a deleted photo and a changed
    descriptor across reloads, that the same input gives the same groups, and
@@ -314,7 +316,7 @@ names and crops run in the gallery process, and pictures are previews under
 - A hidden seed hides the whole card from users who cannot see it.
 - Children and photos decades apart are the hard case: on FG-NET (998 faces, 82
   people) 19 of 129 cards hold two people.
-- The steps after a start compare each face with each group on one core: 5
+- The steps after a start compare each face with each group on one core: 7
   minutes of grouping for 60,000 faces in 20,000 groups on a desktop CPU, the
   longest step 3 seconds. A new tag waits for the running step. Not measured on
   a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)

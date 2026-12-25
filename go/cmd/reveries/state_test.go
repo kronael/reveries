@@ -188,6 +188,11 @@ func TestNamingLatency(t *testing.T) {
 		}
 	}
 	gallery := stateTestGallery(t, raw)
+	for len(gallery.faces.waiting) > 0 {
+		if err := gallery.groupWaitingFaces(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := events.Write(gallery.EventsFile, source); err != nil {
 		t.Fatal(err)
 	}

@@ -60,6 +60,8 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 	}
 	if err := gallery.projectLocked(header, base, placed, trash, gallery.faces.group(base),
 		journeyEvents(base, homePoint(gallery.config.Places))); err != nil {
+		// The groups hold photos that the served generation does not have.
+		gallery.faces = faceMemory{}
 		return err
 	}
 	gallery.setDatabaseError(nil)
@@ -81,15 +83,15 @@ func (gallery *Gallery) groupWaitingFaces() error {
 	gallery.refreshMutex.Lock()
 	defer gallery.refreshMutex.Unlock()
 	generation := gallery.snapshot()
-	if gallery.faces.waiting == 0 || generation == nil {
+	if len(gallery.faces.waiting) == 0 || generation == nil {
 		return nil
 	}
 	if err := gallery.projectLocked(generation.header, generation.baseEntries,
 		generation.placedEntries, generation.trash.baseEntries,
-		gallery.faces.group(generation.baseEntries), generation.journeys); err != nil {
+		gallery.faces.groupWaiting(), generation.journeys); err != nil {
 		return err
 	}
-	if gallery.faces.waiting == 0 {
+	if len(gallery.faces.waiting) == 0 {
 		gallery.streams.publish(databaseReloadMessage)
 	}
 	return nil
