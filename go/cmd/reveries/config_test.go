@@ -111,6 +111,11 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"server.auth.users", "server.auth.usersFile", "both set"},
 		},
 		{
+			"rules without users",
+			"server: {auth: {rules: [{deny: all}]}}\n",
+			[]string{"no users", "open to everyone", "server.auth.usersFile"},
+		},
+		{
 			"rule value",
 			"server: {auth: {users: [{username: a, password: b}], rules: [{type: allow, value: lan}]}}\n",
 			[]string{"server.auth.rules[0].value", `"lan"`},
