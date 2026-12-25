@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,35 +16,28 @@ import (
 	"strings"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
+
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
 )
 
 const stateCookie = "reveries_state"
 
-type provider struct {
-	label, authorize, token, identity, idField, scope string
-	proof                                             bool
-}
+// providers maps a sign-in provider to its label. The label of oidc is the host
+// of its issuer.
+var providers = map[string]string{"facebook": "Facebook", "google": "Google", "oidc": ""}
 
-var providers = map[string]provider{
-	"facebook": {
-		label:     "Facebook",
-		authorize: "https://www.facebook.com/v25.0/dialog/oauth",
-		token:     "https://graph.facebook.com/v25.0/oauth/access_token",
-		identity:  "https://graph.facebook.com/v25.0/me?fields=id",
-		idField:   "id",
-		proof:     true,
-	},
-	"google": {
-		label:     "Google",
-		authorize: "https://accounts.google.com/o/oauth2/v2/auth",
-		token:     "https://oauth2.googleapis.com/token",
-		identity:  "https://openidconnect.googleapis.com/v1/userinfo",
-		idField:   "sub",
-		scope:     "openid",
-	},
-}
+var (
+	googleIssuer     = "https://accounts.google.com"
+	facebookEndpoint = oauth2.Endpoint{
+		AuthURL:   "https://www.facebook.com/v25.0/dialog/oauth",
+		TokenURL:  "https://graph.facebook.com/v25.0/oauth/access_token",
+		AuthStyle: oauth2.AuthStyleInParams,
+	}
+	facebookIdentity = "https://graph.facebook.com/v25.0/me"
+)
 
 var providerClient = &http.Client{Timeout: 10 * time.Second}
 
@@ -93,7 +87,7 @@ func (gallery *Gallery) links(user userConfig) []pages.Link {
 	links := []pages.Link{}
 	for _, name := range gallery.providerNames() {
 		links = append(links, pages.Link{
-			Name: name, Label: providers[name].label, Linked: *user.link(name) != "",
+			Name: name, Label: gallery.config.Server.Auth.label(name), Linked: *user.link(name) != "",
 		})
 	}
 	return links
@@ -115,20 +109,41 @@ func (gallery *Gallery) handleProviderStart(
 			return
 		}
 	}
+	client, _, err := gallery.oauthClient(name, settings)
+	if err != nil {
+		gallery.errorf("Failed to reach %s: %s", name, server.ErrorChain(err))
+		writeError(writer, http.StatusBadGateway, "The sign-in service does not answer. Try again later")
+		return
+	}
 	returnTo := safeReturn(gallery.publicBase(), query.Get("return"))
 	state, held := gallery.sessions.begin(name, returnTo, invite)
 	gallery.setCookie(writer, stateCookie, held, int(pendingLife/time.Second))
+	redirect(writer, client.AuthCodeURL(state, oidc.Nonce(state)))
+}
 
-	dialog := url.Values{
-		"client_id":     {settings.ClientID},
-		"redirect_uri":  {gallery.callbackURL(name)},
-		"response_type": {"code"},
-		"state":         {state},
+// oauthClient reads the addresses of an OIDC issuer on first use, so the
+// gallery starts while the issuer is down.
+func (gallery *Gallery) oauthClient(name string, settings providerConfig) (*oauth2.Config, *oidc.Provider, error) {
+	client := &oauth2.Config{
+		ClientID: settings.ClientID, ClientSecret: settings.ClientSecret,
+		RedirectURL: gallery.callbackURL(name),
 	}
-	if scope := providers[name].scope; scope != "" {
-		dialog.Set("scope", scope)
+	if name == "facebook" {
+		client.Endpoint = facebookEndpoint
+		return client, nil, nil
 	}
-	redirect(writer, providers[name].authorize+"?"+dialog.Encode())
+	found, known := gallery.issuers.Load(name)
+	if !known {
+		issuer, err := oidc.NewProvider(oidc.ClientContext(context.Background(), providerClient), settings.Issuer)
+		if err != nil {
+			return nil, nil, err
+		}
+		found, _ = gallery.issuers.LoadOrStore(name, issuer)
+	}
+	issuer := found.(*oidc.Provider)
+	client.Endpoint = issuer.Endpoint()
+	client.Scopes = []string{oidc.ScopeOpenID}
+	return client, issuer, nil
 }
 
 func (gallery *Gallery) handleProviderCallback(
@@ -147,7 +162,7 @@ func (gallery *Gallery) handleProviderCallback(
 		writeError(writer, http.StatusBadRequest, "The sign-in expired or did not start here")
 		return
 	}
-	id, err := gallery.fetchIdentity(name, settings, query.Get("code"))
+	id, err := gallery.fetchIdentity(request.Context(), name, settings, query.Get("code"), query.Get("state"))
 	if err != nil {
 		gallery.errorf("Failed to sign in with %s: %s", name, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest, "The sign-in with the provider failed")
@@ -185,7 +200,7 @@ func (gallery *Gallery) handleProviderCallback(
 	if index < 0 {
 		data := pages.NoUserData{
 			AssetBase: gallery.publicBase(),
-			Provider:  providers[name].label, ID: id, SignIn: gallery.publicBase() + "auth/sign-in",
+			Provider:  gallery.config.Server.Auth.label(name), ID: id, SignIn: gallery.publicBase() + "auth/sign-in",
 		}
 		if err := pages.NoUser(writer, http.StatusForbidden, data); err != nil {
 			gallery.errorf("Failed to serve the no-user page: %s", server.ErrorChain(err))
@@ -220,70 +235,61 @@ func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, linked bool) {
 	}
 }
 
-func (gallery *Gallery) fetchIdentity(name string, settings providerConfig, code string) (string, error) {
-	if code == "" {
-		return "", errors.New("the provider sent no code")
-	}
-	spec := providers[name]
-	form := url.Values{
-		"client_id":     {settings.ClientID},
-		"client_secret": {settings.ClientSecret},
-		"code":          {code},
-		"grant_type":    {"authorization_code"},
-		"redirect_uri":  {gallery.callbackURL(name)},
-	}
-	tokenRequest, err := http.NewRequest(http.MethodPost, spec.token, strings.NewReader(form.Encode()))
+func (gallery *Gallery) fetchIdentity(
+	ctx context.Context, name string, settings providerConfig, code, state string,
+) (string, error) {
+	client, issuer, err := gallery.oauthClient(name, settings)
 	if err != nil {
 		return "", err
 	}
-	tokenRequest.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	granted, err := fetchJSON(tokenRequest)
+	ctx = oidc.ClientContext(ctx, providerClient)
+	token, err := client.Exchange(ctx, code)
 	if err != nil {
 		return "", err
 	}
-	token, _ := granted["access_token"].(string)
-	if token == "" {
-		return "", errors.New("the token answer has no access_token")
+	if issuer == nil {
+		return fetchFacebookID(ctx, settings, token.AccessToken)
 	}
-
-	identity, err := url.Parse(spec.identity)
+	signed, _ := token.Extra("id_token").(string)
+	identity, err := issuer.Verifier(&oidc.Config{ClientID: settings.ClientID}).Verify(ctx, signed)
 	if err != nil {
 		return "", err
 	}
-	if spec.proof {
-		mac := hmac.New(sha256.New, []byte(settings.ClientSecret))
-		mac.Write([]byte(token))
-		query := identity.Query()
-		query.Set("appsecret_proof", hex.EncodeToString(mac.Sum(nil)))
-		identity.RawQuery = query.Encode()
+	if identity.Nonce != state || identity.Subject == "" {
+		return "", errors.New("the identity is not the answer to this sign-in")
 	}
-	identityRequest, err := http.NewRequest(http.MethodGet, identity.String(), nil)
-	if err != nil {
-		return "", err
+	if name == "oidc" {
+		return settings.Issuer + " " + identity.Subject, nil
 	}
-	identityRequest.Header.Set("Authorization", "Bearer "+token)
-	account, err := fetchJSON(identityRequest)
-	if err != nil {
-		return "", err
-	}
-	id, _ := account[spec.idField].(string)
-	if id == "" {
-		return "", fmt.Errorf("the identity answer has no %s string", spec.idField)
-	}
-	return id, nil
+	return identity.Subject, nil
 }
 
-func fetchJSON(request *http.Request) (map[string]any, error) {
+func fetchFacebookID(ctx context.Context, settings providerConfig, token string) (string, error) {
+	mac := hmac.New(sha256.New, []byte(settings.ClientSecret))
+	mac.Write([]byte(token))
+	query := url.Values{"fields": {"id"}, "appsecret_proof": {hex.EncodeToString(mac.Sum(nil))}}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, facebookIdentity+"?"+query.Encode(), nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("Authorization", "Bearer "+token)
 	response, err := providerClient.Do(request)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	// close error unactionable
 	defer response.Body.Close() //nolint:errcheck
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s answered %d", request.URL.Host, response.StatusCode)
+		return "", fmt.Errorf("%s answered %d", request.URL.Host, response.StatusCode)
 	}
-	var body map[string]any
-	err = json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&body)
-	return body, err
+	var account struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&account); err != nil {
+		return "", err
+	}
+	if account.ID == "" {
+		return "", errors.New("the identity answer has no id")
+	}
+	return account.ID, nil
 }

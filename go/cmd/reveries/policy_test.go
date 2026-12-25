@@ -35,7 +35,7 @@ func TestPolicyPagesArePublic(t *testing.T) {
 			}},
 			{"/privacy", []string{
 				"<h1>Privacy policy</h1>", `datetime="2026-12-22"`,
-				"<code>openid</code>", "read your Google account ID from Google over HTTPS",
+				"<code>openid</code>", "signed token that Google sends over HTTPS",
 				"does not request your email address", "only for gallery sign-in",
 				"does not sell the ID", "share it with other services, or use it for advertising",
 				"user settings on the owner's server", "sets permissions for the file owner alone",

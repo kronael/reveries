@@ -311,7 +311,7 @@ func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *h
 			return fmt.Errorf("no sign-in provider %q", name)
 		}
 		if *user.link(name) == "" {
-			return fmt.Errorf("%s is not linked to %s", user.Username, providers[name].label)
+			return fmt.Errorf("%s is not linked to %s", user.Username, name)
 		}
 		*user.link(name) = ""
 		return nil

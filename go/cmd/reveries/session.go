@@ -274,7 +274,7 @@ func (gallery *Gallery) renderSignIn(
 	}
 	for _, name := range gallery.providerNames() {
 		provider := pages.SignInProvider{
-			Label: providers[name].label,
+			Label: gallery.config.Server.Auth.label(name),
 			Href:  gallery.publicBase() + "auth/" + name + "?" + query.Encode(),
 		}
 		if name == "google" {

@@ -63,6 +63,7 @@ type Gallery struct {
 
 	streams  *eventStreams
 	sessions *sessionStore
+	issuers  sync.Map
 	guesses  *server.Guesses
 
 	importAgain chan struct{}

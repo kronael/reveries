@@ -97,7 +97,7 @@ func (gallery *Gallery) joinURL() string {
 func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 	labels := []string{}
 	for _, name := range gallery.providerNames() {
-		labels = append(labels, providers[name].label)
+		labels = append(labels, gallery.config.Server.Auth.label(name))
 	}
 	slices.Sort(labels)
 	slices.Reverse(labels)

@@ -6,8 +6,8 @@
 <p>Reveries is a private family photo and video gallery that the owner runs on a home server.</p>
 {{if .Privacy}}
 <h2>Google sign-in uses your account ID</h2>
-<p>Reveries requests only the <code>openid</code> permission. It uses a temporary access token to
-  read your Google account ID from Google over HTTPS. The ID links your Google account to your
+<p>Reveries requests only the <code>openid</code> permission. It reads your Google account ID from
+  a signed token that Google sends over HTTPS. The ID links your Google account to your
   gallery account so you can sign in. Reveries does not request your email address, profile,
   contacts, or access to Google Photos.</p>
 <p>Reveries uses your Google account ID only for gallery sign-in. Reveries does not sell the ID,
@@ -22,8 +22,8 @@
 <p>For privacy questions or to ask for deletion, contact the gallery owner through the channel
   you used to get access.</p>
 <h2>Other gallery activity</h2>
-<p>If you sign in with Facebook, Reveries uses your Facebook account ID to find your gallery
-  account. The gallery records the tags and comments you add.</p>
+<p>If you sign in with Facebook or another service, Reveries uses your account ID there to find
+  your gallery account. The gallery records the tags and comments you add.</p>
 
 {{else}}
 <p>Use the gallery only with the owner's permission. The owner can revoke access at any time.

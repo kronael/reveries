@@ -313,6 +313,7 @@ func lostCredential(before userConfig, users []userConfig) bool {
 	return replaced(before.Password, after.Password) ||
 		replaced(before.Google, after.Google) ||
 		replaced(before.Facebook, after.Facebook) ||
+		replaced(before.OIDC, after.OIDC) ||
 		replaced(before.Share, after.Share)
 }
 
@@ -326,6 +327,8 @@ func (user *userConfig) link(provider string) *string {
 		return &user.Google
 	case "facebook":
 		return &user.Facebook
+	case "oidc":
+		return &user.OIDC
 	}
 	panic("unknown sign-in provider " + provider)
 }

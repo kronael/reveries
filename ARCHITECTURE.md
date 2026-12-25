@@ -206,7 +206,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /privacy`, `GET /terms` | Public gallery policies | [server pages](go/internal/server/pages) |
 | `GET /auth/sign-in`, `POST /auth/sign-in` | Show the sign-in page or start a password session, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
-| `GET /auth/google`, `GET /auth/facebook` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
+| `GET /auth/google`, `GET /auth/facebook`, `GET /auth/oidc` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
@@ -412,7 +412,7 @@ and the viewer do not offer this action.
 `server.auth.usersFile` names the YAML users file. It excludes
 `server.auth.users`, and setting both is a startup error. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
-`facebook`, `share` and `follows`. Each name in `follows`
+`oidc`, `facebook`, `share` and `follows`. Each name in `follows`
 matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. Usernames are unique ignoring
@@ -510,11 +510,12 @@ draws every session value fresh and never adopts a value that arrives in a
 cookie. `POST /auth/logout` deletes the session, clears the cookie and
 redirects to the base path.
 
-### One provider table drives Google and Facebook sign-in
+### Google and any OIDC issuer share one sign-in path
 
-Sign-in is the OAuth 2.0 authorization-code flow, written with `net/http`,
-with no SDK. A provider is on when `server.auth.google` or
-`server.auth.facebook` has both `clientId` and `clientSecret`. It then needs an
+Sign-in is the OAuth 2.0 authorization-code flow through `golang.org/x/oauth2`.
+[go-oidc](https://github.com/coreos/go-oidc) reads an issuer's addresses and checks its
+signed ID token. A provider is on when `server.auth.google`, `server.auth.facebook` or
+`server.auth.oidc` has both `clientId` and `clientSecret`; `oidc` also needs an https `issuer`. It then needs an
 https `server.publicUrl`, because the session cookie is `Secure`; a missing or
 non-https value is a startup error. The redirect URI to register is
 `<publicUrl>auth/<provider>/callback`. The server reads only the account id.
@@ -522,10 +523,17 @@ Instagram is not offered: the Basic Display API ended on 2024-12-04, and its
 replacement needs a business or creator account
 (https://developers.facebook.com/docs/instagram-platform/changelog).
 
-| Provider | Authorize | Token | Identity | Id field | Scope | Proof |
-| --- | --- | --- | --- | --- | --- | --- |
-| `facebook` | `https://www.facebook.com/v25.0/dialog/oauth` | `https://graph.facebook.com/v25.0/oauth/access_token` | `https://graph.facebook.com/v25.0/me?fields=id` | `id` | none | `appsecret_proof` on the identity call |
-| `google` | `https://accounts.google.com/o/oauth2/v2/auth` | `https://oauth2.googleapis.com/token` | `https://openidconnect.googleapis.com/v1/userinfo` | `sub` | `openid` | none |
+| Provider | Addresses | Account id | Label |
+| --- | --- | --- | --- |
+| `google` | discovery at `https://accounts.google.com` | `sub` of the ID token | Google |
+| `oidc` | discovery at `server.auth.oidc.issuer` | `sub` of the ID token | the issuer's host |
+| `facebook` | fixed in [oauth.go](go/cmd/reveries/oauth.go), because Facebook sends no ID token in this flow | `id` of `/me`, called with `appsecret_proof` | Facebook |
+
+An OIDC account is stored as the issuer address, a space and `sub`, because two issuers can
+use an equal `sub`. After a change of `server.auth.oidc.issuer`, its users need a new invite.
+The gallery reads an issuer's addresses at the first sign-in and keeps them, so it
+starts while the issuer is down. Until the issuer answers, its button gives 502 and
+the other sign-ins work.
 
 The server registers one route pair per provider name in this table. A
 provider that is not configured answers 404 on both routes, and the sign-in
@@ -537,18 +545,16 @@ page shows no link for it.
    ten minutes ahead into the `reveries_state` cookie, signed with a key made at
    server start. The server keeps nothing, so a flood of starts cannot block
    the family. The handler redirects
-   to the authorize URL with `client_id`, `redirect_uri`,
-   `response_type=code`, `state`, and `scope` where the table has one.
+   to the authorize URL with `client_id`, `redirect_uri`, `response_type=code` and
+   `state`. An OIDC issuer also gets `scope=openid` and the state as `nonce`.
 2. `GET /auth/<provider>/callback` checks the cookie's signature and end and
    clears the cookie. A missing, changed or expired cookie, a provider
    mismatch, or a query `state` unlike the cookie's is 400.
-3. The server posts `client_id`, `client_secret`, `code`,
-   `grant_type=authorization_code` and `redirect_uri` to the token URL. It
-   reads `access_token`, calls the identity URL with `Authorization: Bearer`,
-   adds `appsecret_proof`, the hex HMAC-SHA256 of the token keyed with the app
-   secret, where the table says so, and reads the id field as a non-empty
-   string. It discards the token. Each call has a 10 s timeout and a 1 MiB
-   limit. Any failure is 400 with one sentence, no session and no binding.
+3. The server exchanges the code for tokens. For an OIDC issuer it checks the ID
+   token's signature, issuer, client, expiry and nonce and takes `sub`. For Facebook it calls
+   `/me` with the access token and `appsecret_proof`, the hex HMAC-SHA256 of the
+   token keyed with the app secret. It discards the tokens. Each call has a 10 s
+   timeout. Any failure is 400 with one sentence, no session and no binding.
 4. With an invite, the server checks the current grant and provider ID under
    the users mutex. A valid redemption creates a user with an assigned
    username, the provider ID, and the grant's filter and admin flag. One file

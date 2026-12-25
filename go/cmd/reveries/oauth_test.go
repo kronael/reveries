@@ -1,10 +1,14 @@
 package main
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,8 +19,13 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 )
 
+// fakeAnswer is what a provider says after a sign-in: the claims of a signed
+// token, or the account Facebook names.
 type fakeAnswer struct {
 	tokenStatus  int
 	tokenBody    string
@@ -31,37 +40,66 @@ type fakeSeen struct {
 
 type fakeProvider struct {
 	server  *httptest.Server
+	key     *ecdsa.PrivateKey
 	mutex   sync.Mutex
 	answers map[string]fakeAnswer
 	seen    map[string]fakeSeen
+	nonces  map[string]string
 }
 
 func newFakeProvider(t *testing.T) *fakeProvider {
 	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
 	fake := &fakeProvider{
-		answers: map[string]fakeAnswer{},
-		seen:    map[string]fakeSeen{},
+		key: key, answers: map[string]fakeAnswer{}, seen: map[string]fakeSeen{}, nonces: map[string]string{},
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/{name}/token", fake.serveToken)
-	mux.HandleFunc("/{name}/identity", fake.serveIdentity)
-	fake.server = httptest.NewServer(mux)
+	for name := range providers {
+		mux.HandleFunc("/"+name+"/token", func(writer http.ResponseWriter, request *http.Request) {
+			fake.serveToken(name, writer, request)
+		})
+	}
+	mux.HandleFunc("/facebook/identity", fake.serveIdentity)
+	fake.server = httptest.NewTLSServer(mux)
 	t.Cleanup(fake.server.Close)
+	savedClient := providerClient
+	t.Cleanup(func() { providerClient = savedClient })
+	providerClient = fake.server.Client()
+	for _, name := range []string{"google", "oidc"} {
+		issuer := &oidctest.Server{
+			Algorithms: []string{oidc.ES256},
+			PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: "k", Algorithm: oidc.ES256}},
+		}
+		issuer.SetIssuer(fake.server.URL + "/" + name)
+		mux.Handle("/"+name+"/", http.StripPrefix("/"+name, issuer))
+	}
 
-	saved := providers
-	t.Cleanup(func() { providers = saved })
-	providers = map[string]provider{}
-	for name, real := range saved {
-		real.authorize = fake.server.URL + "/" + name + "/authorize"
-		real.token = fake.server.URL + "/" + name + "/token"
-		real.identity = fake.server.URL + "/" + name + "/identity"
-		providers[name] = real
+	savedIssuer, savedEndpoint, savedIdentity := googleIssuer, facebookEndpoint, facebookIdentity
+	t.Cleanup(func() {
+		googleIssuer, facebookEndpoint, facebookIdentity = savedIssuer, savedEndpoint, savedIdentity
+	})
+	googleIssuer = fake.server.URL + "/google"
+	facebookEndpoint.AuthURL = fake.server.URL + "/facebook/auth"
+	facebookEndpoint.TokenURL = fake.server.URL + "/facebook/token"
+	facebookIdentity = fake.server.URL + "/facebook/identity"
+	for name := range providers {
 		fake.answer(name, fakeAnswer{
 			tokenStatus:  http.StatusOK,
-			identityBody: `{"` + real.idField + `":"` + name[:1] + `-1"}`,
+			identityBody: `{"` + map[bool]string{true: "id", false: "sub"}[name == "facebook"] + `":"` + name[:1] + `-1"}`,
 		})
 	}
 	return fake
+}
+
+// id is what the users file keeps of the default account.
+func (fake *fakeProvider) id(name string) string {
+	if name == "oidc" {
+		return fake.server.URL + "/oidc o-1"
+	}
+	return name[:1] + "-1"
 }
 
 func (fake *fakeProvider) answer(name string, answer fakeAnswer) {
@@ -76,37 +114,57 @@ func (fake *fakeProvider) seenBy(name string) fakeSeen {
 	return fake.seen[name]
 }
 
-func (fake *fakeProvider) serveToken(writer http.ResponseWriter, request *http.Request) {
-	name := request.PathValue("name")
+func (fake *fakeProvider) serveToken(name string, writer http.ResponseWriter, request *http.Request) {
 	_ = request.ParseForm()
+	code := request.PostForm.Get("code")
 	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
 	answer := fake.answers[name]
+	if specific, found := fake.answers[name+"/"+code]; found {
+		answer = specific
+	}
+	if code == "" {
+		answer = fakeAnswer{tokenStatus: http.StatusBadRequest, tokenBody: `{"error":"invalid_request"}`}
+	}
 	seen := fake.seen[name]
 	seen.form = request.PostForm
+	seen.authorization = request.Header.Get("Authorization")
 	fake.seen[name] = seen
-	fake.mutex.Unlock()
 	body := answer.tokenBody
 	if body == "" {
-		body = `{"access_token":"tok-` + request.PostForm.Get("code") + `"}`
+		body = `{"access_token":"tok-` + code + `","token_type":"Bearer","id_token":"` + fake.sign(name, code, answer.identityBody) + `"}`
 	}
+	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(answer.tokenStatus)
 	_, _ = writer.Write([]byte(body))
 }
 
-func (fake *fakeProvider) serveIdentity(writer http.ResponseWriter, request *http.Request) {
-	name := request.PathValue("name")
-	fake.mutex.Lock()
-	answer := fake.answers[name]
-	if specific, found := fake.answers[name+"/"+request.Header.Get("Authorization")]; found {
-		answer = specific
+// sign fills in the claims an honest issuer sends; the answer's claims win.
+func (fake *fakeProvider) sign(name, code, answer string) string {
+	claims := map[string]any{
+		"iss": fake.server.URL + "/" + name, "aud": map[string]string{"google": "gid", "oidc": "oid"}[name],
+		"exp": time.Now().Add(time.Hour).Unix(), "nonce": fake.nonces[code],
 	}
-	fake.seen[name] = fakeSeen{
-		form:          fake.seen[name].form,
+	if json.Unmarshal([]byte(answer), &claims) != nil {
+		return "nope"
+	}
+	key := fake.key
+	if claims["foreign"] != nil {
+		key, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	}
+	signed, _ := json.Marshal(claims)
+	return oidctest.SignIDToken(key, "k", oidc.ES256, string(signed))
+}
+
+func (fake *fakeProvider) serveIdentity(writer http.ResponseWriter, request *http.Request) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.seen["facebook"] = fakeSeen{
+		form:          fake.seen["facebook"].form,
 		authorization: request.Header.Get("Authorization"),
 		query:         request.URL.Query(),
 	}
-	fake.mutex.Unlock()
-	_, _ = writer.Write([]byte(answer.identityBody))
+	_, _ = writer.Write([]byte(fake.answers["facebook"].identityBody))
 }
 
 type oauthRig struct {
@@ -127,7 +185,8 @@ func newOAuthRig(t *testing.T, users string) *oauthRig {
 	gallery := newGallery(t, "server:\n  publicUrl: https://h/reveries/\n  auth:\n"+
 		"    usersFile: "+file+"\n"+
 		"    google: {clientId: gid, clientSecret: gsecret}\n"+
-		"    facebook: {clientId: fid, clientSecret: fsecret}\n")
+		"    facebook: {clientId: fid, clientSecret: fsecret}\n"+
+		"    oidc: {issuer: "+fake.server.URL+"/oidc, clientId: oid, clientSecret: osecret}\n")
 	return &oauthRig{t: t, gallery: gallery, file: file, routes: gallery.routes(), fake: fake}
 }
 
@@ -149,6 +208,9 @@ func (rig *oauthRig) start(name string, query url.Values, headers map[string]str
 func (rig *oauthRig) finish(name, state, code string, cookies ...string) *httptest.ResponseRecorder {
 	rig.t.Helper()
 	query := url.Values{"state": {sentState(state)}, "code": {code}}
+	rig.fake.mutex.Lock()
+	rig.fake.nonces[code] = sentState(state)
+	rig.fake.mutex.Unlock()
 	return adminCall{
 		path:    "/auth/" + name + "/callback?" + query.Encode(),
 		headers: map[string]string{"Cookie": strings.Join(cookies, "; ")},
@@ -191,6 +253,16 @@ func (rig *oauthRig) users() []userConfig {
 		rig.t.Fatal(err)
 	}
 	return users.Users
+}
+
+func (rig *oauthRig) linkBob(id string) {
+	rig.t.Helper()
+	if err := rig.gallery.editUsersFile(func(snapshot *usersFile) error {
+		snapshot.Users[userIndex(snapshot.Users, "bob")].OIDC = id
+		return nil
+	}); err != nil {
+		rig.t.Fatal(err)
+	}
 }
 
 func (rig *oauthRig) bob() userConfig {
@@ -264,7 +336,7 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 func TestStartingASignInRedirectsToTheDialogAndKeepsTheStateInACookie(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers)
 
-	for name, scope := range map[string]string{"google": "openid", "facebook": ""} {
+	for name, scope := range map[string]string{"google": "openid", "oidc": "openid", "facebook": ""} {
 		recorder := rig.start(name, url.Values{}, nil)
 		state := stateOf(t, recorder)
 		location, err := url.Parse(recorder.Header().Get("Location"))
@@ -272,14 +344,14 @@ func TestStartingASignInRedirectsToTheDialogAndKeepsTheStateInACookie(t *testing
 			t.Fatal(err)
 		}
 		query := location.Query()
-		if location.Host != strings.TrimPrefix(rig.fake.server.URL, "http://") ||
-			location.Path != "/"+name+"/authorize" {
+		if location.Host != strings.TrimPrefix(rig.fake.server.URL, "https://") ||
+			location.Path != "/"+name+"/auth" {
 			t.Errorf("%s: redirect to %s", name, location)
 		}
-		wantClient := map[string]string{"google": "gid", "facebook": "fid"}[name]
+		wantClient := map[string]string{"google": "gid", "facebook": "fid", "oidc": "oid"}[name]
 		if query.Get("client_id") != wantClient || query.Get("response_type") != "code" ||
 			query.Get("redirect_uri") != "https://h/reveries/auth/"+name+"/callback" ||
-			query.Get("state") != sentState(state) {
+			query.Get("state") != sentState(state) || scope != "" && query.Get("nonce") != sentState(state) {
 			t.Errorf("%s: dialog query %v, state cookie %q", name, query, state)
 		}
 		if query.Get("scope") != scope || query.Has("scope") != (scope != "") {
@@ -300,8 +372,8 @@ func TestStartingASignInRedirectsToTheDialogAndKeepsTheStateInACookie(t *testing
 	}
 }
 
-func TestInviteCreatesAnAccountThroughEitherProvider(t *testing.T) {
-	for _, name := range []string{"google", "facebook"} {
+func TestInviteCreatesAnAccountThroughEveryProvider(t *testing.T) {
+	for name := range providers {
 		rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 		recorder := rig.signIn(name, "tok")
 		if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/reveries/auth/" {
@@ -319,7 +391,7 @@ func TestInviteCreatesAnAccountThroughEitherProvider(t *testing.T) {
 		users := rig.users()
 		user := users[len(users)-1]
 		if len(users) != 3 || !strings.HasPrefix(user.Username, "u-") ||
-			*user.link(name) != name[:1]+"-1" || user.Name != "" || user.Picture != "" ||
+			*user.link(name) != rig.fake.id(name) || user.Name != "" || user.Picture != "" ||
 			rig.bob().Google != "" || rig.bob().Facebook != "" || rig.gallery.access().invites[0].Used != 1 {
 			t.Errorf("%s: users after redemption = %+v", name, users)
 		}
@@ -349,7 +421,7 @@ func TestConcurrentInviteRedemption(t *testing.T) {
 	for index := range states {
 		group.Go(func() {
 			code := fmt.Sprintf("guest-%d", index)
-			rig.fake.answer("google/Bearer tok-"+code, fakeAnswer{identityBody: `{"sub":"` + code + `"}`})
+			rig.fake.answer("google/"+code, fakeAnswer{tokenStatus: http.StatusOK, identityBody: `{"sub":"` + code + `"}`})
 			responses[index] = rig.finish("google", states[index], code, stateCookie+"="+states[index])
 		})
 	}
@@ -401,6 +473,7 @@ func TestAnExpiredInviteBindsNothing(t *testing.T) {
 func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "pending", time.Now().Add(time.Hour), 1))
 	state := stateOf(t, rig.start("google", url.Values{"invite": {"pending"}}, nil))
+	rig.fake.nonces["c"] = sentState(state)
 	cancel := postAs("root:rootpw", "/admin/invites/pending/revoke", nil).serve(rig.routes)
 	if cancel.Code != http.StatusSeeOther {
 		t.Fatalf("cancel invite: status %d, want 303", cancel.Code)
@@ -490,8 +563,21 @@ func TestAProviderThatAnswersWrongCreatesNoSessionAndNoBinding(t *testing.T) {
 		"an empty id":             {tokenStatus: http.StatusOK, identityBody: `{"sub":"","id":""}`},
 		"an identity not an JSON": {tokenStatus: http.StatusOK, identityBody: `[]`},
 	}
+	for label, claims := range map[string]string{
+		"a token for another client": `{"sub":"o-1","aud":"other"}`,
+		"a token of another issuer":  `{"sub":"o-1","iss":"https://evil.example"}`,
+		"a token of another sign-in": `{"sub":"o-1","nonce":"other"}`,
+		"an expired token":           `{"sub":"o-1","exp":1}`,
+		"a token of a foreign key":   `{"sub":"o-1","foreign":true}`,
+	} {
+		rig := newOAuthRig(t, rootUsers+bobUsers)
+		rig.linkBob(rig.fake.id("oidc"))
+		rig.fake.answer("oidc", fakeAnswer{tokenStatus: http.StatusOK, identityBody: claims})
+		before := readBytes(t, rig.file)
+		rig.refused(rig.signIn("oidc", ""), before, label)
+	}
 	for label, answer := range cases {
-		for _, name := range []string{"google", "facebook"} {
+		for name := range providers {
 			rig := newOAuthRig(t, usersWithInvite(rootUsers+bobUsers, "tok", time.Now().Add(time.Hour), 1))
 			rig.fake.answer(name, answer)
 			before := readBytes(t, rig.file)
@@ -502,34 +588,79 @@ func TestAProviderThatAnswersWrongCreatesNoSessionAndNoBinding(t *testing.T) {
 	}
 }
 
-func TestTheProviderIsAskedTheWayItsTableSays(t *testing.T) {
+func TestTheProviderGetsTheCodeAndTheClientSecret(t *testing.T) {
 	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n  facebook: f-1\n")
-	for name, secret := range map[string]string{"google": "gsecret", "facebook": "fsecret"} {
+	rig.linkBob(rig.fake.id("oidc"))
+	for name, client := range map[string][2]string{
+		"google": {"gid", "gsecret"}, "facebook": {"fid", "fsecret"}, "oidc": {"oid", "osecret"},
+	} {
 		if recorder := rig.signIn(name, ""); recorder.Code != http.StatusSeeOther {
 			t.Fatalf("%s: status %d: %s", name, recorder.Code, recorder.Body)
 		}
 		seen := rig.fake.seenBy(name)
-		wantForm := map[string]string{
-			"client_id": map[string]string{"google": "gid", "facebook": "fid"}[name], "client_secret": secret,
-			"code": "c", "grant_type": "authorization_code",
-			"redirect_uri": "https://h/reveries/auth/" + name + "/callback",
-		}
-		for field, want := range wantForm {
-			if seen.form.Get(field) != want {
-				t.Errorf("%s: token form %s = %q, want %q", name, field, seen.form.Get(field), want)
+		wantAuthorization := basicHeader(client[0] + ":" + client[1])["Authorization"]
+		if name == "facebook" {
+			wantAuthorization = "Bearer tok-c"
+			mac := hmac.New(sha256.New, []byte(client[1]))
+			mac.Write([]byte("tok-c"))
+			if seen.form.Get("client_id") != client[0] || seen.form.Get("client_secret") != client[1] ||
+				seen.query.Get("fields") != "id" ||
+				seen.query.Get("appsecret_proof") != hex.EncodeToString(mac.Sum(nil)) {
+				t.Errorf("facebook: token form %v, identity query %v", seen.form, seen.query)
 			}
 		}
-		if seen.authorization != "Bearer tok-c" {
-			t.Errorf("%s: identity Authorization = %q, want Bearer tok-c", name, seen.authorization)
+		if seen.authorization != wantAuthorization || seen.form.Get("code") != "c" ||
+			seen.form.Get("grant_type") != "authorization_code" ||
+			seen.form.Get("redirect_uri") != "https://h/reveries/auth/"+name+"/callback" {
+			t.Errorf("%s: Authorization %q, token form %v", name, seen.authorization, seen.form)
 		}
-		mac := hmac.New(sha256.New, []byte(secret))
-		mac.Write([]byte("tok-c"))
-		proof, has := seen.query.Get("appsecret_proof"), seen.query.Has("appsecret_proof")
-		if name == "facebook" && proof != hex.EncodeToString(mac.Sum(nil)) {
-			t.Errorf("facebook: appsecret_proof = %q, want the HMAC of the token", proof)
+	}
+}
+
+func TestAnIssuerThatIsDownLeavesTheOtherSignInsAlone(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers+"  google: g-1\n")
+	rig.gallery.config.Server.Auth.OIDC.Issuer = "https://127.0.0.1:1"
+	down := rig.start("oidc", url.Values{}, nil)
+	if down.Code != http.StatusBadGateway || cookieNamed(down, stateCookie) != nil {
+		t.Errorf("an issuer that is down: status %d, want 502 and no state", down.Code)
+	}
+	if recorder := rig.signIn("google", ""); cookieNamed(recorder, sessionCookie) == nil {
+		t.Errorf("google: status %d, want a session", recorder.Code)
+	}
+	rig.gallery.config.Server.Auth.OIDC.Issuer = rig.fake.server.URL + "/oidc"
+	if recorder := rig.start("oidc", url.Values{}, nil); recorder.Code != http.StatusSeeOther {
+		t.Errorf("the issuer is back: status %d, want a redirect", recorder.Code)
+	}
+}
+
+func TestAnEqualIdAtAnotherIssuerIsAnotherAccount(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers)
+	for id, status := range map[string]int{
+		"https://old.example o-1": http.StatusForbidden, rig.fake.id("oidc"): http.StatusSeeOther,
+	} {
+		rig.linkBob(id)
+		recorder := rig.signIn("oidc", "")
+		if recorder.Code != status || (cookieNamed(recorder, sessionCookie) != nil) != (status == http.StatusSeeOther) {
+			t.Errorf("bob linked to %q: status %d, want %d", id, recorder.Code, status)
 		}
-		if name == "google" && has {
-			t.Errorf("google: the identity call carries appsecret_proof %q", proof)
+	}
+}
+
+func TestTheOIDCButtonNamesTheIssuer(t *testing.T) {
+	newFakeProvider(t)
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(rootUsers), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	auth := "server:\n  publicUrl: https://h/reveries/\n  auth:\n    usersFile: " + file + "\n"
+	page := getPage(newGallery(t, auth+"    oidc: {issuer: 'https://auth.example', clientId: i, clientSecret: s}\n").routes(), "/auth/sign-in", "")
+	if !strings.Contains(page, `href="/reveries/auth/oidc?`) || !strings.Contains(page, "Continue with auth.example") {
+		t.Errorf("the sign-in page: %.1200s", page)
+	}
+	for _, issuer := range []string{"", "issuer: 'http://auth.example', "} {
+		_, err := loadGallery(newGalleryConfig(t, auth+"    oidc: {"+issuer+"clientId: i, clientSecret: s}\n"))
+		if err == nil || !strings.Contains(err.Error(), "server.auth.oidc.issuer") {
+			t.Errorf("%q: err = %v, want one naming server.auth.oidc.issuer", issuer, err)
 		}
 	}
 }

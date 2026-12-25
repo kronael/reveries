@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -58,11 +59,13 @@ type authConfig struct {
 
 	Google   *providerConfig `json:"google"`
 	Facebook *providerConfig `json:"facebook"`
+	OIDC     *providerConfig `json:"oidc"`
 
 	TrustedProxies []string `json:"trustedProxies"`
 }
 
 type providerConfig struct {
+	Issuer       string `json:"issuer"`
 	ClientID     string `json:"clientId"`
 	ClientSecret string `json:"clientSecret"`
 }
@@ -74,11 +77,25 @@ func (auth *authConfig) provider(name string) *providerConfig {
 		settings = auth.Google
 	case "facebook":
 		settings = auth.Facebook
+	case "oidc":
+		settings = auth.OIDC
 	}
 	if settings == nil || settings.ClientID == "" || settings.ClientSecret == "" {
 		return nil
 	}
+	if name == "google" {
+		return &providerConfig{Issuer: googleIssuer, ClientID: settings.ClientID, ClientSecret: settings.ClientSecret}
+	}
 	return settings
+}
+
+func (auth *authConfig) label(name string) string {
+	if name != "oidc" {
+		return providers[name]
+	}
+	// validated at load
+	issuer, _ := url.Parse(auth.OIDC.Issuer)
+	return issuer.Host
 }
 
 type publicAuthConfig struct {
@@ -94,6 +111,7 @@ type userConfig struct {
 	Picture  string   `json:"picture" yaml:"picture,omitempty"`
 	Google   string   `json:"google" yaml:"google,omitempty"`
 	Facebook string   `json:"facebook" yaml:"facebook,omitempty"`
+	OIDC     string   `json:"oidc" yaml:"oidc,omitempty"`
 	Invite   string   `json:"invite" yaml:"-"`
 	Invited  string   `json:"invited" yaml:"-"`
 	Share    string   `json:"share" yaml:"share,omitempty"`
@@ -419,13 +437,18 @@ func (config *galleryConfig) validateAuth() error {
 			return fmt.Errorf("server.publicUrl must be https with server.auth.%s: its cookies are Secure", name)
 		}
 	}
+	if auth.provider("oidc") != nil {
+		if issuer, err := url.Parse(auth.OIDC.Issuer); err != nil || issuer.Scheme != "https" || issuer.Host == "" {
+			return fmt.Errorf("server.auth.oidc.issuer %q is not an https URL", auth.OIDC.Issuer)
+		}
+	}
 	if len(auth.Users) > 0 && auth.UsersFile != "" {
 		return errors.New(
 			"server.auth.users and server.auth.usersFile are both set: use one",
 		)
 	}
 	if len(auth.Users) == 0 && auth.UsersFile == "" {
-		if len(auth.Rules) > 0 || auth.Google != nil || auth.Facebook != nil {
+		if len(auth.Rules) > 0 || auth.Google != nil || auth.Facebook != nil || auth.OIDC != nil {
 			return errors.New("server.auth has rules or a sign-in provider but no users," +
 				" so the gallery would be open to everyone: set server.auth.usersFile")
 		}

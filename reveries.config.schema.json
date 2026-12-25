@@ -715,6 +715,10 @@
                         "description": "Facebook account id the user signs in with",
                         "type": "string"
                       },
+                      "oidc": {
+                        "description": "Issuer address, a space and the account id there the user signs in with",
+                        "type": "string"
+                      },
                       "invite": {
                         "description": "Legacy invite token accepted on read",
                         "deprecated": true,
@@ -755,6 +759,26 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "clientId": {
+                  "type": "string"
+                },
+                "clientSecret": {
+                  "type": "string"
+                }
+              }
+            },
+            "oidc": {
+              "description": "Sign-in with any OpenID Connect issuer, such as Dex. Offered only when clientId and clientSecret are both set, and needs an https server.publicUrl: the redirect URI to register is <publicUrl>auth/oidc/callback. An account belongs to its issuer: after a change, each user needs a new invite.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "issuer": {
+                  "description": "https address of the issuer, exactly as it names itself",
+                  "type": "string",
+                  "examples": [
+                    "https://auth.example.com"
+                  ]
+                },
                 "clientId": {
                   "type": "string"
                 },
