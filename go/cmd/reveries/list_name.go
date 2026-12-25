@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/stories"
 )
 
 func listName(text string) (title string, nameable bool, orderOffset *int) {
@@ -117,6 +118,8 @@ func termLabel(term *query.Node) string {
 		return "Unnamed person"
 	case "person":
 		return "Merged person"
+	case "story":
+		return stories.Title(value)
 	}
 	return ""
 }

@@ -44,6 +44,7 @@ func NewQueryExecutor(
 		semantic,
 		mediaQuery{key: "similar", executor: executor},
 		mediaQuery{key: "face", executor: executor},
+		storyQuery{},
 	})
 	if err := executor.AddRegistry(settings.Registry); err != nil {
 		return nil, fmt.Errorf("resolve compiled query plugins: %w", err)

@@ -228,6 +228,7 @@ See [ordering](go/internal/query/order_by.go) and
 | `semantic:"text"` | Requests a text vector and keeps compatible entries with similarity at least `0.05` |
 | `similar:<entry-id-prefix>` | Compares compatible embeddings or paired legacy hashes, with score at least `0.5` |
 | `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
+| `story:"<key>"` | Matches the photos of one [story](#stories) |
 
 The face that seeds a People group finds that group's photos. Every other face
 finds the photos within its model's distance. An Unnamed person card in People
@@ -239,7 +240,30 @@ photos in the matched groups. Undoing the merge empties this query.
 These keys run on server query routes. Browser routes supply the seed terms
 for similar-image and face searches. The seed resolves through the same user
 filter as the results. Hidden or missing seeds produce no matches.
-Configured user filters cannot contain similar or face seeds.
+Configured user filters cannot contain similar or face seeds, or `story:`.
+That includes the public filter, the filter of an invite and the filter of an
+album link.
+
+### Stories
+
+`story:"2025-05"` works in every gallery search, on the search and on the
+database routes. Stories are cut from all the photos the viewer may see, so two
+viewers can get different photos for one key. The rest of the query narrows the
+story and never moves a cut.
+
+The dated photos, oldest first, form episodes: a gap over four hours starts the
+next one. An episode belongs to the `journey/trip/` tag that more than half of
+its photos carry, else to the month of its first photo. Photos without a date
+form one story per folder of their first file.
+
+| Key | Story |
+| --- | --- |
+| `story:"2025-05"` | The episodes of May 2025 that belong to no trip |
+| `story:"journey/trip/<name>"` | The episodes of that trip |
+| `story:"folder/<path>"` | The photos without a date in that folder |
+
+The key is matched exactly, letter case included. A key that names no story
+matches no photo. See [story cutting](go/internal/stories/stories.go).
 
 Database-route bare text searches flattened metadata: short ID, type, date,
 camera and location text, first filename, tags, objects, face expressions, and

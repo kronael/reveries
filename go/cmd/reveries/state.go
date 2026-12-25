@@ -29,6 +29,7 @@ type galleryGeneration struct {
 	byID          map[string]*query.Entry
 	bySource      map[string]*query.Entry
 	answers       answerCache
+	stories       storyLists
 	trash         *galleryGeneration
 }
 
