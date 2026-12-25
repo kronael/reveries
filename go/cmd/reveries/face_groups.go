@@ -114,7 +114,7 @@ func (memory *faceMemory) collectFaces(entries []*query.Entry) []*candidateFace 
 		id := entryID(entry)
 		current := entry.Faces()
 		old := memory.photos[id]
-		isKept := old != nil &&
+		isKept := old == entry || old != nil &&
 			slices.EqualFunc(old.Faces(), current, isSameDescriptor)
 		width, _ := entry.Fields["width"].(float64)
 		height, _ := entry.Fields["height"].(float64)
@@ -151,12 +151,14 @@ func keepClusters(faces []*candidateFace) []*faceCluster {
 		}
 		if copies[old] == nil {
 			copies[old] = &faceCluster{
-				model: old.model, seed: old.seed,
-				sum: make([]float64, len(face.face.Vector.Data)),
+				model: old.model, sum: make([]float64, len(face.face.Vector.Data)),
 			}
 			clusters = append(clusters, copies[old])
 		}
 		face.cluster = copies[old]
+		if old.seed == face.key() {
+			face.cluster.seed = old.seed
+		}
 		face.cluster.add(face.single())
 	}
 	return clusters

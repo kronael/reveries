@@ -80,10 +80,10 @@ func (gallery *Gallery) reloadEventsLocked() error {
 func (gallery *Gallery) groupWaitingFaces() error {
 	gallery.refreshMutex.Lock()
 	defer gallery.refreshMutex.Unlock()
-	if gallery.faces.waiting == 0 || gallery.readinessError() != nil {
+	generation := gallery.snapshot()
+	if gallery.faces.waiting == 0 || generation == nil {
 		return nil
 	}
-	generation := gallery.snapshot()
 	if err := gallery.projectLocked(generation.header, generation.baseEntries,
 		generation.placedEntries, generation.trash.baseEntries,
 		gallery.faces.group(generation.baseEntries), generation.journeys); err != nil {

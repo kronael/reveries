@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
@@ -534,6 +535,20 @@ func TestALargerNewGroupKeepsTheSeedOfTheCard(t *testing.T) {
 	}
 }
 
+func TestADeletedSeedDoesNotReplaceTheSeedOfAMergedCard(t *testing.T) {
+	small := peoplePhotos(t, 1, 0.1, 0, 0, 0)
+	seed := peoplePhotos(t, 4, 0.4, 1.1)
+	large := peoplePhotos(t, 5, 0.3, 1.1, 1.1, 1.1, 1.1)
+	gallery := stateTestGallery(t, slices.Concat(small, seed, large))
+	_, before := peopleCards(t, gallery)
+	reloadPhotos(t, gallery, small, large, peoplePhotos(t, 9, 0.1, 0.6))
+	counts, after := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{8}) || !slices.Contains(before, after[0]) {
+		t.Fatalf("cards = %v seeds %v, want 8 photos and a seed of %v",
+			counts, after, before)
+	}
+}
+
 func TestTheWatcherGroupsALargeLibraryInBatches(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		gallery := stateTestGallery(t,
@@ -552,6 +567,7 @@ func TestTheWatcherGroupsALargeLibraryInBatches(t *testing.T) {
 		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{2 * maxNewFaces}) {
 			t.Fatalf("second cards = %v, want one of %d", counts, 2*maxNewFaces)
 		}
+		gallery.setEventsError(errors.New("a failed read"))
 		time.Sleep(4 * reloadInterval)
 		synctest.Wait()
 		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3*maxNewFaces + 1}) {

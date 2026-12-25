@@ -96,7 +96,7 @@ events file ──► projection 1 ──► name of each listed group = plurali
    faces puts 0.8% there, and the single-seed rule 12.1%.
 
    The largest face is the sharpest descriptor. One pass needs no index. The
-   memory between reloads is one group per face and no vectors.
+   groups keep no vectors between reloads.
 
    `people_test.go` checks a new photo, a deleted photo and a changed
    descriptor across reloads, that the same input gives the same groups, and
