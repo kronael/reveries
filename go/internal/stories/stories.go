@@ -68,8 +68,8 @@ func Build(photos []*query.Entry) []Story {
 }
 
 // Pictures picks up to four photos of an episode that has at least one, in the
-// order of the episode.
-func Pictures(episode []*query.Entry) []*query.Entry {
+// order of the episode. score says how good a photo looks, 0 when unknown.
+func Pictures(episode []*query.Entry, score func(*query.Entry) float64) []*query.Entry {
 	shown := slices.DeleteFunc(slices.Clone(episode), lacksPreview)
 	if len(shown) == 0 {
 		shown = episode
@@ -94,7 +94,7 @@ func Pictures(episode []*query.Entry) []*query.Entry {
 		if len(part) == 0 {
 			continue
 		}
-		picture := pictureOf(part)
+		picture := pictureOf(part, score)
 		taken, _ := takenAt(picture)
 		if len(pictures) > 0 && taken.Sub(previous) < pictureGap {
 			continue
@@ -169,14 +169,22 @@ func folderOf(photo *query.Entry) string {
 	return query.Dirname(filename)
 }
 
-func pictureOf(photos []*query.Entry) *query.Entry {
+// pictureOf picks a favourite, else the best score. Among equals the middle
+// photo wins.
+func pictureOf(photos []*query.Entry, score func(*query.Entry) float64) *query.Entry {
 	for _, photo := range photos {
 		isFavorite := func(tag string) bool { return strings.EqualFold(tag, "favorite") }
 		if slices.ContainsFunc(tagsOf(photo), isFavorite) {
 			return photo
 		}
 	}
-	return photos[len(photos)/2]
+	best := photos[len(photos)/2]
+	for _, photo := range photos {
+		if score(photo) > score(best) {
+			best = photo
+		}
+	}
+	return best
 }
 
 func lacksPreview(photo *query.Entry) bool {

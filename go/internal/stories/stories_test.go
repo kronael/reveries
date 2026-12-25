@@ -162,6 +162,7 @@ func TestPictures(t *testing.T) {
 	tests := []struct {
 		name    string
 		episode []*query.Entry
+		scores  map[string]float64
 		want    string
 	}{
 		{
@@ -199,6 +200,38 @@ func TestPictures(t *testing.T) {
 			want: "a d",
 		},
 		{
+			name: "the best score of a quarter is shown instead of the middle photo",
+			episode: []*query.Entry{
+				photo("a", "2025-05-01T10:00:00.000Z"),
+				photo("b", "2025-05-01T10:05:00.000Z"),
+				photo("c", "2025-05-01T10:10:00.000Z"),
+				photo("d", "2025-05-01T14:00:00.000Z"),
+			},
+			scores: map[string]float64{"a": 4, "b": 5, "c": 6},
+			want:   "c d",
+		},
+		{
+			name: "a favourite is shown instead of a better score",
+			episode: []*query.Entry{
+				photo("a", "2025-05-01T10:00:00.000Z", "favorite"),
+				photo("b", "2025-05-01T10:05:00.000Z"),
+				photo("c", "2025-05-01T14:00:00.000Z"),
+			},
+			scores: map[string]float64{"a": 4, "b": 6},
+			want:   "a c",
+		},
+		{
+			name: "equal scores show the middle photo",
+			episode: []*query.Entry{
+				photo("a", "2025-05-01T10:00:00.000Z"),
+				photo("b", "2025-05-01T10:05:00.000Z"),
+				photo("c", "2025-05-01T10:10:00.000Z"),
+				photo("d", "2025-05-01T14:00:00.000Z"),
+			},
+			scores: map[string]float64{"a": 5, "b": 5, "c": 5},
+			want:   "b d",
+		},
+		{
 			name: "a quarter too close to the picture before shows nothing",
 			episode: []*query.Entry{
 				photo("a", "2025-05-01T10:00:00.000Z"),
@@ -231,7 +264,11 @@ func TestPictures(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := idsOf(Pictures(test.episode)); got != test.want {
+			score := func(entry *query.Entry) float64 {
+				id, _ := entry.Fields["id"].(string)
+				return test.scores[id]
+			}
+			if got := idsOf(Pictures(test.episode, score)); got != test.want {
 				t.Errorf("Pictures() = %q, want %q", got, test.want)
 			}
 		})
