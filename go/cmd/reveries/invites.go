@@ -139,7 +139,8 @@ func (gallery *Gallery) redeemInvite(token, username string, link func(user *use
 	return gallery.editUsersFile(func(snapshot *usersFile) error {
 		index := inviteIndex(snapshot.Invites, token)
 		if index < 0 || !snapshot.Invites[index].isActive(time.Now()) ||
-			snapshot.Invites[index].User != "" && snapshot.Invites[index].User != username {
+			snapshot.Invites[index].User != "" &&
+				(snapshot.Invites[index].User != username || userIndex(snapshot.Users, username) < 0) {
 			return errInviteUnavailable
 		}
 		invite := &snapshot.Invites[index]

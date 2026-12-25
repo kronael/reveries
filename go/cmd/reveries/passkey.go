@@ -140,16 +140,21 @@ func (gallery *Gallery) finishPasskeySignIn(writer http.ResponseWriter, request 
 	if err != nil {
 		return err
 	}
+	// read before the lock: a slow client must not hold up the others
+	answer, err := protocol.ParseCredentialRequestResponse(request)
+	if err != nil {
+		return err
+	}
 	gallery.usersMutex.Lock()
 	defer gallery.usersMutex.Unlock()
-	user, _, err := gallery.passkeys.FinishPasskeyLogin(func(_, username []byte) (webauthn.User, error) {
+	user, _, err := gallery.passkeys.ValidatePasskeyLogin(func(_, username []byte) (webauthn.User, error) {
 		users := gallery.access().users
 		index := userIndex(users, string(username))
 		if index < 0 {
 			return nil, errors.New("the passkey belongs to no user")
 		}
 		return passkeyUser{users[index]}, nil
-	}, pending.Session, request)
+	}, pending.Session, answer)
 	if err != nil {
 		return err
 	}
@@ -201,11 +206,12 @@ func (gallery *Gallery) finishNewPasskey(writer http.ResponseWriter, request *ht
 	if err != nil {
 		return err
 	}
+	passkey := passkeyConfig{
+		ID:  base64.RawURLEncoding.EncodeToString(credential.ID),
+		Key: base64.RawURLEncoding.EncodeToString(credential.PublicKey), Synced: credential.Flags.BackupEligible,
+	}
 	add := func(user *userConfig) error {
-		user.Passkeys = append(slices.Clone(user.Passkeys), passkeyConfig{
-			ID:  base64.RawURLEncoding.EncodeToString(credential.ID),
-			Key: base64.RawURLEncoding.EncodeToString(credential.PublicKey), Synced: credential.Flags.BackupEligible,
-		})
+		user.Passkeys = append(slices.Clone(user.Passkeys), passkey)
 		if user.Name == "" {
 			user.Name = pending.Name
 		}
@@ -214,6 +220,13 @@ func (gallery *Gallery) finishNewPasskey(writer http.ResponseWriter, request *ht
 	if pending.Invite != "" {
 		if err := gallery.redeemInvite(pending.Invite, pending.User, add); err != nil {
 			return err
+		}
+		gallery.usersMutex.Lock()
+		defer gallery.usersMutex.Unlock()
+		users := gallery.access().users
+		index := userIndex(users, pending.User)
+		if index < 0 || !slices.Contains(users[index].Passkeys, passkey) {
+			return errInviteUnavailable
 		}
 		gallery.startSession(writer, pending.User)
 	} else if err := gallery.addPasskey(request, pending.User, add); err != nil {

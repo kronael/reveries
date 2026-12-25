@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -238,6 +239,44 @@ func TestASignInLinkOpensTheSameAccountOnce(t *testing.T) {
 	}
 	if rig.gallery.isInviteActive(token) {
 		t.Error("the sign-in link outlives its user")
+	}
+}
+
+func TestAnInviteRevokedWhileThePhoneAsksMakesNoAccount(t *testing.T) {
+	rig, phone := newPasskeyRig(t), newDevice(t)
+	options := adminCall{method: http.MethodPost, path: "/auth/new-passkey", form: url.Values{"invite": {"tok"}}}.serve(rig.routes)
+	postAs("root:rootpw", "/admin/invites/tok/revoke", nil).serve(rig.routes)
+	answer := rig.post("/auth/new-passkey/finish", phone.answer(options),
+		passkeyCookie+"="+cookieNamed(options, passkeyCookie).Value)
+	if answer.Code != http.StatusBadRequest || cookieNamed(answer, sessionCookie) != nil || len(rig.users()) != 2 {
+		t.Errorf("a revoked invite = %d %s, %d users", answer.Code, answer.Body, len(rig.users()))
+	}
+}
+
+// A stranger who sends an answer one byte at a time must not stop the others.
+func TestASlowPhoneDoesNotHoldUpTheOthers(t *testing.T) {
+	rig := newPasskeyRig(t)
+	options := adminCall{method: http.MethodPost, path: "/auth/passkey"}.serve(rig.routes)
+	body, writer := io.Pipe()
+	request := httptest.NewRequest(http.MethodPost, "/auth/passkey/finish", body)
+	request.RemoteAddr = remote
+	request.Header.Set("Cookie", passkeyCookie+"="+cookieNamed(options, passkeyCookie).Value)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		rig.routes.ServeHTTP(httptest.NewRecorder(), request)
+	}()
+	if _, err := writer.Write([]byte("{")); err != nil {
+		t.Fatal(err)
+	}
+	free := rig.gallery.usersMutex.TryLock()
+	if free {
+		rig.gallery.usersMutex.Unlock()
+	}
+	_ = writer.Close()
+	<-done
+	if !free {
+		t.Error("the slow request holds the users lock")
 	}
 }
 
