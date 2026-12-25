@@ -1,4 +1,27 @@
-No open defects.
+## Open
+
+### RV256 — A name with both quote marks breaks a page of rows (2026-12-25)
+
+A trip or folder whose name holds both `"` and `'` cannot be written as a
+query. Albums, and Stories with such a trip tag, answer 500 for the whole page
+of rows that holds it. The end card of a story leaves such a story out.
+
+- **Severity:** low
+- **Affected:** hand-made `journey/trip/` tags and folders with both marks
+- **Source:** `go/cmd/reveries/browse_stories.go`, `go/cmd/reveries/browse_groups.go`, `suggestionQuery`
+- **Status:** open
+- **Fix:** let the query language escape a quote mark inside a quoted word.
+
+### RV257 — A change of category asks for rows of the old one (2026-12-25)
+
+Choosing Stories from Albums first sends up to three row requests with the
+section keys of Albums. They answer 404 and nothing shows.
+
+- **Severity:** low
+- **Affected:** every change between Years, Albums, Stories and Users
+- **Source:** `packages/webapp/src/browse/useBrowse.ts`, which clears its data one render late
+- **Status:** open
+- **Fix:** drop the old rows in the render that changes the category.
 
 ## Long-term technical debt
 
