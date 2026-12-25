@@ -818,7 +818,7 @@ the viewer sees in the section gives a person one point divided by its detected
 faces. Ties go by photo count, then card key.
 The card appears only if the viewer can see the seed photo. A named group uses
 its `person/<name>` card. The cover uses the largest matching face among visible
-members in scope; a named card without a face uses its newest member.
+members in scope; a named card without a face uses its best member.
 The optional `browseGroup.face` supplies CSS background size and position for
 a square crop, 1.5 times the larger face side, capped at the shorter image side
 and clamped inside the image.
