@@ -983,7 +983,8 @@ Every row carries a distinct entry count and a complete ready `query`, scope,
 section and group included, which the browser submits unchanged. An ordinary
 group's covers are up to four visible still-image samples from its eight best
 members: highest score, then newest, then full ID. A card takes first the
-members no earlier card shows. A People card keeps one face cover. Requests
+members no earlier card shows, and a near-identical shot of one it already has
+only when no other member is left. A People card keeps one face cover. Requests
 without `browse` keep the suggestion response. See
 [browse requests](go/cmd/reveries/browse.go) and
 [group cards](go/cmd/reveries/browse_groups.go).

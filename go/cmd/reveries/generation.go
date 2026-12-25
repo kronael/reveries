@@ -11,6 +11,7 @@ import (
 )
 
 type entryMetadata struct {
+	entry        *query.Entry
 	item         searchItem
 	month        string
 	cover        string
@@ -57,7 +58,7 @@ func newGeneration(
 		entry := query.PrepareEntry(original)
 		generation.entries[index] = entry
 		generation.byID[entryID(entry)] = entry
-		metadata := &entryMetadata{item: thinItem(entry)}
+		metadata := &entryMetadata{entry: entry, item: thinItem(entry)}
 		item := &metadata.item
 		metadata.points = 1 / float64(max(1, len(entry.Faces())))
 		metadata.score = coverScore(entry.Embedding())

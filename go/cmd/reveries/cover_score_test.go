@@ -64,6 +64,18 @@ func TestBrowseCoversWithEqualScoresFallToTheNewest(t *testing.T) {
 	}
 }
 
+func TestBrowseCoversSkipANearIdenticalShot(t *testing.T) {
+	good := "," + coverEmbedding(t, 1)
+	ids := coverIDs(t,
+		coverEntry(1, ""), coverEntry(2, ""), coverEntry(3, ""),
+		coverEntry(4, good), coverEntry(5, good))
+	want := []string{fmt.Sprintf("%040x", 5), fmt.Sprintf("%040x", 3),
+		fmt.Sprintf("%040x", 2), fmt.Sprintf("%040x", 1)}
+	if !slices.Equal(ids, want) {
+		t.Fatalf("covers = %v, want %v", ids, want)
+	}
+}
+
 func TestCoverScoreAppliesTheEmbeddedWeights(t *testing.T) {
 	data := make([]float64, 768)
 	for index := range data {

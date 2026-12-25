@@ -23,7 +23,7 @@
 
 ### Changed
 
-- Album, trip, year and place cards show their best photos instead of their newest.
+- Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.
 - Lists run from the oldest photo to the newest.
 - People cards come in order of importance, not of date: a photo gives each person in it one point shared by its faces.
 - People compares a face with all faces of a person, not with one. One person gets fewer cards and two people share one far less often. New photos join the existing cards. After a start the cards fill up in small steps while the gallery is in use, and they can differ from before.

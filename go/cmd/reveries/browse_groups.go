@@ -294,6 +294,20 @@ func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
 	return rows
 }
 
+func browseRepeatsLast(stills []*entryMetadata) []*entryMetadata {
+	var distinct, repeats []*entryMetadata
+	for _, still := range stills {
+		if slices.ContainsFunc(distinct, func(other *entryMetadata) bool {
+			return isDuplicate(still.entry, other.entry)
+		}) {
+			repeats = append(repeats, still)
+		} else {
+			distinct = append(distinct, still)
+		}
+	}
+	return append(distinct, repeats...)
+}
+
 func chooseBrowseStills(groups []browseGroup) {
 	leads := make(map[string]bool, len(groups))
 	shown := make(map[string]bool)
@@ -306,7 +320,7 @@ func chooseBrowseStills(groups []browseGroup) {
 		if group.Kind == "person" {
 			count = 1
 		}
-		group.stills = group.stills[:min(len(group.stills), count)]
+		group.stills = browseRepeatsLast(group.stills)[:min(len(group.stills), count)]
 		for _, still := range group.stills {
 			shown[still.item.ID] = true
 		}
