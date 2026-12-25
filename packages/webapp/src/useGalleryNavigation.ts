@@ -1,5 +1,5 @@
 import { navigate, type Location } from './history'
-import { photosPath, viewerPath, type routeOf } from './routes'
+import { afterPath, photosPath, viewerPath, type routeOf } from './routes'
 import type { usePage } from './api/usePage'
 import type { useSavedPosition } from './useSavedPosition'
 
@@ -39,6 +39,8 @@ export function useGalleryNavigation(
 
   async function move(position: number) {
     if (navDisabled || !page.total || loading || error || index < 0) return
+    if (page.story && page.offset + index === page.total - 1 && position >= page.total)
+      return go(afterPath(route.query))
     const target = Math.max(0, Math.min(page.total - 1, position))
     const end = page.offset + page.items.length
     let next = page

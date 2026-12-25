@@ -8,7 +8,7 @@ export type Row = {keys: string[], label: string, screen: Screen, when?: (app: A
 export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
 const nav = (app: App) => !app.disabled('nav')
-const canMove = (app: App) => nav(app) && app.page.total > 1
+const canMove = (app: App) => nav(app) && (app.page.total > 1 || !!app.page.story)
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
 
 function press(label: string) {

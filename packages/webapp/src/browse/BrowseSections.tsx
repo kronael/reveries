@@ -100,7 +100,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
         restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
     </section>)}
     {data?.note && <p>{data.note}</p>}
-    {data && !data.total && <p>{users ? 'No users to show' : 'No photos in this category'}</p>}
+    {data && !data.total && !data.note && <p>{users ? 'No users to show' : 'No photos in this category'}</p>}
     {data && (hasNext
       ? <button onClick={() => setOffset(offset + 48)}>Next {name}</button>
       : <SiteFooter />)}

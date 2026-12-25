@@ -10,20 +10,22 @@ import (
 	"testing"
 )
 
-// storyRows reads the Stories screen as headers see it, one line per row: the
+// storyRows reads the rows of a screen as headers see it, one line per row: the
 // title, the count and the numbers of the pictures. It checks that every row
 // and picture opens the story's photos and no others.
-func storyRows(t *testing.T, routes http.Handler, headers map[string]string) (rows []string, total int) {
+func storyRows(t *testing.T, routes http.Handler, headers map[string]string,
+	screen string,
+) (rows []string, total int) {
 	t.Helper()
 	var page browsePage
-	body := answerAs(t, routes, "/api/suggest.json?limit=48&browse=stories", headers)
+	body := answerAs(t, routes, "/api/suggest.json?limit=48&"+screen, headers)
 	if err := json.Unmarshal([]byte(body), &page); err != nil {
 		t.Fatal(err)
 	}
 	for _, row := range page.Sections {
 		var lane browsePage
 		body := answerAs(t, routes,
-			"/api/suggest.json?limit=48&browse=stories&section="+url.QueryEscape(row.Key), headers)
+			"/api/suggest.json?limit=48&"+screen+"&section="+url.QueryEscape(row.Key), headers)
 		if err := json.Unmarshal([]byte(body), &lane); err != nil {
 			t.Fatal(err)
 		}
@@ -59,7 +61,7 @@ func TestStoriesRows(t *testing.T) {
 		storyPhoto(6, "2025-07-01T10:00:00Z"),
 	})
 	routes := gallery.routes()
-	rows, total := storyRows(t, routes, nil)
+	rows, total := storyRows(t, routes, nil, "browse=stories")
 	want := []string{"July 2025 (1): 6", "Lisbon June 2025 (1): 3", "May 2025 (2): 1 2",
 		"film (1): 5", "old scans (1): 4"}
 	if !slices.Equal(rows, want) || total != 6 {
@@ -116,7 +118,7 @@ func TestStoriesShowOnlyVisiblePhotos(t *testing.T) {
 		{"signed out", nil, []string{"June 2024 (1): 3", "May 2024 (1): 1"}, 2},
 	}
 	for _, viewer := range viewers {
-		rows, total := storyRows(t, routes, viewer.headers)
+		rows, total := storyRows(t, routes, viewer.headers, "browse=stories")
 		if !slices.Equal(rows, viewer.rows) || total != viewer.total {
 			t.Errorf("%s sees %q of %d photos, want %q of %d", viewer.name, rows, total, viewer.rows, viewer.total)
 		}

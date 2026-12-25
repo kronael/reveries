@@ -135,6 +135,7 @@ func TestSearchLatency(t *testing.T) {
 		{"browse-stories", "/api/suggest.json?limit=48&browse=stories"},
 		{"browse-stories-row", "/api/suggest.json?limit=48&browse=stories&section=2024-05"},
 		{"browse-stories-viewer", "/api/search.json?limit=200&q=" + url.QueryEscape(`(story:"2024-05") order by date asc`)},
+		{"browse-stories-after", "/api/suggest.json?limit=48&browse=after&q=" + url.QueryEscape(`(story:"2024-05") order by date asc`)},
 	}
 	semanticMeasured := false
 	for _, test := range cases {

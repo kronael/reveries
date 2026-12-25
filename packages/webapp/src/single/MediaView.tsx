@@ -100,12 +100,12 @@ export function MediaView() {
             zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation')} />
         </Zoomable>)}
       <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
-        {!disabled('nav') && page.total > 1 && <>
+        {!disabled('nav') && (page.total > 1 || page.story) && <>
           <button className="icon previous" aria-label="Previous photo" title="Previous photo"
             disabled={loading || !!error || index < 0 || page.offset + index <= 0}
             onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
           <button className="icon next" aria-label="Next photo" title="Next photo"
-            disabled={loading || !!error || index < 0 || page.offset + index >= page.total - 1}
+            disabled={loading || !!error || index < 0 || !page.story && page.offset + index >= page.total - 1}
             onClick={() => dispatch({type: 'next'})}><Icon name="next" /></button>
         </>}
         {media && <Tools onDetails={showDetails} />}

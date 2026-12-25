@@ -45,6 +45,11 @@ type searchOrder struct {
 	Direction string `json:"direction,omitempty"`
 }
 
+type storyPlace struct {
+	Search string `json:"search"`
+	Query  string `json:"query"`
+}
+
 type searchPage struct {
 	Total     int            `json:"total"`
 	Offset    int            `json:"offset"`
@@ -56,6 +61,7 @@ type searchPage struct {
 	Nameable  bool           `json:"nameable"`
 	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
+	Story     *storyPlace    `json:"story,omitempty"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -113,6 +119,11 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	order := result.QueryAST.OrderBy
 	page.OrderBy = searchOrderOf(orderOffset, order)
 	page.Notice = result.Notice
+	if key, search := splitStory(text); key != "" && !gallery.isBrowseDisabled(request, "stories") {
+		if story, err := storyQuery(key); err == nil {
+			page.Story = &storyPlace{Search: search, Query: story}
+		}
+	}
 	entries := result.Entries
 	page.Total = len(entries)
 	if values, found := params["around"]; found {

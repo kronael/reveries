@@ -21,6 +21,10 @@ Desktop cards are 260 px wide with 16 px gaps. Phone cards use 82 percent of the
 gaps so the next card shows. Lane headings use 20 to 24 px type and leave 12 px below each section.
 Category choices are labelled buttons in a horizontal strip, with focus and an active underline.
 
+Past the last photo of a story, the viewer opens its end card: the Stories lanes without the
+category strip. Each heading gives the reason before the story, as in "Next · May 2025". The card
+waits for a tap; nothing starts by itself.
+
 Controls retain at least 44 px hit areas. Desktop Home Search is a labelled magnifier with a
 48 px target. It expands one inline form. Phones use the Search tab.
 Browser Back goes back. Escape also goes back in the slideshow, and in the
@@ -88,7 +92,7 @@ Share uses a 400 px side panel on desktop and a full-width sheet at half the vie
 on phones. The sheet has 16 px top corners and a handle that expands it. Copy link and the
 available device share button span the panel. Direct destinations use a two-column grid.
 
-Budgets are 4344 handwritten lines and 463000 shipped JavaScript bytes.
+Budgets are 4347 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance uses 320 and 390 px portrait phones, an 844 by 390 px landscape phone,
 and 1440 by 900 and 1920 by 1080 px desktop views. Check readable cards, the partial
 next card, horizontal overflow, and keyboard and touch paths.

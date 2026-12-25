@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"slices"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/kronael/reveries/go/internal/query"
 	"github.com/kronael/reveries/go/internal/server"
@@ -58,23 +59,28 @@ func (gallery *Gallery) storyList(
 	if err != nil {
 		return nil, err
 	}
-	list := compactStories(stories.Build(visible.Entries), len(visible.Entries))
+	list := compactStories(stories.Build(visible.Entries), len(visible.Entries),
+		func(photo *query.Entry) float64 { return generation.metadata[photo].score })
 	generation.stories.put(viewer, list)
 	return list, nil
 }
 
 // compactStories drops the spare room that building left, so a kept list holds
-// each photo once in one array.
-func compactStories(list []stories.Story, photoCount int) []stories.Story {
+// each photo once in one array. It also chooses the pictures of each story.
+func compactStories(list []stories.Story, photoCount int,
+	score func(*query.Entry) float64,
+) []stories.Story {
 	photos := make([]*query.Entry, 0, photoCount)
 	for position, story := range list {
 		episodes := make([][]*query.Entry, len(story.Episodes))
+		var pictures []*query.Entry
 		for index, episode := range story.Episodes {
 			start := len(photos)
 			photos = append(photos, episode...)
 			episodes[index] = photos[start:len(photos):len(photos)]
+			pictures = append(pictures, stories.Pictures(episode, score)...)
 		}
-		list[position].Episodes = episodes
+		list[position].Episodes, list[position].Pictures = episodes, slices.Clone(pictures)
 	}
 	return slices.Clone(list)
 }
@@ -86,6 +92,38 @@ func storyQuery(key string) (string, error) {
 		return "", err
 	}
 	return browseQuery("", "order by date asc", term), nil
+}
+
+func splitStory(text string) (key, search string) {
+	scope, _, err := browseScope(text)
+	if err != nil {
+		return "", ""
+	}
+	parsed, err := query.Parse(scope)
+	if err != nil {
+		return "", ""
+	}
+	root, _ := parsed.Value.(*query.Node)
+	terms := []*query.Node{root}
+	if root.Type == "terms" {
+		terms = root.Value.([]*query.Node)
+	}
+	first := terms[0]
+	if first.Type == "paren" {
+		first, _ = first.Value.(*query.Node)
+	}
+	if first == nil || first.Type != "keyValue" || first.Key != "story" {
+		return "", ""
+	}
+	value, _ := first.Value.(*query.Node)
+	key, _ = value.Value.(string)
+	if len(terms) > 1 {
+		search = string(utf16.Decode(utf16.Encode([]rune(scope))[terms[1].Col-1:]))
+		if len(terms) == 2 && terms[1].Type == "paren" {
+			search = search[1 : len(search)-1]
+		}
+	}
+	return key, search
 }
 
 // requestStories supplies the story: key of one request's query.
