@@ -807,6 +807,9 @@ resolve against the current groups.
 
 Photos with people opens the section’s `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
+People cards come in order of importance, after Photos with people: each photo
+the viewer sees in the section gives a person one point divided by its detected
+faces. Ties go by photo count, then card key.
 The card appears only if the viewer can see the seed photo. A named group uses
 its `person/<name>` card. The cover uses the largest matching face among visible
 members in scope; a named card without a face uses its newest member.

@@ -176,6 +176,7 @@ states Debug annotations. Model labels, age/gender estimates, confidence and
 object classes appear only there. Normal Details contains none of those rows.
 Text in the photo lists the recognised lines there, only when a photo has any.
 People cards show automatic face groups and person names, with no dependency on debug overlays.
+Each year lane lists Photos with people first, then the most important people: much seen, with few others.
 
 Source flags govern downloads. UI flags never substitute
 for server authorization.

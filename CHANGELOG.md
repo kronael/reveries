@@ -24,6 +24,7 @@
 ### Changed
 
 - Lists run from the oldest photo to the newest.
+- People cards come in order of importance, not of date: a photo gives each person in it one point shared by its faces.
 - People compares a face with all faces of a person, not with one. One person gets fewer cards and two people share one far less often. New photos join the existing cards, and cards can differ after a restart.
 - The phone has a bottom tab bar and bottom sheets. The photo grid fills the width, and comments come first in Details.
 - Photos import while the inference service is down; its fields follow when it answers.

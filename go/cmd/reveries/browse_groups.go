@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"net/url"
 	"slices"
 	"strconv"
@@ -26,6 +27,7 @@ type browseGroup struct {
 	Face      *browseFace   `json:"face,omitempty"`
 	identity  string
 	newest    string
+	points    float64
 	stills    []*entryMetadata
 	last      *entryMetadata
 	face      *entryMetadata
@@ -131,6 +133,7 @@ func addBrowseGroup(groups map[string]*browseGroup, template *suggestion,
 	}
 	if row.last != metadata {
 		row.Count++
+		row.points += metadata.points
 		row.last = metadata
 		if metadata.item.Date > row.newest {
 			row.newest = metadata.item.Date
@@ -264,6 +267,16 @@ func sortedBrowseGroups(groups map[string]*browseGroup) []browseGroup {
 		}
 		if right.Kind == "all" && left.Kind != "all" {
 			return 1
+		}
+		if left.Kind == "person" && right.Kind == "person" {
+			return cmp.Or(cmp.Compare(right.points, left.points),
+				cmp.Compare(right.Count, left.Count), strings.Compare(left.Key, right.Key))
+		}
+		if left.Kind == "person" {
+			return 1
+		}
+		if right.Kind == "person" {
+			return -1
 		}
 		if left.newest != right.newest {
 			return strings.Compare(left.newest, right.newest)

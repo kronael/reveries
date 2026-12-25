@@ -154,6 +154,11 @@ events file ──► projection 1 ──► name of each listed group = plurali
    `browse_test.go` checks that the card's query returns its count. A user
    whose filter hides the seed gets no card and no hint of the seed.
 
+   People cards are ordered by points, highest first, after Photos with people.
+   Each photo counted on the card gives one point divided by the faces detected
+   in it, at least one. Ties go by count, then key. A name adds nothing.
+   `browse_test.go` checks the order and that a filtered photo gives no points.
+
 7. A named person uses the `person/<name>` tag card
    (`browse.go:96-104`, `:339-349`). A named group has no Unnamed person card.
 

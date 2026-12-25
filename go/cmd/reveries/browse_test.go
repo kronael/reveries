@@ -1019,3 +1019,70 @@ func TestPeopleObjectCardMatchesSearchWithoutFaceGroups(t *testing.T) {
 		t.Fatalf("people photos = %+v", photos)
 	}
 }
+
+// One dated photo showing a person box and one face per value.
+func crowdPhoto(t *testing.T, id int, date string, values ...float64) json.RawMessage {
+	t.Helper()
+	var faces []map[string]any
+	for _, value := range values {
+		faces = append(faces, peopleFace(peopleModel, value, 0.1, 0.1))
+	}
+	raw, err := json.Marshal(map[string]any{
+		"id": fmt.Sprintf("%040x", id), "type": "image", "date": date,
+		"width": 1000, "height": 1000, "faces": faces,
+		"objects": []map[string]any{{"class": "person"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func peopleRail(t *testing.T, gallery *Gallery) (keys []string) {
+	t.Helper()
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people&section=2024", &page)
+	for _, group := range page.Groups {
+		keys = append(keys, group.Key)
+	}
+	return keys
+}
+
+func TestAPersonAloneInFewPhotosComesBeforeOneInManyCrowds(t *testing.T) {
+	var raw []json.RawMessage
+	for id := 1; id <= 4; id++ {
+		other := float64(10 * id)
+		raw = append(raw, crowdPhoto(t, id, "2024-01-01", 0, other, other+3, other+6))
+	}
+	for id := 5; id <= 7; id++ {
+		raw = append(raw, crowdPhoto(t, id, "2024-05-01", 5))
+	}
+	gallery := stateTestGallery(t, raw)
+	want := []string{"object:person",
+		fmt.Sprintf("face:%040x.0", 5), fmt.Sprintf("face:%040x.0", 1)}
+	if got := peopleRail(t, gallery); !slices.Equal(got, want) {
+		t.Fatalf("cards = %v, want %v", got, want)
+	}
+}
+
+func TestAFilteredPhotoGivesNoPoints(t *testing.T) {
+	var raw []json.RawMessage
+	for id := 1; id <= 4; id++ {
+		raw = append(raw, crowdPhoto(t, id, "2024-01-01", 0))
+	}
+	for id := 5; id <= 7; id++ {
+		raw = append(raw, crowdPhoto(t, id, "2024-01-01", 5))
+	}
+	gallery := stateTestGallery(t, raw)
+	first := fmt.Sprintf("face:%040x.0", 1)
+	second := fmt.Sprintf("face:%040x.0", 5)
+	if got := peopleRail(t, gallery); !slices.Equal(got,
+		[]string{"object:person", first, second}) {
+		t.Fatalf("all photos: cards = %v", got)
+	}
+	filterSearchGallery(t, gallery, fmt.Sprintf("not id:%040x not id:%040x", 3, 4))
+	if got := peopleRail(t, gallery); !slices.Equal(got,
+		[]string{"object:person", second, first}) {
+		t.Fatalf("two photos filtered: cards = %v", got)
+	}
+}
