@@ -366,7 +366,6 @@ Reverse mosaic packing and adjacent-photo effects in the ordinary viewer remain 
 - `packages/webapp/src/App.css` — mosaic, section, rail and retained media styles.
 - `tests/e2e/specs/local-flow.spec.js` — existing native browser-flow harness.
 - `packages/webapp/src/graphics/transition.ts` — shared WebGL context, atlas and drawing.
-- `packages/webapp/src/graphics/lifecycle.ts` — browse and viewer attempts, deadline and cancellation.
 - `go/internal/slideshow/effects.go` — deterministic effect table and chooser.
 - `go/internal/slideshow/schedule.go` — pair facts and the plan between two photos.
 - `packages/webapp/src/slideshow/effects.ts` — wipe, zoom, aperture and dip paints on the shared surface; bounded DOM dwell motion.
