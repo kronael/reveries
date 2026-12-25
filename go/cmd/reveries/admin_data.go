@@ -119,7 +119,7 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		Groups:    whoSeesWhat(generation, seen),
 	}
 	now := time.Now().UTC()
-	data.CanCreateInvite = data.Editable && len(gallery.providerNames()) > 0
+	data.CanCreateInvite = data.Editable && gallery.canJoin()
 	data.JoinURL = gallery.joinURL()
 	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
 	data.Invites = gallery.adminInvites(current.invites, now)
@@ -170,6 +170,9 @@ func (gallery *Gallery) adminInvites(invites []inviteConfig, now time.Time) []pa
 		}
 		if invite.Filter != nil && *invite.Filter != "" {
 			shown.Filter = *invite.Filter
+		}
+		if invite.User != "" {
+			shown.User, shown.Filter = invite.User, "The account of "+invite.User
 		}
 		switch {
 		case !now.Before(invite.Expires):

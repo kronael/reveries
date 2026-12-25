@@ -81,6 +81,15 @@
   {{end}}
 </section>
 {{end}}
+{{if and $.CanCreateInvite (not .ShareLink)}}
+<section class="box">
+  <h2>Sign-in link</h2>
+  <form method="post" action="{{$.Base}}users/{{.Path}}/sign-in-link">
+    <p class="note">For a lost phone or passkey. The link works once, for seven days, and opens this same account. If the phone was stolen, unlink its passkey as well.</p>
+    <button type="submit">Create sign-in link for {{.Username}}</button>
+  </form>
+</section>
+{{end}}
 {{if or .ShareLink .CanShare}}
 <section class="box">
   <h2>Album share link</h2>
@@ -129,7 +138,7 @@
   {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Access</span><span>Expires</span></div>{{end}}
   {{range .Invites}}
   <a class="row" href="{{$.Base}}invites/{{.Path}}">
-    <span><strong>{{.Token}}</strong><small>{{if .Admin}}Admin{{else}}Member{{end}}</small></span>
+    <span><strong>{{.Token}}</strong><small>{{if .User}}Sign-in link{{else if .Admin}}Admin{{else}}Member{{end}}</small></span>
     <span>{{.Status}}<small>{{.Uses}}</small></span>
     <span>{{.Filter}}</span>
     <span>{{.Expires}}</span>
@@ -142,7 +151,7 @@
 {{with .Invite}}
 {{if .Link}}
 <section class="box">
-  <h2>Send this invite</h2>
+  <h2>{{if .User}}Send this sign-in link{{else}}Send this invite{{end}}</h2>
   <label>Invite link<input readonly value="{{.Link}}"></label>
   <a class="button primary" href="{{.Email}}">Email this invite</a>
 </section>
@@ -153,7 +162,7 @@
     <div><dt>Status</dt><dd>{{.Status}}</dd></div>
     <div><dt>Uses</dt><dd>{{.Uses}}</dd></div>
     <div><dt>Expires</dt><dd>{{.Expires}}</dd></div>
-    <div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>
+    {{if not .User}}<div><dt>Role</dt><dd>{{if .Admin}}Admin{{else}}Member{{end}}</dd></div>{{end}}
     <div><dt>Access</dt><dd>{{.Filter}}</dd></div>
   </dl>
 </section>

@@ -14,7 +14,10 @@ import (
 	"github.com/kronael/reveries/go/internal/server"
 )
 
-const inviteExpiryLayout = "2006-01-02T15:04"
+const (
+	inviteExpiryLayout = "2006-01-02T15:04"
+	signInLinkLife     = 7 * 24 * time.Hour
+)
 
 var linkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
@@ -42,6 +45,9 @@ type inviteConfig struct {
 	Used    int       `json:"used" yaml:"used"`
 	Filter  *string   `json:"filter" yaml:"filter,omitempty"`
 	Admin   bool      `json:"admin" yaml:"admin,omitempty"`
+
+	// User is set on a sign-in link: it adds a sign-in to that user.
+	User string `json:"user" yaml:"user,omitempty"`
 }
 
 func (invite *inviteConfig) UnmarshalJSON(data []byte) error {
@@ -90,6 +96,10 @@ func (gallery *Gallery) isInviteActive(token string) bool {
 	return index >= 0 && invites[index].isActive(time.Now())
 }
 
+func (gallery *Gallery) canJoin() bool {
+	return gallery.passkeys != nil || len(gallery.providerNames()) > 0
+}
+
 func (gallery *Gallery) joinURL() string {
 	return strings.TrimSuffix(gallery.config.Server.PublicURL, "/") + "/join/"
 }
@@ -101,11 +111,18 @@ func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 	}
 	slices.Sort(labels)
 	slices.Reverse(labels)
-	body := fmt.Sprintf("You are invited to Reveries, a private photo and video gallery.\r\n\r\n"+
+	if gallery.passkeys != nil {
+		labels = append([]string{"a passkey"}, labels...)
+	}
+	subject, greeting := "Join Reveries", "You are invited to Reveries, a private photo and video gallery."
+	if invite.User != "" {
+		subject, greeting = "Sign in to Reveries", "This link opens your Reveries account on a new device. It works once."
+	}
+	body := fmt.Sprintf("%s\r\n\r\n"+
 		"Open this link and sign in with %s:\r\n%s\r\n\r\nThe link works until %s.\r\n",
-		strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token),
+		greeting, strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token),
 		invite.Expires.UTC().Format("2 January 2006, 15:04 UTC"))
-	query := url.Values{"subject": {"Join Reveries"}, "body": {body}}
+	query := url.Values{"subject": {subject}, "body": {body}}
 	return "mailto:?" + strings.ReplaceAll(query.Encode(), "+", "%20")
 }
 
@@ -114,37 +131,24 @@ func (gallery *Gallery) handleJoin(writer http.ResponseWriter, request *http.Req
 	redirect(writer, "../auth/sign-in?invite="+url.QueryEscape(request.PathValue("token")))
 }
 
-func (gallery *Gallery) redeemInvite(token, provider, id string) (string, error) {
-	var username string
-	err := gallery.editUsersFile(func(snapshot *usersFile) error {
+func newUsername() string { return "u-" + strings.ToLower(rand.Text()) }
+
+// redeemInvite spends one use and lets link add the sign-in to the invited
+// user: the one the invite names, or else a new one called username.
+func (gallery *Gallery) redeemInvite(token, username string, link func(user *userConfig) error) error {
+	return gallery.editUsersFile(func(snapshot *usersFile) error {
 		index := inviteIndex(snapshot.Invites, token)
-		if index < 0 || !snapshot.Invites[index].isActive(time.Now()) {
+		if index < 0 || !snapshot.Invites[index].isActive(time.Now()) ||
+			snapshot.Invites[index].User != "" && snapshot.Invites[index].User != username {
 			return errInviteUnavailable
 		}
-		for _, user := range snapshot.Users {
-			if *user.link(provider) == id {
-				return errInviteLinked
-			}
-		}
-		for {
-			username = "u-" + strings.ToLower(rand.Text())
-			if !slices.ContainsFunc(snapshot.Users, func(user userConfig) bool {
-				return strings.EqualFold(user.Username, username)
-			}) {
-				break
-			}
-		}
 		invite := &snapshot.Invites[index]
-		user := userConfig{Username: username, Filter: invite.Filter, Admin: invite.Admin}
-		*user.link(provider) = id
-		snapshot.Users = append(snapshot.Users, user)
+		if invite.User == "" {
+			snapshot.Users = append(snapshot.Users, userConfig{Username: username, Filter: invite.Filter, Admin: invite.Admin})
+		}
 		invite.Used++
-		return nil
+		return link(&snapshot.Users[userIndex(snapshot.Users, username)])
 	})
-	if err != nil {
-		return "", err
-	}
-	return username, nil
 }
 
 func (gallery *Gallery) validateInviteFilter(filter *string) error {

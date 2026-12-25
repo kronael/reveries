@@ -38,8 +38,8 @@ runs the first three stages in batches. By default, the server imports on
 startup and watches sources for later changes. It reloads the database and
 event file and keeps the last good generation if a reload fails.
 
-The native server supplies sign-in with a password, Google, Facebook or any OpenID Connect service,
-per-user and public query filters, an admin page and an account page,
+The native server supplies sign-in with a passkey, a password, Google, Facebook or any
+OpenID Connect service, per-user and public query filters, an admin page and an account page,
 URL-prefix mounting, browser event streaming, original source access, durable
 tags, and a slideshow that plays any photo list. Tags and exact source
 directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
@@ -244,9 +244,12 @@ server:
 - `server.publicUrl` is the address people type. The server accepts any `Host`
   header. This URL supplies provider callbacks and a trusted origin for writes.
   A session cookie is `Secure` and has the path of this URL.
+- Passkeys need no key of their own: with `usersFile` and an https `publicUrl`
+  that has a host name, the sign-in page and every invite offer them. They work
+  only at that address, so a second address such as a LAN name shows none.
 - `server.auth.google` and `server.auth.facebook` take `clientId` and
   `clientSecret`. `server.auth.oidc` takes `issuer` as well, the https address of any
-  OpenID Connect service such as [Dex](https://dexidp.io/). Each turns that provider
+  OpenID Connect service. Each turns that provider
   on and needs an https `publicUrl`. The redirect URI to register at the provider is
   `<publicUrl>auth/google/callback`, `<publicUrl>auth/facebook/callback` or
   `<publicUrl>auth/oidc/callback`. An account belongs to its
@@ -271,8 +274,9 @@ expiry in UTC and maximum number of accounts. A link name such as `summer-2026`
 gives `<publicUrl>join/summer-2026-` and eight random characters, so nobody can
 guess it. The link works until the invite expires, has no uses left or is revoked.
 Select Admin only for people who should manage users and invites. Choose Email this invite for a message with the link, the
-sign-in providers and the expiry, or copy the link. Each recipient signs in with a configured provider, then chooses a
-display name and picture in Account. Revoke a link to close it to new accounts.
+sign-in providers and the expiry, or copy the link. Each recipient creates a passkey or signs in with a configured provider, then chooses a
+display name and picture in Account. For a lost phone, open the user in Admin and
+choose Create sign-in link: it works once, for seven days, and opens the same account. Revoke a link to close it to new accounts.
 
 HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
 face-api descriptors remain supported. Embeddings are compared only when their

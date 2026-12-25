@@ -38,7 +38,7 @@ then
   exit 1
 fi
 
-for tool in curl exiftool ffmpeg ffprobe node
+for tool in curl exiftool ffmpeg ffprobe node openssl
 do
   if ! command -v "$tool" >/dev/null
   then
@@ -223,6 +223,7 @@ move_port=$(free_port)
 control_port=$(free_port)
 inference_port=$(free_port)
 prefix_port=$(free_port)
+passkey_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
 bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
@@ -250,6 +251,7 @@ bounded "$short_timeout" sed -i \
   -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/reveries.config.yml"
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$auth_port/" \
+  -e "s/__PASSKEY_PORT__/$passkey_port/" \
   -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/auth/reveries.config.yml"
 bounded "$short_timeout" sed -i \
   -e "s/__REVERIES_PORT__/$watch_port/" \
@@ -259,6 +261,7 @@ bounded "$short_timeout" sed -i \
 
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$move_port/" \
+  -e "s/__PASSKEY_PORT__/$passkey_port/" \
   -e "s/__INFERENCE_PORT__/$inference_port/g" \
   -e 's/importSources: false/importSources: true/' \
   -e 's/watchSources: false/watchSources: true/' "$work/move/auth/reveries.config.yml"
@@ -309,6 +312,7 @@ export LOCAL_CITY_FIXTURE="$work/source/city-night.jpg"
 export AUTH_REVERIES_URL="http://127.0.0.1:$auth_port/"
 export AUTH_REVERIES_USER=owner
 export AUTH_REVERIES_PASSWORD=owner-e2e
+export PASSKEY_URL="https://gallery.localhost:$passkey_port/"
 export AUTH_AGENT_USER=agent
 export AUTH_AGENT_PASSWORD=agent-e2e
 export PREFIX_REVERIES_URL="http://127.0.0.1:$prefix_port/$prefix/"
@@ -335,5 +339,5 @@ export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
 bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
-  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js specs/move.spec.js"
+  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js specs/move.spec.js specs/passkey.spec.js"
 check_children

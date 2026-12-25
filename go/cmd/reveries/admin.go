@@ -47,6 +47,9 @@ func (gallery *Gallery) adminRoutes() map[string]http.Handler {
 		"/admin/invites/{token}/revoke": methods(
 			http.HandlerFunc(gallery.handleAdminInviteRevoke), http.MethodPost,
 		),
+		"/admin/users/{name}/sign-in-link": methods(
+			http.HandlerFunc(gallery.handleAdminSignInLink), http.MethodPost,
+		),
 		"/admin/users/{name}/share": methods(
 			http.HandlerFunc(gallery.handleAdminShare), http.MethodPost,
 		),
@@ -218,7 +221,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 			"Choose a future expiry in UTC and a positive number of uses.", "create-invite", "")
 		return
 	}
-	if len(gallery.providerNames()) == 0 {
+	if !gallery.canJoin() {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
 			"Configure a sign-in provider to create invites.", "create-invite", "")
 		return
@@ -240,6 +243,26 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 	page := adminBase(request) + "invites/" + url.PathEscape(invite.Token)
 	gallery.editAdminInvites(writer, request, "create-invite", page, func(invites []inviteConfig) []inviteConfig {
 		return append(invites, invite)
+	})
+}
+
+// handleAdminSignInLink replaces the user's earlier link, so one works at a time.
+func (gallery *Gallery) handleAdminSignInLink(writer http.ResponseWriter, request *http.Request) {
+	setInviteHeaders(writer)
+	username := request.PathValue("name")
+	users := gallery.accessFor(request).users
+	if index := userIndex(users, username); index < 0 || users[index].Share != "" || !gallery.canJoin() {
+		gallery.renderAdmin(writer, request, http.StatusBadRequest,
+			"This user cannot get a sign-in link.", "user", username)
+		return
+	}
+	invite := inviteConfig{
+		Token: rand.Text(), User: username, MaxUses: 1,
+		Expires: time.Now().Add(signInLinkLife).UTC().Truncate(time.Minute),
+	}
+	page := adminBase(request) + "invites/" + invite.Token
+	gallery.editAdminInvites(writer, request, "user", page, func(invites []inviteConfig) []inviteConfig {
+		return append(slices.DeleteFunc(invites, func(old inviteConfig) bool { return old.User == username }), invite)
 	})
 }
 
@@ -307,6 +330,10 @@ func (gallery *Gallery) handleAdminCancelShare(writer http.ResponseWriter, reque
 func (gallery *Gallery) handleAdminUnlink(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("provider")
 	gallery.editAdminUser(writer, request, "", func(user *userConfig) error {
+		if name == "passkey" {
+			user.Passkeys = nil
+			return nil
+		}
 		if _, known := providers[name]; !known {
 			return fmt.Errorf("no sign-in provider %q", name)
 		}

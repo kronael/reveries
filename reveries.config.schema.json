@@ -719,6 +719,31 @@
                         "description": "Issuer address, a space and the account id there the user signs in with",
                         "type": "string"
                       },
+                      "passkeys": {
+                        "description": "Passkeys the user signs in with. The server writes them.",
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "id",
+                            "key"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "key": {
+                              "description": "Public key",
+                              "type": "string"
+                            },
+                            "synced": {
+                              "description": "The device may copy the passkey to others",
+                              "type": "boolean"
+                            }
+                          }
+                        }
+                      },
                       "invite": {
                         "description": "Legacy invite token accepted on read",
                         "deprecated": true,
@@ -768,7 +793,7 @@
               }
             },
             "oidc": {
-              "description": "Sign-in with any OpenID Connect issuer, such as Dex. Offered only when clientId and clientSecret are both set, and needs an https server.publicUrl: the redirect URI to register is <publicUrl>auth/oidc/callback. An account belongs to its issuer: after a change, each user needs a new invite.",
+              "description": "Sign-in with any OpenID Connect issuer. Offered only when clientId and clientSecret are both set, and needs an https server.publicUrl: the redirect URI to register is <publicUrl>auth/oidc/callback. An account belongs to its issuer: after a change, each user needs a new invite.",
               "type": "object",
               "additionalProperties": false,
               "properties": {

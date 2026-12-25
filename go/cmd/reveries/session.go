@@ -78,14 +78,20 @@ func (store *sessionStore) sign(text string) []byte {
 	return mac.Sum(nil)
 }
 
-func (store *sessionStore) pending(cookie, provider, state string) (pendingSignIn, bool) {
+// open returns the text of a cookie that this server signed.
+func (store *sessionStore) open(cookie string) (string, bool) {
 	data, err := base64.RawURLEncoding.DecodeString(cookie)
 	if err != nil || len(data) < sha256.Size {
-		return pendingSignIn{}, false
+		return "", false
 	}
 	held := string(data[sha256.Size:])
+	return held, hmac.Equal(data[:sha256.Size], store.sign(held))
+}
+
+func (store *sessionStore) pending(cookie, provider, state string) (pendingSignIn, bool) {
+	held, valid := store.open(cookie)
 	parts := strings.SplitN(held, "\n", 5)
-	if !hmac.Equal(data[:sha256.Size], store.sign(held)) || parts[0] != state || parts[1] != provider {
+	if !valid || len(parts) < 5 || parts[0] != state || parts[1] != provider {
 		return pendingSignIn{}, false
 	}
 	expires, err := strconv.ParseInt(parts[2], 10, 64)
@@ -173,7 +179,7 @@ func (gallery *Gallery) handleSignIn(writer http.ResponseWriter, request *http.R
 	}
 	query := request.URL.Query()
 	if query.Has("invite") {
-		if !gallery.isInviteActive(query.Get("invite")) || len(gallery.providerNames()) == 0 {
+		if !gallery.isInviteActive(query.Get("invite")) || !gallery.canJoin() {
 			gallery.refuseInvite(writer, false)
 			return
 		}
@@ -265,7 +271,13 @@ func (gallery *Gallery) renderSignIn(
 	writer http.ResponseWriter, status int, formReturn, returnTo, invite, message string,
 ) {
 	data := pages.SignInData{
-		AssetBase: gallery.publicBase(), Return: formReturn, Invite: invite, Error: message,
+		AssetBase: gallery.publicBase(), Return: formReturn, Next: returnTo, Invite: invite, Error: message,
+		PasskeyHost: gallery.passkeyHost(),
+	}
+	if invites := gallery.access().invites; invite != "" {
+		if index := inviteIndex(invites, invite); index >= 0 {
+			data.Returning = invites[index].User != ""
+		}
 	}
 	query := url.Values{"return": {returnTo}}
 	if invite != "" {

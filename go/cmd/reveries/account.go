@@ -279,6 +279,9 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 		SignOut:     gallery.sessionUser(request) != "",
 		Links:       gallery.links(user),
 	}
+	if data.SignOut {
+		data.PasskeyHost = gallery.passkeyHost()
+	}
 	preview, err := gallery.pictureName(request, user.Picture)
 	if err != nil {
 		return data, err

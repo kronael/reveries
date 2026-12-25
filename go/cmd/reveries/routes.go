@@ -5,6 +5,7 @@ import (
 	"net/url"
 
 	"github.com/kronael/reveries/go/internal/server"
+	"github.com/kronael/reveries/go/internal/server/pages"
 )
 
 func (gallery *Gallery) routes() http.Handler {
@@ -118,6 +119,7 @@ func (gallery *Gallery) routes() http.Handler {
 	for pattern, handler := range gallery.oauthRoutes() {
 		outer.Handle(pattern, handler)
 	}
+	outer.Handle("GET /auth/passkey.js", http.HandlerFunc(pages.PasskeyScript))
 	crossOrigin := http.NewCrossOriginProtection()
 	// validated at load
 	origin, _ := server.PublicOrigin(gallery.config.Server.PublicURL)
@@ -128,6 +130,9 @@ func (gallery *Gallery) routes() http.Handler {
 	outer.Handle("/auth/sign-in", crossOrigin.Handler(methods(
 		http.HandlerFunc(gallery.handleSignIn), http.MethodGet, http.MethodHead, http.MethodPost,
 	)))
+	for pattern, handler := range gallery.passkeyRoutes() {
+		outer.Handle(pattern, crossOrigin.Handler(handler))
+	}
 	application := gallery.staticAssets(
 		gallery.gate(crossOrigin.Handler(protected)),
 	)

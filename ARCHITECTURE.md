@@ -207,6 +207,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /auth/sign-in`, `POST /auth/sign-in` | Show the sign-in page or start a password session, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/share/<token>` | Signs in as the token's read-only user and opens its album, outside the gate | [session routes](go/cmd/reveries/session.go) |
 | `GET /auth/google`, `GET /auth/facebook`, `GET /auth/oidc` and each `/callback` | Start and finish a provider sign-in, outside the gate; 404 for a provider that is not configured | [provider flow](go/cmd/reveries/oauth.go) |
+| `POST /auth/passkey`, `POST /auth/new-passkey` and each `/finish`, `GET /auth/passkey.js` | Sign in with a passkey or make one, outside the gate | [passkeys](go/cmd/reveries/passkey.go) |
 | `GET /auth/`, `POST /auth/account`, `POST /auth/password` | The signed-in user's account page and its two saves | [account routes](go/cmd/reveries/account.go) |
 | `POST /auth/logout` | Ends the session and clears the cookie; a share session may call it | [session routes](go/cmd/reveries/session.go) |
 | `POST /auth/follow` | Adds or removes one user from the requester's `follows` | [account routes](go/cmd/reveries/account.go) |
@@ -216,7 +217,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /admin/links`, `GET /admin/links/{name}`, `POST /admin/links/{name}/stop` | List, show or stop every photo link | [admin routes](go/cmd/reveries/admin.go) |
 | `GET /join/<name>` | Redirects to the sign-in page of an invite, outside the gate | [invites](go/cmd/reveries/invites.go) |
 | `GET /admin/invites`, `GET /admin/invites/{token}`, `GET /admin/create-invite`, `POST /admin/invites`, `POST /admin/invites/{token}/revoke` | List, show, create or revoke account grants | [admin routes](go/cmd/reveries/admin.go) |
-| `GET /admin/`, `GET /admin/users/{name}`, `GET /admin/create-user`, `GET /admin/access`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `unlink/{provider}` | The user list, a user, the create form, the access table and the user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
+| `GET /admin/`, `GET /admin/users/{name}`, `GET /admin/create-user`, `GET /admin/access`, `POST /admin/users` and `POST /admin/users/{name}/delete`, `share`, `cancel-share`, `sign-in-link`, `unlink/{provider}` | The user list, a user, the create form, the access table and the user edits; 403 unless the user is an admin | [admin routes](go/cmd/reveries/admin.go) |
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/serve.go) |
 
 [about]: go/cmd/reveries/about.go
@@ -350,7 +351,7 @@ filter sees everything but hidden photos. The invite grant supplies the initial 
 
 A photo with the tag `hidden`, in any spelling of upper and lower case, is for admins only. The server ANDs
 `not tag = hidden` onto the filter of every other user, of album links and of the public view
-([user_filter.go](go/internal/server/user_filter.go)). A gallery without users hides nothing. A public
+([user_filter.go](go/internal/server/user_filter.go)). A gallery without users and without a public filter hides nothing. A public
 photo link follows its creator, so an admin can still share one hidden photo by its own link.
 
 | Route | A hidden entry |
@@ -417,7 +418,7 @@ and the viewer do not offer this action.
 `server.auth.usersFile` names the YAML users file. It excludes
 `server.auth.users`, and setting both is a startup error. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
-`oidc`, `facebook`, `share` and `follows`. Each name in `follows`
+`oidc`, `passkeys`, `facebook`, `share` and `follows`. Each name in `follows`
 matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. Usernames are unique ignoring
@@ -576,8 +577,8 @@ value becomes the base path, so a redirect cannot leave the gallery.
 
 The users file is a YAML sequence when it has neither invites nor photo links.
 Otherwise it is a mapping with `users`, `invites` and `links` sequences. Each invite has a unique
-`token`, a UTC RFC 3339 `expires`, `maxUses`, `used`, and optional `filter`
-and `admin`. The reader accepts legacy user keys `invite` and `invited`
+`token`, a UTC RFC 3339 `expires`, `maxUses`, `used`, and optional `filter`,
+`admin` and `user`. The reader accepts legacy user keys `invite` and `invited`
 for decoding only. The file is saved with mode 0600.
 
 A photo link has `name`, `photo` (the entry id), `user` (its creator) and `expires`.
@@ -606,6 +607,28 @@ Google's consent screen in Testing may admit only the listed test users. The
 session cookie `Path` may not reach the server through a prefix-stripping
 proxy. Facebook ids are scoped to the app, so a new app orphans every bound
 user.
+
+### A passkey is a key pair, and the server keeps the public half
+
+[go-webauthn](https://github.com/go-webauthn/webauthn) makes the questions to the device and
+checks the answers. Passkeys are on with `server.auth.usersFile` and an https
+`server.publicUrl` whose host is a name, because a browser binds a passkey to
+that name. The page's script shows the passkey form only on that host.
+
+1. `POST /auth/passkey` returns the question for a sign-in, and `POST /auth/new-passkey` the
+   question for a new passkey, for the `invite` in the form or else for the session's user.
+   Each puts its data into the `reveries_passkey` cookie, signed as the provider state is, for five minutes.
+2. The device asks for a fingerprint, face or screen lock and answers. `/finish` checks the
+   signature, the challenge from the cookie, the origin, the host and that the device verified the person.
+3. A sign-in starts a session for the username the device hands back, if the passkey is one of
+   that user's. A new passkey is saved in `passkeys` on the user as `id`, `key` and `synced`. With an
+   invite it redeems one use, as a provider does. Any failure is 400 without a session.
+
+The server does not store the device's use counter, because phones copy passkeys and always send zero.
+
+A sign-in link is an invite with `user`. `POST /admin/users/{name}/sign-in-link` makes one with
+one use and seven days, and replaces the user's earlier one. It adds a passkey or a provider id
+to that user. Deleting the user deletes the link.
 
 ### Cross-origin writes are refused
 

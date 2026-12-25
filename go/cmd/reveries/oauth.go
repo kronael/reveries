@@ -90,6 +90,9 @@ func (gallery *Gallery) links(user userConfig) []pages.Link {
 			Name: name, Label: gallery.config.Server.Auth.label(name), Linked: *user.link(name) != "",
 		})
 	}
+	if gallery.passkeys != nil || len(user.Passkeys) > 0 {
+		links = append(links, pages.Link{Name: "passkey", Label: "Passkey", Linked: len(user.Passkeys) > 0})
+	}
 	return links
 }
 
@@ -169,7 +172,7 @@ func (gallery *Gallery) handleProviderCallback(
 		return
 	}
 	if pending.invite != "" {
-		username, err := gallery.redeemInvite(pending.invite, name, id)
+		username, err := gallery.linkInvited(pending.invite, name, id)
 		switch {
 		case errors.Is(err, errInviteUnavailable), errors.Is(err, errInviteLinked):
 			gallery.refuseInvite(writer, errors.Is(err, errInviteLinked))
@@ -211,6 +214,21 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	gallery.startSession(writer, users[index].Username)
 	redirect(writer, pending.returnTo)
+}
+
+func (gallery *Gallery) linkInvited(token, name, id string) (string, error) {
+	current := gallery.access()
+	if slices.ContainsFunc(current.users, func(user userConfig) bool { return *user.link(name) == id }) {
+		return "", errInviteLinked
+	}
+	username := newUsername()
+	if index := inviteIndex(current.invites, token); index >= 0 && current.invites[index].User != "" {
+		username = current.invites[index].User
+	}
+	return username, gallery.redeemInvite(token, username, func(user *userConfig) error {
+		*user.link(name) = id
+		return nil
+	})
 }
 
 func setInviteHeaders(writer http.ResponseWriter) {

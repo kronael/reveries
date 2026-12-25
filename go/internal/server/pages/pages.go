@@ -1,4 +1,4 @@
-// Package pages renders the server's own HTML pages: forms only, no script.
+// Package pages renders the server's own HTML pages: forms, and one script for passkeys.
 package pages
 
 import (
@@ -12,6 +12,9 @@ import (
 
 //go:embed *.html
 var files embed.FS
+
+//go:embed passkey.js
+var passkeyScript []byte
 
 var (
 	about   = template.Must(template.ParseFS(files, "base.html", "about.html"))
@@ -55,9 +58,22 @@ func Photo(writer http.ResponseWriter, data PhotoData) error {
 type SignInData struct {
 	AssetBase string
 	Return    string
+	Next      string
 	Invite    string
 	Error     string
 	Providers []SignInProvider
+	// PasskeyHost is the host whose pages offer passkeys, empty without them.
+	PasskeyHost string
+	// Returning is set for a sign-in link: the invited person has an account.
+	Returning bool
+}
+
+// PasskeyScript writes the script behind the passkey forms.
+func PasskeyScript(writer http.ResponseWriter, _ *http.Request) {
+	writer.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	writer.Header().Set("Cache-Control", "no-cache")
+	// a failed write is the client's gone
+	_, _ = writer.Write(passkeyScript)
 }
 
 type SignInProvider struct {
@@ -176,6 +192,7 @@ type AdminInvite struct {
 	Status  string
 	Uses    string
 	Admin   bool
+	User    string
 }
 
 type AdminUser struct {
@@ -226,6 +243,7 @@ type AccountData struct {
 	Admin       bool
 	SignOut     bool
 	Links       []Link
+	PasskeyHost string
 }
 
 // Admin writes the admin page with status. The page is built whole first, so
@@ -275,7 +293,7 @@ func render(
 	header.Set("Content-Type", "text/html; charset=utf-8")
 	header.Set("Cache-Control", "no-store")
 	header.Set("Content-Security-Policy",
-		"default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; media-src 'self'; "+
+		"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; media-src 'self'; "+
 			"form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	writer.WriteHeader(status)
 	// a failed write is the client's gone

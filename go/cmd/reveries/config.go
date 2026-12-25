@@ -103,19 +103,22 @@ type publicAuthConfig struct {
 }
 
 type userConfig struct {
-	Username string   `json:"username" yaml:"username"`
-	Password string   `json:"password" yaml:"password,omitempty"`
-	Filter   *string  `json:"filter" yaml:"filter,omitempty"`
-	Admin    bool     `json:"admin" yaml:"admin,omitempty"`
-	Name     string   `json:"name" yaml:"name,omitempty"`
-	Picture  string   `json:"picture" yaml:"picture,omitempty"`
-	Google   string   `json:"google" yaml:"google,omitempty"`
-	Facebook string   `json:"facebook" yaml:"facebook,omitempty"`
-	OIDC     string   `json:"oidc" yaml:"oidc,omitempty"`
-	Invite   string   `json:"invite" yaml:"-"`
-	Invited  string   `json:"invited" yaml:"-"`
-	Share    string   `json:"share" yaml:"share,omitempty"`
-	Follows  []string `json:"follows" yaml:"follows,omitempty"`
+	Username string  `json:"username" yaml:"username"`
+	Password string  `json:"password" yaml:"password,omitempty"`
+	Filter   *string `json:"filter" yaml:"filter,omitempty"`
+	Admin    bool    `json:"admin" yaml:"admin,omitempty"`
+	Name     string  `json:"name" yaml:"name,omitempty"`
+	Picture  string  `json:"picture" yaml:"picture,omitempty"`
+	Google   string  `json:"google" yaml:"google,omitempty"`
+	Facebook string  `json:"facebook" yaml:"facebook,omitempty"`
+	OIDC     string  `json:"oidc" yaml:"oidc,omitempty"`
+
+	Passkeys []passkeyConfig `json:"passkeys" yaml:"passkeys,omitempty"`
+
+	Invite  string   `json:"invite" yaml:"-"`
+	Invited string   `json:"invited" yaml:"-"`
+	Share   string   `json:"share" yaml:"share,omitempty"`
+	Follows []string `json:"follows" yaml:"follows,omitempty"`
 }
 
 type ruleConfig struct {

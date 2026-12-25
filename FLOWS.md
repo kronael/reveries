@@ -97,14 +97,14 @@ press Enter, press `p`, step with the arrow keys, pause with Space or the play
 key, and leave with Escape. `?` lists the keys of the current screen, and Escape
 closes the list.
 
-Sign in. When address rules require credentials, choose a configured provider or open
-Sign in with a password and submit your credentials. The password form is already visible
-when the gallery has no providers. After a password error, the form stays open for retry.
+Sign in. When address rules require credentials, choose Sign in with a passkey, choose a
+configured provider, or open Sign in with a password and submit your credentials. The
+password form is already visible when the gallery offers neither passkeys nor providers. After a password error, the form stays open for retry.
 Privacy and Terms are available from the footer. The session lasts 30 days, and a server
 restart ends it. Sign out is on the account page.
 
 Account: Settings then Account opens `/auth/`. The user sets a name and a
-picture, and changes the password. In the viewer, Use as my picture opens that
+picture, adds a passkey, and changes the password. In the viewer, Use as my picture opens that
 page with the photo filled in. A password change needs the current password
 when one is set.
 
@@ -116,12 +116,17 @@ to visit the photo or stop sharing.
 
 Invite. Open Admin, choose Invites and create an invite. You can give it a name that
 the recipient can type. Open the saved invite and use Email this invite to prepare a message.
-The recipient opens the link and signs in with a provider on the Join Reveries page.
+The recipient opens the link. On the Join Reveries page they enter their name and choose
+Create a passkey, or they sign in with a provider.
 The first sign-in creates the gallery user and spends one use. The invite page shows
 uses and offers Revoke invite.
 
+Lost phone. Open the user in Admin, choose Create sign-in link and send it. The link works
+once, for seven days. The person creates a new passkey or signs in with a provider, and has
+the same account, access and tags. If the phone was stolen, unlink its passkey first.
+
 A saved admin change holds on the next request. A user who is
-deleted, or whose existing password or provider link changes, loses their sessions.
+deleted, or whose existing password, passkey or provider link changes, loses their sessions.
 
 Share an album: an admin adds a user with the album's query as its filter,
 then opens the user's page, chooses Create share link and sends the link. Opening the link signs the

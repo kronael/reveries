@@ -19,6 +19,13 @@
   {{end}}
 </section>
 {{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to change your account here.</p>{{else}}
+{{if .PasskeyHost}}<form method="post" hidden data-host="{{.PasskeyHost}}" action="new-passkey" data-next="./">
+  <h2>Passkey</h2>
+  <p class="note">Sign in with your fingerprint, face or screen lock. Add one on each device that does not share them.</p>
+  <button type="submit">Add a passkey</button>
+  <p role="alert"></p>
+</form>
+<script src="passkey.js" defer></script>{{end}}
 <section>
   <h2>Name</h2>
   <form method="post" action="account">

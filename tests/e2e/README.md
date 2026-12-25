@@ -89,7 +89,8 @@ mobile controls, and visible inference failure/recovery.
 The local auth config has two
 users and `rules: [{type: deny, value: all}]`. Its credentials are for the
 tests only: `owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` /
-`agent-e2e` (`{SHA}`). It sets an `https` `publicUrl` and fake Google and
+`agent-e2e` (`{SHA}`). Its `publicUrl` is `https://gallery.localhost`, where
+`passkey.spec.js` runs an https proxy, and it has fake Google and
 Facebook client ids so the sign-in buttons render; no spec clicks one, and
 `phone.spec.js` aborts any request to a host other than 127.0.0.1. That spec
 runs sign-in, admin, account and slideshow at 390 px with touch and at 1440 px,

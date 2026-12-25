@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
+
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/server"
@@ -64,6 +66,7 @@ type Gallery struct {
 	streams  *eventStreams
 	sessions *sessionStore
 	issuers  sync.Map
+	passkeys *webauthn.WebAuthn
 	guesses  *server.Guesses
 
 	importAgain chan struct{}
@@ -167,6 +170,7 @@ func loadConfiguredGallery(
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
 		sessions:            newSessionStore(),
+		passkeys:            newPasskeys(config),
 		guesses:             server.NewGuesses(),
 		importAgain:         make(chan struct{}, 1),
 	}

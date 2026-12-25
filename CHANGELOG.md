@@ -4,8 +4,10 @@
 
 ### Added
 
+- Passkeys: an invited person joins with a fingerprint, face or screen lock and signs in the same way, without a password or another company. Account adds more passkeys. They need `server.auth.usersFile` and an https `server.publicUrl`.
+- An admin makes a one-time sign-in link for a user who lost their phone. It opens the same account and takes a new passkey or a Google account.
 - The tag `hidden` shows a photo to admins only: it leaves search, albums, counts, downloads, invited accounts and album links.
-- `server.auth.oidc` adds a sign-in button for any OpenID Connect issuer, such as Dex. Google sign-in now checks Google's signed ID token; linked Google accounts stay linked.
+- `server.auth.oidc` adds a sign-in button for any OpenID Connect issuer. Google sign-in now checks Google's signed ID token; linked Google accounts stay linked.
 - Admin is a console: Users, Invites, Links and Access, each with a list and a page per item.
 - Invites have a chosen name, an end, a number of uses and an email text. Eight random characters end the link.
 - A member shares one photo by its own link, with a chosen name and end, through the phone's share menu, WhatsApp, Facebook, X or email.

@@ -282,6 +282,9 @@ func (gallery *Gallery) editUsersFile(edit func(*usersFile) error) error {
 	next.Links = slices.DeleteFunc(next.Links, func(link photoLinkConfig) bool {
 		return userIndex(next.Users, link.User) < 0
 	})
+	next.Invites = slices.DeleteFunc(next.Invites, func(invite inviteConfig) bool {
+		return invite.User != "" && userIndex(next.Users, invite.User) < 0
+	})
 	if err := next.validate(); err != nil {
 		return err
 	}
@@ -314,6 +317,9 @@ func lostCredential(before userConfig, users []userConfig) bool {
 		replaced(before.Google, after.Google) ||
 		replaced(before.Facebook, after.Facebook) ||
 		replaced(before.OIDC, after.OIDC) ||
+		slices.ContainsFunc(before.Passkeys, func(passkey passkeyConfig) bool {
+			return !slices.Contains(after.Passkeys, passkey)
+		}) ||
 		replaced(before.Share, after.Share)
 }
 
