@@ -346,7 +346,12 @@ for a tag, `path = "2024/holiday"` for one folder, `path = holiday or path ~
 holiday/` for a folder and its subfolders, `index = family` for a source, and
 `and`, `not` and parentheses combine them. `~` means contains, so
 `path ~ holiday/` also matches `archive/holiday/day1`. A user without a
-filter sees everything. The invite grant supplies the initial filter for each account it creates.
+filter sees everything but hidden photos. The invite grant supplies the initial filter for each account it creates.
+
+A photo with the tag `hidden`, in any spelling of upper and lower case, is for admins only. The server ANDs
+`not tag = hidden` onto the filter of every other user, of album links and of the public view
+([user_filter.go](go/internal/server/user_filter.go)). A gallery without users hides nothing. A public
+photo link follows its creator, so an admin can still share one hidden photo by its own link.
 
 | Route | A hidden entry |
 | --- | --- |

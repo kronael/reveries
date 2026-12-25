@@ -25,7 +25,7 @@ const searchThirdID = "cccccccccccccccccccccccccccccccccccccccc"
 func searchTestGallery(t *testing.T) *Gallery {
 	t.Helper()
 	return stateTestGallery(t, []json.RawMessage{
-		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z","width":600,"height":400,"tags":["hidden"],"files":[{"filename":"secret/photo.jpg"}],"city":"Hidden city","semanticEmbedding":{"model":"siglip","data":[1,0]},"similarityHash":"AAAA","faces":[{"descriptorModel":"face-api","descriptor":[1,0],"x":2}]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z","width":600,"height":400,"tags":["secret"],"files":[{"filename":"secret/photo.jpg"}],"city":"Hidden city","semanticEmbedding":{"model":"siglip","data":[1,0]},"similarityHash":"AAAA","faces":[{"descriptorModel":"face-api","descriptor":[1,0],"x":2}]}`),
 		json.RawMessage(`{"id":"` + searchFirstID + `","type":"video","date":"2026-03-01T00:00:00Z","width":1920,"height":1080,"duration":"1:30","tags":["visible","beach"],"files":[{"filename":"trip/photo.jpg"},{"filename":"trip/photo.raw"}],"previews":["a-image-preview-1920.jpg","a-image-preview-128.jpg","a-video-preview.mp4"],"vibrantColors":["#111111","#222222"],"latitude":40,"longitude":18,"city":"Coastal town"}`),
 		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-02-01T00:00:00Z","width":800,"height":600,"tags":["visible","beach"],"files":[{"filename":"trip/day/photo.jpg"}],"previews":["b-image-preview-128.jpg"],"city":"Coastal town"}`),
 	})

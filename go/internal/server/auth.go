@@ -31,6 +31,7 @@ type User struct {
 	Username string
 	Password string
 	Filter   *string
+	Admin    bool
 }
 
 type passwordScheme int

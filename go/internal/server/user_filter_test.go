@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -27,8 +28,8 @@ func TestUsersWithoutAPublicFilterLeaveAnonymousNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(filter.names) != 1 || filter.names[0] != AnonymousUsername {
-		t.Errorf("names %v, want only anonymous", filter.names)
+	if !slices.Equal(filter.names, []string{"a", AnonymousUsername}) {
+		t.Errorf("names %v, want a and anonymous", filter.names)
 	}
 
 	executor, err := NewQueryExecutor(QuerySettings{Users: users}, silent)
@@ -38,13 +39,13 @@ func TestUsersWithoutAPublicFilterLeaveAnonymousNothing(t *testing.T) {
 	anonymous, err := executor.Execute(
 		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "anonymous"}, silent),
 	)
-	if err != nil || anonymous.Stringified != "and(id = 0, not(id = 0))" {
+	if err != nil || anonymous.Stringified != "and(id = 0, not(id = 0), not(tag = hidden))" {
 		t.Errorf("anonymous: %q, %v", anonymous.Stringified, err)
 	}
 	named, err := executor.Execute(
 		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "a"}, silent),
 	)
-	if err != nil || named.Stringified != "" {
+	if err != nil || named.Stringified != "not(tag = hidden)" {
 		t.Errorf("a: %q, %v", named.Stringified, err)
 	}
 }
@@ -54,7 +55,7 @@ func TestAConfiguredAnonymousFilterReplacesTheDefaultWithoutALog(t *testing.T) {
 	logf := func(format string, _ ...any) { logged = append(logged, format) }
 
 	users := []User{
-		{Username: "a", Password: "x"},
+		{Username: "a", Password: "x", Admin: true},
 		{Username: "anonymous", Filter: text("type:image")},
 	}
 	filter, err := NewUserFilter(users, nil, logf)
@@ -124,7 +125,7 @@ func TestUserFilterLeavesAQueryWithoutARequestAlone(t *testing.T) {
 	result, err := executor.Execute(
 		t.Context(), nil, "dog", NewQueryContext(&PluginRequest{Username: "agent"}, silent),
 	)
-	if err != nil || result.Stringified != "and(not(object = boat), dog)" {
+	if err != nil || result.Stringified != "and(not(object = boat), not(tag = hidden), dog)" {
 		t.Errorf("agent: %q, %v", result.Stringified, err)
 	}
 }

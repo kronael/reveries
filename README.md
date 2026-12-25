@@ -210,7 +210,7 @@ places:
 
 Users make a gallery private. Each user has a filter, and the server ANDs it
 onto every query of that user, so a tag, folder or source named in one line is
-all that user sees. Health and readiness checks, static assets, public policies and sign-in
+all that user sees. A photo with the tag `hidden` is for admins only. Health and readiness checks, static assets, public policies and sign-in
 routes stay open. For Google Branding, use the gallery’s public URL for the home
 page and append `privacy` and `terms` for the policy URLs.
 

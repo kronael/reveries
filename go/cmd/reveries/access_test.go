@@ -138,6 +138,60 @@ func TestUsersReachOnlyTheirOwnFiles(t *testing.T) {
 	}
 }
 
+// A tag written as a phone writes it hides the photo from a member, an album
+// link on every route, and only from them.
+func TestAHiddenPhotoIsForAdminsOnly(t *testing.T) {
+	gallery, _ := newZipTestGallery(t)
+	routes := gallery.routes()
+	opened := call{path: "/auth/share/album-token", peer: remote}.serve(routes)
+	album := map[string]string{"Cookie": opened.Result().Cookies()[0].String()}
+	viewers := map[string]map[string]string{
+		"member": basicHeader(bobPass), "filtered member": basicHeader(alicePass), "album": album,
+		"admin": basicHeader("owner:secret"),
+	}
+	sees := func(name string) map[string]bool {
+		headers := viewers[name]
+		get := func(path string) *httptest.ResponseRecorder {
+			return call{path: path, peer: remote, headers: headers}.serve(routes)
+		}
+		zipCall := postZip("", url.Values{"id": {aliceEntry}})
+		zipCall.headers = headers
+		return map[string]bool{
+			"entry":     get("/api/entry/"+aliceEntry).Code == http.StatusOK,
+			"original":  get("/api/sources/photos/a.jpg").Code == http.StatusOK,
+			"search":    strings.Contains(get("/api/search.json?q=").Body.String(), aliceEntry),
+			"by tag":    strings.Contains(get("/api/search.json?q=tag:hidden").Body.String(), aliceEntry),
+			"database":  strings.Contains(get("/api/database.json").Body.String(), aliceEntry),
+			"years":     strings.Contains(get("/api/suggest.json?browse=years").Body.String(), "2025"),
+			"tag names": strings.Contains(get("/api/suggest.json").Body.String(), `"Hidden"`),
+			"zip":       zipCall.serve(routes).Code == http.StatusOK,
+		}
+	}
+	for name := range viewers {
+		if seen := sees(name); !seen["entry"] || !seen["original"] || !seen["search"] || !seen["zip"] {
+			t.Fatalf("before the tag %s sees %v", name, seen)
+		}
+	}
+	headers := basicHeader("owner:secret")
+	body := `{"type":"userAction","id":"hide-1","targetIds":["` + aliceEntry + `"],"actions":[{"action":"addTag","value":"Hidden"}]}`
+	request := httptest.NewRequest(http.MethodPost, "/api/events", strings.NewReader(body))
+	request.RemoteAddr = remote
+	request.Header.Set("Authorization", headers["Authorization"])
+	request.Header.Set("Content-Type", "application/json")
+	written := httptest.NewRecorder()
+	routes.ServeHTTP(written, request)
+	if written.Code != http.StatusCreated {
+		t.Fatalf("tag = %d %s", written.Code, written.Body)
+	}
+	for name := range viewers {
+		for place, seen := range sees(name) {
+			if seen != (name == "admin") {
+				t.Errorf("%s in %s: seen %v", name, place, seen)
+			}
+		}
+	}
+}
+
 func TestAFileNoEntryOwnsIsServedToNobody(t *testing.T) {
 	server := newAccessServer(t)
 	for _, test := range []struct{ path, user string }{

@@ -177,7 +177,7 @@
     <label>Expires (UTC)<input type="datetime-local" name="expires" value="{{or (.Form.Get "expires") .InviteExpiry}}" required></label>
     <label>Maximum uses<input type="number" name="maxUses" min="1" value="{{or (.Form.Get "maxUses") 1}}" required></label>
     <label><input type="checkbox" name="admin" value="1"{{if .Form.Get "admin"}} checked{{end}}>Admin</label>
-    <p class="note">Admins can manage all users and issue invites.</p>
+    <p class="note">Admins can manage all users and issue invites. Only admins see photos tagged hidden.</p>
     <button class="primary" type="submit">Create invite link</button>
   </form>
 </section>

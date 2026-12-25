@@ -4,6 +4,7 @@
 
 ### Added
 
+- The tag `hidden` shows a photo to admins only: it leaves search, albums, counts, downloads, invited accounts and album links.
 - `server.auth.oidc` adds a sign-in button for any OpenID Connect issuer, such as Dex. Google sign-in now checks Google's signed ID token; linked Google accounts stay linked.
 - Admin is a console: Users, Invites, Links and Access, each with a list and a page per item.
 - Invites have a chosen name, an end, a number of uses and an email text. Eight random characters end the link.

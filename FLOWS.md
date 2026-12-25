@@ -50,6 +50,10 @@ panel shows a new password: copy it, then choose Download. The computer asks for
 password when you open the ZIP. The gallery does not store it. If you lose it, download again.
 If Windows cannot open the ZIP, use 7-Zip.
 
+Hide. An admin selects the photos, chooses Edit tags and adds `hidden`. Everybody else stops
+seeing them, album links included. Remove the tag to show them again. A member can add the tag
+too, but only an admin can take it off, because the photo is then gone for the member.
+
 Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
 finds them in Settings, Trash, and moves them to a folder to keep them. The server deletes
 them after 180 days.

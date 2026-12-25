@@ -487,7 +487,7 @@ func serverUsers(configured []userConfig) []server.User {
 	users := make([]server.User, len(configured))
 	for index, user := range configured {
 		users[index] = server.User{
-			Username: user.Username, Password: user.Password, Filter: user.Filter,
+			Username: user.Username, Password: user.Password, Filter: user.Filter, Admin: user.Admin,
 		}
 	}
 	return users

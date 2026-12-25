@@ -65,7 +65,7 @@ func TestARepeatedRequestIsAnsweredFromTheCache(t *testing.T) {
 const answerUsers = "- {username: root, password: '{PLAIN}rootpw', admin: true}\n" +
 	"- {username: alice, password: '{PLAIN}alicepw'}\n" +
 	"- {username: bob, password: '{PLAIN}bobpw', filter: 'tag:beach'}\n" +
-	"- {username: album, filter: 'tag:hidden', share: album-token}\n"
+	"- {username: album, filter: 'tag:secret', share: album-token}\n"
 
 func answersGallery(t *testing.T) (*Gallery, http.Handler) {
 	t.Helper()
@@ -74,7 +74,7 @@ func answersGallery(t *testing.T) (*Gallery, http.Handler) {
 	mustReplaceDatabase(t, database, []json.RawMessage{
 		json.RawMessage(`{"id":"` + searchFirstID + `","type":"image","date":"2026-03-01T00:00:00Z","tags":["beach","@alice/summer"]}`),
 		json.RawMessage(`{"id":"` + searchSecondID + `","type":"image","date":"2025-02-01T00:00:00Z","tags":["beach"]}`),
-		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z","tags":["hidden"]}`),
+		json.RawMessage(`{"id":"` + searchThirdID + `","type":"image","date":"2024-02-01T00:00:00Z","tags":["secret"]}`),
 	})
 	users := filepath.Join(directory, "users.yml")
 	if err := os.WriteFile(users, []byte(answerUsers), 0o600); err != nil {
@@ -151,7 +151,7 @@ func TestAFollowToggleAndAFilterEditChangeTheNextAnswer(t *testing.T) {
 		t.Fatalf("bob total = %d, want 2", got)
 	}
 	err = gallery.editUsers(func(users []userConfig) ([]userConfig, error) {
-		users[userIndex(users, "bob")].Filter = text("tag:hidden")
+		users[userIndex(users, "bob")].Filter = text("tag:secret")
 		return users, nil
 	})
 	if err != nil {

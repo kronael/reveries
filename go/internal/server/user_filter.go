@@ -15,9 +15,13 @@ type UserFilter struct {
 	filters map[string]*query.Node
 }
 
-const matchNothing = "id:0 and not id:0"
+const (
+	matchNothing = "id:0 and not id:0"
+	// notHidden is on every user who is no admin, whatever their own filter says.
+	notHidden = "not tag = hidden"
+)
 
-// NewUserFilter parses the filter of every user that has one, and the public
+// NewUserFilter parses the filter of every user, and the public
 // filter as the filter of the anonymous user. With users and no public filter
 // the anonymous user gets a filter that matches no entry. It returns nil when
 // there are no users and no filter.
@@ -29,7 +33,11 @@ func NewUserFilter(
 	users []User, publicFilter *string, logf func(string, ...any),
 ) (*UserFilter, error) {
 	filtered := []User{}
+	everything := notHidden
 	for _, user := range users {
+		if user.Filter == nil && !user.Admin && user.Username != AnonymousUsername {
+			user.Filter = &everything
+		}
 		if user.Filter != nil {
 			filtered = append(filtered, user)
 		}
@@ -55,6 +63,9 @@ func NewUserFilter(
 	}
 
 	filter := &UserFilter{filters: map[string]*query.Node{}}
+	// a constant that parses
+	parsedHidden, _ := query.Parse(notHidden)
+	hidden, _ := parsedHidden.Value.(*query.Node)
 	for _, user := range filtered {
 		parsed, err := query.Parse(*user.Filter)
 		if err != nil {
@@ -70,6 +81,9 @@ func NewUserFilter(
 					"only an order",
 				user.Username, *user.Filter,
 			)
+		}
+		if !user.Admin && *user.Filter != notHidden {
+			value = &query.Node{Type: "and", Value: []*query.Node{value, hidden}, HasValue: true}
 		}
 		logf("set query filter for user %s: %s", user.Username, *user.Filter)
 		if _, known := filter.filters[user.Username]; !known {
