@@ -92,9 +92,14 @@ func browseNewer(left, right *entryMetadata) bool {
 		left.item.Date == right.item.Date && left.item.ID < right.item.ID
 }
 
+func browseBetter(left, right *entryMetadata) bool {
+	return left.score > right.score ||
+		left.score == right.score && browseNewer(left, right)
+}
+
 func browseAddStill(stills []*entryMetadata, metadata *entryMetadata) []*entryMetadata {
 	index := len(stills)
-	for index > 0 && browseNewer(metadata, stills[index-1]) {
+	for index > 0 && browseBetter(metadata, stills[index-1]) {
 		index--
 	}
 	return slices.Insert(stills, index, metadata)[:min(len(stills)+1, 2*browseCoverCount)]

@@ -118,7 +118,7 @@ Home returns category controls. It supplies no category mosaic or provisional fi
 
 Section pages describe years, undated sections or users. Group pages contain the existing keys, titles, kinds, counts and complete queries. Folder titles contain the full path. People retains its `face` crop. Users retains its section pictures and follow behavior.
 
-Ordinary group `covers` contains up to four distinct visible members with valid still previews, chosen from its eight newest eligible members. A card takes first the members no earlier card in the section shows, then members an earlier card shows but does not lead with, then the rest. Within each of these ranks the newest member comes first, with full ID as the tie-breaker.
+Ordinary group `covers` contains up to four distinct visible members with valid still previews, chosen from its eight best eligible members: highest score, then newest, then full ID. The score is one linear layer on the stored SigLIP embedding; a photo without an embedding of the default model and revision scores 0. A card takes first the members no earlier card in the section shows, then members an earlier card shows but does not lead with, then the rest. Within each of these ranks the same score order holds.
 
 People retains one cover and its face crop. Category controls and user pictures do not become mosaics.
 

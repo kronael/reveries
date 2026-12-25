@@ -981,11 +981,19 @@ model thresholds, and errors. See [search transforms](go/internal/server/search_
 year sections (`offset`, `limit`, `around`) and the group rails (`section`).
 Every row carries a distinct entry count and a complete ready `query`, scope,
 section and group included, which the browser submits unchanged. An ordinary
-group's covers are up to four visible still-image samples: the first-cover
-choice, then the newest members, ties broken by full ID. A People card keeps
-one face cover. Requests without `browse` keep the
-suggestion response. See [browse requests](go/cmd/reveries/browse.go) and
+group's covers are up to four visible still-image samples from its eight best
+members: highest score, then newest, then full ID. A card takes first the
+members no earlier card shows. A People card keeps one face cover. Requests
+without `browse` keep the suggestion response. See
+[browse requests](go/cmd/reveries/browse.go) and
 [group cards](go/cmd/reveries/browse_groups.go).
+
+The score is one linear layer on the stored SigLIP embedding, computed when a
+generation is built. A photo without an embedding of the default model and
+revision scores 0, the average. The
+[weights](go/cmd/reveries/cover_weights.f32) are a ridge regression on 3,470
+rated photos of the public AVA set. Measured on 25 test albums with injected
+junk, junk led 4 of them, and 15 with the newest photo first.
 
 `GET /api/suggest.json?browse=similar:<id>` returns the lanes of a photo, at most 24:
 its own moment, then one per moment of the photos ranked by the compatible-embedding

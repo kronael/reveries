@@ -25,6 +25,7 @@ type entryMetadata struct {
 	hasJourney   bool
 	hasStill     bool
 	points       float64
+	score        float64
 	faces        []entryFace
 	people       []*suggestion
 }
@@ -59,6 +60,7 @@ func newGeneration(
 		metadata := &entryMetadata{item: thinItem(entry)}
 		item := &metadata.item
 		metadata.points = 1 / float64(max(1, len(entry.Faces())))
+		metadata.score = coverScore(entry.Embedding())
 		metadata.browseYear = browseSection(metadata)
 		metadata.personObject = query.CompareEntry(entry.Fields, "object", "=", "person")
 		metadata.hasStill = slices.ContainsFunc(item.Previews, browseStill)
