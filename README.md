@@ -321,8 +321,8 @@ works, while ML-backed features are unavailable. When it answers, the next impor
 adds what is missing.
 
 Everyone who sees a photo can download its original: one from the viewer, a
-selection, or a whole list as a ZIP. The gallery locks every ZIP with a new
-password and shows it before the download; 7-Zip opens it on Windows. An album
+selection, or a whole list as a ZIP. The gallery locks every ZIP with a
+password that it shows before the download; 7-Zip opens it on Windows. An album
 link gives the same for its album. `downloadable: false` on a source serves its
 previews only.
 
