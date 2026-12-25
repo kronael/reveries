@@ -15,6 +15,8 @@ import (
 	"github.com/kronael/reveries/go/internal/server"
 )
 
+const minZipPassword = 7
+
 type zipMember struct {
 	root     string
 	filename string
@@ -38,6 +40,12 @@ func windowsPath(name string) string {
 func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Request) {
 	if err := request.ParseForm(); err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
+		return
+	}
+	password := request.PostForm.Get("password")
+	if len(password) < minZipPassword {
+		writeError(writer, http.StatusBadRequest,
+			fmt.Sprintf("A ZIP needs a password of at least %d characters", minZipPassword))
 		return
 	}
 	text, _, err := server.QueryText(request.Form["q"])
@@ -84,10 +92,7 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 				names[strings.ToLower(name)] = true
 				members = append(members, zipMember{
 					root: source.Dir, filename: filename, size: info.Size(),
-					header: zip.FileHeader{
-						Name:   name,
-						Method: zip.Store, Modified: info.ModTime(),
-					},
+					header: zip.FileHeader{Name: name, Modified: info.ModTime()},
 				})
 			}
 		}
@@ -102,7 +107,7 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 	}
 	writer.Header().Set("Content-Type", "application/zip")
 	name := "photos"
-	if request.Method == http.MethodGet {
+	if len(request.PostForm["id"]) == 0 {
 		title, _, _ := listName(text)
 		name = strings.ReplaceAll(windowsPath(title), "/", "_")
 	}
@@ -113,10 +118,10 @@ func (gallery *Gallery) handleZip(writer http.ResponseWriter, request *http.Requ
 	if len(missing) > 0 {
 		note = "These photos are missing on the server:\r\n" + strings.Join(missing, "\r\n") + "\r\n"
 	}
-	if size := zipSize(members, note); size < math.MaxUint32 {
+	if size := zipSize(members, note, password); size < math.MaxUint32 {
 		writer.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	}
-	if err := writeZip(writer, members, note, writeZipMember); err != nil {
+	if err := writeZip(writer, members, note, password, writeZipMember); err != nil {
 		gallery.errorf("zip response: %v", err)
 		// The browser shows a failed download, not a finished broken file.
 		panic(http.ErrAbortHandler)
@@ -148,10 +153,12 @@ func (gallery *Gallery) zipEntries(
 	return entries, nil
 }
 
-func writeZip(writer io.Writer, members []zipMember, note string, write func(io.Writer, zipMember) error) error {
+func writeZip(
+	writer io.Writer, members []zipMember, note, password string, write func(io.Writer, zipMember) error,
+) error {
 	archive := zip.NewWriter(writer)
 	for _, member := range members {
-		file, err := archive.CreateHeader(&member.header)
+		file, err := createEncrypted(archive, &member.header, password)
 		if err != nil {
 			return err
 		}
@@ -160,7 +167,7 @@ func writeZip(writer io.Writer, members []zipMember, note string, write func(io.
 		}
 	}
 	if note != "" {
-		file, err := archive.Create("Missing photos.txt")
+		file, err := createEncrypted(archive, &zip.FileHeader{Name: "Missing photos.txt"}, password)
 		if err != nil {
 			return err
 		}
@@ -179,10 +186,10 @@ func (count *byteCount) Write(data []byte) (int, error) {
 }
 
 // zipSize is exact below 4 GiB, where every size field has its short form.
-func zipSize(members []zipMember, note string) int64 {
+func zipSize(members []zipMember, note, password string) int64 {
 	var total byteCount
 	// A count never fails.
-	_ = writeZip(&total, members, note, func(_ io.Writer, member zipMember) error {
+	_ = writeZip(&total, members, note, password, func(_ io.Writer, member zipMember) error {
 		total += byteCount(member.size)
 		return nil
 	})

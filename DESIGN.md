@@ -88,7 +88,7 @@ Share uses a 400 px side panel on desktop and a full-width sheet at half the vie
 on phones. The sheet has 16 px top corners and a handle that expands it. Copy link and the
 available device share button span the panel. Direct destinations use a two-column grid.
 
-Budgets are 4311 handwritten lines and 463000 shipped JavaScript bytes.
+Budgets are 4344 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance uses 320 and 390 px portrait phones, an 844 by 390 px landscape phone,
 and 1440 by 900 and 1920 by 1080 px desktop views. Check readable cards, the partial
 next card, horizontal overflow, and keyboard and touch paths.
@@ -294,6 +294,6 @@ WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
 2 CSS px, held responses that fall back to DOM, context loss, and twenty
 open/close cycles that leave no texture or idle RAF. Test instrumentation
 belongs in the existing browser projects and native Playwright flows. The
-browser limits are 4311 handwritten lines and 463000 shipped JavaScript bytes.
+browser limits are 4344 handwritten lines and 463000 shipped JavaScript bytes.
 A budget miss is a design constraint to resolve, not permission to substitute
 CSS for WebGL.

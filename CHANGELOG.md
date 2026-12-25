@@ -15,7 +15,7 @@
 - Move in the selection bar: an admin moves the selected originals into a folder, with their RAW, XMP and live-photo files. Same moment extends a selection over gaps of at most four hours.
 - Trash: a folder the gallery makes at the top of the source. Only admins see its photos, where each photo keeps its folder below its last day, 180 days ahead. The server deletes it when that day is over.
 - Everyone who sees a photo can download its original; `downloadable: false` on a source turns that off.
-- Download as ZIP works for a search and for selected photos, and the archive opens on Windows.
+- Download as ZIP works for a search and for selected photos, and 7-Zip opens the archive on Windows. Every archive has a new password that is easy to type, such as `tokavi-47`, shown before the download. `/api/zip` takes POST only.
 
 ### Changed
 

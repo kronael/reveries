@@ -24,7 +24,7 @@ export function usePanels(
   })
 
   useEffect(() => {
-    if (selectMode || (panel === 'tag' && !viewer) ||
+    if (selectMode || panel === 'zip' || (panel === 'tag' && !viewer) ||
       !availablePanels.some(item => item.id === panel)) setPanel(null)
     if (selectMode) clearSelection()
     setMenu('')

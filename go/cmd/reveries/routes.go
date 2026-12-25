@@ -46,7 +46,7 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handlePlugins), http.MethodGet, http.MethodHead,
 	))
 	protected.Handle("/api/zip", methods(
-		http.HandlerFunc(gallery.handleZip), http.MethodGet, http.MethodPost,
+		http.HandlerFunc(gallery.handleZip), http.MethodPost,
 	))
 	protected.Handle("/api/move", methods(
 		http.HandlerFunc(gallery.handleMove), http.MethodGet, http.MethodPost,

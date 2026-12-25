@@ -3,10 +3,11 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"hash/crc32"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -70,6 +71,83 @@ func newZipTestGallery(t *testing.T) (*Gallery, string) {
 	return gallery, source
 }
 
+const zipPassword = "tokavi-47"
+
+func postZip(login string, form url.Values) adminCall {
+	form.Set("password", zipPassword)
+	return postAs(login, "/api/zip", form)
+}
+
+// decryptZip opens every member, because a member left in the clear has no salt
+// and fails its checksum.
+func decryptZip(t *testing.T, archive *zip.Reader) map[string]string {
+	t.Helper()
+	contents := map[string]string{}
+	for _, file := range archive.File {
+		raw, err := file.OpenRaw()
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain := decryptMember(data, zipPassword)
+		if file.Flags&1 == 0 || file.Method != zip.Store || len(plain) < 12 ||
+			plain[11] != byte(file.ModifiedTime>>8) || crc32.ChecksumIEEE(plain[12:]) != file.CRC32 {
+			t.Fatalf("%s is not a stored member under the password: flags %x, method %d, %d bytes",
+				file.Name, file.Flags, file.Method, len(data))
+		}
+		contents[file.Name] = string(plain[12:])
+	}
+	return contents
+}
+
+func decryptMember(data []byte, password string) []byte {
+	keys := newZipKeys(password)
+	plain := make([]byte, len(data))
+	for index, encrypted := range data {
+		plain[index] = encrypted ^ keys.mask()
+		keys.update(plain[index])
+	}
+	return plain
+}
+
+// The bytes come from Info-ZIP: zip -0 -X -P tokavi-47 with "original a".
+func TestZipKeysMatchInfoZip(t *testing.T) {
+	encrypted, err := hex.DecodeString("672ec0e891b6d60af8a5f7359c57c0df9ea315b6b027")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plain := decryptMember(encrypted, zipPassword); string(plain[12:]) != "original a" {
+		t.Fatalf("decrypted %q", plain[12:])
+	}
+}
+
+func TestZipNeedsAPassword(t *testing.T) {
+	gallery, _ := newZipTestGallery(t)
+	routes := gallery.routes()
+	for _, form := range []url.Values{{"q": {""}}, {"id": {aliceEntry}}, {"q": {""}, "password": {"short"}}} {
+		response := postAs(bobPass, "/api/zip", form).serve(routes)
+		if response.Code != http.StatusBadRequest || strings.Contains(response.Body.String(), "PK") {
+			t.Errorf("%v = %d %s, want 400", form, response.Code, response.Body)
+		}
+	}
+	for _, path := range []string{"/api/zip?q=", "/api/zip?q=&password=" + zipPassword} {
+		if response := (adminCall{path: path, login: bobPass}).serve(routes); response.Code != http.StatusMethodNotAllowed {
+			t.Errorf("GET %s = %d, want 405", path, response.Code)
+		}
+	}
+	filtered := postZip(bobPass, url.Values{})
+	filtered.path += "?q=tag:b"
+	if disposition := filtered.serve(routes).Header().Get("Content-Disposition"); !strings.Contains(disposition, "Tag b.zip") {
+		t.Errorf("a query in the address gives %q, want its own photos only", disposition)
+	}
+	if response := postAs(bobPass, "/api/zip?password="+zipPassword, url.Values{"q": {""}}).serve(routes); response.Code != http.StatusBadRequest {
+		t.Errorf("a password in the address = %d, want 400", response.Code)
+	}
+}
+
 func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 	gallery, _ := newZipTestGallery(t)
 	routes := gallery.routes()
@@ -81,21 +159,21 @@ func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		query   string
-		headers map[string]string
+		login   string
+		cookie  string
 		archive string
 		files   []string
 	}{
-		{"filtered", "", basicHeader(alicePass), `"All photos.zip"`, []string{"photos/a.jpg"}},
-		{"unfiltered", "", basicHeader(bobPass), `"All photos.zip"`, []string{"photos/b.jpg", "photos/a.jpg"}},
-		{"query", "tag:b", basicHeader(bobPass), `"Tag b.zip"`, []string{"photos/b.jpg"}},
-		{"ordered", "order by date desc", basicHeader(bobPass), `"All photos.zip"`, []string{"photos/a.jpg", "photos/b.jpg"}},
-		{"share", "", map[string]string{"Cookie": cookies[0].String()}, `"All photos.zip"`, []string{"photos/a.jpg"}},
+		{"filtered", "", alicePass, "", `"All photos.zip"`, []string{"photos/a.jpg"}},
+		{"unfiltered", "", bobPass, "", `"All photos.zip"`, []string{"photos/b.jpg", "photos/a.jpg"}},
+		{"query", "tag:b", bobPass, "", `"Tag b.zip"`, []string{"photos/b.jpg"}},
+		{"ordered", "order by date desc", bobPass, "", `"All photos.zip"`, []string{"photos/a.jpg", "photos/b.jpg"}},
+		{"share", "", "", cookies[0].String(), `"All photos.zip"`, []string{"photos/a.jpg"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			response := call{
-				path: "/api/zip?q=" + url.QueryEscape(test.query), peer: remote,
-				headers: test.headers,
-			}.serve(routes)
+			zipCall := postZip(test.login, url.Values{"q": {test.query}})
+			zipCall.headers = map[string]string{"Cookie": test.cookie}
+			response := zipCall.serve(routes)
 			if response.Code != http.StatusOK {
 				t.Fatalf("zip = %d %s, want 200", response.Code, response.Body)
 			}
@@ -113,27 +191,17 @@ func TestZipDownloadableOriginalsRespectTheUserAndQuery(t *testing.T) {
 			var names []string
 			for _, file := range archive.File {
 				names = append(names, file.Name)
-				if file.Method != zip.Store {
-					t.Errorf("%s method = %d, want Store", file.Name, file.Method)
-				}
 				if !file.Modified.Equal(time.Date(2024, 6, 1, 12, 30, 0, 0, time.UTC)) {
 					t.Errorf("%s modified = %v", file.Name, file.Modified)
 				}
-				handle, err := file.Open()
-				if err != nil {
-					t.Fatal(err)
-				}
-				data, err := io.ReadAll(handle)
-				closeErr := handle.Close()
-				if err != nil || closeErr != nil {
-					t.Fatalf("read %s: %v, close: %v", file.Name, err, closeErr)
-				}
+			}
+			for name, content := range decryptZip(t, archive) {
 				want := "original a"
-				if file.Name == "photos/b.jpg" {
+				if name == "photos/b.jpg" {
 					want = "original b"
 				}
-				if string(data) != want {
-					t.Errorf("%s = %q, want %q", file.Name, data, want)
+				if content != want {
+					t.Errorf("%s = %q, want %q", name, content, want)
 				}
 			}
 			if !slices.Equal(names, test.files) {
@@ -147,22 +215,19 @@ func TestZipRejectsEmptyAndInvalidQueries(t *testing.T) {
 	gallery, _ := newZipTestGallery(t)
 	routes := gallery.routes()
 	for _, test := range []struct {
-		query string
-		user  string
-		code  int
+		queries []string
+		user    string
+		code    int
 	}{
-		{"tag:missing", bobPass, http.StatusNotFound},
-		{"tag:private", bobPass, http.StatusNotFound},
-		{"tag:b", alicePass, http.StatusNotFound},
-		{"(", bobPass, http.StatusBadRequest},
-		{"&q=tag:b", bobPass, http.StatusBadRequest},
+		{[]string{"tag:missing"}, bobPass, http.StatusNotFound},
+		{[]string{"tag:private"}, bobPass, http.StatusNotFound},
+		{[]string{"tag:b"}, alicePass, http.StatusNotFound},
+		{[]string{"("}, bobPass, http.StatusBadRequest},
+		{[]string{"", "tag:b"}, bobPass, http.StatusBadRequest},
 	} {
-		response := call{
-			path: "/api/zip?q=" + test.query, peer: remote,
-			headers: basicHeader(test.user),
-		}.serve(routes)
+		response := postZip(test.user, url.Values{"q": test.queries}).serve(routes)
 		if response.Code != test.code || response.Header().Get("Content-Type") == "application/zip" {
-			t.Errorf("query %q = %d %s, want %d", test.query, response.Code, response.Body, test.code)
+			t.Errorf("query %q = %d %s, want %d", test.queries, response.Code, response.Body, test.code)
 		}
 		if test.code == http.StatusNotFound &&
 			!strings.Contains(response.Body.String(), "No downloadable photos") {
@@ -173,13 +238,7 @@ func TestZipRejectsEmptyAndInvalidQueries(t *testing.T) {
 
 func TestZipOfSelectedPhotos(t *testing.T) {
 	gallery, _ := newZipTestGallery(t)
-	form := url.Values{"id": {aliceEntry, bobEntry, strings.Repeat("c", 40), "unknown"}}
-	request := httptest.NewRequest(http.MethodPost, "/api/zip", strings.NewReader(form.Encode()))
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	request.RemoteAddr = remote
-	request.SetBasicAuth("bob", "pb")
-	response := httptest.NewRecorder()
-	gallery.routes().ServeHTTP(response, request)
+	response := postZip(bobPass, url.Values{"id": {aliceEntry, bobEntry, strings.Repeat("c", 40), "unknown"}}).serve(gallery.routes())
 	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
 	if err != nil {
 		t.Fatalf("zip = %d %s: %v", response.Code, response.Body, err)
@@ -199,7 +258,7 @@ func TestZipKeepsPhotosWhoseNamesMeetOnWindows(t *testing.T) {
 	if err := gallery.reload(); err != nil {
 		t.Fatal(err)
 	}
-	response := call{path: "/api/zip?q=", peer: remote, headers: basicHeader(bobPass)}.serve(gallery.routes())
+	response := postZip(bobPass, url.Values{"q": {""}}).serve(gallery.routes())
 	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
 	if err != nil || len(archive.File) != 2 ||
 		archive.File[0].Name != "photos/12_30.jpg" || archive.File[1].Name != "photos/12_30_.JPG" {
@@ -212,7 +271,7 @@ func TestZipListsMissingOriginals(t *testing.T) {
 	if err := os.Remove(filepath.Join(source, "a.jpg")); err != nil {
 		t.Fatal(err)
 	}
-	response := call{path: "/api/zip?q=", peer: remote, headers: basicHeader(bobPass)}.serve(gallery.routes())
+	response := postZip(bobPass, url.Values{"q": {""}}).serve(gallery.routes())
 	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
 	if err != nil {
 		t.Fatalf("zip = %d %s: %v", response.Code, response.Body, err)
@@ -221,11 +280,10 @@ func TestZipListsMissingOriginals(t *testing.T) {
 		len(archive.File) != 2 || archive.File[0].Name != "photos/b.jpg" {
 		t.Fatalf("zip = %v, first %+v", response.Header(), archive.File[0])
 	}
-	note, err := fs.ReadFile(archive, "Missing photos.txt")
-	if err != nil || !strings.Contains(string(note), "photos/a.jpg") {
-		t.Fatalf("note = %q, %v", note, err)
+	if note := decryptZip(t, archive)["Missing photos.txt"]; !strings.Contains(note, "photos/a.jpg") {
+		t.Fatalf("note = %q", note)
 	}
-	response = call{path: "/api/zip?q=", peer: remote, headers: basicHeader(alicePass)}.serve(gallery.routes())
+	response = postZip(alicePass, url.Values{"q": {""}}).serve(gallery.routes())
 	if response.Code != http.StatusInternalServerError || strings.Contains(response.Body.String(), "PK") {
 		t.Fatalf("nothing left = %d %s", response.Code, response.Body)
 	}
@@ -266,7 +324,8 @@ func TestZipWriteFailureAbortsTheDownload(t *testing.T) {
 		t.Fatal(err)
 	}
 	response := &failingZipResponse{ResponseRecorder: httptest.NewRecorder()}
-	request := httptest.NewRequest(http.MethodGet, "/api/zip?q=", nil)
+	request := httptest.NewRequest(http.MethodPost, "/api/zip", strings.NewReader("password="+zipPassword))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.RemoteAddr = remote
 	request.SetBasicAuth("bob", "pb")
 	func() {

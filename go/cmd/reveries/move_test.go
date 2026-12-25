@@ -380,10 +380,16 @@ func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
 		}
 		for path, visible := range map[string]bool{
 			"/api/entry/" + id: isAdmin, preview: isAdmin,
-			"/api/sources/photos/Trash/IMG_1.jpg": false, "/api/zip?q=id:" + id: false,
+			"/api/sources/photos/Trash/IMG_1.jpg": false,
 		} {
 			if status, body := server.call(user, http.MethodGet, path, ""); (status == http.StatusOK) != visible {
 				t.Errorf("%s gets %s = %d %.80s", user, path, status, body)
+			}
+		}
+		for _, form := range []url.Values{{"id": {id}}, {"q": {"id:" + id}}} {
+			form.Set("password", zipPassword)
+			if status, body := server.call(user, http.MethodPost, "/api/zip", form.Encode()); status != http.StatusNotFound {
+				t.Errorf("%s downloads the photo in Trash = %d %.80s", user, status, body)
 			}
 		}
 		for _, path := range []string{

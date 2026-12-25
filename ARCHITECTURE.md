@@ -194,7 +194,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/entry.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/files.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
-| `GET /api/zip?q=` | Streams the visible query results as a zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
+| `POST /api/zip` | Streams the visible query results or selected photos as a password-protected zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
 | `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
@@ -373,9 +373,10 @@ Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
 
 ### Album downloads stream originals under the user's filter
 
-`GET /api/zip?q=<query>` uses the query executor and the requester's filter.
-`POST /api/zip` takes the same query as a form field, for a selection too long
-for an address.
+`POST /api/zip` takes a `password` with a query `q` or selected photos `id`,
+and applies the requester's filter. The password stays out of addresses and logs.
+Without one of at least 7 characters the answer is 400, so no archive leaves the
+gallery unlocked. The gallery stores no password.
 Any signed-in user can use it, including a share user.
 The complete result supplies members in query order. Each member is a file
 from a downloadable source, named `<index>/<filename>`, with its original bytes
@@ -394,13 +395,16 @@ a file name from the list title (`photos.zip` for a selection), a
 `Cache-Control: <cacheScope>, no-store` for the requester.
 The archive streams directly to the response without a copy on disk.
 Members use `zip.Store` without compression because JPEG, HEIC and MP4 do not shrink.
+The [cipher](go/cmd/reveries/zip_cipher.go) is the classic ZIP encryption, which
+more built-in unzip tools open than AES. It stops a person who finds the file, not
+an expert. Microsoft names 7-Zip for encrypted archives on Windows 11 24H2. File names stay readable in the archive.
 A read error during streaming logs through `gallery.errorf` and aborts the
 connection, so the browser reports a failed download.
 
 On a photo list or search with results and a downloadable source, Actions offers
-Download as ZIP, and the selection bar offers Download. The [menu](packages/webapp/src/navbar/Menu.tsx)
-uses a plain anchor with `download` and a relative `api/zip?` URL.
-`URLSearchParams` encodes the list query. Home, category pages, the map,
+Download as ZIP, and the selection bar offers Download. Both open the
+[Download panel](packages/webapp/src/panels/ZipPanel.tsx), which makes a new
+password such as `tokavi-47`, shows it and posts the form. Home, category pages, the map,
 and the viewer do not offer this action.
 
 ### Users live in one file the server owns

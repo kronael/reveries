@@ -45,6 +45,11 @@ folder. The bar says "12 photos moved to Prague" and the selection is ready for 
 event. The photos appear in the folder when the import ends, with their tags and comments.
 If the move is refused, the panel names the file and nothing has moved.
 
+Download. Choose Download as ZIP in Actions, or select photos and choose Download. The
+panel shows a new password: copy it, then choose Download. The computer asks for the
+password when you open the ZIP. The gallery does not store it. If you lose it, download again.
+If Windows cannot open the ZIP, use 7-Zip.
+
 Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
 finds them in Settings, Trash, and moves them to a folder to keep them. The server deletes
 them after 180 days.

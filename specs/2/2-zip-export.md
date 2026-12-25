@@ -4,7 +4,7 @@ status: shipped
 
 # Zip export
 
-A zip export streams one query result as a stored zip of downloadable originals under the requester's filter.
+A zip export streams one query result as a password-protected zip of downloadable originals under the requester's filter.
 
 ## Problem
 
@@ -22,8 +22,8 @@ individually; the zip grants no additional access.
 
 ## Route and members
 
-`GET /api/zip?q=<query>` and `POST /api/zip` with the same `q` as a form field
-sit inside the gate. Any signed-in user can use them, including a share user.
+`POST /api/zip` takes the form fields `password` and `q`, or `password` and one
+`id` per selected photo, and sits inside the gate. Any signed-in user can use them, including a share user.
 The complete query result runs through the requester's filter.
 
 For each result entry, in query order, include each `files` item whose `index`
@@ -41,16 +41,35 @@ carries `Content-Length` below 4 GiB, so the browser shows progress. Above, the
 archive is Zip64 and streams without a length. A read error aborts the
 connection, so the browser reports a failed download.
 
+## Password
+
+Every archive is encrypted, so no open copy of the photos stays on a disk. The
+route refuses a password shorter than 7 characters with 400. It reads the
+password from the form only, because an address ends up in logs and history.
+
+The Download panel makes the password: three syllables, one of `-+!?` and two
+digits, such as `tokavi-47`. It leaves out l, y, z, 0 and 1, which people mix up.
+Each opening of the panel makes a new password, and the gallery stores none.
+A person who loses it downloads again.
+
+The cipher is the classic ZIP encryption. AES is stronger, but fewer built-in
+unzip tools open it. The classic cipher stops a person who finds the file, not
+an expert. Microsoft names 7-Zip for encrypted archives on Windows 11 24H2, so
+the panel names it too. Opening the archive in the Windows file explorer is not
+tested. File names stay readable.
+
 ## Browser
 
 Actions offers Download as ZIP on a photo list or search with results when a
 source is downloadable. The selection bar offers Download for the selected
-photos. Home, category pages, the map and the viewer do not offer it.
+photos. Both open the Download panel, which shows the password with Copy
+password and Download. Home, category pages, the map and the viewer do not offer it.
 
 ## Acceptance
 
 1. A filtered user gets exactly the visible downloadable originals, in query
    order, with matching bytes.
 2. An archive with Czech names, a name with `:` and a folder ending in dots
-   passes `unzip -t`, `7z t` and Python's `zipfile`, below and above 4 GiB.
+   passes `unzip -t`, `7z t` and Python's `zipfile` with its password, below and
+   above 4 GiB, and none of them opens it without the password.
 3. Sources are downloadable by default. With `downloadable: false` neither control shows.

@@ -1,5 +1,6 @@
 import { signIn } from '../sign-in.js'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 
 for (const name of [
@@ -151,6 +152,30 @@ test.describe('comments in a gallery with users', () => {
       await context.close()
     }
   })
+})
+
+/** The panel's password reaches the archive: its first member is encrypted, and no archive comes without one. */
+test('a list downloads as a ZIP locked with the password on screen', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL })
+  await signIn(context, baseURL, owner)
+  const page = await context.newPage()
+  try {
+    await page.goto('photos?q=')
+    await page.getByRole('button', { name: 'Actions', exact: true }).click()
+    await page.getByRole('button', { name: 'Download as ZIP' }).click()
+    await expect(page.getByRole('textbox', { name: 'Password' })).toHaveValue(/^[a-z]{6}[-+!?][2-9]{2}$/)
+    const started = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download', exact: true }).click()
+    const download = await started
+    expect(download.suggestedFilename()).toBe('All photos.zip')
+    const archive = readFileSync(await download.path())
+    expect(archive.readUInt32LE(0)).toBe(0x04034b50)
+    expect(archive.readUInt16LE(6) & 1).toBe(1)
+    const unlocked = await context.request.post('api/zip', { form: { q: '' } })
+    expect(unlocked.status()).toBe(400)
+  } finally {
+    await context.close()
+  }
 })
 
 /** A named link opens one photo in a browser without an account, and Stop sharing ends it. */

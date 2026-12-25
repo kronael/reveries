@@ -441,6 +441,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .share > :is(button, a):not(.primary):hover { background: var(--surface-2); }
 .share > .failed.failed { color: var(--danger); }
 .share small { color: var(--ink-2); }
+.share .password { min-height: 48px; text-align: center; font: 20px ui-monospace, monospace; }
 div.share small { text-align: center; }
 .share > button:not(.failed, .primary) { background: var(--surface-2); }
 

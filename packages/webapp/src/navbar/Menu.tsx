@@ -68,8 +68,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 &&
           config.sources?.some(source => source.downloadable) &&
-          <a href={`api/zip?${new URLSearchParams({q: route.query})}`} download>
-            Download as ZIP</a>}
+          <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
         {!disabled('map') && <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

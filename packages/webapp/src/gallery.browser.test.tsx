@@ -13,6 +13,12 @@ function seed() {
     searchPage: searchPage([item({id: 'one'}), item({id: 'two', tags: []})])}
 }
 
+function zipForm() {
+  const form = document.querySelector<HTMLFormElement>('form[action="api/zip"]')!
+  const {value: password} = screen.getByRole<HTMLInputElement>('textbox', {name: 'Password'})
+  return {method: form.method, action: form.getAttribute('action'), password, fields: Object.fromEntries(new FormData(form))}
+}
+
 describe('gallery routes', () => {
   it('shows what a search could not do', async () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(
@@ -550,16 +556,20 @@ describe('gallery routes', () => {
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 
-  /** A list with downloadable originals offers its query as a zip, including read-only lists. */
+  /** A list with downloadable originals sends its query and the password it shows, including read-only lists. */
   it.each([false, true])('offers Download as ZIP with editing disabled: %s', async readOnly => {
     window.__homeGallery = {disabled: readOnly ? ['serverEvents', 'edit'] : ['serverEvents'],
       sources: [{indexName: 'Camera roll', downloadable: true}],
       searchQuery: 'tag:summer', searchPage: searchPage()}
     renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-    const link = screen.getByRole('link', {name: 'Download as ZIP'})
-    expect(link.getAttribute('href')).toBe('api/zip?q=tag%3Asummer')
-    expect(link.hasAttribute('download')).toBe(true)
+    await userEvent.click(screen.getByRole('button', {name: 'Download as ZIP'}))
+    const first = zipForm()
+    expect([first.method, first.action, first.fields]).toEqual(['post', 'api/zip', {q: 'tag:summer', password: first.password}])
+    expect(first.password).toMatch(/^([bdfghjkmnprstv][aeiou]){3}[-+!?][2-9]{2}$/)
+    await userEvent.click(screen.getByRole('button', {name: 'Close Download'}))
+    await menuAction('Download as ZIP')
+    expect(zipForm().password).not.toBe(first.password)
   })
 
   /** Empty lists and sources without downloadable originals offer no album download. */
@@ -572,7 +582,7 @@ describe('gallery routes', () => {
       worker.use(http.get('*/api/search.json', () => HttpResponse.json(results)))
       renderGallery('/photos?q=tag%3Asummer')
       await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
-      expect(screen.queryByRole('link', {name: 'Download as ZIP'})).toBeNull()
+      expect(screen.queryByRole('button', {name: 'Download as ZIP'})).toBeNull()
     })
 
   it('offers search results and selected photos as a ZIP', async () => {
@@ -580,13 +590,16 @@ describe('gallery routes', () => {
     window.__homeGallery!.sources = [{indexName: 'Camera roll', downloadable: true}]
     renderGallery('/search/tag%3Asummer')
     await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
-    expect(screen.getByRole('link', {name: 'Download as ZIP'}).getAttribute('href')).toBe('api/zip?q=tag%3Asummer')
+    await userEvent.click(screen.getByRole('button', {name: 'Download as ZIP'}))
+    expect(zipForm().fields.q).toBe('tag:summer')
     await menuAction('Select photos')
     expect(screen.queryByRole('button', {name: 'Download'})).toBeNull()
     await userEvent.click(await findTile('photo-1'))
-    const form = screen.getByRole('button', {name: 'Download'}).closest('form')!
-    expect([form.method, form.getAttribute('action'), new FormData(form).get('id')])
-      .toEqual(['post', 'api/zip', 'photo-1'])
+    await userEvent.click(screen.getByRole('button', {name: 'Download'}))
+    const {fields, password} = zipForm()
+    expect(fields).toEqual({id: 'photo-1', password})
+    await userEvent.click(screen.getByRole('button', {name: 'Close Download'}))
+    expect(document.querySelector('.selection-actions [role="status"]')?.textContent).toBe('1 selected')
   })
 
   /** Home, map, category and single-photo routes offer no album download. */
@@ -599,7 +612,7 @@ describe('gallery routes', () => {
       const menu = screen.queryByRole('button', {name: 'Actions'}) ||
         screen.queryByRole('button', {name: 'Settings'})
       if (menu) await userEvent.click(menu)
-      expect(screen.queryByRole('link', {name: 'Download as ZIP'})).toBeNull()
+      expect(screen.queryByRole('button', {name: 'Download as ZIP'})).toBeNull()
     })
 
   it('has one tab stop per tile', async () => {

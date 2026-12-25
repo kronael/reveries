@@ -25,7 +25,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   useEffect(() => {
     document.title = text && text !== config.title ? `${text} · ${config.title}` : config.title ?? ''
   }, [text, config.title])
-  if (selectMode && (panel === 'tag' || panel === 'move')) return null
+  if (selectMode && (panel === 'tag' || panel === 'move' || panel === 'zip')) return null
   const classes = [
     'gallery-bar',
     route.category && !text ? 'in-tabs' : '',
