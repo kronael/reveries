@@ -28,6 +28,7 @@
 - Photos import while the inference service is down; its fields follow when it answers.
 - `reveries --version` prints the version of a tagged build.
 - A configuration with `server.auth` rules or a sign-in provider but no users stops the server, because it would be open to everyone.
+- The logo is the ringed fern aura of the author's picture, in black and green.
 
 ### Fixed
 
