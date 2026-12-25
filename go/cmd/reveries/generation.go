@@ -93,8 +93,9 @@ func newGeneration(
 	}
 	people := make([]*suggestion, len(groups))
 	for index, group := range groups {
+		seed := fmt.Sprintf("%s.%d", entryID(group.seed), group.seedIndex)
 		if names[index] == "" {
-			key := fmt.Sprintf("face:%s.%d", entryID(group.seed), group.seedIndex)
+			key := "face:" + seed
 			people[index] = &suggestion{
 				Name: "Unnamed person", Query: key,
 				browseKind: "person", browseKey: key, browseTitle: "Unnamed person",
@@ -102,6 +103,7 @@ func newGeneration(
 		}
 		for member, faceIndex := range group.members {
 			entry := generation.byID[entryID(member)]
+			entry.FaceGroups = append(entry.FaceGroups, seed)
 			metadata := generation.metadata[entry]
 			metadata.faces = append(metadata.faces, entryFace{group: index, index: faceIndex})
 			metadata.people = people

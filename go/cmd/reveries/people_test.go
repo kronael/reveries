@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -74,7 +73,7 @@ func TestPersonNamesCountMembersAndResolveSpelling(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			entries := peopleEntries(t)[:5]
-			groups := groupFaces(entries)
+			groups := new(faceMemory).group(entries)
 			for i, tags := range test.tags {
 				values := make([]any, len(tags))
 				for j, tag := range tags {
@@ -93,7 +92,7 @@ func TestPersonNamesCountMembersAndResolveSpelling(t *testing.T) {
 
 func TestPersonEventsSkipExistingFoldedNamesAndEmptyGroups(t *testing.T) {
 	entries := peopleEntries(t)
-	groups := groupFaces(entries)
+	groups := new(faceMemory).group(entries)
 	entries[0].Fields["tags"] = []any{"PERSON/anna"}
 	derived := personEvents(groups, []string{"Anna", ""}, entries, nil)
 	want := []events.Event{{
@@ -135,7 +134,7 @@ func peopleProjection(
 			t.Fatal(err)
 		}
 	}
-	derived := personEvents(groupFaces(entries), []string{"Anna"}, entries, source)
+	derived := personEvents(new(faceMemory).group(entries), []string{"Anna"}, entries, source)
 	projected, err := query.ProjectEvents(entries, append(derived, source...))
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +255,7 @@ func peopleEntries(t *testing.T) []*query.Entry {
 
 func TestGroupFacesSeparatesTwoPersonsAndKeepsModelsApart(t *testing.T) {
 	entries := peopleEntries(t)
-	groups := groupFaces(entries)
+	groups := new(faceMemory).group(entries)
 	if len(groups) != 2 {
 		t.Fatalf("groups = %d, want 2", len(groups))
 	}
@@ -285,13 +284,13 @@ func TestGroupFacesListsThreePhotosNotTwo(t *testing.T) {
 		peopleFace(peopleModel, 0.1, 0.1, 0.1),
 		peopleFace(peopleModel, 0.2, 0.1, 0.1),
 	}
-	if groups := groupFaces(entries[:2]); len(groups) != 0 {
+	if groups := new(faceMemory).group(entries[:2]); len(groups) != 0 {
 		t.Fatalf("two photos give %d groups", len(groups))
 	}
-	if groups := groupFaces(entries); len(groups) != 1 || len(groups[0].members) != 3 {
+	if groups := new(faceMemory).group(entries); len(groups) != 1 || len(groups[0].members) != 3 {
 		t.Fatalf("three photos give %v", groups)
 	}
-	if groups := groupFaces(entries[:1]); len(groups) != 0 {
+	if groups := new(faceMemory).group(entries[:1]); len(groups) != 0 {
 		t.Fatalf("one photo gives %d groups", len(groups))
 	}
 }
@@ -300,17 +299,17 @@ func TestASmallFaceIsNoSeedButJoins(t *testing.T) {
 	small := peopleEntry(t, 20, peopleFace(peopleModel, 0.1, 0.04, 1))
 	small.Fields["width"], small.Fields["height"] = float64(10000), float64(10000)
 	entries := append(peopleEntries(t)[:2], small)
-	groups := groupFaces(entries)
+	groups := new(faceMemory).group(entries)
 	if len(groups) != 1 || groups[0].seed == small || len(groups[0].members) != 3 {
 		t.Fatalf("group with small face = %v", groups)
 	}
 	if _, found := groups[0].members[small]; !found {
 		t.Fatal("small face did not join")
 	}
-	if groups := groupFaces([]*query.Entry{small}); len(groups) != 0 {
+	if groups := new(faceMemory).group([]*query.Entry{small}); len(groups) != 0 {
 		t.Fatalf("small face alone gives %d groups", len(groups))
 	}
-	groups = groupFaces([]*query.Entry{
+	groups = new(faceMemory).group([]*query.Entry{
 		small,
 		peopleEntry(t, 21, peopleFace(peopleModel, 0.2, 0.04, 1)),
 		peopleEntry(t, 22, peopleFace(peopleModel, 0.3, 0.04, 1)),
@@ -328,7 +327,7 @@ func TestGroupMembersEqualTheFaceSearch(t *testing.T) {
 		peopleFace(peopleModel, 0.1, 0.04, 0.04)))
 	gallery := stateTestGallery(t, nil)
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	groups := groupFaces(entries)
+	groups := new(faceMemory).group(entries)
 	if len(groups) != 2 {
 		t.Fatalf("groups = %d, want 2", len(groups))
 	}
@@ -348,10 +347,10 @@ func TestGroupMembersEqualTheFaceSearch(t *testing.T) {
 		}
 		wantIndex := 0
 		if group.seed == entries[1] {
-			wantIndex = 2
+			wantIndex = 1
 		}
 		if got := group.members[entries[len(entries)-1]]; got != wantIndex {
-			t.Fatalf("nearest face = %d, want %d", got, wantIndex)
+			t.Fatalf("member face = %d, want %d", got, wantIndex)
 		}
 	}
 }
@@ -366,7 +365,7 @@ func TestGroupFacesIsDeterministic(t *testing.T) {
 	entries[1].Fields["faces"] = []any{
 		peopleFace(peopleModel, 0.1, 0.25, 0.25),
 	}
-	want := groupFaces(entries)
+	want := new(faceMemory).group(entries)
 	if len(want) != 2 || want[0].seed != entries[0] || want[0].seedIndex != 0 {
 		t.Fatalf("equal-area seeds = %v", want)
 	}
@@ -376,74 +375,147 @@ func TestGroupFacesIsDeterministic(t *testing.T) {
 		random.Shuffle(len(shuffled), func(i, j int) {
 			shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
 		})
-		if got := groupFaces(shuffled); !reflect.DeepEqual(got, want) {
+		if got := new(faceMemory).group(shuffled); !reflect.DeepEqual(got, want) {
 			t.Fatalf("shuffled groups = %v, want %v", got, want)
 		}
 	}
 }
 
-func TestGroupFacesUsesTheSearchDistance(t *testing.T) {
-	gallery := stateTestGallery(t, nil)
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
+func TestGroupFacesUsesTheSearchDistanceTable(t *testing.T) {
 	for _, test := range []struct {
 		model     string
 		threshold float64
 	}{{peopleModel, 1.128}, {"face-api@revision", 0.55}} {
 		t.Run(test.model, func(t *testing.T) {
-			entries := []*query.Entry{
-				peopleEntry(t, 1, peopleFace(test.model, 0, 0.05, 0.05)),
-				peopleEntry(t, 2, peopleFace(test.model, 0, 0.04, 0.04)),
-				peopleEntry(t, 3, peopleFace(test.model,
-					math.Nextafter(test.threshold, 0), 0.04, 0.04)),
-				peopleEntry(t, 4, peopleFace(test.model, test.threshold, 0.04, 0.04)),
-				peopleEntry(t, 5, peopleFace(test.model,
-					math.Nextafter(test.threshold, math.Inf(1)), 0.04, 0.04)),
-			}
-			groups := groupFaces(entries)
-			if len(groups) != 1 || len(groups[0].members) != 3 {
-				t.Fatalf("distance %g gives groups %v", test.threshold, groups)
-			}
-			text := fmt.Sprintf("face:%s.0", entryID(entries[0]))
-			found, err := gallery.query(request, entries, text)
-			if err != nil || !reflect.DeepEqual(found, entries[:3]) {
-				t.Fatalf("%s = %v, %v; want first three photos", text, found, err)
-			}
-			for _, entry := range entries[:3] {
-				if _, ok := groups[0].members[entry]; !ok {
-					t.Fatalf("missing member %s", entryID(entry))
+			for _, limit := range []struct {
+				name    string
+				scale   float64
+				values  []float64
+				members int
+			}{
+				{"join", faceJoinScale, []float64{0, 0, 1}, 3},
+				{"merge", faceMergeScale, []float64{0, 0, 1, 1}, 4},
+			} {
+				for _, step := range []float64{-1e-6, 1e-6} {
+					var entries []*query.Entry
+					for index, value := range limit.values {
+						entries = append(entries, peopleEntry(t, index+1,
+							peopleFace(test.model,
+								value*(test.threshold*limit.scale+step), 0.1, 0.1)))
+					}
+					groups := new(faceMemory).group(entries)
+					if step < 0 && (len(groups) != 1 ||
+						len(groups[0].members) != limit.members) {
+						t.Fatalf("under the %s limit: %v", limit.name, groups)
+					}
+					if step > 0 && limit.name == "merge" && len(groups) != 0 {
+						t.Fatalf("over the %s limit: %v", limit.name, groups)
+					}
+					if step > 0 && limit.name == "join" && len(groups) != 1 {
+						t.Fatalf("a face over the join limit still merges: %v", groups)
+					}
 				}
 			}
 		})
 	}
 }
 
-func TestUnlistedSeedDoesNotHideAThreePhotoGroup(t *testing.T) {
-	entries := []*query.Entry{
-		peopleEntry(t, 1, peopleFace(peopleModel, 0, 0.3, 0.3)),
-		peopleEntry(t, 2, peopleFace(peopleModel, 1, 0.2, 0.2)),
-		peopleEntry(t, 3, peopleFace(peopleModel, 2, 0.1, 0.1)),
+// Each value is one photo of one face; a wider face is a larger one.
+func peoplePhotos(t *testing.T, first int, width float64,
+	values ...float64,
+) []json.RawMessage {
+	t.Helper()
+	var raw []json.RawMessage
+	for index, value := range values {
+		raw = append(raw, peopleEntry(t, first+index,
+			peopleFace(peopleModel, value, width, width)).Raw)
 	}
-	groups := groupFaces(entries)
-	if len(groups) != 1 || groups[0].seed != entries[1] || len(groups[0].members) != 3 {
-		t.Fatal("only the middle face matches all three photos")
+	return raw
+}
+
+// Returns each card's member count, and checks that its search opens as many.
+func peopleCards(t *testing.T, gallery *Gallery) (counts []int, seeds []string) {
+	t.Helper()
+	generation := gallery.snapshot()
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	for _, group := range generation.groups {
+		seed := fmt.Sprintf("%s.%d", entryID(group.seed), group.seedIndex)
+		found, err := gallery.query(request, generation.entries, "face:"+seed)
+		if err != nil || len(found) != len(group.members) {
+			t.Fatalf("face:%s opens %d photos, %v; card has %d",
+				seed, len(found), err, len(group.members))
+		}
+		counts, seeds = append(counts, len(group.members)), append(seeds, seed)
+	}
+	return counts, seeds
+}
+
+func reloadPhotos(t *testing.T, gallery *Gallery, raw ...[]json.RawMessage) {
+	t.Helper()
+	mustReplaceDatabase(t, gallery.DatabaseFile, slices.Concat(raw...))
+	if err := gallery.reload(); err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestGroupFacesOnlySeedsSuppressLaterSeeds(t *testing.T) {
-	var entries []*query.Entry
-	for index, value := range []float64{0, 0.9, 1.8, 0.2, 1.7} {
-		width := 0.5 - float64(index)/20
-		entries = append(entries, peopleEntry(t, index+1,
-			peopleFace(peopleModel, value, width, width)))
+func TestOnePersonWithAChainOfFacesHasOneCard(t *testing.T) {
+	gallery := stateTestGallery(t, slices.Concat(
+		peoplePhotos(t, 1, 0.3, 0), peoplePhotos(t, 2, 0.1, 0.5, 1, 1.25, 1.3)))
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{5}) {
+		t.Fatalf("cards = %v, want one of 5", counts)
 	}
-	groups := groupFaces(entries)
-	if len(groups) != 2 || groups[0].seed != entries[0] || groups[1].seed != entries[2] {
-		t.Fatalf("seeds = %v, want first and third photos", groups)
+}
+
+func TestSimilarStrangersShareNoCard(t *testing.T) {
+	gallery := stateTestGallery(t, peoplePhotos(t, 1, 0.1, 0, 0, 1.07, 1.07))
+	if counts, _ := peopleCards(t, gallery); len(counts) != 0 {
+		t.Fatalf("cards = %v, want none: two people with two photos each", counts)
 	}
-	for _, group := range groups {
-		if _, found := group.members[entries[1]]; !found {
-			t.Fatal("the middle face must join both seeds")
-		}
+}
+
+func TestANewPhotoJoinsItsPersonAndKeepsTheSeed(t *testing.T) {
+	person := peoplePhotos(t, 1, 0.2, 0, 0.1, 0.2)
+	gallery := stateTestGallery(t, person)
+	_, before := peopleCards(t, gallery)
+	reloadPhotos(t, gallery, person, peoplePhotos(t, 9, 0.4, 0.3))
+	counts, after := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{4}) || !slices.Equal(after, before) {
+		t.Fatalf("cards = %v seeds %v, want 4 photos and seed %v",
+			counts, after, before)
+	}
+}
+
+func TestADeletedOrChangedPhotoLeavesItsCard(t *testing.T) {
+	// The first face holds the group together; the others stay together.
+	first := peoplePhotos(t, 1, 0.3, 0.6)
+	rest := peoplePhotos(t, 2, 0.1, 0, 0.1, 1.05, 1.3)
+	gallery := stateTestGallery(t, slices.Concat(first, rest))
+	reloadPhotos(t, gallery, rest)
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{4}) {
+		t.Fatalf("after a delete: cards = %v, want one of 4", counts)
+	}
+	reloadPhotos(t, gallery, rest[:3], peoplePhotos(t, 5, 0.1, 9))
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3}) {
+		t.Fatalf("after a new descriptor: cards = %v, want one of 3", counts)
+	}
+	reloadPhotos(t, gallery, rest[:2])
+	if counts, _ := peopleCards(t, gallery); len(counts) != 0 {
+		t.Fatalf("two photos: cards = %v, want none", counts)
+	}
+}
+
+func TestANewPhotoMakesTwoGroupsOne(t *testing.T) {
+	left := peoplePhotos(t, 1, 0.2, 0, 0, 0)
+	right := peoplePhotos(t, 4, 0.1, 1.1, 1.1, 1.1)
+	gallery := stateTestGallery(t, slices.Concat(left, right))
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3, 3}) {
+		t.Fatalf("cards = %v, want two of 3", counts)
+	}
+	reloadPhotos(t, gallery, left, right, peoplePhotos(t, 7, 0.1, 0.6))
+	counts, seeds := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{7}) || seeds[0] != fmt.Sprintf("%040x.0", 4) {
+		t.Fatalf("cards = %v %v, want one of 7 seeded by the grown group",
+			counts, seeds)
 	}
 }
 

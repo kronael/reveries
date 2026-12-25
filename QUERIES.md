@@ -229,7 +229,9 @@ See [ordering](go/internal/query/order_by.go) and
 | `similar:<entry-id-prefix>` | Compares compatible embeddings or paired legacy hashes, with score at least `0.5` |
 | `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
 
-An Unnamed person card in People opens the face search of its seed. A named
+The face that seeds a People group finds that group's photos. Every other face
+finds the photos within its model's distance. An Unnamed person card in People
+opens the face search of its seed. A named
 People card opens its `person/<name>` tag query. An explicitly merged card
 opens `person:<merge-id>`, which selects the stored members still present and
 photos in the matched groups. Undoing the merge empties this query.

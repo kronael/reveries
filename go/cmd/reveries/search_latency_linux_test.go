@@ -89,7 +89,7 @@ func TestSearchLatency(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	groups := groupFaces(entries)
+	groups := new(faceMemory).group(entries)
 	elapsed := time.Since(start)
 	t.Logf("face grouping: %s", elapsed)
 	if elapsed > 5*time.Second {

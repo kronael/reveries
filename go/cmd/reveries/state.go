@@ -58,7 +58,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	if err := gallery.projectLocked(header, base, placed, trash, groupFaces(base),
+	if err := gallery.projectLocked(header, base, placed, trash, gallery.faces.group(base),
 		journeyEvents(base, homePoint(gallery.config.Places))); err != nil {
 		return err
 	}

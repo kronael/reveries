@@ -1,14 +1,12 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
 
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
-	"github.com/kronael/reveries/go/internal/server"
 )
 
 type faceGroup struct {
@@ -152,80 +150,6 @@ func personEvents(
 		}
 	}
 	return derived
-}
-
-func groupFaces(entries []*query.Entry) []*faceGroup {
-	type candidate struct {
-		entry     *query.Entry
-		index     int
-		face      query.Face
-		area      float64
-		threshold float64
-	}
-	var faces []candidate
-	for _, entry := range entries {
-		width, _ := entry.Fields["width"].(float64)
-		height, _ := entry.Fields["height"].(float64)
-		for index, face := range entry.Faces() {
-			threshold, ok := server.LookupFaceThreshold(face.Model)
-			if !ok || len(face.Vector.Data) == 0 {
-				continue
-			}
-			faces = append(faces, candidate{
-				entry: entry, index: index, face: face,
-				area:      face.Width * face.Height * width * height,
-				threshold: threshold,
-			})
-		}
-	}
-	slices.SortFunc(faces, func(left, right candidate) int {
-		if order := cmp.Compare(right.area, left.area); order != 0 {
-			return order
-		}
-		if order := cmp.Compare(entryID(left.entry), entryID(right.entry)); order != 0 {
-			return order
-		}
-		return cmp.Compare(left.index, right.index)
-	})
-	var groups []*faceGroup
-	var seeds []query.Face
-	for _, seed := range faces {
-		if seed.face.Width < 0.05 {
-			continue
-		}
-		matched := false
-		for _, earlier := range seeds {
-			if server.CompareFaces(seed.face, earlier) < seed.threshold {
-				matched = true
-				break
-			}
-		}
-		if matched {
-			continue
-		}
-		group := &faceGroup{
-			seed: seed.entry, seedIndex: seed.index,
-			members: map[*query.Entry]int{},
-		}
-		nearest := map[*query.Entry]float64{}
-		for _, face := range faces {
-			distance := server.CompareFaces(face.face, seed.face)
-			if distance >= seed.threshold {
-				continue
-			}
-			best, found := nearest[face.entry]
-			if !found || distance < best ||
-				(distance == best && face.index < group.members[face.entry]) {
-				nearest[face.entry] = distance
-				group.members[face.entry] = face.index
-			}
-		}
-		if len(group.members) >= 3 {
-			groups = append(groups, group)
-			seeds = append(seeds, seed.face)
-		}
-	}
-	return groups
 }
 
 func (gallery *Gallery) visiblePersonSeeds(request *http.Request,

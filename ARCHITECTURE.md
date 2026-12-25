@@ -742,25 +742,49 @@ Source directories provide implicit groups through exact, case-sensitive
 within a group. There is no separate collection model; renaming a tag means
 retagging its members, and collection REST paths return 404.
 
-### People groups faces once per database generation
+### People adds faces to groups
 
-[Face grouping](go/cmd/reveries/people.go) chooses seeds by face area in image
-pixels, largest first, then entry ID and face index. A face narrower than 5%
-of the image width can join a group but cannot seed one. A face becomes a seed
-when its search matches three or more photos and no earlier seed matches it.
-Each group's members are the photos matching its seed's face search. Comparisons require the same full descriptor
-model, revision and dimensions. SFace search and grouping exclude faces centered
-in a detected animal box unless a person box also contains the center.
-Grouping shares the face search's distance table: below 0.55 for `face-api`, below 1.128 for `opencv/face_recognition_sface`.
-Cards count only visible members in the requested scope.
+[Face grouping](go/cmd/reveries/face_groups.go) keeps each group as the sum of its
+face vectors, the sum of their squared lengths and a count. These give the root
+mean square distance from a face to all members, or between the members of two
+groups, without reading the members again. Faces are added one at a time,
+largest box in image pixels first, then by entry ID and face index:
+
+1. A face joins the nearest group under 0.8 of the model's search distance, or
+   starts a group.
+2. A group that gained a face absorbs each group under 0.92 of that distance.
+   The larger group stays.
+
+The search distance is 0.55 for `face-api` and 1.128 for
+`opencv/face_recognition_sface`, so the two limits are 0.44 and 0.506, and 0.902
+and 1.038. Only descriptors with the same model, revision and dimensions are
+compared. SFace excludes faces centered in a detected animal box unless a person
+box also contains the center.
+
+A database reload keeps the group of every face whose photo's descriptors did
+not change, sums those groups again and adds the other faces by the same two
+rules. A kept face is never compared again. At a start no face is kept. A
+running gallery and a restarted one can therefore group a library differently.
+
+A group with three or more photos and a face at least 5% of the image wide is
+listed. Its seed is its largest such face and stays the seed while it is in the
+group. The face search of a seed opens its group; the card's count is the number
+of members the user sees.
 
 ```text
-database faces ──► seeds and groups
-                         │
+previous groups ──► kept faces ─┐
+                                ├──► join ──► merge ──► listed groups
+database faces ───► other faces ┘                            │
+                                                             ▼
 journey events + events file ──► projection 1 ──► group names ──► derived events
                                                                      │
 database + journey and derived events + events file ──► projection 2 ──► People cards
 ```
+
+Start and reload time, measured on a 24-thread Ryzen AI 9 HX PRO 370 with
+synthetic SFace vectors, 100,000 photos and 60,000 faces in 20,000 groups:
+grouping takes 2 minutes at a start and 1 second in a reload with 200 new
+photos. A start compares every face with every group on one core.
 
 A listed face group takes its name from the
 `person/<name>` tag carried by the most members. Names match without case;
@@ -774,12 +798,12 @@ Each derived event has ID `person/<seed id>.<face index>`. Projected entries
 include that ID in `appliedEventIds` and recompute their hash.
 The [reload paths](go/cmd/reveries/state.go) derive names after projecting the
 stored events, then project again with derived events first when needed.
-Event reloads reuse automatic groups. Database reloads rebuild them.
+Event reloads reuse automatic groups. Database reloads update them.
 A signed-in user can merge two cards across the library. The events file
 records their photo IDs and face anchors. The merged card keeps those photos
-and adds matches from the rebuilt groups. Undo removes the merge from the
+and adds matches from the current groups. Undo removes the merge from the
 projection. The [People contract](specs/4/3-people.md) defines how anchors
-resolve after regrouping.
+resolve against the current groups.
 
 Photos with people opens the section’s `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.

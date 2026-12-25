@@ -16,15 +16,15 @@ Extraction writes a face box and a unit-length SFace descriptor for each
 detected face. The database keeps boxes as fractions of the image with the
 descriptor model. People groups matching faces and lists groups with at least
 three photos, including groups without names. A user names a group through a
-`person/<name>` tag. The face search `face:<id>.<index>` and grouping use the
-same model-specific distance (`go/cmd/reveries/people.go`,
+`person/<name>` tag. Grouping limits are fractions of the face search's
+model-specific distance (`go/cmd/reveries/face_groups.go`,
 `go/internal/server/media_query.go`).
 
 ## Approach
 
-A group is the face search of one seed face. Seeds are chosen once per database
-generation: faces in order of box area, largest first, and a face becomes a seed
-when its search matches at least three photos and no earlier listed seed matches it. The
+A group is a set of faces with a running sum of their vectors. Faces are added
+to groups, at a start and at every database reload, and groups that come close
+become one. A listed group has a seed face whose face search opens the group. The
 People rail shows a listed group without a name as an Unnamed person card whose
 query is the seed's face search, and a named person as the `person/<name>` tag
 card it is today. A group's name is the `person/` tag that most of its tagged
@@ -34,7 +34,7 @@ an ordinary `addTag person/<name>` on the photos the user sees. The events file
 holds names and explicit merges. The database holds the faces.
 
 ```text
-database faces ──► seeds and their match sets (once per database generation)
+database faces ──► groups (kept across database reloads)
                                   │
 events file ──► projection 1 ──► name of each listed group = plurality person/ tag
                                   │
@@ -49,11 +49,15 @@ events file ──► projection 1 ──► name of each listed group = plurali
 
 ### Decisions
 
-1. A group contains the entries returned by its seed's face search. A matching
-   face has the seed's exact model and dimensions and lies within the model's
-   distance (`media_query.go:177-195`). Search and grouping share one threshold
-   function: 0.55 for `face-api` and 1.128 for `opencv/face_recognition_sface`
-   (`media_query.go:91-98`).
+1. A group is kept as the sum of its face vectors, the sum of their squared
+   lengths and a count. The distance between a face and a group, or between two
+   groups, is the root mean square distance over all pairs of their members.
+   A face joins the nearest group under 0.8 of the model's search distance, or
+   starts one. A group that gained a face absorbs each group under 0.92 of that
+   distance. Only the same model, revision and dimensions are compared. The
+   search distances are 0.55 for `face-api` and 1.128 for
+   `opencv/face_recognition_sface` (`media_query.go`). Both limits are
+   constants.
 
    The gallery calls inference services on loopback or a private LAN address.
    Photos and face descriptors can reach the configured LAN inference host.
@@ -62,31 +66,46 @@ events file ──► projection 1 ──► name of each listed group = plurali
    face centered inside a detected COCO animal unless a person box also
    contains its center. The stored descriptor and face index stay intact.
 
-   The card's query is `face:<seed>.<index>` and its count is the group's size.
-   One definition keeps the displayed count equal to the number of photos the
-   card opens. One table keeps threshold changes consistent in search and groups.
+   Comparing with every member keeps a person in one group when their photos
+   lie far from any single face, and keeps out a stranger who is close to one
+   face only. On a public set of 45 people and 239 strangers (1411 faces) the
+   single-seed rule (every face within 1.128 of one face) makes 81 cards,
+   1.62 per person, 47 of them with two people. This rule makes 55 cards, 1.22
+   per person, 3 with two people, and leaves 4.3% of the faces in no card. A
+   merge limit of 0.95 makes 1.11 cards per person and puts 2.1% of the faces
+   on another person's card, against 0.8% at 0.92. Two people in one card are
+   worse than one person in two, so the limit is 0.92. One limit for join and
+   merge at 0.92 gives 1.24 cards per person and 1.3% wrong faces; join without
+   merge at 0.95 gives 1.24 and 2.0%. No data measures the face-api limits.
 
-   `go/cmd/reveries/people_test.go` checks every listed group's members against
-   `face:<seed>.<index>`. A face-api face never joins an SFace seed.
+   `people_test.go` checks both limits for both models, a chain of faces that
+   makes one card, two similar strangers who share none, and a new photo that
+   makes two groups one.
 
-2. Seeds are chosen in one pass over faces sorted by box area descending, then
-   entry id, then face index. A face narrower than 5 % of the image width cannot
-   seed a group. The face can join a group through face search. A face becomes
-   a seed when it matches at least three photos and no earlier listed seed.
+2. Faces are added by box area descending, then entry id, then face index. A
+   database reload keeps the group of each face whose photo's descriptors did
+   not change, sums those groups again, and adds only the other faces. A group
+   that gained a face is checked for a merge. A kept face is never compared
+   again, so a wrong join stays until the gallery restarts, and a restart can
+   group the library differently.
 
-   The largest face is the sharpest descriptor. Small crowd faces have poor
-   descriptors. Making each a seed costs one comparison per later face. One
-   pass needs no index and no tuning beyond the table.
+   The largest face is the sharpest descriptor. One pass needs no index. The
+   memory between reloads is one sum per group and one group per face.
 
-   `people_test.go` checks that two persons' descriptors give two seeds, with
-   the largest face as the seed. A 0.04-wide face seeds no group and joins its
-   person's group. The same input gives the same groups.
+   `people_test.go` checks a new photo, a deleted photo and a changed
+   descriptor across reloads, and that the same input gives the same groups.
 
-3. A group lists when it has three or more entries across the whole library.
-   A user's card shows the members that user sees.
+3. A group lists when it has three or more entries across the whole library
+   and a face at least 5 % of the image wide. Its seed is the largest such face
+   and stays the seed while it is in the group. A user's card shows the members
+   that user sees.
 
    Bursts of a stranger make groups of one or two. Counting at generation keeps
    one pass per request. A filtered user sees only visible members.
+
+   `people_test.go` checks that a narrow face joins a group but seeds none, and
+   that a new larger face does not replace the seed. A card's link and hidden-seed
+   rule follow the seed.
 
    `go/cmd/reveries/browse_test.go` checks that a two-photo group has no card.
    A three-photo group has one whose count equals the user's visible members.
@@ -259,8 +278,8 @@ names and crops run in the gallery process, and pictures are previews under
 
 ## Non-goals
 
-- Persisted automatic clusters. The database and the events file carry every
-  fact a rebuild needs.
+- Persisted automatic clusters. The groups live in memory; the database and
+  the events file carry every fact a start needs.
 - Automatic merging of groups with equal names, inferred names, age or gender in
   the People rail, custom pictures, a rename action (retag the person's photos).
 - Configurable distance or minimum size; both are constants.
@@ -269,36 +288,40 @@ names and crops run in the gallery process, and pictures are previews under
 ## Risks
 
 - The distance table is OpenCV's published SFace value, not one measured on this
-  library. The demo set gate with real weights (`tests/fixtures/demo/manifest.json`,
+  library. The two grouping fractions are measured on public faces. The demo set gate with real weights (`tests/fixtures/demo/manifest.json`,
   `face_cases`; `inference-api/tests/models/test_demo.py:209-227`) measures it on
   recurring identities; a cross-person join lowers the table for search and
   groups together.
 - Two persons who look alike share one group. Naming it tags both; the user
   removes the tag from the wrong photos, and those `removeTag` events hold.
-- A new, larger face of a person becomes the seed after an import, and photos at
-  the border of the old group can leave it. Photos with an explicit tag keep the
-  name; a photo that had only the derived name is named again by tagging it.
-- A copied link to an Unnamed person card names a seed that a rebuild can
-  replace; the list is then empty and the People rail has the new card.
-- Each candidate outside the listed groups scans all faces for matches. Unrelated
-  faces give the worst case: each eligible candidate scans the library. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
+- A restart adds every face again, so it can move photos between groups and
+  choose other seeds. Photos with an explicit tag keep the name; a photo that
+  had only the derived name is named again by tagging it.
+- A copied link to an Unnamed person card names a seed that a restart or a merge
+  can replace; the face search then matches by distance alone.
+- A hidden seed hides the whole card from users who cannot see it.
+- Children and photos decades apart are the hard case: on FG-NET (998 faces, 82
+  people) 19 of 129 cards hold two people.
+- A start compares each face with each group on one core: 2 minutes for 60,000
+  faces in 20,000 groups on a desktop CPU. Not measured on a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
   gains a bound of 5 s for its synthetic faces and the second projection.
 - A projection with derived events runs twice per accepted event; without a
   named group it runs once.
 
 ## Code pointers
 
-- `go/internal/server/media_query.go` — the distance table and `matchesFace`,
-  which define a group's membership.
+- `go/internal/server/media_query.go` — the distance table, and `matchesFace`,
+  which opens a seed's group.
 - `go/internal/query/vectors.go` — `facesOf`, which reads the box with the descriptor.
 - `go/internal/database/build.go` — `normalizeFaces`: box fractions, the 0.7 score
   and the `face-api` default model the groups read.
-- `go/cmd/reveries/state.go` — `reloadDatabaseLocked` groups once per database;
+- `go/cmd/reveries/state.go` — `reloadDatabaseLocked` updates the groups;
   both reload paths derive names and project twice.
 - `go/internal/query/event_state.go`, `go/internal/events/apply.go` — unchanged;
   they give derived events their order.
 - `go/cmd/reveries/generation.go` — `entryMetadata` gains the entry's faces with
   their groups; `hasPerson` covers listed groups.
+- `go/cmd/reveries/face_groups.go` — the groups of faces and their listed cards.
 - `go/cmd/reveries/people.go` — unnamed person templates and face selection.
 - `go/cmd/reveries/browse_groups.go` — group covers and the `face` field.
 - `go/cmd/reveries/suggest.go` — Recent tags read the file's events, unchanged.

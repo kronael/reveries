@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,7 @@ type mediaScore struct {
 	embedding *query.Embedding
 	hash      query.Vector
 	face      *query.Face
+	faceGroup string
 	threshold float64
 	scores    map[*query.Entry]float64
 }
@@ -96,6 +98,10 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 					continue
 				}
 				score.face = &face
+				seed := fmt.Sprintf("%v.%d", entry.Fields["id"], faceIndex)
+				if slices.Contains(entry.FaceGroups, seed) {
+					score.faceGroup = seed
+				}
 				break
 			}
 		}
@@ -191,6 +197,9 @@ func (score *mediaScore) matchesFace(entry *query.Entry) bool {
 		best = math.Min(best, CompareFaces(face, *score.face))
 	}
 	score.scores[entry] = best
+	if score.faceGroup != "" {
+		return slices.Contains(entry.FaceGroups, score.faceGroup)
+	}
 	return best < score.threshold
 }
 

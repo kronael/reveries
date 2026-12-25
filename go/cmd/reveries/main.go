@@ -71,6 +71,7 @@ type Gallery struct {
 
 	importAgain chan struct{}
 
+	faces         faceMemory
 	refreshMutex  sync.Mutex
 	sourceMutex   sync.Mutex
 	usersMutex    sync.Mutex

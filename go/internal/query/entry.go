@@ -11,6 +11,7 @@ import (
 // sends unchanged, and the decoded fields queries read.
 type Entry struct {
 	PersonMerges []string `json:"-"`
+	FaceGroups   []string `json:"-"`
 	Raw          json.RawMessage
 	Fields       map[string]any
 	metadata     *entryMetadata
