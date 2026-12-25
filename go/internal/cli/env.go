@@ -45,14 +45,6 @@ func EnvDefault(env map[string]string, key, defaultValue string) string {
 	return defaultValue
 }
 
-// UseEnvDefaults overrides each configured value with its environment
-// variable, keeping the order of the configuration keys.
-func UseEnvDefaults(keys []string, config map[string]string, env map[string]string) {
-	for _, key := range keys {
-		config[key] = EnvDefault(env, key, config[key])
-	}
-}
-
 // jsNumberOrDefault renders a decoded number the way string interpolation
 // would; every other value has no meaningful rendering here.
 func jsNumberOrDefault(value any) string {

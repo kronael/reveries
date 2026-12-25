@@ -360,7 +360,7 @@ func TestServiceRegistryChecksDatabaseFieldOwnership(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			rows := services.Catalog()
+			rows := services.registry.Catalog()
 			if len(rows) != 2 || rows[0].Name != "editorial" ||
 				rows[1].Name != "review" || rows[1].RegistrationFailed != test.conflict {
 				t.Fatalf("catalogue = %+v", rows)
@@ -387,7 +387,7 @@ func TestServiceRegistryRebuildsInvalidCache(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rows := services.Catalog(); len(rows) != 1 || !rows[0].Ready || rows[0].Cached {
+		if rows := services.registry.Catalog(); len(rows) != 1 || !rows[0].Ready || rows[0].Cached {
 			t.Fatalf("catalogue = %+v", rows)
 		}
 		cache, err := readServiceCache(cacheFile)
@@ -420,7 +420,7 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := services.Catalog()
+	catalog := services.registry.Catalog()
 	if len(catalog) != 3 || catalog[0].Kind != "compiled" || catalog[0].Name != "core" ||
 		catalog[1].Name != "media" || catalog[2].Name != "app" {
 		t.Fatalf("catalog = %+v", catalog)
@@ -451,7 +451,7 @@ func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalog := services.Catalog()
+	catalog := services.registry.Catalog()
 	var compiledFailure, serviceFailure bool
 	for _, status := range catalog {
 		compiledFailure = compiledFailure || status.Kind == "compiled" && status.Error != ""
@@ -668,7 +668,7 @@ func TestBrowserDatabaseMapperDoesNotOwnServerFields(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, ok := services.Service("editorial"); !ok {
-			t.Fatalf("service did not register: %+v", services.Catalog())
+			t.Fatalf("service did not register: %+v", services.registry.Catalog())
 		}
 		if !browserFirst {
 			registerBrowser()

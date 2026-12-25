@@ -1,3 +1,5 @@
+// Package database ports the gallery database contract: its file type and the
+// values its entries derive.
 package database
 
 import (
@@ -24,6 +26,14 @@ import (
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/storage"
 )
+
+// DatabaseFileType reports the file type the current code writes.
+func DatabaseFileType() *common.GalleryFileType {
+	minVersion := "1.0.0"
+	return common.NewGalleryFileType(
+		"home-gallery/database@1.3.0", &minVersion,
+	)
+}
 
 // BuildOptions identifies the indices, storage, output, and remote mappings.
 type BuildOptions struct {
@@ -905,6 +915,19 @@ func appendFile(entry *common.JSObject, file *common.JSObject) {
 			entry.Properties[index].Value = append(entry.Properties[index].Value.([]*common.JSObject), file)
 		}
 	}
+}
+
+func setProperty(entry *common.JSObject, name string, value any) {
+	for index, property := range entry.Properties {
+		if property.Name == name {
+			entry.Properties[index].Value = value
+			return
+		}
+	}
+	entry.Properties = append(entry.Properties, common.Property{
+		Name:  name,
+		Value: value,
+	})
 }
 
 func propertyString(entry *common.JSObject, name string) string {

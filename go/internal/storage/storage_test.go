@@ -135,7 +135,7 @@ func TestEntryFilesCacheRoundTripMatchesProductionJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !update.Written() {
+	if update.Cache == nil {
 		t.Fatal("nonempty update did not write")
 	}
 	compressed, err := os.ReadFile(fullFilename)
@@ -174,7 +174,7 @@ func TestEmptyEntryCacheUpdateDoesNotTouchStorage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if update.Written() || update.Entries == nil || len(update.Entries) != 0 {
+	if update.Cache != nil || update.Entries == nil || len(update.Entries) != 0 {
 		t.Fatalf("empty update = %#v", update)
 	}
 	if _, err := os.Stat(filepath.Join(root, "empty.cache")); !errors.Is(err, os.ErrNotExist) {
@@ -356,8 +356,8 @@ func TestStorageFileWriteReadAndEntryDiscovery(t *testing.T) {
 	if value, ok := entry.Meta.Get("previewImage"); !ok || string(value) != `{"width":42,"label":"café"}` {
 		t.Fatalf("preview metadata = %s, found = %v", value, ok)
 	}
-	if data, err := ReadStorageFile(root, imageFilename); err != nil || !bytes.Equal(data, []byte{0x00, 0xff, 0x42}) {
-		t.Fatalf("ReadStorageFile = %x, error = %v", data, err)
+	if data, err := os.ReadFile(filepath.Join(root, imageFilename)); err != nil || !bytes.Equal(data, []byte{0x00, 0xff, 0x42}) {
+		t.Fatalf("stored image = %x, error = %v", data, err)
 	}
 	discovered, err := ReadEntryFiles(entry, root)
 	if err != nil {

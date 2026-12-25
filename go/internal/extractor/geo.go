@@ -37,11 +37,6 @@ type GeoPosition struct {
 	Longitude string
 }
 
-// String renders the position the way log messages name it.
-func (position GeoPosition) String() string {
-	return position.Latitude + "/" + position.Longitude
-}
-
 // ParseGeoPosition converts an exif GPSPosition into the fixed point strings
 // the request carries.
 //

@@ -32,14 +32,6 @@ func DefaultConfigDir(homeDir string, windows bool) string {
 	return filepath.Join(homeDir, ".config", "reveries")
 }
 
-// DefaultCacheDir is where derived files live when none is configured.
-func DefaultCacheDir(homeDir string, windows bool) string {
-	if windows {
-		return filepath.Join(homeDir, "reveries")
-	}
-	return filepath.Join(homeDir, ".cache", "reveries")
-}
-
 // expandFiles names every configuration file in a directory.
 func expandFiles(dir, configPrefix string) []string {
 	files := make([]string, len(configFiles))

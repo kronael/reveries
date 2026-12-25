@@ -66,11 +66,6 @@ func ValueAST(value any, col ...int) *Node {
 	return valueText("value", value, optionalCol(col))
 }
 
-func MarshalAST(node *Node) (string, error) {
-	data, err := marshalJSON(node)
-	return string(data), err
-}
-
 func valueNode(nodeType string, value *Node, col int) *Node {
 	return &Node{Type: nodeType, Value: value, HasValue: true, Col: col}
 }

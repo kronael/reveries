@@ -477,10 +477,13 @@ func TestSemanticQueryAwaitingATermStopsWhenItsContextIsCanceled(t *testing.T) {
 }
 
 func TestCosineSimilarityIsMinusOneForAZeroVector(t *testing.T) {
-	if got := cosineSimilarity([]float64{0, 0}, []float64{1, 1}); got != -1 {
+	zero, _ := query.ParseVector([]float64{0, 0})
+	one, _ := query.ParseVector([]float64{1, 1})
+	if got := query.CosineSimilarity(zero, one); got != -1 {
 		t.Errorf("cosine = %v", got)
 	}
-	if got := cosineSimilarity([]float64{3, 4}, []float64{3, 4}); got < 0.9999999999 {
+	pair, _ := query.ParseVector([]float64{3, 4})
+	if got := query.CosineSimilarity(pair, pair); got < 0.9999999999 {
 		t.Errorf("cosine = %v", got)
 	}
 }

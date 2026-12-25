@@ -72,9 +72,6 @@ func TestGeoURLCarriesTheFixedCoordinates(t *testing.T) {
 	if got := GeoURL("http://geo.test", position); got != want {
 		t.Errorf("GeoURL = %q, want %q", got, want)
 	}
-	if got := position.String(); got != "48.1000000/11.5000000" {
-		t.Errorf("String = %q", got)
-	}
 }
 
 func TestIsGeoResponseSuccessfulAcceptsInformational(t *testing.T) {

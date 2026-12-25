@@ -134,12 +134,3 @@ func CommandArgMappings(command string) ([]CommandArgMapping, bool) {
 	mappings, ok := commandArgMappings[command]
 	return mappings, ok
 }
-
-// MappedCommands reports every command that has an argument table.
-func MappedCommands() []string {
-	names := make([]string, 0, len(commandArgMappings))
-	for name := range commandArgMappings {
-		names = append(names, name)
-	}
-	return names
-}

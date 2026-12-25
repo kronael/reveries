@@ -467,12 +467,3 @@ func (score *semanticScore) matches(entry *query.Entry) (bool, error) {
 	score.scores[entry] = similarity
 	return similarity >= semanticMinSimilarity, nil
 }
-
-// cosineSimilarity accumulates in index order with every product rounded to a
-// float64 before it is added, so that a fused multiply-add cannot change the
-// stored score.
-func cosineSimilarity(left, right []float64) float64 {
-	a, _ := query.ParseVector(left)
-	b, _ := query.ParseVector(right)
-	return query.CosineSimilarity(a, b)
-}

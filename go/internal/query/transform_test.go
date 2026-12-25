@@ -51,9 +51,9 @@ func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 }
 
 func TestTransformASTDoesNotTouchTheParsedEmptyQuery(t *testing.T) {
-	before, _ := MarshalAST(emptyQuery)
+	before, _ := marshalJSON(emptyQuery)
 	StringifyAST(transformed(t, ""))
-	if after, _ := MarshalAST(emptyQuery); after != before {
+	if after, _ := marshalJSON(emptyQuery); string(after) != string(before) {
 		t.Errorf("the shared empty query was rewritten: %s, was %s", after, before)
 	}
 }

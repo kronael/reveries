@@ -137,10 +137,6 @@ type EntryFilesCacheUpdate struct {
 	Entries []Entry
 }
 
-func (update EntryFilesCacheUpdate) Written() bool {
-	return update.Cache != nil
-}
-
 func CreateEntryFilesCache(clock Clock) *EntryFilesCache {
 	return &EntryFilesCache{
 		Type: "entryFilesCache", Version: 1, Created: isoTime(clock),

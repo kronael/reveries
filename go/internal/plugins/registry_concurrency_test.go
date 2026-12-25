@@ -55,7 +55,7 @@ func TestDiscoveryRunsInParallelAndRegistersInConfigOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows := services.Catalog()
+		rows := services.registry.Catalog()
 		if len(rows) != 2 || !rows[0].Ready || rows[0].URL != urls[0] ||
 			!rows[1].RegistrationFailed || rows[1].URL != urls[1] ||
 			!strings.Contains(rows[1].Error, "duplicate plugin name") {
@@ -85,7 +85,7 @@ func TestDiscoveryDeadlineCoversDescriptorAndSchemas(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows := services.Catalog()
+		rows := services.registry.Catalog()
 		if time.Since(start) != time.Second || len(rows) != 1 || !rows[0].RegistrationFailed ||
 			!strings.Contains(rows[0].Error, "context deadline exceeded") {
 			t.Fatalf("elapsed = %s, catalogue = %+v", time.Since(start), rows)

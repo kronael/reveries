@@ -306,10 +306,6 @@ func (registry *Services) Service(name string) (*RemoteService, bool) {
 	return nil, false
 }
 
-func (registry *Services) Catalog() []ServiceStatus {
-	return registry.registry.Catalog()
-}
-
 func (service *RemoteService) Probe(ctx context.Context) error {
 	for {
 		if err := ctx.Err(); err != nil {

@@ -22,17 +22,6 @@ type PluginContext struct {
 	Initialized bool
 }
 
-// ResolveLogModule is the @home-gallery/logger module name the dependency
-// resolver logs under.
-const ResolveLogModule = "plugin.resolve"
-
-// LogSink receives the messages the TypeScript modules write through
-// @home-gallery/logger. A nil sink drops them.
-type LogSink interface {
-	Info(message string)
-	Warn(message string)
-}
-
 // ResolveError reports the plugin whose dependency could not be satisfied.
 type ResolveError struct {
 	Name       string
@@ -93,36 +82,6 @@ func Resolve(plugins []*PluginContext) ([]*PluginContext, error) {
 		orderedPlugins[index] = nameToPlugin[name]
 	}
 	return orderedPlugins, nil
-}
-
-// ResolveValid drops each plugin with an unsatisfiable dependency and resolves
-// the remainder.
-func ResolveValid(plugins []*PluginContext, log LogSink) []*PluginContext {
-	ordered, err := Resolve(plugins)
-	if err == nil {
-		return ordered
-	}
-
-	resolveErr, ok := err.(*ResolveError)
-	if !ok {
-		return nil
-	}
-
-	if log != nil {
-		log.Warn(fmt.Sprintf(
-			"Failed to resolve plugin dependency. Plugin %s requires missing "+
-				"dependency %s. Skip plugin",
-			resolveErr.Name, resolveErr.MissingDep,
-		))
-	}
-
-	remaining := make([]*PluginContext, 0, len(plugins))
-	for _, context := range plugins {
-		if context.Plugin.Name != resolveErr.Name {
-			remaining = append(remaining, context)
-		}
-	}
-	return ResolveValid(remaining, log)
 }
 
 func mapName(plugins []*PluginContext) map[string]*PluginContext {

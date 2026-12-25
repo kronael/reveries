@@ -82,9 +82,3 @@ func propertyValue(object *common.JSObject, name string) any {
 	}
 	return common.Undefined{}
 }
-
-// FilterDatabase reports the database with its entries replaced by the ones a
-// query kept, leaving every other property in place.
-func FilterDatabase(database *common.JSObject, filtered []any) *common.JSObject {
-	return withProperty(database, "data", filtered)
-}

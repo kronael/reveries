@@ -56,30 +56,6 @@ func TestResolveEnvReportsOnlyNonEmptyVariables(t *testing.T) {
 	}
 }
 
-func TestUseEnvDefaultsOverridesOnlySetVariables(t *testing.T) {
-	env := map[string]string{
-		"REVERIES_BASE_DIR":      "/srv/gallery",
-		"REVERIES_CONFIG_PREFIX": "",
-	}
-	keys := []string{"baseDir", "configPrefix", "cacheDir"}
-	config := map[string]string{
-		"baseDir":      "~",
-		"configPrefix": "fallback",
-		"cacheDir":     "{baseDir}/.cache/reveries",
-	}
-
-	UseEnvDefaults(keys, config, env)
-
-	want := map[string]string{
-		"baseDir":      "/srv/gallery",
-		"configPrefix": "fallback",
-		"cacheDir":     "{baseDir}/.cache/reveries",
-	}
-	if !reflect.DeepEqual(config, want) {
-		t.Errorf("config = %v, want %v", config, want)
-	}
-}
-
 func TestEnvDefaultTreatsAnEmptyVariableAsUnset(t *testing.T) {
 	env := map[string]string{"REVERIES_PLAIN": ""}
 	if got := EnvDefault(env, "plain", "fallback"); got != "fallback" {
@@ -885,9 +861,6 @@ func TestDefaultDirectoriesFollowThePlatform(t *testing.T) {
 	if got := DefaultConfigDir("/home/tester", false); got != "/home/tester/.config/reveries" {
 		t.Errorf("config dir = %q", got)
 	}
-	if got := DefaultCacheDir("/home/tester", false); got != "/home/tester/.cache/reveries" {
-		t.Errorf("cache dir = %q", got)
-	}
 	if got := DefaultConfigDir(`C:\home`, true); got != `C:\home/reveries/config` {
 		t.Errorf("windows config dir = %q", got)
 	}
@@ -1077,9 +1050,8 @@ func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
 	want := []string{
 		"database", "export", "extractor", "fetch", "plugin", "storage", "server",
 	}
-	mapped := MappedCommands()
-	if len(mapped) != len(want) {
-		t.Errorf("mapped commands = %v, want %v", mapped, want)
+	if len(commandArgMappings) != len(want) {
+		t.Errorf("mapped commands = %v, want %v", commandArgMappings, want)
 	}
 	for _, command := range want {
 		mappings, ok := CommandArgMappings(command)

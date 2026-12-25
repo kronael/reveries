@@ -748,24 +748,3 @@ func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
 		t.Errorf("paged body = %v", names)
 	}
 }
-
-func TestFilterDatabaseReplacesOnlyTheEntries(t *testing.T) {
-	database := &common.JSObject{Properties: []common.Property{
-		{Name: "type", Value: "home-gallery/database@1.3.0"},
-		{Name: "data", Value: []any{"a", "b"}},
-		{Name: "created", Value: "now"},
-	}}
-
-	filtered := FilterDatabase(database, []any{"a"})
-	names := []string{}
-	for _, property := range filtered.Properties {
-		names = append(names, property.Name)
-	}
-	// The entries keep their position rather than moving to the end.
-	if !reflect.DeepEqual(names, []string{"type", "data", "created"}) {
-		t.Errorf("properties = %v", names)
-	}
-	if !reflect.DeepEqual(filtered.Properties[1].Value, []any{"a"}) {
-		t.Errorf("data = %v", filtered.Properties[1].Value)
-	}
-}
