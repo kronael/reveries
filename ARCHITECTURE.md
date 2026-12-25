@@ -352,7 +352,7 @@ filter sees everything but hidden photos. The invite grant supplies the initial 
 A photo with the tag `hidden`, in any spelling of upper and lower case, is for admins only. The server ANDs
 `not tag = hidden` onto the filter of every other user, of album links and of the public view
 ([user_filter.go](go/internal/server/user_filter.go)). A gallery without users and without a public filter hides nothing. A public
-photo link follows its creator, so an admin can still share one hidden photo by its own link.
+photo link shows no hidden photo either: hiding the photo closes the link, and a new link is refused.
 
 | Route | A hidden entry |
 | --- | --- |

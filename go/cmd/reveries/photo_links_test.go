@@ -139,6 +139,26 @@ func TestAPhotoLinkEndsWithItsCreatorsAccess(t *testing.T) {
 	}
 }
 
+func TestHidingAPhotoClosesItsPublicLink(t *testing.T) {
+	server := newAccessServer(t)
+	form := url.Values{"photo": {bobEntry}, "name": {"mine"}, "days": {"7"}}
+	name := createPhotoLink(t, server, photoLinksBob, form)
+	headers := basicHeader(photoLinksBob)
+	headers["Content-Type"] = "application/json"
+	body := `{"type":"userAction","id":"hide-1","targetIds":["` + bobEntry + `"],"actions":[{"action":"addTag","value":"hidden"}]}`
+	if status, _, answer := httpCall(t, server.Client(), http.MethodPost, server.URL+"/api/events", body, headers); status != http.StatusCreated {
+		t.Fatalf("hide = %d %s", status, answer)
+	}
+	for _, path := range []string{"/s/" + name, "/s/" + name + "/photo"} {
+		if status, _ := photoLinkCall(t, server, http.MethodGet, path, "", nil); status != http.StatusNotFound {
+			t.Errorf("GET %s = %d after the admin hid the photo", path, status)
+		}
+	}
+	if status, answer := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksBob, form); status != http.StatusConflict {
+		t.Errorf("a link to a hidden photo = %d %s", status, answer)
+	}
+}
+
 func TestPhotoLinksPersistAndExpire(t *testing.T) {
 	gallery, file := newUsersGallery(t, `users:
 - {username: root, password: '{PLAIN}rootpw', admin: true}

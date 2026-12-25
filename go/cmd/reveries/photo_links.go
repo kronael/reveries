@@ -109,6 +109,11 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		writeError(writer, http.StatusNotFound, "Photo not found")
 		return
 	}
+	public, err := gallery.query(request, []*query.Entry{generation.byID[photo]}, server.NotHidden)
+	if err != nil || len(public) == 0 {
+		writeError(writer, http.StatusConflict, "This photo is hidden. Remove the tag hidden to share it")
+		return
+	}
 	previews := server.MetaEntryOf(generation.byID[photo].Fields).Previews
 	if server.LargestImagePreview(previews) == "" {
 		writeError(writer, http.StatusConflict, "This photo has no preview yet")
@@ -185,7 +190,7 @@ func (gallery *Gallery) linkedPhoto(request *http.Request) (*query.Entry, error)
 		return nil, nil
 	}
 	seen, err := gallery.queryAs(request.Context(), current,
-		server.RequestInfo{Method: http.MethodGet, Username: link.User}, []*query.Entry{entry}, "", false)
+		server.RequestInfo{Method: http.MethodGet, Username: link.User}, []*query.Entry{entry}, server.NotHidden, false)
 	if err != nil || len(seen.Entries) == 0 {
 		return nil, err
 	}

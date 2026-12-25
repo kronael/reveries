@@ -51,7 +51,7 @@ password when you open the ZIP. The gallery does not store it. If you lose it, d
 If Windows cannot open the ZIP, use 7-Zip.
 
 Hide. An admin selects the photos, chooses Edit tags and adds `hidden`. Everybody else stops
-seeing them, album links included. Remove the tag to show them again. A member can add the tag
+seeing them, album links and public photo links included. Remove the tag to show them again. A member can add the tag
 too, but only an admin can take it off, because the photo is then gone for the member.
 
 Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
