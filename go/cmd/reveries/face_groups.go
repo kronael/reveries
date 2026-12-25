@@ -114,7 +114,7 @@ func (memory *faceMemory) groupWaiting() []*faceGroup {
 		for _, cluster := range memory.clusters {
 			cluster.sum = nil
 		}
-		memory.clusters = nil
+		memory.clusters, memory.waiting = nil, nil
 	}
 	return listGroups(memory.faces)
 }
@@ -149,14 +149,12 @@ func (memory *faceMemory) load(entries []*query.Entry) {
 			memory.faces = append(memory.faces, candidate)
 			group := groups[candidate.key()]
 			if !isKept || group == nil {
-				memory.waiting = append(memory.waiting, candidate)
 				continue
 			}
 			candidate.cluster = kept[group]
 			if candidate.cluster == nil {
 				candidate.cluster = newCluster(face)
 				kept[group] = candidate.cluster
-				memory.clusters = append(memory.clusters, candidate.cluster)
 			} else {
 				candidate.cluster.add(newCluster(face))
 			}
@@ -165,14 +163,20 @@ func (memory *faceMemory) load(entries []*query.Entry) {
 			}
 		}
 	}
-	slices.SortFunc(memory.faces, compareFaces)
-	slices.SortFunc(memory.waiting, compareFaces)
-}
-
-func compareFaces(left, right *candidateFace) int {
-	return cmp.Or(cmp.Compare(right.area, left.area),
-		cmp.Compare(left.id, right.id),
-		cmp.Compare(left.index, right.index))
+	slices.SortFunc(memory.faces, func(left, right *candidateFace) int {
+		return cmp.Or(cmp.Compare(right.area, left.area),
+			cmp.Compare(left.id, right.id),
+			cmp.Compare(left.index, right.index))
+	})
+	listed := map[*faceCluster]bool{}
+	for _, face := range memory.faces {
+		if face.cluster == nil {
+			memory.waiting = append(memory.waiting, face)
+		} else if !listed[face.cluster] {
+			listed[face.cluster] = true
+			memory.clusters = append(memory.clusters, face.cluster)
+		}
+	}
 }
 
 func (memory *faceMemory) addFace(face *candidateFace) {

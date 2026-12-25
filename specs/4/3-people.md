@@ -95,8 +95,9 @@ events file ──► projection 1 ──► name of each listed group = plurali
    people, and put 2.1% of the faces on another person's card. One pass over all
    faces puts 0.8% there, and the single-seed rule 12.1%.
 
-   A load reads each face once; a step reads only the faces it adds. Until the
-   last step each group holds one vector, its sum, and afterwards none.
+   Grouping reads all faces at a load and only the photos of the added faces in
+   a step. Until the last step each group holds one vector, its sum, and
+   afterwards none. Each step then projects the library like a new tag does.
 
    The largest face is the sharpest descriptor. One pass needs no index.
 

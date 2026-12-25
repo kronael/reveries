@@ -490,6 +490,20 @@ func TestANewPhotoJoinsItsPersonAndKeepsTheSeed(t *testing.T) {
 	}
 }
 
+func TestATieDoesNotDependOnTheDatabaseOrder(t *testing.T) {
+	left, right := peoplePhotos(t, 1, 0.2, 0, 0, 0), peoplePhotos(t, 4, 0.1, 1.5, 1.5, 1.5)
+	added := peoplePhotos(t, 7, 0.1, 0.75)
+	for _, raw := range [][]json.RawMessage{
+		slices.Concat(left, right), slices.Concat(right, left),
+	} {
+		gallery := stateTestGallery(t, raw)
+		reloadPhotos(t, gallery, raw, added)
+		if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{4, 3}) {
+			t.Fatalf("cards = %v, want the new photo on the larger faces", counts)
+		}
+	}
+}
+
 func TestADeletedOrChangedPhotoLeavesItsCard(t *testing.T) {
 	// The first face holds the group together; the others stay together.
 	first := peoplePhotos(t, 1, 0.3, 0.6)
