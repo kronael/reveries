@@ -30,6 +30,11 @@ func withoutPreview(entry *query.Entry) *query.Entry {
 	return entry
 }
 
+func clip(entry *query.Entry) *query.Entry {
+	entry.Fields["previews"] = []any{"b-video-preview-720.mp4"}
+	return entry
+}
+
 func idsOf(photos []*query.Entry) string {
 	ids := make([]string, len(photos))
 	for index, entry := range photos {
@@ -248,6 +253,14 @@ func TestPictures(t *testing.T) {
 				photo("c", "2025-05-01T14:00:00.000Z"),
 			},
 			want: "a c",
+		},
+		{
+			name: "a clip without a still image is never shown",
+			episode: []*query.Entry{
+				photo("a", "2025-05-01T10:00:00.000Z"),
+				clip(photo("b", "2025-05-01T12:00:00.000Z", "favorite")),
+			},
+			want: "a",
 		},
 		{
 			name: "an outing without any preview still shows a photo",

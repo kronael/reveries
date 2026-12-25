@@ -20,10 +20,12 @@ const (
 )
 
 // Story is a trip, a month or a folder of undated photos. Key is the trip tag,
-// the month as 2006-01, or folder/ and the path.
+// the month as 2006-01, or folder/ and the path. Pictures show the story in a
+// row; Build leaves them empty, see Pictures.
 type Story struct {
 	Key      string
 	Episodes [][]*query.Entry
+	Pictures []*query.Entry
 }
 
 // Build takes photos in the gallery's ascending date order. Dated stories come
@@ -189,5 +191,8 @@ func pictureOf(photos []*query.Entry, score func(*query.Entry) float64) *query.E
 
 func lacksPreview(photo *query.Entry) bool {
 	previews, _ := photo.Fields["previews"].([]any)
-	return len(previews) == 0
+	return !slices.ContainsFunc(previews, func(preview any) bool {
+		name, _ := preview.(string)
+		return strings.Contains(name, "-image-preview-")
+	})
 }
