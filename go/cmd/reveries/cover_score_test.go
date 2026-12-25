@@ -94,6 +94,7 @@ func TestCoverScoreIsZeroWithoutAMatchingEmbedding(t *testing.T) {
 	for name, embedding := range map[string]*query.Embedding{
 		"none":             nil,
 		"other model":      {Model: "siglip", Version: "google/siglip-so400m-patch14-384@1", Vector: full},
+		"other revision":   {Model: "siglip", Version: coverVersion, Revision: "2", Vector: full},
 		"other dimensions": {Model: "siglip", Version: coverVersion, Vector: short},
 	} {
 		if score := coverScore(embedding); score != 0 {

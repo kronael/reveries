@@ -22,7 +22,8 @@ func coverWeight(index int) float64 {
 
 func coverScore(embedding *query.Embedding) float64 {
 	dimensions := len(coverWeights)/4 - 1
-	if embedding == nil || embedding.Version != coverVersion || len(embedding.Vector.Data) != dimensions {
+	if embedding == nil || embedding.Version != coverVersion || embedding.Revision != "" ||
+		len(embedding.Vector.Data) != dimensions {
 		return 0
 	}
 	score := coverWeight(dimensions)
