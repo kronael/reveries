@@ -2,10 +2,13 @@ package extractor
 
 import (
 	"bytes"
+	"fmt"
 	"image/jpeg"
 	"math"
 	"os"
 )
+
+const maxVibrantPixels = 100_000_000
 
 type vibrantPixels struct {
 	data          []uint8
@@ -39,6 +42,13 @@ func extractVibrantPalette(filename string) (vibrantPalette, error) {
 }
 
 func decodeVibrantJPEG(data []byte) (vibrantPixels, error) {
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return vibrantPixels{}, err
+	}
+	if int64(cfg.Width)*int64(cfg.Height) > maxVibrantPixels {
+		return vibrantPixels{}, fmt.Errorf("jpeg dimensions %dx%d exceed %d pixels", cfg.Width, cfg.Height, maxVibrantPixels)
+	}
 	img, err := jpeg.Decode(bytes.NewReader(data))
 	if err != nil {
 		return vibrantPixels{}, err
