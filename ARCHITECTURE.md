@@ -761,6 +761,11 @@ largest box in image pixels first, then by entry ID and face index.
 2. A group that gained a face absorbs each group under 0.92 of that distance.
    The larger group stays.
 
+Two faces in one photo are never one person: neither rule joins a face or a
+group to a group that has a face in the same photo. A
+[merge by hand](#names-and-merges) may join two such cards, since the person
+decides.
+
 [Search distances](go/internal/server/media_query.go) depend on the model
 name before `@`. Grouping skips unknown models. Comparisons require matching
 model, revision and dimensions. SFace skips faces centred in an animal box

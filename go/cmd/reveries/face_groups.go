@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ type faceCluster struct {
 	sum     []float64
 	squares float64
 	count   int
+	photos  map[string]bool
 	seed    string
 	changed bool
 }
@@ -47,10 +49,11 @@ func (face *candidateFace) key() string {
 	return face.id + "." + strconv.Itoa(face.index)
 }
 
-func newCluster(face query.Face) *faceCluster {
+func newCluster(face query.Face, photo string) *faceCluster {
 	return &faceCluster{
 		model: face.Model, sum: slices.Clone(face.Vector.Data),
 		squares: face.Vector.Norm * face.Vector.Norm, count: 1,
+		photos: map[string]bool{photo: true},
 	}
 }
 
@@ -60,6 +63,20 @@ func (cluster *faceCluster) add(other *faceCluster) {
 	}
 	cluster.squares += other.squares
 	cluster.count += other.count
+	maps.Copy(cluster.photos, other.photos)
+}
+
+func (cluster *faceCluster) sharesPhoto(other *faceCluster) bool {
+	small, large := cluster.photos, other.photos
+	if len(small) > len(large) {
+		small, large = large, small
+	}
+	for photo := range small {
+		if large[photo] {
+			return true
+		}
+	}
+	return false
 }
 
 func (cluster *faceCluster) meanSquaredDistance(other *faceCluster) float64 {
@@ -84,7 +101,8 @@ func nearestCluster(
 		if other == cluster || other.count == 0 {
 			continue
 		}
-		if distance := cluster.meanSquaredDistance(other); distance < minimum {
+		distance := cluster.meanSquaredDistance(other)
+		if distance < minimum && !cluster.sharesPhoto(other) {
 			nearest, minimum = other, distance
 		}
 	}
@@ -112,7 +130,7 @@ func (memory *faceMemory) groupWaiting() []*faceGroup {
 	memory.mergeClusters()
 	if len(memory.waiting) == 0 {
 		for _, cluster := range memory.clusters {
-			cluster.sum = nil
+			cluster.sum, cluster.photos = nil, nil
 		}
 		memory.clusters, memory.waiting = nil, nil
 	}
@@ -153,10 +171,10 @@ func (memory *faceMemory) load(entries []*query.Entry) {
 			}
 			candidate.cluster = kept[group]
 			if candidate.cluster == nil {
-				candidate.cluster = newCluster(face)
+				candidate.cluster = newCluster(face, id)
 				kept[group] = candidate.cluster
 			} else {
-				candidate.cluster.add(newCluster(face))
+				candidate.cluster.add(newCluster(face, id))
 			}
 			if group.seed == candidate.key() {
 				candidate.cluster.seed = group.seed
@@ -180,7 +198,7 @@ func (memory *faceMemory) load(entries []*query.Entry) {
 }
 
 func (memory *faceMemory) addFace(face *candidateFace) {
-	single := newCluster(face.entry.Faces()[face.index])
+	single := newCluster(face.entry.Faces()[face.index], face.id)
 	face.cluster = nearestCluster(memory.clusters, single, faceJoinScale)
 	if face.cluster == nil {
 		face.cluster = single
@@ -230,10 +248,7 @@ func listGroups(faces []*candidateFace) []*faceGroup {
 		if members[face.cluster] == nil {
 			members[face.cluster] = map[*query.Entry]int{}
 		}
-		index, found := members[face.cluster][face.entry]
-		if !found || face.index < index {
-			members[face.cluster][face.entry] = face.index
-		}
+		members[face.cluster][face.entry] = face.index
 		if face.width >= minSeedFaceWidth &&
 			(seeds[face.cluster] == nil || face.cluster.seed == face.key()) {
 			seeds[face.cluster] = face

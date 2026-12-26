@@ -278,11 +278,6 @@ func TestGroupFacesSeparatesTwoPersonsAndKeepsModelsApart(t *testing.T) {
 
 func TestGroupFacesListsThreePhotosNotTwo(t *testing.T) {
 	entries := peopleEntries(t)[:3]
-	entries[0].Fields["faces"] = []any{
-		peopleFace(peopleModel, 0, 0.1, 0.1),
-		peopleFace(peopleModel, 0.1, 0.1, 0.1),
-		peopleFace(peopleModel, 0.2, 0.1, 0.1),
-	}
 	if groups := new(faceMemory).group(entries[:2]); len(groups) != 0 {
 		t.Fatalf("two photos give %d groups", len(groups))
 	}
@@ -291,6 +286,62 @@ func TestGroupFacesListsThreePhotosNotTwo(t *testing.T) {
 	}
 	if groups := new(faceMemory).group(entries[:1]); len(groups) != 0 {
 		t.Fatalf("one photo gives %d groups", len(groups))
+	}
+}
+
+// Three like faces in each of three photos are three people, not one.
+func TestTwoFacesOfOnePhotoAreNeverOnePerson(t *testing.T) {
+	var entries []*query.Entry
+	for id := range 3 {
+		entries = append(entries, peopleEntry(t, id+1,
+			peopleFace(peopleModel, 0, 0.3, 0.3),
+			peopleFace(peopleModel, 0.1, 0.2, 0.2),
+			peopleFace(peopleModel, 0.2, 0.1, 0.1)))
+	}
+	memory := new(faceMemory)
+	groups := memory.group(entries)
+	if len(groups) != 3 {
+		t.Fatalf("groups = %d, want 3", len(groups))
+	}
+	for index, group := range groups {
+		for _, entry := range entries {
+			if got := group.members[entry]; got != index {
+				t.Fatalf("group %d holds face %d, want %d", index, got, index)
+			}
+		}
+	}
+	for _, face := range memory.faces {
+		if face.cluster.sum != nil || face.cluster.photos != nil {
+			t.Fatalf("%s keeps its grouping memory", face.key())
+		}
+	}
+}
+
+// Two groups of three photos join, unless one photo holds both.
+func TestGroupsSharingAPhotoStayApart(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		shared bool
+		cards  int
+	}{{"apart", false, 1}, {"together", true, 2}} {
+		t.Run(test.name, func(t *testing.T) {
+			var entries []*query.Entry
+			for id := range 3 {
+				entries = append(entries,
+					peopleEntry(t, id+1, peopleFace(peopleModel, 0, 0.3, 0.3)),
+					peopleEntry(t, id+11, peopleFace(peopleModel, 0.98, 0.2, 0.2)))
+			}
+			if test.shared {
+				entries = append(entries, peopleEntry(t, 20,
+					peopleFace(peopleModel, 0, 0.1, 0.1),
+					peopleFace(peopleModel, 0.98, 0.1, 0.1)))
+			}
+			entries = append(entries,
+				peopleEntry(t, 30, peopleFace(peopleModel, 0.49, 0.05, 0.05)))
+			if groups := new(faceMemory).group(entries); len(groups) != test.cards {
+				t.Fatalf("cards = %d, want %d", len(groups), test.cards)
+			}
+		})
 	}
 }
 

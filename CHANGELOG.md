@@ -68,6 +68,8 @@ To move an existing gallery to this version, follow the
   total points. Comparing all faces in a group reduces duplicate cards and
   mixed identities. Cards fill in batches after startup and can change.
   New photos join existing groups.
+- Two faces in one photo now always count as two people, so relatives who
+  appear together get their own cards.
 - People is one grid of faces over all years, three in a row on a phone,
   instead of rows per year. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.
