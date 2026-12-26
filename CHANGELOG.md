@@ -45,7 +45,7 @@
 - `reveries --version` prints the version of a tagged build.
 - A configuration with `server.auth` but no users stops the server, because it would be open to everyone; only `server.auth.public.filter` without rules or a sign-in provider starts without users.
 - `/api/database.json` answers 400 to an `offset` or `limit` that is not a number, to an `offset` below 0 and to a `limit` below 1. A `limit` from 1 to 9 gives that many entries.
-- The gallery stops at start instead of guessing, and says what to write: a configuration file named by `--config` or `REVERIES_CONFIG` that cannot be read, a `.json` file that is not JSON, a second YAML document, a key written twice, a section or directory key of the wrong type, `sources` that is no list, an empty `server.auth`, an unknown `{...}` in `storage.dir`, `database.file`, `events.file`, `server.auth.usersFile` or `geonames`, two sources with one index, an argument that is not a flag, a bad port or prefix, or a removed variable.
+- The gallery stops at start instead of guessing, and says what to write: a configuration file named by `--config` or `REVERIES_CONFIG` that cannot be read, a `.json` file that is not JSON, a second YAML document, a key written twice, a section or directory key of the wrong type, `sources` that is no list, an empty `server.auth`, an unknown `{...}` in `sources[].index`, `sources[].excludeFromFile`, `storage.dir`, `database.file`, `events.file`, `server.auth.usersFile` or `geonames`, two sources with one index, an argument that is not a flag, a bad port or prefix, or a removed variable.
 - `reveries --version` comes before a command; after one it fails.
 - The logo is the ringed fern aura of the author's picture, in black and green.
 

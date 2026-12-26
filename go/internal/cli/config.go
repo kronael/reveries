@@ -446,9 +446,17 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 	resolveOne := func(value string) string {
 		return inConfigDir(replaceVars(value, configDir, cacheDir))
 	}
+	resolveKnown := func(key, value string) (string, error) {
+		resolved := resolveOne(value)
+		if strings.Contains(resolved, "{") {
+			return "", fmt.Errorf("%s %q has an unknown placeholder: write {baseDir}, {configDir}, "+
+				"{cacheDir}, {configPrefix} or the path itself", key, resolved)
+		}
+		return resolved, nil
+	}
 
 	if sources, ok := config["sources"].([]any); ok {
-		for _, entry := range sources {
+		for position, entry := range sources {
 			source, ok := entry.(map[string]any)
 			if !ok {
 				continue
@@ -458,13 +466,20 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 				source["dir"] = dir
 			}
 			if file, ok := source["excludeFromFile"].(string); ok && file != "" {
-				source["excludeFromFile"] = resolveOne(file)
+				resolved, err := resolveKnown(fmt.Sprintf("sources[%d].excludeFromFile", position), file)
+				if err != nil {
+					return err
+				}
+				source["excludeFromFile"] = resolved
 			}
 			if idx, ok := source["index"].(string); ok {
-				if strings.Contains(idx, "{basename(dir)}") {
-					idx = strings.ReplaceAll(idx, "{basename(dir)}", filepath.Base(strOf(source["dir"])))
+				// the photo folder's own name may hold braces
+				key := fmt.Sprintf("sources[%d].index", position)
+				if _, err := resolveKnown(key, strings.ReplaceAll(idx, "{basename(dir)}", "x")); err != nil {
+					return err
 				}
-				source["index"] = resolveOne(idx)
+				name := filepath.Base(strOf(source["dir"]))
+				source["index"] = resolveOne(strings.ReplaceAll(idx, "{basename(dir)}", name))
 			}
 		}
 	}
@@ -472,14 +487,16 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 		"storage.dir", "database.file", "events.file",
 		"extractor.geoReverse.geonames", "server.auth.usersFile",
 	} {
-		if err := resolveNestedPath(config, resolveOne, key); err != nil {
+		if err := resolveNestedPath(config, resolveKnown, key); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func resolveNestedPath(config map[string]any, resolve func(string) string, key string) error {
+func resolveNestedPath(
+	config map[string]any, resolve func(key, value string) (string, error), key string,
+) error {
 	names := strings.Split(key, ".")
 	current := config
 	for _, name := range names[:len(names)-1] {
@@ -494,10 +511,9 @@ func resolveNestedPath(config map[string]any, resolve func(string) string, key s
 	if !ok || value == "" {
 		return nil
 	}
-	resolved := resolve(value)
-	if strings.Contains(resolved, "{") {
-		return fmt.Errorf("%s %q has an unknown placeholder: write {baseDir}, {configDir}, "+
-			"{cacheDir}, {configPrefix} or the path itself", key, resolved)
+	resolved, err := resolve(key, value)
+	if err != nil {
+		return err
 	}
 	current[last] = resolved
 	return nil

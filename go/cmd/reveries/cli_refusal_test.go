@@ -164,6 +164,8 @@ func TestCLIRefusesAnUnknownPlaceholder(t *testing.T) {
 		"events.file":                   "events: {file: '{ configDir}/events.db'}\n",
 		"extractor.geoReverse.geonames": "extractor: {geoReverse: {geonames: '{nope}'}}\n",
 		"server.auth.usersFile":         "server: {auth: {usersFile: '{storage.dir}/users.yml'}}\n",
+		"sources[0].index":              "sources: [{dir: ., index: '{HOME}/photos.idx'}]\n",
+		"sources[0].excludeFromFile":    "sources: [{dir: ., excludeFromFile: '{dir}/private'}]\n",
 	}
 	for key, body := range tests {
 		t.Run(key, func(t *testing.T) {
@@ -184,8 +186,11 @@ func TestCLIKeepsBracesInAPhotoFolderName(t *testing.T) {
 	writeContractFile(t, filepath.Join(photos, "note.txt"), "")
 	writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"),
 		"sources: ['"+photos+"']\n")
-	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil {
-		t.Fatal(err)
+	var index string
+	runtime.serve = func(launch serverLaunch) error { index = launch.Config.Sources[0].Index; return nil }
+	err := runCLI(context.Background(), []string{"serve"}, runtime)
+	if err != nil || filepath.Base(index) != "{2019}.idx" {
+		t.Fatalf("index = %q, error = %v", index, err)
 	}
 }
 
