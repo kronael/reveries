@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 var sourceJPEG = []byte{
@@ -483,6 +485,21 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 		)
 		if status != http.StatusOK || !strings.Contains(string(body), "reveries") {
 			t.Errorf("asset at %q = %d %s", prefix, status, body)
+		}
+	}
+}
+
+// Escaped, a letter outside ASCII is three times its length, and a page sends
+// its own address too.
+func TestTheLongestQueryFitsARequest(t *testing.T) {
+	server := httptest.NewServer(newRoutes(t, ""))
+	defer server.Close()
+	escaped := url.QueryEscape(`"` + strings.Repeat("é", (query.MaxLength-2)/2) + `"`)
+	for _, path := range []string{"/api/database.json?q=", "/api/search.json?q="} {
+		status, _, body := httpCall(t, server.Client(), http.MethodGet, server.URL+path+escaped, "",
+			map[string]string{"Referer": server.URL + "/search/" + escaped})
+		if status != http.StatusOK {
+			t.Errorf("%s%d bytes = %d %.200s", path, len(escaped), status, body)
 		}
 	}
 }

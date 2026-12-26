@@ -39,6 +39,7 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		t.Fatalf("build real executable: %v\n%s", err, output)
 	}
 
+	t.Setenv("HOME", t.TempDir())
 	processDir := t.TempDir()
 	if output := runGalleryProcess(t, binary, processDir, nil, "--version"); output != "1.20.0\n" {
 		t.Fatalf("version = %q", output)

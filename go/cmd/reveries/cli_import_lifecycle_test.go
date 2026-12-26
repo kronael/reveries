@@ -392,7 +392,8 @@ func TestCLIImportUsesCachedDescriptorWhileServiceIsDown(t *testing.T) {
 	databaseFile := filepath.Join(runtime.workingDir, "database.db")
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 	config := fmt.Sprintf(
-		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\npluginManager:\n  plugins:\n    - url: %q\n",
+		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\npluginManager:\n  plugins:\n    - url: %q\n"+
+			"extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}\n",
 		sourceDir, indexFile, storageDir, databaseFile, service.URL,
 	)
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {

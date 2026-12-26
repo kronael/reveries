@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,7 +115,7 @@ func TestCLIServerPrecedenceFlagBeforeEnvBeforeFileBeforeDefault(t *testing.T) {
 	launch := func(t *testing.T, args []string, env map[string]string) serverLaunch {
 		t.Helper()
 		runtime := testCLIRuntime(t)
-		runtime.env = env
+		maps.Copy(runtime.env, env)
 		var got serverLaunch
 		runtime.serve = func(l serverLaunch) error { got = l; return nil }
 		if err := runCLI(context.Background(), args, runtime); err != nil {
@@ -271,7 +272,7 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 	return cliRuntime{
 		out:        &bytes.Buffer{},
 		err:        &bytes.Buffer{},
-		env:        map[string]string{},
+		env:        map[string]string{"HOME": dir},
 		workingDir: dir,
 		homeDir:    dir,
 		galleryDir: dir,

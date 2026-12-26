@@ -31,6 +31,15 @@ The web shows a photo's time in the zone of the browser
 - **Status:** open: showing UTC would shift the hour of every phone photo, so a
   fix has to group by the local day of the photo.
 
+### RV264 — Ctrl-C during the last photo of an import exits 1, not 130 (2026-12-26)
+
+`extractor.RunPipeline` (`go/internal/extractor/pipeline.go`) returns the
+cancellation only while photos still wait in its queue. Cancelled after the last
+one started, it reports `extraction failed` and records the photo as a failure.
+
+- **Severity:** low
+- **Status:** open, no fix yet.
+
 ## Long-term technical debt
 
 Accepted costs. Pay one down when its trigger fires.
