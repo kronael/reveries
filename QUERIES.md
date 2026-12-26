@@ -265,10 +265,12 @@ without calling inference or relying on a result it controls.
 
 Image and text embeddings must agree on model, version, revision and dimensions.
 Two missing revisions match. SigLIP includes the checkpoint revision in
-`version`. An entry without an embedding cannot match a description.
-An explicit semantic query reports an incompatible entry and the conflicting
-identities. Similar-image search can fall back to two legacy `similarityHash`
-values. It never compares one with a SigLIP vector.
+`version`. An entry without an embedding cannot match a description. One entry
+with an incompatible embedding fails an explicit `semantic:` query with HTTP
+400. The error names the entry and both identities. After a checkpoint change
+such queries fail until every entry has a new embedding. Similar-image search
+can fall back to two legacy `similarityHash` values. It never compares one with
+a SigLIP vector.
 
 Face descriptors need the same full `descriptorModel` and dimensions.
 A missing name means `face-api`. See [People](ARCHITECTURE.md#people-adds-faces-to-groups)
@@ -313,7 +315,7 @@ The browser shows an alert and offers Retry.
 
 The following limits each give HTTP 400 if exceeded.
 
-- One `q` parameter on `/api/database.json`.
+- One `q` parameter per request.
 - 65,536 bytes and 500 conditions. A word, comparison, list, range or function
   counts once. List values do not count separately. A failed parse read as
   plain words counts once.
@@ -323,8 +325,9 @@ The following limits each give HTTP 400 if exceeded.
 
 Unsupported comparisons, lists, `exists` and `count` also give HTTP 400,
 even in `unknown:value tag:holiday` or `not unknown:value`.
-Comparison errors include `Unknown cmp mapping. key=<key>, op=<op>`.
-The database route adds `Failed to filter database with query`.
+On search routes the message is `Search does not understand “<key>:”.` with a
+hint. The database route answers `Failed to filter database with query` and
+`Unknown cmp mapping. key=<key>, op=<op>`.
 An unknown sort key uses a constant score and falls back to date order.
 Plugin preparation can reject a query, including a failed embedding request.
 
