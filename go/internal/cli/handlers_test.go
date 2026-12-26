@@ -28,17 +28,12 @@ func TestLoadConfigPrefersTheNamedFile(t *testing.T) {
 
 func TestCommandRequiredPathsCoverEveryPreparedCommand(t *testing.T) {
 	commands := []string{
-		"database", "storage", "extractor", "server", "export", "plugin",
+		"database", "storage", "extractor", "server", "export",
 	}
 	for _, command := range commands {
 		paths, known := CommandRequiredPaths(command)
-		if !known {
+		if !known || len(paths) == 0 {
 			t.Errorf("%s has no required paths", command)
-			continue
-		}
-		// Every required path must be reachable by an argument or a default.
-		if command == "plugin" && len(paths) != 0 {
-			t.Errorf("plugin required paths = %v, want none", paths)
 		}
 	}
 	if _, known := CommandRequiredPaths("unknown"); known {
@@ -87,16 +82,6 @@ func TestPrepareCommandReportsAMissingRequiredPath(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "storage.dir") {
 		t.Errorf("error = %v, want the missing storage directory", err)
-	}
-
-	// A command with nothing required passes on an empty configuration.
-	pluginConfig := PreparedCommand{Config: map[string]any{
-		"createPlugin": map[string]any{"baseDir": "/base"},
-	}}
-	if err := PrepareCommand(
-		"plugin", pluginConfig, map[string]any{}, CommandPreparation{},
-	); err != nil {
-		t.Errorf("prepare plugin: %v", err)
 	}
 }
 

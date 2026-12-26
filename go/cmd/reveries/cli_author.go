@@ -10,35 +10,11 @@ import (
 	"os"
 	"strings"
 
-	galleryplugin "github.com/kronael/reveries/go/internal/plugin"
 	"golang.org/x/term"
 )
 
 func stdinInteractive() bool {
 	return term.IsTerminal(int(os.Stdin.Fd()))
-}
-
-func runPluginCreateCLI(invocation cliInvocation, runtime cliRuntime) error {
-	name := stringValue(invocation.values["name"], "")
-	if name == "" {
-		return fmt.Errorf("plugin create requires --name")
-	}
-	directory, err := galleryplugin.Create(galleryplugin.CreateOptions{
-		Name: name, BaseDir: stringValue(invocation.values["dir"], "plugins"),
-		SourceType:   stringValue(invocation.values["sourceType"], "vanilla"),
-		Environments: stringValues(invocation.values["environment"]),
-		Modules:      stringValues(invocation.values["modules"]),
-		Force:        boolValue(invocation.values["force"], false),
-	})
-	if err != nil {
-		return err
-	}
-	kind, err := galleryplugin.ScaffoldKind(stringValue(invocation.values["sourceType"], "vanilla"))
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(runtime.out, "created %s Go plugin scaffold %s; backend JavaScript is not loaded at runtime\n", kind, directory)
-	return err
 }
 
 func runInteractiveCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {

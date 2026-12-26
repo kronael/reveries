@@ -68,7 +68,6 @@ func prepareCommandContract(
 		"{{LOG_FILE}}":     filepath.Join(root, "gallery.log"),
 		"{{ORPHAN}}":       "",
 		"{{PEER_URL}}":     "",
-		"{{PLUGIN_DIR}}":   filepath.Join(root, "plugins"),
 		"{{ROOT}}":         root,
 		"{{SOURCE}}":       source,
 		"{{STORAGE}}":      storageDir,
@@ -139,8 +138,6 @@ func prepareCommandContract(
 	case "plugin-default", "plugin-list", "plugin-ls", "plugin-plugins",
 		"plugin-list-plugins", "plugin-ls-plugins":
 		prepared.verify = prepareContractPluginPeer(t, values)
-	case "plugin-create":
-		prepared.directory = repoRoot
 	}
 	return prepared
 }

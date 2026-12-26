@@ -77,7 +77,6 @@ var commandRequiredPaths = map[string][]string{
 	"extractor": {"fileIndex.files", "storage.dir"},
 	"server":    {"database.file", "events.file", "storage.dir"},
 	"export":    {"database.file", "storage.dir", "export.dir"},
-	"plugin":    {},
 }
 
 // CommandRequiredPaths reports what the given command needs set before it runs.

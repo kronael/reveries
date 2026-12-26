@@ -52,14 +52,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "query", Path: "export.query"},
 		{Arg: "edit", Path: "export.disableEdit", Transform: ArgTransformNegate},
 	},
-	"plugin": {
-		{Arg: "name", Path: "createPlugin.name"},
-		{Arg: "dir", Path: "createPlugin.baseDir"},
-		{Arg: "modules", Path: "createPlugin.modules"},
-		{Arg: "sourceType", Path: "createPlugin.sourceType"},
-		{Arg: "force", Path: "createPlugin.force"},
-		{Arg: "environment", Path: "createPlugin.environments"},
-	},
 	"extractor": {
 		{Arg: "index", Path: "fileIndex.files"},
 		{Arg: "checksumFrom", Path: "fileIndex.minChecksumDate"},

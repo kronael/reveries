@@ -21,8 +21,6 @@ func TestContractS13ToS17CommandInventory(t *testing.T) {
 		{name: "storage purge", args: []string{"storage", "purge", "--dry-run"}, path: "storage purge", want: map[string]any{"dryRun": true}},
 		{name: "export metadata", args: []string{"export", "meta", "--dry-run", "--changes-after", "2026-01-02T03:04:05Z"}, path: "export meta", want: map[string]any{"dryRun": true, "changesAfter": "2026-01-02T03:04:05Z"}},
 		{name: "interactive", args: []string{"interactive", "--config", "gallery.yml"}, path: "interactive", want: map[string]any{"config": "gallery.yml"}},
-		{name: "compiled plugin", args: []string{"plugin", "create", "--name", "vision", "--sourceType", "go-compiled", "--modules", "extractor", "--environment", "browser"}, path: "plugin create", want: map[string]any{"name": "vision", "sourceType": "go-compiled", "modules": []any{"extractor"}, "environment": []any{"browser"}}},
-		{name: "service plugin", args: []string{"plugin", "create", "--name", "vision", "--sourceType", "go-service"}, path: "plugin create", want: map[string]any{"name": "vision", "sourceType": "go-service"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -151,28 +149,6 @@ func TestInteractiveBlankInitCancelsWithoutWriting(t *testing.T) {
 	}
 	if _, err := os.Stat(configFile); !os.IsNotExist(err) {
 		t.Fatalf("cancelled init wrote config: %v", err)
-	}
-}
-
-func TestCLIPluginCreateMapsLegacyFlagToCompiledGo(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	var output bytes.Buffer
-	runtime.out = &output
-	if err := runCLI(context.Background(), []string{
-		"plugin", "create", "--name", "vision", "--dir", runtime.workingDir,
-		"--sourceType", "typescript", "--environment", "browser",
-	}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(output.String(), "compiled Go plugin scaffold") ||
-		!strings.Contains(output.String(), "backend JavaScript is not loaded") {
-		t.Fatalf("output=%q", output.String())
-	}
-	if _, err := os.Stat(filepath.Join(runtime.workingDir, "vision", "register.go")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(runtime.workingDir, "vision", "browser", "plugin.ts")); err != nil {
-		t.Fatal(err)
 	}
 }
 

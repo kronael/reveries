@@ -49,6 +49,7 @@
 
 - `reveries fetch` — the single home server reads local source directories directly.
 - `reveries cast` — play photos on a TV through the browser slideshow (`GET /play`).
+- `reveries plugin create` and `pluginManager.dirs` — configure HTTP plugin services under `pluginManager.plugins`.
 
 ## [v0.1.8] — 20261207
 

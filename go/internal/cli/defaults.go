@@ -92,7 +92,6 @@ func ExpandConfigDefaults(
 	for key, value := range pluginManager {
 		plugins[key] = value
 	}
-	plugins["dirs"] = toArray(pluginManager["dirs"], []any{"plugins"})
 	plugins["plugins"] = toArray(pluginManager["plugins"], []any{})
 	config["pluginManager"] = plugins
 

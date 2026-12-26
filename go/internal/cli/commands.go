@@ -657,48 +657,6 @@ func AllCommands() []Command {
 			},
 			Subcommands: []Command{
 				{
-					Names:    []string{"create"},
-					Describe: "Create a new plugin",
-					Options: []Option{
-						{
-							Name:     "name",
-							Aliases:  []string{"n"},
-							Describe: "Plugin name",
-						},
-						{
-							Name:     "dir",
-							Aliases:  []string{"d"},
-							Describe: "Base directory of plugins. The plugin will be created as separate directory of given plugin name below",
-						},
-						{
-							Name:     "sourceType",
-							Aliases:  []string{"t"},
-							Default:  "vanilla",
-							Describe: "Source language type",
-						},
-						{
-							Name:     "environment",
-							Aliases:  []string{"e"},
-							Array:    true,
-							Default:  "server",
-							Describe: "Plugin environments",
-						},
-						{
-							Name:     "modules",
-							Aliases:  []string{"m"},
-							Array:    true,
-							Describe: "Plugin modules. Any set of extractor, database",
-						},
-						{
-							Name:     "force",
-							Aliases:  []string{"f"},
-							Boolean:  true,
-							Default:  false,
-							Describe: "Force plugin folder overwrite if exists",
-						},
-					},
-				},
-				{
 					Names:    []string{"list", "ls", "$0"},
 					Describe: "List plugins",
 					Subcommands: []Command{

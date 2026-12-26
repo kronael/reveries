@@ -153,8 +153,6 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runStoragePurgeCLI(invocation, runtime)
 	case "export meta":
 		runErr = runExportMetaCLI(invocation, runtime)
-	case "plugin create":
-		runErr = runPluginCreateCLI(invocation, runtime)
 	case "interactive":
 		runErr = runInteractiveCLI(ctx, invocation, runtime)
 	case "run init":
@@ -855,7 +853,7 @@ Commands:
   export      Export metadata sidecars
   interactive Open the command menu
   run         Initialize, import, or serve a gallery
-  plugin      List or create plugins`)
+  plugin      List plugins`)
 		return err
 	}
 	var help strings.Builder

@@ -9,7 +9,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
         "stderr": ""
       }
     },
@@ -301,19 +301,6 @@
       "source": "go/cmd/reveries/cli_plugin.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "READY service fixture\n", "stderr": ""}
-    },
-    {
-      "id": "plugin-create",
-      "argv": ["plugin", "create", "--name", "ledger", "--dir", "{{PLUGIN_DIR}}", "--sourceType", "go-compiled", "--modules", "extractor", "--environment", "browser"],
-      "owner": "S17",
-      "source": "go/cmd/reveries/cli_author.go",
-      "contract": "product",
-      "expected": {"exit": 0, "stdout": "created compiled Go plugin scaffold {{PLUGIN_DIR}}/ledger; backend JavaScript is not loaded at runtime\n", "stderr": ""},
-      "effects": [
-        {"path": "{{PLUGIN_DIR}}/ledger/register.go", "state": "file", "contains": "func Register"},
-        {"path": "{{PLUGIN_DIR}}/ledger/browser/plugin.ts", "state": "file", "contains": "ledger"},
-        {"path": "{{PLUGIN_DIR}}/ledger/go.mod", "state": "file", "minBytes": 1}
-      ]
     },
     {
       "id": "interactive",

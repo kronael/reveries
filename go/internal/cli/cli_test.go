@@ -477,8 +477,8 @@ func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
 	}
 
 	plugins := config["pluginManager"].(map[string]any)
-	if !reflect.DeepEqual(plugins["dirs"], []any{"plugins"}) {
-		t.Errorf("plugin dirs = %v", plugins["dirs"])
+	if !reflect.DeepEqual(plugins["plugins"], []any{}) {
+		t.Errorf("plugins = %v", plugins["plugins"])
 	}
 
 	logger := config["logger"].([]any)
@@ -540,14 +540,11 @@ func TestExpandConfigDefaultsReadsTheEnvironment(t *testing.T) {
 
 func TestExpandConfigDefaultsWrapsLoneListValues(t *testing.T) {
 	config := ExpandConfigDefaults(map[string]any{
-		"pluginManager": map[string]any{"dirs": "plugins"},
+		"pluginManager": map[string]any{"plugins": "./custom"},
 	}, map[string]string{})
 
 	plugins := config["pluginManager"].(map[string]any)
-	if !reflect.DeepEqual(plugins["dirs"], []any{"plugins"}) {
-		t.Errorf("dirs = %v", plugins["dirs"])
-	}
-	if !reflect.DeepEqual(plugins["plugins"], []any{}) {
+	if !reflect.DeepEqual(plugins["plugins"], []any{"./custom"}) {
 		t.Errorf("plugins = %v", plugins["plugins"])
 	}
 }
@@ -679,7 +676,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 		{command: "storage", subcommands: [][]string{{"purge"}}},
 		{command: "export", subcommands: [][]string{{"meta"}}},
 		{command: "run", subcommands: [][]string{{"init"}, {"server"}, {"import"}}},
-		{command: "plugin", subcommands: [][]string{{"create"}, {"list", "ls", "$0"}}},
+		{command: "plugin", subcommands: [][]string{{"list", "ls", "$0"}}},
 		{command: "extract"},
 		{command: "server"},
 	}
@@ -1048,7 +1045,7 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 
 func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
 	want := []string{
-		"database", "export", "extractor", "plugin", "storage", "server",
+		"database", "export", "extractor", "storage", "server",
 	}
 	if len(commandArgMappings) != len(want) {
 		t.Errorf("mapped commands = %v, want %v", commandArgMappings, want)
@@ -1176,7 +1173,7 @@ func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
 		"sources":       []any{map[string]any{"index": "/cfg/a.idx"}},
 		"fileIndex":     map[string]any{"files": []any{"/custom.idx"}},
 		"database":      map[string]any{"file": "/custom.db"},
-		"pluginManager": map[string]any{"plugins": []any{"/custom.js"}, "dirs": []any{"plugins"}},
+		"pluginManager": map[string]any{"plugins": []any{"/custom.js"}},
 	}
 	SetDatabaseDefaults(config, []any{"/base.js"}, "now")
 
@@ -1190,9 +1187,6 @@ func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
 	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
 	if !reflect.DeepEqual(plugins, []any{"/base.js", "/custom.js"}) {
 		t.Errorf("plugins = %v", plugins)
-	}
-	if config["pluginManager"].(map[string]any)["dirs"] == nil {
-		t.Error("the plugin dirs were dropped")
 	}
 }
 

@@ -178,16 +178,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "dirs": {
-          "description": "Plugin directories. `plugin create` writes a new plugin under the first one; the gallery does not load plugins from them",
-          "type": "array",
-          "examples": [
-            "plugins"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
         "plugins": {
           "description": "List of dedicated plugin files or plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
           "type": "array",

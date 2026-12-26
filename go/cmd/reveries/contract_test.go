@@ -108,7 +108,6 @@ var requiredCommandIDs = []string{
 	"index-stats",
 	"index-update",
 	"interactive",
-	"plugin-create",
 	"plugin-default",
 	"plugin-list",
 	"plugin-list-plugins",
