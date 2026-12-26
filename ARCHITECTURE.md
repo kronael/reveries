@@ -12,7 +12,7 @@ The [screens](SCREENS.md), [flows](FLOWS.md), [visual design](DESIGN.md), and
 | Component | Responsibility | Source |
 | --- | --- | --- |
 | Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
-| Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
+| Go internal packages | File formats, native media pipeline, queries, events, exports, plugin services, and HTTP contracts | [packages](go/internal) |
 | React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
 | Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application](inference-api/main.py), [service definitions](inference-api/services.py) |
 
@@ -75,7 +75,7 @@ The pipeline is index → extract → database → server.
 
 1. `index` walks source directories and creates or updates source indices.
 2. `extract` reads indices and writes previews and metadata under each source file's ID.
-3. `database create` groups media with sidecars and writes the catalogue.
+3. `database` groups media with sidecars and writes the catalogue.
 4. `serve` reads the catalogue, projects events, and serves the browser.
 
 [`reveries run import`](go/cmd/reveries/cli_import.go), server startup, and
@@ -513,7 +513,7 @@ reconnects.
 
 The server is the only writer while it runs. A hand edit happens at rest, and
 a comment does not survive a save. The configuration file is not the store,
-because it holds comments, environment references and command-line overlays.
+because it holds comments.
 A database is not the store, because there are five to fifty users.
 
 Users appears after Albums for signed-in users. Its rows list non-share users
@@ -657,8 +657,8 @@ Admin issues a link at `<publicUrl>join/<token>`, which redirects to
 lowercase letters, digits and single hyphens, or 26 random characters. A grant with
 the admin flag refuses a name. Revocation
 removes the invite and leaves created accounts active. Expired and spent
-invites stay revocable, even if a query extension needed by their filter is
-unavailable. Account saves display
+invites stay revocable, even if their filter cannot
+run. Account saves display
 names and pictures independently. Its picker pages through visible photos
 with a 128 px preview and checks visibility again on save.
 
@@ -1147,12 +1147,12 @@ unless a query or plugin sets an order. MCP search uses that database contract.
 An explicit `semantic:` term works on both paths. MCP forwards the query
 unchanged, so use `semantic:"<text>"` for semantic search through MCP.
 
-Compiled similar-image and face plugins resolve their seeds inside the same
+Similar-image and face search resolve their seeds inside the same
 user-filtered generation. Hidden and missing seeds both yield no matches.
 An unsupported comparison returns HTTP 400 with
 `Unknown cmp mapping. key=<key>, op=<op>`. The database route wraps this in
-`Failed to filter database with query`. A query whose parse passes 50,000
-Earley states also returns HTTP 400 (`query too complex`).
+`Failed to filter database with query`. A query of more than 65,536 bytes or
+500 conditions also returns HTTP 400.
 
 The [query reference](QUERIES.md) defines syntax, ordering, vector identity,
 model thresholds, and errors. See [search transforms](go/internal/server/search_query.go),

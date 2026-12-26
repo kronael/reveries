@@ -14,8 +14,7 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 ## Architecture
 
 - `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
-  compiled extensions, plugin-service integration, and the in-process MCP
-  endpoint.
+  plugin-service integration, and the in-process MCP endpoint.
 - `packages/webapp` is the React 19 and Vite frontend. It renders server
   pages through the `@home-gallery/webapp` package.
 - `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
@@ -136,7 +135,10 @@ The command prints the temporary gallery path and retains its logs.
 ## Configuration
 
 The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
-to select another file. `reveries.config-example.yml` is a minimal starting
+or pass `--config` to select another file; without them `REVERIES_CONFIG_DIR`, the
+working directory and `~/.config/reveries` are searched. A file, a key or a removed
+`REVERIES_` variable that would be ignored stops the start and says what to write.
+`reveries.config-example.yml` is a minimal starting
 point. `reveries.config.schema.json` is the complete contract.
 
 A path that starts with `./` resolves against the directory of the
@@ -172,7 +174,8 @@ users. Caption generation is deferred.
 
 The inference service also reads the text in a photo, for search and Details. After an
 upgrade, the next import reads the photos already in the gallery, which can take hours on a
-small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
+small computer. `extractor.apiServer.disable: [textRecognition]` turns this off; `faces`,
+`objects` and `semanticEmbeddings` in the same list turn those off.
 
 ### Places
 
@@ -320,13 +323,11 @@ password that it shows before the download; 7-Zip opens it on Windows. An album
 link gives the same for its album. `downloadable: false` on a source serves its
 previews only.
 
-## Extensions and plugins
+## Plugins
 
-In-process extensions are compiled Go packages registered in deterministic
-dependency order. An HTTP plugin is configured only by base URL. It declares
+An HTTP plugin is configured only by base URL. It declares
 its name, version, capabilities, schemas, hooks, and field paths through
 `GET /plugin.json`. It does not ship a mapper module. See the
-[compiled registry](go/internal/plugins/compiled.go) and
 [service adapter](go/internal/plugins/service.go).
 
 ## Tests

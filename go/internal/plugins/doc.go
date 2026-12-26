@@ -1,2 +1,3 @@
-// Package plugins registers compiled Go extensions and HTTP plugin services.
+// Package plugins runs a query through its query plugins and loads the HTTP
+// plugin services.
 package plugins

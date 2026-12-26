@@ -45,6 +45,8 @@
 - `reveries --version` prints the version of a tagged build.
 - A configuration with `server.auth` rules or a sign-in provider but no users stops the server, because it would be open to everyone.
 - `/api/database.json` answers 400 to an `offset` or `limit` that is not a number, to an `offset` below 0 and to a `limit` below 1. A `limit` from 1 to 9 gives that many entries.
+- The gallery stops at start instead of guessing, and says what to write: a configuration file named by `--config` or `REVERIES_CONFIG` that cannot be read, a `.json` file that is not JSON, a second YAML document, a key written twice, a section or directory key of the wrong type, `sources` that is no list, an empty `server.auth`, an unknown `{...}` in `storage.dir`, `database.file`, `events.file`, `server.auth.usersFile` or `geonames`, two sources with one index, an argument that is not a flag, a bad port or prefix, or a removed variable.
+- `reveries --version` comes before a command; after one it fails.
 - The logo is the ringed fern aura of the author's picture, in black and green.
 
 ### Fixed
@@ -59,20 +61,27 @@
 
 ### Removed
 
-- Arbitrary `{key.path}`, `{ENV_VAR}`, and `{basename(...)}` config interpolation, plus searching hidden dotfiles in `$HOME` and `/etc` — config files expand `~`, `./`, `{baseDir}`, `{configDir}`, `{cacheDir}`, and `{configPrefix}` in known paths and are searched via `--config`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, the working directory, and `~/.config/reveries`.
-- Command-line flags moved to the config file (`--log-level`, `--log-json-format`, `--print-port`, `--user`, `--ip-whitelist-rule`, and `run import` flags `--watch`, `--initial`, `--update`, `--small-files`) and per-option environment variables — set them in the config file; `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, `REVERIES_CACHE_DIR`, and `REVERIES_WEBAPP_DIR` stay.
-- `reveries index`, `reveries extract`, and `reveries database` — `reveries run import` runs all three stages.
-- `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes`, and `database.excludeFromFile` — set exclusion patterns on `sources[]` (or place `.galleryignore` in a folder).
-- `extractor.image.{previewSizes,previewQuality}`, `extractor.video.previewSize`, `extractor.stream.{skip,limit}`, `extractor.apiServer.concurrent`, the disable aliases `similarDetection`, `objectDetection`, and `faceDetection`, `server.{key,cert}`, `webapp.sources`, string entries in `pluginManager.plugins`, and the `file` logger (`--log-file`, `--log-file-level`) — remove these settings from config files; use a reverse proxy for HTTPS, HTTP plugin URLs, and container/console logs.
+- `{key.path}`, `{ENV_VAR}` and `{basename(...)}` in the configuration — a path may start with `~`, `.` or `./` and use `{baseDir}`, `{configDir}`, `{cacheDir}` and `{configPrefix}`; `sources[].index` may use `{basename(dir)}`.
+- The configuration search beside the program, in hidden files in `$HOME` and in `/etc` — `--config` or `REVERIES_CONFIG` names the file; without them `REVERIES_CONFIG_DIR`, the working directory, and `~/.config/reveries` are searched.
+- The flags `--log-level`, `--log-json-format`, `--user`, `--ip-whitelist-rule`, `--storage`, `--database`, `--events`, `--api-server`, `--api-server-timeout` and `run import --watch` — write `logger`, `server.auth.usersFile`, `server.auth.rules`, `storage.dir`, `database.file`, `events.file`, `extractor.apiServer` and `server.watchSources` in the configuration.
+- The flags `--print-port`, `--auto-config`, `--index`, `plugin list --json`, `run import --initial`, `--update`, `--small-files`, `--watch-delay`, `--watch-max-delay`, `--watch-poll-interval` and `--import-on-start`, every short flag but `-h` (`-c`, `-H`, `-p`, `-f`, `-n` and the others) and `plugin ls` — use the long flags and `plugin list`.
+- The variables `REVERIES_ADD_LIMITS`, `REVERIES_API_SERVER`, `REVERIES_API_SERVER_CONCURRENT`, `REVERIES_API_SERVER_TIMEOUT`, `REVERIES_AUTO_CONFIG`, `REVERIES_CERT`, `REVERIES_CHANGES_AFTER`, `REVERIES_CHECKSUM`, `REVERIES_CHECKSUM_FROM`, `REVERIES_CONCURRENT`, `REVERIES_DATABASE`, `REVERIES_DIRECTORY`, `REVERIES_DRY_RUN`, `REVERIES_EVENTS`, `REVERIES_EXCLUDE`, `REVERIES_EXCLUDE_FROM_FILE`, `REVERIES_EXCLUDE_IF_PRESENT`, `REVERIES_FORCE`, `REVERIES_FULL_VERSION`, `REVERIES_IMPORT_ON_START`, `REVERIES_IMPORT_SOURCES`, `REVERIES_INDEX`, `REVERIES_INITIAL`, `REVERIES_IP_WHITELIST_RULE`, `REVERIES_JOURNAL`, `REVERIES_JSON`, `REVERIES_KEEP`, `REVERIES_KEEP_KNOWN`, `REVERIES_KEY`, `REVERIES_LIMIT`, `REVERIES_LOG_FILE`, `REVERIES_LOG_FILE_LEVEL`, `REVERIES_LOG_JSON_FORMAT`, `REVERIES_LOG_LEVEL`, `REVERIES_LONG`, `REVERIES_MAX_FILESIZE`, `REVERIES_PREFIX`, `REVERIES_PRINT_PORT`, `REVERIES_REMOVE`, `REVERIES_SKIP`, `REVERIES_SMALL_FILES`, `REVERIES_SOURCE`, `REVERIES_STORAGE`, `REVERIES_UPDATE`, `REVERIES_USER`, `REVERIES_WATCH`, `REVERIES_WATCH_DELAY`, `REVERIES_WATCH_MAX_DELAY`, `REVERIES_WATCH_POLL_INTERVAL`, `REVERIES_WATCH_SOURCES` — the gallery does not start with one of them set and says what to write instead. `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, `REVERIES_CACHE_DIR`, `REVERIES_BASE_DIR`, `REVERIES_CONFIG_PREFIX` and `REVERIES_WEBAPP_DIR` stay.
+- `reveries index` (with `index stats`), `reveries extract` and `reveries database` (with `database remove`) — `reveries run import` reads, extracts and builds the database, and prints the counts. To drop photos, move them to Trash or exclude them on their source.
+- `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes` and `database.excludeFromFile` — set them on `sources[]`, or put `.galleryignore` in a folder.
+- `extractor.image.previewSizes`, `extractor.image.previewQuality`, `extractor.video.previewSize`, `extractor.stream.skip`, `extractor.stream.limit` and `extractor.apiServer.concurrent` — the built-in values apply.
+- `extractor.apiServer.disable: [similarDetection]`, `[objectDetection]` and `[faceDetection]` — write `semanticEmbeddings`, `objects` and `faces`.
+- `server.key` and `server.cert` (`--key`, `--cert`) — put a reverse proxy in front for HTTPS.
+- `webapp.sources` — remove it.
+- A plain URL string in `pluginManager.plugins` — write `- url: ...`.
+- The `file` logger (`logger[].file`, `--log-file`, `--log-file-level`) — read the log from the console or the container.
+- `/api/plugins.json` no longer lists `extensions`.
 - The Compose profile `extraction` and its `extract` service — the `reveries` service imports by itself.
-- `examples/`, a Perl plugin and an exclude file — `pluginManager.plugins` takes any HTTP plugin, and `--exclude-from-file` takes your own file.
+- `examples/`, a Perl plugin and an exclude file — `pluginManager.plugins` takes any HTTP plugin, and `sources[].excludeFromFile` takes your own file.
 - `INFERENCE_APPS`, `SIGLIP_MODEL`, `OBJECT_MODEL`, `FACE_DETECTOR_MODEL`, `FACE_RECOGNIZER_MODEL`, `TEXT_DETECTOR_MODEL`, `TEXT_RECOGNIZER_MODEL` and their `_REVISION` variables — the inference service serves `/embeddings` and `/vision` with the pinned models it ships.
 - `reveries fetch` — the single home server reads local source directories directly.
 - `reveries cast` — play photos on a TV through the browser slideshow (`GET /play`).
 - `reveries plugin create` and `pluginManager.dirs` — configure HTTP plugin services under `pluginManager.plugins`.
-- `reveries database remove` — move photos to Trash or exclude them in config and rebuild with `reveries database create`.
 - `reveries interactive` — running `reveries` without a command now prints `--help`.
-- `reveries index stats` — `reveries index update` and `reveries run import` print entry counts directly.
 - `scripts/migrate-to-siglip.sh` — `reveries run import` adds the missing vectors itself.
 - `POST /text-embed` — semantic search embeds queries on the server.
 - `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.

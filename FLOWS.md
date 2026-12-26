@@ -182,9 +182,8 @@ reveries run import --config reveries.config.yml
 ```
 
 The command reads configured sources and runs index, extract, and database in
-order. `--initial` processes progressively larger files. `--watch` keeps the
-source fingerprint under observation. The server can own the same lifecycle
-through `server.importSources` and `server.watchSources`. Sources:
+order, then ends. The server runs the same import at its start and watches the
+sources when `server.importSources` and `server.watchSources` are on. Sources:
 [import command](go/cmd/reveries/cli_import.go),
 [orchestrator](go/internal/pipeline/import.go), and
 [server lifecycle](go/cmd/reveries/serve.go).
@@ -231,9 +230,7 @@ the gallery executable.
 
 Reveries fetches the descriptor and schemas from the base URL. The service
 declares artifact suffixes and field paths. It never supplies executable mapper
-code. Compiled Go extensions register in process and follow deterministic
-dependency order. Sources: [service loader](go/internal/plugins/service.go),
-[compiled extensions](go/internal/plugins/compiled.go), and
+code. Sources: [service loader](go/internal/plugins/service.go) and
 [catalog command](go/cmd/reveries/cli_plugin.go).
 
 **Success:** The registry reports the service ready. Extraction writes valid

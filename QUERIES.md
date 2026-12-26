@@ -11,7 +11,6 @@ vector comparisons, and ordering.
 | `GET /api/search.json` and `/api/suggest.json` | Bare text matches names, tags, folders, places, dates and text in the photo, and what a picture shows. Structured fields filter metadata |
 | `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
 | MCP `search` | Uses the database API contract |
-| CLI query options | Use Go query execution with the command's compiled plugin context |
 
 The [search transforms](go/internal/server/search_query.go),
 [database handler](go/cmd/reveries/database.go), and
@@ -35,8 +34,8 @@ For example, `tag:a or tag:b type:image` means `(tag:a or tag:b) and type:image`
 
 Keywords accept all-lowercase or all-uppercase spelling. Mixed forms such as `Order BY` do not parse.
 Field names are case-sensitive. Use the spelling in the tables below.
-See the executable [native grammar](go/internal/query/grammar.go) and [parser
-tests](go/internal/query/parser_test.go).
+See the [parser](go/internal/query/parser.go) and its
+[tests](go/internal/query/parser_test.go).
 
 ## Comparison operators
 
@@ -50,7 +49,7 @@ tests](go/internal/query/parser_test.go).
 The parser accepts every comparison symbol for every identifier.
 The executor supports only the combinations in this reference.
 Unsupported combinations follow the [unknown-expression behavior](#errors-and-unknown-expressions).
-Plugins define their own operators. Semantic search requires `semantic:`.
+Semantic search requires `semantic:`.
 `semantic = "text"` does not request an embedding.
 
 ## Fields
@@ -308,12 +307,10 @@ See [semantic preparation](go/internal/server/semantic.go),
 [vector identity](go/internal/query/vectors.go), and
 [metadata text](go/internal/query/stringify_entry.go).
 
-Compiled Go plugins can add query keys or searchable text and are registered in
-deterministic dependency order. HTTP plugins are configured only by base URL.
-They declare extraction capabilities, schemas, and entry field paths through
-`GET /plugin.json`. They do not ship mapper code or add browser handlers. See
-the [compiled registry](go/internal/plugins/compiled.go), [service
-adapter](go/internal/plugins/service.go), and
+HTTP plugins are configured only by base URL. They declare extraction
+capabilities, schemas, and entry field paths through `GET /plugin.json`. They do
+not ship mapper code, add query keys or add browser handlers. See the [service
+adapter](go/internal/plugins/service.go) and the
 [query executor](go/internal/server/query_executor.go).
 
 ## Errors and unknown expressions
