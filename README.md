@@ -1,58 +1,64 @@
 # Reveries
 
-Reveries is a self-hosted photo and video gallery. Browse your library,
-find photos with descriptions or filters, and add tags for later retrieval.
+Reveries is a photo and video gallery for people who keep their files on their own server.
+[Install it with Docker](INSTALL.md) or [try a separate demo library](#build-an-isolated-demo-gallery).
 
 Reveries derives from [HomeGallery](https://github.com/xemle/home-gallery).
 It keeps HomeGallery's file-based data formats and React browser. A native Go
 backend and CLI serve the gallery with local SigLIP text-to-image search.
 
-See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
-[screens and states](SCREENS.md), [visual design](DESIGN.md), and the
-[query language](QUERIES.md).
+## What you can do
 
-## Architecture
+- Browse by year, folder or place. Open a trip as a story or play any photo list as a slideshow.
+- [Search](QUERIES.md) for a date or tag, describe a picture or find photos like it.
+  People groups faces so you can name a group once.
+- Comment on a photo or add tags. Keep personal tags with Add to my tags.
+  In Users, choose whose tags to see alongside yours.
+- Share one photo, give someone a read-only album link or invite them to join.
+  [Access settings](INSTALL.md#access) control sign-in and which photos each person sees.
+- Download originals individually or as a password-protected ZIP. Admins can
+  move originals on writable sources. **Trash deletes files after 180 days.**
 
-- `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
-  plugin-service integration, and the in-process MCP endpoint.
-- `packages/webapp` is the React 19 and Vite frontend. It renders server
-  pages through the `@home-gallery/webapp` package.
-- `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,
-  object detection, and face descriptors. One process mounts the embeddings
-  and vision sub-apps.
-- `tests/e2e` contains independent HTTP, browser, and whole-flow tests.
+See [how to use and run the gallery](FLOWS.md), [screens](SCREENS.md)
+and [visual design](DESIGN.md). Check [known limits](BUGS.md) before importing a large library.
 
-Go runs queries against one immutable gallery generation and returns thin
-search pages, suggestions, and individual entries. React renders those results
-and refreshes its loaded window after server events. A bounded answer map keeps
-search pages until the next database
-([ARCHITECTURE.md](ARCHITECTURE.md#serving-generations)). RV169 in [BUGS.md](BUGS.md) records the measured latency
-gap at 100,000 entries.
+## Build an isolated demo gallery
 
-Node is required to build and test the browser. It is not part of the product
-runtime. The runtime image contains the Go executable, the built webapp, media
-tools, schemas, examples, and license notices.
+Run from the repository root with standard-library Python, ExifTool, FFmpeg
+and libvips with a HEIC encoder. Start [inference](inference-api/README.md)
+first for full coverage. The demo uses [licensed Wikimedia Commons media](tests/fixtures/demo/manifest.json).
+The first import downloads city names into `geonames/` in the demo directory.
 
-The pipeline is index → extract → database → server. `reveries run import`
-runs the first three stages in batches. By default, the server imports on
-startup and watches sources for later changes. It reloads the database and
-event file and keeps the last good generation if a reload fails.
+```sh
+DEMO_DIR=/path/to/demo make demo-set
+reveries run import --config /path/to/demo/reveries.config.json
+reveries serve --config /path/to/demo/reveries.config.json
+```
 
-The native server supplies sign-in with a passkey, a password, Google, Facebook or any
-OpenID Connect service, per-user and public query filters, an admin page and an account page,
-URL-prefix mounting, browser event streaming, original source access, durable
-tags, and a slideshow that plays any photo list. Tags and exact source
-directories group photos. Its Streamable HTTP MCP endpoint exposes four tools:
-`search`, `get_entry`, `tag`, and `plugins`.
+Open `http://127.0.0.1:49189`. The demo requires a manual import and leaves
+source watching off. Use a fresh directory for a different configuration.
+Reruns check cached sources and outputs and stop if photos or settings differ.
 
-- People groups faces automatically and lets you name a group once.
-- Users shows each user's tags and lets you choose whose tags appear elsewhere.
-  The Tag panel's Add to my tags adds personal tags.
+| Variable | Default |
+| --- | --- |
+| `DEMO_PORT` | `49189` |
+| `DEMO_INFERENCE_URL` | `http://127.0.0.1:49180` for both model services |
+| `DEMO_DIR` | `${XDG_DATA_HOME:-$HOME/.local/share}/reveries/demo` |
+| `DEMO_CACHE` | `${XDG_CACHE_HOME:-$HOME/.cache}/reveries/demo` |
+
+`DEMO_DIR` holds the photos and all gallery data, including settings and runtime cache.
+`DEMO_OFFLINE=1 make demo-set` needs a complete source cache in `DEMO_CACHE`.
+The script also accepts `--offline`. Allow 50 MB for sources, 65 MB for photos
+and 16 MB per temporary file. Model weights and previews need extra space.
+`manifest.json` records hashes and transformations. `ATTRIBUTION.md`
+records each output's source, author, license, and changes.
+
+For [demo checks and browser tests](tests/e2e/README.md), use a disposable gallery.
 
 ## Development
 
-Use Node 22.23.2, pnpm 10.14.0, Go 1.27.5, and the Python version managed by
-`uv`:
+Use Node 22.23.2, pnpm 10.14.0, Go 1.27.5 and Python 3.13 managed by `uv`.
+You need Node to build and test the browser only.
 
 ```sh
 make prepare
@@ -61,324 +67,10 @@ make test
 make right
 ```
 
-`make test` runs race-enabled Go, browser utility,
-and model-free inference tests. The root targets also cover strict
-Go, Python, and React checks, component tests, and disposable whole flows.
-`make test-all` adds the build, server latency, component, whole-flow,
-real-model, and pipeline checks. The measured RV169 latency gap remains open.
-Those checks need more time, memory, media tools, and browser dependencies than
-the fast suite.
-
-Edit `reveries.config.schema.json` directly for configuration schema changes.
-
-## Build an isolated demo gallery
-
-`make demo-set` creates a gallery from [licensed Wikimedia Commons media](tests/fixtures/demo/manifest.json).
-Run from the repository root with standard-library Python, ExifTool, FFmpeg,
-and libvips with a HEIC encoder. Full coverage needs real embedding, face, and object models.
-Start inference first. Places needs city names: the first import downloads the GeoNames
-files into `geonames/` in the demo directory.
-
-```sh
-DEMO_DIR=/path/to/demo make demo-set
-reveries run import --config /path/to/demo/reveries.config.json
-reveries serve --config /path/to/demo/reveries.config.json
-```
-
-Open `http://127.0.0.1:49189`. `DEMO_PORT` changes the port.
-`DEMO_INFERENCE_URL` defaults to `http://127.0.0.1:49180` for `/embeddings`
-and `/vision`. Import runs manually. The server does not import or watch sources.
-`DEMO_DIR` defaults to `${XDG_DATA_HOME:-$HOME/.local/share}/reveries/demo`.
-Photos, indexes, storage, database, events, configuration, logs, and runtime cache
-stay there. `DEMO_CACHE` defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/reveries/demo`.
-Budgets are 50 MB for sources, 65 MB for photos, and 16 MB per temporary file.
-Model weights and runtime previews need separate space.
-Reruns verify cached sources and outputs. `DEMO_OFFLINE=1 make demo-set` needs
-a complete source cache. The script also accepts `--offline` directly.
-Changed photos or configuration stop the run. Use a new directory for another
-profile. `manifest.json` records hashes and transformations. `ATTRIBUTION.md`
-records each output's source, author, license, and changes.
-
-- Open Years and Albums. Compare `trips/beach` and `family/beach`, People
-  Demo A/B and automatic face groups from the recurring astronauts, Trips Paris,
-  and Places. Open an Unnamed person card and use Name this person.
-  Compare Paris clusters and distant beach map markers.
-- Search plain words such as `dog on a beach`, a tag, a folder or a date. `tag:beach`,
-  `semantic:"dog"` and `type:video` narrow a search. Try similar and face searches.
-- Open Details, zoom into the panorama, and download originals. Enable
-  Home → Settings → Debug → Show annotations for face and object overlays.
-- Select photos and edit tags. Check server-sent event updates in a second tab and saved tags after reload.
-- Play a slideshow. Compare favorite pizza and near-variant timing. Open both video posters and play the videos.
-
-The two `Undated/` files lack capture dates. Import uses filesystem modification times,
-so undated examples remain blocked. The generator does not forge timestamps.
-Photos do not cover authentication, accounts, access filters, MCP, plugin contracts,
-URL prefixes, watch/import, export, or recovery. Use `make e2e-local` for those flows.
-That suite also checks Users, personal tags and following with two signed-in users.
-Run the disposable import and browser gate with prepared source and model caches:
-
-```sh
-MODEL_DIR=/path/to/models DEMO_CACHE=/path/to/source-cache make test-demo
-```
-
-The gate requires `go/dist/reveries`, `packages/webapp/dist`, the inference
-virtual environment, and Playwright Chromium. `REVERIES_BIN`,
-`REVERIES_WEBAPP_DIR`, and `PLAYWRIGHT_BIN` can select existing builds.
-It creates a fresh temporary gallery with fixed GeoNames files for its three cities
-and starts real inference. It downloads no media, model weights or place names.
-The browser uses blank local map tiles and real photo markers.
-Import, model queries, desktop and phone flows, and restart persistence must pass.
-Gallery memory stays below 512 MiB; inference memory stays below 3 GiB.
-`DEMO_TIMEOUT` sets the outer deadline, which defaults to `60m`.
-The command prints the temporary gallery path and retains its logs.
-
-## Configuration
-
-The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
-or pass `--config` to select another file; without them `REVERIES_CONFIG_DIR`, the
-working directory and `~/.config/reveries` are searched. A file, a key or a
-`REVERIES_` variable that would be ignored stops the start with a message that names it.
-`reveries.config-example.yml` is a minimal starting
-point. `reveries.config.schema.json` is the complete contract.
-
-A path that starts with `./` resolves against the directory of the
-configuration file, not the working directory. In `data/reveries.config.yml`,
-`./photos` is `data/photos`. A path can also be absolute or start with `~`.
-Other relative paths resolve against the working directory.
-
-An instance normally keeps its photos, configuration, indexes, database,
-events, and extracted storage under one directory:
-
-```yaml
-sources:
-  - dir: /srv/data/reveries/photos
-    index: /srv/data/reveries/photos.idx
-storage:
-  dir: /srv/data/reveries/storage
-database:
-  file: /srv/data/reveries/database.db
-events:
-  file: /srv/data/reveries/events.db
-extractor:
-  apiServer:
-    url: http://127.0.0.1:49180/embeddings
-server:
-  host: 127.0.0.1
-  port: 49179
-webapp:
-  title: Reveries
-```
-
-This development example is an open instance because it has no `server.auth`
-users. Caption generation is deferred.
-
-A source folder that holds nothing at all is taken for a disk that is not mounted,
-so its photos stay in the gallery; if you emptied it on purpose, put any file into it.
-
-The inference service also reads the text in a photo, for search and Details. After an
-upgrade, the next import reads the photos already in the gallery, which can take hours on a
-small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
-
-### Places
-
-Name your own places. Every photo taken within `radius` metres of a place,
-500 by default, gets its name as a tag: search `tag:"Grandma's"`, or open it in
-Albums. A place named `Home` is also the home that Trips measures from. Removing
-the tag from a photo keeps it removed. The tags are not written to the events
-file or to XMP sidecars. Restart the server after a change.
-
-```yaml
-places:
-  - name: Home
-    latitude: 50.0755
-    longitude: 14.4378
-  - name: "Grandma's"
-    latitude: 49.1951
-    longitude: 16.6068
-    radius: 200
-```
-
-### Access
-
-Users make a gallery private. Each user has a filter, and the server ANDs it
-onto every query of that user, so a tag, folder or source named in one line is
-all that user sees. A photo with the tag `hidden` is for admins only. Health and readiness checks, static assets, public policies and sign-in
-routes stay open. For Google Branding, use the gallery’s public URL for the home
-page and append `privacy` and `terms` for the policy URLs.
-
-```yaml
-server:
-  publicUrl: https://gallery.example/reveries/
-  auth:
-    usersFile: /srv/data/reveries/users.yml
-    rules:
-      - deny: all
-    trustedProxies:
-      - 127.0.0.1
-    google:
-      clientId: <client id>
-      clientSecret: <client secret>
-```
-
-- `server.auth.usersFile` names the YAML file that the server reads at
-  startup and saves when users, invites or profiles change. The file has
-  to exist and list one admin. A password in it is `{SHA256-salted}`, `{SHA}`,
-  `{PLAIN}` or plain text; the server writes `{SHA256-salted}`.
-- `server.auth.rules` decide which addresses need no credentials. The default
-  allows loopback and denies the rest. A request from an allowed address
-  without credentials is anonymous and sees what `server.auth.public.filter`
-  names, which is nothing when the key is absent. `deny: all` makes every
-  client sign in.
-- `server.auth.trustedProxies` lists the IPv4 networks of the proxies in front
-  of the gallery. Only their `X-Forwarded-For` is read, and `all` is refused. A
-  proxy on the same host needs this key or `deny: all`, else every visitor is
-  anonymous.
-- `server.publicUrl` is the address people type. The server accepts any `Host`
-  header. This URL supplies provider callbacks and a trusted origin for writes.
-  A session cookie is `Secure` and has the path of this URL.
-- Passkeys need no key of their own: with `usersFile` and an https `publicUrl`
-  that has a host name, the sign-in page and every invite offer them. They work
-  only at that address, so a second address such as a LAN name shows none.
-- `server.auth.google` and `server.auth.facebook` take `clientId` and
-  `clientSecret`. `server.auth.oidc` takes `issuer` as well, the https address of any
-  OpenID Connect service. Each turns that provider
-  on and needs an https `publicUrl`. The redirect URI to register at the provider is
-  `<publicUrl>auth/google/callback`, `<publicUrl>auth/facebook/callback` or
-  `<publicUrl>auth/oidc/callback`. An account belongs to its
-  issuer: after a change of `issuer`, each of its users needs a sign-in link.
-
-To create the first admin, make a password hash with this command, write the
-users file with mode 0600, set `usersFile`, and start the server. The command
-hashes its last word, here `password`, and prints a different hash on every run:
-
-```sh
-node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" 'password'
-```
-
-```yaml
-- username: admin
-  admin: true
-  password: "<{SHA256-salted} hash>"
-```
-
-Enter these credentials on the sign-in page and open the admin page from Settings to add users, set filters
-and passwords, and see who sees what. A quoted password `"{PLAIN}secret"`
-also works until its owner changes it on the account page at `/auth/`.
-
-On Admin, open Invites and choose Create invite. Enter the photo filter,
-expiry in UTC and maximum number of accounts. A link name such as `summer-2026`
-gives `<publicUrl>join/summer-2026-` and eight random characters, so nobody can
-guess it. The link works until the invite expires, has no uses left or is revoked.
-Select Admin only for people who should manage users and invites. Choose Email this link for a message with the link, the
-sign-in providers and the expiry, or copy the link. Each recipient creates a passkey or signs in with a configured provider, then chooses a
-display name and picture in Account. For a lost phone, open the user in Admin and
-choose Create sign-in link: it works once, for seven days, and opens the same account. Revoke a link to close it to new accounts.
-
-HomeGallery database/index/event/storage formats, `similarityHash`, and legacy
-face-api descriptors remain supported. Embeddings are compared only when their
-model, version, optional revision, and dimensions match. Two absent revision
-fields match; the native SigLIP version also includes its checkpoint revision. Native query
-ordering, persisted SHA-1 file and entry hashes, and JSON field omission keep
-the established contracts.
-
-### Moving photos into folders
-
-An admin moves photos into folders and into Trash from the browser.
-
-- The gallery renames the original files. It offers Move where its user may write
-  to the source. A source that is mounted read-only is never changed.
-- Trash is the folder `Trash` at the top of the source. The gallery makes it
-  and puts the marker file `.reveries-trash` inside. A photo keeps its folder
-  below its last day, 180 days ahead: `Trash/until 2027-06-22/Prague/a.jpg`.
-  **The gallery deletes that folder when the day is over.** Your own `Trash` folder has no
-  marker, and the gallery leaves it alone.
-- Only admins see the photos in Trash, in Settings → Trash. Move them to a
-  folder to keep them or to download them.
-- With `server.importSources: false`, a move shows after the next import.
-
-## Containers
-
-The root `Dockerfile` defines the native runtime image.
-`inference-api/Dockerfile` builds the inference image:
-
-```sh
-make image
-```
-
-The default image names are `reveries:local` and
-`reveries-inference:local`. The checked-in Compose file uses host networking,
-stores data at `/srv/data/reveries`, exposes Reveries on
-`127.0.0.1:49179`, and the one inference service on `127.0.0.1:49180`. The
-service serves embeddings at `/embeddings` and vision at `/vision`, and is
-limited to 3 GiB.
-
-Start the gallery with Compose. The gallery shows each batch as it finishes.
-
-```sh
-export REVERIES_DATA=/srv/data/reveries
-docker compose up -d reveries
-```
-
-The inference service is optional. Without it, photos import and the gallery
-works, while ML-backed features are unavailable. When it answers, the next import
-adds what is missing.
-
-Everyone who sees a photo can download its original: one from the viewer, a
-selection, or a whole list as a ZIP. A photo in Trash is downloaded after it is moved out. The gallery locks every ZIP with a
-password that it shows before the download; 7-Zip opens it on Windows. An album
-link gives the same for its album. `downloadable: false` on a source serves its
-previews only.
-
-## Plugins
-
-An HTTP plugin is configured only by base URL. It declares
-its name, version, capabilities, schemas, hooks, and field paths through
-`GET /plugin.json`. It does not ship a mapper module. See the
-[service adapter](go/internal/plugins/service.go).
-
-## Tests
-
-The Playwright suite can target an existing server or launch a disposable
-native flow:
-
-```sh
-REVERIES_URL=http://127.0.0.1:49179 make smoke
-make e2e-local
-```
-
-See [tests/e2e/README.md](tests/e2e/README.md) for the environment and fixture
-contracts.
-
-Required checks cover Go packages under the race detector, model-free Python
-tests, mounted component tests, and disposable whole flows. Real-model
-gates use 176 licensed photos and verify complete artifacts, model identity,
-and retrieval quality. Image tests enforce runtime memory limits and clean
-shutdown. `make smoke` checks a deployed gallery without changing its data.
-
-Pull requests, pushes to master, and version tags run these checks
-automatically. The workflow runs real-model and image checks in sequence.
-Both image publishing workflows require all checks to pass.
-Publishing runs only on the default branch and version tags.
-The images publish to `ghcr.io/kronael/reveries` and
-`ghcr.io/kronael/reveries-inference`. Publish jobs grant `contents: read` and
-`packages: write`. They authenticate with `github.actor` and the automatic
-[`GITHUB_TOKEN`](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images#publishing-images-to-github-packages).
-The build job keeps `contents: read`.
-The workflow installs Chromium through `make prepare-browser`.
-`make prepare-models` downloads pinned model weights into `MODEL_DIR`.
-`CORPUS_DIR=/path/to/photos make prepare-corpus` downloads the licensed
-176-photo corpus and verifies every SHA256 against the checked-in manifest.
-Use an empty, test-only directory: files already there are verified in place,
-so a corpus downloaded for an older manifest fails its check.
-The [manifest](inference-api/tests/models/corpus.json) retains source credits.
-Eight synthetic photos come from checked-in fixtures.
-Cached files must pass the same checks. Missing inputs and changed bytes fail
-the workflow.
-
-## Project records
-
-- [BUGS.md](BUGS.md) is the open defect queue.
-- [INSTALL.md](INSTALL.md) covers installation.
+Read the [architecture](ARCHITECTURE.md) for the import pipeline, storage
+formats, HTTP plugins and MCP. Edit `reveries.config.schema.json` directly
+when changing the configuration schema. See [release checks](ARCHITECTURE.md#source-contracts-and-recorded-evidence)
+and the [changelog](CHANGELOG.md).
 
 ## License and attribution
 

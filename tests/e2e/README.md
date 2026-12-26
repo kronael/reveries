@@ -1,73 +1,34 @@
 # End-to-end tests
 
-Playwright specs that drive the Go gallery over HTTP and in Chromium. The
-required local gate owns disposable Go, inference and proxy processes. The deployed smoke gate is read only.
+Playwright drives the Go gallery over HTTP and in Chromium. Run commands at
+the repository root. Use `make prepare-browser` to install Chromium.
 
-Run every target from the repository root.
+## Check a running gallery
 
-## Targets
-
-| Target | Runs | Against |
-|---|---|---|
-| `make e2e` | the specs named in `E2E_SPECS`, by default `smoke.spec.js`, which needs `EXPECT_ML=1` | the server at `REVERIES_URL` |
-| `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js`, `phone.spec.js`, `users.spec.js`, `move.spec.js`, `passkey.spec.js` and `stories.spec.js` | disposable services on 127.0.0.1 |
-| `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
-| `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
-
-The prefix flow verifies global search, copied links, single-photo scope,
-and Back through navigation and reload. Phone checks select three tag targets,
-use Add, and verify saved membership through the server API. Captures use
-`/tmp/reveries-minimize-` with desktop-stream, desktop-details, phone-stream,
-phone-viewer, and phone-tags PNG suffixes.
-
-Run the deployed smoke check with its prefixed address:
+Only the smoke test is for a deployed gallery. It reads data, requires semantic
+search and fails on a skipped test. Include any path prefix in the address.
 
 ```sh
+REVERIES_URL=http://127.0.0.1:49179 make smoke
 REVERIES_URL=https://example.com/reveries/ make smoke
 ```
 
-`make e2e-local` builds the webapp into `packages/webapp/dist` and serves that
-directory, or the one named by `REVERIES_WEBAPP_DIR`. It uses
-`go/dist/reveries`, or `REVERIES_BIN`. `PLAYWRIGHT_BIN` may name a shared Playwright
-installation; the runner temporarily links its module directory when local
-dependencies are absent.
+`make e2e` runs the files in `E2E_SPECS`. The default, `specs/smoke.spec.js`,
+needs `EXPECT_ML=1`. The smoke target sets it and `FORBID_SKIPS=1`.
+The local suite also forbids skips.
 
-Run `E2E_SPECS=specs/users.spec.js make e2e` only against a disposable gallery.
-It requires
-`LOCAL_MUTATIONS=1`, `AUTH_REVERIES_URL`, and both users' names and passwords
-from the table below. Missing prerequisites fail test collection.
+Every spec uses relative paths such as `request.get('api/database.json')`,
+`page.goto('./')` and `page.goto('years')`. A leading slash would bypass a
+proxy that strips the prefix. The runner accepts a base URL with or without a
+final slash. The prefix test rejects requests outside it and checks global
+search, copied links, single-photo access, Back and reload.
 
-## Environment
+## Run a disposable gallery
 
-| Variable | Meaning |
-|---|---|
-| `REVERIES_URL` | Server under test. May carry a path prefix: `https://host/reveries` and `https://host/reveries/` both mean the prefix. |
-| `EXPECT_ML` | Must be `1` for `smoke.spec.js`, which needs semantic search. |
-| `FORBID_SKIPS` | `1` makes any skipped test fail the aggregate. The required local and smoke targets set it. |
-| `REVERIES_USER`, `REVERIES_PASSWORD` | HTTP basic credentials, sent with every request when `REVERIES_USER` is set. |
-| `AUTH_REVERIES_URL` | Gallery configured with users and `deny all` for `auth.spec.js`, `admin.spec.js` and `phone.spec.js`. Without it the specs skip. |
-| `AUTH_REVERIES_USER`, `AUTH_REVERIES_PASSWORD` | A user of that gallery; the index page is loaded as this user. |
-| `AUTH_AGENT_USER`, `AUTH_AGENT_PASSWORD` | A second user of that gallery. |
-| `STORIES_REVERIES_URL` | Disposable gallery with the two users and six months of photos for `stories.spec.js`, which hides two of them. |
-| `LOCAL_MUTATIONS` | `1` permits the selected `users.spec.js` to write to a disposable gallery. |
-| `PREFIX_REVERIES_URL` | Address of the gallery behind a prefix-stripping proxy, with the prefix, for `local-flow.spec.js`. |
-| `REVERIES_BIN` | Existing Go gallery executable for the local gate. Empty builds `go/dist/reveries`. |
-| `REVERIES_WEBAPP_DIR` | Webapp build served by `make e2e-local`. Default `packages/webapp/dist`. |
-| `PLAYWRIGHT_BIN` | Playwright executable. Default `tests/e2e/node_modules/.bin/playwright` after the target changes directory. |
-| `E2E_SPECS` | Specs passed to Playwright by `make e2e`. Default `specs/smoke.spec.js`. |
-
-## Paths are relative
-
-A gallery may be served below a prefix by a proxy that strips it. A path with a
-leading `/` resolves against the origin and silently tests the root instead.
-Every spec path is therefore relative to `REVERIES_URL`: `request.get('api/database.json')`,
-`page.goto('./')`, `page.goto('years')`. Write new specs the same way.
-
-Anything the gallery serves stays relative to the configured application root.
-The local gate records browser requests and rejects any HTTP request that
-escapes a stripping prefix.
-
-## Fixture gallery
+`make e2e-local` builds the webapp and starts the gallery, inference and proxy
+on loopback. [run-local.sh](run-local.sh) lists the specs, including slideshow
+effects. For the Go pipeline alone, `make test-pipeline` runs race checks on the
+index, extractor, database, pipeline, storage and gallery packages.
 
 `tests/fixtures/gallery/` holds a database of 16 photos and the 69 previews it
 names, with a `reveries.config.yml` whose paths are relative to the config file.
@@ -75,26 +36,84 @@ Eight photos are Wikimedia Commons works under CC BY-SA 3.0, CC BY-SA 4.0 or CC0
 licence, artist and source of each in `CREDITS.json`; the previews derived from
 them are shared under the same terms. The other eight are generated scenes.
 
-The Go HTTP tests serve this database, and `make e2e-local` copies some of its
-previews as source photos.
+Go HTTP tests serve that database. The local suite copies two credited previews
+and the generated WebM from the S22 fixture in `tests/fixtures/e2e-media/` into
+a fresh source. It checks IDs, model identity, dimensions and stored files
+before opening the browser.
 
-The independent S22 fixture is `tests/fixtures/e2e-media/`. `make e2e-local`
-copies two credited image previews and a tiny generated WebM into a new source
-directory, runs the real Go import, and verifies pinned IDs, model identity,
-dimensions and stored artifacts before opening a browser. It then covers
-keyword and semantic search, image/video details, download, SSE, MCP, ordered
-MCP tag writes, a real process restart, three incremental source changes, authentication, a stripping prefix, desktop and
-mobile controls, and visible inference failure/recovery.
+[local-flow.spec.js](specs/local-flow.spec.js) checks keyword and semantic
+search, image and video details, downloads, server-sent events, ordered MCP
+tag writes, restart and inference failure and recovery. The watcher imports
+an addition, a replacement and a removal. The phone test adds a tag to three
+photos and checks membership through the API. Look for captures under
+`/tmp/reveries-minimize-` with the suffix desktop-stream, desktop-details,
+phone-stream, phone-viewer or phone-tags and the extension `.png`.
 
-The local auth config has two
-users and `rules: [{deny: all}]`. Its credentials are for the
-tests only: `owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` /
-`agent-e2e` (`{SHA}`). Its `publicUrl` is `https://gallery.localhost`, where
-`passkey.spec.js` runs an https proxy, and it has fake Google and
-Facebook client ids so the sign-in buttons render; no spec clicks one, and
-`phone.spec.js` aborts any request to a host other than 127.0.0.1. That spec
-runs sign-in, admin, account and slideshow at 390 px with touch and at 1440 px,
-and posts a form from the open gallery's port to the admin route.
-`tests/e2e/prefix-proxy.mjs <port> <prefix> <target-url>` is the proxy: it
-forwards `/<prefix>/...` to the target with the prefix removed, leaves
-`Location` headers untouched and answers 404 for any path outside the prefix.
+The test gallery has `rules: [{deny: all}]` and two test accounts,
+`owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` / `agent-e2e` (`{SHA}`).
+`passkey.spec.js` uses an HTTPS proxy at `https://gallery.localhost`.
+Fake Google and Facebook client IDs show the buttons. The tests never click them.
+`phone.spec.js` blocks requests outside 127.0.0.1. It checks sign-in, Admin,
+Account and the slideshow at 390 px with touch and at 1440 px. It also posts
+a form from the open gallery's port to Admin.
+
+`tests/e2e/prefix-proxy.mjs <port> <prefix> <target-url>` removes the prefix from
+`/<prefix>/...`, preserves `Location` and returns 404 outside the prefix.
+
+## Environment
+
+Run `E2E_SPECS=specs/users.spec.js make e2e` only on a disposable gallery.
+It changes personal tags and follows. Collection fails without `LOCAL_MUTATIONS=1`,
+`AUTH_REVERIES_URL` and both pairs of credentials below.
+
+| Variable | Value |
+| --- | --- |
+| `REVERIES_URL` | Server under test |
+| `REVERIES_USER`, `REVERIES_PASSWORD` | Basic credentials on every request if the user is set |
+| `AUTH_REVERIES_URL` | Private gallery. Auth, admin and phone specs skip without it |
+| `AUTH_REVERIES_USER`, `AUTH_REVERIES_PASSWORD` | First user for the index page |
+| `AUTH_AGENT_USER`, `AUTH_AGENT_PASSWORD` | Second user |
+| `MOVE_REVERIES_URL` | Gallery with a writable source |
+| `PASSKEY_URL` | HTTPS proxy |
+| `STORIES_REVERIES_URL` | Two users and six months of photos, two hidden by the test |
+| `PREFIX_REVERIES_URL` | Stripping proxy URL including its prefix |
+| `REVERIES_BIN` | Existing executable. Leave empty to build `go/dist/reveries` locally |
+| `REVERIES_WEBAPP_DIR` | Browser files, default `packages/webapp/dist` |
+| `PLAYWRIGHT_BIN` | Default `./node_modules/.bin/playwright` relative to `tests/e2e` |
+
+The local runner temporarily links a shared Playwright module directory when
+local dependencies are absent.
+
+## Check the demo library
+
+With [the demo](../../README.md#build-an-isolated-demo-gallery) open, try these checks.
+
+- Open Years and Albums. Compare `trips/beach` and `family/beach`, People
+  Demo A/B and automatic face groups from the recurring astronauts, Trips Paris,
+  and Places. Open an Unnamed person card and use Name this person.
+  Compare Paris clusters and distant beach map markers.
+- Search plain words such as `dog on a beach`, a tag, a folder or a date. `tag:beach`,
+  `semantic:"dog"` and `type:video` narrow a search. Try similar and face searches.
+- Open Details, zoom into the panorama, and download originals. Enable
+  Home → Settings → Debug → Show annotations for face and object overlays.
+- Select photos and edit tags. Check server-sent event updates in a second tab and saved tags after reload.
+- Play a slideshow. Compare favorite pizza and near-variant timing. Open both video posters and play the videos.
+
+The two `Undated/` files lack capture dates. Import uses their modification
+times, so they cannot test undated photos. The generator leaves timestamps alone.
+Use the local suite for accounts, access, MCP, prefixes, watches and recovery.
+Check exports and plugin contracts separately.
+
+To automate the demo, prepare the models, source cache, inference virtual
+environment, Chromium and both builds. You can point the three build and
+Playwright variables above at existing files.
+
+```sh
+MODEL_DIR=/path/to/models DEMO_CACHE=/path/to/source-cache make test-demo
+```
+
+The runner starts real inference and imports into a fresh temporary gallery.
+It supplies GeoNames data for three cities and blank local map tiles with real
+photo markers. It downloads no media, weights or place names. It checks model
+queries, desktop and phone use, restart persistence and the [memory limits](../../ARCHITECTURE.md#source-contracts-and-recorded-evidence).
+`DEMO_TIMEOUT` defaults to `60m`. The runner prints the gallery path and keeps the logs there.
