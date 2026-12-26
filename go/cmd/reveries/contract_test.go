@@ -96,7 +96,6 @@ var requiredCommandIDs = []string{
 	"global-config-env",
 	"global-full-version",
 	"global-help",
-	"global-logging",
 	"global-version",
 	"index-create",
 	"index-default",

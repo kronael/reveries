@@ -208,7 +208,7 @@ var sourceKeys = []string{"dir", "index", "excludeIfPresent", "excludeFromFile"}
 
 // pathKeys are the nested file locations resolved after the sources.
 var pathKeys = []string{
-	"storage.dir", "database.file", "events.file", "server.key", "server.cert",
+	"storage.dir", "database.file", "events.file",
 	"server.auth.usersFile", "extractor.geoReverse.geonames",
 }
 
@@ -226,10 +226,6 @@ func ResolveConfig(
 	}
 
 	ResolveAll(config, pathKeys, config, baseDir, env)
-
-	for _, logger := range objectList(config["logger"]) {
-		ResolveAll(logger, []string{"file"}, config, baseDir, env)
-	}
 	return config
 }
 

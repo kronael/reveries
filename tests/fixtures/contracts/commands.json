@@ -63,26 +63,6 @@
       }
     },
     {
-      "id": "global-logging",
-      "argv": [
-        "--log-level", "debug",
-        "--log-file", "{{LOG_FILE}}",
-        "serve", "-c", "{{CONFIG}}",
-        "--port", "{{BLOCKED_PORT}}",
-        "--no-import-sources", "--no-watch-sources"
-      ],
-      "env": {"REVERIES_WEBAPP_DIR": "{{WEBAPP}}"},
-      "owner": "S6",
-      "source": "go/cmd/reveries/cli.go",
-      "contract": "product",
-      "expected": {
-        "exit": 1,
-        "stdout": "",
-        "stderr": "Failed: listen tcp 127.0.0.1:{{BLOCKED_PORT}}: bind: address already in use\n"
-      },
-      "effects": [{"path": "{{LOG_FILE}}", "state": "file"}]
-    },
-    {
       "id": "serve",
       "argv": ["serve", "-c", "{{CONFIG}}", "--no-import-sources", "--no-watch-sources"],
       "env": {"REVERIES_WEBAPP_DIR": "{{EMPTY_WEBAPP}}"},

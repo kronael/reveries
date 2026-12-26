@@ -391,18 +391,18 @@ func TestBuildAppliesConfiguredFilters(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	indexFile := filepath.Join(root, "photos.idx")
-	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true}); err != nil {
+	excludeFile := filepath.Join(root, "index-excludes")
+	if err := os.WriteFile(excludeFile, []byte("# fixture\nskip.jpg\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	excludeFile := filepath.Join(root, "database-excludes")
-	if err := os.WriteFile(excludeFile, []byte("# fixture\nskip.jpg\n"), 0o644); err != nil {
+	indexFile := filepath.Join(root, "photos.idx")
+	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true, ExcludeFromFile: excludeFile}); err != nil {
 		t.Fatal(err)
 	}
 	databaseFile := filepath.Join(root, "filtered.db")
 	result, err := Build(context.Background(), BuildOptions{
 		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
-		DatabaseFile: databaseFile, ExcludeFromFile: excludeFile,
+		DatabaseFile: databaseFile,
 	})
 	if err != nil || result.Entries != 3 {
 		t.Fatalf("result=%+v err=%v", result, err)
@@ -695,29 +695,6 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 				t.Fatal("database journal build changed the source index")
 			}
 		})
-	}
-}
-
-func TestBuildExcludesFollowGitignoreSemantics(t *testing.T) {
-	root := t.TempDir()
-	indexFile, _ := createIndexedFiles(t, root, map[string]string{
-		"d/x.png": "x", "d/keep.png": "keep", "a/thumbs/y.jpg": "y", "z.jpg": "z",
-	})
-	databaseFile := filepath.Join(root, "database.db")
-	result, err := Build(context.Background(), BuildOptions{
-		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
-		DatabaseFile: databaseFile, Excludes: []string{"*.png", "thumbs/", "!keep.png"},
-	})
-	if err != nil || result.Entries != 2 {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-	var got []string
-	for _, entry := range readBuildMaps(t, databaseFile) {
-		got = append(got, entry["files"].([]any)[0].(map[string]any)["filename"].(string))
-	}
-	slices.Sort(got)
-	if !slices.Equal(got, []string{"d/keep.png", "z.jpg"}) {
-		t.Fatalf("built %v, want [d/keep.png z.jpg]", got)
 	}
 }
 

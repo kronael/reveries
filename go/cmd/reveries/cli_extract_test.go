@@ -174,11 +174,10 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 		"storage: {dir: '" + configuredStorage + "'}\n" +
 		"extractor:\n" +
 		"  geoReverse: {geonames: ''}\n" +
-		"  image: {previewSizes: [16], previewQuality: 37}\n" +
 		"  stream: {concurrent: 1}\n" +
 		"  apiServer:\n" +
 		"    url: '" + service.URL + "'\n" +
-		"    disable: [objectDetection]\n"
+		"    disable: [textRecognition]\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -196,26 +195,16 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 		t.Fatalf("output = %q", output.String())
 	}
 	explicitID := galleryIndexID(t, explicitIndex)
-	preview := storage.EntryFilename(
-		explicitStorage, explicitID, "image-preview-16.jpg",
-	)
-	quality, err := exec.Command("/usr/bin/identify", "-format", "%Q", preview).CombinedOutput()
-	if err != nil {
-		t.Fatalf("inspect configured preview: %v: %s", err, quality)
-	}
-	if string(quality) != "92" {
-		t.Fatalf("preview quality = %q, want 92 (ffmpeg -q:v 21)", quality)
-	}
-	for _, suffix := range []string{"exif.json", "image-preview-16.jpg", "vibrant.json"} {
+	for _, suffix := range []string{"exif.json", "image-preview-128.jpg", "vibrant.json"} {
 		if _, err := os.Stat(storage.EntryFilename(explicitStorage, explicitID, suffix)); err != nil {
 			t.Errorf("configured artifact %s: %v", suffix, err)
 		}
 	}
-	if _, err := os.Stat(storage.EntryFilename(explicitStorage, explicitID, "objects.json")); !os.IsNotExist(err) {
-		t.Errorf("disabled object artifact: %v", err)
+	if _, err := os.Stat(storage.EntryFilename(explicitStorage, explicitID, "objects.json")); err != nil {
+		t.Errorf("object artifact: %v", err)
 	}
-	if extractRequests.Load() != 0 {
-		t.Fatalf("disabled capability requests = %d", extractRequests.Load())
+	if extractRequests.Load() != 1 {
+		t.Fatalf("capability requests = %d, want 1", extractRequests.Load())
 	}
 	configuredID := galleryIndexID(t, configuredIndex)
 	if _, err := os.Stat(storage.EntryFilename(explicitStorage, configuredID, "exif.json")); !os.IsNotExist(err) {
@@ -223,26 +212,6 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 	}
 	if _, err := os.Stat(configuredStorage); !os.IsNotExist(err) {
 		t.Errorf("configured storage overrode explicit storage: %v", err)
-	}
-
-	enabledStorage := filepath.Join(runtime.workingDir, "enabled-storage")
-	enabledConfig := strings.Replace(
-		config, "    disable: [objectDetection]\n", "", 1,
-	)
-	if err := os.WriteFile(configFile, []byte(enabledConfig), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := runCLI(context.Background(), []string{
-		"extract", "--config", configFile,
-		"--index", explicitIndex, "--storage", enabledStorage,
-	}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	if extractRequests.Load() != 1 {
-		t.Fatalf("enabled capability requests = %d, want 1", extractRequests.Load())
-	}
-	if _, err := os.Stat(storage.EntryFilename(enabledStorage, explicitID, "objects.json")); err != nil {
-		t.Fatalf("enabled object artifact: %v", err)
 	}
 }
 
@@ -257,7 +226,7 @@ func galleryIndexID(t *testing.T, filename string) string {
 
 func writeNativeImage(t *testing.T, filename string) {
 	t.Helper()
-	command := exec.Command("/usr/bin/convert", "-size", "32x24", "gradient:#cc3311-#1166cc", filename)
+	command := exec.Command("/usr/bin/convert", "-size", "128x96", "gradient:#cc3311-#1166cc", filename)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("create native image: %v: %s", err, output)
 	}

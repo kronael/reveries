@@ -318,11 +318,9 @@ func TestZipWriteFailureAbortsTheDownload(t *testing.T) {
 	gallery, source := newZipTestGallery(t)
 	mustReplaceBytes(t, filepath.Join(source, "a.jpg"), bytes.Repeat([]byte("a"), 65536))
 	var console bytes.Buffer
-	if _, err := configureServerLogger(gallery, []loggerConfig{
+	configureServerLogger(gallery, []loggerConfig{
 		{Type: "console", Level: "error", Format: "json"},
-	}, &console); err != nil {
-		t.Fatal(err)
-	}
+	}, &console)
 	response := &failingZipResponse{ResponseRecorder: httptest.NewRecorder()}
 	request := httptest.NewRequest(http.MethodPost, "/api/zip", strings.NewReader("password="+zipPassword))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")

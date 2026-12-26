@@ -39,23 +39,13 @@ func ExpandConfigDefaults(
 	}
 	expanded["stream"] = withDefaults(extractor["stream"], map[string]any{
 		"concurrent": float64(0),
-		"skip":       float64(0),
-		"limit":      float64(0),
-	})
-	expanded["image"] = withDefaults(extractor["image"], map[string]any{
-		"previewSizes":   []any{float64(1920), float64(1280), float64(800), float64(320), float64(128)},
-		"previewQuality": float64(80),
-	})
-	expanded["video"] = withDefaults(extractor["video"], map[string]any{
-		"previewSize": float64(720),
 	})
 	expanded["geoReverse"] = withDefaults(extractor["geoReverse"], map[string]any{
 		"geonames": "{configDir}/geonames",
 	})
 	expanded["apiServer"] = withDefaults(extractor["apiServer"], map[string]any{
-		"url":        "http://127.0.0.1:3001",
-		"timeout":    float64(30),
-		"concurrent": float64(5),
+		"url":     "http://127.0.0.1:3001",
+		"timeout": float64(30),
 	})
 	config["extractor"] = expanded
 
@@ -66,11 +56,6 @@ func ExpandConfigDefaults(
 	if !truthyConfigValue(config["logger"]) {
 		config["logger"] = []any{
 			map[string]any{"type": "console", "level": "info"},
-			map[string]any{
-				"type":  "file",
-				"level": "debug",
-				"file":  "{configDir}/{configPrefix}reveries.log",
-			},
 		}
 	}
 

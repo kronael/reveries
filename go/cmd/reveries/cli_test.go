@@ -218,14 +218,13 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	if err := os.WriteFile(configFile, []byte("server: {host: 0.0.0.0, port: 3000}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	logFile := filepath.Join(t.TempDir(), "gallery.log")
 	var launch serverLaunch
 	runtime.serve = func(value serverLaunch) error {
 		launch = value
 		return nil
 	}
 	err := runCLI(context.Background(), []string{
-		"--log-level", "silent", "--log-file", logFile,
+		"--log-level", "silent",
 		"server", "--config", configFile, "--host", "127.0.0.1",
 		"--port", "4321", "--prefix", "/gallery",
 	}, runtime)
@@ -237,8 +236,7 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 		launch.Config.Server.Prefix != "/gallery" {
 		t.Fatalf("prepared server = %+v", launch.Config)
 	}
-	if len(launch.Config.Logger) != 2 || launch.Config.Logger[0].Level != "silent" ||
-		launch.Config.Logger[1].File != logFile {
+	if len(launch.Config.Logger) != 1 || launch.Config.Logger[0].Level != "silent" {
 		t.Fatalf("prepared logger = %+v", launch.Config.Logger)
 	}
 }
@@ -314,39 +312,21 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 
 func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 	var console bytes.Buffer
-	logFile := filepath.Join(t.TempDir(), "logs", "reveries.ndjson")
 	gallery := newGallery(t, "")
-	closer, err := configureServerLogger(gallery, []loggerConfig{
+	configureServerLogger(gallery, []loggerConfig{
 		{Type: "console", Level: "info", Format: "json"},
-		{Type: "file", Level: "debug", File: logFile},
 	}, &console)
-	if err != nil {
-		t.Fatal(err)
-	}
 	gallery.logf("serving on %s", "127.0.0.1")
-	if closer == nil {
-		t.Fatal("file logger did not return a closer")
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
+		t.Fatalf("console log %q: %v", console.Bytes(), err)
 	}
-	if err := closer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	for name, data := range map[string][]byte{
-		"console": console.Bytes(),
-		"file":    mustReadFile(t, logFile),
-	} {
-		var line map[string]any
-		if err := json.Unmarshal(bytes.TrimSpace(data), &line); err != nil {
-			t.Fatalf("%s log %q: %v", name, data, err)
-		}
-		if line["level"] != "info" || !strings.Contains(line["message"].(string), "serving on 127.0.0.1") {
-			t.Fatalf("%s log = %v", name, line)
-		}
+	if line["level"] != "info" || !strings.Contains(line["message"].(string), "serving on 127.0.0.1") {
+		t.Fatalf("console log = %v", line)
 	}
 
 	console.Reset()
-	if _, err := configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "silent"}}, &console); err != nil {
-		t.Fatal(err)
-	}
+	configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "silent"}}, &console)
 	gallery.logf("hidden")
 	gallery.errorf("hidden")
 	if console.Len() != 0 {
@@ -426,11 +406,9 @@ func TestCLIServerUserAndRuleFlagsReachThePreparedLaunch(t *testing.T) {
 func TestWarnConsoleStillShowsFailures(t *testing.T) {
 	gallery := stateTestGallery(t, nil)
 	var console bytes.Buffer
-	if _, err := configureServerLogger(
+	configureServerLogger(
 		gallery, []loggerConfig{{Type: "console", Level: "warn"}}, &console,
-	); err != nil {
-		t.Fatal(err)
-	}
+	)
 	gallery.logf("serving %d entries", 1)
 	if err := os.Remove(gallery.DatabaseFile); err != nil {
 		t.Fatal(err)
@@ -450,11 +428,9 @@ func TestWarnConsoleStillShowsFailures(t *testing.T) {
 func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
 	gallery := newGallery(t, "")
 	var console bytes.Buffer
-	if _, err := configureServerLogger(
+	configureServerLogger(
 		gallery, []loggerConfig{{Type: "console", Level: "info", Format: "json"}}, &console,
-	); err != nil {
-		t.Fatal(err)
-	}
+	)
 	gallery.errorf("Failed to serve: %s", "boom")
 	var line map[string]any
 	if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
@@ -468,14 +444,11 @@ func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
 // The environment fills only options the command line left unset.
 func TestGlobalOptionBeforeTheCommandBeatsItsEnvironment(t *testing.T) {
 	invocation, err := parseCLIEnv(
-		[]string{"--log-file", "cli.log", "--log-level", "debug", "server"},
-		map[string]string{"REVERIES_LOG_FILE": "env.log", "REVERIES_LOG_LEVEL": "info"},
+		[]string{"--log-level", "debug", "server"},
+		map[string]string{"REVERIES_LOG_LEVEL": "info"},
 	)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if got := invocation.values["logFile"]; got != "cli.log" {
-		t.Errorf("logFile = %v, want cli.log", got)
 	}
 	if got := invocation.values["logLevel"]; got != "debug" {
 		t.Errorf("logLevel = %v, want debug", got)

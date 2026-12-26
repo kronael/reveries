@@ -93,11 +93,6 @@ def demo_config(root: Path) -> dict:
         },
         "logger": [
             {"type": "console", "level": "info"},
-            {
-                "type": "file",
-                "level": "debug",
-                "file": str(checked_path(root, "reveries.log")),
-            },
         ],
     }
 

@@ -8,8 +8,8 @@ import (
 func TestReadDataRejectsMalformedDefaultedSections(t *testing.T) {
 	paths := []string{
 		"storage", "database", "events", "server", "extractor",
-		"pluginManager", "extractor.stream", "extractor.image",
-		"extractor.video", "extractor.geoReverse", "extractor.apiServer",
+		"pluginManager", "extractor.stream",
+		"extractor.geoReverse", "extractor.apiServer",
 	}
 	for _, path := range paths {
 		for _, value := range []string{`"broken"`, `[]`, `false`, `42`} {

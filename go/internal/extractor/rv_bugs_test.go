@@ -20,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	galleryindex "github.com/kronael/reveries/go/internal/index"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/storage"
 )
@@ -176,30 +175,6 @@ func TestRemoteServiceReceivesItsPreviewSizeOnFreshAndResumedRuns(t *testing.T) 
 				t.Fatalf("service received preview widths %v, want [%d]", got, test.want)
 			}
 		})
-	}
-}
-
-// Extractor excludes follow gitignore semantics as the schema documents:
-// a bare "*.png" matches at any depth, "thumbs/" matches a directory at any
-// depth, and "!keep.png" re-includes.
-func TestExtractorExcludesMatchNestedFiles(t *testing.T) {
-	item := func(name string) galleryindex.Entry {
-		return galleryindex.Entry{IsFile: true, SHA1Sum: "x", Size: 1, Filename: name}
-	}
-	excludes, err := extractionExcludes([]string{"*.png", "thumbs/", "!keep.png"}, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, want := range map[string]bool{
-		"d/x.png":        false,
-		"a/thumbs/x.jpg": false,
-		"d/keep.png":     true,
-		"d/x.jpg":        true,
-		"a/thumbs.jpg":   true,
-	} {
-		if got := eligibleItem(item(name), "", excludes); got != want {
-			t.Errorf("eligibleItem(%s) = %t, want %t", name, got, want)
-		}
 	}
 }
 

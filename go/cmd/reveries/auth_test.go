@@ -97,11 +97,9 @@ func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
 		t.Run(level, func(t *testing.T) {
 			gallery := newGallery(t, withUsers)
 			var console bytes.Buffer
-			if _, err := configureServerLogger(gallery, []loggerConfig{
+			configureServerLogger(gallery, []loggerConfig{
 				{Type: "console", Level: level, Format: "json"},
-			}, &console); err != nil {
-				t.Fatal(err)
-			}
+			}, &console)
 			request := call{
 				path: "/api/database.json", peer: remote,
 				headers: basicHeader("alice:wrong"),

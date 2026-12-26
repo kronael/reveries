@@ -37,8 +37,6 @@ type galleryConfig struct {
 type serverConfig struct {
 	Port          *float64    `json:"port"`
 	Host          string      `json:"host"`
-	Key           string      `json:"key"`
-	Cert          string      `json:"cert"`
 	Prefix        string      `json:"prefix"`
 	PublicURL     string      `json:"publicUrl"`
 	Auth          *authConfig `json:"auth"`
@@ -123,9 +121,7 @@ type ruleConfig struct {
 }
 
 type databaseConfig struct {
-	File            string   `json:"file"`
-	ExcludeFromFile string   `json:"excludeFromFile"`
-	Excludes        []string `json:"excludes"`
+	File string `json:"file"`
 }
 
 type eventsConfig struct {
@@ -151,41 +147,29 @@ func (source *sourceConfig) name() string {
 }
 
 type webappConfig struct {
-	Title   string         `json:"title"`
-	Sources []webappSource `json:"sources"`
-}
-
-type webappSource struct {
-	Downloadable bool   `json:"downloadable"`
-	IndexName    string `json:"indexName"`
+	Title string `json:"title"`
 }
 
 type apiServerConfig struct {
-	URL        *string  `json:"url"`
-	Timeout    *float64 `json:"timeout"`
-	Concurrent *float64 `json:"concurrent"`
-	Disable    []string `json:"disable"`
+	URL     *string  `json:"url"`
+	Timeout *float64 `json:"timeout"`
+	Disable []string `json:"disable"`
 }
 
 type pluginEntry struct {
-	File string
-	URL  string
+	URL string `json:"url"`
 }
 
 type loggerConfig struct {
 	Type   string `json:"type"`
 	Level  string `json:"level"`
 	Format string `json:"format"`
-	File   string `json:"file"`
 }
 
 func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
 	trimmed := bytes.TrimSpace(data)
-	if len(trimmed) > 0 && trimmed[0] == '"' {
-		return json.Unmarshal(trimmed, &entry.File)
-	}
 	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return errors.New("plugin must be a file name or an object with a url")
+		return errors.New("plugin must be an object with a url")
 	}
 	var object struct {
 		URL string `json:"url"`
@@ -205,7 +189,29 @@ func readGalleryConfig(file string, env map[string]string) (*galleryConfig, erro
 	return decodeGalleryConfig(raw)
 }
 
+var renamedCapabilities = map[string]string{
+	"similarDetection": "semanticEmbeddings",
+	"objectDetection":  "objects",
+	"faceDetection":    "faces",
+}
+
+func checkDisabledCapabilities(raw map[string]any) error {
+	extractor, _ := raw["extractor"].(map[string]any)
+	api, _ := extractor["apiServer"].(map[string]any)
+	disabled, _ := api["disable"].([]any)
+	for _, value := range disabled {
+		name, _ := value.(string)
+		if word := renamedCapabilities[name]; word != "" {
+			return fmt.Errorf("extractor.apiServer.disable: %s is not a name: write %s", name, word)
+		}
+	}
+	return nil
+}
+
 func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
+	if err := checkDisabledCapabilities(raw); err != nil {
+		return nil, err
+	}
 	if err := validateGallerySchema(raw); err != nil {
 		return nil, err
 	}
@@ -546,9 +552,6 @@ func (webapp *webappConfig) object() *common.JSObject {
 	}
 	if webapp.Title != "" {
 		add("title", webapp.Title)
-	}
-	if webapp.Sources != nil {
-		add("sources", webapp.Sources)
 	}
 	return object
 }

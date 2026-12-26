@@ -56,6 +56,8 @@
 
 ### Removed
 
+- `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes`, and `database.excludeFromFile` — set exclusion patterns on `sources[]` (or place `.galleryignore` in a folder).
+- `extractor.image.{previewSizes,previewQuality}`, `extractor.video.previewSize`, `extractor.stream.{skip,limit}`, `extractor.apiServer.concurrent`, the disable aliases `similarDetection`, `objectDetection`, and `faceDetection`, `server.{key,cert}`, `webapp.sources`, string entries in `pluginManager.plugins`, and the `file` logger (`--log-file`, `--log-file-level`) — remove these settings from config files; use a reverse proxy for HTTPS, HTTP plugin URLs, and container/console logs.
 - The Compose profile `extraction` and its `extract` service — the `reveries` service imports by itself.
 - `examples/`, a Perl plugin and an exclude file — `pluginManager.plugins` takes any HTTP plugin, and `--exclude-from-file` takes your own file.
 - `INFERENCE_APPS`, `SIGLIP_MODEL`, `OBJECT_MODEL`, `FACE_DETECTOR_MODEL`, `FACE_RECOGNIZER_MODEL`, `TEXT_DETECTOR_MODEL`, `TEXT_RECOGNIZER_MODEL` and their `_REVISION` variables — the inference service serves `/embeddings` and `/vision` with the pinned models it ships.

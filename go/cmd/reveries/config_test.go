@@ -124,8 +124,8 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 		{"null port", "server: {port: ~}\n", []string{"/server/port"}},
 		{
 			"unread section typo",
-			"extractor: {image: {bogus: 1}}\n",
-			[]string{"/extractor/image", "bogus"},
+			"extractor: {geoReverse: {bogus: 1}}\n",
+			[]string{"/extractor/geoReverse", "bogus"},
 		},
 		{
 			"logger typo",
@@ -165,8 +165,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 		{"every server key", `server:
   port: 8080
   host: 127.0.0.1
-  key: k.pem
-  cert: c.pem
   publicUrl: https://example.test
   importSources: false
   watchSources: false
@@ -181,7 +179,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 `},
 		{"every webapp key", `webapp:
   title: T
-  sources: [{downloadable: true, indexName: i}]
 `},
 		{"every source key", `sources:
   - dir: p
@@ -195,8 +192,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 `},
 		{"every database key", `database:
   file: d
-  excludeFromFile: e
-  excludes: [a]
 `},
 	}
 	for _, test := range cases {
@@ -233,14 +228,12 @@ func TestReadGalleryConfigRejectsRemovedKeys(t *testing.T) {
 
 func TestReadGalleryConfigDecodesPlugins(t *testing.T) {
 	config, err := readGalleryConfig(writeConfig(t,
-		`pluginManager: {plugins: ["./p.js", {url: "http://x"}]}`+"\n",
+		`pluginManager: {plugins: [{url: "http://x"}]}`+"\n",
 	), nil)
 	if err != nil {
 		t.Fatalf("read failed: %v", err)
 	}
-	if len(config.Plugins) != 2 ||
-		config.Plugins[0].File == "" || config.Plugins[0].URL != "" ||
-		config.Plugins[1].File != "" || config.Plugins[1].URL != "http://x" {
+	if len(config.Plugins) != 1 || config.Plugins[0].URL != "http://x" {
 		t.Errorf("plugins = %+v", config.Plugins)
 	}
 }
@@ -350,8 +343,7 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 		file := filepath.Join(configDir, "reveries.config.yml")
 		content := "database: {file: '" + prefix + "data/database.db'}\n" +
 			"storage: {dir: '" + prefix + "data/storage'}\n" +
-			"events: {file: '" + prefix + "data/events.db'}\n" +
-			"server: {key: '" + prefix + "data/key.pem', cert: '" + prefix + "data/cert.pem'}\n"
+			"events: {file: '" + prefix + "data/events.db'}\n"
 		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -364,8 +356,7 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 		if gallery.DatabaseFile != config.Database.File || gallery.StorageDir != config.Storage.Dir ||
-			gallery.EventsFile != config.Events.File || gallery.KeyFile != config.Server.Key ||
-			gallery.CertFile != config.Server.Cert {
+			gallery.EventsFile != config.Events.File {
 			t.Fatalf("prefix %q: server paths differ from shared config", prefix)
 		}
 		if prefix == "" && gallery.DatabaseFile != "data/database.db" {

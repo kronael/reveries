@@ -91,7 +91,6 @@ func TestExportMetaRoundTripsTagsDateAndGPSThroughNativeImport(t *testing.T) {
 	if _, err := extractor.RunPipeline(context.Background(), extractor.PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
 		ExifTool: "/usr/bin/exiftool", FFmpeg: "/usr/bin/ffmpeg",
-		PreviewSizes: []int{16, 8},
 	}); err != nil {
 		t.Fatal(err)
 	}

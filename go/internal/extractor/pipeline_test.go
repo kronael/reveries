@@ -219,7 +219,7 @@ func TestPipelineRunsNativeFFmpegOnDisposableImage(t *testing.T) {
 	}
 	storageDir := filepath.Join(root, "storage")
 	if _, err := RunPipeline(context.Background(), PipelineOptions{
-		IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{}, PreviewSizes: []int{80},
+		IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -227,14 +227,14 @@ func TestPipelineRunsNativeFFmpegOnDisposableImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previewFile := storage.EntryFilename(storageDir, index.Data[0].SHA1Sum, "image-preview-80.jpg")
+	previewFile := storage.EntryFilename(storageDir, index.Data[0].SHA1Sum, "image-preview-128.jpg")
 	preview, err := os.ReadFile(previewFile)
 	if err != nil || len(preview) < 2 || preview[0] != 0xff || preview[1] != 0xd8 {
 		t.Fatalf("native preview is not JPEG: len=%d err=%v", len(preview), err)
 	}
 	probe := exec.Command("/usr/bin/ffprobe", "-v", "error", "-show_entries", "stream=width,height", "-of", "csv=p=0", previewFile)
 	dimensions, err := probe.Output()
-	if err != nil || strings.TrimSpace(string(dimensions)) != "40,80" {
+	if err != nil || strings.TrimSpace(string(dimensions)) != "64,128" {
 		t.Fatalf("preview dimensions=%q err=%v", dimensions, err)
 	}
 	after, err := os.ReadFile(source)
@@ -276,7 +276,6 @@ func TestPipelineRunsNativeExifToolAndNormalizesGPS(t *testing.T) {
 	if _, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
 		ExifTool: "/usr/bin/exiftool", FFmpeg: "/usr/bin/ffmpeg",
-		PreviewSizes: []int{16, 8},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +308,7 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	preview := filepath.Join(root, "embedded.jpg")
-	if output, err := exec.Command("/usr/bin/convert", "-size", "16x12", "xc:#884422", preview).CombinedOutput(); err != nil {
+	if output, err := exec.Command("/usr/bin/convert", "-size", "160x120", "xc:#884422", preview).CombinedOutput(); err != nil {
 		t.Fatalf("create embedded preview: %v: %s", err, output)
 	}
 	embeddedMIE := filepath.Join(root, "embedded.mie")
@@ -340,7 +339,6 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
 		ExifTool: "/usr/bin/exiftool", FFmpeg: "/usr/bin/ffmpeg",
-		PreviewSizes: []int{16, 8},
 	})
 	if err != nil {
 		t.Fatalf("result=%+v err=%v", result, err)
@@ -353,7 +351,7 @@ func TestPipelineRunsNativeRawEmbeddedAndJPEGCompanionPaths(t *testing.T) {
 		if !strings.HasSuffix(item.Filename, ".cr2") {
 			continue
 		}
-		_, previewErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-8.jpg"))
+		_, previewErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, "image-preview-128.jpg"))
 		if item.Filename == "embedded.2025.cr2" && previewErr != nil {
 			t.Errorf("embedded RAW preview size: %v", previewErr)
 		}
@@ -528,7 +526,7 @@ func TestPipelineRunsNativeVideoStagesOnTinyFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	video := filepath.Join(sourceDir, "tiny.mp4")
-	command := exec.Command("/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=16x12:d=1", "-pix_fmt", "yuv420p", "-y", video)
+	command := exec.Command("/usr/bin/ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=160x120:d=1", "-pix_fmt", "yuv420p", "-y", video)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("create video: %v: %s", err, output)
 	}
@@ -537,11 +535,11 @@ func TestPipelineRunsNativeVideoStagesOnTinyFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	storageDir := filepath.Join(root, "storage")
-	if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{}, PreviewSizes: []int{16, 8}, VideoPreviewSize: 12, VideoFrameCount: 2}); err != nil {
+	if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{}, VideoFrameCount: 2}); err != nil {
 		t.Fatal(err)
 	}
 	index, _, _ := galleryindex.Read(indexFile)
-	for _, suffix := range []string{FFProbeSuffix, "video-preview-12.mp4", VideoPosterSuffix, "image-preview-16.jpg", "video-frame-001.jpg", "video-frame-002.jpg"} {
+	for _, suffix := range []string{FFProbeSuffix, "video-preview-720.mp4", VideoPosterSuffix, "image-preview-128.jpg", "video-frame-001.jpg", "video-frame-002.jpg"} {
 		if info, err := os.Stat(storage.EntryFilename(storageDir, index.Data[0].SHA1Sum, suffix)); err != nil || info.Size() == 0 {
 			t.Errorf("%s: info=%v err=%v", suffix, info, err)
 		}
@@ -562,12 +560,12 @@ func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 	if err := entry.Meta.Set("ffprobe", []byte(`{"streams":[{"codec_type":"video","side_data_list":[{"side_data_type":"Display Matrix","rotation":90}]}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	actual := videoFFmpegArguments(entry, PipelineOptions{VideoPreviewSize: 720})
+	actual := videoFFmpegArguments(entry, PipelineOptions{})
 	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
 	}
-	landscape := videoFFmpegArguments(&storage.Entry{Meta: storage.NewMetadata()}, PipelineOptions{VideoPreviewSize: 720})
+	landscape := videoFFmpegArguments(&storage.Entry{Meta: storage.NewMetadata()}, PipelineOptions{})
 	want[slices.Index(want, "-vf")+1] = "scale=-2:'min(720,ih)',format=yuv420p"
 	if strings.Join(landscape, "|") != strings.Join(want, "|") {
 		t.Fatalf("landscape args=%q\nwant=%q", landscape, want)
@@ -575,24 +573,24 @@ func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 }
 
 func TestCapabilityDisableAliases(t *testing.T) {
-	disabled := []string{"similarDetection", "objectDetection", "faceDetection", "textRecognition", "custom"}
-	for _, name := range []string{"semanticEmbeddings", "objects", "faces", "text", "custom"} {
+	disabled := []string{"textRecognition", "custom"}
+	for _, name := range []string{"text", "custom"} {
 		if !capabilityDisabled(name, disabled) {
 			t.Errorf("%s was not disabled", name)
 		}
 	}
-	if capabilityDisabled("other", disabled) {
+	if capabilityDisabled("objects", disabled) || capabilityDisabled("other", disabled) {
 		t.Fatal("unlisted capability disabled")
 	}
 }
 
-func TestPipelineAppliesChecksumExcludeSkipAndLimitFilters(t *testing.T) {
+func TestPipelineAppliesChecksumSkipAndLimitFilters(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"a.jpg", "b.jpg", "excluded.jpg", "old.jpg"} {
+	for _, name := range []string{"a.jpg", "b.jpg", "old.jpg"} {
 		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -614,12 +612,8 @@ func TestPipelineAppliesChecksumExcludeSkipAndLimitFilters(t *testing.T) {
 	if err := galleryindex.Write(indexFile, index); err != nil {
 		t.Fatal(err)
 	}
-	excludeFile := filepath.Join(root, "extractor-excludes")
-	if err := os.WriteFile(excludeFile, []byte("excluded.jpg\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	storageDir := filepath.Join(root, "storage")
-	result, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{}, ChecksumFrom: "2020-01-01T00:00:00.000Z", ExcludeFromFile: excludeFile, Skip: 1, Limit: 1})
+	result, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{}, ChecksumFrom: "2020-01-01T00:00:00.000Z", Skip: 1, Limit: 1})
 	if err != nil || result.Processed != 1 || result.Skipped != 1 {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}

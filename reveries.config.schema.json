@@ -153,22 +153,6 @@
         "file": {
           "type": "string",
           "default": "{configDir}/{configPrefix}database.db"
-        },
-        "excludes": {
-          "type": "array",
-          "examples": [
-            "*.xmp",
-            "*.svg"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
-        "excludeFromFile": {
-          "type": "string",
-          "examples": [
-            "{configDir}/excludes"
-          ]
         }
       }
     },
@@ -188,33 +172,25 @@
       "additionalProperties": false,
       "properties": {
         "plugins": {
-          "description": "List of dedicated plugin files or plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
+          "description": "List of plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
           "type": "array",
           "examples": [
-            "./my-plugin",
             {
               "url": "http://127.0.0.1:3001"
             }
           ],
           "items": {
-            "anyOf": [
-              {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "url"
+            ],
+            "properties": {
+              "url": {
+                "description": "Base URL of the plugin service",
                 "type": "string"
-              },
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "url"
-                ],
-                "properties": {
-                  "url": {
-                    "description": "Base URL of the plugin service",
-                    "type": "string"
-                  }
-                }
               }
-            ]
+            }
           }
         }
       }
@@ -223,71 +199,34 @@
       "description": "Logger settings",
       "type": "array",
       "items": {
-        "anyOf": [
-          {
-            "description": "Console logger",
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "type": {
-                "const": "console"
-              },
-              "level": {
-                "description": "Log level",
-                "default": "info",
-                "enum": [
-                  "trace",
-                  "debug",
-                  "info",
-                  "warn",
-                  "error",
-                  "fatal",
-                  "silent"
-                ]
-              },
-              "format": {
-                "description": "Use newline delimited JSON if format is set to json",
-                "const": "json"
-              }
-            }
+        "description": "Console logger",
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "console"
           },
-          {
-            "description": "File logger",
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "additionalProperties": false,
-            "properties": {
-              "type": {
-                "const": "file"
-              },
-              "level": {
-                "description": "Log level",
-                "default": "debug",
-                "enum": [
-                  "trace",
-                  "debug",
-                  "info",
-                  "warn",
-                  "error",
-                  "fatal",
-                  "silent"
-                ]
-              },
-              "file": {
-                "description": "Log file path\n\nFile logger format is in newline delimited JSON. See http://ndjson.org",
-                "examples": [
-                  "{configDir}/{configPrefix}reveries.log"
-                ],
-                "type": "string"
-              }
-            }
+          "level": {
+            "description": "Log level",
+            "default": "info",
+            "enum": [
+              "trace",
+              "debug",
+              "info",
+              "warn",
+              "error",
+              "fatal",
+              "silent"
+            ]
+          },
+          "format": {
+            "description": "Use newline delimited JSON if format is set to json",
+            "const": "json"
           }
-        ]
+        }
       }
     },
     "extractor": {
@@ -295,54 +234,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "excludes": {
-          "description": "Exclude file patterns",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "excludeFromFile": {
-          "description": "Read exclude patterns from file",
-          "examples": [
-            "{configDir}/excludes"
-          ],
-          "type": "string"
-        },
-        "image": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "previewSizes": {
-              "type": "array",
-              "default": [
-                1920,
-                1280,
-                800,
-                320,
-                128
-              ],
-              "items": {
-                "type": "number"
-              }
-            },
-            "previewQuality": {
-              "type": "number",
-              "default": 80
-            }
-          }
-        },
-        "video": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "previewSize": {
-              "description": "used as preview size and preview filename",
-              "type": "number",
-              "default": 720
-            }
-          }
-        },
         "apiServer": {
           "type": "object",
           "additionalProperties": false,
@@ -357,20 +248,15 @@
               "type": "number",
               "default": 30
             },
-            "concurrent": {
-              "description": "Concurrent requests to API server\n\nIf you use a low power device you should reduce this value to 3",
-              "type": "number",
-              "default": 5
-            },
             "disable": {
               "type": "array",
               "items": {
                 "anyOf": [
                   {
                     "enum": [
-                      "similarDetection",
-                      "objectDetection",
-                      "faceDetection",
+                      "semanticEmbeddings",
+                      "objects",
+                      "faces",
                       "textRecognition"
                     ]
                   }
@@ -399,16 +285,6 @@
               "description": "Number of entries processed in parallel. 0 processes one entry after another",
               "type": "number",
               "default": 0
-            },
-            "skip": {
-              "description": "Number of entries to skip before extraction starts",
-              "type": "number",
-              "default": 0
-            },
-            "limit": {
-              "description": "Maximum number of entries to process. 0 processes all entries",
-              "type": "number",
-              "default": 0
             }
           }
         }
@@ -424,20 +300,6 @@
         },
         "host": {
           "default": "0.0.0.0",
-          "type": "string"
-        },
-        "key": {
-          "description": "Optional https certificate key",
-          "examples": [
-            "{configDir}/server.key"
-          ],
-          "type": "string"
-        },
-        "cert": {
-          "description": "Optional https certificate",
-          "examples": [
-            "{configDir}/server.crt"
-          ],
           "type": "string"
         },
         "prefix": {
@@ -745,25 +607,6 @@
           "type": "string",
           "description": "Title of the webapp",
           "default": "Reveries"
-        },
-        "sources": {
-          "title": "MediaSources",
-          "description": "List of downloadable media sources. This list will be injected from the server",
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "downloadable": {
-                "type": "boolean",
-                "default": false
-              },
-              "indexName": {
-                "type": "string"
-              }
-            }
-          }
         }
       }
     }

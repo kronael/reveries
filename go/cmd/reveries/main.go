@@ -44,11 +44,9 @@ type Gallery struct {
 	EventsFile   string
 	StorageDir   string
 	WebappDir    string
-	Address      string
-	KeyFile      string
-	CertFile     string
+	Address string
 
-	config      *galleryConfig
+	config *galleryConfig
 	logger      *log.Logger
 	errorLogger *log.Logger
 
@@ -148,8 +146,6 @@ func loadConfiguredGallery(
 		Address: net.JoinHostPort(
 			config.Server.Host, strconv.Itoa(int(*config.Server.Port)),
 		),
-		KeyFile:     config.Server.Key,
-		CertFile:    config.Server.Cert,
 		config:      config,
 		logger:      logger,
 		errorLogger: log.New(logger.Writer(), logger.Prefix(), logger.Flags()),

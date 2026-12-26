@@ -57,20 +57,24 @@ func (OSCommandRunner) Run(ctx context.Context, name string, arguments ...string
 	return output, nil
 }
 
+const (
+	previewQuality   = 80
+	videoPreviewSize = 720
+	remoteConcurrent = 5
+)
+
+// The largest size comes first: each preview is scaled from the one before.
+var previewSizes = []int{1920, 1280, 800, 320, 128}
+
 // PipelineOptions selects index inputs, filters, storage, native tools, and services.
 type PipelineOptions struct {
 	IndexFiles           []string
 	Journal              string
 	StorageDir           string
 	ChecksumFrom         string
-	Excludes             []string
-	ExcludeFromFile      string
 	Skip                 int
 	Limit                int
 	Concurrent           int
-	PreviewSizes         []int
-	PreviewQuality       int
-	VideoPreviewSize     int
 	VideoFrameCount      int
 	GeoNames             string
 	ExifTool             string
@@ -80,7 +84,6 @@ type PipelineOptions struct {
 	Runner               CommandRunner
 	Services             *plugins.Services
 	Registry             *plugins.ExtensionRegistry
-	RemoteConcurrent     int
 	DisabledCapabilities []string
 	MissingRemote        bool
 	LateRemote           bool
@@ -143,12 +146,8 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 			return PipelineResult{}, fmt.Errorf("resolve compiled extractors: %w", err)
 		}
 	}
-	options.remoteSlots = make(chan struct{}, options.RemoteConcurrent)
-	excludes, err := extractionExcludes(options.Excludes, options.ExcludeFromFile)
-	if err != nil {
-		return PipelineResult{}, err
-	}
-	jobs, skipped, err := collectJobs(ctx, options, excludes)
+	options.remoteSlots = make(chan struct{}, remoteConcurrent)
+	jobs, skipped, err := collectJobs(ctx, options)
 	if err != nil {
 		return PipelineResult{}, err
 	}
@@ -216,24 +215,12 @@ func setPipelineDefaults(options *PipelineOptions) {
 	if options.Concurrent <= 0 {
 		options.Concurrent = 1
 	}
-	if len(options.PreviewSizes) == 0 {
-		options.PreviewSizes = []int{1920, 1280, 800, 320, 128}
-	}
-	if options.PreviewQuality <= 0 {
-		options.PreviewQuality = 80
-	}
-	if options.VideoPreviewSize <= 0 {
-		options.VideoPreviewSize = 720
-	}
 	if options.VideoFrameCount <= 0 {
 		options.VideoFrameCount = 5
 	}
-	if options.RemoteConcurrent <= 0 {
-		options.RemoteConcurrent = 5
-	}
 }
 
-func collectJobs(ctx context.Context, options PipelineOptions, excludes *galleryindex.IgnoreMatcher) ([]extractionJob, int, error) {
+func collectJobs(ctx context.Context, options PipelineOptions) ([]extractionJob, int, error) {
 	all := []extractionJob{}
 	for _, indexFile := range options.IndexFiles {
 		if err := ctx.Err(); err != nil {
@@ -264,7 +251,7 @@ func collectJobs(ctx context.Context, options PipelineOptions, excludes *gallery
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
 		companions := jpegCompanions(projected, index.Base)
 		for _, item := range items {
-			if !eligibleItem(item, options.ChecksumFrom, excludes) {
+			if !eligibleItem(item, options.ChecksumFrom) {
 				continue
 			}
 			if options.MissingRemote && (len(all) == options.Skip+options.Limit || !lacksRemoteArtifact(options, item)) {
@@ -302,26 +289,14 @@ func projectJournalEntries(current []galleryindex.Entry, changes galleryindex.Ch
 	return result
 }
 
-func extractionExcludes(configured []string, filename string) (*galleryindex.IgnoreMatcher, error) {
-	patterns := append([]string(nil), configured...)
-	if filename != "" {
-		data, err := os.ReadFile(filename)
-		if err != nil {
-			return nil, fmt.Errorf("read extractor excludes %s: %w", filename, err)
-		}
-		patterns = append(patterns, strings.Split(string(data), "\n")...)
-	}
-	return galleryindex.NewIgnoreMatcher(patterns)
-}
-
-func eligibleItem(item galleryindex.Entry, checksumFrom string, excludes *galleryindex.IgnoreMatcher) bool {
+func eligibleItem(item galleryindex.Entry, checksumFrom string) bool {
 	if !item.IsFile || item.SHA1Sum == "" || item.Size <= 0 || mediaTypeByName(item.Filename) == "" {
 		return false
 	}
 	if checksumFrom != "" && item.SHA1SumDate != nil && *item.SHA1SumDate < checksumFrom {
 		return false
 	}
-	return !excludes.Excluded(filepath.ToSlash(item.Filename), false)
+	return true
 }
 
 func jpegCompanions(items []galleryindex.Entry, base string) map[string]string {
@@ -460,7 +435,6 @@ func extractCompiledPhase(ctx context.Context, options PipelineOptions, source, 
 
 func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, mediaType string, entry *storage.Entry) error {
 	previewSource := source
-	previewSizes := options.PreviewSizes
 	if mediaType == "rawImage" {
 		if jpeg != "" && jpeg != source {
 			return nil
@@ -469,7 +443,7 @@ func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, me
 				var data []byte
 				var err error
 				if ext := strings.ToLower(filepath.Ext(source)); ext == ".heic" || ext == ".heif" {
-					data, err = renderHEICJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+					data, err = renderHEICJPEG(ctx, options, source, previewSizes[0])
 				} else {
 					data, err = runTool(ctx, options, options.ExifTool, "-b", "-PreviewImage", source)
 					if err == nil && len(data) == 0 {
@@ -499,12 +473,11 @@ func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, me
 			}
 		}
 	}
-	var err error
-	previewSizes, err = boundedPreviewSizes(entry, previewSizes, mediaType)
+	sizes, err := boundedPreviewSizes(entry, mediaType)
 	if err != nil {
 		return err
 	}
-	for _, size := range previewSizes {
+	for _, size := range sizes {
 		suffix := fmt.Sprintf("image-preview-%d.jpg", size)
 		if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
 			previewSource = storage.EntryFilename(options.StorageDir, entry.SHA1Sum, suffix)
@@ -537,7 +510,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 			return err
 		}
 	}
-	previewSuffix := fmt.Sprintf("video-preview-%d.mp4", options.VideoPreviewSize)
+	previewSuffix := fmt.Sprintf("video-preview-%d.mp4", videoPreviewSize)
 	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
 		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
 		if err := renderTranscode(ctx, options, entry, previewSuffix, options.FFmpeg, arguments...); err != nil {
@@ -545,7 +518,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 		}
 	}
 	if !hasSuffix(entry.Files, entry.SHA1Sum, VideoPosterSuffix) {
-		data, err := renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+		data, err := renderJPEG(ctx, options, source, previewSizes[0])
 		if err != nil {
 			return err
 		}
@@ -576,9 +549,9 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 }
 
 func videoFFmpegArguments(entry *storage.Entry, options PipelineOptions) []string {
-	scale := fmt.Sprintf("-2:'min(%d,ih)'", options.VideoPreviewSize)
+	scale := fmt.Sprintf("-2:'min(%d,ih)'", videoPreviewSize)
 	if videoIsPortrait(entry) {
-		scale = fmt.Sprintf("'min(%d,iw)':-2", options.VideoPreviewSize)
+		scale = fmt.Sprintf("'min(%d,iw)':-2", videoPreviewSize)
 	}
 	return []string{
 		"-map_metadata", "-1",
@@ -650,7 +623,7 @@ func videoDuration(entry *storage.Entry) float64 {
 }
 
 func renderJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
-	quality := max(2, 31-options.PreviewQuality*29/100)
+	quality := max(2, 31-previewQuality*29/100)
 	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
 	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
 }
@@ -663,12 +636,12 @@ func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string,
 	)
 }
 
-func boundedPreviewSizes(entry *storage.Entry, sizes []int, mediaType string) ([]int, error) {
+func boundedPreviewSizes(entry *storage.Entry, mediaType string) ([]int, error) {
 	maximum := 0
 	if mediaType == "video" {
 		raw, ok := entry.Meta.Get("ffprobe")
 		if !ok {
-			return sizes, nil
+			return previewSizes, nil
 		}
 		var metadata struct {
 			Streams []any `json:"streams"`
@@ -676,7 +649,7 @@ func boundedPreviewSizes(entry *storage.Entry, sizes []int, mediaType string) ([
 		if err := json.Unmarshal(raw, &metadata); err != nil {
 			return nil, fmt.Errorf("decode ffprobe for %s: %w", entry.Filename, err)
 		}
-		maximum = int(MaxVideoSize(metadata.Streams, float64(maxPreviewSize(sizes))))
+		maximum = int(MaxVideoSize(metadata.Streams, float64(previewSizes[0])))
 	} else {
 		for _, name := range []string{"rawPreviewExif", "exif"} {
 			raw, ok := entry.Meta.Get(name)
@@ -700,10 +673,10 @@ func boundedPreviewSizes(entry *storage.Entry, sizes []int, mediaType string) ([
 		}
 	}
 	if maximum <= 0 {
-		return sizes, nil
+		return previewSizes, nil
 	}
-	bounded := make([]int, 0, len(sizes))
-	for _, size := range sizes {
+	bounded := make([]int, 0, len(previewSizes))
+	for _, size := range previewSizes {
 		if size <= maximum {
 			bounded = append(bounded, size)
 		}
@@ -931,9 +904,8 @@ func isOldFaces(data []byte, serviceVersion string) bool {
 }
 
 func capabilityDisabled(name string, disabled []string) bool {
-	aliases := map[string]string{"similarDetection": "semanticEmbeddings", "objectDetection": "objects", "faceDetection": "faces", "textRecognition": "text"}
 	for _, value := range disabled {
-		if value == name || aliases[value] == name {
+		if value == name || (value == "textRecognition" && name == "text") {
 			return true
 		}
 	}
@@ -1046,14 +1018,6 @@ func StripVideoMetadata(ctx context.Context, filename string) error {
 		return fmt.Errorf("strip %s: %w: %s", filepath.Base(filename), err, output)
 	}
 	return os.Rename(name, filename)
-}
-
-func maxPreviewSize(sizes []int) int {
-	result := 1
-	for _, size := range sizes {
-		result = max(result, size)
-	}
-	return result
 }
 
 func writeArtifact(entry *storage.Entry, storageDir, suffix string, value any) error {

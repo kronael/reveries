@@ -58,8 +58,6 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 	databaseFile = stringValue(databaseValues["file"], "")
 	config.Storage.Dir = storageDir
 	config.Database.File = databaseFile
-	excludes := stringValues(databaseValues["excludes"])
-	excludeFromFile := stringValue(databaseValues["excludeFromFile"], "")
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
@@ -76,8 +74,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 	result, err := gallerydatabase.Build(ctx, gallerydatabase.BuildOptions{
 		IndexFiles: indices, Journal: journal,
 		JournalIndexFiles: journalIndexFiles,
-		StorageDir:        storageDir, DatabaseFile: databaseFile, Excludes: excludes,
-		ExcludeFromFile: excludeFromFile, Services: services,
+		StorageDir:        storageDir, DatabaseFile: databaseFile, Services: services,
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

@@ -142,7 +142,7 @@ func TestCLIConfiguredServiceTimeoutAppliesToImportAndServer(t *testing.T) {
 				"'\n    index: '" + filepath.Join(runtime.workingDir, "photos.idx") + "'\n" +
 				"storage: {dir: '" + filepath.Join(runtime.workingDir, "storage") + "'}\n" +
 				"database: {file: '" + filepath.Join(runtime.workingDir, "database.db") + "'}\n" +
-				"extractor:\n  geoReverse: {geonames: ''}\n  image: {previewSizes: [16]}\n" +
+				"extractor:\n  geoReverse: {geonames: ''}\n" +
 				"  apiServer:\n    url: '" + service.URL + "'\n    timeout: 0.02\n"
 			if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 				t.Fatal(err)
@@ -185,8 +185,7 @@ func TestCLIPluginListRejectsLegacyBackendJavaScript(t *testing.T) {
 	err := runCLI(context.Background(), []string{
 		"plugin", "list", "--config", configFile,
 	}, runtime)
-	if err == nil || !strings.Contains(err.Error(), `backend JavaScript plugin "./legacy-plugin.js"`) ||
-		!strings.Contains(err.Error(), "compiled Go plugin or HTTP plugin service") {
+	if err == nil || !strings.Contains(err.Error(), "reveries.config.schema.json") {
 		t.Fatalf("error = %v", err)
 	}
 	if output.Len() != 0 {

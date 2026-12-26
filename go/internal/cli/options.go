@@ -20,9 +20,6 @@ type Option struct {
 // logLevels are the console log levels the cli accepts.
 var logLevels = []string{"trace", "debug", "info", "warn", "error", "silent"}
 
-// fileLogLevels omit silent: a log file with a silent level would be empty.
-var fileLogLevels = []string{"trace", "debug", "info", "warn", "error"}
-
 // BuildOptions are the global options describing the build itself.
 func BuildOptions() []Option {
 	return []Option{
@@ -49,18 +46,6 @@ func LoggerOptions() []Option {
 			Aliases:  []string{"J"},
 			Boolean:  true,
 			Describe: "Log output format in json",
-		},
-		{
-			Name:     "log-file",
-			Aliases:  []string{"L"},
-			Describe: "Log file",
-		},
-		{
-			Name:     "log-file-level",
-			Type:     "string",
-			Choices:  fileLogLevels,
-			Default:  "debug",
-			Describe: "Log file level",
 		},
 	}
 }

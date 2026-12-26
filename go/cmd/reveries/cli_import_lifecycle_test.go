@@ -250,8 +250,7 @@ func newImportLifecycleLayout(
 		"'\n    index: '" + layout.indexFile + "'\n" +
 		"storage: {dir: '" + layout.storageDir + "'}\n" +
 		"database: {file: '" + layout.database + "'}\n" +
-		"extractor:\n  geoReverse: {geonames: ''}\n" +
-		"  image: {previewSizes: [8]}\n  apiServer: {url: ''}\n"
+		"extractor:\n  geoReverse: {geonames: ''}\n  apiServer: {url: ''}\n"
 	if err := os.WriteFile(layout.configFile, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -289,7 +288,7 @@ func assertImportLifecycleState(
 		if entries[position].Fields["type"] != "image" {
 			t.Errorf("database type = %v", entries[position].Fields["type"])
 		}
-		for _, suffix := range []string{"exif.json", "image-preview-8.jpg"} {
+		for _, suffix := range []string{"exif.json", "image-preview-128.jpg"} {
 			filename := storage.EntryFilename(layout.storageDir, item.SHA1Sum, suffix)
 			if info, err := os.Stat(filename); err != nil || info.Size() == 0 {
 				t.Errorf("artifact %s: info=%v error=%v", filename, info, err)

@@ -51,12 +51,6 @@ func loadConfiguredPluginServices(
 		urls = append(urls, address)
 	}
 	for _, entry := range config.Plugins {
-		if entry.File != "" {
-			return nil, fmt.Errorf(
-				"backend JavaScript plugin %q is unsupported; migrate it to a compiled Go plugin or HTTP plugin service",
-				entry.File,
-			)
-		}
 		if entry.URL != "" {
 			urls = append(urls, entry.URL)
 		}

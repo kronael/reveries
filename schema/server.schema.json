@@ -17,20 +17,6 @@
           "default": "0.0.0.0",
           "type": "string"
         },
-        "key": {
-          "description": "Optional https certificate key",
-          "examples": [
-            "{configDir}/server.key"
-          ],
-          "type": "string"
-        },
-        "cert": {
-          "description": "Optional https certificate",
-          "examples": [
-            "{configDir}/server.crt"
-          ],
-          "type": "string"
-        },
         "prefix": {
           "description": "Prefix of application and its HTTP page",
           "type": "string",

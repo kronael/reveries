@@ -242,7 +242,7 @@ func TestLoadGalleryRejectsBackendJavaScriptPlugins(t *testing.T) {
 			"pluginManager: {plugins: [./legacy.js]}\n",
 	)
 	_, err = loadGallery(config)
-	if err == nil || !strings.Contains(err.Error(), "backend JavaScript plugin") {
+	if err == nil || !strings.Contains(err.Error(), "reveries.config.schema.json") {
 		t.Fatalf("error = %v", err)
 	}
 }

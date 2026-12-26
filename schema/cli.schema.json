@@ -97,22 +97,6 @@
         "file": {
           "type": "string",
           "default": "{configDir}/{configPrefix}database.db"
-        },
-        "excludes": {
-          "type": "array",
-          "examples": [
-            "*.xmp",
-            "*.svg"
-          ],
-          "items": {
-            "type": "string"
-          }
-        },
-        "excludeFromFile": {
-          "type": "string",
-          "examples": [
-            "{configDir}/excludes"
-          ]
         }
       }
     },
@@ -132,31 +116,23 @@
       "additionalProperties": false,
       "properties": {
         "plugins": {
-          "description": "List of dedicated plugin files or plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
+          "description": "List of plugin service URLs.\n\nA plugin service is configured by its base URL alone. Its name, version, wire version and hooks come from its own GET /plugin.json",
           "type": "array",
           "examples": [
-            "./my-plugin",
             {
               "url": "http://127.0.0.1:3001"
             }
           ],
           "items": {
-            "anyOf": [
-              {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url"],
+            "properties": {
+              "url": {
+                "description": "Base URL of the plugin service",
                 "type": "string"
-              },
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["url"],
-                "properties": {
-                  "url": {
-                    "description": "Base URL of the plugin service",
-                    "type": "string"
-                  }
-                }
               }
-            ]
+            }
           }
         }
       }
@@ -165,67 +141,32 @@
       "description": "Logger settings",
       "type": "array",
       "items": {
-        "anyOf": [
-          {
-            "description": "Console logger",
-            "type": "object",
-            "required": ["type"],
-            "additionalProperties": false,
-            "properties": {
-              "type": {
-                "const": "console"
-              },
-              "level": {
-                "description": "Log level",
-                "default": "info",
-                "enum": [
-                  "trace",
-                  "debug",
-                  "info",
-                  "warn",
-                  "error",
-                  "fatal",
-                  "silent"
-                ]
-              },
-              "format": {
-                "description": "Use newline delimited JSON if format is set to json",
-                "const": "json"
-              }
-            }
+        "description": "Console logger",
+        "type": "object",
+        "required": ["type"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "const": "console"
           },
-          {
-            "description": "File logger",
-            "type": "object",
-            "required": ["type"],
-            "additionalProperties": false,
-            "properties": {
-              "type": {
-                "const": "file"
-              },
-              "level": {
-                "description": "Log level",
-                "default": "debug",
-                "enum": [
-                  "trace",
-                  "debug",
-                  "info",
-                  "warn",
-                  "error",
-                  "fatal",
-                  "silent"
-                ]
-              },
-              "file": {
-                "description": "Log file path\n\nFile logger format is in newline delimited JSON. See http://ndjson.org",
-                "examples": [
-                  "{configDir}/{configPrefix}reveries.log"
-                ],
-                "type": "string"
-              }
-            }
+          "level": {
+            "description": "Log level",
+            "default": "info",
+            "enum": [
+              "trace",
+              "debug",
+              "info",
+              "warn",
+              "error",
+              "fatal",
+              "silent"
+            ]
+          },
+          "format": {
+            "description": "Use newline delimited JSON if format is set to json",
+            "const": "json"
           }
-        ]
+        }
       }
     }
   }

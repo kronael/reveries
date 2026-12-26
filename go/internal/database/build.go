@@ -37,8 +37,6 @@ type BuildOptions struct {
 	JournalIndexFiles []string
 	StorageDir        string
 	DatabaseFile      string
-	Excludes          []string
-	ExcludeFromFile   string
 	Services          *plugins.Services
 	Registry          *plugins.ExtensionRegistry
 	Now               func() time.Time
@@ -71,10 +69,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 			return BuildResult{}, fmt.Errorf("resolve compiled database mappers: %w", err)
 		}
 	}
-	excludes, err := databaseExcludes(options.Excludes, options.ExcludeFromFile)
-	if err != nil {
-		return BuildResult{}, err
-	}
 	byID := map[string]*common.JSObject{}
 	order := []string{}
 	for _, indexFile := range options.IndexFiles {
@@ -100,13 +94,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 			items = applyJournalEntries(items, journal.Data)
 		}
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
-		filtered := make([]galleryindex.Entry, 0, len(items))
-		for _, item := range items {
-			if !excludes.Excluded(filepath.ToSlash(item.Filename), false) {
-				filtered = append(filtered, item)
-			}
-		}
-		groups, err := groupIndexEntries(filtered)
+		groups, err := groupIndexEntries(items)
 		if err != nil {
 			return BuildResult{}, fmt.Errorf("group sidecars in %s: %w", indexFile, err)
 		}
@@ -184,18 +172,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		return BuildResult{}, errors.New("validate database publication: content mismatch")
 	}
 	return BuildResult{Entries: len(entries), Changed: true}, nil
-}
-
-func databaseExcludes(configured []string, filename string) (*galleryindex.IgnoreMatcher, error) {
-	patterns := append([]string(nil), configured...)
-	if filename != "" {
-		data, err := os.ReadFile(filename)
-		if err != nil {
-			return nil, fmt.Errorf("read database excludes %s: %w", filename, err)
-		}
-		patterns = append(patterns, strings.Split(string(data), "\n")...)
-	}
-	return galleryindex.NewIgnoreMatcher(patterns)
 }
 
 func usesJournal(indexFile string, selected []string) bool {

@@ -6,12 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -85,16 +83,6 @@ func prepareCommandContract(
 	switch contract.ID {
 	case "global-config-env", "global-config-discovery", "serve",
 		"server-alias", "run-server":
-		writeContractServerConfig(t, values, 0)
-	case "global-logging":
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = listener.Close() })
-		values["{{BLOCKED_PORT}}"] = strconv.Itoa(
-			listener.Addr().(*net.TCPAddr).Port,
-		)
 		writeContractServerConfig(t, values, 0)
 	case "run-init":
 		writeContractFile(

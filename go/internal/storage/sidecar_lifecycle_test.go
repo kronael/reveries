@@ -15,7 +15,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kronael/reveries/go/internal/extractor"
 	galleryindex "github.com/kronael/reveries/go/internal/index"
 	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
 	"github.com/kronael/reveries/go/internal/storage"
@@ -89,8 +88,7 @@ func TestChangedXMPSidecarKeepsOldArtifactAndPublishesNewDurableState(
 			Directory: sourceDir, IndexFile: indexFile,
 		}},
 		StorageDir: storageDir, DatabaseFile: databaseFile,
-		Runner:    sidecarLifecycleRunner{},
-		Extractor: extractor.PipelineOptions{PreviewSizes: []int{8}},
+		Runner: sidecarLifecycleRunner{},
 	}
 	first, err := gallerypipeline.Import(context.Background(), options)
 	if err != nil || first.Indexed != 2 || first.Extracted != 2 ||

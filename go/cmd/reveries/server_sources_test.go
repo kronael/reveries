@@ -114,11 +114,9 @@ func TestServeWatchesConfiguredSourcesContinuously(t *testing.T) {
 func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 	gallery, launch, _, sourceDir := sourceServerFixture(t)
 	var logs lockedBuffer
-	if _, err := configureServerLogger(
+	configureServerLogger(
 		gallery, []loggerConfig{{Type: "console", Level: "error"}}, &logs,
-	); err != nil {
-		t.Fatal(err)
-	}
+	)
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -152,11 +150,9 @@ func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 func TestServeKeepsServingWhenTheStartupImportFails(t *testing.T) {
 	gallery, launch, databaseFile, _ := sourceServerFixture(t)
 	var logs lockedBuffer
-	if _, err := configureServerLogger(
+	configureServerLogger(
 		gallery, []loggerConfig{{Type: "console", Level: "error"}}, &logs,
-	); err != nil {
-		t.Fatal(err)
-	}
+	)
 	if err := os.Mkdir(databaseFile, 0o755); err != nil {
 		t.Fatal(err)
 	}

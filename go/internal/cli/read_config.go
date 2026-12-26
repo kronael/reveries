@@ -77,8 +77,8 @@ func ReadData(
 
 	for _, path := range []string{
 		"storage", "database", "events", "server", "extractor",
-		"pluginManager", "extractor.stream", "extractor.image",
-		"extractor.video", "extractor.geoReverse", "extractor.apiServer",
+		"pluginManager", "extractor.stream",
+		"extractor.geoReverse", "extractor.apiServer",
 	} {
 		parent, key, present := resolveKey(config, path)
 		if !present {

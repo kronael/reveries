@@ -109,9 +109,9 @@ def _write_config(
         "storage": {"dir": str(storage)},
         "database": {"file": str(database)},
         "extractor": {
-            "apiServer": {"url": "", "timeout": 30, "concurrent": 1},
+            "apiServer": {"url": "", "timeout": 30},
             "geoReverse": {"geonames": ""},
-            "stream": {"concurrent": 1, "skip": 0, "limit": 0},
+            "stream": {"concurrent": 1},
         },
         "pluginManager": {"plugins": [{"url": url} for url in services]},
     }

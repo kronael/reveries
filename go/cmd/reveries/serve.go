@@ -51,7 +51,6 @@ func serveWithContext(
 	if err != nil {
 		return err
 	}
-	useTLS := gallery.KeyFile != "" && gallery.CertFile != ""
 	if file := os.Getenv("REVERIES_READY_URL_FILE"); file != "" {
 		address := *listener.Addr().(*net.TCPAddr)
 		if address.IP.IsUnspecified() {
@@ -61,12 +60,8 @@ func serveWithContext(
 				address.IP = net.IPv6loopback
 			}
 		}
-		scheme := "http"
-		if useTLS {
-			scheme = "https"
-		}
 		readyPath := strings.TrimSuffix(server.RouterPrefix(gallery.config.Server.Prefix), "/") + "/ready"
-		ready := url.URL{Scheme: scheme, Host: address.String(), Path: readyPath}
+		ready := url.URL{Scheme: "http", Host: address.String(), Path: readyPath}
 		if err := os.WriteFile(file, []byte(ready.String()+"\n"), 0o600); err != nil {
 			listener.Close()
 			return fmt.Errorf("write readiness URL: %w", err)
@@ -83,12 +78,7 @@ func serveWithContext(
 		gallery.logf(
 			"serving %d entries on %s", gallery.entryCount(), listener.Addr(),
 		)
-		var err error
-		if useTLS {
-			err = httpServer.ServeTLS(listener, gallery.CertFile, gallery.KeyFile)
-		} else {
-			err = httpServer.Serve(listener)
-		}
+		err := httpServer.Serve(listener)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverFailed <- err
 		}

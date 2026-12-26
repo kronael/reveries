@@ -89,28 +89,16 @@ func uniqueStrings(values []string) []string {
 }
 
 type configuredExtractor struct {
-	Excludes        []string `json:"excludes"`
-	ExcludeFromFile string   `json:"excludeFromFile"`
-	Stream          struct {
+	Stream struct {
 		Concurrent float64 `json:"concurrent"`
-		Skip       float64 `json:"skip"`
-		Limit      float64 `json:"limit"`
 	} `json:"stream"`
-	Image struct {
-		PreviewSizes   []float64 `json:"previewSizes"`
-		PreviewQuality float64   `json:"previewQuality"`
-	} `json:"image"`
-	Video struct {
-		PreviewSize float64 `json:"previewSize"`
-	} `json:"video"`
 	GeoReverse struct {
 		GeoNames string `json:"geonames"`
 	} `json:"geoReverse"`
 	APIServer struct {
-		URL        string   `json:"url"`
-		Timeout    float64  `json:"timeout"`
-		Concurrent float64  `json:"concurrent"`
-		Disable    []string `json:"disable"`
+		URL     string   `json:"url"`
+		Timeout float64  `json:"timeout"`
+		Disable []string `json:"disable"`
 	} `json:"apiServer"`
 }
 
@@ -123,17 +111,11 @@ func extractorOptionsFromConfig(
 	}
 	fileIndex, _ := raw["fileIndex"].(map[string]any)
 	minimumChecksumDate, _ := fileIndex["minChecksumDate"].(string)
-	sizes := make([]int, 0, len(configured.Image.PreviewSizes))
-	for _, size := range configured.Image.PreviewSizes {
-		sizes = append(sizes, int(size))
-	}
 	return extractor.PipelineOptions{
-		ChecksumFrom: minimumChecksumDate,
-		Excludes:     configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
-		Concurrent: int(configured.Stream.Concurrent), Skip: int(configured.Stream.Skip), Limit: int(configured.Stream.Limit), PreviewSizes: sizes,
-		PreviewQuality: int(configured.Image.PreviewQuality), VideoPreviewSize: int(configured.Video.PreviewSize),
-		GeoNames:         configured.GeoReverse.GeoNames,
-		RemoteConcurrent: int(configured.APIServer.Concurrent), DisabledCapabilities: configured.APIServer.Disable,
+		ChecksumFrom:         minimumChecksumDate,
+		Concurrent:           int(configured.Stream.Concurrent),
+		GeoNames:             configured.GeoReverse.GeoNames,
+		DisabledCapabilities: configured.APIServer.Disable,
 	}, nil
 }
 

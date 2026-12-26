@@ -35,8 +35,6 @@ type ImportOptions struct {
 	Services                *plugins.Services
 	Runner                  extractor.CommandRunner
 	Extractor               extractor.PipelineOptions
-	DatabaseExcludes        []string
-	DatabaseExcludeFromFile string
 	Now                     func() time.Time
 	Logf                    func(string, ...any)
 }
@@ -179,8 +177,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	built, err := database.Build(ctx, database.BuildOptions{
 		IndexFiles: allIndices, Journal: journal, JournalIndexFiles: updatedIndices,
 		StorageDir: options.StorageDir, DatabaseFile: options.DatabaseFile,
-		Services: options.Services, Now: options.Now, Excludes: options.DatabaseExcludes,
-		ExcludeFromFile: options.DatabaseExcludeFromFile,
+		Services: options.Services, Now: options.Now,
 	})
 	if err != nil {
 		return result, fmt.Errorf("database: %w", err)

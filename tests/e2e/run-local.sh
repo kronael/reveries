@@ -273,8 +273,7 @@ bounded "$short_timeout" cp "$fixture/reveries.auth.users.yml" "$work/stories/au
 bounded "$short_timeout" sed -i \
   -e "s/__AUTH_PORT__/$stories_port/" \
   -e "s/__PASSKEY_PORT__/$passkey_port/" \
-  -e "s/__INFERENCE_PORT__/$inference_port/g" \
-  -e 's/concurrent: 1/&\n    disable: [similarDetection]/' "$work/stories/auth/reveries.config.yml"
+  -e "s/__INFERENCE_PORT__/$inference_port/g" "$work/stories/auth/reveries.config.yml"
 
 start inference node tests/e2e/local-inference.mjs "$inference_port"
 wait_for inference "http://127.0.0.1:$inference_port/ready"

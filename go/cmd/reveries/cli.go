@@ -93,13 +93,7 @@ func serveGallery(launch serverLaunch) error {
 	if err != nil {
 		return err
 	}
-	closer, err := configureServerLogger(gallery, launch.Config.Logger, os.Stdout)
-	if err != nil {
-		return err
-	}
-	if closer != nil {
-		defer closer.Close()
-	}
+	configureServerLogger(gallery, launch.Config.Logger, os.Stdout)
 	return serveWithContext(launch.Context, gallery, launch.Sources)
 }
 
@@ -494,7 +488,7 @@ func isNumericOption(name string) bool {
 	switch name {
 	case "port", "delay", "max-preview-size", "watch-delay",
 		"watch-max-delay", "watch-poll-interval", "api-server-timeout",
-		"api-server-concurrent", "concurrent", "skip", "limit":
+		"concurrent":
 		return true
 	default:
 		return false
@@ -629,7 +623,6 @@ func applyLoggerOptions(config map[string]any, values map[string]any) {
 	configured, _ := config["logger"].([]any)
 	loggers := make([]any, 0, len(configured)+1)
 	consoleFound := false
-	fileFound := false
 	for _, value := range configured {
 		logger, ok := value.(map[string]any)
 		if !ok {
@@ -640,8 +633,7 @@ func applyLoggerOptions(config map[string]any, values map[string]any) {
 		for key, entry := range logger {
 			copy[key] = entry
 		}
-		switch copy["type"] {
-		case "console":
+		if copy["type"] == "console" {
 			consoleFound = true
 			if level, ok := values["logLevel"].(string); ok && level != "" {
 				copy["level"] = level
@@ -652,14 +644,6 @@ func applyLoggerOptions(config map[string]any, values map[string]any) {
 				} else {
 					delete(copy, "format")
 				}
-			}
-		case "file":
-			fileFound = true
-			if file, ok := values["logFile"].(string); ok && file != "" {
-				copy["file"] = file
-			}
-			if level, ok := values["logFileLevel"].(string); ok && level != "" {
-				copy["level"] = level
 			}
 		}
 		loggers = append(loggers, copy)
@@ -674,12 +658,6 @@ func applyLoggerOptions(config map[string]any, values map[string]any) {
 		}
 		loggers = append(loggers, console)
 	}
-	if file, ok := values["logFile"].(string); ok && file != "" && !fileFound {
-		loggers = append(loggers, map[string]any{
-			"type": "file", "file": file,
-			"level": stringValue(values["logFileLevel"], "debug"),
-		})
-	}
 	config["logger"] = loggers
 }
 
@@ -687,38 +665,17 @@ func configureServerLogger(
 	gallery *Gallery,
 	configured []loggerConfig,
 	console io.Writer,
-) (io.Closer, error) {
+) {
 	infoWriters := []io.Writer{}
 	errorWriters := []io.Writer{}
-	closers := []io.Closer{}
 	for _, target := range configured {
-		if target.Level == "silent" {
+		if target.Level == "silent" || target.Type != "console" {
 			continue
 		}
-		var writer io.Writer
 		jsonFormat := target.Format == "json"
-		switch target.Type {
-		case "console":
-			writer = console
-		case "file":
-			if err := os.MkdirAll(filepath.Dir(target.File), 0o755); err != nil {
-				closeWriters(closers)
-				return nil, fmt.Errorf("create log directory for %s: %w", target.File, err)
-			}
-			handle, err := os.OpenFile(target.File, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-			if err != nil {
-				closeWriters(closers)
-				return nil, fmt.Errorf("open log file %s: %w", target.File, err)
-			}
-			closers = append(closers, handle)
-			writer = handle
-			jsonFormat = true
-		default:
-			continue
-		}
-		errorWriters = append(errorWriters, lineWriter(writer, jsonFormat, "error"))
+		errorWriters = append(errorWriters, lineWriter(console, jsonFormat, "error"))
 		if logsInfo(target.Level) {
-			infoWriters = append(infoWriters, lineWriter(writer, jsonFormat, "info"))
+			infoWriters = append(infoWriters, lineWriter(console, jsonFormat, "info"))
 		}
 	}
 	gallery.logger.SetOutput(io.MultiWriter(infoWriters...))
@@ -727,10 +684,6 @@ func configureServerLogger(
 	gallery.errorLogger.SetOutput(io.MultiWriter(errorWriters...))
 	gallery.errorLogger.SetPrefix("[reveries] ")
 	gallery.errorLogger.SetFlags(0)
-	if len(closers) == 0 {
-		return nil, nil
-	}
-	return writerClosers(closers), nil
 }
 
 func lineWriter(target io.Writer, jsonFormat bool, level string) io.Writer {
@@ -768,20 +721,6 @@ func (writer *jsonLineWriter) Write(data []byte) (int, error) {
 		return 0, err
 	}
 	return len(data), nil
-}
-
-type writerClosers []io.Closer
-
-func (closers writerClosers) Close() error {
-	return closeWriters(closers)
-}
-
-func closeWriters(closers []io.Closer) error {
-	var result error
-	for index := len(closers) - 1; index >= 0; index-- {
-		result = errors.Join(result, closers[index].Close())
-	}
-	return result
 }
 
 func commandConfigFile(

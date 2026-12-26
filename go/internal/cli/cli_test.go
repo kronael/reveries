@@ -187,7 +187,6 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 		},
 		"storage":  map[string]any{"dir": "{cacheDir}/storage"},
 		"database": map[string]any{"file": "{configDir}/{configPrefix}database.db"},
-		"logger":   []any{map[string]any{"file": "{configDir}/reveries.log"}},
 	}
 
 	ResolveConfig(config, "/srv/gallery", env)
@@ -210,11 +209,6 @@ func TestResolveConfigExpandsSourcesAndPaths(t *testing.T) {
 	storage := config["storage"].(map[string]any)
 	if storage["dir"] != "/home/tester/.cache/reveries/storage" {
 		t.Errorf("storage dir = %v", storage["dir"])
-	}
-
-	logger := config["logger"].([]any)[0].(map[string]any)
-	if logger["file"] != "/home/tester/.config/reveries/reveries.log" {
-		t.Errorf("logger file = %v", logger["file"])
 	}
 }
 
@@ -446,10 +440,6 @@ func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
 	}
 
 	extractor := config["extractor"].(map[string]any)
-	image := extractor["image"].(map[string]any)
-	if image["previewQuality"] != float64(80) {
-		t.Errorf("preview quality = %v", image["previewQuality"])
-	}
 	apiServer := extractor["apiServer"].(map[string]any)
 	if apiServer["url"] != "http://127.0.0.1:3001" {
 		t.Errorf("api server url = %v", apiServer["url"])
@@ -466,7 +456,7 @@ func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
 	}
 
 	logger := config["logger"].([]any)
-	if len(logger) != 2 {
+	if len(logger) != 1 {
 		t.Errorf("logger = %v", logger)
 	}
 }
@@ -541,8 +531,8 @@ func TestGlobalOptionsDeclareEveryFlag(t *testing.T) {
 		byName[option.Name] = option
 	}
 
-	if len(options) != 5 {
-		t.Errorf("options = %d, want five", len(options))
+	if len(options) != 3 {
+		t.Errorf("options = %d, want three", len(options))
 	}
 	if !byName["full-version"].Boolean {
 		t.Error("full-version is not a boolean flag")
@@ -550,21 +540,8 @@ func TestGlobalOptionsDeclareEveryFlag(t *testing.T) {
 	if byName["log-level"].Aliases[0] != "l" || byName["log-level"].Type != "string" {
 		t.Errorf("log-level = %+v", byName["log-level"])
 	}
-	if byName["log-file-level"].Default != "debug" {
-		t.Errorf("log-file-level default = %v", byName["log-file-level"].Default)
-	}
-
-	// A log file has no silent level, unlike the console.
 	if !reflect.DeepEqual(byName["log-level"].Choices, logLevels) {
 		t.Errorf("console levels = %v", byName["log-level"].Choices)
-	}
-	if !reflect.DeepEqual(byName["log-file-level"].Choices, fileLogLevels) {
-		t.Errorf("file levels = %v", byName["log-file-level"].Choices)
-	}
-	for _, level := range fileLogLevels {
-		if level == "silent" {
-			t.Error("a log file should not accept the silent level")
-		}
 	}
 }
 
@@ -1160,14 +1137,11 @@ func TestMapArgsClampsAndSplitsExtractorArguments(t *testing.T) {
 
 	clamped := map[string]any{}
 	MapArgs(map[string]any{
-		"apiServerTimeout": float64(1000), "apiServerConcurrent": float64(0),
+		"apiServerTimeout": float64(1000),
 	}, clamped, mappings)
 	apiServer := clamped["extractor"].(map[string]any)["apiServer"].(map[string]any)
 	if apiServer["timeout"] != float64(300) {
 		t.Errorf("timeout = %v, want 300", apiServer["timeout"])
-	}
-	if apiServer["concurrent"] != float64(1) {
-		t.Errorf("concurrent = %v, want 1", apiServer["concurrent"])
 	}
 }
 

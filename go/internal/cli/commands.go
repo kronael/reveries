@@ -165,20 +165,8 @@ func AllCommands() []Command {
 					Describe: "Timeout for api server calls in seconds",
 				},
 				{
-					Name:     "api-server-concurrent",
-					Describe: "Concurrent calls to api server",
-				},
-				{
 					Name:     "concurrent",
 					Describe: "Count of concurrent entry processing. 0 for auto. Set it to 1 on extrator issues",
-				},
-				{
-					Name:     "skip",
-					Describe: "Skip given entries before processing",
-				},
-				{
-					Name:     "limit",
-					Describe: "Limit amount of entry processing. 0 for no limit",
 				},
 				{
 					Name:     "journal",
@@ -300,16 +288,6 @@ func AllCommands() []Command {
 					Name:     "print-port",
 					Boolean:  true,
 					Describe: "Print the configured listening port and exit",
-				},
-				{
-					Name:     "key",
-					Aliases:  []string{"K"},
-					Describe: "SSL key file",
-				},
-				{
-					Name:     "cert",
-					Aliases:  []string{"C"},
-					Describe: "SSL certificate file",
 				},
 				{
 					Name:     "prefix",

@@ -15,25 +15,6 @@
           "type": "string",
           "description": "Title of the webapp",
           "default": "Reveries"
-        },
-        "sources": {
-          "title": "MediaSources",
-          "description": "List of downloadable media sources. This list will be injected from the server",
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "downloadable": {
-                "type": "boolean",
-                "default": false
-              },
-              "indexName": {
-                "type": "string"
-              }
-            }
-          }
         }
       }
     }

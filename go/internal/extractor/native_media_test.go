@@ -163,13 +163,15 @@ func TestPipelineWebPProducesBoundedJPEGPreview(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{1920},
 	})
 	if err != nil || result.Processed != 1 || len(result.Failures) != 0 {
 		t.Fatalf("result = %+v, error = %v", result, err)
 	}
 	entry := entries["photo.webp"]
-	assertNativeArtifacts(t, storageDir, entry, ExifSuffix, "image-preview-1920.jpg", "vibrant.json")
+	assertNativeArtifacts(
+		t, storageDir, entry, ExifSuffix, "image-preview-1920.jpg", "image-preview-1280.jpg",
+		"image-preview-800.jpg", "image-preview-320.jpg", "image-preview-128.jpg", "vibrant.json",
+	)
 	preview := storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-1920.jpg")
 	assertNativeJPEGFile(t, preview, image.Pt(1920, 1280))
 	assertNativeQuadrants(t, preview)
@@ -182,7 +184,6 @@ func TestPipelineHEICProducesRawMetadataAndConfiguredPreviews(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{2048, 1024},
 	})
 	if err != nil {
 		t.Fatalf("HEIC production decoder result = %+v, error = %v", result, err)
@@ -190,21 +191,22 @@ func TestPipelineHEICProducesRawMetadataAndConfiguredPreviews(t *testing.T) {
 	entry := entries["photo.heic"]
 	assertNativeArtifacts(
 		t, storageDir, entry, ExifSuffix, RawPreviewSuffix, RawPreviewExifSuffix,
-		"image-preview-2048.jpg", "image-preview-1024.jpg", "vibrant.json",
+		"image-preview-1920.jpg", "image-preview-1280.jpg",
+		"image-preview-800.jpg", "image-preview-320.jpg", "image-preview-128.jpg", "vibrant.json",
 	)
 	assertNativeJPEGFile(
 		t, storage.EntryFilename(storageDir, entry.SHA1Sum, RawPreviewSuffix),
-		image.Pt(2048, 1536),
+		image.Pt(1920, 1440),
 	)
 	assertNativeJPEGFile(
-		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-2048.jpg"),
-		image.Pt(2048, 1536),
+		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-1920.jpg"),
+		image.Pt(1920, 1440),
 	)
 	assertNativeJPEGFile(
-		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-1024.jpg"),
-		image.Pt(1024, 768),
+		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-1280.jpg"),
+		image.Pt(1280, 960),
 	)
-	assertNativeRawPreviewExif(t, storageDir, entry, 2048, 1536)
+	assertNativeRawPreviewExif(t, storageDir, entry, 1920, 1440)
 }
 
 func TestPipelineDNGExtractsEmbeddedJPEGAndMetadata(t *testing.T) {
@@ -214,7 +216,6 @@ func TestPipelineDNGExtractsEmbeddedJPEGAndMetadata(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{800, 320, 128},
 	})
 	if err != nil {
 		t.Fatalf("result = %+v, error = %v", result, err)
@@ -253,7 +254,6 @@ func TestPipelineDNGDoesNotUpscaleEmbeddedPreview(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{1920, 1280, 800},
 	})
 	if err != nil {
 		t.Fatalf("result = %+v, error = %v", result, err)
@@ -285,7 +285,6 @@ func TestPipelineRawCompanionOwnsPreviewArtifacts(t *testing.T) {
 			entries := updateNativeIndex(t, sourceDir, indexFile)
 			result, err := RunPipeline(context.Background(), PipelineOptions{
 				IndexFiles: []string{indexFile}, StorageDir: storageDir,
-				PreviewSizes: []int{128},
 			})
 			if err != nil {
 				t.Fatalf("result = %+v, error = %v", result, err)
@@ -294,7 +293,8 @@ func TestPipelineRawCompanionOwnsPreviewArtifacts(t *testing.T) {
 			assertNativeArtifacts(t, storageDir, rawEntry, ExifSuffix)
 			companion := entries["pair.jpg"]
 			assertNativeArtifacts(
-				t, storageDir, companion, ExifSuffix, "image-preview-128.jpg", "vibrant.json",
+				t, storageDir, companion, ExifSuffix, "image-preview-320.jpg",
+				"image-preview-128.jpg", "vibrant.json",
 			)
 			assertNativeJPEGFile(
 				t, storage.EntryFilename(storageDir, companion.SHA1Sum, "image-preview-128.jpg"),
@@ -302,33 +302,6 @@ func TestPipelineRawCompanionOwnsPreviewArtifacts(t *testing.T) {
 			)
 		})
 	}
-}
-
-func TestPipelineHonorsConfiguredImagePreviewSizes(t *testing.T) {
-	requireNativeTools(t, "exiftool", "ffmpeg")
-	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
-	writeNativeJPEG(t, filepath.Join(sourceDir, "photo.jpg"), image.Rect(0, 0, 1200, 600))
-	entries := updateNativeIndex(t, sourceDir, indexFile)
-	result, err := RunPipeline(context.Background(), PipelineOptions{
-		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{640, 256},
-	})
-	if err != nil {
-		t.Fatalf("result = %+v, error = %v", result, err)
-	}
-	entry := entries["photo.jpg"]
-	assertNativeArtifacts(
-		t, storageDir, entry, ExifSuffix, "image-preview-640.jpg",
-		"image-preview-256.jpg", "vibrant.json",
-	)
-	assertNativeJPEGFile(
-		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-640.jpg"),
-		image.Pt(640, 320),
-	)
-	assertNativeJPEGFile(
-		t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-256.jpg"),
-		image.Pt(256, 128),
-	)
 }
 
 func TestPipelineSmallImageDoesNotUpscale(t *testing.T) {
@@ -363,7 +336,7 @@ func TestPipelineConcurrentOneBoundsNativeCommands(t *testing.T) {
 	runner := &nativeConcurrencyRunner{}
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		PreviewSizes: []int{128}, Concurrent: 1, Runner: runner,
+		Concurrent: 1, Runner: runner,
 	})
 	if err != nil || result.Processed != 2 {
 		t.Fatalf("result = %+v, error = %v", result, err)
@@ -389,14 +362,14 @@ func TestPipelineSmallVideoPosterDoesNotUpscale(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		VideoPreviewSize: 320, VideoFrameCount: 1,
+		VideoFrameCount: 1,
 	})
 	if err != nil {
 		t.Fatalf("result = %+v, error = %v", result, err)
 	}
 	entry := entries["video.mp4"]
 	assertNativeArtifacts(
-		t, storageDir, entry, ExifSuffix, FFProbeSuffix, "video-preview-320.mp4",
+		t, storageDir, entry, ExifSuffix, FFProbeSuffix, "video-preview-720.mp4",
 		VideoPosterSuffix, "image-preview-320.jpg", "image-preview-128.jpg",
 		"video-frame-001.jpg", "vibrant.json",
 	)

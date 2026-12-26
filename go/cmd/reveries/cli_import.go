@@ -97,8 +97,7 @@ func configuredImportOptions(
 	options := gallerypipeline.ImportOptions{
 		Sources: sources, StorageDir: config.Storage.Dir,
 		DatabaseFile: config.Database.File, Services: services,
-		Extractor: extractorOptions, DatabaseExcludes: config.Database.Excludes,
-		DatabaseExcludeFromFile: config.Database.ExcludeFromFile,
+		Extractor: extractorOptions,
 	}
 	return options
 }

@@ -100,7 +100,6 @@ func TestJournalExtractionSelectsFreshAddChangeRenameDeleteAndNoopArtifacts(
 			result, err := RunPipeline(context.Background(), PipelineOptions{
 				IndexFiles: []string{indexFile}, Journal: "next",
 				StorageDir: storageDir, Runner: &pipelineRunner{},
-				PreviewSizes: []int{8},
 			})
 			if err != nil || result.Processed != len(test.wantFilenames) {
 				t.Fatalf("result = %+v, error = %v", result, err)
@@ -108,7 +107,7 @@ func TestJournalExtractionSelectsFreshAddChangeRenameDeleteAndNoopArtifacts(
 			selectedIDs := make([]string, len(selected))
 			for index, entry := range selected {
 				selectedIDs[index] = entry.SHA1Sum
-				for _, suffix := range []string{ExifSuffix, "image-preview-8.jpg"} {
+				for _, suffix := range []string{ExifSuffix, "image-preview-128.jpg"} {
 					filename := storage.EntryFilename(storageDir, entry.SHA1Sum, suffix)
 					if info, err := os.Stat(filename); err != nil || info.Size() == 0 {
 						t.Errorf("artifact %s: info=%v error=%v", filename, info, err)

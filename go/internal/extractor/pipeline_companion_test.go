@@ -36,7 +36,7 @@ func TestCollectJobsMatchesJPEGCompanions(t *testing.T) {
 			}
 			jobs, _, err := collectJobs(context.Background(), PipelineOptions{
 				IndexFiles: []string{indexFile},
-			}, nil)
+			})
 			if err != nil {
 				t.Fatal(err)
 			}
