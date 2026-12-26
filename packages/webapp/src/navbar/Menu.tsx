@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
-import { isTrashQuery, photosPath } from '../routes'
+import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 import { createUuid } from '../panels/useTagWrites'
@@ -66,7 +66,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {editable && page.nameable && <button onClick={name}>Name this person</button>}
-        {route.name !== 'map' && !route.category && page.total > 0 && !isTrashQuery(route.query) &&
+        {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
         <button onClick={() => {

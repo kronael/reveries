@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -196,6 +197,43 @@ func TestOnlyATrashSeenWithoutAMarkerIsShown(t *testing.T) {
 	hidden := config.hiddenTrash()
 	if hidden["own"] || !hidden["marked"] {
 		t.Errorf("hidden = %v", hidden)
+	}
+}
+
+func TestOnlyTheGallerysTrashIsListedAsTrash(t *testing.T) {
+	own := map[string]string{"Trash/a.jpg": "photo-a"}
+	marked := map[string]string{"Trash/a.jpg": "photo-a", trashMarker: trashNote}
+	for _, test := range []struct {
+		name          string
+		first, second map[string]string
+		want          string
+	}{
+		{"a disk that is away", nil, nil, `"total":1,.*"inTrash":true`},
+		{"the gallery's own", marked, nil, `"total":1,.*"inTrash":true`},
+		{"somebody's own", own, nil, `"total":1,.*"nameable":false}`},
+		{"one of each", own, marked, `"inTrash":true`},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			first, second := t.TempDir(), t.TempDir()
+			writeFiles(t, first, test.first)
+			writeFiles(t, second, test.second)
+			database := filepath.Join(t.TempDir(), "database.db")
+			mustReplaceDatabase(t, database, []json.RawMessage{json.RawMessage(
+				`{"id":"` + aliceEntry + `","type":"image","files":[{"index":"first","filename":"Trash/a.jpg"}],"previews":[]}`)})
+			config := writeConfig(t, "database: {file: "+database+"}\nstorage: {dir: "+t.TempDir()+"}\n"+
+				"sources: [{index: first.idx, dir: "+first+"}, {index: second.idx, dir: "+second+"}]\n"+
+				"server:\n  auth:\n    users:\n    - {username: admin, password: '{PLAIN}pw', admin: true}\n")
+			t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
+			gallery, err := loadGallery(config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response := call{path: "/api/search.json?" + url.Values{"q": {trashQuery}}.Encode(),
+				peer: loopback, headers: basicHeader(filingAdmin)}.serve(gallery.routes())
+			if body := response.Body.String(); !regexp.MustCompile(test.want).MatchString(body) {
+				t.Errorf("search = %s, want %s", body, test.want)
+			}
+		})
 	}
 }
 

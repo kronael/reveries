@@ -19,7 +19,6 @@ export function routeOf(pathname: string, search: string) {
       ['years', 'people', 'stories', 'trips', 'albums', 'users', 'places'].includes(value))}
 }
 
-export const isTrashQuery = (query: string) => /^\(?path:"Trash"\)?( order by .*)?$/.test(query)
 export const photosPath = (query: string) => `/photos?${new URLSearchParams({q: query})}`
 export const playPath = (query: string) => `/play?${new URLSearchParams({q: query})}`
 export const afterPath = (query: string) => `/after?${new URLSearchParams({q: query})}`

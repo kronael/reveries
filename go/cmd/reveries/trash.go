@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path"
@@ -140,6 +141,17 @@ func (config *galleryConfig) hiddenTrash() map[string]bool {
 		hidden[source.name()] = folderErr != nil || !errors.Is(markerErr, fs.ErrNotExist)
 	}
 	return hidden
+}
+
+// isGalleryTrash says whether `path:"Trash"` asks for the gallery's Trash: a
+// source has a marked one, or none shows a folder of that name as somebody's own.
+func (config *galleryConfig) isGalleryTrash() bool {
+	for _, source := range config.Sources {
+		if _, err := os.Lstat(filepath.Join(source.Dir, trashMarker)); err == nil {
+			return true
+		}
+	}
+	return !slices.Contains(slices.Collect(maps.Values(config.hiddenTrash())), false)
 }
 
 // splitTrash takes the photos that lie only in a hidden Trash out of entries.

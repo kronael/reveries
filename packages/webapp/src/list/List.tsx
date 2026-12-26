@@ -3,7 +3,6 @@ import { useAppContext } from '../AppContext'
 import { rowsOf } from './rows'
 import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
-import { isTrashQuery } from '../routes'
 import { formatMonth } from '../utils/format'
 
 export function List() {
@@ -18,7 +17,7 @@ export function List() {
   const [dragged, setDragged] = useState<number | null>(null)
   const phone = window.innerWidth < 768
   const user = window.__homeGallery?.user
-  const trash = !!user?.admin && isTrashQuery(route.query)
+  const trash = !!page.inTrash
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? 'all' : openStacks)
@@ -51,7 +50,7 @@ export function List() {
     {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
     {loading && <p role="status" className="loading">Loading photos…</p>}
-    {trash && !!user.trashDays && <p className="search-notice">
+    {trash && !!user?.trashDays && <p className="search-notice">
       Photos in Trash are deleted {user.trashDays} days after they are moved here.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">

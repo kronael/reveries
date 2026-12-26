@@ -63,6 +63,7 @@ type searchPage struct {
 	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
 	Story     *storyPlace    `json:"story,omitempty"`
+	InTrash   bool           `json:"inTrash,omitempty"`
 }
 
 func pageParameter(params url.Values, key string, fallback, minimum, maximum int) (int, error) {
@@ -107,8 +108,8 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	}
 	filter := text
 	if gallery.canSeeTrash(request) {
-		if scope, order, err := browseScope(text); err == nil && scope == trashQuery {
-			generation, filter = generation.trash, order
+		if scope, order, err := browseScope(text); err == nil && scope == trashQuery && gallery.config.isGalleryTrash() {
+			generation, filter, page.InTrash = generation.trash, order, true
 		}
 	}
 	result, err := gallery.executeQuery(request, generation.entries, filter, true)

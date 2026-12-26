@@ -395,7 +395,7 @@ photo link shows no hidden photo either: hiding the photo closes the link, and a
 
 A photo whose files all lie in the gallery's own Trash is a hidden entry for
 every user. An admin gets it from `/api/search.json` for the query
-`path:"Trash"`, and from `/api/entry/{id}` and `/files/<name>`
+`path:"Trash"`, which answers `inTrash: true`, and from `/api/entry/{id}` and `/files/<name>`
 ([trash.go](go/cmd/reveries/trash.go), [Move](#move-renames-originals-inside-one-source)).
 
 An id that names no entry is hidden from every user. With users configured,
@@ -468,7 +468,10 @@ hours.
 Trash is the folder `Trash` at the top of a source, which the gallery makes with
 the marker file `.reveries-trash`. A `Trash` without the marker is somebody's own
 folder: the gallery neither moves into it nor deletes from it. When the disk is
-away the marker cannot be seen, and Trash stays hidden. A photo with another copy
+away the marker cannot be seen, and Trash stays hidden. The query `path:"Trash"`
+lists the gallery's Trash, unless no source has a marked one and one shows
+somebody's own folder of that name; the browser takes `inTrash` from the answer
+and never reads the query. A photo with another copy
 outside Trash stays in the gallery without the trashed one. A moved photo keeps
 its folder below its last day, 180 days ahead, as in
 `Trash/until 2027-06-22/Prague/a.jpg`. At start and once a day the server deletes

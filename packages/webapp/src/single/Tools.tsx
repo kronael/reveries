@@ -2,7 +2,6 @@ import { useAppContext } from '../AppContext'
 import { Icon, type IconName } from '../navbar/Icon'
 import { plural } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
-import { isTrashQuery } from '../routes'
 
 function sourceUrl(index: string, filename: string) {
   const path = filename.replaceAll('\\', '/').split('/').map(encodeURIComponent).join('/')
@@ -10,11 +9,11 @@ function sourceUrl(index: string, filename: string) {
 }
 
 export function Tools({onDetails}: {onDetails: () => void}) {
-  const {route, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()
+  const {route, editable, fullEntry, config, page, openPanel, go, toolLabels} = useAppContext()
   const comments = fullEntry?.comments ? plural(fullEntry.comments.length, 'comment') : ''
   const tool = (icon: IconName, label: string) => <><Icon name={icon} />
     <span className={toolLabels ? '' : 'sr-only'}>{label}</span></>
-  const trashed = isTrashQuery(route.query) || !!fullEntry?.inTrash
+  const trashed = !!page.inTrash || !!fullEntry?.inTrash
   // The server serves no original of a photo in Trash.
   const files = !trashed && fullEntry?.files?.filter(file => config.sources?.some(source =>
     source.downloadable && source.indexName === file.index)) || []

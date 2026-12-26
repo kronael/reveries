@@ -114,7 +114,7 @@ describe('moving a selection', () => {
   })
 
   it('offers Move out of Trash for a selection in Trash, not Edit tags, Download or Trash again', async () => {
-    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([item({id: 'gone'})]),
+    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: {...searchPage([item({id: 'gone'})]), inTrash: true},
       user: {username: 'ana', admin: true, move: true}, sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
@@ -127,8 +127,23 @@ describe('moving a selection', () => {
     expect(panel.queryByRole('button', {name: 'Trash'})).toBeNull()
   })
 
+  it('keeps every tool for a folder that somebody else named Trash', async () => {
+    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([item({id: 'mine'})]),
+      user: {username: 'ana', admin: true, editable: true, move: true, trashDays: 180},
+      sources: [{indexName: 'Camera roll', downloadable: true}]}
+    renderGallery('/photos?q=path%3A%22Trash%22')
+    await menuAction('Select photos')
+    expect(screen.queryByText(/Trash are deleted|you move to Trash/)).toBeNull()
+    await userEvent.click(await findTile('mine'))
+    for (const name of ['Edit tags', 'Download'])
+      expect(screen.getByRole('button', {name})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Move'}))
+    const panel = within(await screen.findByRole('complementary', {name: 'Move panel'}))
+    expect(panel.getByRole('button', {name: 'Trash'})).toBeTruthy()
+  })
+
   it('says on the Trash screen that photos are deleted, and that an empty one is empty', async () => {
-    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([]),
+    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: {...searchPage([]), inTrash: true},
       user: {username: 'anna', admin: true, move: true, trashDays: 180}}
     renderGallery('/photos?q=path%3A%22Trash%22')
     expect(await screen.findByText('Trash is empty.')).toBeTruthy()

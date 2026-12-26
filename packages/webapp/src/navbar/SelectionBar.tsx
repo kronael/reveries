@@ -1,10 +1,9 @@
 import { useAppContext } from '../AppContext'
 import { sameMoment } from '../list/moments'
-import { isTrashQuery } from '../routes'
 
 export function SelectionBar() {
-  const {config, route, moved, selected, setSelected, page, openPanel} = useAppContext()
-  const trashed = isTrashQuery(route.query)
+  const {config, moved, selected, setSelected, page, openPanel} = useAppContext()
+  const trashed = page.inTrash
   return <div className="selection-actions">
     <span role="status">{!selected.size && moved || `${selected.size} selected`}</span>
     {!trashed && <button disabled={!selected.size} onClick={() => openPanel('tag')}>Edit tags</button>}

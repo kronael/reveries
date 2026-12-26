@@ -2,10 +2,9 @@ import { useEffect, useState } from 'react'
 import { request } from '../api/api'
 import { useAppContext } from '../AppContext'
 import { plural } from '../utils/format'
-import { isTrashQuery } from '../routes'
 
 export function MovePanel() {
-  const {page, selected, route, finishMove} = useAppContext()
+  const {page, selected, finishMove} = useAppContext()
   const [folders, setFolders] = useState<string[]>()
   const [error, setError] = useState('')
   const [moving, setMoving] = useState(false)
@@ -35,7 +34,7 @@ export function MovePanel() {
       <div className="tag-input"><input name="folder" aria-label="New folder" defaultValue={day} autoComplete="off" />
         <button className="primary">New folder</button></div>
       {error && <p role="alert">{error}</p>}
-      {!isTrashQuery(route.query) &&
+      {!page.inTrash &&
         <button type="button" className="failed" onClick={() => void move('Trash')}>Trash</button>}
       {!folders && !error && <p role="status">Loading folders…</p>}
       {folders?.map(folder => <button key={folder} type="button" onClick={() => void move(folder)}>{folder}</button>)}

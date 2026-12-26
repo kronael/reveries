@@ -34,6 +34,7 @@ export interface Page {
   title: string
   nameable: boolean
   notice?: string
+  inTrash?: boolean
   story?: {search: string, query: string}
   orderBy?: {start: number, key?: 'date' | 'filename' | 'mtime' | 'ctime', direction?: 'asc' | 'desc'}
 }

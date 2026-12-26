@@ -153,6 +153,7 @@ describe('a search as stories', () => {
       const page = searchPage([item({id: 'first'}), item({id: 'second'})])
       if (query === searched) page.story = {search: 'dog', query: june}
       if (query === june) page.story = {search: '', query: june}
+      if (query?.startsWith('path:"Trash"')) page.inTrash = true
       return HttpResponse.json(page)
     }), http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
