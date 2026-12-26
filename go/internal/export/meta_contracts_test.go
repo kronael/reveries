@@ -442,7 +442,7 @@ func writeMetaEvents(t *testing.T, filename string, actions ...events.Action) {
 			Actions: []events.Action{action},
 		}
 	}
-	if err := events.Write(filename, source); err != nil {
+	if err := events.Append(filename, source); err != nil {
 		t.Fatal(err)
 	}
 }

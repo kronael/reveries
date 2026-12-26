@@ -193,7 +193,7 @@ func TestNamingLatency(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := events.Write(gallery.EventsFile, source); err != nil {
+	if err := events.Append(gallery.EventsFile, source); err != nil {
 		t.Fatal(err)
 	}
 	start := time.Now()

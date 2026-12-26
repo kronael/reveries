@@ -78,24 +78,6 @@ type Gallery struct {
 	eventsError   error
 }
 
-func loadGallery(configFile string) (*Gallery, error) {
-	absoluteConfig, err := filepath.Abs(configFile)
-	if err != nil {
-		return nil, fmt.Errorf("resolve config path: %w", err)
-	}
-	config, err := readGalleryConfig(absoluteConfig, environment())
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
-	}
-	registry := plugins.NewExtensionRegistry()
-	if _, err := loadConfiguredPluginServices(
-		context.Background(), config, registry,
-	); err != nil {
-		return nil, err
-	}
-	return loadConfiguredGallery(absoluteConfig, config, registry)
-}
-
 func loadConfiguredGallery(
 	absoluteConfig string,
 	config *galleryConfig,

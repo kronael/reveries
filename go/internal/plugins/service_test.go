@@ -634,3 +634,7 @@ func TestCompatibleAPIVersion(t *testing.T) {
 		})
 	}
 }
+
+func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
+	return LoadServicesInto(ctx, NewExtensionRegistry(), urls, options)
+}

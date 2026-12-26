@@ -164,18 +164,6 @@ var SimplifyRules = []TransformRule{
 		},
 	},
 	{
-		Types: []string{"cmp"},
-		Transform: func(node *Node, _ *Context) *Node {
-			value := valueNodeOf(node)
-			if value != nil && (value.Type == "comboundValue" || value.Type == "identifier") {
-				rewritten := *value
-				rewritten.Type = "text"
-				node.Value = &rewritten
-			}
-			return node
-		},
-	},
-	{
 		Types: []string{"and", "or"},
 		Transform: func(node *Node, _ *Context) *Node {
 			kept := []*Node{}

@@ -300,10 +300,6 @@ func runServerCLI(ctx context.Context, args []string, runtime cliRuntime) error 
 		}
 		return err
 	}
-	extractorOptions, err := extractorOptionsFromConfig(prepared.Config)
-	if err != nil {
-		return err
-	}
 	return runtime.serve(serverLaunch{
 		Context:    ctx,
 		ConfigFile: prepared.ConfigFile,
@@ -314,7 +310,7 @@ func runServerCLI(ctx context.Context, args []string, runtime cliRuntime) error 
 			Watch:  *config.Server.WatchSources,
 			Options: configuredImportOptions(
 				config, configuredPipelineSources(config),
-				extractorOptions, services,
+				extractorOptionsFromConfig(config), services,
 			),
 			WatchOptions: serverWatchOptions(),
 		},

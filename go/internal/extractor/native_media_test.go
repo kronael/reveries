@@ -362,7 +362,6 @@ func TestPipelineSmallVideoPosterDoesNotUpscale(t *testing.T) {
 	entries := updateNativeIndex(t, sourceDir, indexFile)
 	result, err := RunPipeline(context.Background(), PipelineOptions{
 		IndexFiles: []string{indexFile}, StorageDir: storageDir,
-		VideoFrameCount: 1,
 	})
 	if err != nil {
 		t.Fatalf("result = %+v, error = %v", result, err)
@@ -371,7 +370,8 @@ func TestPipelineSmallVideoPosterDoesNotUpscale(t *testing.T) {
 	assertNativeArtifacts(
 		t, storageDir, entry, ExifSuffix, FFProbeSuffix, "video-preview-720.mp4",
 		VideoPosterSuffix, "image-preview-320.jpg", "image-preview-128.jpg",
-		"video-frame-001.jpg", "vibrant.json",
+		"video-frame-001.jpg", "video-frame-002.jpg", "video-frame-003.jpg",
+		"video-frame-004.jpg", "video-frame-005.jpg", "vibrant.json",
 	)
 	assertNativeArtifactAbsent(t, storageDir, entry, "image-preview-800.jpg")
 	assertNativeJPEGFile(

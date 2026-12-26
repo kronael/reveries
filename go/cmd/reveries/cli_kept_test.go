@@ -29,7 +29,7 @@ func TestCLIExportMetaDryRunWritesNothing(t *testing.T) {
 		`{"type":"home-gallery/database@1.3.0","created":"old",`+
 			`"data":[{"id":"x","files":[{"index":"photos","filename":"one.jpg"}]}]}`)
 	date := "2026-01-02T00:00:00.000Z"
-	if err := events.Write(filepath.Join(runtime.workingDir, "events.db"), []events.Event{{
+	if err := events.Append(filepath.Join(runtime.workingDir, "events.db"), []events.Event{{
 		Type: "userAction", ID: "tag", Date: &date, TargetIDs: []string{"x"},
 		Actions: []events.Action{{Action: "addTag", Value: "red"}},
 	}}); err != nil {

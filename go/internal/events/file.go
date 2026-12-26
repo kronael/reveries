@@ -33,16 +33,6 @@ const (
 	strictDatabaseRead
 )
 
-func Write(filename string, source []Event) error {
-	return WriteAt(filename, source, time.Now())
-}
-
-func WriteAt(filename string, source []Event, now time.Time) error {
-	return withEventLock(filename, func() error {
-		return writeAtUnlocked(filename, source, now)
-	})
-}
-
 func Append(filename string, source []Event) error {
 	eventsData, err := encodeEvents(source)
 	if err != nil {
@@ -77,14 +67,6 @@ func Read(filename string) (Database, error) {
 		return Database{}, fmt.Errorf("%s: close after read: %w", filename, closeErr)
 	}
 	return database, nil
-}
-
-func writeAtUnlocked(filename string, source []Event, now time.Time) error {
-	data, err := encodeDatabase(source, now)
-	if err != nil {
-		return fmt.Errorf("%s: encode events: %w", filename, err)
-	}
-	return replaceFile(filename, data)
 }
 
 func readUnlocked(filename string) (Database, error) {
@@ -340,17 +322,6 @@ func firstInvalidUTF8(data []byte) int {
 		index += size
 	}
 	return 0
-}
-
-func encodeDatabase(source []Event, now time.Time) ([]byte, error) {
-	var data bytes.Buffer
-	if err := writeJSONLine(&data, CreateHeaderAt(now)); err != nil {
-		return nil, err
-	}
-	if err := writeEvents(&data, source); err != nil {
-		return nil, err
-	}
-	return data.Bytes(), nil
 }
 
 func encodeHeader(now time.Time) ([]byte, error) {

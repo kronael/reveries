@@ -508,7 +508,7 @@ func TestPipelineRunsNativeVideoStagesOnTinyFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	storageDir := filepath.Join(root, "storage")
-	if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{}, VideoFrameCount: 2}); err != nil {
+	if _, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: exifFixtureRunner{}}); err != nil {
 		t.Fatal(err)
 	}
 	index, _, _ := galleryindex.Read(indexFile)
@@ -557,40 +557,30 @@ func TestCapabilityDisableAliases(t *testing.T) {
 	}
 }
 
-func TestPipelineAppliesChecksumSkipAndLimitFilters(t *testing.T) {
+func TestPipelineAppliesSkipAndLimit(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"a.jpg", "b.jpg", "old.jpg"} {
+	for _, name := range []string{"a.jpg", "b.jpg", "c.jpg"} {
 		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte(name), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	indexFile := filepath.Join(root, "photos.idx")
-	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true, Now: func() time.Time { return time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) }}); err != nil {
+	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true}); err != nil {
 		t.Fatal(err)
+	}
+	storageDir := filepath.Join(root, "storage")
+	result, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{}, Skip: 1, Limit: 1})
+	if err != nil || result.Processed != 1 || result.Skipped != 1 {
+		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	index, _, err := galleryindex.Read(indexFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oldDate := "2000-01-01T00:00:00.000Z"
-	for position := range index.Data {
-		if index.Data[position].Filename == "old.jpg" {
-			index.Data[position].SHA1SumDate = &oldDate
-		}
-	}
-	if err := galleryindex.Write(indexFile, index); err != nil {
-		t.Fatal(err)
-	}
-	storageDir := filepath.Join(root, "storage")
-	result, err := RunPipeline(context.Background(), PipelineOptions{IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{}, ChecksumFrom: "2020-01-01T00:00:00.000Z", Skip: 1, Limit: 1})
-	if err != nil || result.Processed != 1 || result.Skipped != 1 {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-	index, _, _ = galleryindex.Read(indexFile)
 	for _, item := range index.Data {
 		_, statErr := os.Stat(storage.EntryFilename(storageDir, item.SHA1Sum, ExifSuffix))
 		if item.Filename == "b.jpg" && statErr != nil {
@@ -840,7 +830,7 @@ func TestRemoteRetriesOldEmptyFacesOnce(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	services, err := plugins.LoadServices(context.Background(), []string{server.URL}, plugins.ServiceOptions{})
+	services, err := plugins.LoadServicesInto(context.Background(), plugins.NewExtensionRegistry(), []string{server.URL}, plugins.ServiceOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

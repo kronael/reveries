@@ -24,32 +24,12 @@ func (err *cliExitError) Unwrap() error {
 	return err.Err
 }
 
-type configuredExtractor struct {
-	Stream struct {
-		Concurrent float64 `json:"concurrent"`
-	} `json:"stream"`
-	GeoReverse struct {
-		GeoNames string `json:"geonames"`
-	} `json:"geoReverse"`
-	APIServer struct {
-		URL     string   `json:"url"`
-		Timeout float64  `json:"timeout"`
-		Disable []string `json:"disable"`
-	} `json:"apiServer"`
-}
-
-func extractorOptionsFromConfig(
-	raw map[string]any,
-) (extractor.PipelineOptions, error) {
-	var configured configuredExtractor
-	if err := decodeSection(raw, "extractor", &configured); err != nil {
-		return extractor.PipelineOptions{}, err
-	}
+func extractorOptionsFromConfig(config *galleryConfig) extractor.PipelineOptions {
 	return extractor.PipelineOptions{
-		Concurrent:           int(configured.Stream.Concurrent),
-		GeoNames:             configured.GeoReverse.GeoNames,
-		DisabledCapabilities: configured.APIServer.Disable,
-	}, nil
+		Concurrent:           int(config.Stream.Concurrent),
+		GeoNames:             config.GeoReverse.GeoNames,
+		DisabledCapabilities: config.APIServer.Disable,
+	}
 }
 
 func stringValue(value any, fallback string) string {
@@ -77,16 +57,12 @@ func runImportCLI(ctx context.Context, args []string, runtime cliRuntime) error 
 	if err != nil {
 		return err
 	}
-	extractorOptions, err := extractorOptionsFromConfig(prepared.Config)
-	if err != nil {
-		return err
-	}
 	sources := configuredPipelineSources(config)
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
 	}
-	options := configuredImportOptions(config, sources, extractorOptions, services)
+	options := configuredImportOptions(config, sources, extractorOptionsFromConfig(config), services)
 	options.Logf = func(format string, values ...any) {
 		// a closed stderr has nowhere left to report to
 		_, _ = fmt.Fprintf(runtime.err, format+"\n", values...)

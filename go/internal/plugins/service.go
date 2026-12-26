@@ -109,10 +109,6 @@ type cachedService struct {
 	compiled map[string]*jsonschema.Schema
 }
 
-func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
-	return LoadServicesInto(ctx, NewExtensionRegistry(), urls, options)
-}
-
 func LoadServicesInto(
 	ctx context.Context,
 	registry *ExtensionRegistry,

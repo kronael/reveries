@@ -170,7 +170,7 @@ func TestBuildMapsOnlyCapabilitiesWithDatabaseHook(t *testing.T) {
 		}
 	}))
 	t.Cleanup(service.Close)
-	services, err := plugins.LoadServices(t.Context(), []string{service.URL}, plugins.ServiceOptions{})
+	services, err := plugins.LoadServicesInto(t.Context(), plugins.NewExtensionRegistry(), []string{service.URL}, plugins.ServiceOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

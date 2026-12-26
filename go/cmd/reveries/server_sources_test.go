@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
 )
 
@@ -250,20 +249,12 @@ server: {importSources: true, watchSources: true}
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := gallerycli.ReadConfig(configFile, environment())
-	if err != nil {
-		t.Fatal(err)
-	}
-	extractorOptions, err := extractorOptionsFromConfig(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
 	launch := sourceLaunch{
 		Import: true,
 		Watch:  true,
 		Options: configuredImportOptions(
 			gallery.config, configuredPipelineSources(gallery.config),
-			extractorOptions, services,
+			extractorOptionsFromConfig(gallery.config), services,
 		),
 		WatchOptions: gallerypipeline.WatchOptions{
 			PollInterval:  10 * time.Millisecond,

@@ -1,13 +1,42 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/kronael/reveries/go/internal/cli"
+	"github.com/kronael/reveries/go/internal/plugins"
 )
+
+func loadGallery(configFile string) (*Gallery, error) {
+	absoluteConfig, err := filepath.Abs(configFile)
+	if err != nil {
+		return nil, fmt.Errorf("resolve config path: %w", err)
+	}
+	config, err := readGalleryConfig(absoluteConfig, environment())
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", absoluteConfig, err)
+	}
+	registry := plugins.NewExtensionRegistry()
+	if _, err := loadConfiguredPluginServices(
+		context.Background(), config, registry,
+	); err != nil {
+		return nil, err
+	}
+	return loadConfiguredGallery(absoluteConfig, config, registry)
+}
+
+func readGalleryConfig(file string, env map[string]string) (*galleryConfig, error) {
+	raw, err := cli.ReadConfig(file, env)
+	if err != nil {
+		return nil, err
+	}
+	return decodeGalleryConfig(raw)
+}
 
 func writeConfig(t *testing.T, content string) string {
 	t.Helper()

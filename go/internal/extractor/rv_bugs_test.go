@@ -164,7 +164,7 @@ func TestRemoteServiceReceivesItsPreviewSizeOnFreshAndResumedRuns(t *testing.T) 
 				}
 			}
 			server, widths := previewWidthService(t, test.declared)
-			services, err := plugins.LoadServices(context.Background(), []string{server.URL}, plugins.ServiceOptions{})
+			services, err := plugins.LoadServicesInto(context.Background(), plugins.NewExtensionRegistry(), []string{server.URL}, plugins.ServiceOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}

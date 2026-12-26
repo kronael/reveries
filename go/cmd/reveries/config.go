@@ -27,8 +27,14 @@ type galleryConfig struct {
 	Places    []placeConfig
 	Webapp    *webappConfig
 	APIServer apiServerConfig
-	Plugins   []pluginEntry
-	Logger    []loggerConfig
+	Stream    struct {
+		Concurrent float64 `json:"concurrent"`
+	}
+	GeoReverse struct {
+		GeoNames string `json:"geonames"`
+	}
+	Plugins []pluginEntry
+	Logger  []loggerConfig
 }
 
 type serverConfig struct {
@@ -178,14 +184,6 @@ func (entry *pluginEntry) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func readGalleryConfig(file string, env map[string]string) (*galleryConfig, error) {
-	raw, err := cli.ReadConfig(file, env)
-	if err != nil {
-		return nil, err
-	}
-	return decodeGalleryConfig(raw)
-}
-
 func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
 	config := &galleryConfig{}
 	sections := []struct {
@@ -200,6 +198,8 @@ func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
 		{"places", &config.Places},
 		{"webapp", &config.Webapp},
 		{"extractor.apiServer", &config.APIServer},
+		{"extractor.stream", &config.Stream},
+		{"extractor.geoReverse", &config.GeoReverse},
 		{"pluginManager.plugins", &config.Plugins},
 		{"logger", &config.Logger},
 	}

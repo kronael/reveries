@@ -60,6 +60,7 @@ func (OSCommandRunner) Run(ctx context.Context, name string, arguments ...string
 
 const (
 	previewQuality   = 80
+	videoFrameCount  = 5
 	videoPreviewSize = 720
 	remoteConcurrent = 5
 )
@@ -71,11 +72,9 @@ type PipelineOptions struct {
 	IndexFiles           []string
 	Journal              string
 	StorageDir           string
-	ChecksumFrom         string
 	Skip                 int
 	Limit                int
 	Concurrent           int
-	VideoFrameCount      int
 	GeoNames             string
 	ExifTool             string
 	FFProbe              string
@@ -227,9 +226,6 @@ func setPipelineDefaults(options *PipelineOptions) {
 	if options.Concurrent <= 0 {
 		options.Concurrent = 1
 	}
-	if options.VideoFrameCount <= 0 {
-		options.VideoFrameCount = 5
-	}
 }
 
 func collectJobs(ctx context.Context, options PipelineOptions) ([]extractionJob, int, error) {
@@ -263,7 +259,7 @@ func collectJobs(ctx context.Context, options PipelineOptions) ([]extractionJob,
 		indexName := strings.TrimSuffix(filepath.Base(indexFile), filepath.Ext(indexFile))
 		companions := jpegCompanions(projected, index.Base)
 		for _, item := range items {
-			if !eligibleItem(item, options.ChecksumFrom) {
+			if !eligibleItem(item) {
 				continue
 			}
 			if options.MissingRemote && (len(all) == options.Skip+options.Limit || !lacksRemoteArtifact(options, item)) {
@@ -301,14 +297,8 @@ func projectJournalEntries(current []galleryindex.Entry, changes galleryindex.Ch
 	return result
 }
 
-func eligibleItem(item galleryindex.Entry, checksumFrom string) bool {
-	if !item.IsFile || item.SHA1Sum == "" || item.Size <= 0 || mediaTypeByName(item.Filename) == "" {
-		return false
-	}
-	if checksumFrom != "" && item.SHA1SumDate != nil && *item.SHA1SumDate < checksumFrom {
-		return false
-	}
-	return true
+func eligibleItem(item galleryindex.Entry) bool {
+	return item.IsFile && item.SHA1Sum != "" && item.Size > 0 && mediaTypeByName(item.Filename) != ""
 }
 
 func jpegCompanions(items []galleryindex.Entry, base string) map[string]string {
@@ -492,12 +482,12 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 		return err
 	}
 	duration := videoDuration(entry)
-	for frame := 1; frame <= options.VideoFrameCount; frame++ {
+	for frame := 1; frame <= videoFrameCount; frame++ {
 		suffix := fmt.Sprintf("video-frame-%03d.jpg", frame)
 		if hasSuffix(entry.Files, entry.SHA1Sum, suffix) {
 			continue
 		}
-		mark := duration * float64(frame-1) / float64(options.VideoFrameCount)
+		mark := duration * float64(frame-1) / float64(videoFrameCount)
 		data, err := renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-ss", strconv.FormatFloat(mark, 'f', 3, 64), "-i", storage.EntryFilename(options.StorageDir, entry.SHA1Sum, previewSuffix), "-frames:v", "1", "-q:v", "2")
 		if err != nil {
 			return err

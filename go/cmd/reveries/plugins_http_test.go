@@ -205,7 +205,7 @@ func TestHTTPPluginShowsDiscoveryWarningWithReadyCache(t *testing.T) {
 	}))
 	t.Cleanup(service.Close)
 	options := plugins.ServiceOptions{CacheFile: filepath.Join(t.TempDir(), "cache.json")}
-	if _, err := plugins.LoadServices(t.Context(), []string{service.URL}, options); err != nil {
+	if _, err := plugins.LoadServicesInto(t.Context(), plugins.NewExtensionRegistry(), []string{service.URL}, options); err != nil {
 		t.Fatal(err)
 	}
 	malformed.Store(true)

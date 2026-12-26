@@ -385,7 +385,7 @@ func TestCLIImportUsesCachedDescriptorWhileServiceIsDown(t *testing.T) {
 		}
 	}))
 	cacheFile := filepath.Join(storageDir, "plugin-services.json")
-	if _, err := plugins.LoadServices(context.Background(), []string{service.URL}, plugins.ServiceOptions{CacheFile: cacheFile}); err != nil {
+	if _, err := plugins.LoadServicesInto(context.Background(), plugins.NewExtensionRegistry(), []string{service.URL}, plugins.ServiceOptions{CacheFile: cacheFile}); err != nil {
 		t.Fatal(err)
 	}
 	service.Close()

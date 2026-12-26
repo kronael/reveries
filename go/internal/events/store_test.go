@@ -372,3 +372,32 @@ func storeTestEvent(id string, value string) Event {
 		Actions: []Action{{Action: "addTag", Value: value}},
 	}
 }
+
+func Write(filename string, source []Event) error {
+	return WriteAt(filename, source, time.Now())
+}
+
+func WriteAt(filename string, source []Event, now time.Time) error {
+	return withEventLock(filename, func() error {
+		return writeAtUnlocked(filename, source, now)
+	})
+}
+
+func writeAtUnlocked(filename string, source []Event, now time.Time) error {
+	data, err := encodeDatabase(source, now)
+	if err != nil {
+		return fmt.Errorf("%s: encode events: %w", filename, err)
+	}
+	return replaceFile(filename, data)
+}
+
+func encodeDatabase(source []Event, now time.Time) ([]byte, error) {
+	var data bytes.Buffer
+	if err := writeJSONLine(&data, CreateHeaderAt(now)); err != nil {
+		return nil, err
+	}
+	if err := writeEvents(&data, source); err != nil {
+		return nil, err
+	}
+	return data.Bytes(), nil
+}

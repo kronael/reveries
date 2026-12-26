@@ -50,7 +50,7 @@ func searchTerms(node *query.Node) *query.Node {
 		return nil
 	}
 	switch node.Type {
-	case "text", "identifier", "comboundValue", "value":
+	case "text", "value":
 		value := *node
 		value.Type = "text"
 		return query.ComparisonAST(wordsKey, ":", &value, node.Col)
@@ -60,7 +60,7 @@ func searchTerms(node *query.Node) *query.Node {
 		words := []string{}
 		for _, child := range children {
 			switch child.Type {
-			case "text", "identifier", "comboundValue", "value":
+			case "text", "value":
 				word, _ := child.Value.(string)
 				words = append(words, word)
 			default:

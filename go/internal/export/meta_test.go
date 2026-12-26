@@ -32,7 +32,7 @@ func TestExportMetaAppliesEventsEscapesTagsAndHonorsDryRun(t *testing.T) {
 	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","created":"2026-01-01T00:00:00.000Z","data":[{"id":"x","tags":["old"],"files":[{"index":"photos","filename":"one.jpg"}]}]}`)
 	eventsFile := filepath.Join(root, "events.db")
 	date := "2026-01-02T00:00:00.000Z"
-	if err := events.Write(eventsFile, []events.Event{{
+	if err := events.Append(eventsFile, []events.Event{{
 		Type: "userAction", ID: "tag", Date: &date, TargetIDs: []string{"x"},
 		Actions: []events.Action{{Action: "addTag", Value: "one & <two>"}},
 	}}); err != nil {
@@ -95,7 +95,7 @@ func TestExportMetaUpdatesIndexedSidecarAndPreservesItOnFailure(t *testing.T) {
 	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","data":[{"id":"x","tags":[],"files":[{"index":"photos","filename":"one.jpg"},{"id":"`+checksum+`","index":"photos","filename":"one.xmp"}]}]}`)
 	eventsFile := filepath.Join(root, "events.db")
 	date := "2026-01-02T00:00:00.000Z"
-	if err := events.Write(eventsFile, []events.Event{{
+	if err := events.Append(eventsFile, []events.Event{{
 		Type: "userAction", ID: "tag", Date: &date, TargetIDs: []string{"x"},
 		Actions: []events.Action{{Action: "addTag", Value: "new"}},
 	}}); err != nil {
@@ -145,7 +145,7 @@ func TestExportMetaRejectsSourceSymlinkEscape(t *testing.T) {
 	databaseFile := filepath.Join(root, "database.db")
 	writeMetaDatabase(t, databaseFile, `{"type":"home-gallery/database@1.3.0","data":[{"id":"x","files":[{"index":"photos","filename":"one.jpg"}]}]}`)
 	eventsFile := filepath.Join(root, "events.db")
-	if err := events.Write(eventsFile, []events.Event{{
+	if err := events.Append(eventsFile, []events.Event{{
 		Type: "userAction", ID: "tag", TargetIDs: []string{"x"},
 		Actions: []events.Action{{Action: "addTag", Value: "new"}},
 	}}); err != nil {
@@ -218,7 +218,7 @@ func commentEvent(id, user, date, action, value string) events.Event {
 func TestExportMetaWritesCommentsAsDescriptionLines(t *testing.T) {
 	indexFile, databaseFile, sourceDir := newCommentSource(t)
 	eventsFile := filepath.Join(t.TempDir(), "events.db")
-	if err := events.Write(eventsFile, []events.Event{
+	if err := events.Append(eventsFile, []events.Event{
 		commentEvent("c1", "ana", "2026-01-02T03:04:05.000Z", "comment", "the cake <he> baked"),
 		commentEvent("c2", "", "2026-01-03T00:00:00.000Z", "comment", "two\nlines"),
 		commentEvent("c3", "bo", "2026-01-04T00:00:00.000Z", "comment", "gone"),

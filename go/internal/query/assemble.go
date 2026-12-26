@@ -61,7 +61,7 @@ func assembleNode(node *Node, context *Context) error {
 		return assembleInList(node, context)
 	case "allIn":
 		return assembleAllIn(node, context)
-	case "identifier", "value", "text", "comboundValue":
+	case "value", "text":
 		assembleValue(node, context)
 	case "orderBy":
 		assembleOrderBy(node)
