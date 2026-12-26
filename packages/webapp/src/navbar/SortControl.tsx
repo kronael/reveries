@@ -26,7 +26,7 @@ export function SortControl() {
       <option value="filename desc">File name · Z to A</option>
       <option value="mtime desc">File modified · Newest first</option>
       <option value="mtime asc">File modified · Oldest first</option>
-      <option value="ctime desc">File status changed · Newest first</option>
-      <option value="ctime asc">File status changed · Oldest first</option>
+      <option value="ctime desc">Recently added · Newest first</option>
+      <option value="ctime asc">Recently added · Oldest first</option>
     </select></label>
 }

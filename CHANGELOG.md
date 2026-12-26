@@ -28,6 +28,7 @@
 ### Changed
 
 - Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
+- Sort by calls the time a file arrived or was moved `Recently added`, not `File status changed`.
 - A link to a photo that is gone or hidden says `Photo not found.` once, without Retry.
 - Dates and months are written one way, in English: `12 February 2024`, `March 2022`.
 - A tag has one name: a trip, a person or your own tag shows without its `journey/`, `person/` or `@user/` part.
