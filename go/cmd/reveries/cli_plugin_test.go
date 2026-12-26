@@ -13,19 +13,7 @@ import (
 	"time"
 
 	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
-	"github.com/kronael/reveries/go/internal/plugins"
 )
-
-type cliTestExtractor struct{}
-
-func (cliTestExtractor) Name() string  { return "metadata" }
-func (cliTestExtractor) Phase() string { return "file" }
-func (cliTestExtractor) Extract(
-	context.Context,
-	plugins.ExtractionInput,
-) ([]plugins.ExtractionArtifact, error) {
-	return nil, nil
-}
 
 func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
@@ -220,19 +208,16 @@ func TestCLIPluginListIncludesTheConfiguredAPIServer(t *testing.T) {
 	}
 }
 
-func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T) {
+func TestCLIPluginListShowsReadyAndFailedServices(t *testing.T) {
+	ready := cliPluginService(t, "builtin")
+	defer ready.Close()
 	failed := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		http.Error(writer, "down", http.StatusServiceUnavailable)
 	}))
 	defer failed.Close()
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry()
-	compiled := &plugins.Plugin{Name: "builtin", Version: "1.0.0"}
-	if err := runtime.plugins.RegisterExtractor(compiled, cliTestExtractor{}); err != nil {
-		t.Fatal(err)
-	}
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	config := "pluginManager:\n  plugins:\n    - url: '" + failed.URL + "'\n"
+	config := "pluginManager:\n  plugins:\n    - url: '" + ready.URL + "'\n    - url: '" + failed.URL + "'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +228,7 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(output.String(), "READY compiled builtin") ||
+	if !strings.Contains(output.String(), "READY service builtin") ||
 		!strings.Contains(output.String(), "DOWN service "+failed.URL) ||
 		!strings.Contains(output.String(), "HTTP 503") {
 		t.Fatalf("human catalog = %q", output.String())
@@ -251,16 +236,12 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 }
 
 func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
+	service := cliPluginService(t, "builtin")
+	defer service.Close()
 	runtime := testCLIRuntime(t)
-	runtime.plugins = plugins.NewExtensionRegistry()
-	if err := runtime.plugins.RegisterExtractor(
-		&plugins.Plugin{Name: "builtin", Version: "1.0.0"},
-		cliTestExtractor{},
-	); err != nil {
-		t.Fatal(err)
-	}
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("{}\n"), 0o644); err != nil {
+	config := "pluginManager:\n  plugins:\n    - url: '" + service.URL + "'\n"
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer

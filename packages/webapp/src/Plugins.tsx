@@ -14,7 +14,6 @@ type Plugin = {
   healthError?: string
   warning?: string
   capabilities: {name: string, hooks: string[], entryFields: string[]}[]
-  extensions: {name: string, type: string}[]
 }
 
 export default function Plugins() {
@@ -46,7 +45,7 @@ export default function Plugins() {
               plugin.state === 'failed' ? 'Registration failed' : 'Unavailable'
             const error = plugin.error || plugin.healthError
             const hasDetails = plugin.version || plugin.apiVersion ||
-              plugin.capabilities.length > 0 || plugin.extensions.length > 0
+              plugin.capabilities.length > 0
             return <li key={JSON.stringify([plugin.name, plugin.kind, plugin.url])}
               className="space-y-1 py-4 first:pt-0">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -57,7 +56,6 @@ export default function Plugins() {
               </div>
               {plugin.url && plugin.url !== plugin.name &&
                 <p className="text-(--ink-2)">{plugin.url}</p>}
-              {plugin.kind === 'compiled' && <p className="text-(--ink-2)">Compiled</p>}
               {plugin.cached && <p className="text-(--ink-2)">Cached descriptor</p>}
               {plugin.warning && <p className="text-(--danger)">{plugin.warning}</p>}
               {error && <p className="text-(--ink-2)">{error}</p>}
@@ -66,10 +64,6 @@ export default function Plugins() {
                 <div className="space-y-2 border-l border-(--line) pl-3">
                   {plugin.version && <p>Version {plugin.version}</p>}
                   {plugin.apiVersion && <p>API version {plugin.apiVersion}</p>}
-                  {plugin.extensions.map(extension =>
-                    <p key={JSON.stringify([extension.type, extension.name])}>
-                      {extension.type} extension <code>{extension.name}</code>
-                    </p>)}
                   {plugin.capabilities.length > 0 && <ul className="space-y-2">
                     {plugin.capabilities.map(capability => <li key={capability.name}>
                       <p className="font-semibold">{capability.name}</p>

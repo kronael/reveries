@@ -38,25 +38,6 @@ func (writer *importReportWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-type importBatchProbe struct {
-	database string
-	entries  int
-}
-
-func (*importBatchProbe) Name() string  { return "import-batch-probe" }
-func (*importBatchProbe) Phase() string { return "file" }
-
-func (probe *importBatchProbe) Extract(
-	_ context.Context, input plugins.ExtractionInput,
-) ([]plugins.ExtractionArtifact, error) {
-	if input.Filename != "10.jpg" {
-		return nil, nil
-	}
-	_, entries, err := readDatabase(probe.database)
-	probe.entries = len(entries)
-	return nil, err
-}
-
 func TestCLIImportPublishesFirstBatch(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	layout := newImportLifecycleLayout(t, runtime)
@@ -65,21 +46,55 @@ func TestCLIImportPublishesFirstBatch(t *testing.T) {
 		writeImportLifecycleImage(t, filename, fmt.Sprintf("#%06x", i*0x110b09))
 	}
 	setNativeToolPath(t, "ffmpeg", "exiftool")
-	probe := &importBatchProbe{database: layout.database}
-	plugin := &plugins.Plugin{Name: "test", Version: "1.0.0"}
-	if err := runtime.plugins.RegisterExtractor(plugin, probe); err != nil {
+	var calls, entriesDuringSecondBatch int
+	probe := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writeJSONResponse(t, writer, map[string]any{
+				"name": "probe", "version": "1.0.0", "apiVersion": "1.0",
+				"capabilities": []any{map[string]any{
+					"name": "batch", "hooks": []string{"extractor"},
+					"entrySuffix": "batch.json", "mediaTypes": []string{"image"},
+					"fields": []any{map[string]any{"from": "ok", "to": "plugin.ok"}},
+				}},
+			})
+		case "/extract.schema.json":
+			writeJSONResponse(t, writer, map[string]any{"type": "object"})
+		case "/ready":
+			writeJSONResponse(t, writer, map[string]any{"ready": true})
+		case "/extract":
+			calls++
+			if calls == 11 {
+				_, entries, err := readDatabase(layout.database)
+				if err != nil {
+					t.Errorf("read database during second batch: %v", err)
+				}
+				entriesDuringSecondBatch = len(entries)
+			}
+			writeJSONResponse(t, writer, map[string]any{"ok": true})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	defer probe.Close()
+	existing, err := os.ReadFile(layout.configFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := string(existing) + "pluginManager:\n  plugins:\n    - url: '" + probe.URL + "'\n"
+	if err := os.WriteFile(layout.configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
 	runtime.out = &output
-	err := runCLI(t.Context(), []string{
+	err = runCLI(t.Context(), []string{
 		"run", "import", "--config", layout.configFile,
 	}, runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if probe.entries != 10 {
-		t.Fatalf("database entries during second batch = %d, want 10", probe.entries)
+	if entriesDuringSecondBatch != 10 {
+		t.Fatalf("database entries during second batch = %d, want 10", entriesDuringSecondBatch)
 	}
 	if output.String() != "imported 11 files, extracted 11, database 11 entries\n" {
 		t.Fatalf("import output = %q", output.String())

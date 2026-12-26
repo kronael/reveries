@@ -148,7 +148,7 @@ func (gallery *Gallery) mcpHandler(routes http.Handler) http.Handler {
 					Actions: []events.Action{{Action: action, Value: input.Tag}}}
 				return mcpREST(ctx, original, routes, http.MethodPost, "/api/events", event)
 			})
-		addMCPTool(instance, "plugins", "Read compiled and HTTP service plugin status.",
+		addMCPTool(instance, "plugins", "Read HTTP service plugin status.",
 			func(ctx context.Context, _ struct{}) (json.RawMessage, error) {
 				return read(ctx, "/api/plugins.json")
 			})

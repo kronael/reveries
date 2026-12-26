@@ -10,7 +10,7 @@ it('scrolls to the end of the plugin inventory', async () => {
   worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({
     data: Array.from({length: 100}, (_, index) => ({
       name: `plugin ${index}`, kind: 'service', state: 'registered',
-      ready: true, capabilities: [], extensions: [],
+      ready: true, capabilities: [],
     })),
   })))
   renderGallery('/plugin-status')
@@ -28,15 +28,12 @@ it('shows service identity, cache status, and plugin details', async () => {
     data: [
       {name: 'PhotoMetadata', kind: 'service', state: 'registered', ready: true,
         url: 'http://127.0.0.1:8001', cached: true, warning: 'Live plugin discovery failed. Using the cached descriptor.',
-        version: '1.2.3', apiVersion: '1.0', extensions: [],
+        version: '1.2.3', apiVersion: '1.0',
         capabilities: [{name: 'editorialClassification', hooks: ['database'],
           entryFields: [field]}]},
       {name: 'PhotoMetadata', kind: 'service', state: 'failed', ready: false,
         url: 'http://127.0.0.1:8002', error: 'Duplicate plugin name',
-        capabilities: [], extensions: []},
-      {name: 'Editorial', kind: 'compiled', state: 'registered', ready: true,
-        version: '1.2.3', capabilities: [],
-        extensions: [{type: 'database', name: 'editorial'}]},
+        capabilities: []},
     ],
   })))
   renderGallery()
@@ -56,10 +53,6 @@ it('shows service identity, cache status, and plugin details', async () => {
   await userEvent.click(service.getByText('Details'))
   expect(service.getByText(field)).toBeVisible()
   expect(service.getByText('API version 1.0')).toBeVisible()
-  const compiled = within(screen.getByText('Editorial').closest('li')!)
-  await userEvent.click(compiled.getByText('Details'))
-  expect(compiled.getByText('Version 1.2.3')).toBeVisible()
-  expect(compiled.getByText('editorial', {selector: 'code'})).toBeVisible()
 })
 
 /** A failed inventory request exposes Retry, which can load an empty result. */

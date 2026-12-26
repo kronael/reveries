@@ -83,7 +83,7 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		homeDir:    homeDir,
 		galleryDir: filepath.Dir(executable),
 		build:      currentBuildMetadata(),
-		plugins:    newExtensionRegistry(),
+		plugins:    plugins.NewExtensionRegistry(),
 		serve:      serveGallery,
 	}, nil
 }
@@ -100,7 +100,6 @@ func serveGallery(launch serverLaunch) error {
 func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	ctx = plugins.WithRegistry(ctx, runtime.plugins)
 	invocation, err := parseCLIEnv(args, runtime.env)
 	if err != nil {
 		return err

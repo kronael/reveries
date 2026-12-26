@@ -397,70 +397,6 @@ func TestServiceRegistryRebuildsInvalidCache(t *testing.T) {
 	}
 }
 
-func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
-	registry := NewExtensionRegistry()
-	core := &Plugin{Name: "core", Version: "1.2.0"}
-	if err := registry.RegisterExtractor(
-		core, compiledTestExtractor{name: "metadata"},
-	); err != nil {
-		t.Fatal(err)
-	}
-	appDescriptor := descriptor("app")
-	mediaDescriptor := descriptor("media")
-	mediaDescriptor.Capabilities[0].Name = "media"
-	mediaDescriptor.Capabilities[0].EntrySuffix = "media.json"
-	mediaDescriptor.Capabilities[0].Fields[0].To = "plugin.mediaScore"
-	app := pluginServiceServer(t, appDescriptor)
-	defer app.Close()
-	media := pluginServiceServer(t, mediaDescriptor)
-	defer media.Close()
-	ctx := WithRegistry(context.Background(), registry)
-	services, err := LoadServices(ctx, []string{app.URL, media.URL}, ServiceOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	catalog := services.registry.Catalog()
-	if len(catalog) != 3 || catalog[0].Kind != "compiled" || catalog[0].Name != "core" ||
-		catalog[1].Name != "app" || catalog[2].Name != "media" {
-		t.Fatalf("catalog = %+v", catalog)
-	}
-	if len(catalog[0].Extensions) != 1 || catalog[0].Extensions[0].Name != "metadata" {
-		t.Fatalf("compiled extensions = %+v", catalog[0].Extensions)
-	}
-}
-
-func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) {
-	registry := NewExtensionRegistry()
-	core := &Plugin{Name: "core", Version: "1.0.0"}
-	if err := registry.RegisterExtractor(core, compiledTestExtractor{
-		name: "broken", phase: "invalid",
-	}); err == nil {
-		t.Fatal("invalid compiled extension registered")
-	}
-	if err := registry.RegisterExtractor(
-		core, compiledTestExtractor{name: "valid"},
-	); err != nil {
-		t.Fatal(err)
-	}
-	duplicate := pluginServiceServer(t, descriptor("core"))
-	defer duplicate.Close()
-	services, err := LoadServicesInto(
-		context.Background(), registry, []string{duplicate.URL}, ServiceOptions{},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	catalog := services.registry.Catalog()
-	var compiledFailure, serviceFailure bool
-	for _, status := range catalog {
-		compiledFailure = compiledFailure || status.Kind == "compiled" && status.Error != ""
-		serviceFailure = serviceFailure || status.Kind == "service" && strings.Contains(status.Error, "duplicate plugin name")
-	}
-	if !compiledFailure || !serviceFailure {
-		t.Fatalf("catalog does not expose both failures: %+v", catalog)
-	}
-}
-
 func descriptor(name string) RemoteDescriptor {
 	return RemoteDescriptor{
 		Name: name, Version: "1.2.3", APIVersion: "1.0",
@@ -620,38 +556,6 @@ func TestServiceRegistryRefusesASuffixOnAnotherServicesMetaKey(t *testing.T) {
 	_, secondFound := registry.Service("second")
 	if !firstFound || secondFound {
 		t.Errorf("first found %v, second found %v, want true and false", firstFound, secondFound)
-	}
-}
-
-func TestBrowserDatabaseMapperDoesNotOwnServerFields(t *testing.T) {
-	for _, browserFirst := range []bool{false, true} {
-		registry := NewExtensionRegistry()
-		browser := &Plugin{Name: "browser", Environments: []string{"browser"}}
-		registerBrowser := func() {
-			t.Helper()
-			if err := registry.RegisterDatabaseMapper(browser, compiledTestMapper{name: "score"}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if browserFirst {
-			registerBrowser()
-		}
-		service := pluginServiceServer(t, descriptor("editorial"))
-		t.Cleanup(service.Close)
-		services, err := LoadServicesInto(t.Context(), registry, []string{service.URL}, ServiceOptions{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, ok := services.Service("editorial"); !ok {
-			t.Fatalf("service did not register: %+v", services.registry.Catalog())
-		}
-		if !browserFirst {
-			registerBrowser()
-		}
-		mappers, err := registry.DatabaseMappers()
-		if err != nil || len(mappers) != 0 {
-			t.Fatalf("server mappers = %v, error = %v", mappers, err)
-		}
 	}
 }
 

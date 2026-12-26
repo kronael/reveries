@@ -59,7 +59,6 @@ type ServiceStatus struct {
 	HealthError  string             `json:"healthError,omitempty"`
 	Warning      string             `json:"warning,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities,omitempty"`
-	Extensions   []ExtensionStatus  `json:"extensions,omitempty"`
 }
 
 type ServiceOptions struct {
@@ -110,29 +109,8 @@ type cachedService struct {
 	compiled map[string]*jsonschema.Schema
 }
 
-type registryContextKey struct{}
-
-func WithRegistry(ctx context.Context, registry *ExtensionRegistry) context.Context {
-	if registry == nil {
-		return ctx
-	}
-	return context.WithValue(ctx, registryContextKey{}, registry)
-}
-
-func registryFromContext(ctx context.Context) *ExtensionRegistry {
-	registry, _ := ctx.Value(registryContextKey{}).(*ExtensionRegistry)
-	return registry
-}
-
-// RegistryFromContext returns the process registry installed by WithRegistry.
-func RegistryFromContext(ctx context.Context) *ExtensionRegistry { return registryFromContext(ctx) }
-
 func LoadServices(ctx context.Context, urls []string, options ServiceOptions) (*Services, error) {
-	registry := registryFromContext(ctx)
-	if registry == nil {
-		registry = NewExtensionRegistry()
-	}
-	return LoadServicesInto(ctx, registry, urls, options)
+	return LoadServicesInto(ctx, NewExtensionRegistry(), urls, options)
 }
 
 func LoadServicesInto(
@@ -184,12 +162,11 @@ func LoadServicesInto(
 		}
 		plugin := &Plugin{
 			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-			Environments: []string{"server"},
 		}
 		registry.mu.Lock()
 		registerErr := registry.validateCapabilitiesLocked(service)
 		if registerErr == nil {
-			registerErr = registry.registerPluginLocked(plugin, "service", service)
+			registerErr = registry.registerPluginLocked(plugin, service)
 		}
 		if registerErr != nil {
 			registry.recordFailureLocked("service", plugin, address, registerErr)
@@ -621,13 +598,6 @@ type fieldOwner struct {
 
 func (registry *ExtensionRegistry) databaseFieldsLocked(replaced *RemoteService) []fieldOwner {
 	var fields []fieldOwner
-	for _, extension := range registry.extensions {
-		if extension.kind == "database" && serverEnvironment(extension.plugin) {
-			fields = append(fields, fieldOwner{
-				[]string{"plugin", extension.name}, extension.plugin.Name + "." + extension.name,
-			})
-		}
-	}
 	for _, service := range registry.services {
 		if replaced != nil && service.URL == replaced.URL &&
 			service.Descriptor.Name == replaced.Descriptor.Name {

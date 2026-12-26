@@ -67,7 +67,6 @@ func (gallery *Gallery) newAccess(users []userConfig) (*access, error) {
 	)
 	apiServerURL, apiServerTimeout := config.apiServer()
 	queries, err := server.NewQueryExecutor(server.QuerySettings{
-		Registry:         gallery.plugins,
 		Users:            list,
 		PublicFilter:     config.publicFilter(),
 		APIServerURL:     apiServerURL,

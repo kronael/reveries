@@ -21,14 +21,6 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-type compiledFixtureMapper struct{}
-
-func (compiledFixtureMapper) Name() string   { return "compiledFixture" }
-func (compiledFixtureMapper) Order() float64 { return 1 }
-func (compiledFixtureMapper) MapEntry(_ context.Context, input plugins.DatabaseInput) (any, error) {
-	return map[string]any{"filename": input.Filename}, nil
-}
-
 func TestBuildCreatesStableDatabaseFromIndexAndStorage(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
@@ -141,27 +133,6 @@ func TestBuildWritesTheDatabaseUnderTheUmask(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o644 {
 		t.Fatalf("database.db mode = %v, want 0644 under umask 022", info.Mode().Perm())
-	}
-}
-
-func TestBuildExecutesCompiledDatabaseMapper(t *testing.T) {
-	root := t.TempDir()
-	indexFile, _ := createIndexedMedia(t, root, "compiled.jpg", "image")
-	registry := plugins.NewExtensionRegistry()
-	if err := registry.RegisterDatabaseMapper(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureMapper{}); err != nil {
-		t.Fatal(err)
-	}
-	databaseFile := filepath.Join(root, "database.db")
-	if _, err := Build(plugins.WithRegistry(context.Background(), registry), BuildOptions{
-		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"), DatabaseFile: databaseFile,
-	}); err != nil {
-		t.Fatal(err)
-	}
-	entry := readBuildMaps(t, databaseFile)[0]
-	pluginValues := entry["plugin"].(map[string]any)
-	mapped := pluginValues["compiledFixture"].(map[string]any)
-	if mapped["filename"] != "compiled.jpg" {
-		t.Fatalf("compiled mapping=%#v", mapped)
 	}
 }
 

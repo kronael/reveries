@@ -204,7 +204,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/sources/<index>/<file>` | Serves an allowed original of a downloadable source | [source handler](go/cmd/reveries/sources.go) |
 | `POST /api/zip` | Streams the visible query results or selected photos as a password-protected zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
-| `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
+| `GET /api/plugins.json` | Reports HTTP service plugin status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
 | `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, another user's comment removal, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |
 | `GET /api/events/stream` | Sends event and database reload messages through SSE | [event stream](go/cmd/reveries/events.go) |
@@ -1127,7 +1127,7 @@ prefixed route tree as the REST API.
 | `search` | Runs the gallery query language and removes vector payloads |
 | `get_entry` | Returns one full-ID entry without vector payloads |
 | `tag` | Adds or removes one tag through the durable event API |
-| `plugins` | Reports compiled and HTTP service status |
+| `plugins` | Reports HTTP service plugin status |
 
 The MCP handler calls the internal REST routes. It therefore keeps auth,
 prefix, user-filter, validation, and persistence behavior in one path. It is
@@ -1191,10 +1191,8 @@ years; the browser sends its own date.
 
 ## Extension model
 
-Go extensions are compiled packages. They register extractor, database, or
-query behavior in a deterministic registration order. The process does not load
-runtime `.so` files or backend JavaScript modules. See the
-[compiled registry](go/internal/plugins/compiled.go).
+New Go features are written as normal function calls inside the server. The
+process does not load runtime `.so` files or backend JavaScript modules.
 
 Plugin and inference clients resolve the configured host and require every address
 to be loopback, RFC 1918 IPv4, or IPv6 unique-local. They dial a validated IP
@@ -1340,6 +1338,5 @@ dependencies out of the gallery process.
 
 ### Extensions stay explicit
 
-Compiled Go extensions provide trusted in-process behavior. URL-only services
-provide isolated extraction. Reveries rejects executable mapper modules from
-remote services.
+URL-only HTTP services provide isolated extraction. Reveries rejects executable
+mapper modules from remote services.

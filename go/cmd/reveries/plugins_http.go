@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-
-	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 type pluginAPIResponse struct {
@@ -25,8 +23,7 @@ type pluginAPIDescriptor struct {
 	Cached       bool                      `json:"cached,omitempty"`
 	Warning      string                    `json:"warning,omitempty"`
 	HealthError  string                    `json:"healthError,omitempty"`
-	Capabilities []pluginAPICapability     `json:"capabilities"`
-	Extensions   []plugins.ExtensionStatus `json:"extensions"`
+	Capabilities []pluginAPICapability `json:"capabilities"`
 }
 
 type pluginAPICapability struct {
@@ -87,7 +84,6 @@ func (gallery *Gallery) handlePlugins(
 				URL: address, APIVersion: apiVersion, Error: registrationError,
 				Ready: status.Ready, Cached: status.Cached, HealthError: healthError, Warning: warning,
 				Capabilities: capabilities,
-				Extensions:   append([]plugins.ExtensionStatus{}, status.Extensions...),
 			})
 		}
 	}

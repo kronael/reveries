@@ -113,13 +113,6 @@ func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long
 					return err
 				}
 			}
-			for _, extension := range item.Extensions {
-				if _, err := fmt.Fprintf(
-					runtime.out, "  %s %s\n", extension.Type, extension.Name,
-				); err != nil {
-					return err
-				}
-			}
 			if item.Error != "" {
 				if _, err := fmt.Fprintf(runtime.out, "  error: %s\n", item.Error); err != nil {
 					return err

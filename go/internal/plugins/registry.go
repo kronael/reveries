@@ -7,16 +7,10 @@ import (
 	"sync"
 )
 
-type ExtensionStatus struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
-}
-
 // Plugin is the registered plugin metadata.
 type Plugin struct {
-	Name         string
-	Version      string
-	Environments []string
+	Name    string
+	Version string
 }
 
 // PluginContext holds a registered plugin and its initialization state.
@@ -25,93 +19,19 @@ type PluginContext struct {
 	Initialized bool
 }
 
-type compiledExtension struct {
-	plugin    *Plugin
-	kind      string
-	name      string
-	extractor Extractor
-	mapper    DatabaseMapper
-	query     QueryPlugin
-}
-
-// ExtensionRegistry validates and collects plugin extensions in registration
-// order.
+// ExtensionRegistry validates and collects HTTP plugin services in
+// registration order.
 type ExtensionRegistry struct {
 	mu          sync.RWMutex
 	cacheMutex  sync.Mutex
 	healthMutex sync.Mutex
 	plugins     []*PluginContext
 	services    []*RemoteService
-	extensions  []compiledExtension
 	failed      []ServiceStatus
 }
 
 func NewExtensionRegistry() *ExtensionRegistry {
 	return &ExtensionRegistry{}
-}
-
-func (registry *ExtensionRegistry) registerCompiled(
-	plugin *Plugin,
-	kind string,
-	name string,
-	extension compiledExtension,
-	validate func() error,
-) error {
-	registry.mu.Lock()
-	if name == "" {
-		err := fmt.Errorf(
-			"Plugin extension of type %s has no name of plugin %s",
-			kind, plugin.Name,
-		)
-		registry.recordFailureLocked("compiled", plugin, "", err)
-		registry.mu.Unlock()
-		return err
-	}
-	registry.mu.Unlock()
-
-	if err := validate(); err != nil {
-		//lint:ignore ST1005 This error is part of the plugin registration contract.
-		registrationErr := fmt.Errorf(
-			"Registration error for plugin %s: %s",
-			plugin.Name, err,
-		)
-		registry.mu.Lock()
-		registry.recordFailureLocked("compiled", plugin, "", registrationErr)
-		registry.mu.Unlock()
-		return registrationErr
-	}
-
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	if kind == "database" && serverEnvironment(plugin) {
-		fields := registry.databaseFieldsLocked(nil)
-		claim := fieldOwner{[]string{"plugin", name}, plugin.Name + "." + name}
-		if err := checkFieldOwner(fields, claim); err != nil {
-			registry.recordFailureLocked("compiled", plugin, "", err)
-			return err
-		}
-	}
-	if err := registry.registerPluginLocked(plugin, "compiled", nil); err != nil {
-		registry.recordFailureLocked("compiled", plugin, "", err)
-		return err
-	}
-	for _, extension := range registry.extensions {
-		if extension.plugin == plugin && extension.kind == kind && extension.name == name {
-			//lint:ignore ST1005 This error is part of the plugin registration contract.
-			err := fmt.Errorf(
-				"Registration error for plugin %s: duplicate %s extension %s",
-				plugin.Name, kind, name,
-			)
-			registry.recordFailureLocked("compiled", plugin, "", err)
-			return err
-		}
-	}
-
-	extension.plugin = plugin
-	extension.kind = kind
-	extension.name = name
-	registry.extensions = append(registry.extensions, extension)
-	return nil
 }
 
 func (registry *ExtensionRegistry) RefreshHealth(ctx context.Context) {
@@ -128,8 +48,8 @@ func (registry *ExtensionRegistry) RefreshHealth(ctx context.Context) {
 	})
 }
 
-// Catalog is the single inventory for compiled extensions, remote services,
-// and registrations that failed. Callers use this for both CLI and HTTP data.
+// Catalog is the single inventory for remote services and registrations that
+// failed. Callers use this for both CLI and HTTP data.
 func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 	registry.mu.RLock()
 	plugins := make([]*Plugin, len(registry.plugins))
@@ -137,7 +57,6 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 		plugins[index] = context.Plugin
 	}
 	remote := append([]*RemoteService(nil), registry.services...)
-	extensions := append([]compiledExtension(nil), registry.extensions...)
 	failed := append([]ServiceStatus(nil), registry.failed...)
 	registry.mu.RUnlock()
 	result := []ServiceStatus{}
@@ -148,21 +67,7 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 	for _, plugin := range plugins {
 		if service := services[plugin.Name]; service != nil {
 			result = append(result, statusForService(service))
-			continue
 		}
-		status := ServiceStatus{
-			Kind: "compiled", Name: plugin.Name,
-			Version: plugin.Version, Ready: true,
-		}
-		for _, extension := range extensions {
-			if extension.plugin.Name != plugin.Name {
-				continue
-			}
-			status.Extensions = append(status.Extensions, ExtensionStatus{
-				Type: extension.kind, Name: extension.name,
-			})
-		}
-		result = append(result, status)
 	}
 	result = append(result, failed...)
 	return result
@@ -170,17 +75,13 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 
 func (registry *ExtensionRegistry) registerPluginLocked(
 	plugin *Plugin,
-	kind string,
 	service *RemoteService,
 ) error {
 	for _, registered := range registry.plugins {
 		if registered.Plugin.Name != plugin.Name {
 			continue
 		}
-		if registered.Plugin == plugin && kind == "compiled" {
-			return nil
-		}
-		if kind == "service" && service != nil {
+		if service != nil {
 			for index, current := range registry.services {
 				if current.Descriptor.Name == plugin.Name && current.URL == service.URL {
 					registry.services[index] = service

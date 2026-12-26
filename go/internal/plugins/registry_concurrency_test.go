@@ -105,7 +105,7 @@ func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 			plugin := &Plugin{Name: "remote", Version: version}
 			registry.mu.Lock()
 			defer registry.mu.Unlock()
-			return registry.registerPluginLocked(plugin, "service", service)
+			return registry.registerPluginLocked(plugin, service)
 		}
 		if err := replace("0"); err != nil {
 			t.Fatal(err)
@@ -122,9 +122,6 @@ func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 		for range 3 {
 			group.Go(func() {
 				for range 500 {
-					if _, err := registry.QueryPlugins(); err != nil {
-						t.Error(err)
-					}
 					if status := registry.Catalog(); len(status) != 1 || status[0].Name != "remote" {
 						t.Errorf("catalog = %+v", status)
 					}
@@ -159,7 +156,7 @@ func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 			registry.mu.Lock()
 			err := registry.registerPluginLocked(
 				&Plugin{Name: "remote", Version: fmt.Sprint(version)},
-				"service", service,
+				service,
 			)
 			registry.mu.Unlock()
 			if err != nil {

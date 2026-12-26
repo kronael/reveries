@@ -38,7 +38,6 @@ type BuildOptions struct {
 	StorageDir        string
 	DatabaseFile      string
 	Services          *plugins.Services
-	Registry          *plugins.ExtensionRegistry
 	Now               func() time.Time
 }
 
@@ -58,17 +57,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		current = options.Now().UTC()
 	}
 	updated := common.ISOTime(current)
-	if options.Registry == nil {
-		options.Registry = plugins.RegistryFromContext(ctx)
-	}
-	var mappers []plugins.DatabaseMapper
-	if options.Registry != nil {
-		var err error
-		mappers, err = options.Registry.DatabaseMappers()
-		if err != nil {
-			return BuildResult{}, fmt.Errorf("resolve compiled database mappers: %w", err)
-		}
-	}
 	byID := map[string]*common.JSObject{}
 	order := []string{}
 	for _, indexFile := range options.IndexFiles {
@@ -120,7 +108,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 			if entryUpdated == "" {
 				entryUpdated = item.Mtime
 			}
-			entry, err := mapEntry(ctx, group, indexName, mediaType, entryUpdated, options.StorageDir, options.Services, mappers)
+			entry, err := mapEntry(ctx, group, indexName, mediaType, entryUpdated, options.StorageDir, options.Services)
 			if err != nil {
 				return BuildResult{}, fmt.Errorf("map %s:%s: %w", indexName, item.Filename, err)
 			}
@@ -251,7 +239,7 @@ func groupIndexEntries(items []galleryindex.Entry) ([]*groupedIndexEntry, error)
 	return result, nil
 }
 
-func mapEntry(ctx context.Context, group *groupedIndexEntry, indexName, mediaType, updated, storageDir string, services *plugins.Services, mappers []plugins.DatabaseMapper) (*common.JSObject, error) {
+func mapEntry(ctx context.Context, group *groupedIndexEntry, indexName, mediaType, updated, storageDir string, services *plugins.Services) (*common.JSObject, error) {
 	item := group.item
 	date := item.Mtime
 	metadata := map[string]any{}
@@ -335,21 +323,6 @@ func mapEntry(ctx context.Context, group *groupedIndexEntry, indexName, mediaTyp
 		}
 		setProperty(entry, "plugin", media["plugin"])
 	}
-	pluginValues, _ := propertyValue(entry, "plugin").(map[string]any)
-	if pluginValues == nil {
-		pluginValues = map[string]any{}
-	}
-	for _, mapper := range mappers {
-		value, err := mapper.MapEntry(ctx, plugins.DatabaseInput{
-			EntryID: item.SHA1Sum, Filename: item.Filename, MediaType: mediaType,
-			Metadata: metadata,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("compiled database mapper %s: %w", mapper.Name(), err)
-		}
-		pluginValues[mapper.Name()] = value
-	}
-	setProperty(entry, "plugin", pluginValues)
 	return entry, nil
 }
 

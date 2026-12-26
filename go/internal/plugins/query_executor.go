@@ -59,19 +59,6 @@ func NewQueryExecutor() *QueryExecutor {
 	return &QueryExecutor{}
 }
 
-// AddRegistry resolves and adds every executable compiled query extension.
-func (executor *QueryExecutor) AddRegistry(registry *ExtensionRegistry) error {
-	if registry == nil {
-		return nil
-	}
-	values, err := registry.QueryPlugins()
-	if err != nil {
-		return err
-	}
-	executor.AddQueryPlugins(values)
-	return nil
-}
-
 // AddQueryPlugins uses registration order to break ties.
 func (executor *QueryExecutor) AddQueryPlugins(plugins []QueryPlugin) {
 	executor.plugins = append(executor.plugins, plugins...)

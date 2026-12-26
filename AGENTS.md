@@ -49,8 +49,8 @@ The gallery runs on a Raspberry Pi beside normal use.
 - Compare embeddings only when model, revision, and dimensions match.
 - Preserve JSON field omission, ordering, timestamps, exit codes, and file
   naming unless an accepted contract authorizes a change.
-- Go extensions are normal compiled packages registered in deterministic
-  order; do not use runtime `.so` loading.
+- New Go features are plain function calls inside the server; do not use
+  runtime `.so` loading or a Go plugin registry.
 - A plugin service is configured by its base URL alone and declares the rest in
   its own `GET /plugin.json`; plugins declare field paths, they never ship a
   mapper module (`ARCHITECTURE.md`, Extension model).

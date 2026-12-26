@@ -156,7 +156,6 @@ func (gallery *Gallery) redeemInvite(token, username string, link func(user *use
 func (gallery *Gallery) validateInviteFilter(filter *string) error {
 	apiServerURL, apiServerTimeout := gallery.config.apiServer()
 	_, err := server.NewQueryExecutor(server.QuerySettings{
-		Registry:         gallery.plugins,
 		Users:            serverUsers([]userConfig{{Username: "invite", Filter: filter}}),
 		APIServerURL:     apiServerURL,
 		APIServerTimeout: apiServerTimeout,

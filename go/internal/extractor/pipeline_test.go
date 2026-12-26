@@ -34,14 +34,6 @@ type exifFixtureRunner struct{}
 
 type runnerFunc func(context.Context, string, ...string) ([]byte, error)
 
-type compiledFixtureExtractor struct{}
-
-func (compiledFixtureExtractor) Name() string  { return "compiledFixture" }
-func (compiledFixtureExtractor) Phase() string { return "file" }
-func (compiledFixtureExtractor) Extract(_ context.Context, input plugins.ExtractionInput) ([]plugins.ExtractionArtifact, error) {
-	return []plugins.ExtractionArtifact{{EntrySuffix: "compiled.json", Value: map[string]any{"filename": input.Filename}}}, nil
-}
-
 func createPipelineIndex(t *testing.T, root, filename string) (string, galleryindex.Entry) {
 	t.Helper()
 	sourceDir := filepath.Join(root, "photos")
@@ -146,25 +138,6 @@ func TestPipelinePublishesArtifactsCacheAndResumes(t *testing.T) {
 	}
 	if len(runner.calls) != firstCalls {
 		t.Fatalf("resume reran tools: %v", runner.calls[firstCalls:])
-	}
-}
-
-func TestPipelineExecutesCompiledExtractor(t *testing.T) {
-	root := t.TempDir()
-	indexFile, item := createPipelineIndex(t, root, "compiled.jpg")
-	registry := plugins.NewExtensionRegistry()
-	if err := registry.RegisterExtractor(&plugins.Plugin{Name: "fixture", Version: "1.0.0"}, compiledFixtureExtractor{}); err != nil {
-		t.Fatal(err)
-	}
-	storageDir := filepath.Join(root, "storage")
-	if _, err := RunPipeline(plugins.WithRegistry(context.Background(), registry), PipelineOptions{
-		IndexFiles: []string{indexFile}, StorageDir: storageDir, Runner: &pipelineRunner{},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(storage.EntryFilename(storageDir, item.SHA1Sum, "compiled.json"))
-	if err != nil || !strings.Contains(string(data), "compiled.jpg") {
-		t.Fatalf("compiled artifact=%s err=%v", data, err)
 	}
 }
 
