@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -66,7 +67,7 @@ func TestExportMetaRoundTripsTagsDateAndGPSThroughNativeImport(t *testing.T) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 
-	tags, err := extractor.ReadExifTags("/usr/bin/exiftool", sidecar)
+	tags, err := readExifTags("/usr/bin/exiftool", sidecar)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +270,7 @@ func TestExportMetaMatchesIndexedSidecarBySourceIndex(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(firstAfter, firstBefore) {
 		t.Fatalf("external first sidecar changed: err=%v", err)
 	}
-	secondTags, err := extractor.ReadExifTags("/usr/bin/exiftool", secondSidecar)
+	secondTags, err := readExifTags("/usr/bin/exiftool", secondSidecar)
 	if err != nil || !reflect.DeepEqual(
 		metadataStringList(secondTags["Subject"]), []string{"thing3", "hello"},
 	) {
@@ -309,7 +310,7 @@ func TestExportMetaCreatesSidecarsForEverySameMediaFile(t *testing.T) {
 		t.Fatalf("result=%+v err=%v", result, err)
 	}
 	for _, name := range []string{"one.jpg.xmp", filepath.Join("2019", "one.jpg.xmp")} {
-		tags, err := extractor.ReadExifTags(
+		tags, err := readExifTags(
 			"/usr/bin/exiftool", filepath.Join(sourceDir, name),
 		)
 		if err != nil || !reflect.DeepEqual(metadataStringList(tags["Subject"]), []string{"hello"}) {
@@ -475,4 +476,33 @@ func readMetaMaps(t *testing.T, filename string) []map[string]any {
 		}
 	}
 	return entries
+}
+
+func readExifTags(exiftool, file string) (map[string]any, error) {
+	run := func(args ...string) (map[string]any, error) {
+		output, err := exec.Command(exiftool, args...).Output()
+		if err != nil {
+			return nil, err
+		}
+		var docs []map[string]any
+		if err := json.Unmarshal(output, &docs); err != nil {
+			return nil, err
+		}
+		if len(docs) == 0 {
+			return map[string]any{}, nil
+		}
+		return docs[0], nil
+	}
+	tags, err := run("-json", "-struct", file)
+	if err != nil {
+		return nil, err
+	}
+	if numeric, err := run("-json", "-n", "-GPSLatitude", "-GPSLongitude", "-GPSPosition", file); err == nil {
+		for _, tag := range []string{"GPSLatitude", "GPSLongitude", "GPSPosition"} {
+			if value, ok := numeric[tag]; ok {
+				tags[tag] = value
+			}
+		}
+	}
+	return tags, nil
 }

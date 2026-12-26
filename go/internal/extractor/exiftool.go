@@ -1,60 +1,12 @@
 package extractor
 
 import (
-	"encoding/json"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/common"
 )
-
-// gpsNumericTags are read numerically because their printed form rounds the
-// seconds, losing precision the pipeline stores.
-var gpsNumericTags = []string{"GPSLatitude", "GPSLongitude", "GPSPosition"}
-
-// ReadExifTags runs the given exiftool on a file and returns its tags.
-//
-// The coordinates are read a second time with numeric output, because their
-// printed degrees, minutes and seconds are rounded.
-func ReadExifTags(exiftool, file string) (map[string]any, error) {
-	tags, err := runExifTool(exiftool, []string{"-json", "-struct", file})
-	if err != nil {
-		return nil, err
-	}
-
-	arguments := []string{"-json", "-n"}
-	for _, tag := range gpsNumericTags {
-		arguments = append(arguments, "-"+tag)
-	}
-	numeric, err := runExifTool(exiftool, append(arguments, file))
-	if err != nil {
-		return tags, nil
-	}
-	for _, tag := range gpsNumericTags {
-		if value, ok := numeric[tag]; ok {
-			tags[tag] = value
-		}
-	}
-	return tags, nil
-}
-
-func runExifTool(exiftool string, arguments []string) (map[string]any, error) {
-	output, err := exec.Command(exiftool, arguments...).Output()
-	if err != nil {
-		return nil, err
-	}
-
-	var documents []map[string]any
-	if err := json.Unmarshal(output, &documents); err != nil {
-		return nil, err
-	}
-	if len(documents) == 0 {
-		return map[string]any{}, nil
-	}
-	return documents[0], nil
-}
 
 var gpsCoordinatePattern = regexp.MustCompile(
 	`^(\d+) deg (\d+)' ([0-9.]+)" ([NSEW])$`,
