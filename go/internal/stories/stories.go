@@ -5,7 +5,6 @@ package stories
 import (
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -22,9 +21,6 @@ const (
 	folderPrefix  = "folder/"
 	eventSpan     = 31 * 24 * time.Hour
 )
-
-// deviceFolder names the folders that phones and cameras make.
-var deviceFolder = regexp.MustCompile(`(?i)^(\d{3}[a-z_]\w*|dcim|camera|screenshots?|downloads?|whatsapp.*)$`)
 
 // Story is a trip, a folder or a month. Key is the trip tag, folder/ and the
 // path, or the month as 2006-01. Pictures show the story in a
@@ -76,9 +72,8 @@ func Build(photos []*query.Entry) []Story {
 	return stories
 }
 
-// eventFolders finds the folders a person made for one event: the name has a
-// letter, no device made it, and its photos lie within a month. A path with a
-// backslash is left out, because a query cannot hold each of them.
+// eventFolders finds the folders of one event: the name has a letter and the
+// photos lie within a month.
 func eventFolders(episodes [][]*query.Entry) map[string]bool {
 	first := map[string]time.Time{}
 	isEvent := map[string]bool{}
@@ -87,10 +82,8 @@ func eventFolders(episodes [][]*query.Entry) map[string]bool {
 			folder := folderOf(photo)
 			taken, _ := takenAt(photo)
 			if _, found := first[folder]; !found {
-				name := path.Base(folder)
 				first[folder] = taken
-				isEvent[folder] = strings.ContainsFunc(name, unicode.IsLetter) &&
-					!deviceFolder.MatchString(name) && !strings.Contains(folder, `\`)
+				isEvent[folder] = strings.ContainsFunc(path.Base(folder), unicode.IsLetter)
 			} else if taken.Sub(first[folder]) > eventSpan {
 				isEvent[folder] = false
 			}

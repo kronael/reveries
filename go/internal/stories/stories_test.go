@@ -156,16 +156,12 @@ func TestBuild(t *testing.T) {
 			want: []string{"folder/2025/Anna's wedding: a | b | e", "2025-05: c", "2025-07: d"},
 		},
 		{
-			name: "folders of devices, of numbers and with a backslash name nothing",
+			name: "a folder named by a number alone names nothing",
 			photos: []*query.Entry{
-				inFolder("DCIM", photo("a", "2025-05-01T10:00:00.000Z")),
-				inFolder("phone/100APPLE", photo("b", "2025-05-02T10:00:00.000Z")),
-				inFolder("WhatsApp Images", photo("c", "2025-05-03T10:00:00.000Z")),
-				inFolder("2025/05-04", photo("d", "2025-05-04T10:00:00.000Z")),
-				photo("e", "2025-05-05T10:00:00.000Z"),
-				inFolder(`Ann's "big\ day"`, photo("f", "2025-05-06T10:00:00.000Z")),
+				inFolder("2025/05-04", photo("a", "2025-05-04T10:00:00.000Z")),
+				photo("b", "2025-05-05T10:00:00.000Z"),
 			},
-			want: []string{"2025-05: a | b | c | d | e | f"},
+			want: []string{"2025-05: a | b"},
 		},
 		{
 			name: "a trip wins over a folder, and half a folder names nothing",

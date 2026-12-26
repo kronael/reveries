@@ -901,7 +901,7 @@ moves a cut or changes a title.
 | Order | ascending [date](go/internal/query/order_by.go) | rows, viewer and cuts agree on equal dates |
 | Episode | a gap over 4 hours starts the next one | the limit of [Same moment](packages/webapp/src/list/moments.ts) |
 | Story | the `journey/trip/` tag on more than half of the episode's photos, else the event folder that holds more than half, else the month of its first photo | an episode is never split; a tie goes to the month |
-| Event folder | its own name has a letter, no phone or camera made it (`DCIM`, `100APPLE`, `WhatsApp Images`), and the photos the viewer sees in it lie within 31 days | a folder made by a person for one event is a story; an archive of years is not |
+| Event folder | its own name has a letter, and the photos the viewer sees in it lie within 31 days | a folder of one event is a story; an archive of years is not |
 | Without a date | with the event folder of its first file, else one story per folder, by path, after all others | a date that does not parse, or a year below 1000, counts as none |
 | Key | `2025-05`, the trip tag itself, or `folder/<path>` | the title comes from the key alone |
 | Pictures | 4 equal time slices per episode; in each a favorite, else the best [cover score](#query-paths), the middle photo among equals; a picture within 2 minutes of the one before is left out | a burst gives one picture |
