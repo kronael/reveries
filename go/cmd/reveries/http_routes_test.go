@@ -357,7 +357,7 @@ func TestHTTPSourceFilesAreNotSharedCacheableWithUsers(t *testing.T) {
 func TestHTTPPreflightIsGatedAndCompressionFollowsAccept(t *testing.T) {
 	gallery := newHTTPTestGallery(t,
 		usersSettings(t, "- {username: a, password: '{PLAIN}b'}\n")+
-			"    rules: [{type: deny, value: all}]\n",
+			"    rules: [{deny: all}]\n",
 	)
 	server := startHTTPTestGallery(t, gallery)
 	client := &http.Client{Transport: &http.Transport{DisableCompression: true}}

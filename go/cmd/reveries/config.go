@@ -118,8 +118,15 @@ type userConfig struct {
 }
 
 type ruleConfig struct {
-	Type  string `json:"type"`
-	Value string `json:"value"`
+	Allow *string `json:"allow"`
+	Deny  *string `json:"deny"`
+}
+
+func (rule ruleConfig) toRule() server.Rule {
+	if rule.Allow != nil {
+		return server.Rule{Type: "allow", Value: *rule.Allow}
+	}
+	return server.Rule{Type: "deny", Value: *rule.Deny}
 }
 
 type databaseConfig struct {
@@ -292,14 +299,6 @@ func (config *galleryConfig) validateAuth() error {
 	if auth == nil {
 		return nil
 	}
-	for index, rule := range auth.Rules {
-		if rule.Type != "allow" && rule.Type != "deny" {
-			return fmt.Errorf(
-				"server.auth.rules[%d].type: %q is not allow or deny",
-				index, rule.Type,
-			)
-		}
-	}
 	for index, network := range auth.TrustedProxies {
 		if network == "all" || !server.IsRuleValue(network) {
 			return fmt.Errorf(
@@ -332,11 +331,12 @@ func (config *galleryConfig) validateAuth() error {
 		}
 		return nil
 	}
-	for index, rule := range auth.Rules {
+	for index, written := range auth.Rules {
+		rule := written.toRule()
 		if !server.IsRuleValue(rule.Value) {
 			return fmt.Errorf(
-				"server.auth.rules[%d].value %q is not all, localhost or an IPv4 network",
-				index, rule.Value,
+				"server.auth.rules[%d].%s %q is not all, localhost or an IPv4 network",
+				index, rule.Type, rule.Value,
 			)
 		}
 	}
@@ -388,7 +388,7 @@ func (config *galleryConfig) authRules() []server.Rule {
 	}
 	rules := make([]server.Rule, len(auth.Rules))
 	for index, rule := range auth.Rules {
-		rules[index] = server.Rule{Type: rule.Type, Value: rule.Value}
+		rules[index] = rule.toRule()
 	}
 	return rules
 }

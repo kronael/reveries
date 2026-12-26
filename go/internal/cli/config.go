@@ -96,8 +96,8 @@ func LoadConfig(file string, lookup ConfigLookup, env map[string]string) (Prepar
 	return PreparedCommand{ConfigFile: file, Config: config}, nil
 }
 
-// ReadConfig parses a YAML or JSON configuration file, applies defaults,
-// expands shorthand auth rules, and resolves path variables.
+// ReadConfig parses a YAML or JSON configuration file, applies defaults, and
+// resolves path variables.
 func ReadConfig(configFile string, env map[string]string) (map[string]any, error) {
 	ext := strings.ToLower(filepath.Ext(configFile))
 	if ext != ".yml" && ext != ".yaml" && ext != ".json" {
@@ -211,6 +211,16 @@ func checkRemovedForms(config map[string]any) error {
 	if _, present := auth["users"]; present {
 		return errors.New("server.auth.users is not read: put the users into the file named by" +
 			" server.auth.usersFile, each with username and password")
+	}
+	rules, _ := auth["rules"].([]any)
+	for index, rule := range rules {
+		written, _ := rule.(map[string]any)
+		_, kind := written["type"]
+		_, value := written["value"]
+		if kind || value {
+			return fmt.Errorf("server.auth.rules[%d] is written with type and value:"+
+				" write it as - allow: <address> or - deny: <address>", index)
+		}
 	}
 	return nil
 }
@@ -328,8 +338,6 @@ func expandDefaults(config map[string]any, env map[string]string) {
 	config["pluginManager"] = withDefaults(config["pluginManager"], map[string]any{
 		"plugins": []any{},
 	})
-
-	expandPairList(config, "server", "auth", "rules", "type", "value")
 }
 
 func resolvePaths(config map[string]any, configFileDir string, env map[string]string) error {
@@ -445,33 +453,6 @@ func resolveNestedPath(
 	}
 	current[last] = resolved
 	return nil
-}
-
-func expandPairList(config map[string]any, section, sub, field, leftName, rightName string) {
-	sec, ok := config[section].(map[string]any)
-	if !ok {
-		return
-	}
-	subMap, ok := sec[sub].(map[string]any)
-	if !ok {
-		return
-	}
-	items, ok := subMap[field].([]any)
-	if !ok {
-		return
-	}
-	out := make([]any, 0, len(items))
-	for _, item := range items {
-		m, ok := item.(map[string]any)
-		if !ok || len(m) != 1 {
-			out = append(out, item)
-			continue
-		}
-		for key, value := range m {
-			out = append(out, map[string]any{leftName: key, rightName: value})
-		}
-	}
-	subMap[field] = out
 }
 
 func withDefaults(configured any, defaults map[string]any) map[string]any {

@@ -73,7 +73,7 @@ func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 			gallery := newHTTPTestGallery(t, usersSettings(t,
 				"- {username: owner, password: '{PLAIN}secret'}\n"+
 					"- {username: agent, password: '{PLAIN}secret', filter: 'not object:boat'}\n")+
-				"    rules: [{type: deny, value: all}]\n  prefix: '"+prefix+"'\n")
+				"    rules: [{deny: all}]\n  prefix: '"+prefix+"'\n")
 			server := startHTTPTestGallery(t, gallery)
 			status, _, _ := httpCall(t, server.Client(), http.MethodPost, server.URL+prefix+"/mcp", `{}`, nil)
 			if status != http.StatusUnauthorized {

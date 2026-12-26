@@ -113,7 +113,7 @@ logger:
 		t.Errorf("usersFile = %v", auth["usersFile"])
 	}
 	rules := auth["rules"].([]any)
-	if !reflect.DeepEqual(rules, []any{map[string]any{"type": "deny", "value": "all"}}) {
+	if !reflect.DeepEqual(rules, []any{map[string]any{"deny": "all"}}) {
 		t.Errorf("rules = %#v", rules)
 	}
 }

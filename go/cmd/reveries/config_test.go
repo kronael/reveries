@@ -10,6 +10,7 @@ import (
 
 	"github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 func loadGallery(configFile string) (*Gallery, error) {
@@ -121,11 +122,6 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 		},
 		{"plugin number", "pluginManager: {plugins: [7]}\n", []string{"plugin"}},
 		{
-			"rule type",
-			"server: {auth: {rules: [{allow: 127/8}, {type: maybe, value: x}]}}\n",
-			[]string{"/server/auth/rules/1/type"},
-		},
-		{
 			"rules without users",
 			"server: {auth: {rules: [{deny: all}]}}\n",
 			[]string{"no users", "open to everyone", "server.auth.usersFile"},
@@ -147,8 +143,13 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 		},
 		{
 			"rule value",
-			"server: {auth: {usersFile: users.yml, rules: [{type: allow, value: lan}]}}\n",
-			[]string{"server.auth.rules[0].value", `"lan"`},
+			"server: {auth: {usersFile: users.yml, rules: [{allow: lan}]}}\n",
+			[]string{"server.auth.rules[0].allow", `"lan"`},
+		},
+		{
+			"empty rule value",
+			"server: {auth: {usersFile: users.yml, rules: [{allow: ''}]}}\n",
+			[]string{"server.auth.rules[0].allow"},
 		},
 		{"fractional port", "server: {port: 3000.5}\n", []string{"server.port"}},
 		{"huge port", "server: {port: 70000}\n", []string{"server.port"}},
@@ -201,7 +202,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   watchSources: false
   auth:
     usersFile: users.yml
-    rules: [{type: allow, value: all}]
+    rules: [{allow: all}]
 `},
 		{"user filters", `server:
   auth:
@@ -279,7 +280,7 @@ func TestReadGalleryConfigDecodesRules(t *testing.T) {
 		t.Fatalf("read failed: %v", err)
 	}
 	rules := config.Server.Auth.Rules
-	if len(rules) != 1 || rules[0].Type != "allow" || rules[0].Value != "127/8" {
+	if len(rules) != 1 || rules[0].toRule() != (server.Rule{Type: "allow", Value: "127/8"}) {
 		t.Errorf("rules = %+v", rules)
 	}
 }

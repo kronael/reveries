@@ -87,7 +87,7 @@ MCP tag writes, a real process restart, three incremental source changes, authen
 mobile controls, and visible inference failure/recovery.
 
 The local auth config has two
-users and `rules: [{type: deny, value: all}]`. Its credentials are for the
+users and `rules: [{deny: all}]`. Its credentials are for the
 tests only: `owner` / `owner-e2e` (`{SHA256-salted}`) and `agent` /
 `agent-e2e` (`{SHA}`). Its `publicUrl` is `https://gallery.localhost`, where
 `passkey.spec.js` runs an https proxy, and it has fake Google and

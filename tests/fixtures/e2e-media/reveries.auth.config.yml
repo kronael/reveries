@@ -34,5 +34,4 @@ server:
       clientId: e2e-facebook-id
       clientSecret: e2e-facebook-secret
     rules:
-      - type: deny
-        value: all
+      - deny: all

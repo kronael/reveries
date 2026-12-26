@@ -17,7 +17,7 @@ func filteredUsers(t *testing.T) string {
 	t.Helper()
 	return usersSettings(t, "- {username: owner, password: '{PLAIN}owner'}\n"+
 		"- {username: agent, password: '{PLAIN}agent', filter: 'not object:boat'}\n") +
-		"    rules: [{type: deny, value: all}]\n"
+		"    rules: [{deny: all}]\n"
 }
 
 func databaseCall(query string, headers map[string]string) call {

@@ -10,5 +10,4 @@ server:
   auth:
     usersFile: ./gallery.auth.users.yml
     rules:
-      - type: deny
-        value: all
+      - deny: all

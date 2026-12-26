@@ -20,6 +20,9 @@ import (
 const inlineUsersRefusal = "server.auth.users is not read: put the users into the file named by" +
 	" server.auth.usersFile, each with username and password"
 
+const typedRuleRefusal = "server.auth.rules[0] is written with type and value:" +
+	" write it as - allow: <address> or - deny: <address>"
+
 // Every row either refuses to start or listens with a sign-in in front: no row
 // ends in an open gallery.
 func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
@@ -66,7 +69,13 @@ func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
 			refusal: "server.auth.usersFile"},
 		{name: "a provider without publicUrl", config: signIn + google, refusal: "server.publicUrl"},
 		{name: "a bad rule", config: "server: {auth: {usersFile: ./users.yml, rules: [{deny: everyone}]}}\n",
-			refusal: "server.auth.rules[0].value"},
+			refusal: "server.auth.rules[0].deny"},
+		{name: "a rule with type and value", config: "server: {auth: {usersFile: ./users.yml," +
+			" rules: [{type: deny, value: all}]}}\n", refusal: typedRuleRefusal},
+		{name: "a second rule with type and value", config: "server: {auth: {usersFile: ./users.yml," +
+			" rules: [{deny: all}, {type: allow, value: all}]}}\n", refusal: "server.auth.rules[1] is written"},
+		{name: "a rule with a type only", config: "server: {auth: {usersFile: ./users.yml, rules: [{type: allow}]}}\n",
+			refusal: typedRuleRefusal},
 		{name: "a placeholder in usersFile", config: "server: {auth: {usersFile: '{HOME}/users.yml'}}\n",
 			refusal: "server.auth.usersFile"},
 		{name: "users in the configuration", config: "server: {auth: {users: [{username: anna, password: s3cret}]}}\n",

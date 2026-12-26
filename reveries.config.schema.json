@@ -413,31 +413,6 @@
                         "type": "string"
                       }
                     }
-                  },
-                  {
-                    "description": "Rule with dedicated type and value properties\n\nA single allow or deny pair is rewritten to this shape at load",
-                    "type": "object",
-                    "required": [
-                      "type",
-                      "value"
-                    ],
-                    "additionalProperties": false,
-                    "properties": {
-                      "type": {
-                        "enum": [
-                          "allow",
-                          "deny"
-                        ]
-                      },
-                      "value": {
-                        "examples": [
-                          "all",
-                          "localhost",
-                          "192.168/16"
-                        ],
-                        "type": "string"
-                      }
-                    }
                   }
                 ]
               }

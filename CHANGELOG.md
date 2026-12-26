@@ -65,6 +65,7 @@
 ### Removed
 
 - Users written in the configuration under `server.auth.users`, also as `name: password` pairs — put them into the file named by `server.auth.usersFile`, each with `username` and `password`, and give one of them `admin: true`; the gallery does not start with the old key. The Admin and Account pages can now always be edited.
+- A rule in `server.auth.rules` written with `type` and `value` — write `- allow: <address>` or `- deny: <address>`; the gallery does not start with the old form.
 - `{key.path}`, `{ENV_VAR}` and `{basename(...)}` in the configuration — a path may start with `~`, `.` or `./` and use `{baseDir}`, `{configDir}` and `{cacheDir}`; `sources[].index` may use `{basename(dir)}`.
 - The configuration search beside the program, in hidden files in `$HOME` and in `/etc` — `--config` or `REVERIES_CONFIG` names the file; without them `REVERIES_CONFIG_DIR`, the working directory, and `~/.config/reveries` are searched.
 - The flags `--log-level`, `--log-json-format`, `--user`, `--ip-whitelist-rule`, `--storage`, `--database`, `--events`, `--api-server`, `--api-server-timeout` and `run import --watch` — write `logger`, `server.auth.usersFile`, `server.auth.rules`, `storage.dir`, `database.file`, `events.file`, `extractor.apiServer` and `server.watchSources` in the configuration.

@@ -203,7 +203,7 @@ func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
 }
 
 func TestDenyAllRefusesALoopbackClientToo(t *testing.T) {
-	routes := newRoutes(t, withUsers(t)+"    rules: [{type: deny, value: all}]\n")
+	routes := newRoutes(t, withUsers(t)+"    rules: [{deny: all}]\n")
 
 	for _, test := range []call{
 		{path: "/api/database.json", peer: loopback},
