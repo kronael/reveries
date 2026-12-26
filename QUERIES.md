@@ -59,7 +59,7 @@ See the [parser](go/internal/query/parser.go) and its
 
 The [executor](go/internal/server/query_executor.go) checks the operator and
 value even when the parser accepts the expression. For example, only
-`semantic:` requests an embedding. See [errors](#errors-and-unknown-expressions).
+`semantic:` requests an embedding. `semantic = "text"` gives HTTP 400. See [errors](#errors-and-unknown-expressions).
 
 ## Fields
 
@@ -85,7 +85,7 @@ value even when the parser accepts the expression. For example, only
 | `latitude`, `longitude` | Signed decimal coordinates | `=`, `!=`, `<`, `<=`, `>`, `>=` |
 | `lat`, `lon`, `lng` | Coordinate aliases | Same as coordinates |
 | `geo` | Alias that checks both latitude and longitude | Same as coordinates |
-| `text` | Text recognised in the photo. Matches from the start of a word, without case, accents or punctuation; `:`, `=` and `~` mean contains | `=`, `!=`, `~` |
+| `text` | Text recognised in the photo. Matches from the start of a word, without case, accents or punctuation. `:`, `=` and `~` mean contains | `=`, `!=`, `~` |
 | `tag` | Any tag on the entry. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `object` | Any detected object class. Comparisons are case-insensitive | `=`, `!=`, `~` |
 
@@ -211,8 +211,7 @@ Add `asc` or `desc` to override the default.
 
 ### How photo order breaks ties
 
-`date` compares the stored EXIF date or the indexed modification time if
-the photo has no capture date. A date in the filename plays no part.
+`date` compares the stored [photo date](ARCHITECTURE.md#persisted-contracts).
 `filename` compares the lowercase basename with its extension in UTF-16 order.
 For example, `IMG_10.jpg` precedes `IMG_2.jpg`.
 `mtime` and `ctime` compare [indexed times](ARCHITECTURE.md#persisted-contracts)

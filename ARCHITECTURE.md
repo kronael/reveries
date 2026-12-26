@@ -48,7 +48,8 @@ counting and paging. The entry and database routes bypass this cache.
   the access state, so the next request misses even without a reload.
 - Before adding a result that takes the bodies and key strings over 16 MiB,
   the server clears the map. A new generation, even after one tag edit,
-  starts empty. Nothing goes to disk or to a separate query cache.
+  starts empty. The cache keeps even a single oversized result after clearing.
+  It lives only in memory. Responses use `Cache-Control: no-store`.
 - New requests still scan the catalogue. See [RV169](BUGS.md) for cold requests
   at 100,000 entries. The inference client keeps the last 32 distinct text
   embeddings by lowercased text. Concurrent requests for a term share one fetch.
@@ -56,7 +57,7 @@ counting and paging. The entry and database routes bypass this cache.
 ## Native data pipeline
 
 [Import](go/internal/pipeline/import.go) works in growing batches so people
-can browse while it runs. The stages are internal to `reveries run import`.
+can browse while it runs. The stages are internal to [`reveries run import`](go/cmd/reveries/cli_import.go).
 
 1. Index the source directories. A source may be a symlink. Both the watcher
    and index follow it, but `base` and checksum paths keep the configured name.
@@ -78,14 +79,13 @@ A damaged file enters the catalogue without a preview. Import logs the file,
 continues and retries it when it changes. The CLI reports counts and exits 1
 if any files were unreadable. A missing tool, timeout or full disk stops the batch.
 
-When no new files are left, an import adds the artifacts that known photos lack, 100
-photos at a time, from stored previews. A library imported before a capability existed
-gets its field this way. A failure is logged and does not fail the import.
+After new files, import fills in missing results from stored previews, 100
+photos at a time. A failure here goes to the log and leaves the import successful.
 
-The same batches repeat old face results once `inferenceVision` reports version
-1.3 or later: a `runtimeVersion` that starts with `detector/2:`, and an empty
-result whose version does not start with `detector/`. A result without a
-`runtimeVersion`, as HomeGallery writes it, stays.
+With `inferenceVision` 1.3 or later these batches also refresh face detections
+whose `runtimeVersion` starts with `detector/2:`. They retry empty results
+with a version outside `detector/`. HomeGallery results without a
+`runtimeVersion` stay intact.
 
 The writers of the index and its journals, the database, a new event log,
 storage artifacts and XMP sidecars use
@@ -111,10 +111,16 @@ Database entries contain identity, type, date, dimensions, previews, source
 files, and mapped metadata. Optional fields stay absent when no source value
 exists. The native mapper preserves the legacy `similarityHash`, maps SigLIP
 data to `semanticEmbedding`, and keeps legacy face descriptors. A missing face
-model means `face-api` to the query executor. The mapper reads old
+model means `face-api` to the query executor. The mapper reads legacy
 `*-similarity-embeddings.json` files for that hash. See the
 [database mapper](go/internal/database/build.go) and the
 [face omission test](go/internal/database/faces_test.go).
+
+For dates and descriptions, the builder reads metadata sidecars first.
+It takes the first nonblank `ImageDescription` and trims it. Within each
+EXIF record it tries `GPSDateTime`, `SubSecDateTimeOriginal`, `DateTimeOriginal`
+and `CreateDate` in order. With no usable date it keeps the indexed modification
+time. File names and EXIF `ModifyDate` do not supply capture dates.
 
 Each database file record stores its indexed `mtimeMs`, including epoch
 zero, and `ctimeMs` when the index supplies it. Both use fractional Unix
@@ -148,8 +154,8 @@ Terminate TLS at the proxy. The server supports compression and byte ranges
 and sends no CORS headers. Unknown API routes return API errors. Unclean paths
 such as `//` or `..` segments return 404 without a redirect.
 
-Allow 10 seconds for request headers, 60 for the whole request and 120 for
-an idle connection. Shutdown allows 5 seconds for open responses, then closes
+The server allows 10 seconds to read the headers, 60 to read the whole
+request and 120 for an idle connection. Shutdown allows 5 seconds for open responses, then closes
 them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes */<size>`.
 
 ### Gallery data
@@ -177,14 +183,21 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
 - [Plugins](go/cmd/reveries/plugins_http.go) use `GET /api/plugins.json`.
   [MCP](#in-process-mcp) uses `POST /mcp`.
 
-A search page holds 200 items unless `limit` names 1 to 1,000. A thin item
-carries the ID, type, date, dimensions and previews sorted by size, and when
-known a placeholder colour, the tags, the coordinates and a video's `seconds`,
-which is 0 for a duration that cannot be read. A zero coordinate is left out.
+Search returns 200 items by default. Set `limit` from 1 to 1,000 and `offset`
+to zero or more. `around` accepts one prefix of 4 to 40 letters, digits or
+underscores. The first match selects its aligned page. Month offsets refer
+to the full result.
+
+A list item carries ID, type, date, dimensions and previews sorted by size.
+Colour, tags and nonzero coordinates are optional. Only videos have `seconds`.
+It accepts numeric or colon-separated durations with fractions and an optional
+` s` suffix. Invalid or nonfinite text gives zero.
 
 Suggestions count the visible matching entries. `text` narrows tags, folders and
-places by the start of the name in any case, a folder also by its last segment
-and a personal, person or trip tag also by its name.
+places by case-insensitive prefix. Folders also match their last segment.
+For `@user/`, `person/` and `journey/` tags it also tries the part after the
+first slash. Covers use the smallest preview of the newest match. Year
+suggestions omit covers.
 Ordinary lists default to 12 rows and accept `limit` from 1 to 1,000. Years come newest first.
 Recent tags are the last ten distinct added tags with a target the user sees. A
 name the query language cannot express fails the suggestions, while the entry
@@ -192,10 +205,11 @@ route reports it for that tag alone in `tagQueries`.
 
 Search JSON and HTML bootstrap pages describe explicit ordering with
 `orderBy.start`, the zero-based UTF-16 offset of the clause in the query.
-For a photo order key, the object also contains `key` and the resolved
-`direction`. Implicit order and single-photo share bootstrap pages omit
-the object. The Sort by control updates the URL on Photos and Search results
-for regular gallery sessions.
+For `date`, `filename`, `mtime` and `ctime` the object also includes `key` and
+resolved `direction`. Other explicit orders carry only `start`. Implicit order
+omits the object. HTML reads `q`. Search gets the query from the URL path
+and uses the JSON response. A missing viewer target gives an empty initial
+page. Public photo links serve a separate HTML page.
 
 ## Authentication and access scope
 
@@ -245,8 +259,8 @@ Sign-in page for browsers, Basic challenge for API clients
   the password form, links to configured providers, and links to the policies.
   An unauthorized browser navigation shows sign-in without a Basic challenge.
   API clients get 401 with a Basic challenge. `GET /auth/sign-in` accepts a
-  local return path. `POST /auth/sign-in` takes the password form. A valid invite offers passkeys or configured providers
-  and hides the password form.
+  local return path. `POST /auth/sign-in` takes the password form. A valid invite
+  offers passkeys or configured providers and hides the password form.
 
 ### Trusted proxies decide whose X-Forwarded-For is read
 
@@ -254,10 +268,8 @@ Sign-in page for browsers, Basic challenge for API clients
 `all` at load. Without the key, or from a peer outside the list, the peer
 address is the client and the header is ignored. From a listed peer the client
 is the rightmost `X-Forwarded-For` address that is not listed, or the leftmost
-when all are listed. An entry that is not an IPv4 address is not listed. A
-proxy on the gallery's own host peers from loopback, which the default rules
-allow: without `trustedProxies` or `deny: all`, every visitor passes as
-anonymous when the gallery has a public view.
+when all are listed. Any non-IPv4 entry counts as unlisted.
+See the [local proxy warning](INSTALL.md#access).
 
 ### Anonymous sees nothing unless a public filter says otherwise
 
@@ -284,11 +296,11 @@ Hiding one blocks its link and prevents new links.
 | --- | --- |
 | `/api/search.json`, `/api/database.json`, `/api/suggest.json` | Absent from items, totals and counts |
 | `/api/entry/{id}`, MCP `get_entry` | 404, MCP error |
-| `/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
+| `/files/<name>` | 404 for a hidden ID or unrecognised storage name |
 | `/api/sources/<index>/<file>` | 404 |
 | `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
-| `POST /api/events`, MCP `tag` | 403 for a share user, another user's `@` tag or another user's comment removal; otherwise 403 unless every target is visible; an id that names no entry is hidden too |
+| `POST /api/events`, MCP `tag` | 403 if any target is hidden or the caller lacks permission |
 | `POST /auth/account` with `picture` | 400 |
 
 A photo whose files all lie in the gallery's own Trash is a hidden entry for
@@ -310,8 +322,9 @@ one `id` per selected photo, or a query `q`. IDs take precedence. The password
 must come from the body to keep it out of URLs and logs. Fewer than 7 bytes
 returns 400. Album users can download too.
 
-The [browser](packages/webapp/src/panels/ZipPanel.tsx) draws three syllables
-from `bdfghjkmnprstv` and `aeiou`, one of `-+!?` and two digits from 2 to 9.
+The [browser](packages/webapp/src/panels/ZipPanel.tsx) generates three
+syllables, each a consonant from `bdfghjkmnprstv` and a vowel from `aeiou`.
+It appends one of `-+!?` and two digits from 2 to 9.
 
 The server checks each original with `server.OpenRegularFileInRoot` before
 sending headers. It keeps selection or query order and skips sources that
@@ -323,7 +336,7 @@ Members keep their bytes and modification time. UTF-8 paths use `<index>/<filena
 For Windows, `<>:"|?*\` become `_` and each path segment loses trailing dots
 and spaces. Names that collide ignoring case gain underscores before the extension.
 
-The gallery streams `application/zip` with `Cache-Control: <cacheScope>, no-store`.
+The gallery streams `Content-Type: application/zip` with `Cache-Control: <cacheScope>, no-store`.
 The name comes from the list title or `photos.zip` for a selection. It sends
 `Content-Length` below 4,294,967,295 bytes (roughly 4 GiB). Larger archives stream
 without a length and use Zip64 as needed. A read failure logs through `gallery.errorf`
@@ -354,27 +367,21 @@ backslashes or components starting with a dot. The server tries to undo
 completed renames if one fails. A move into Trash of photos that
 all lie there already is refused too.
 
-After a move the server requests an import. Until it finishes, the gallery
-shows the old folder. IDs, tags, comments and previews are keyed by
-content, so they stay. With `server.importSources` off, the move shows after the
-next import. A large move comes back in import batches of up to 200 photos. A
-folder name that the source `excludes` hides the photos moved into it. Same
-moment in the selection bar extends the selection over gaps of at most four
-hours.
+The server requests an import after a move. With `server.importSources: false`,
+run it yourself. The old folder stays visible until import processes the move,
+up to 200 photos per batch. IDs depend on content, so tags, comments and
+previews stay with the photo. **Moving to an excluded folder hides the photos.**
 
-Trash is the folder `Trash` at the top of a source, which the gallery makes with
-the marker file `.reveries-trash`. A `Trash` without the marker is somebody's own
-folder: the gallery neither moves into it nor deletes from it. When the disk is
-away the marker cannot be seen, and Trash stays hidden. The query `path:"Trash"`
-lists the gallery's Trash, unless no source has a marked one and one shows
-somebody's own folder of that name; the browser takes `inTrash` from the answer
-and never reads the query. A photo with another copy
-outside Trash stays in the gallery without the trashed one. A moved photo keeps
-its folder below its last day, 180 days ahead, as in
-`Trash/until 2027-06-22/Prague/a.jpg`. At start and once a day the server deletes
-each such folder whose day is over. Anything else in Trash stays hidden and is
-never deleted. The previews of a deleted photo stay until
-`reveries storage purge`.
+The gallery creates `Trash` at the source root and marks it with
+`.reveries-trash`. It never moves into or deletes from an unmarked Trash.
+If no mounted source has the marker, `path:"Trash"` can show an ordinary
+folder with that name. The browser checks `inTrash` in the response.
+When a disk is absent, its Trash stays hidden. Copies outside Trash stay visible.
+
+The gallery preserves the original path under a date 180 days ahead, as in
+`Trash/until 2027-06-22/Prague/a.jpg`. **At startup and once a day it deletes
+folders whose date has passed.** Other files in Trash stay hidden and escape
+deletion. Previews remain until `reveries storage purge`.
 
 ### Users live in one file the server owns
 
@@ -382,7 +389,7 @@ Edit [the users file](go/cmd/reveries/users.go) by hand only with the server
 stopped. Saves replace the file and discard comments. Keeping users separate
 preserves comments in the gallery configuration. `server.auth.users` prevents startup.
 
-Admin forms accept at most 64 KiB. The file is a YAML sequence of users. With invites or photo links it becomes
+The file is a YAML sequence of users. With invites or photo links it becomes
 a mapping with `users`, `invites` and `links` sequences. The reader accepts
 `invite` and `invited` on a user but never uses or saves them.
 
@@ -400,12 +407,12 @@ password, linked provider, passkey or share link.
 get 403. `GET /admin/` lists users. `GET /admin/create-user` and
 `GET /admin/users/{name}` open separate forms. `POST /admin/users` accepts
 `username`, `filter`, `admin` and `password`. Set `new` to require a new name.
-An empty password keeps the existing one. Post to `/admin/users/{name}/delete`
-or `/admin/users/{name}/unlink/{provider}` to delete or unlink.
+An empty password keeps the existing one. Use `POST /admin/users/{name}/delete`
+to delete or `POST /admin/users/{name}/unlink/{provider}` to unlink.
 `GET /admin/access` compares photo counts by source, directory and tag
 for each user and `anonymous`, up to 200 rows per group.
 
-The server serializes saves. Its form reader allows 64 KiB.
+The server limits admin forms to 64 KiB and processes one save at a time.
 
 1. Validate a copy of the users, invites and links. Keep at least one admin.
 2. Build the gate and query executor. Parse each filter and test it against
@@ -442,11 +449,11 @@ The optional `browseRow.cover` uses a visible 128 px preview. A row lets you
 see personal tags before deciding whether to follow their owner.
 
 `POST /auth/follow` takes form fields `user` and `show`. A nonempty `show`
-adds the username; an empty value removes it. The route returns 204 on success
+adds the username. An empty value removes it. The route returns 204 on success
 and 400 for an unknown user, a share target or oneself. The account gate
 refuses anonymous and share callers with 403.
 The initial page state includes the signed-in user's `follows` list.
-The browser refreshes loaded pages after a change; another tab sees the change
+The browser refreshes loaded pages after a change. Another tab sees it
 on its next request. See [Users browse](go/cmd/reveries/browse_users.go) and
 [follow writes](go/cmd/reveries/account.go).
 
@@ -505,8 +512,8 @@ that photo returns 409. `DELETE /api/links/{name}` stops the caller's link.
 Admins can use `GET /admin/links`, `GET /admin/links/{name}` and
 `POST /admin/links/{name}/stop` for any link.
 
-`GET /s/<name>` opens the public page. Append `/photo` for the largest
-preview or `/video` for video. Unknown, stopped or expired links return 404.
+`GET /s/<name>` opens the public page. Use `GET /s/<name>/photo` for the
+largest preview or `GET /s/<name>/video` for video. Unknown, stopped or expired links return 404.
 A photo link has `name`, `photo` (the entry id), `user` (its creator) and `expires`.
 Each request for it checks the expiry and runs the creator's current filter over
 that photo. Stopping sets `expires` to now and keeps the record, so only the same
@@ -519,13 +526,10 @@ from its preview because phones can put locations there. New previews omit tags.
 
 A session is a random value of at least 256 bits mapped to a username and an
 expiry, held in memory for 30 days. A restart ends these sessions.
-A provider sign-in redirects to the provider for authentication. The cookie
-`reveries_session` is `HttpOnly` and `SameSite=Lax`, with `Path` the path of
+The cookie `reveries_session` is `HttpOnly` and `SameSite=Lax`, with `Path` the path of
 `server.publicUrl`, or the browser base path without one. Cookies use `Secure`
 by default. An explicit HTTP `server.publicUrl` permits sending the session
-over cleartext HTTP. The server
-draws every session value fresh and never adopts a value that arrives in a
-cookie. `POST /auth/logout` deletes the session, clears the cookie and
+over cleartext HTTP. The server generates a fresh value for every session. `POST /auth/logout` works for album visitors too. It deletes the session, clears the cookie and
 redirects to the base path.
 
 ### Google and any OIDC issuer share one sign-in path
@@ -535,10 +539,10 @@ The server uses the OAuth 2.0 authorization-code flow in `golang.org/x/oauth2`.
 signed ID tokens. See [provider setup](INSTALL.md#access). Both routes of an
 unconfigured provider return 404 and the page omits its button.
 
-- Google uses `https://accounts.google.com`. The gallery reads only `sub`.
-- OIDC uses the configured issuer and labels the button with its host.
+- `GET /auth/google` uses `https://accounts.google.com`. The gallery reads only `sub`.
+- `GET /auth/oidc` uses `server.auth.oidc.issuer` and labels the button with its host.
   The account key joins issuer and `sub` with a space so issuers can reuse IDs.
-- [Facebook](go/cmd/reveries/oauth.go) uses v25.0, `www.facebook.com/v25.0/dialog/oauth`
+- [`GET /auth/facebook`](go/cmd/reveries/oauth.go) uses v25.0, `www.facebook.com/v25.0/dialog/oauth`
   and `graph.facebook.com/v25.0/` for `oauth/access_token` and `me?fields=id`.
   It supplies an `id` in place of an ID token. Instagram is unavailable.
 
@@ -546,14 +550,12 @@ The gallery discovers an issuer on first use and saves its addresses in memory.
 An unavailable issuer gives 502 without blocking startup or other providers.
 
 1. `GET /auth/<provider>?return=&invite=` checks the invite token, expiry and
-   remaining uses. An unusable invite returns 400. It draws a fresh random
-   `state` and puts it, the provider, the invite, the return address and an end
-   ten minutes ahead into the `reveries_state` cookie, signed with a key made at
-   server start. The server keeps nothing, so a flood of starts cannot block
-   the family. The handler redirects
-   to the authorize URL with `client_id`, `redirect_uri`, `response_type=code` and
-   `state`. Every provider gets the state as `nonce`; Google and `oidc` also get `scope=openid`.
-2. `GET /auth/<provider>/callback` checks the cookie's signature and end and
+   remaining uses. An unusable invite returns 400. The server puts a random `state`, provider, invite,
+   return address and ten-minute expiry in `reveries_state`. A key generated
+   at startup signs the cookie. The server keeps no pending sign-in records.
+   It redirects to the provider with `client_id`, `redirect_uri`, `response_type=code` and
+   `state`. Every provider gets the state as `nonce`. Google and `oidc` also get `scope=openid`.
+2. `GET /auth/<provider>/callback` checks the cookie's signature and expiry and
    clears the cookie. A missing, changed or expired cookie, a provider
    mismatch, or a query `state` unlike the cookie's is 400.
 3. The server exchanges the code for tokens. For OIDC it checks signature,
@@ -582,27 +584,29 @@ may prevent the session cookie from reaching the server because of its `Path`.
 
 ### A passkey is a key pair, and the server keeps the public half
 
-[go-webauthn](https://github.com/go-webauthn/webauthn) makes the questions to the device and
-checks the answers. Passkeys are on with `server.auth.usersFile` and an https
-`server.publicUrl` whose host is a domain name or `localhost`, because a browser
-binds a passkey to that name. With an IP address or a bare machine name there
-are none, and another host name that WebAuthn refuses stops the load. The page's
-script shows the passkey form only on that host.
+A browser binds a [passkey](go/cmd/reveries/passkey.go) to a host. Set
+`server.auth.usersFile` and an HTTPS `server.publicUrl` with a domain or
+`localhost`. IP addresses and bare machine names disable passkeys. Another
+host that [go-webauthn](https://github.com/go-webauthn/webauthn) rejects
+stops startup. `GET /auth/passkey.js` shows the form only on the chosen host.
 
-1. `POST /auth/passkey` returns the question for a sign-in, and `POST /auth/new-passkey` the
-   question for a new passkey, for the `invite` in the form or else for the session's user.
-   Each puts its data into the `reveries_passkey` cookie, signed as the provider state is, for five minutes.
-2. The device asks for a fingerprint, face or screen lock and answers. `/finish` checks the
-   signature, the challenge from the cookie, the origin, the host and that the device verified the person.
-3. A sign-in starts a session for the username the device hands back, if the passkey is one of
-   that user's. A new passkey is saved in `passkeys` on the user as `id`, `key` and `synced`. With an
-   invite it redeems one use, as a provider does. Any failure is 400 without a session.
+1. `POST /auth/passkey` starts sign-in. `POST /auth/new-passkey` registers
+   a key for the form's `invite` or the current user. The server sends a
+   challenge and signs a five-minute `reveries_passkey` cookie.
+2. The device verifies the person by fingerprint, face or screen lock.
+   Post its reply to `/auth/passkey/finish` or `/auth/new-passkey/finish`.
+   The server checks the signature, challenge, origin, host and verification.
+3. Sign-in requires a key belonging to the returned username. Registration
+   saves `id` and public `key` in unpadded base64url. The optional `synced`
+   flag means the key can be copied to another device. Synced keys can
+   report zero, so the server omits the device counter. Registration by
+   invite spends one use.
 
-The server omits the device counter because synced passkeys can report zero.
+Success at either finish route returns 204. A failed check gives 400
+without creating a session. Disabled passkey routes return 404.
 
 ### Cross-origin writes are refused
 
-`GET /auth/passkey.js` supplies the browser code for passkeys.
 The password sign-in form, the passkey routes and gated routes sit behind Go's
 `http.CrossOriginProtection`, which trusts the origin of `server.publicUrl`. Unless its
 Origin is trusted, a request other than GET, HEAD or OPTIONS is 403 when its
@@ -635,8 +639,8 @@ OpenStreetMap, whose tile policy asks for a referrer. The browser sends the orig
 ## Events and tags
 
 [`POST /api/events`](go/cmd/reveries/events.go) accepts one `application/json`
-`userAction` up to 1 MiB (413 above that). Each event needs an ID, targets
-and actions. The server validates all of them before appending under a file
+`userAction` up to 1 MiB (413 above that). Use a nonempty `id` and at least one entry in each of `targetIds` and
+`actions`. Each action needs `action` and `value`. Empty IDs and blank tags fail. The server validates all of them before appending under a file
 lock. A new event returns 201. An identical retry returns 200 without another
 append. Reusing an ID for different content returns 409. The server applies
 the event to entries before it announces it over SSE.
@@ -650,22 +654,24 @@ described above. Anonymous viewers see shared tags. Ownership uses the
 case-sensitive username pattern `^[A-Za-z0-9._-]{1,64}$` before the first `/`.
 Other names are shared tags. A personal `@user/person/child` tag stays an album
 tag and never names a People group. `GET /api/database.json`,
-`GET /api/events.json`, the event stream and MCP `search` carry every tag.
+`GET /api/events.json`, the event stream and MCP `search` carry every tag
+on visible photos.
 Following controls display, not query matching or access to tag data. Sidecar
 export preserves personal tag prefixes. A deleted user's tags keep their
 prefix and remain visible to followers, and the user may stay in a `follows`
-list. A tag that already starts with `@<word>/` reads as that user's; the query
-`tag ~ "@"` lists such tags.
+list. Check existing names with `tag ~ "@"` before assigning usernames.
 
 The Tag panel's Add to my tags prefixes unowned names with `@<username>/`.
 The checkbox starts off and persists with browser preferences. When it is off,
 typing a displayed tag name exactly selects that tag. Other text stays as typed.
 Share users cannot edit shared or personal tags.
 
-The write boundary accepts `addTag`, `removeTag`, `comment` and `removeComment`. Historical collection
-records remain readable and retain their raw JSON on read and append.
+The write boundary accepts `addTag`, `removeTag`, `comment` and `removeComment`. A new collection
+action returns 400. Reads and appends preserve existing collection records as raw JSON.
 Collection-only events do not stamp a photo with a colliding target ID.
 Valid tags in mixed records still apply after unknown object-valued actions.
+A valid user event with only unknown non-collection actions still records
+its ID in `appliedEventIds`.
 See [event acceptance](go/internal/events/accept.go),
 [event JSON](go/internal/events/json.go), and
 [history coverage](go/internal/events/history_test.go).
@@ -685,9 +691,10 @@ returns 404 and a different author gets 403. Both lines stay in the log.
 [`events.Comments`](go/internal/events/comments.go) returns live comments
 oldest first. `events.Taggable` and `events.Apply` leave them out.
 
-The entry API and MCP `get_entry` return `comments` with the author's display
-`name` and `own` for the author. Anonymous visitors own none. Share users get
-no comments. The event stream carries new comments to open browsers.
+The entry API and MCP `get_entry` return live `comments` with `id`, `date`,
+`text` and `own`. Only a signed-in author gets `own: true`. The optional
+`user` identifies the author and `name` shows their display name or username.
+Share users get no comments. The event stream carries new comments to open browsers.
 
 ### Sidecars
 
@@ -706,8 +713,7 @@ A failed sidecar write goes to the log and leaves the event in force.
 Source directories provide implicit groups through exact, case-sensitive
 `path:` queries. They are derived from `files[].filename`, do not appear in
 `tags`, and cannot be removed by a tag event. Query order defines the order
-within a group. There is no separate collection model; renaming a tag means
-retagging its members, and collection REST paths return 404.
+within a group. Rename a tag by retagging its members. Collection REST paths return 404.
 
 ### People adds faces to groups
 
@@ -715,11 +721,17 @@ People groups faces across the library. It can start showing the largest
 faces before it finishes. Narrow faces can join a group. The 5% width rule
 applies to the face that represents it, called the seed.
 
+The [database mapper](go/internal/database/build.go) needs nonzero image
+dimensions and a box with score at least 0.7. It stores box coordinates as
+fractions, with three decimal places for position and two for size. Legacy
+faces can include age to one decimal place, gender above 0.7 confidence and
+up to two expressions scoring above 0.3. Other gender values read `unknown`.
+
 [Face grouping](go/cmd/reveries/face_groups.go) keeps each group as the sum of its
 face vectors, the sum of their squared lengths and a count. These give the root
 mean square distance from a face to all members, or between the members of two
 groups, without reading the members again. Faces are added one at a time,
-largest box in image pixels first, then by entry ID and face index:
+largest box in image pixels first, then by entry ID and face index.
 
 1. A face joins the nearest group under 0.8 of the model's search distance, or
    starts a group.
@@ -738,9 +750,8 @@ unless a person box also contains the centre.
 
 A database reload keeps the group of every face whose photo's descriptors did
 not change, sums those groups again and adds the other faces by the same two
-rules. The sums are dropped after the last step. A kept face is never compared
-again. At a start no face is kept. A
-running gallery and a restarted one can therefore group a library differently.
+rules. The sums are dropped after the last step. Kept faces skip individual comparison. A restart groups every face afresh,
+so it can produce different cards.
 
 A load adds at most 200 faces, so the gallery opens at once. The
 [file watcher](go/cmd/reveries/reload.go) adds the next 200 every 100 ms or
@@ -749,8 +760,7 @@ People shows the cards of the largest faces.
 
 A group with three or more photos and a face at least 5% of the image wide is
 listed. Its seed is its largest such face and stays the seed while it is in the
-group, also when a larger group without a seed absorbs it. The face search of a seed opens its group; the card's count is the number
-of members the user sees.
+group, also when a larger group without a seed absorbs it. A seed search opens the group. The card counts visible members.
 
 #### How long grouping takes
 
@@ -783,8 +793,7 @@ Age differences make matching harder. On FG-NET, 998 faces of 82 people,
 #### Names and merges
 
 A listed face group takes its name from the
-`person/<name>` tag carried by the most members. Names match without case;
-a tie leaves the group unnamed. The spelling carried by the most members
+`person/<name>` tag carried by the most members. Names match without case. A tie leaves the group unnamed. The spelling carried by the most members
 wins, with bytewise order breaking a spelling tie. The other members receive
 a derived `addTag` before the events file applies. A stored `removeTag` of
 the same spelling wins. Derived tags stay in memory and reach neither the
@@ -801,15 +810,18 @@ at most 8,192 bytes. Send two different card keys as `left` and `right` or a
 merge ID as `undo`. The log stores `personMerge` and `undoPersonMerge` events.
 
 A signed-in user can merge two cards across the library. The events file
-records their photo IDs and face anchors. A new detection still matches an anchor
-by its photo and the place of its box. The merged card keeps those photos
-and adds matches from the current groups: a face group follows the one group
-with the most matching anchors, and a tie keeps only the stored photos. The
+records their photo IDs and face boxes. A new detection on the same photo matches
+when the centres differ by at most half the larger width horizontally and
+half the larger height vertically. The merged card keeps the recorded photos
+and follows the group with the most matching faces. A tie keeps only the
+recorded photos. The
 merged card takes the first chosen name, or the second when the first card has
 none. A merge needs sight of every member of both cards, and a merge of a merged
-card refers to the earlier one. Undo removes the merge from the projection, for
-a user who sees every member; its author may undo it after members left the
-library. Share and anonymous sessions cannot merge. Event downloads omit merges.
+card refers to the earlier one. The People sections response lists visible active merges in `merges`.
+Undo the outer merge before undoing one inside it. Undo requires access to
+every member. The author can undo after members leave if the remaining ones
+are visible. Share and anonymous sessions cannot merge. Event downloads omit
+merges and the event stream signals a reload.
 
 Photos with people opens the section’s `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
@@ -818,7 +830,8 @@ the viewer sees in the section gives a person one point divided by its detected
 faces. Ties go by photo count, then card key.
 The card appears only if the viewer can see the seed photo. A named group uses
 its `person/<name>` card. The cover uses the largest matching face among visible
-members in scope; a named card without a face uses its best member that leads no earlier card.
+members in scope. A named card without a face uses its best member that
+leads no earlier card.
 The optional `browseGroup.face` supplies CSS background size and position for
 a square crop, 1.5 times the larger face side, capped at the shorter image side
 and clamped inside the image.
@@ -828,8 +841,8 @@ Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
-Two people who look alike can share a group; removing the name from the wrong
-photos holds. A copied link to an Unnamed person card names a seed face that a
+If two people look alike and share a group, remove the name from the
+wrong photos. A copied link to an Unnamed person card names a seed face that a
 restart or a merge can replace, and the face search then matches by distance
 alone.
 
@@ -845,16 +858,16 @@ them. A stored `removeTag` of the name wins. A missing name or a coordinate out 
 range stops the load, and a change applies at the next start. A place named
 `Home` is the home of
 [Trips](#trips-derive-from-dates-and-coordinates-once-per-database-generation).
-The tags reach neither the events file, `GET /api/events.json` nor XMP sidecars; `GET /api/database.json` carries
-them.
+Only `GET /api/database.json` among the two data exports includes place tags.
+They stay out of the events file, `GET /api/events.json` and XMP sidecars.
 
 ### Trips derive from dates and coordinates once per database generation
 
 [Journeys](go/internal/journeys/journeys.go) finds trips in the base entries.
 Home is the configured place named `Home`, else the 0.05° cell with the most
-distinct shooting days among located, dated photos; distance is measured to
-the centre of that cell. A photo more
-than 30 km from home is away. A photo without coordinates is unknown, and a
+distinct shooting days among located, dated photos. Counting days keeps
+one busy shoot from deciding where home is. Measure from the centre of the
+winning cell. A photo more than 30 km from home is away. A photo without coordinates is unknown, and a
 photo whose date does not parse takes no part. In date order, then ID order,
 a run of away photos ends at a home photo or at a gap over 72 h between two
 away photos. A run of at least three away photos is a journey. Its members
@@ -878,11 +891,11 @@ home can be inferred at the longest trip.
 The [reload paths](go/cmd/reveries/state.go) apply journey events first, then
 person events, then the events file, so a stored `removeTag` of the same
 spelling wins. Each journey event has ID `journey/<first member id>` and no
-date: projected entries list it in `appliedEventIds` and keep their
-`updated`. Event reloads reuse the journey events of their generation;
-database reloads and external events-file changes derive them again. Journey
+date. Projected entries list it in `appliedEventIds` and keep their
+`updated`. Event reloads reuse the journey events of their generation.
+Database reloads and external events-file changes derive them again. Journey
 tags stay in memory and reach neither the events file, `GET /api/events.json`
-nor XMP sidecars; `GET /api/database.json` carries them like every projected
+nor XMP sidecars. `GET /api/database.json` carries them like every projected
 tag. Projection decodes only the entries an event targets. At
 100,000 synthetic entries with 250 trips, derivation takes 53.8 ms,
 projecting the journey events 596.5 ms and a full database reload 2.65 s on a
@@ -913,13 +926,13 @@ The server keeps [story lists](go/cmd/reveries/story_lists.go) in memory
 per access state, user and search, on the serving generation. Nothing is written
 to disk. The first request builds the list, a ninth list clears the others, and
 a new generation starts without lists. A list with a search `notice` serves only
-the rows of its screen; the next screen asks the inference service again.
+the rows of its screen. The next screen asks the inference service again.
 
 [The rows](go/cmd/reveries/browse_stories.go) come from
 `GET /api/suggest.json?browse=stories`, with `q` to narrow them, and the pictures
 of one row from `&section=<key>`. A picture opens the viewer in
 `(story:"2025-05") order by date asc`, or after a search in
-`(story:"2025-05") (dog) order by date asc`; the `story:` key is in the
+`(story:"2025-05") (dog) order by date asc`. The `story:` key is in the
 [query reference](QUERIES.md#stories). For such a query `GET /api/search.json`
 answers `story`, the query of the whole story and the name of the search, which
 the viewer shows as `dog ×`.
@@ -957,10 +970,11 @@ Start with 4 seconds. Add 4 for the `favorite` tag in any case and 2 for a
 detected face. Subtract 3 for a duplicate, a compatible SigLIP vector with
 cosine similarity at least 0.9 to the previous item in the whole result.
 The first item and incompatible vectors never count as duplicates. The result
-ranges from 1 to 10 seconds without clamping. Shared pages use 0.
+ranges from 1 to 10 seconds without clamping.
 `seconds` remains the video duration.
 
-`slideshow=1` adds `slideshow: true` and a `transition` for each item.
+`slideshow=1` adds `slideshow: true`. With at least two results it adds a
+`transition` for each item.
 Each plan gives the previous full ID `from`, effect `id`, `ms`, `seed`,
 `amount` and `direction`. The server computes plans for the requested page
 using neighbours in the full ordered result. The first transition starts
@@ -993,7 +1007,7 @@ While it shows, the photo scales slowly to 97.5% toward the side the plan's
 direction names. Pause, a resize and a hidden page settle the effect, and a
 hidden page also stops the clock. Only the next preview is loaded ahead.
 
-A search item carries `burst` when the list runs by date, both it and the previous
+Outside slideshow mode a search item carries `burst` when the list runs by date, both it and the previous
 item are photos taken at most two minutes apart, and the `duplicate` rule holds.
 The photo list folds such a run into one tile led by the item with the longest play
 time. Totals, paging, the viewer and selection count every photo.
@@ -1022,35 +1036,44 @@ model thresholds, and errors. See [search transforms](go/internal/server/search_
 [ordering](go/internal/query/order_by.go).
 
 `GET /api/suggest.json?browse=home` returns the category strip. Home rejects
-`section`, `around` and `offset`. Use `browse=<category>` for sections and
-`section` for groups. Browse allows `limit` from 1 to 48, default 12.
-`around` picks the page containing a row key. An absent key gives an error.
-Each group carries a distinct count and a complete `query` with the scope,
-section and group. The browser sends it unchanged.
+`section`, `around` and `offset`. It returns `level: home` and `limit: 0`.
+Use `browse=<category>` for `sections` and add `section` for `groups`.
+`scope` holds the trimmed query and `count` counts distinct visible matches.
+Each group has a complete `query` with the scope, section and group. The
+browser sends it unchanged.
+
+Supply `browse`, `section`, `around` and `day` at most once each. Ordinary
+sections take a year from 1000 to 9999 or `undated` outside Years. Users
+takes a listed username. Stories uses a [story key](QUERIES.md#stories).
+Paged browse takes `offset` from zero and `limit` from 1 to 48, default 12.
+`total` counts rows. `around` aligns the page to a row key. A missing key
+gives 404.
 
 ### How the gallery picks a cover
 
 Ordinary groups show up to four visible stills from the best eight members.
-Rank by score, then newest date, then full ID. Prefer photos that earlier cards
-do not show. Use near duplicates only after other choices run out.
-People cards use one face. The browser requests 48 rows or groups per page,
-runs at most four browse requests at once, keeps eight year sections loading
-and holds at most 600 list items. See [browse](go/cmd/reveries/browse.go)
+Rank by score, then newest date, then full ID. Within that order, take
+unseen photos first, then photos shown earlier and finally earlier lead
+photos. Near duplicates come last. Videos contribute still previews.
+People cards use one face. A page of 48 groups can carry up to 192 covers.
+The browser keeps up to eight rows active and holds at most 600 list items. See [browse](go/cmd/reveries/browse.go)
 and [group cards](go/cmd/reveries/browse_groups.go).
 
-The score is one linear layer on the stored SigLIP embedding, computed when a
-generation is built. A photo without an embedding of the default model and
-revision scores 0, the average. The
-[weights](go/cmd/reveries/cover_weights.f32) are a ridge regression on 3,470
-rated photos of the public AVA set. Measured on 25 test albums with injected
-junk, junk led 4 of them, and 15 with the newest photo first.
+At load time the gallery scores each SigLIP embedding with one linear layer.
+Photos without the default model and revision get the average score, zero.
+Ridge regression on 3,470 rated AVA photos supplied the [weights](go/cmd/reveries/cover_weights.f32).
+In 25 test albums with deliberately poor photos, one of those photos led
+4 albums by score and 15 by newest first.
 
-`GET /api/suggest.json?browse=similar:<id>` returns the lanes of a photo, at most 24:
-its own moment, then one per moment of the photos ranked by the compatible-embedding
-similarity. A moment is the smallest album or folder of at least two visible photos,
-else the calendar day. `&section=<photo id>` returns one lane of at most 24 photos that
-starts at that photo. `browse=years&day=YYYY-MM-DD` puts the On this day row before the
-years; the browser sends its own date.
+### Similar photos and On this day
+
+`GET /api/suggest.json?browse=similar:<id>` returns up to 24 rows. The photo's
+own moment comes first. Other moments follow in [similarity order](QUERIES.md#rank-pictures-by-similarity). A moment is the smallest album or folder with at least
+two visible photos, or the calendar day if neither qualifies. Add
+`&section=<photo id>` for up to 24 photos starting at that photo.
+
+`browse=years&day=YYYY-MM-DD` puts On this day before the years. The browser
+sends its own date. Use `section=day:YYYY-MM-DD` for the cards.
 
 ## Extension model
 
@@ -1114,7 +1137,7 @@ Use Retry after a failed request or `reveries plugin list --long` for local diag
 
 ## Browser state
 
-The server writes the page state into `<script id="gallery"
+The [server](go/cmd/reveries/webapp.go) writes the initial page into `<script id="gallery"
 type="application/json">`, and `App.ts` parses it into `window.__homeGallery`
 before the first render. The URL owns the query. Matching `window.__homeGallery.searchQuery` and
 `searchPage` values seed the first render. React keeps one contiguous loaded
@@ -1126,7 +1149,7 @@ tries the saved offset, then the last page if that offset is past the end.
 SSE refreshes the stream at its first visible offset and the viewer around its
 current ID. Request cancellation and sequence checks prevent stale responses
 from replacing current results. Selection lives in memory and covers only the
-loaded window. Closing the Tag panel clears it; a reset drops absent IDs.
+loaded window. Closing Edit tags clears selection. A reset drops absent IDs.
 
 For signed-in members, `user` carries the username, display name, follows and
 the storage name of the 128 px profile preview while visible. Details links
@@ -1162,6 +1185,9 @@ and [image tests](scripts/image.mk).
   Check the deployment with `make smoke`.
 
 Go test and analysis use `./...` to include new packages automatically.
+[Process tests](go/cmd/reveries/cli_process_test.go) build the executable and
+check command output, side effects and exact exit codes. A signal exit fails
+an expected nonzero status check.
 Fixtures and product rules supply expected IDs, bytes, selections and statuses
 independently of the functions under test. Release checks cover fresh and
 incremental imports, complete model output, model identity, retrieval quality,
