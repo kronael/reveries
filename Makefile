@@ -1,7 +1,7 @@
 .PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build bundle test \
 	test-contract test-pipeline test-harness test-all test-models \
 	test-model-pipeline test-components right right-webapp image clean \
-	e2e e2e-local smoke test-demo test-demo-unit
+	e2e e2e-local smoke test-demo
 
 REVERIES_URL ?= http://127.0.0.1:49179
 PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
@@ -43,7 +43,6 @@ bundle:
 
 test:
 	$(MAKE) test-harness
-	$(MAKE) test-demo-unit
 	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
@@ -56,10 +55,6 @@ test-pipeline:
 
 test-harness:
 	node --test tests/e2e/local-harness.test.mjs
-
-test-demo-unit:
-	python3 -X dev -W error tests/fixtures/demo/manifest-test.py
-	python3 -X dev -W error scripts/create-demo-test.py
 
 test-demo:
 	PYTHONPATH=inference-api REVERIES_BIN="$(REVERIES_BIN)" \

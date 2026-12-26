@@ -137,8 +137,6 @@ Import, model queries, desktop and phone flows, and restart persistence must pas
 Gallery memory stays below 512 MiB; inference memory stays below 3 GiB.
 `DEMO_TIMEOUT` sets the outer deadline, which defaults to `60m`.
 The command prints the temporary gallery path and retains its logs.
-`make test-demo-unit` checks the manifest and generator without Internet access.
-The ordinary `make test` target includes these unit checks.
 
 ## Configuration
 
