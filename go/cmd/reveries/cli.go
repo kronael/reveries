@@ -154,6 +154,8 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		default:
 			return fmt.Errorf("command %q is not available", "run "+args[1])
 		}
+	case "index", "extract", "database":
+		return fmt.Errorf("unknown command %q: reveries run import does that", args[0])
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}

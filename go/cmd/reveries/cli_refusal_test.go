@@ -327,3 +327,12 @@ func TestCLIRefusesTwoSourcesWithAnEmptyIndex(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestCLINamesImportForAnOldCommand(t *testing.T) {
+	for _, args := range [][]string{{"index"}, {"extract"}, {"database", "remove"}} {
+		err := runCLI(context.Background(), args, testCLIRuntime(t))
+		if err == nil || !strings.Contains(err.Error(), "reveries run import") {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+}

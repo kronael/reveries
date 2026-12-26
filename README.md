@@ -136,8 +136,8 @@ The command prints the temporary gallery path and retains its logs.
 
 The default configuration file is `reveries.config.yml`. Set `REVERIES_CONFIG`
 or pass `--config` to select another file; without them `REVERIES_CONFIG_DIR`, the
-working directory and `~/.config/reveries` are searched. A file, a key or a removed
-`REVERIES_` variable that would be ignored stops the start and says what to write.
+working directory and `~/.config/reveries` are searched. A file, a key or a
+`REVERIES_` variable that would be ignored stops the start with a message that names it.
 `reveries.config-example.yml` is a minimal starting
 point. `reveries.config.schema.json` is the complete contract.
 
