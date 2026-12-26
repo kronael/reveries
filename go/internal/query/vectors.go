@@ -3,8 +3,6 @@ package query
 import (
 	"math"
 	"strings"
-
-	"github.com/kronael/reveries/go/internal/common"
 )
 
 type Vector struct {
@@ -94,12 +92,12 @@ func embeddingOf(fields map[string]any) *Embedding {
 		return nil
 	}
 	vector, vectorOK := ParseVector(value["data"])
-	if !common.JSLooseEqual(value["model"], "siglip") || !versionOK || !vectorOK ||
-		!common.JSLooseEqual(value["dimensions"], float64(len(vector.Data))) {
+	if value["model"] != "siglip" || !versionOK || !vectorOK ||
+		value["dimensions"] != float64(len(vector.Data)) {
 		return nil
 	}
 	return &Embedding{Model: "siglip", Version: version, Revision: revision, Vector: vector,
-		Semantic: common.JSLooseEqual(value["schema"], float64(1)) && common.JSLooseEqual(value["encoding"], "float32")}
+		Semantic: (value["schema"] == float64(1) || value["schema"] == "1") && value["encoding"] == "float32"}
 }
 
 func (entry *Entry) Faces() []Face {

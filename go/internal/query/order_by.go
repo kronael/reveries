@@ -154,7 +154,7 @@ func shuffle(entries []*Entry) ([]*Entry, error) {
 
 func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry) float64 {
 	value := float64(1)
-	if common.JSLooseEqual(direction, orderAscending) {
+	if direction == orderAscending {
 		value = -1
 	}
 	scoreOf := func(entry *Entry) (any, bool) {
@@ -168,13 +168,13 @@ func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry
 		leftScore, leftTruthy := scoreOf(left)
 		rightScore, rightTruthy := scoreOf(right)
 		switch {
-		case common.JSLooseEqual(leftScore, rightScore):
-			if common.JSLessOrEqual(left.field("date"), right.field("date")) {
+		case valuesEqual(leftScore, rightScore):
+			if compareValues(left.field("date"), right.field("date")) <= 0 {
 				return value
 			}
 			return -value
 		case leftTruthy && rightTruthy:
-			if common.JSLess(leftScore, rightScore) {
+			if compareValues(leftScore, rightScore) < 0 {
 				return value
 			}
 			return -value
@@ -186,6 +186,41 @@ func sortBy(score func(entry *Entry) any, direction any) func(left, right *Entry
 			return value
 		}
 	}
+}
+
+func valuesEqual(left, right any) bool {
+	switch l := left.(type) {
+	case nil:
+		return right == nil
+	case common.Undefined:
+		_, ok := right.(common.Undefined)
+		return ok
+	case bool:
+		r, ok := right.(bool)
+		return ok && l == r
+	case float64:
+		r, ok := right.(float64)
+		return ok && l == r
+	case string:
+		r, ok := right.(string)
+		return ok && l == r
+	default:
+		return false
+	}
+}
+
+func compareValues(left, right any) int {
+	if ls, ok := left.(string); ok {
+		if rs, ok := right.(string); ok {
+			return common.CompareUTF16(ls, rs)
+		}
+	}
+	if lf, ok := left.(float64); ok {
+		if rf, ok := right.(float64); ok {
+			return cmp.Compare(lf, rf)
+		}
+	}
+	return 0
 }
 
 func sortDate(direction any) func(*Entry, *Entry) float64 {

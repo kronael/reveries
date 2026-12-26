@@ -357,7 +357,7 @@ func (semantic *SemanticQuery) post(text string) (semanticEmbedding, error) {
 	version, isString := answer["version"].(string)
 	revision, revisionOK := answer["revision"].(string)
 	vector, isVector := query.ParseVector(answer["data"])
-	if !common.JSLooseEqual(answer["model"], semanticModel) || !isString || !isVector || answer["revision"] != nil && !revisionOK {
+	if answer["model"] != semanticModel || !isString || !isVector || answer["revision"] != nil && !revisionOK {
 		return semanticEmbedding{}, semanticFailure("invalid ML API response")
 	}
 	return semanticEmbedding{Model: semanticModel, Version: version, Revision: revision, Data: vector.Data, vector: vector}, nil

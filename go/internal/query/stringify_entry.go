@@ -170,7 +170,7 @@ func uniqueValues(values []any) []any {
 	unique := []any{}
 	for index, value := range values {
 		first := 0
-		for first < len(values) && !common.JSStrictEqual(values[first], value) {
+		for first < len(values) && !valuesEqual(values[first], value) {
 			first++
 		}
 		if first == index {
@@ -181,6 +181,15 @@ func uniqueValues(values []any) []any {
 }
 
 func decade(age any) string {
-	tens := math.Trunc(common.JSToNumberValue(age)/10) * 10
+	var number float64
+	switch value := age.(type) {
+	case float64:
+		number = value
+	case string:
+		number = common.JSToNumber(value)
+	default:
+		number = math.NaN()
+	}
+	tens := math.Trunc(number/10) * 10
 	return common.JSNumberToString(tens) + "s"
 }
