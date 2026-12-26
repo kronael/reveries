@@ -656,7 +656,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 		subcommands [][]string
 	}{
 		{command: "index", subcommands: [][]string{
-			{"$0", "create", "update"}, {"journal"}, {"stats"},
+			{"$0", "create", "update"}, {"journal"},
 		}},
 		{command: "database", subcommands: [][]string{{"create", "$0"}}},
 		{command: "storage", subcommands: [][]string{{"purge"}}},

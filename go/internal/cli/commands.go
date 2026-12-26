@@ -130,18 +130,6 @@ func AllCommands() []Command {
 						},
 					},
 				},
-				{
-					Names:    []string{"stats"},
-					Describe: "Print index statistics",
-					Options: []Option{
-						{
-							Name:     "index",
-							Aliases:  []string{"i"},
-							Default:  "index.idx",
-							Describe: "File index filename",
-						},
-					},
-				},
 			},
 		},
 		{

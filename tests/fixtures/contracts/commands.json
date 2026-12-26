@@ -9,7 +9,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create the gallery database\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create the gallery database\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
         "stderr": ""
       }
     },
@@ -158,15 +158,6 @@
       "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
     },
     {
-      "id": "index-stats",
-      "argv": ["index", "stats", "--index", "{{INDEX}}"],
-      "owner": "S7b",
-      "source": "go/cmd/reveries/cli_index.go",
-      "contract": "product",
-      "expected": {"exit": 0, "stdout": "directories: 0\nfiles: 1\nsymbolic links: 0\nothers: 0\nsize: 5\n", "stderr": ""},
-      "effects": [{"path": "{{INDEX}}", "state": "file", "minBytes": 1}]
-    },
-    {
       "id": "index-journal-apply",
       "argv": ["index", "journal", "apply", "--index", "{{INDEX}}", "--journal", "contract"],
       "owner": "S7b",
@@ -301,7 +292,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create the gallery database\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create the gallery database\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
         "stderr": ""
       }
     }

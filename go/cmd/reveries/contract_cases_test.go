@@ -107,9 +107,6 @@ func prepareCommandContract(
 	case "index-update":
 		writeContractIndex(t, source, values["{{INDEX}}"], "")
 		writeContractFile(t, filepath.Join(source, "photo.jpg"), "photo")
-	case "index-stats":
-		writeContractFile(t, filepath.Join(source, "photo.jpg"), "photo")
-		writeContractIndex(t, source, values["{{INDEX}}"], "")
 	case "index-journal-apply", "index-journal-remove":
 		writeContractIndex(t, source, values["{{INDEX}}"], "")
 		writeContractFile(t, filepath.Join(source, "photo.jpg"), "photo")

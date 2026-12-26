@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 func TestRealGalleryExecutableContracts(t *testing.T) {
@@ -66,12 +68,14 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	indexFile := filepath.Join(t.TempDir(), "source.idx")
-	runGalleryProcess(t, binary, processDir, nil,
+	created := runGalleryProcess(t, binary, processDir, nil,
 		"index", "create", "--directory", source, "--index", indexFile)
-	stats := runGalleryProcess(t, binary, processDir, nil,
-		"index", "stats", "--index", indexFile)
-	if !strings.Contains(stats, "files: 1") {
-		t.Fatalf("index stats = %q", stats)
+	if !strings.Contains(created, "with 1 entries") {
+		t.Fatalf("index create = %q", created)
+	}
+	indexed, _, err := galleryindex.Read(indexFile)
+	if err != nil || len(indexed.Data) != 1 || indexed.Data[0].FileType != "f" {
+		t.Fatalf("read index: err=%v entries=%+v", err, indexed.Data)
 	}
 	expectGalleryExit(t, binary, processDir, 1,
 		"server", "--port", "not-a-number")
@@ -411,12 +415,14 @@ func testRealIndexUnlimitedByDefault(t *testing.T, binary string) {
 		}
 	}
 	indexFile := filepath.Join(t.TempDir(), "unlimited.idx")
-	runGalleryProcess(t, binary, t.TempDir(), nil,
+	created := runGalleryProcess(t, binary, t.TempDir(), nil,
 		"index", "create", "--directory", source, "--index", indexFile)
-	stats := runGalleryProcess(t, binary, t.TempDir(), nil,
-		"index", "stats", "--index", indexFile)
-	if !strings.Contains(stats, "files: 201") {
-		t.Fatalf("unlimited index stats = %q", stats)
+	if !strings.Contains(created, "with 201 entries") {
+		t.Fatalf("unlimited index create = %q", created)
+	}
+	indexed, _, err := galleryindex.Read(indexFile)
+	if err != nil || len(indexed.Data) != 201 {
+		t.Fatalf("read unlimited index: err=%v len=%d", err, len(indexed.Data))
 	}
 }
 

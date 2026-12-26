@@ -102,7 +102,6 @@ var requiredCommandIDs = []string{
 	"index-default",
 	"index-journal-apply",
 	"index-journal-remove",
-	"index-stats",
 	"index-update",
 	"plugin-default",
 	"plugin-list",

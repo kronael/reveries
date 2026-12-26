@@ -611,24 +611,6 @@ func TestReadRejectsCorruptGzipTailAndOfflineUpdatePreservesIndex(t *testing.T) 
 	}
 }
 
-func TestStatsReadsPublishedIndex(t *testing.T) {
-	dir := t.TempDir()
-	indexFile := filepath.Join(t.TempDir(), "index.idx")
-	writeFixture(t, filepath.Join(dir, "a.jpg"), "1234")
-	writeFixture(t, filepath.Join(dir, "b.bin"), "12")
-	if _, err := Update(context.Background(), dir, indexFile, Options{}); err != nil {
-		t.Fatal(err)
-	}
-	stats, err := ReadStats(indexFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if stats.Files != 2 || stats.TotalSize != 6 || stats.FileTypes["image"].Count != 1 ||
-		stats.FileTypes["unknown"].Count != 1 {
-		t.Fatalf("stats = %+v", stats)
-	}
-}
-
 func writeFixture(t *testing.T, filename, contents string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {

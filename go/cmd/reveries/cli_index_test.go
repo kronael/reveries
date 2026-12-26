@@ -12,7 +12,7 @@ import (
 	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
-func TestCLIIndexCreateStatsAndUpdate(t *testing.T) {
+func TestCLIIndexCreateAndUpdate(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	var output bytes.Buffer
 	runtime.out = &output
@@ -26,21 +26,15 @@ func TestCLIIndexCreateStatsAndUpdate(t *testing.T) {
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(output.String(), "with 1 entries") {
+		t.Fatalf("output = %q", output.String())
+	}
 	index, exists, err := galleryindex.Read(indexFile)
 	if err != nil || !exists {
 		t.Fatalf("read index: exists=%v err=%v", exists, err)
 	}
 	if len(index.Data) != 1 || index.Data[0].SHA1Sum == "" {
 		t.Fatalf("index = %+v", index)
-	}
-	output.Reset()
-	if err := runCLI(context.Background(), []string{
-		"index", "stats", "--index", indexFile,
-	}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(output.String(), "files: 1") {
-		t.Fatalf("stats = %q", output.String())
 	}
 }
 

@@ -134,7 +134,7 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 
 	var runErr error
 	switch strings.Join(invocation.path, " ") {
-	case "index create", "index update", "index stats", "index journal",
+	case "index create", "index update", "index journal",
 		"index journal apply", "index journal remove":
 		runErr = runIndexCLI(ctx, invocation, runtime)
 	case "plugin list plugins":
@@ -836,7 +836,7 @@ func writeCLIHelp(writer io.Writer, path []string) error {
 		_, err := fmt.Fprintln(writer, `Usage: reveries [global options] <command> [options]
 
 Commands:
-  index       Create, update, inspect, or journal a file index
+  index       Create, update, or journal a file index
   extract     Extract media metadata and previews
   database    Create the gallery database
   server      Start the web server

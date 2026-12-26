@@ -330,7 +330,7 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := runCLI(ctx, []string{"index", "stats", "--index", "missing.idx"}, runtime)
+	err := runCLI(ctx, []string{"index", "update", "--index", "missing.idx"}, runtime)
 	var exitErr *cliExitError
 	if !errors.As(err, &exitErr) || exitErr.Code != 130 {
 		t.Fatalf("cancel error = %v", err)

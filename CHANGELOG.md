@@ -52,6 +52,7 @@
 - `reveries plugin create` and `pluginManager.dirs` — configure HTTP plugin services under `pluginManager.plugins`.
 - `reveries database remove` — move photos to Trash or exclude them in config and rebuild with `reveries database create`.
 - `reveries interactive` — running `reveries` without a command now prints `--help`.
+- `reveries index stats` — `reveries index update` and `reveries run import` print entry counts directly.
 
 ## [v0.1.8] — 20261207
 

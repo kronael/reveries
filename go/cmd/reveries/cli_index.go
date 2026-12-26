@@ -48,13 +48,6 @@ func runIndexCLI(ctx context.Context, invocation cliInvocation, runtime cliRunti
 		}
 		_, err = fmt.Fprintf(runtime.out, "updated file index %s with %d entries\n", indexFile, len(result.Index.Data))
 		return err
-	case "index stats":
-		stats, err := galleryindex.ReadStats(indexFile)
-		if err != nil {
-			return err
-		}
-		_, err = fmt.Fprint(runtime.out, galleryindex.FormatStats(stats))
-		return err
 	case "index journal apply":
 		_, err := galleryindex.ApplyJournal(
 			indexFile,
