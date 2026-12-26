@@ -31,21 +31,3 @@ services:
     mem_limit: 512m
     memswap_limit: 512m
     restart: unless-stopped
-
-  extract:
-    profiles: ["extraction"]
-    image: "${REVERIES_IMAGE:-reveries:local}"
-    init: true
-    depends_on:
-      inference:
-        condition: service_healthy
-    network_mode: host
-    command: ["run", "import"]
-    environment:
-      REVERIES_CONFIG: "${REVERIES_CONFIG:-/srv/data/reveries/config/reveries.config.yml}"
-    volumes:
-      - "${REVERIES_DATA:-/srv/data/reveries}:/srv/data/reveries"
-    user: "${REVERIES_UID:-1000}:${REVERIES_GID:-1000}"
-    mem_limit: 512m
-    memswap_limit: 512m
-    restart: "no"

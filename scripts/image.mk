@@ -23,8 +23,6 @@ image-check:
 		./scripts/image-test.sh >/dev/null 2>&1 || status=$$?; \
 		test "$$status" -eq 2
 	$(DOCKER_IMAGE_COMMAND) compose --file docker-compose.yml config >/dev/null
-	$(DOCKER_IMAGE_COMMAND) compose --file docker-compose.yml \
-		--profile extraction config >/dev/null
 	$(DOCKER_IMAGE_COMMAND) compose --dry-run --file docker-compose.yml \
 		build reveries inference
 

@@ -55,6 +55,8 @@
 
 ### Removed
 
+- The Compose profile `extraction` and its `extract` service — the `reveries` service imports by itself.
+- `examples/`, a Perl plugin and an exclude file — `pluginManager.plugins` takes any HTTP plugin, and `--exclude-from-file` takes your own file.
 - `INFERENCE_APPS`, `SIGLIP_MODEL`, `OBJECT_MODEL`, `FACE_DETECTOR_MODEL`, `FACE_RECOGNIZER_MODEL`, `TEXT_DETECTOR_MODEL`, `TEXT_RECOGNIZER_MODEL` and their `_REVISION` variables — the inference service serves `/embeddings` and `/vision` with the pinned models it ships.
 - `reveries fetch` — the single home server reads local source directories directly.
 - `reveries cast` — play photos on a TV through the browser slideshow (`GET /play`).

@@ -18,7 +18,6 @@
 /e2e/.gauge
 /e2e/logs
 /e2e/reports
-/examples
 /inference-api/models
 /latest-e2e-test
 /node
