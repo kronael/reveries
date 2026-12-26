@@ -983,7 +983,7 @@ func (registry *Services) writeCache(rebuild bool) error {
 	if written, err := os.ReadFile(registry.options.CacheFile); err == nil && bytes.Equal(written, data) {
 		return nil
 	}
-	return atomicfile.WriteFile(registry.options.CacheFile, data, 0)
+	return atomicfile.WriteFile(registry.options.CacheFile, data, 0o600)
 }
 
 func readServiceCache(filename string) (serviceCache, error) {
