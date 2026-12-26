@@ -1,11 +1,9 @@
 # Reveries visual design
 
-The V1 sections of this file are the active release contract.
-The later advanced target is a separate scope.
-These descriptions do not certify source conformance or device accessibility.
+These descriptions do not certify device accessibility.
 SCREENS owns composition and FLOWS owns tasks.
 
-## V1 release graphics
+## Graphics
 
 Use DOM images, dark surfaces, locally bundled Source Sans 3 and the sand-colored accent for
 focus and selection. A group cover and its caption form one target. Face covers use a square
@@ -85,7 +83,7 @@ Wheel and touch stay native. Tall sections allow reading between snap points.
 Photo and search grids scroll freely.
 
 Animations default on. Settings exposes Animations for retained fades,
-panel motion and the viewer's photo resize. The operating system’s reduced-motion preference overrides
+panel motion, the viewer's photo resize and the slideshow effects. The operating system’s reduced-motion preference overrides
 this switch.
 
 Tool labels default on. Settings → Tool labels off shows the viewer toolbox as
@@ -93,28 +91,43 @@ icons only. The choice persists through the same preference module.
 
 Annotations default off. Settings opens with Debug collapsed. Show annotations gates boxes
 and raw confidence/model rows together. Off immediately removes both. Explicit
-V1 consent uses the existing preference module; legacy true does not opt in.
-Plain People labels and supplied Trips labels remain separate from diagnostic annotations.
+Consent uses the existing preference module; legacy true does not opt in.
+Plain People labels and Trips labels remain separate from diagnostic annotations.
 
 Share uses a 400 px side panel on desktop and a full-width sheet at half the viewport height
 on phones. The sheet has 16 px top corners and a handle that expands it. Copy link and the
 available device share button span the panel. Direct destinations use a two-column grid.
+The other panels use the same sizes. Dragging a sheet's handle down closes it.
+
+A group cover holds one to four photos: one fills it, two split it into columns, three use
+a left half and two right quarters, four use quarters. Cells keep their positions while
+images load, and a missing image leaves a neutral cell. The card is one link with one
+accessible name. Hover underlines the title and does not scale the photo. A folder card
+says Folder and a tag card says Tag before its count.
+
+The photo grid fits its rows to 150 to 260 px of height on desktop and 90 to 150 px on a
+phone. A row of mostly portrait photos may reach 320 px on desktop and 200 px on a phone.
+
+The viewer toolbox is black at 80 percent. It wraps to a second row when the width runs
+out, stays above the phone sheet and beside the desktop panel, and hides with the other
+controls. The viewer is one vertical scroller. The photo sticks to the top at full height;
+past 64 px of scroll it shrinks to 45dvh in 200 ms, or at once with Animations off, and the
+toolbox follows its bottom edge. Details has 96 px of top padding and is at least one
+viewport high. The bar shows the date and position in 14 px `--ink`. The arrows are 24 px
+chevrons on a 48 px translucent black circle at the photo's vertical centre. A swipe
+counts at fit when it moves over 40 px, 1.5 times the other axis, in under 700 ms: up
+scrolls to Details; down closes an open panel, then scrolls back to the photo, then goes
+back.
 
 Budgets are 4413 handwritten lines and 463000 shipped JavaScript bytes.
 Acceptance uses 320 and 390 px portrait phones, an 844 by 390 px landscape phone,
 and 1440 by 900 and 1920 by 1080 px desktop views. Check readable cards, the partial
 next card, horizontal overflow, and keyboard and touch paths.
 
-## Later advanced visual target
+## Colour and type
 
-This target defines further layout changes, WebGL transitions and slideshow effects.
-Shared neutral tokens apply in both scopes.
-
-### Color and type
-
-[App.css](packages/webapp/src/App.css) owns shared semantic tokens and styles.
-[index.html](packages/webapp/index.html) supplies initial color fallbacks.
-Use the same language across Home, rails, photos, viewer and editing.
+[App.css](packages/webapp/src/App.css) owns the shared tokens;
+[index.html](packages/webapp/index.html) supplies the first colour fallbacks.
 
 | Token | Value | Role |
 | --- | --- | --- |
@@ -136,11 +149,10 @@ Use the same language across Home, rails, photos, viewer and editing.
 render dark. Each screen has one vertical scroller that spans the screen and
 carries the gutter; the photo stream lays its rows out to that scroller's
 content width. One exception: search suggestions opened above results scroll
-on their own past 45 percent of the screen height, 60 percent on phone.
+on their own past 45 percent of the screen height, 75 percent on a phone.
 
-Body text uses 16 px Source Sans 3. Year headings scale from 24 to 34 px.
-Tile titles use 16 px and counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
-Counts never encode magnitude through color or photograph size.
+Body text uses 16 px Source Sans 3. Counts use 14 px. Counts never encode
+magnitude through colour or photograph size.
 
 Counts take the plural rule: "1 photo", "203 photos". Dates and months are
 written in English whatever the browser's language: the day ("12 February 2024")
@@ -150,162 +162,24 @@ link to that day's photos. Sizes put a space
 before the unit, "457.8 KB". Details names a file without its folder and keeps
 the full path in the title.
 
-Text on photos requires a tested dark scrim. Plain text below a mosaic is the
-default because variable photo brightness must not decide legibility. If a
-category label moves onto its lower scrim, test the same ink against the actual
-lightest and darkest rendered backgrounds. Every active state has a text or
-shape channel as well as color. Selection uses the outline and filled check
-circle. Diagnostic Details uses visible Debug annotations text. Error text states the
-failure and Retry; red alone never carries the message.
+Every active state has a text or shape channel as well as colour. An error
+states the failure and Retry; red alone never carries the message. Text on a
+photo needs a dark scrim, measured against the lightest picture behind it.
 
 On the panel surface, main text has a contrast ratio of 14.18:1, secondary text
 8.41:1, the accent 9.98:1 and error text 7.94:1.
 [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)
 and [use of color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
-define minimum and redundant-channel requirements.
+define the minimum and redundant-channel requirements.
 
-### Group mosaics
+## WebGL draws the slideshow transitions
 
-Home keeps the bar, the category strip and year rows of album cards. It has no
-mosaic category tiles. An ordinary group cover holds one to four distinct
-member photos. One photo fills the cover. Two use equal columns. Three use a
-left half and two right quarters. Four use equal quarters. People covers stay
-one square face crop.
-
-Cells keep their positions while images load, and a missing image leaves a
-neutral cell. Title, full folder path and exact count sit below the cover. The
-whole card is one link with one accessible name. Hover changes the neutral
-control treatment, not the photograph scale. Focus uses a 2 px accent outline.
-
-### Year sections and horizontal rails
-
-Category headings retain a small 64 by 48 px selected mosaic identity.
-Home is a 48 px control with a destination label. Browser Back restores the previous view. Category
-content scrolls vertically through real years. Each heading names the year and
-exact category count. There is no year-detail page before the group tile.
-
-Desktop group covers use 240 by 160 CSS px with 16 px gaps. Phone uses 156 by
-120 px with 12 px gaps. Card widths stay fixed inside a rail. A tile boundary stays visible even when
-neighboring covers share similar colors. The next partial
-card signals continuation. Phone shows about 12 to 18 percent of that next
-card when width permits. Desktop shows about 25 percent when width permits.
-These are cues, not reasons to stretch or clip the first real card.
-
-A phone section targets roughly 75 to 85 percent of available height only when
-its real content occupies that space. The next heading can remain visible.
-Short sections and one-year libraries gain no invented whitespace. Desktop
-can show several short sections. Tall headings and long labels remain readable.
-A folder has a Folder caption and glyph. An ordinary tag has a Tag caption.
-Counts stay outside uncertain image regions.
-
-[Native scroll snap](https://drafts.csswg.org/css-scroll-snap-1/) gives smooth
-travel with discrete stops. Category containers use y mandatory snap on whole
-year sections, with
-start alignment and normal stops. A section taller than the viewport permits
-interior rests while its snap area covers the viewport. Entry and exit remain
-discrete. Absolute focus/history jumps can skip intervening stops. Horizontal
-rails use x mandatory snap, start-aligned cards and normal stops. Scroll padding protects headings beneath the navigation controls.
-Arrow buttons move one viewport and settle at a reachable card boundary.
-Native touch and wheel physics remain unchanged.
-Vertical wheel movement over a rail still moves the page. No wheel-axis mapping,
-custom gesture recognizer, autoplay strip or canvas scrolling is permitted.
-Programmatic smooth scrolling respects reduced motion. Focus can reveal every
-card and oversized section. Loading preserves cover geometry and the current
-section/card identity. Static placeholders do not shimmer.
-
-### Photo streams and tasks
-
-The stream retains justified rows and existing preview choice. Images use
-object-fit cover. Desktop gaps are 4 px and phone gaps 2 px. Desktop row fitting
-uses the existing 150 to 260 px height guidance and 320 px portrait target.
-Phone uses 90 to 150 px guidance and a 200 px portrait target.
-
-A group header contains Home, a 64 by 48 px selected cover identity,
-group title and exact count. The media stays the main surface. Search is absent
-from category photos, viewer and map. Home search expands inline and puts its
-results below one input. Draft and submitted query remain visibly distinct.
-
-Selection outlines tiles and shows one count, Edit tags and Done. Opening the
-editor hides that strip. The editor owns its thumbnails, count, Add and Done.
-Desktop editing uses a 400 px side panel. Phone uses a sheet with a
-sticky heading. Add and Done target reachability above the phone keyboard. Browser acceptance
-checks focused inputs and reduced visual-viewport height. Physical keyboard
-behavior remains unverified without device access. Sheet drag has an equivalent handle button.
-Success names the tag and target count. Sending and Retry name pending events.
-No tag browser lives inside the editor.
-
-### WebGL photo transitions
-
-[Photo browse home](specs/4/1-photo-browse-home.md) owns the timings, the
-120 ms readiness deadline and the resource limits. A mosaic unpacks up to four
-decoded cells into the matching photos of its stream in 200 ms. Viewer open
-takes 240 ms and viewer close 180 ms. Each cell keeps its photo ID and crop.
-Ready cells never wait for pending ones, and a destination not ready within
-120 ms appears as plain DOM.
-
-One temporary pointer-transparent, aria-hidden canvas draws the effect.
-Headings, controls and accessible images stay in the DOM. One warmed context
-and program serve browse and slideshow effects with one atlas of at most 1024
-by 1024 RGBA pixels. Idle graphics hold no texture, RAF or overlay.
-
-Animations defaults on. Reduced motion, missing images, unavailable WebGL,
-shader failure and context loss show the destination without the effect.
-Reverse mosaic packing and adjacent-photo effects in the ordinary viewer stay
-deferred.
-
-The server chooses each slideshow transition. Most changes use a quiet fade;
-a rare crossfade, wipe or zoom marks a scene change. The browser draws the
-named effect and keeps captions and controls in the DOM.
-
-### Viewer, metadata and diagnostics
-
-The viewer uses pure black and object-fit contain. Home and Shortcuts (`?`) stay in the bar; browser Back or Escape goes back.
-One toolbox at the bottom edge provides photo tasks: 48 px targets on the
-arrows' translucent black, each a 24 px icon over its 14 px name, or the icon
-alone with Tool labels off. It wraps to a second row when the width runs out,
-sits 72 px up over a video so the native controls stay free, stays above the
-phone sheet and beside the desktop panel, and hides with the chrome.
-The viewer is one vertical scroller. The photo sticks to the top at full
-height; past 64 px of scroll it shrinks to 45dvh in 200 ms, or at once with
-Animations off, and the toolbox follows its bottom edge. Details follows in a
-720 px column with 96 px of top padding, at least one viewport high. The bar overlays the
-photo on a top scrim, black at 70 percent fading out below the bar, with the
-date and position in 14 px `--ink`. Multi-result arrows are 24 px chevrons on a
-48 px translucent black circle at the media's vertical centre, shown with the
-chrome. One result has
-no arrows. Swipes and keyboard movement share the same query. At fit a vertical
-swipe uses the sideways thresholds, over 40 px, 1.5 times the other axis and
-under 700 ms: up scrolls to Details, down closes an open panel, then scrolls
-back to the photo, then goes back. At fit the wheel scrolls the viewer; a
-zoomed photo takes the wheel for zoom and the viewer stays still. Native video
-controls and existing zoom/pan remain usable beneath the optional canvas.
-
-Fine-pointer chrome fades after two idle seconds. Focus and open panels
-keep it visible. A media tap restores it. Hidden chrome leaves the focus
-order. Reduced motion disables those opacity transitions as well as spatial
-motion. Normal Details shows recorded exposure settings.
-It leads with useful date, location, files and dimensions. Technical ID is last.
-
-Settings belongs to Home. For a signed-in user it includes Account and the Users tag directory. It contains Debug → Show annotations, off by default. Raw object/face boxes, classes, model labels, confidence and
-age/gender estimates appear only after explicit consent; Details labels them Debug annotations.
-Legacy annotation preference does not count as consent. The explicit choice persists across reloads.
-The annotation feature flag and shared scope suppress debug. People shows
-automatic face groups and person names, not diagnostic face rectangles. Normal user-facing views
-contain no raw detection output.
-
-### Verification
-
-Real captures cover Home, rails, Home search, selected group, viewer and editor
-at desktop and phone widths. Measure text contrast against rendered images and
-scrims. Check keyboard/touch equivalence, discrete resting positions and focus.
-Reduced visual-viewport and keyboard-focus tests name their browser limits.
-Physical keyboard behavior remains unverified without device access. It does
-not create a separate approval gate.
-
-WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
-§ Budgets and acceptance: real atlas uploads and shader draws, endpoints within
-2 CSS px, held responses that fall back to DOM, context loss, and twenty
-open/close cycles that leave no texture or idle RAF. Test instrumentation
-belongs in the existing browser projects and native Playwright flows.
-A budget miss is a design constraint to resolve, not permission to substitute
-CSS for WebGL.
+The gallery has no browse or viewer animation beyond CSS: WebGL serves only the
+slideshow. One pointer-transparent, aria-hidden canvas draws the effect over the
+page, and captions and controls stay in the DOM. One context and one shader
+program serve every effect. One RGBA atlas is at most 1024 by 1024 pixels, the
+canvas pixel ratio at most 1.5 and the drawing buffer at most 2,000,000 pixels,
+without depth, stencil or antialiasing. After an effect the textures and buffers
+are deleted and the canvas leaves the page, so an idle gallery holds none.
+Reduced motion or Animations off gives a plain cut. Without WebGL, or after a
+lost context, the photos crossfade.

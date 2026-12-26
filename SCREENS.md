@@ -1,11 +1,9 @@
 # Reveries screens and states
 
-The V1 sections of this file are the active release contract.
-The later advanced target is a separate scope. Neither description certifies
-deployed conformance. FLOWS owns tasks and
-DESIGN owns visible composition. The sections below keep the scopes separate.
+This file says what each screen shows. FLOWS owns tasks and DESIGN owns visible
+composition.
 
-## V1 release screens
+## Screens
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
@@ -37,7 +35,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 | Admin Links `/admin/links`, a link `/admin/links/:name` | A row per photo link with name, status, creator and expiry; a link's page adds its address | Open a link, Open the photo in the gallery, Stop sharing |
 | Admin Access `/admin/access` | Who sees what table in a labelled, focusable scroll region. Row names wrap in the sticky first column. | Scroll the table horizontally. |
 
-Without dated photos, or with dates disabled, Home shows the photo stream under Recent photos.
+Without dated photos, Home shows the photo stream under Recent photos.
 
 The server renders sign-in, account and admin pages as HTML. Sign-in uses a 480 px column
 and a full-width submit button. Account uses a 720 px column. Its picture picker uses
@@ -48,13 +46,14 @@ with two columns. Detail summaries also use two columns. Fields such as link add
 a full row. The server layouts use 20 px gutters and 48 px form controls. Below 380 px
 the server footer uses three columns.
 
-Below 768 px, the gallery uses a bottom bar for Home, Photos, Search and Settings where
-navigation is enabled. The viewer, slideshow and selection use their own controls. Settings
+Below 768 px, the gallery uses a bottom bar for Home, Photos, Search and Settings.
+The viewer, slideshow and selection use their own controls. Settings
 and Actions open as sheets from the bottom edge. When a photo list scrolls or its slider has
 keyboard focus, the slider appears at the right edge. Dated lists show the current month.
 
 People shows face groups, named through `person/` tags, and Trips shows derived and supplied journey tags.
-Missing groups stay absent.
+Missing groups stay absent. Each People year lane lists Photos with people first, then
+the most important people: those much seen, with few others.
 All queries, totals, covers and list titles remain server-owned and visibility-filtered.
 A list's title in the bar and its filter chip is the search page's `title`, so a
 reloaded or copied list reads the same as when it was reached from its card,
@@ -63,19 +62,28 @@ Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
 
-Home in the bar reaches category choices and the year rows. Browser Back restores
+Only Home and its search results have a search field. Home in the bar reaches category
+choices and the year rows, and Home on Home adds no history entry. Browser Back restores
 the prior view/query and photo/section/rail anchors, including numeric offsets
 and pixel deltas. Native Back/Forward own history. Saved metadata never contains
-full pages or images. Visible/focused row geometry survives photo-page eviction.
+full pages or images, and at most 32 positions stay in memory. Visible/focused row
+geometry survives photo-page eviction. Closing a panel, scrolling and editing a draft add
+no history entry. A reload keeps what the URL says, not positions or drafts. Back from a
+directly opened viewer opens its photo list, and from a directly opened slideshow, Home.
+A missing anchor falls back to the saved position. A row that fails offers Retry and
+leaves the other rows usable.
 Escape goes back from the slideshow, and from the viewer once it shows the whole photo.
 `p` or the remote's play key starts the slideshow wherever the bar shows Play
-slideshow. `?` opens Shortcuts, which lists the keys of the current screen;
-Escape closes it.
+slideshow. `?` opens Shortcuts, which lists the keys of the current screen.
+`/` opens Search on Home. Escape closes a menu or a panel first, then ends the
+selection, then scrolls the viewer back to the photo, then goes back. Keys do
+nothing in text fields and on native video controls, ignore Alt and Meta, and
+take Ctrl only with the arrow keys.
 On every screen with lanes the first arrow key puts the focus on the first
 picture in view. Left and Right move along the lane or the category strip, Up
 and Down to the next lane, paging button or the strip, and Enter opens. Another
 page of lanes starts at its first lane. Escape goes back from every screen but
-Home.
+Home. Tab follows the visual order, and focus returns to the tile it came from.
 
 Native year/card snap uses mandatory alignment and normal stops. Flings may
 pass intermediate cards before settling. Rail buttons move by a viewport and
@@ -84,8 +92,9 @@ Photo/search grids remain unsnapped. Touch, wheel, Tab and ordinary buttons work
 
 Show annotations is under Settings then Debug. A fresh preference origin is off; legacy
 annotation preferences do not opt in. Explicit off persists through the existing
-preference module and clears overlays/raw rows immediately. Annotation flags
-suppress debug. Useful People names remain normal tag labels.
+preference module and clears overlays/raw rows immediately. Useful People names
+remain normal tag labels. Recognised text is not a diagnostic: Details lists it
+under Text in the photo when a photo has any.
 Acceptance and browser/device
 limits are listed in DESIGN.md.
 
@@ -94,131 +103,38 @@ search item's `play` seconds; a video shows its poster. The next page loads
 when three photos remain, and the show starts over after the last photo. The
 bar stays at the top for the whole show. Space or the remote's play key pauses or plays; on a
 focused button or link, Space belongs to that control. The arrow keys show the
-next or previous photo. Escape leaves the slideshow.
+next or previous photo. Escape leaves the slideshow. Most changes of photo are a
+quiet fade, and some are a wipe, zoom or other effect.
 
-## Later advanced screen target
+## Viewer
 
-This target uses group mosaics in WebGL photo transitions and adds server-chosen
-slideshow effects. [Photo browse home](specs/4/1-photo-browse-home.md)
-owns its timings and limits.
+The toolbox holds Share, Details, Edit tags, Similar and Download for permitted
+originals. An album-link visitor gets no Share. A photo with comments names the
+Details tool with their count, such as 3 comments. Several originals open as a
+list inside Download. The viewer bar has no Actions menu.
 
-### Home, categories and photos
+The bar names the date and the position in the query, "12 of 340". Hiding it
+never moves the photo. An open panel keeps the photo between the bar and the
+panel, and on a phone above the sheet. A swipe up scrolls to Details and the
+wheel scrolls the viewer. A zoomed photo pans instead, and a video takes
+sideways swipes only. Arrows and swipes keep working while Details shows or
+Edit tags is open, and the editor follows the current photo. A single result
+outside a story has no arrows.
 
-Home keeps the bar, the category strip and the year rows of album cards. It
-has no mosaic category tiles. Categories keep their rows, paging and native
-scrolling; Users keeps user rows with pictures and follow controls.
+With a fine pointer the controls fade after two idle seconds. An open panel or
+menu and keyboard focus keep them visible, and a tap on the photo restores them.
+Hidden controls leave the focus order. Video playback hides them and pause
+restores them. Show in all photos appears in Details only for a query.
 
-An ordinary group cover holds one to four member photos: one fills it, two
-split it into columns, three use a left half and two right quarters, four use
-quarters. People covers stay one square face crop. Cells keep their positions
-while images load. The card stays one link with one accessible name.
+## Selection and tag editing
 
-Photo groups and search results keep the justified stream and the exact server
-query. A mosaic opens its stream at once. Only matching, visible destination
-photos receive the unpack transition; a heading badge is not a destination.
-
-### Viewer and photo tools
-
-The viewer uses black behind a contained image. Home stays in the bar; browser Back or Escape goes back.
-An open toolbox at the bottom edge of the photo holds only Share, Details, Edit tags,
-Similar and Download for permitted originals. An album-link visitor gets no Share. A photo
-with comments names the Details tool with their count, such as 3 comments. Details starts with
-the description and the comments and ends with Use as my picture (`auth/?picture=<id>`) for
-a signed-in user. Each tool shows
-its icon over its name; Settings → Tool labels off shows icons only. It has no
-category catalogue or Search. Multiple originals expand inside Download. The
-viewer bar has no Actions menu. Details owns the location link and useful
-metadata. Show in all photos appears only for a limiting query.
-
-The bar overlays the photo on a dark top scrim and names the date and the
-position in the query, "12 of 340"; hiding it never moves the photo. An open
-panel keeps the photo between the bar and the panel; on phone the photo
-re-centres above the sheet. Multi-result viewers have arrows,
-swipes and keyboard movement. At fit, a swipe up scrolls to Details and the
-wheel scrolls the viewer. A swipe down closes an open panel, then scrolls back
-to the photo, otherwise goes back like Escape.
-A zoomed photo pans instead. Videos keep sideways swipes only.
-Arrows and swipes keep working while Details shows or Edit tags is open, and
-keep the scroll position; the editor follows the current photo. One result
-has no arrows. Loading and failed movement keep the current target explicit.
-Zoom and pan keep their established semantics. Native video controls remain.
-Optional chrome fades after two idle seconds on a fine pointer. Panels and
-keyboard focus keep controls visible. Hidden chrome leaves the focus order.
-A media tap restores it. Playback hides optional chrome; pause restores it.
-
-Opening and closing the viewer resolves the photo between its tile and the
-painted image rectangle with WebGL when Animations is on. Route and controls
-respond at once; pending images never delay ready cells. DOM content remains
-authoritative and actionable. Interrupted animation yields the destination.
-Reduced motion, missing decoded previews or unsupported graphics use the same
-DOM task without spatial motion. Details on this effect belong in DESIGN.
-
-The slideshow plays the transition the server names for each change: mostly a
-quiet fade, rarely a crossfade, wipe or zoom. Captions and controls stay in the
-DOM, and an unknown or failed effect falls back to a plain change.
-
-### Selection and tag editor
-
-Select photos, tile check controls, Shift-click and long press enter selection.
-Selection shows one count, Edit tags and Done. Opening the editor hides that
-strip. The editor owns one count, thumbnails, Add tag and Add, current tags,
-optional Recent tags, write state and Done. Partial membership displays a
-fraction. It contains no All tags or folder navigation.
-
-Add, Enter and comma commit distinct names immediately. Sending names the
-pending tag. Success names the tag and target count. Failure exposes its reason
-and exact Retry. A retry keeps the event ID and target IDs. Done exits the task
-without implying another save. Home or browser Back clears selection, not pending
-requests. Reopening Edit tags or Tag changes exposes retained failed requests.
-Only selected loaded photos receive a bulk mutation. A share edit targets its
-single visible photo and scopes suggestions to that ID.
-
-### Settings and detection
-
-Home Settings offers Debug → Show annotations, off by default.
-The explicit choice persists across reloads. A legacy annotation preference
-does not enable debug. The annotation feature flag overrides local consent.
-Show annotations gates both overlays and raw face/object rows. Diagnostic Details
-states Debug annotations. Model labels, age/gender estimates, confidence and
-object classes appear only there. Normal Details contains none of those rows.
-Text in the photo lists the recognised lines there, only when a photo has any.
-People cards show automatic face groups and person names, with no dependency on debug overlays.
-Each year lane lists Photos with people first, then the most important people: much seen, with few others.
-
-Source flags govern downloads. UI flags never substitute
-for server authorization.
-
-### Restoration, keyboard and failure states
-
-Native history owns Back/Forward. Escape in the viewer or slideshow pops a known in-app entry. Home opens
-the root once; pressing Home on Home adds no entry. Closing panels, scrolling
-and editing drafts do not push history. Escape from a direct viewer or slideshow link uses a named internal
-parent. Browser Back follows browser history. Reload keeps URL meaning but
-not exact positions or drafts. At most 32 keyed position snapshots remain in
-memory. Snapshots hold route/query, focus keys, stable anchors, numeric offsets and
-pixel deltas, not entries or pages. Eviction preserves visible/focused rows.
-
-Photo restoration uses server `around`. Rail restoration uses group identity.
-SSE refreshes visible counts and payloads around those anchors. A deleted anchor
-falls back to the nearest visible offset. Missing group members show an empty
-state. Independent failed rails offer Retry without disabling loaded rails.
-Sequence checks prevent stale results replacing a newer route.
-
-Tab follows the visual order. Offscreen focused cards scroll into view. Enter
-or Space activates buttons. Strip arrow buttons provide a non-drag path.
-`/` opens Search only on Home, and `p` plays the list wherever the bar shows
-Play slideshow. Escape closes the menu or a panel first, then selection, then
-scrolls the viewer back to the photo, then returns from the viewer. `?` lists
-the keys of the current screen. Keys stay inactive during text input and on
-native video controls, ignore Alt and Meta, take Ctrl only on the arrow keys,
-and obey feature flags.
-Focus returns to the origin tile when it still exists.
-
-### Verification scope
-
-Acceptance requires real desktop and phone captures, native browser flows,
-keyboard paths, paging, visibility and bounded state checks. Browser tests cover focused inputs and reduced visual-viewport height.
-Physical phone keyboard behavior remains an explicit unverified limit, not
-a separate approval gate. Real intermediate
-WebGL frames and context-loss tests distinguish graphics behavior from a CSS
-transition.
+Select photos, a tile's check circle, Shift-click and a long press start a
+selection. Shift-click selects a range. A change reaches only the selected
+loaded photos. Opening the tag editor hides the selection bar. The editor shows
+the count, up to eight thumbnails, the Add tag field, Current tags and Recent
+tags, and no folder or tag browser. A tag that only some photos carry shows a
+fraction. Add, Enter and a comma save at once, so Done saves nothing more.
+Success names the tag and the number of photos. A change that is still sending or
+has failed stays under Not saved yet, and Retry sends the same event to the same
+photos. Home or browser Back clears the selection and keeps such changes, which
+Edit tags or Tag changes shows again.
