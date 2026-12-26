@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -372,6 +373,13 @@ func walk(
 	invalid := []string{}
 	err := filepath.WalkDir(base, func(filename string, item os.DirEntry, walkErr error) error {
 		if walkErr != nil {
+			if folder, denied := DeniedFolder(base, filename, item, walkErr); denied {
+				entries = append(entries, knownBelow(known, folder)...)
+				if _, said := saidDenied.LoadOrStore(filename, true); !said && options.Logf != nil {
+					options.Logf("Skipped the folder %s, it cannot be read: %v", filename, walkErr)
+				}
+				return nil
+			}
 			return SkipVanished(base, filename, walkErr)
 		}
 		if err := ctx.Err(); err != nil {
@@ -445,6 +453,32 @@ func walk(
 		return nil, limit.exceeded, nil, fmt.Errorf("walk source %s: %w", base, err)
 	}
 	return entries, limit.exceeded, invalid, nil
+}
+
+// saidDenied holds the unreadable folders already logged by this process.
+var saidDenied sync.Map
+
+// DeniedFolder says whether a walk error is a folder below base that may not be
+// read, such as the lost+found of a disk, and names it relative to base. The
+// walk goes on without it.
+func DeniedFolder(base, filename string, item fs.DirEntry, walkErr error) (string, bool) {
+	if filename == base || item == nil || !item.IsDir() || !errors.Is(walkErr, fs.ErrPermission) {
+		return "", false
+	}
+	relative, err := filepath.Rel(base, filename)
+	return filepath.ToSlash(relative), err == nil
+}
+
+// knownBelow keeps what the index holds of a folder that cannot be read, so
+// that no photo leaves the gallery for it.
+func knownBelow(known map[string]Entry, folder string) []Entry {
+	below := []Entry{}
+	for name, entry := range known {
+		if strings.HasPrefix(name, folder+"/") {
+			below = append(below, entry)
+		}
+	}
+	return below
 }
 
 func statEntry(relative, filename string, info os.FileInfo, created time.Time) Entry {

@@ -134,6 +134,9 @@ func sourceFingerprint(sources []Source) (string, error) {
 		}
 		err = filepath.WalkDir(root, func(filename string, entry fs.DirEntry, walkErr error) error {
 			if walkErr != nil {
+				if _, denied := galleryindex.DeniedFolder(root, filename, entry, walkErr); denied {
+					return nil
+				}
 				return galleryindex.SkipVanished(root, filename, walkErr)
 			}
 			if entry.IsDir() {
