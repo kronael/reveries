@@ -70,13 +70,7 @@ real-model, and pipeline checks. The measured RV169 latency gap remains open.
 Those checks need more time, memory, media tools, and browser dependencies than
 the fast suite.
 
-The root `reveries.config.schema.json` is generated. Its sources are
-`schema/base.schema.json`, the other `schema/*.schema.json` fragments, and
-`packages/webapp/webapp.schema.json`:
-
-```sh
-pnpm build:config
-```
+Edit `reveries.config.schema.json` directly for configuration schema changes.
 
 ## Build an isolated demo gallery
 

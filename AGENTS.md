@@ -70,7 +70,5 @@ The fast inference suite excludes real model adapters. `make test-all` and
 sequentially. Runtime checks limit the gallery to 512 MiB and the inference
 app to 3 GiB.
 
-`reveries.config.schema.json` is generated from `schema/base.schema.json`, the
-other `schema/*.schema.json` fragments, and `packages/webapp/webapp.schema.json`.
-Edit those sources, then run `pnpm build:config`. Reference checkouts outside
+Edit `reveries.config.schema.json` directly. Reference checkouts outside
 this repository are read only.

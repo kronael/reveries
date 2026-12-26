@@ -8,12 +8,9 @@
     "dist"
   ],
   "scripts": {
-    "clean": "rimraf dist *.tsbuildinfo",
+    "clean": "rm -rf dist *.tsbuildinfo",
     "dev": "vite",
     "build": "vite build",
-    "build:schema": "pnpm run schema:to-type && pnpm run schema:merge",
-    "schema:to-type": "dev-cli schema to-type",
-    "schema:merge": "dev-cli schema merge",
     "serve": "vite preview",
     "test": "vitest run --project unit",
     "test:components": "vitest run --project browser",
@@ -31,11 +28,5 @@
     "url": "https://github.com/xemle/home-gallery.git",
     "directory": "packages/webapp"
   },
-  "dependencies": {},
-  "reveries": {
-    "config": {
-      "schema": "webapp.schema.json",
-      "type": "src/config/AppConfig.ts"
-    }
-  }
+  "dependencies": {}
 }

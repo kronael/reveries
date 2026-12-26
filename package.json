@@ -11,8 +11,7 @@
   "scripts": {
     "clean": "pnpm -r clean",
     "build": "pnpm --filter @home-gallery/webapp build",
-    "build:config": "dev-cli schema merge",
-    "test": "pnpm --filter @home-gallery/dev-tools --filter @home-gallery/webapp test"
+    "test": "pnpm --filter @home-gallery/webapp test"
   },
   "keywords": [],
   "author": "",
@@ -43,7 +42,6 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-leaflet": "^5.0.0",
-    "rimraf": "^6.0.1",
     "tailwindcss": "^4.1.12",
     "terser": "5.49.0",
     "typescript": "^5.9.2",
@@ -51,19 +49,6 @@
     "vitest": "5.0.3"
   },
   "dependencies": {
-    "@home-gallery/dev-tools": "file:packages/dev-tools",
     "@home-gallery/webapp": "file:packages/webapp"
-  },
-  "reveries": {
-    "config": {
-      "source": "schema/base.schema.json",
-      "schema": "reveries.config.schema.json",
-      "includes": [
-        "schema/cli.schema.json",
-        "schema/extractor.schema.json",
-        "schema/server.schema.json",
-        "packages/webapp/webapp.schema.json"
-      ]
-    }
   }
 }
