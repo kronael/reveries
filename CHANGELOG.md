@@ -4,108 +4,216 @@
 
 ### Added
 
-- Stories shows each trip, event folder or month as a row of pictures, oldest first: open one, step through it and go on to a related one. It works on a search too, and with a TV remote.
-- The arrow keys walk every screen with rows and its category strip, and Escape goes back, so a
-  TV remote can use Home.
-- Passkeys: an invited person joins with a fingerprint, face or screen lock and signs in the same way, without a password or another company. Account adds more passkeys. They need `server.auth.usersFile` and an https `server.publicUrl`.
-- An admin makes a one-time sign-in link for a user who lost their phone. It opens the same
-  account and takes a new passkey or a provider account.
-- The tag `hidden` shows a photo to admins only: it leaves search, albums, counts, downloads, invited accounts, album links and public photo links.
-- `server.auth.oidc` adds a sign-in button for any OpenID Connect issuer. Google sign-in now checks Google's signed ID token; linked Google accounts stay linked.
-- Admin is a console: Users, Invites, Links and Access, each with a list and a page per item.
-- Invites have an end, a number of uses and an email text. Their link is random; a name you choose gets eight random characters.
-- A member shares one photo by its own link, with a chosen name and end, through the phone's share menu, WhatsApp, Facebook, X or email.
-- Similar shows lanes built from one photo: each similar photo with the rest of its album or moment. Home starts with On this day.
-- Near-identical shots of one moment show as one tile.
-- Text inside photos is found by search and shown in Details.
-- A slider on the right edge scrolls long lists by month.
-- `places` in the configuration: photos within a place's radius get its name as a tag, and a place named `Home` is the home point of Trips.
-- Move in the selection bar: an admin moves the selected originals into a folder, with their RAW, XMP and live-photo files. Same moment extends a selection over gaps of at most four hours.
-- Trash: a folder the gallery makes at the top of the source. Only admins see its photos, where each photo keeps its folder below its last day, 180 days ahead. The server deletes it when that day is over.
-- Everyone who sees a photo can download its original; `downloadable: false` on a source turns that off.
-- Download as ZIP works for a search and for selected photos, and 7-Zip opens the archive on Windows. Every archive has a password that is easy to type, such as `tokavi-47`. The Download panel makes a new one each time it opens. `/api/zip` takes POST only.
+- Stories groups trips, event folders and months into rows, oldest first.
+  Open a picture, follow the story and choose a related one at the end.
+  Stories also works on search results.
+- TV remotes can navigate rows and the category strip with arrows.
+  Escape goes back.
+- On this day opens Home with photos from earlier years. Similar groups
+  matches by album or moment. Near-identical shots share one tile.
+- Search reads text in photos. Details shows the words it finds.
+  A slider on the right scrolls long lists by month.
+- Configure `places` to tag photos within a radius. Trips uses `Home` as
+  its starting point when you define that place.
+- Admins can move originals together with RAW, XMP and live-photo files.
+  Same moment extends selection across gaps of up to four hours.
+- Trash keeps photos under their deletion day and original folder at the
+  top of the source. Only admins see them. The server deletes them after
+  that day ends, 180 days from the move.
+- The `hidden` tag hides a photo from everyone except admins, including
+  invitees. It drops out of search, albums, counts, downloads and public links.
+- People who can see a photo can download the original unless the source
+  sets `downloadable: false`. Download as ZIP accepts a search or selection.
+  Each opening generates a password such as `tokavi-47`. Use 7-Zip on
+  Windows. `/api/zip` accepts POST only.
+- Invited users can join and sign in with a fingerprint, face or screen lock.
+  Passkeys need `server.auth.usersFile` and an HTTPS `server.publicUrl`.
+  Add more in Account. A one-time sign-in link lets someone with a lost
+  phone add a passkey or provider to the same account.
+- `server.auth.oidc` supports OpenID Connect. Google sign-in checks the
+  signed ID token and keeps existing links.
+- Admin lists Users, Invites and Links with detail pages. Access compares
+  what users see. Invites have an expiry, use count and prepared email.
+- Members can give a photo link a name and expiry and share it through
+  the phone's share menu, WhatsApp, Facebook, X or email.
+- An invite's or photo link's name is optional. An empty name gives a random
+  link. A chosen name gets eight random characters.
 
 ### Changed
 
-- Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
-- Settings offers Shortcuts only where the pointer is not a finger.
-- Sort by calls the time a file arrived or was moved `Date added`, not `File status changed`.
-- A link to a photo that is gone or hidden, its Similar link too, says `Photo not found.` once, without Retry.
-- Dates and months are written one way, in English: `12 February 2024`, `March 2022`. A list of one day, month or year is titled that way, such as `11 February 2024` and `2024`, and a range of days, such as the one a map opens, `1 September 2024 to 6 September 2024`.
-- A tag has one name: a trip or a person shows without its `journey/trip/` or `person/` part, and `@babi/Zahrada` as `Zahrada · babi`. In Edit tags a listed tag typed as it reads, such as a trip's or a person's name, adds that tag; anything else is stored as typed.
-- A photo in Trash offers Details and Move only: the tools the server refuses there, Download among them, are gone. Move it out of Trash to download it; Move does not offer Trash again.
-- Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).
-- Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.
-- Lists run from the oldest photo to the newest.
-- People cards come in order of importance, not of date: a photo gives each person in it one point shared by its faces.
-- People compares a face with all faces of a person, not with one. One person gets fewer cards and two people share one far less often. New photos join the existing cards. After a start the cards fill up in small steps while the gallery is in use, and they can differ from before.
-- The phone has a bottom tab bar and bottom sheets. The photo grid fills the width, and comments come first in Details.
-- Photos import while the inference service is down; its fields follow when it answers.
-- A plugin's extraction schema is now checked by the full JSON Schema rules and may not load a file or a URL.
-- `reveries --version` prints the version of a tagged build.
-- A configuration with `server.auth` but no users stops the server, because it would be open to everyone; only `server.auth.public.filter` without rules or a sign-in provider starts without users.
-- `/api/database.json` answers 400 to an `offset` or `limit` that is not a number, to an `offset` below 0 and to a `limit` below 1. A `limit` from 1 to 9 gives that many entries.
-- The gallery stops at start instead of guessing, and names what is wrong: a configuration file named by `--config` or `REVERIES_CONFIG` that cannot be read, a `.json` file that is not JSON, a second YAML document, a key written twice, a section or directory key of the wrong type, `sources` that is no list, an empty `server.auth`, an unknown `{...}` in `sources[].index`, `sources[].excludeFromFile`, `storage.dir`, `database.file`, `events.file`, `server.auth.usersFile` or `geonames`, two sources with one index, an argument that is not a flag, a bad port or prefix, or a `REVERIES_` variable it does not read.
-- `reveries --version` comes before a command; after one it fails.
+- Trash shows the retention period, a notice after a move and the deletion
+  date in Details. Empty Trash says so. Move a photo out to download it.
+  The viewer offers only Details there. Move omits Trash as a destination.
+- Settings shows Shortcuts for fine pointers. Phones have bottom tabs and
+  sheets. The grid fills the width. Comments sit near the top of Details.
+- Sort by calls File status changed “Date added”. Lists default to oldest
+  first. Dates use English, such as `12 February 2024` and `March 2022`.
+  List titles include single dates (`11 February 2024`), months, years
+  (`2024`) and ranges (`1 September 2024 to 6 September 2024`).
+- Tags hide `journey/trip/` and `person/` in labels. `@user/garden` reads
+  “garden · user”. Type an exact label in Edit tags to add the listed tag.
+  Other input stays as typed.
+- Background detection revisits older photos. On 500 public WIDER FACE
+  pictures, detection rose from 55% to 68%.
+- Album, trip, year and place covers favour higher scores and skip similar
+  shots while other choices remain.
+- People divides one point per photo among its faces and ranks cards by
+  total points. Comparing all faces in a group reduces duplicate cards and
+  mixed identities. Cards fill in batches after startup and can change.
+  New photos join existing groups.
+- Imports continue during inference outages. Missing fields follow when
+  the service answers. Plugin extraction uses full JSON Schema validation
+  without loading files or URLs.
+- `reveries --version` prints the tagged build version. Put it before a
+  command. After a command it fails.
+- `server.auth` without users would expose the gallery. Startup rejects
+  it unless `server.auth.public.filter` stands without rules or providers.
+- `/api/database.json` returns 400 for nonnumeric paging values, `offset`
+  below 0 or `limit` below 1. Limits from 1 to 9 work as requested.
 - The logo is the ringed fern aura of the author's picture, in black and green.
+
+#### Startup checks
+
+The gallery reports the problem and stops for any of the following.
+
+- A file named by `--config` or `REVERIES_CONFIG` is unreadable, a `.json`
+  file contains invalid JSON, YAML has a second document or a key repeats.
+- A section or directory has the wrong type, `sources` isn't a list,
+  sources share an index or `server.auth` is empty.
+- An unknown `{...}` occurs in `sources[].index`, `sources[].excludeFromFile`,
+  `storage.dir`, `database.file`, `events.file`, `server.auth.usersFile`
+  or `geonames`.
+- A command has an unexpected positional argument, an invalid port or
+  prefix, or an unsupported `REVERIES_` variable.
 
 ### Fixed
 
-- Search finds names, tags, folders, dates and pictures, best matches first.
-- A password that starts with `*` or `!` without quotes, or that follows its colon without a space, is no longer printed by the start error.
-- A flood of sign-in attempts no longer blocks other people's sign-in.
-- An album link no longer ends a member's own session.
-- A photo, tag change or map that fails to load says so and offers Retry.
-- New video previews carry no location.
-- A long or deeply nested search no longer takes tens of seconds. A query may be 65,536 bytes long and have 500 conditions, 32 of which may compare pictures (`semantic:`, `similar:`, `face:` and searched words), so a user filter that lists some 300 ids loads again.
-- A damaged photo no longer stops the import: the other photos appear, the damaged one appears without a preview, the log names it and `run import` exits with 1. It is read again when the file changes.
-- A `.json` settings file with a key written twice stops the start, as a YAML file does.
-- A tag or comment change keeps what other programs wrote into the photo's sidecar: their description, their description in other languages and their tags.
-- A query that cannot be read says what is wrong: the first mistake with its line and column, or the limit it passes. Browse and search show the same sentence.
-- A source disk that is not mounted no longer takes its photos out of the gallery: a source folder that holds nothing at all keeps them, and the log names it.
-- Zoom on a photo in Trash stays at the preview instead of asking for the original the server refuses.
-- Ctrl-C during the last photo of an import exits 130 and no longer records that photo as failed; the next import reads it.
-- A search with a stray quote, such as `a"`, no longer breaks the cards under it.
+- Search ranks names, tags, folders, dates and pictures by relevance.
+  A stray quote such as `a"` leaves the cards below intact.
+- Browse and search report the first error with line and column or name
+  the exceeded limit. Limits on long or deeply nested queries avoid slow searches. Queries accept
+  65,536 bytes and 500 conditions, including 32 picture comparisons
+  (`semantic:`, `similar:`, `face:` and searched words). Filters listing
+  about 300 IDs work again.
+- Missing or hidden photo and Similar links say `Photo not found.` once
+  without Retry. Other photo, map and tag failures offer Retry.
+- Startup errors hide passwords even after a colon without a space or
+  with an unquoted leading `*` or `!`.
+- Repeated sign-in failures have limits per name and address. Opening an
+  album link preserves an unfiltered member session.
+- New video previews omit location. Zoom in Trash uses only the preview.
+- Import logs damaged photos and lists them without previews. Other photos
+  still appear. `run import` exits 1 and retries damaged files when they
+  change. Ctrl-C during the last photo exits 130 and leaves it for the next
+  import without recording a failure.
+- An empty source keeps its photos in the catalogue and logs the directory
+  so a missing mount doesn't remove them.
+- Tag and comment writes preserve other programs' XMP tags and descriptions,
+  including translations.
 
 ### Removed
 
-- Users written in the configuration under `server.auth.users`, also as `name: password` pairs — put them into the file named by `server.auth.usersFile`, each with `username` and `password`, and give one of them `admin: true`; the gallery does not start with the old key. The Admin and Account pages can now always be edited.
-- A rule in `server.auth.rules` written with `type` and `value` — write `- allow: <address>` or `- deny: <address>`; the gallery does not start with the old form.
-- `{key.path}`, `{ENV_VAR}` and `{basename(...)}` in the configuration — a path may start with `~`, `.` or `./` and use `{baseDir}`, `{configDir}` and `{cacheDir}`; `sources[].index` may use `{basename(dir)}`.
-- The configuration search beside the program, in hidden files in `$HOME` and in `/etc` — `--config` or `REVERIES_CONFIG` names the file; without them `REVERIES_CONFIG_DIR`, the working directory, and `~/.config/reveries` are searched.
-- The flags `--log-level`, `--log-json-format`, `--user`, `--ip-whitelist-rule`, `--storage`, `--database`, `--events`, `--api-server`, `--api-server-timeout` and `run import --watch` — write `logger`, `server.auth.usersFile`, `server.auth.rules`, `storage.dir`, `database.file`, `events.file`, `extractor.apiServer` and `server.watchSources` in the configuration.
-- The flags `--print-port`, `--auto-config`, `--index`, `plugin list --json`, `run import --initial`, `--update`, `--small-files`, `--watch-delay`, `--watch-max-delay`, `--watch-poll-interval` and `--import-on-start`, every short flag but `-h` (`-c`, `-H`, `-p`, `-f`, `-n` and the others) and `plugin ls` — use the long flags and `plugin list`.
-- The variables `REVERIES_ADD_LIMITS`, `REVERIES_API_SERVER`, `REVERIES_API_SERVER_CONCURRENT`, `REVERIES_API_SERVER_TIMEOUT`, `REVERIES_AUTO_CONFIG`, `REVERIES_BASE_DIR`, `REVERIES_CERT`, `REVERIES_CHANGES_AFTER`, `REVERIES_CHECKSUM`, `REVERIES_CHECKSUM_FROM`, `REVERIES_CONCURRENT`, `REVERIES_CONFIG_PREFIX`, `REVERIES_DATABASE`, `REVERIES_DIRECTORY`, `REVERIES_DRY_RUN`, `REVERIES_EVENTS`, `REVERIES_EXCLUDE`, `REVERIES_EXCLUDE_FROM_FILE`, `REVERIES_EXCLUDE_IF_PRESENT`, `REVERIES_FORCE`, `REVERIES_FULL_VERSION`, `REVERIES_IMPORT_ON_START`, `REVERIES_IMPORT_SOURCES`, `REVERIES_INDEX`, `REVERIES_INITIAL`, `REVERIES_IP_WHITELIST_RULE`, `REVERIES_JOURNAL`, `REVERIES_JSON`, `REVERIES_KEEP`, `REVERIES_KEEP_KNOWN`, `REVERIES_KEY`, `REVERIES_LIMIT`, `REVERIES_LOG_FILE`, `REVERIES_LOG_FILE_LEVEL`, `REVERIES_LOG_JSON_FORMAT`, `REVERIES_LOG_LEVEL`, `REVERIES_LONG`, `REVERIES_MAX_FILESIZE`, `REVERIES_PREFIX`, `REVERIES_PRINT_PORT`, `REVERIES_REMOVE`, `REVERIES_SKIP`, `REVERIES_SMALL_FILES`, `REVERIES_SOURCE`, `REVERIES_STORAGE`, `REVERIES_UPDATE`, `REVERIES_USER`, `REVERIES_WATCH`, `REVERIES_WATCH_DELAY`, `REVERIES_WATCH_MAX_DELAY`, `REVERIES_WATCH_POLL_INTERVAL`, `REVERIES_WATCH_SOURCES` and every other `REVERIES_` name the program does not know — the gallery does not start with one of them set; write the setting in the configuration file. `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, `REVERIES_CACHE_DIR` and `REVERIES_WEBAPP_DIR` stay.
-- `configPrefix` — write the file names in `sources[].index`, `database.file` and `events.file`.
-- `reveries index` (with `index stats`), `reveries extract` and `reveries database` (with `database remove`) — `reveries run import` reads, extracts and builds the database, and prints the counts. To drop photos, move them to Trash or exclude them on their source.
-- `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes` and `database.excludeFromFile` — set them on `sources[]`, or put `.galleryignore` in a folder.
-- `extractor.image.previewSizes`, `extractor.image.previewQuality`, `extractor.video.previewSize`, `extractor.stream.skip`, `extractor.stream.limit` and `extractor.apiServer.concurrent` — the built-in values apply.
-- `extractor.apiServer.disable` takes `textRecognition` only — remove any other name.
-- `server.key` and `server.cert` (`--key`, `--cert`) — put a reverse proxy in front for HTTPS.
-- `webapp.sources` — remove it.
-- A plain URL string in `pluginManager.plugins` — write `- url: ...`.
-- The `file` logger (`logger[].file`, `--log-file`, `--log-file-level`) — read the log from the console or the container.
-- `/api/plugins.json` no longer lists `extensions`.
-- The Compose profile `extraction` and its `extract` service — the `reveries` service imports by itself.
-- `examples/`, a Perl plugin and an exclude file — `pluginManager.plugins` takes any HTTP plugin, and `sources[].excludeFromFile` takes your own file.
-- `INFERENCE_APPS`, `SIGLIP_MODEL`, `OBJECT_MODEL`, `FACE_DETECTOR_MODEL`, `FACE_RECOGNIZER_MODEL`, `TEXT_DETECTOR_MODEL`, `TEXT_RECOGNIZER_MODEL` and their `_REVISION` variables — the inference service serves `/embeddings` and `/vision` with the pinned models it ships.
-- `reveries fetch` — the single home server reads local source directories directly.
-- `reveries cast` — play photos on a TV through the browser slideshow (`GET /play`).
-- `reveries plugin create` and `pluginManager.dirs` — configure HTTP plugin services under `pluginManager.plugins`.
-- `reveries interactive` — running `reveries` without a command now prints `--help`.
-- `scripts/migrate-to-siglip.sh` — `reveries run import` adds the missing vectors itself.
-- `POST /text-embed` — semantic search embeds queries on the server.
-- `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.
-- `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.
-- `server.basePath` and `--base-path` — use `server.prefix`, `server.publicUrl`, or let the server emit a relative `<base href>` automatically.
-- `sources[].matcher`, `--matcher`, and `database.supportedTypes` — indexing always matches by size, ctime, and inode, and the database always includes images, raw images, and videos.
-- `/view/files/`, `/plugins/`, and bare `GET /api/sources` — use `/files/` and `/api/sources/<index>/<file>`.
-- `webapp.format` — dates always use the browser's locale format via `Intl.DateTimeFormat`.
-- `extractor.geoReverse.url`, `extractor.geoReverse.addressLanguage`, `--geo-server`, and `--geo-address-language` — place names are resolved offline from GeoNames.
-- `sources[].offline` — every configured source is treated as a mounted directory.
-- `extractor.useNative` and `--use-native` — image previews always use `ffmpeg` (and `convert` for HEIC).
-- `extractor.video.{ext,scale,frameRate,maxVideoBitRate,videoEncoder,preset,profile,level,addFfmpegArgs,customFfmpegArgs}` — video previews always use the default 720p H.264 MP4 `ffmpeg` command.
-- `webapp.disabled`, `webapp.pages`, `webapp.pages.mediaView`, and `?disabled=` — read-only album links stay read-only through `shareSession`.
+#### Configuration
+
+- Move `server.auth.users` entries, including `name: password` pairs, to
+  `server.auth.usersFile` with `username` and `password`. Give one user
+  `admin: true`. Admin and Account can edit the file.
+- Replace `type` and `value` in `server.auth.rules` with `- allow: <address>`
+  or `- deny: <address>`. Both old authentication forms prevent startup.
+- Drop `{key.path}`, `{ENV_VAR}` and arbitrary `{basename(...)}` expansions.
+  Paths support `~`, `.`, `./`, `{baseDir}`, `{configDir}` and `{cacheDir}`.
+  `sources[].index` also accepts `{basename(dir)}`.
+- The gallery stopped searching beside the binary, in hidden files in
+  `$HOME` and in `/etc`. See [configuration lookup](INSTALL.md#configuration).
+- Replace `configPrefix` with explicit `sources[].index`, `database.file`
+  and `events.file` paths.
+- Move `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes`
+  and `database.excludeFromFile` to `sources[]` or use `.galleryignore`.
+- Remove `extractor.image.previewSizes`, `extractor.image.previewQuality`,
+  `extractor.video.previewSize`, `extractor.stream.skip`, `extractor.stream.limit`
+  and `extractor.apiServer.concurrent`. Built-in values apply.
+  `extractor.apiServer.disable` accepts only `textRecognition`.
+- Drop `server.key`, `server.cert`, `--key` and `--cert`. Use an HTTPS proxy.
+  Replace `server.basePath` and `--base-path` with `server.prefix`,
+  `server.publicUrl` or the automatic relative `<base href>`.
+- Drop `webapp.sources` and `webapp.format`. Dates use English.
+  `shareSession` enforces read-only albums without `webapp.disabled`,
+  `webapp.pages`, `webapp.pages.mediaView` or `?disabled=`.
+- Remove `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`,
+  `server.openBrowser`, `--open-browser` and `server.api`. Validation names
+  rejected keys.
+- Remove `sources[].offline`, `sources[].matcher`, `--matcher` and
+  `database.supportedTypes`. Sources are mounted directories. Indexing uses
+  size, ctime and inode. The database includes images, raw images and videos.
+- GeoNames resolves places offline. Drop `extractor.geoReverse.url`,
+  `extractor.geoReverse.addressLanguage`, `--geo-server` and `--geo-address-language`.
+- Drop `extractor.useNative` and `--use-native`. Image previews use `ffmpeg`
+  and `convert` for HEIC. Video uses the default 720p H.264 MP4 command
+  without `extractor.video.{ext,scale,frameRate,maxVideoBitRate,videoEncoder,preset,profile,level,addFfmpegArgs,customFfmpegArgs}`.
+
+#### Commands and services
+
+- `reveries run import` replaces `reveries index`, `index stats`,
+  `reveries extract`, `reveries database` and `database remove`. It reports
+  counts and fills missing vectors without `scripts/migrate-to-siglip.sh`.
+  Exclude photos at the source or move them to Trash.
+- Local directories replace `reveries fetch`. Play on TV with `GET /play`
+  in a browser in place of `reveries cast`. Running `reveries` alone prints
+  `--help`. There is no `reveries interactive`.
+- Replace `reveries plugin create`, `pluginManager.dirs` and plain URL
+  strings with `- url: ...` under `pluginManager.plugins`. The HTTP response
+  from `/api/plugins.json` omits `extensions`.
+- Compose dropped the `extraction` profile and `extract` service.
+  `reveries` imports directly. The Perl plugin and exclude file in `examples/`
+  are gone. Use HTTP plugins and your own `sources[].excludeFromFile`.
+- The inference service mounts `/embeddings` and `/vision` with pinned
+  models. Drop `INFERENCE_APPS`, `SIGLIP_MODEL`, `OBJECT_MODEL`,
+  `FACE_DETECTOR_MODEL`, `FACE_RECOGNIZER_MODEL`, `TEXT_DETECTOR_MODEL`,
+  `TEXT_RECOGNIZER_MODEL` and their `_REVISION` variables.
+- The gallery handles semantic search internally. Its `POST /text-embed`
+  route is gone. Replace `/view/files/`, `/plugins/` and bare `GET /api/sources`
+  with `/files/` and `/api/sources/<index>/<file>`.
+- Use browser DevTools and server logs for `server.remoteConsoleToken`,
+  `--remote-console-token`, `POST /api/debug/console` and `remote-console.js`.
+  Console and container logs replace the `file` logger, `logger[].file`,
+  `--log-file` and `--log-file-level`.
+
+#### Flags and environment
+
+Configure `logger`, `server.auth.usersFile`, `server.auth.rules`, `storage.dir`,
+`database.file`, `events.file`, `extractor.apiServer` and `server.watchSources`
+in the file. Drop `--log-level`, `--log-json-format`, `--user`,
+`--ip-whitelist-rule`, `--storage`, `--database`, `--events`, `--api-server`,
+`--api-server-timeout` and `run import --watch`.
+
+Use long flags and `plugin list`. Only `-h` survives among short flags such
+as `-c`, `-H`, `-p`, `-f` and `-n`. Remove `plugin ls`, `plugin list --json`,
+`--print-port`, `--auto-config`, `--index`, `run import --initial`,
+`--update`, `--small-files`, `--watch-delay`, `--watch-max-delay`,
+`--watch-poll-interval` and `--import-on-start`.
+
+Keep `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`,
+`REVERIES_CACHE_DIR` and `REVERIES_WEBAPP_DIR`. Any unknown `REVERIES_` name
+prevents startup. Move settings from the following variables into the file.
+
+`REVERIES_ADD_LIMITS`, `REVERIES_API_SERVER`,
+`REVERIES_API_SERVER_CONCURRENT`, `REVERIES_API_SERVER_TIMEOUT`,
+`REVERIES_AUTO_CONFIG`, `REVERIES_BASE_DIR`, `REVERIES_CERT`,
+`REVERIES_CHANGES_AFTER`, `REVERIES_CHECKSUM`, `REVERIES_CHECKSUM_FROM`,
+`REVERIES_CONCURRENT`, `REVERIES_CONFIG_PREFIX`, `REVERIES_DATABASE`,
+`REVERIES_DIRECTORY`, `REVERIES_DRY_RUN`, `REVERIES_EVENTS`,
+`REVERIES_EXCLUDE`, `REVERIES_EXCLUDE_FROM_FILE`,
+`REVERIES_EXCLUDE_IF_PRESENT`, `REVERIES_FORCE`, `REVERIES_FULL_VERSION`,
+`REVERIES_IMPORT_ON_START`, `REVERIES_IMPORT_SOURCES`, `REVERIES_INDEX`,
+`REVERIES_INITIAL`, `REVERIES_IP_WHITELIST_RULE`, `REVERIES_JOURNAL`,
+`REVERIES_JSON`, `REVERIES_KEEP`, `REVERIES_KEEP_KNOWN`, `REVERIES_KEY`,
+`REVERIES_LIMIT`, `REVERIES_LOG_FILE`, `REVERIES_LOG_FILE_LEVEL`,
+`REVERIES_LOG_JSON_FORMAT`, `REVERIES_LOG_LEVEL`, `REVERIES_LONG`,
+`REVERIES_MAX_FILESIZE`, `REVERIES_PREFIX`, `REVERIES_PRINT_PORT`,
+`REVERIES_REMOVE`, `REVERIES_SKIP`, `REVERIES_SMALL_FILES`, `REVERIES_SOURCE`,
+`REVERIES_STORAGE`, `REVERIES_UPDATE`, `REVERIES_USER`, `REVERIES_WATCH`,
+`REVERIES_WATCH_DELAY`, `REVERIES_WATCH_MAX_DELAY`,
+`REVERIES_WATCH_POLL_INTERVAL`, `REVERIES_WATCH_SOURCES`.
 
 ## [v0.1.8] — 20261207
 
