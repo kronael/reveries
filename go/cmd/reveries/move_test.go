@@ -119,6 +119,36 @@ func TestARefusedMoveChangesNothing(t *testing.T) {
 	}
 }
 
+func TestAFailedMoveIntoTrashMovesNoFolder(t *testing.T) {
+	until := "Trash/until " + time.Now().AddDate(0, 0, trashDays).Format(time.DateOnly)
+	for _, test := range []struct {
+		name, taken, want string
+		mode              fs.FileMode
+	}{
+		{"a refusal", until + "/b/x.jpg", "would have the same name", 0o755},
+		{"a failed rename", "c.jpg", "permission denied", 0o555},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{"a/y.jpg": "photo-y", "b/x.jpg": "photo-x",
+				trashMarker: trashNote, test.taken: "other"})
+			if err := os.Chmod(filepath.Join(dir, "b"), test.mode); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(filepath.Join(dir, "b"), 0o755) })
+			err := moveFiles(dir, []string{"a/y.jpg", "b/x.jpg"}, trashFolder)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("error = %v, want %q", err, test.want)
+			}
+			for _, name := range []string{"a/y.jpg", "b/x.jpg"} {
+				if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+	}
+}
+
 func TestTrashIsMadeWithAMarkerAndEmptiedAfter180Days(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"in/a.jpg": "photo-a", "in/a.xmp": "x", "in/b.jpg": "photo-b", "in/c.jpg": "photo-c",

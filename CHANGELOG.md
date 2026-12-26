@@ -88,6 +88,8 @@ The gallery reports the problem and stops for any of the following.
 
 ### Fixed
 
+- A refused or failed move into Trash leaves every photo in its folder, also
+  when the selection spans several folders.
 - Search ranks names, tags, folders, dates and pictures by relevance.
   A stray quote such as `a"` leaves the cards below intact.
 - Browse and search report the first error with line and column or name

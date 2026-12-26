@@ -24,6 +24,8 @@ type sourceFile struct {
 func (file sourceFile) SidecarFilename() string { return file.name }
 func (file sourceFile) SidecarSize() float64    { return float64(file.size) }
 
+type fileMove struct{ from, to string }
+
 func (gallery *Gallery) canSeeTrash(request *http.Request) bool {
 	user, found := gallery.requestUser(request)
 	return found && user.Admin && user.Share == ""
@@ -127,54 +129,64 @@ func moveFiles(dir string, photos []string, folder string) error {
 	}
 	// Only renames went through it.
 	defer root.Close() //nolint:errcheck
+	folders := map[string][]string{folder: photos}
 	if folder != trashFolder {
 		if err := checkFolder(root, folder); err != nil {
 			return err
 		}
-		return moveTogether(root, photos, folder)
-	}
-	// A disk that is not mounted must get no Trash folder.
-	for _, photo := range photos {
-		if _, err := root.Lstat(photo); err != nil {
-			return fmt.Errorf("%s is no longer there: %w", photo, err)
+	} else {
+		until := path.Join(trashFolder, trashUntil+time.Now().AddDate(0, 0, trashDays).Format(time.DateOnly))
+		folders = map[string][]string{}
+		for _, photo := range photos {
+			if !strings.HasPrefix(photo, trashFolder+"/") {
+				to := path.Join(until, path.Dir(photo))
+				folders[to] = append(folders[to], photo)
+			}
+		}
+		if len(folders) == 0 {
+			return fmt.Errorf("the photos are in %s already", trashFolder)
 		}
 	}
-	if err := prepareTrash(root); err != nil {
-		return err
-	}
-	folders := map[string][]string{}
-	for _, photo := range photos {
-		if !strings.HasPrefix(photo, trashFolder+"/") {
-			folders[path.Dir(photo)] = append(folders[path.Dir(photo)], photo)
-		}
-	}
-	if len(folders) == 0 {
-		return fmt.Errorf("the photos are in %s already", trashFolder)
-	}
-	until := path.Join(trashFolder, trashUntil+time.Now().AddDate(0, 0, trashDays).Format(time.DateOnly))
-	for _, from := range slices.Sorted(maps.Keys(folders)) {
-		if err := moveTogether(root, folders[from], path.Join(until, from)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func moveTogether(root *os.Root, photos []string, folder string) error {
-	files, err := withCompanions(root, photos, folder)
+	moves, err := planMoves(root, folders)
 	if err != nil {
 		return err
 	}
-	if err := checkNames(root, files, folder); err != nil {
-		return err
+	// Made after the checks: a disk that is not mounted must get no Trash folder.
+	if folder == trashFolder {
+		if err := prepareTrash(root); err != nil {
+			return err
+		}
 	}
-	if err := root.MkdirAll(folder, 0o777); err != nil {
-		return err
+	return moveTogether(root, moves)
+}
+
+// planMoves checks every folder, so that a refusal changes nothing.
+func planMoves(root *os.Root, folders map[string][]string) ([]fileMove, error) {
+	moves := []fileMove{}
+	for _, folder := range slices.Sorted(maps.Keys(folders)) {
+		files, err := withCompanions(root, folders[folder], folder)
+		if err != nil {
+			return nil, err
+		}
+		if err := checkNames(root, files, folder); err != nil {
+			return nil, err
+		}
+		for _, file := range files {
+			moves = append(moves, fileMove{file.name, path.Join(folder, path.Base(file.name))})
+		}
 	}
-	for index, file := range files {
-		if err := moveFile(root, file.name, path.Join(folder, path.Base(file.name))); err != nil {
-			for _, moved := range files[:index] {
-				err = errors.Join(err, root.Rename(path.Join(folder, path.Base(moved.name)), moved.name))
+	return moves, nil
+}
+
+func moveTogether(root *os.Root, moves []fileMove) error {
+	for index, move := range moves {
+		err := root.MkdirAll(path.Dir(move.to), 0o777)
+		if err == nil {
+			err = moveFile(root, move.from, move.to)
+		}
+		if err != nil {
+			for _, moved := range moves[:index] {
+				err = errors.Join(err, root.Rename(moved.to, moved.from))
 			}
 			return err
 		}
