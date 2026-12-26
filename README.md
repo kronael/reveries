@@ -377,7 +377,6 @@ the workflow.
 
 ## Project records
 
-- The `specs` directory holds the design records of planned work.
 - [BUGS.md](BUGS.md) is the open defect queue.
 - [INSTALL.md](INSTALL.md) covers installation.
 

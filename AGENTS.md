@@ -13,7 +13,6 @@ browser-facing `@home-gallery/webapp` package ID.
   uv/`pyproject.toml`. One FastAPI app mounts the `embeddings` sub-app at
   `/embeddings` and the `vision` (objects plus faces) sub-app at `/vision`.
 - `go`: native gallery backend and CLI.
-- `specs`: plans of work that is not built.
 
 The pipeline remains index → extract → database → server. Inference is an HTTP
 boundary used by extraction and semantic query preparation. The Python services
