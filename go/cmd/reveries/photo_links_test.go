@@ -154,7 +154,7 @@ func TestHidingAPhotoClosesItsPublicLink(t *testing.T) {
 			t.Errorf("GET %s = %d after the admin hid the photo", path, status)
 		}
 	}
-	if status, answer := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksBob, form); status != http.StatusConflict {
+	if status, answer := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksBob, form); status != http.StatusConflict || !strings.Contains(answer, "hidden") {
 		t.Errorf("a link to a hidden photo = %d %s", status, answer)
 	}
 }

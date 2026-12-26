@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"slices"
@@ -69,25 +70,24 @@ type pendingPasskey struct {
 }
 
 // newPasskeys is nil where no browser offers passkeys: without a users file,
-// and without a public https address that has a host name.
-func newPasskeys(config *galleryConfig) *webauthn.WebAuthn {
+// and without a public https address of a domain or localhost. An IP address
+// and a bare machine name are neither.
+func newPasskeys(config *galleryConfig) (*webauthn.WebAuthn, error) {
 	// validated at load
 	address, _ := url.Parse(config.Server.PublicURL)
-	if config.usersFile() == "" || address.Scheme != "https" {
-		return nil
+	host := address.Hostname()
+	isDomain := host == "localhost" || strings.Contains(host, ".") && net.ParseIP(host) == nil
+	if config.usersFile() == "" || address.Scheme != "https" || !isDomain {
+		return nil, nil
 	}
 	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: passkeyLife, TimeoutUVD: passkeyLife}
-	passkeys, err := webauthn.New(&webauthn.Config{
-		RPID: address.Hostname(), RPDisplayName: "Reveries", RPOrigins: []string{"https://" + address.Host},
+	return webauthn.New(&webauthn.Config{
+		RPID: host, RPDisplayName: "Reveries", RPOrigins: []string{"https://" + address.Host},
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			ResidentKey: protocol.ResidentKeyRequirementRequired, UserVerification: protocol.VerificationRequired,
 		},
 		Timeouts: webauthn.TimeoutsConfig{Login: timeout, Registration: timeout},
 	})
-	if err != nil {
-		return nil
-	}
-	return passkeys
 }
 
 // passkeyHost names the host whose pages may use passkeys, or is empty.

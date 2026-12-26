@@ -146,6 +146,10 @@ func loadConfiguredGallery(
 		prefixOrBase = config.Server.BasePath
 	}
 
+	passkeys, err := newPasskeys(config)
+	if err != nil {
+		return nil, fmt.Errorf("passkeys for server.publicUrl: %w", err)
+	}
 	downloadableSources := config.downloadableSources()
 	gallery := &Gallery{
 		DatabaseFile: databaseFile,
@@ -171,7 +175,7 @@ func loadConfiguredGallery(
 		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
 		streams:             newEventStreams(),
 		sessions:            newSessionStore(),
-		passkeys:            newPasskeys(config),
+		passkeys:            passkeys,
 		guesses:             server.NewGuesses(),
 		importAgain:         make(chan struct{}, 1),
 	}

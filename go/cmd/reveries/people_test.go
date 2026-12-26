@@ -471,6 +471,15 @@ func TestOnePersonWithAChainOfFacesHasOneCard(t *testing.T) {
 	}
 }
 
+// The two nearest faces would merge first if a face did not join on arrival.
+func TestAFaceJoinsItsNearestCardBeforeCardsMerge(t *testing.T) {
+	gallery := stateTestGallery(t, slices.Concat(
+		peoplePhotos(t, 1, 0.3, 0), peoplePhotos(t, 2, 0.2, 1), peoplePhotos(t, 3, 0.1, 1.85, 1.85)))
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3}) {
+		t.Fatalf("cards = %v, want one of 3", counts)
+	}
+}
+
 func TestSimilarStrangersShareNoCard(t *testing.T) {
 	gallery := stateTestGallery(t, peoplePhotos(t, 1, 0.1, 0, 0, 1.07, 1.07))
 	if counts, _ := peopleCards(t, gallery); len(counts) != 0 {

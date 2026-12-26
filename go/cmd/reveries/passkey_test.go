@@ -311,11 +311,40 @@ func TestAUserAddsAPasskeyAndAnAlbumVisitorCannot(t *testing.T) {
 func TestPasskeysNeedAPublicHTTPSHost(t *testing.T) {
 	for address, offered := range map[string]bool{
 		"https://gallery.example/reveries/": true, "http://gallery.example/": false, "https://192.0.2.1/": false,
+		"https://nas/": false, "https://localhost:8443/": true,
 	} {
 		rig := newOAuthRig(t, rootUsers)
 		routes := newGallery(t, "server:\n  publicUrl: "+address+"\n  auth: {usersFile: "+rig.file+"}\n").routes()
 		if page := getPage(routes, "/auth/sign-in", ""); strings.Contains(page, "data-host=") != offered {
 			t.Errorf("%s offers passkeys: %v, want %v", address, !offered, offered)
 		}
+	}
+	config := &galleryConfig{}
+	config.Server.PublicURL = "https://gallery.lan./"
+	config.Server.Auth = &authConfig{UsersFile: "users.yml"}
+	if _, err := newPasskeys(config); err == nil {
+		t.Error("a host name that passkeys refuse starts without a word")
+	}
+}
+
+func TestPasskeyRoutesRefuseAnotherSite(t *testing.T) {
+	rig := newPasskeyRig(t)
+	for _, path := range []string{
+		"/auth/passkey", "/auth/passkey/finish", "/auth/new-passkey", "/auth/new-passkey/finish",
+	} {
+		answer := adminCall{method: http.MethodPost, path: path, form: url.Values{"invite": {"tok"}},
+			headers: map[string]string{"Sec-Fetch-Site": "cross-site"}}.serve(rig.routes)
+		if answer.Code != http.StatusForbidden || cookieNamed(answer, passkeyCookie) != nil {
+			t.Errorf("%s from another site = %d %s", path, answer.Code, answer.Body)
+		}
+	}
+}
+
+func TestAPasskeyWithoutAVerifiedPersonIsNotRegistered(t *testing.T) {
+	rig, phone := newPasskeyRig(t), newDevice(t)
+	phone.flags = 0x01
+	answer := rig.join(phone, "tok", "Anna")
+	if answer.Code != http.StatusBadRequest || cookieNamed(answer, sessionCookie) != nil || len(rig.users()) != 2 {
+		t.Errorf("no fingerprint or code = %d %s, %d users", answer.Code, answer.Body, len(rig.users()))
 	}
 }

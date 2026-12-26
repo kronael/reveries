@@ -650,6 +650,17 @@ func TestAnEqualIdAtAnotherIssuerIsAnotherAccount(t *testing.T) {
 	}
 }
 
+func TestLinkingAnotherAccountEndsTheSessions(t *testing.T) {
+	rig := newOAuthRig(t, rootUsers+bobUsers)
+	rig.linkBob("https://old.example o-1")
+	session := rig.gallery.sessions.start("bob")
+	postAs("root:rootpw", "/admin/users/bob/sign-in-link", nil).serve(rig.routes)
+	rig.signIn("oidc", rig.gallery.access().invites[0].Token)
+	if rig.bob().OIDC != rig.fake.id("oidc") || rig.gallery.sessions.user(session) != "" {
+		t.Errorf("bob = %+v, the session of the old account holds %q", rig.bob(), rig.gallery.sessions.user(session))
+	}
+}
+
 func TestTheOIDCButtonNamesTheIssuer(t *testing.T) {
 	newFakeProvider(t)
 	file := filepath.Join(t.TempDir(), "users.yml")
