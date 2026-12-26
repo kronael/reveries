@@ -41,7 +41,7 @@ storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
 extractor: {geoReverse: {geonames: ''}, image: {previewSizes: [16]}, apiServer: {url: %q}}
-server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
+server: {port: %d, importSources: true, watchSources: false}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 			filepath.Join(directory, "storage"),
 			filepath.Join(directory, "database.db"),

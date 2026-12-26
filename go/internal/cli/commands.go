@@ -187,11 +187,6 @@ func AllCommands() []Command {
 					Describe: "Limit amount of entry processing. 0 for no limit",
 				},
 				{
-					Name:     "print-entry",
-					Boolean:  true,
-					Describe: "Accepted and ignored",
-				},
-				{
 					Name:     "geo-server",
 					Describe: "Geo address server url",
 				},
@@ -357,11 +352,6 @@ func AllCommands() []Command {
 					Aliases:  []string{"rule", "R"},
 					Array:    true,
 					Describe: "IP whitelist rule in format type:network. E.g. allow:192.168.0/24 or deny:all. First matching rule wins.",
-				},
-				{
-					Name:     "open-browser",
-					Boolean:  true,
-					Describe: "Open browser on server start",
 				},
 				{
 					Name:     "import-sources",

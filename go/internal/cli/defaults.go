@@ -41,7 +41,6 @@ func ExpandConfigDefaults(
 		"concurrent": float64(0),
 		"skip":       float64(0),
 		"limit":      float64(0),
-		"printEntry": false,
 	})
 	expanded["image"] = withDefaults(extractor["image"], map[string]any{
 		"previewSizes":   []any{float64(1920), float64(1280), float64(800), float64(320), float64(128)},
@@ -81,7 +80,6 @@ func ExpandConfigDefaults(
 	config["server"] = withDefaults(config["server"], map[string]any{
 		"host":          "0.0.0.0",
 		"port":          float64(3000),
-		"openBrowser":   true,
 		"basePath":      "/",
 		"importSources": true,
 		"watchSources":  true,

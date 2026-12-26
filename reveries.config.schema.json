@@ -179,13 +179,6 @@
           "type": "string",
           "default": "{configDir}/{configPrefix}database.db"
         },
-        "maxMemory": {
-          "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-          "type": "number",
-          "examples": [
-            2048
-          ]
-        },
         "excludes": {
           "type": "array",
           "examples": [
@@ -551,11 +544,6 @@
               "description": "Maximum number of entries to process. 0 processes all entries",
               "type": "number",
               "default": 0
-            },
-            "printEntry": {
-              "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-              "type": "boolean",
-              "default": false
             }
           }
         }
@@ -607,13 +595,6 @@
             "https://acme.com/gallery"
           ],
           "type": "string"
-        },
-        "openBrowser": {
-          "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-          "examples": [
-            true
-          ],
-          "type": "boolean"
         },
         "auth": {
           "type": "object",
@@ -893,11 +874,6 @@
           "description": "Watch sources and import files on changes",
           "type": "boolean",
           "default": true
-        },
-        "api": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {}
         }
       }
     },

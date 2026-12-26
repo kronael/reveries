@@ -68,7 +68,6 @@ sed -i "s/^  apiServer:$/  geoReverse:\n    geonames: ''\n  apiServer:/" "$runti
   --config "$runtime_dir/reveries.config.yml" \
   --host 127.0.0.1 \
   --port "$port" \
-  --no-open-browser \
   --no-import-sources \
   --no-watch-sources \
   >"$runtime_dir/server.log" 2>&1 &

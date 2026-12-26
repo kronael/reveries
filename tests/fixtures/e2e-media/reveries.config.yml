@@ -23,6 +23,5 @@ webapp:
 server:
   host: 127.0.0.1
   port: __REVERIES_PORT__
-  openBrowser: false
   importSources: false
   watchSources: false

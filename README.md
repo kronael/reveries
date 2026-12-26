@@ -151,11 +151,6 @@ configuration file, not the working directory. In `data/reveries.config.yml`,
 `./photos` is `data/photos`. A path can also be absolute or start with `~`.
 Other relative paths resolve against the working directory.
 
-The keys `database.maxMemory`, `server.openBrowser` and
-`extractor.stream.printEntry`, and the flag `--print-entry`, are accepted and
-ignored. HomeGallery configurations carry them, and the schema rejects unknown
-keys.
-
 An instance normally keeps its photos, configuration, indexes, database,
 events, and extracted storage under one directory:
 
@@ -175,7 +170,6 @@ extractor:
 server:
   host: 127.0.0.1
   port: 49179
-  openBrowser: false
 webapp:
   title: Reveries
 ```

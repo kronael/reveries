@@ -35,16 +35,14 @@ type galleryConfig struct {
 }
 
 type serverConfig struct {
-	API                *struct{}   `json:"api"`
-	Port               *float64    `json:"port"`
-	Host               string      `json:"host"`
-	Key                string      `json:"key"`
-	Cert               string      `json:"cert"`
-	Prefix             string      `json:"prefix"`
-	BasePath           string      `json:"basePath"`
-	PublicURL          string      `json:"publicUrl"`
-	OpenBrowser        *bool       `json:"openBrowser"`
-	Auth               *authConfig `json:"auth"`
+	Port          *float64    `json:"port"`
+	Host          string      `json:"host"`
+	Key           string      `json:"key"`
+	Cert          string      `json:"cert"`
+	Prefix        string      `json:"prefix"`
+	BasePath      string      `json:"basePath"`
+	PublicURL     string      `json:"publicUrl"`
+	Auth          *authConfig `json:"auth"`
 	ImportSources *bool       `json:"importSources"`
 	WatchSources  *bool       `json:"watchSources"`
 }
@@ -128,7 +126,6 @@ type ruleConfig struct {
 type databaseConfig struct {
 	File            string   `json:"file"`
 	ExcludeFromFile string   `json:"excludeFromFile"`
-	MaxMemory       *float64 `json:"maxMemory"`
 	Excludes        []string `json:"excludes"`
 	SupportedTypes  []string `json:"supportedTypes"`
 }

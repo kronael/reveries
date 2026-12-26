@@ -219,11 +219,6 @@
               "description": "Maximum number of entries to process. 0 processes all entries",
               "type": "number",
               "default": 0
-            },
-            "printEntry": {
-              "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-              "type": "boolean",
-              "default": false
             }
           }
         }

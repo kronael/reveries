@@ -170,10 +170,8 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   cert: c.pem
   basePath: /
   publicUrl: https://example.test
-  openBrowser: false
   importSources: false
   watchSources: false
-  api: {}
   auth:
     users: [{username: a, password: b}]
     rules: [{type: allow, value: all}]
@@ -205,7 +203,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 		{"every database key", `database:
   file: d
   excludeFromFile: e
-  maxMemory: 512
   excludes: [a]
   supportedTypes: [image]
 `},
@@ -223,6 +220,27 @@ func TestReadGalleryConfigRejectsSupportedTypesString(t *testing.T) {
 	_, err := readGalleryConfig(writeConfig(t, "database: {supportedTypes: image}\n"), nil)
 	if err == nil || !strings.Contains(err.Error(), "configuration does not match") {
 		t.Errorf("err = %v, want configuration does not match", err)
+	}
+}
+
+func TestReadGalleryConfigRejectsRemovedKeys(t *testing.T) {
+	cases := []struct {
+		name   string
+		config string
+		key    string
+	}{
+		{"database.maxMemory", "database: {maxMemory: 512}\n", "maxMemory"},
+		{"extractor.stream.printEntry", "extractor: {stream: {printEntry: false}}\n", "printEntry"},
+		{"server.openBrowser", "server: {openBrowser: false}\n", "openBrowser"},
+		{"server.api", "server: {api: {}}\n", "api"},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := readGalleryConfig(writeConfig(t, test.config), nil)
+			if err == nil || !strings.Contains(err.Error(), test.key) {
+				t.Errorf("err = %v, want error naming %q", err, test.key)
+			}
+		})
 	}
 }
 

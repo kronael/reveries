@@ -52,13 +52,6 @@
           ],
           "type": "string"
         },
-        "openBrowser": {
-          "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-          "examples": [
-            true
-          ],
-          "type": "boolean"
-        },
         "auth": {
           "type": "object",
           "description": "Enable basic authentication users and ip whitelist rules which require no authentication",
@@ -323,11 +316,6 @@
           "description": "Watch sources and import files on changes",
           "type": "boolean",
           "default": true
-        },
-        "api": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {}
         }
       }
     }

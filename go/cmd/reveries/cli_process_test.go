@@ -236,7 +236,7 @@ storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
 extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
-server: {host: 127.0.0.1, port: %d, openBrowser: false}
+server: {host: 127.0.0.1, port: %d}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), filepath.Join(directory, "database.db"),
 		filepath.Join(directory, "events.db"), port)
@@ -290,7 +290,7 @@ database: {file: %q}
 events: {file: %q}
 extractor: {geoReverse: {geonames: ''}, apiServer: {url: %q}}
 pluginManager: {plugins: [{url: %q}]}
-server: {host: 127.0.0.1, port: %d, openBrowser: false}
+server: {host: 127.0.0.1, port: %d}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), filepath.Join(directory, "database.db"),
 		filepath.Join(directory, "events.db"), core.URL, dependent.URL, port)
@@ -322,7 +322,7 @@ storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
 extractor: {geoReverse: {geonames: ''}, apiServer: {url: %q}}
-server: {host: 127.0.0.1, port: %d, openBrowser: false}
+server: {host: 127.0.0.1, port: %d}
 `, filepath.Join(directory, "photos"), filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), filepath.Join(directory, "database.db"),
 		filepath.Join(directory, "events.db"), service.URL, availablePort(t))
@@ -497,7 +497,6 @@ storage:
 server:
   host: 127.0.0.1
   port: %d
-  openBrowser: false
   importSources: false
   watchSources: false
 logger:

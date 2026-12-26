@@ -56,6 +56,7 @@
 - `scripts/migrate-to-siglip.sh` — run `reveries extract` and `reveries database create` directly as documented in `docs/MIGRATION.md`.
 - `POST /text-embed` — semantic search embeds queries on the server.
 - `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.
+- `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.
 
 ## [v0.1.8] — 20261207
 

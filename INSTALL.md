@@ -54,7 +54,6 @@ extractor:
 server:
   host: 127.0.0.1
   port: 49179
-  openBrowser: false
 webapp:
   title: Reveries
 ```

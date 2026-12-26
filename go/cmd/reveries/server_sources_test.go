@@ -236,7 +236,7 @@ storage: {dir: %q}
 database: {file: %q}
 events: {file: %q}
 extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
-server: {importSources: true, watchSources: true, openBrowser: false}
+server: {importSources: true, watchSources: true}
 `, sourceDir, filepath.Join(directory, "photos.idx"),
 		filepath.Join(directory, "storage"), databaseFile,
 		filepath.Join(directory, "events.db"))

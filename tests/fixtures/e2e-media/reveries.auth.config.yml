@@ -23,7 +23,6 @@ webapp:
 server:
   host: 127.0.0.1
   port: __AUTH_PORT__
-  openBrowser: false
   importSources: false
   watchSources: false
   publicUrl: https://gallery.localhost:__PASSKEY_PORT__/

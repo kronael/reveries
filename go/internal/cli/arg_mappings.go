@@ -57,7 +57,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "concurrent", Path: "extractor.stream.concurrent"},
 		{Arg: "skip", Path: "extractor.stream.skip"},
 		{Arg: "limit", Path: "extractor.stream.limit"},
-		{Arg: "printEntry", Path: "extractor.stream.printEntry"},
 		{
 			Arg: "useNative", Path: "extractor.useNative",
 			Transform: ArgTransformSplitList,
@@ -84,7 +83,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "cert", Path: "server.cert"},
 		{Arg: "prefix", Path: "server.prefix"},
 		{Arg: "basePath", Path: "server.basePath"},
-		{Arg: "openBrowser", Path: "server.openBrowser"},
 		{Arg: "apiServer", Path: "extractor.apiServer.url"},
 		{Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout"},
 		{Arg: "user", Path: "server.auth.users", Add: true, Transform: ArgTransformUsers},

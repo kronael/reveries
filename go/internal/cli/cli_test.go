@@ -760,13 +760,13 @@ func TestMapArgsWritesFalsyArguments(t *testing.T) {
 		map[string]any{"flag": false, "empty": ""},
 		config,
 		[]CommandArgMapping{
-			{Arg: "flag", Path: "server.openBrowser"},
+			{Arg: "flag", Path: "server.watchSources"},
 			{Arg: "empty", Path: "server.basePath"},
 		},
 	)
 
 	server := config["server"].(map[string]any)
-	if server["openBrowser"] != false || server["basePath"] != "" {
+	if server["watchSources"] != false || server["basePath"] != "" {
 		t.Errorf("server = %v, want the falsy arguments written", server)
 	}
 }

@@ -96,7 +96,6 @@ type configuredExtractor struct {
 		Concurrent float64 `json:"concurrent"`
 		Skip       float64 `json:"skip"`
 		Limit      float64 `json:"limit"`
-		PrintEntry bool    `json:"printEntry"`
 	} `json:"stream"`
 	Image struct {
 		PreviewSizes   []float64 `json:"previewSizes"`

@@ -123,13 +123,6 @@
           "type": "string",
           "default": "{configDir}/{configPrefix}database.db"
         },
-        "maxMemory": {
-          "description": "Reveries accepts this key and ignores it. HomeGallery configurations carry it.",
-          "type": "number",
-          "examples": [
-            2048
-          ]
-        },
         "excludes": {
           "type": "array",
           "examples": [

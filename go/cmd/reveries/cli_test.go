@@ -43,7 +43,7 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 
 func TestCLIParsesAliasesAndOptions(t *testing.T) {
 	invocation, err := parseCLI([]string{
-		"serve", "-c", "gallery.yml", "--port", "4567", "--no-open-browser",
+		"serve", "-c", "gallery.yml", "--port", "4567",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -56,9 +56,6 @@ func TestCLIParsesAliasesAndOptions(t *testing.T) {
 	}
 	if invocation.values["port"] != float64(4567) {
 		t.Errorf("port = %v", invocation.values["port"])
-	}
-	if invocation.values["openBrowser"] != false {
-		t.Errorf("openBrowser = %v", invocation.values["openBrowser"])
 	}
 }
 
@@ -230,15 +227,14 @@ func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
 	err := runCLI(context.Background(), []string{
 		"--log-level", "silent", "--log-file", logFile,
 		"server", "--config", configFile, "--host", "127.0.0.1",
-		"--port", "4321", "--prefix", "/gallery", "--no-open-browser",
+		"--port", "4321", "--prefix", "/gallery",
 	}, runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if launch.Config == nil || launch.Config.Server.Host != "127.0.0.1" ||
 		launch.Config.Server.Port == nil || *launch.Config.Server.Port != 4321 ||
-		launch.Config.Server.Prefix != "/gallery" ||
-		launch.Config.Server.OpenBrowser == nil || *launch.Config.Server.OpenBrowser {
+		launch.Config.Server.Prefix != "/gallery" {
 		t.Fatalf("prepared server = %+v", launch.Config)
 	}
 	if len(launch.Config.Logger) != 2 || launch.Config.Logger[0].Level != "silent" ||

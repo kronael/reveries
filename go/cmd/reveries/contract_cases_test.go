@@ -203,7 +203,6 @@ extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}
 server:
   host: 127.0.0.1
   port: %d
-  openBrowser: false
   importSources: false
   watchSources: false
 `, filepath.Join(values["{{FIXTURES}}"], "gallery", "storage"),
