@@ -32,6 +32,7 @@ func SetDatabaseDefaults(
 		}
 	}
 	config["database"] = database
+	ensurePluginManager(config)
 }
 
 // sourceIndices reports the index of every source the build reads. A source
@@ -117,4 +118,11 @@ func SetExtractorDefaults(config map[string]any) {
 		}
 	}
 	config["extractor"] = extractor
+	ensurePluginManager(config)
+}
+
+func ensurePluginManager(config map[string]any) {
+	if _, ok := config["pluginManager"].(map[string]any); !ok {
+		config["pluginManager"] = map[string]any{}
+	}
 }
