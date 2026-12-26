@@ -124,9 +124,6 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	if err := checkEmptyAuth(config); err != nil {
 		return nil, err
 	}
-	if err := checkRemovedForms(config); err != nil {
-		return nil, err
-	}
 	if err := ValidateSchema(config); err != nil {
 		return nil, err
 	}
@@ -206,26 +203,6 @@ func checkEmptyAuth(config map[string]any) error {
 	if section, ok := auth.(map[string]any); present && (auth == nil || ok && len(section) == 0) {
 		return errors.New("server.auth is empty, so the gallery would be open to everyone:" +
 			" set server.auth.usersFile, or remove server.auth")
-	}
-	return nil
-}
-
-func checkRemovedForms(config map[string]any) error {
-	server, _ := config["server"].(map[string]any)
-	auth, _ := server["auth"].(map[string]any)
-	if _, present := auth["users"]; present {
-		return errors.New("server.auth.users is not read: put the users into the file named by" +
-			" server.auth.usersFile, each with username and password")
-	}
-	rules, _ := auth["rules"].([]any)
-	for index, rule := range rules {
-		written, _ := rule.(map[string]any)
-		_, kind := written["type"]
-		_, value := written["value"]
-		if kind || value {
-			return fmt.Errorf("server.auth.rules[%d] is written with type and value:"+
-				" write it as - allow: <address> or - deny: <address>", index)
-		}
 	}
 	return nil
 }

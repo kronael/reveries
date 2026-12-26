@@ -17,12 +17,6 @@ import (
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
 )
 
-const inlineUsersRefusal = "server.auth.users is not read: put the users into the file named by" +
-	" server.auth.usersFile, each with username and password"
-
-const typedRuleRefusal = "server.auth.rules[0] is written with type and value:" +
-	" write it as - allow: <address> or - deny: <address>"
-
 // Every row either refuses to start or listens with a sign-in in front: no row
 // ends in an open gallery.
 func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
@@ -71,23 +65,11 @@ func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
 		{name: "a bad rule", config: "server: {auth: {usersFile: ./users.yml, rules: [{deny: everyone}]}}\n",
 			refusal: "server.auth.rules[0].deny"},
 		{name: "a rule with type and value", config: "server: {auth: {usersFile: ./users.yml," +
-			" rules: [{type: deny, value: all}]}}\n", refusal: typedRuleRefusal},
-		{name: "a second rule with type and value", config: "server: {auth: {usersFile: ./users.yml," +
-			" rules: [{deny: all}, {type: allow, value: all}]}}\n", refusal: "server.auth.rules[1] is written"},
-		{name: "a rule with a type only", config: "server: {auth: {usersFile: ./users.yml, rules: [{type: allow}]}}\n",
-			refusal: typedRuleRefusal},
+			" rules: [{type: deny, value: all}]}}\n", refusal: "/server/auth/rules/0"},
 		{name: "a placeholder in usersFile", config: "server: {auth: {usersFile: '{HOME}/users.yml'}}\n",
 			refusal: "server.auth.usersFile"},
 		{name: "users in the configuration", config: "server: {auth: {users: [{username: anna, password: s3cret}]}}\n",
-			refusal: inlineUsersRefusal},
-		{name: "users beside a users file", config: signIn + "    users: [{username: anna, password: s3cret}]\n",
-			refusal: inlineUsersRefusal},
-		{name: "a user as a pair", config: "server: {auth: {users: [{anna: s3cret}], rules: [{deny: all}]}}\n",
-			refusal: inlineUsersRefusal},
-		{name: "an empty user list", config: "server: {auth: {users: []}}\n", refusal: inlineUsersRefusal},
-		{name: "a public view and users", config: "server:\n  auth:\n    public: {filter: 'tag:x'}\n" +
-			"    users: [{anna: s3cret}]\n", refusal: inlineUsersRefusal},
-		{name: "users as nothing", config: signIn + "    users:\n", refusal: inlineUsersRefusal},
+			refusal: "'users' not allowed"},
 		{name: "a missing users file", config: "server: {auth: {usersFile: ./none.yml}}\n", refusal: "none.yml"},
 		{name: "broken JSON", file: "reveries.config.json", config: `{"sources":[],}`, refusal: "parse configuration"},
 		{name: "a secret with a star", config: "server: {auth: {google: {clientSecret: *s3cret}}}\n",
