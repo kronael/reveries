@@ -1,20 +1,31 @@
 # Reveries query language
 
-Reveries runs the HomeGallery query language in Go. The browser sends query
-strings and renders the returned pages. The server owns parsing, filtering,
-vector comparisons, and ordering.
+Try `red boat tag:harbor`. The gallery looks for red boats among photos
+tagged `harbor`. To search only what the picture shows, use
+`semantic:"red boat" tag:harbor`.
 
 ## Where a query runs
 
-| Entry point | Query behavior |
-| --- | --- |
-| `GET /api/search.json` and `/api/suggest.json` | Bare text matches names, tags, folders, places, dates and text in the photo, and what a picture shows. Structured fields filter metadata |
-| `GET /api/database.json?q=...` | Filters before paging. Bare text searches flattened metadata. `semantic:` requests a text embedding |
-| MCP `search` | Uses the database API contract |
+Go parses HomeGallery queries and filters and sorts the results before paging.
+The browser sends the query as written. The route determines what plain words mean.
 
-The [search transforms](go/internal/server/search_query.go),
-[database handler](go/cmd/reveries/database.go), and
-[query executor](go/internal/server/query_executor.go) define these boundaries.
+- [`GET /api/database.json?q=...`](go/cmd/reveries/database.go) and MCP `search`
+  search [metadata](go/internal/query/stringify_entry.go). This includes the
+  first ten characters of the ID and date, type, camera make and model,
+  first filename, description, place fields, tags, objects, face expressions
+  and ages by decade. Use `semantic:` to search pictures.
+- [`GET /api/search.json` and `/api/suggest.json`](go/internal/server/search_query.go)
+  also search text in the photo and compare the picture with your words.
+  The example above needs the tag and either a text or a picture match.
+
+For a text match, each word must start a word in the entry. Case and accents
+do not matter. Words shorter than three letters must match a whole word.
+English and Czech month names match the month of the entry date.
+
+If inference is off, down or takes more than five seconds, plain words still
+find text. An incompatible vector rules out a picture match for that entry.
+The search page carries a `notice` and the server skips caching these results.
+Explicit `semantic:` queries fail when inference fails.
 
 ## Examples
 
@@ -28,9 +39,9 @@ ratio:landscape and width >= 3000
 semantic:"sunset at beach" and not type:video
 ```
 
-Whitespace between expressions means AND. Use `and`, `or`, `not`, and parentheses when a mixed expression must be clear.
-The parser completes explicit OR groups before it applies a whitespace AND.
-For example, `tag:a or tag:b type:image` means `(tag:a or tag:b) and type:image`.
+A space between expressions means `and`. Use parentheses with `and`, `or`
+and `not` to make groups clear. The parser groups explicit `or` before it
+applies a space. So `tag:a or tag:b type:image` means `(tag:a or tag:b) and type:image`.
 
 Keywords accept all-lowercase or all-uppercase spelling. Mixed forms such as `Order BY` do not parse.
 Field names are case-sensitive. Use the spelling in the tables below.
@@ -46,11 +57,9 @@ See the [parser](go/internal/query/parser.go) and its
 | `~` | Contains | `id`, text metadata, file fields, `tag`, and `object` |
 | `<`, `<=`, `>`, `>=` | Numeric or date comparison | Date parts, `date`, dimensions, `iso`, ratio, duration, coordinates, and file size |
 
-The parser accepts every comparison symbol for every identifier.
-The executor supports only the combinations in this reference.
-Unsupported combinations follow the [unknown-expression behavior](#errors-and-unknown-expressions).
-Semantic search requires `semantic:`.
-`semantic = "text"` does not request an embedding.
+The [executor](go/internal/server/query_executor.go) checks the operator and
+value even when the parser accepts the expression. For example, only
+`semantic:` requests an embedding. See [errors](#errors-and-unknown-expressions).
 
 ## Fields
 
@@ -80,14 +89,14 @@ Semantic search requires `semantic:`.
 | `tag` | Any tag on the entry. Comparisons are case-insensitive | `=`, `!=`, `~` |
 | `object` | Any detected object class. Comparisons are case-insensitive | `=`, `!=`, `~` |
 
-A tag named `@<user>/<name>` belongs to that user. Query it with its full
-stored name, for example `tag:"@alice/summer"`. Following controls which tags
-the browser shows, not which tags a query can match.
+Search for a personal tag by its full name, as in `tag:"@user/summer"`.
+[Following](ARCHITECTURE.md#events-and-tags) affects display only.
 
 The `ratio` shortcuts are `panorama` for greater than 2, `landscape` for greater than 1,
 `square` for exactly 1, and `portrait` for less than 1.
 A shortcut accepts only `:` and `=`. With `!=`, `<`, `<=`, `>` or `>=` it returns HTTP 400.
 Use a number for those comparisons, as in `ratio > 1`.
+
 Use `date = 2024-06-15` for one day. Use `year:2024` or `month:6` for a date part.
 `location` joins its four comparisons with OR for every operator.
 Use `not location:value` to exclude a location because `location != value` can match when any component differs.
@@ -107,18 +116,18 @@ tags in (sea, alps, "family trip")
 tags all in (vacation sunny)
 ```
 
-No other core field implements list membership.
-Use singular `tag` for one direct comparison.
-See the [list filters](go/internal/query/filters.go).
+Only `tags` supports lists. Use singular `tag` to compare one value.
 
-`key in [low:high]` includes both limits, with one exception for `date`.
-A `date` limit compares as text with the entry's full `YYYY-MM-DD` value.
-A short upper limit leaves out the dates it contains, because `2025-03-01` sorts after `2025`.
-`date in [2024:2025]` and `date <= 2025` drop every date in 2025.
-Write `[2024:2026]` or a full date such as `[2024:2025-12-31]`.
-Date parts compare as numbers, so `year in [2024:2025]` includes 2025.
-Ranges support `date`, date parts, file size, dimensions, ISO, ratio, duration, and coordinates.
-Aliases for those fields also work.
+### Ranges include both ends
+
+The [parser rules](go/internal/query/rules.go) turn `key in [low:high]` into
+`>= low and <= high`. Dates compare as text against the full `YYYY-MM-DD`.
+A short upper limit can exclude an entire year. For example, `2025-03-01`
+sorts after `2025`, so both `date in [2024:2025]` and `date <= 2025` omit 2025.
+
+Use `[2024:2026]` or `[2024:2025-12-31]`. Date parts compare as numbers,
+so `year in [2024:2025]` includes 2025. Ranges also work for file size,
+dimensions, ISO, ratio, duration, coordinates and their aliases.
 
 ```text
 date in [2024-01-01:2024-12-31]
@@ -126,9 +135,6 @@ filesize in [1MB:20MB]
 longitude in [-10.5:12.25]
 duration in ["1:00":"2:30"]
 ```
-
-The native [transform rules](go/internal/query/rules.go) rewrite a range as
-`>= low and <= high`.
 
 ## Functions
 
@@ -154,12 +160,8 @@ See the native [function filters](go/internal/query/filters.go).
 
 ## Values and quoting
 
-Use matching single or double quotes around a value that contains whitespace. Also quote a value
-that contains query punctuation such as `:`, `,`, parentheses, or brackets. Quote a value that is
-also a keyword. The parser removes the outer quotes. A backslash before the outer quote mark puts
-that mark into the value, as in `tag:"Anna's \"big\" day"`. Inside quotes a backslash may stand only
-before that mark, another backslash, `r` or `n`, and those last three stay as written. Before
-anything else, the quotes are not read as quotes: they stay part of the value, and a space ends it.
+Quote a keyword or a value containing whitespace or punctuation such as
+`:`, `,`, parentheses or brackets. Use matching single or double quotes.
 
 ```text
 city:"New York"
@@ -169,10 +171,13 @@ tag:"order"
 ```
 
 Bare file values can contain slashes, as in `file:vacation/sunset.JPG`.
-Suggestion rows, entry `tagQueries` and entry `dayQuery` supply ready query strings. Use those
-strings unchanged. A stored name that the grammar cannot represent produces a
-visible suggestion error or a per-tag entry error. Let the HTTP client encode
-the complete API query:
+To include the surrounding quote mark in a value, escape it, as in
+`tag:"a \"big\" day"`. A backslash can also precede another backslash,
+`r` or `n`. Those pairs stay as written. Any other escape makes the quotes
+literal characters, so a space ends the value.
+
+Send suggestion queries, `tagQueries` and `dayQuery` unchanged. Let the HTTP
+client encode the complete query.
 
 ```sh
 curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
@@ -180,6 +185,12 @@ curl --get --data-urlencode 'q=tag:"summer trip" and year:2024' \
 ```
 
 ## Ordering
+
+The search and suggestion routes normally show the oldest photo first,
+including for year, similar-image and face searches. With bare words or
+`semantic:` they use relevance. Text matches come first, oldest first.
+Pictures follow by best similarity, then oldest first. The database API
+keeps catalogue order unless a query or plugin sets another order.
 
 Put one `order by` clause at the end of the query.
 The supported core keys are `date`, `filename`, `mtime`, `ctime`, `updated`,
@@ -198,21 +209,27 @@ Keys and counts default to descending order. `filename` defaults to ascending.
 Add `asc` or `desc` to override the default.
 `random` shuffles the results and ignores a direction.
 
-`date` uses the stored photo date, which comes from EXIF or falls back to the
-indexed modification time. `filename` compares the primary file's basename,
-including the extension, in lowercase lexical order. `mtime` and `ctime` use the
-primary file's indexed modification time and file status change time.
-These four keys place missing values last in either direction and break ties
-by basename, source index, full filename, and entry ID in ascending order.
-The other comparable keys use the entry date as a tie breaker in the same direction.
+### How photo order breaks ties
 
-Search and suggestion routes order a query with bare words or `semantic:` by
-relevance when it has no order clause: entries whose text matched come first,
-oldest first, then the rest by picture similarity. Every other query, including
-year, similar-image, and face searches, gets `order by date asc`. The database
-API preserves catalogue order when no plugin adds an order.
-The semantic plugin also accepts `order by semantic` with a semantic comparison.
-It defaults to descending similarity. An explicit `asc` reverses that order.
+`date` compares the stored EXIF date or the indexed modification time if
+the photo has no capture date. A date in the filename plays no part.
+`filename` compares the lowercase basename with its extension in UTF-16 order.
+For example, `IMG_10.jpg` precedes `IMG_2.jpg`.
+`mtime` and `ctime` compare [indexed times](ARCHITECTURE.md#persisted-contracts)
+numerically. All file keys here use `files[0]`.
+
+Empty names or dates, absent primary files and non-finite or absent times
+sort last in both directions. Ties, including two missing values, use
+the lowercase basename (missing last), source index, full filename and
+entry ID, all ascending in UTF-16 order. For the last three, missing means
+an empty string. This keeps pages, the viewer and slides in the same order.
+Other comparable keys break ties by entry date in the requested direction.
+
+### Rank pictures by similarity
+
+Database semantic queries default to descending similarity. Use `order by semantic`
+with a semantic comparison or add `asc` to reverse it. Use `order by similar`
+for descending score and `order by face` for ascending distance.
 
 ```text
 semantic:"red boat" order by semantic desc
@@ -230,6 +247,10 @@ See [ordering](go/internal/query/order_by.go) and
 | `face:<entry-id-prefix>.<face-index>` | Compares the selected zero-based face descriptor against matching models |
 | `story:"<key>"` | Matches the photos of one [story](#stories) |
 
+A seed is the photo or face you want to match. The browser supplies the seed
+and the server applies the same user filter to it as to the results.
+Hidden or missing seeds match nothing. Use a full ID to avoid ambiguity.
+
 The face that seeds a People group finds that group's photos. Every other face
 finds the photos within its model's distance. An Unnamed person card in People
 opens the face search of its seed. A named
@@ -237,12 +258,29 @@ People card opens its `person/<name>` tag query. An explicitly merged card
 opens `person:<merge-id>`, which selects the stored members still present and
 photos in the matched groups. Undoing the merge empties this query.
 
-These keys run on server query routes. Browser routes supply the seed terms
-for similar-image and face searches. The seed resolves through the same user
-filter as the results. Hidden or missing seeds produce no matches.
-Configured user filters cannot contain similar or face seeds, or `story:`.
-That includes the public filter, the filter of an invite and the filter of an
-album link.
+User filters, including those for public views, invites and album links,
+cannot use `semantic:`, `similar:`, `face:` or `story:`. A filter must work
+without calling inference or relying on a result it controls.
+
+### Which vectors can match
+
+Image and text embeddings must agree on model, version, revision and dimensions.
+Two missing revisions match. SigLIP includes the checkpoint revision in
+`version`. An entry without an embedding cannot match a description.
+An explicit semantic query reports an incompatible entry and the conflicting
+identities. Similar-image search can fall back to two legacy `similarityHash`
+values. It never compares one with a SigLIP vector.
+
+Face descriptors need the same full `descriptorModel` and dimensions.
+A missing name means `face-api`. See [People](ARCHITECTURE.md#people-adds-faces-to-groups)
+for the strict distance thresholds and the SFace animal exclusion.
+An unsupported seed model gives HTTP 400.
+
+See [semantic preparation](go/internal/server/semantic.go),
+[media queries](go/internal/server/media_query.go),
+[vector identity](go/internal/query/vectors.go), and
+[metadata text](go/internal/query/stringify_entry.go).
+[HTTP plugins](ARCHITECTURE.md#extension-model) cannot add query keys or browser handlers.
 
 ### Stories
 
@@ -263,79 +301,32 @@ say which photos each story holds.
 The key is matched exactly, letter case included. A key that names no story
 matches no photo. See [story cutting](go/internal/stories/stories.go).
 
-Database-route bare text searches flattened metadata: short ID, type, date,
-camera and location text, first filename, tags, objects, face expressions, and
-face age decades.
-
-Search-route bare text matches an entry in either of two ways. For `red boat
-tag:harbor`, the tag filter applies and an entry also needs one of:
-
-- Every word starts a word of that same metadata text, ignoring case and
-  diacritics. A word shorter than three letters must be a whole word. A month
-  name, English or Czech, matches the month of the entry date.
-- Its picture is similar to `red boat`, as `semantic:` decides it.
-
-When no embedding arrives within five seconds, the service is down or not
-configured, or a stored embedding is incompatible, the answer matches the text
-alone and its `notice` field says so. Such an answer is not cached. An explicit
-`semantic:` term still fails instead.
-
-Search-route text that does not parse, holds a letter or digit, and holds none
-of `:`, `=`, `<`, `>`, `~` is searched as words, so `Anna, Petr` is no error.
-
-Semantic and similar-image embedding comparisons require equal model, version, optional
-revision, and dimensions. Both absent revision fields match. Python's native
-SigLIP `version` contains the checkpoint revision. See
-[persisted compatibility](ARCHITECTURE.md#persisted-contracts).
-
-Face descriptors require equal full `descriptorModel` and dimensions. Missing
-model names mean `face-api`. The model name without its `@` revision selects
-the threshold; matching still requires the full identity. SFace search skips a face
-centered inside a detected animal box unless a person box also covers its center.
-
-| Model | Accepted distance |
-| --- | --- |
-| `face-api` | Below `0.55` |
-| `opencv/face_recognition_sface` | Below `1.128` |
-
-An unsupported seed model returns HTTP 400. Database semantic queries default
-to descending similarity. To rank media seeds, use `order by similar` for
-descending score or `order by face` for ascending distance. Search-route date
-ordering applies unless an explicit order selects a different key.
-See [semantic preparation](go/internal/server/semantic.go),
-[media queries](go/internal/server/media_query.go),
-[vector identity](go/internal/query/vectors.go), and
-[metadata text](go/internal/query/stringify_entry.go).
-
-HTTP plugins are configured only by base URL. They declare extraction
-capabilities, schemas, and entry field paths through `GET /plugin.json`. They do
-not ship mapper code, add query keys or add browser handlers. See the [service
-adapter](go/internal/plugins/service.go) and the
-[query executor](go/internal/server/query_executor.go).
-
 ## Errors and unknown expressions
 
-A syntax error stops execution and returns HTTP 400, apart from the plain text
-that [search routes read as words](#prepared-query-keys). The message names the
-line and column of the first mistake, such as `unexpected ")" at line 1, column
-5`, and quotes at most 100 characters of the query. Browse and search show it in one
-sentence: `Search could not read this: unexpected ")" at line 1, column 5.` The
-browser shows an alert with a retry action. Unsupported comparisons and `key:value` expressions
-also fail with HTTP 400, including `unknown:value tag:holiday` and
-`not unknown:value`.
+On search routes, input that fails to parse can still work as plain words.
+It needs a letter or digit and none of `:`, `=`, `<`, `>`, `~`.
+For example, `red, green` is a search.
 
-A query of more than 65,536 bytes, or with more than 500 conditions, returns
-HTTP 400, and so does one that searches for more than 32 things at once: `semantic:`,
-`similar:`, `face:` and, with inference configured, each search for words, such
-as the words between two `or`. A condition is a word, a comparison, a list, a range or a function;
-the values of a list are not counted. On the search routes, text read as
-[plain words](#prepared-query-keys) is one condition.
+Other syntax errors return HTTP 400 with the first line and column and up to
+100 characters of the query. Browse and search show the same message, such as
+`Search could not read this: unexpected ")" at line 1, column 5.`
+The browser shows an alert and offers Retry.
 
-`/api/database.json` accepts one `q` parameter. A repeated `q` returns HTTP 400.
+The following limits each give HTTP 400 if exceeded.
 
-A list, `exists` or `count` expression that no table or plugin serves also
-fails with HTTP 400. An unknown order key uses a constant score and falls back
-to date ordering.
+- One `q` parameter on `/api/database.json`.
+- 65,536 bytes and 500 conditions. A word, comparison, list, range or function
+  counts once. List values do not count separately. A failed parse read as
+  plain words counts once.
+- 32 picture comparisons. Count each `semantic:`, `similar:` and `face:`.
+  With inference configured, also count each group of search words,
+  such as the words between two `or` operators.
+
+Unsupported comparisons, lists, `exists` and `count` also give HTTP 400,
+even in `unknown:value tag:holiday` or `not unknown:value`.
+Comparison errors include `Unknown cmp mapping. key=<key>, op=<op>`.
+The database route adds `Failed to filter database with query`.
+An unknown sort key uses a constant score and falls back to date order.
 Plugin preparation can reject a query, including a failed embedding request.
 
 Use documented expressions and check representative results. See
