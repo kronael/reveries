@@ -1,15 +1,5 @@
 ## Open
 
-### RV262 — Zoom on a photo in Trash asks for an original the server refuses (2026-12-26)
-
-The viewer loads the original of a downloadable source when zoomed
-(`packages/webapp/src/single/MediaViewImage.tsx`, `getMediaPreviews`), and
-`/api/sources` answers 404 for a photo in Trash, so the zoomed photo stays at
-preview size. Read from the code, not reproduced.
-
-- **Severity:** low
-- **Status:** open, no fix yet.
-
 ### RV263 — A photo taken near midnight can open the list of the neighbouring day (2026-12-26)
 
 The web shows a photo's time in the zone of the browser

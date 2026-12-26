@@ -104,7 +104,7 @@ function getRequiredSize(rect: {width: number, height: number}, media: {width: n
 function useZoomableSrc(imgRect: DOMRect | null, media: any, downloadableIndices: string[], zoomFactor: number, initialSrc: string) {
   const [src, setSrc] = useState(initialSrc)
   const best = imgRect && media?.width && media?.height ? getRequiredMediaPreview(
-    getMediaPreviews(media, zoomFactor > 1 ? downloadableIndices : []), getRequiredSize(imgRect, media, zoomFactor))?.url : undefined
+    getMediaPreviews(media, zoomFactor > 1 && !media.inTrash ? downloadableIndices : []), getRequiredSize(imgRect, media, zoomFactor))?.url : undefined
 
   useEffect(() => {
     if (!best || best === src) return

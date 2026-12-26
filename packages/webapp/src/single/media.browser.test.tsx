@@ -114,6 +114,19 @@ describe('media elements', () => {
     await waitFor(() => expect(originals).toEqual(['/api/sources/Camera%20roll/Trips/Summer%20image.jpg']))
   })
 
+  it('asks for no original of a zoomed photo in Trash', async () => {
+    const originals: string[] = []
+    worker.use(http.get('*/api/sources/*', ({request}) => {
+      originals.push(new URL(request.url).pathname)
+      return new HttpResponse(null, {status: 404})
+    }))
+    window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
+    render(<div style={{width: 1000, height: 700}}><MediaViewImage zoomFactor={2} showAnnotations={false} onError={() => {}}
+      media={imageEntry({previews: ['image-preview-320.jpg'], inTrash: true})} /></div>)
+    await new Promise(resolve => setTimeout(resolve, 200))
+    expect(originals).toEqual([])
+  })
+
   it('chooses nearest previews independent of server ordering', () => {
     const previews = ['image-preview-128.jpg', 'image-preview-512.jpg', 'image-preview-1920.jpg']
     for (const input of [previews, [...previews].reverse()]) {
