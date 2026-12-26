@@ -24,3 +24,35 @@ func TestFaceProjectionOmitsUnmeasuredAttributes(t *testing.T) {
 		t.Fatalf("descriptor identity=%v", faces[0])
 	}
 }
+
+// Only a large enough face that looks at the camera has a clearness.
+func TestFaceClearness(t *testing.T) {
+	// Eyes 20 apart in a picture 1000 long, the nose in the middle.
+	points := func(eyes, nose float64) map[string]any {
+		var values []any
+		for _, point := range [][2]float64{{0, 0}, {eyes, 0}, {eyes/2 + nose, 10},
+			{2, 20}, {18, 20}} {
+			values = append(values, map[string]any{"x": point[0], "y": point[1]})
+		}
+		return map[string]any{"refPointsForAlignment": values}
+	}
+	for _, test := range []struct {
+		name      string
+		landmarks map[string]any
+		want      float64
+	}{
+		{"frontal", points(20, 0), 0.93},
+		{"eyes at 1.5% of the longer side", points(15, 0), 0.93},
+		{"small", points(14.9, 0), 0},
+		{"nose 0.7 of the way to an eye", points(20, 7), 0.93},
+		{"turned", points(20, -7.1), 0},
+		{"no points", nil, 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			face := map[string]any{"landmarks": test.landmarks}
+			if got := faceClearness(face, 0.93, 1000); got != test.want {
+				t.Fatalf("clearness = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

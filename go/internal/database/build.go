@@ -687,6 +687,9 @@ func normalizeFaces(raw any) []map[string]any {
 			"width": round(boxWidth/width, 2), "height": round(boxHeight/height, 2),
 			"descriptorModel": model, "descriptor": descriptorValues(face["descriptor"]),
 		}
+		if clearness := faceClearness(face, score, max(width, height)); clearness > 0 {
+			mapped["clearness"] = round(clearness, 3)
+		}
 		if age, ok := number(face["age"]); ok {
 			mapped["age"] = round(age, 1)
 		}
@@ -696,6 +699,36 @@ func normalizeFaces(raw any) []map[string]any {
 		result = append(result, mapped)
 	}
 	return result
+}
+
+const (
+	minEyeDistance = 0.015
+	maxFaceTurn    = 0.7
+)
+
+func faceClearness(face map[string]any, score, pictureSide float64) float64 {
+	landmarks, _ := face["landmarks"].(map[string]any)
+	points, _ := landmarks["refPointsForAlignment"].([]any)
+	if len(points) != 5 {
+		return 0
+	}
+	var x, y [3]float64
+	for index := range x {
+		point, _ := points[index].(map[string]any)
+		x[index], _ = number(point["x"])
+		y[index], _ = number(point["y"])
+	}
+	eyesX, eyesY := x[1]-x[0], y[1]-y[0]
+	distance := math.Hypot(eyesX, eyesY)
+	if distance < minEyeDistance*pictureSide {
+		return 0
+	}
+	noseX, noseY := x[2]-(x[0]+x[1])/2, y[2]-(y[0]+y[1])/2
+	turn := 2 * math.Abs(noseX*eyesX+noseY*eyesY) / (distance * distance)
+	if turn > maxFaceTurn {
+		return 0
+	}
+	return score
 }
 
 func topExpressions(raw any) []string {

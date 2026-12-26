@@ -19,12 +19,13 @@ type Embedding struct {
 }
 
 type Face struct {
-	Model  string
-	Vector Vector
-	X      float64
-	Y      float64
-	Width  float64
-	Height float64
+	Model     string
+	Vector    Vector
+	X         float64
+	Y         float64
+	Width     float64
+	Height    float64
+	Clearness float64
 }
 
 func ParseVector(value any) (Vector, bool) {
@@ -122,6 +123,7 @@ func facesOf(fields map[string]any) []Face {
 		y, yOK := value["y"].(float64)
 		width, _ := value["width"].(float64)
 		height, _ := value["height"].(float64)
+		clearness, _ := value["clearness"].(float64)
 		baseModel, _, _ := strings.Cut(model, "@")
 		if baseModel == "opencv/face_recognition_sface" && xOK && yOK && width > 0 && height > 0 &&
 			animalAt(objects, x+width/2, y+height/2) {
@@ -129,7 +131,7 @@ func facesOf(fields map[string]any) []Face {
 		}
 		faces[index] = Face{
 			Model: model, Vector: vector,
-			X: x, Y: y, Width: width, Height: height,
+			X: x, Y: y, Width: width, Height: height, Clearness: clearness,
 		}
 	}
 	return faces

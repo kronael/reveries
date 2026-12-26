@@ -749,6 +749,11 @@ dimensions and a box with score at least 0.7. It stores box coordinates as
 fractions, with three decimal places for position and two for size. Legacy
 faces can include age to one decimal place, gender above 0.7 confidence and
 up to two expressions scoring above 0.3. Other gender values read `unknown`.
+A face with five points also gets `clearness`, its detector score, when its
+eyes are at least 1.5% of the longer picture side apart and its nose is at most
+0.7 of the way from the middle of the eyes to one eye. Other faces have none.
+Each import builds the database from the stored detections, so an existing
+gallery gets the number at its next import without detecting again.
 
 [Face grouping](go/cmd/reveries/face_groups.go) keeps each group as the sum of its
 face vectors, the sum of their squared lengths and a count. These give the root
