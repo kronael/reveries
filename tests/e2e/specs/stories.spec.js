@@ -172,10 +172,15 @@ test('a member walks through stories on a TV with keys only', async ({ browser }
 
   await press('ArrowRight')
   await expect(row(page, 'December 2025').locator('a.group-card:focus')).toHaveCount(1)
-  for (const month of months.slice(1)) {
-    await press('ArrowDown')
-    await expect(row(page, month).locator('a.group-card:focus')).toBeInViewport({ ratio: 1 })
+  const walk = async (key, passed) => {
+    for (const month of passed) {
+      await press(key)
+      await expect(row(page, month).locator('a.group-card:focus')).toBeInViewport({ ratio: 1 })
+    }
   }
+  await walk('ArrowDown', months.slice(1))
+  await walk('ArrowUp', months.slice(0, -1).reverse())
+  await walk('ArrowDown', months.slice(1))
   await expect(picture(page, 'June 2026', 'june-1')).toBeFocused()
   await press('ArrowRight')
   await expect(picture(page, 'June 2026', 'june-2')).toBeFocused()

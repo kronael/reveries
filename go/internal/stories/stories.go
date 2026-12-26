@@ -77,7 +77,8 @@ func Build(photos []*query.Entry) []Story {
 }
 
 // eventFolders finds the folders a person made for one event: the name has a
-// letter, no device made it, and its photos lie within a month.
+// letter, no device made it, and its photos lie within a month. A path with a
+// backslash is left out, because a query cannot hold each of them.
 func eventFolders(episodes [][]*query.Entry) map[string]bool {
 	first := map[string]time.Time{}
 	isEvent := map[string]bool{}
@@ -88,7 +89,8 @@ func eventFolders(episodes [][]*query.Entry) map[string]bool {
 			if _, found := first[folder]; !found {
 				name := path.Base(folder)
 				first[folder] = taken
-				isEvent[folder] = strings.ContainsFunc(name, unicode.IsLetter) && !deviceFolder.MatchString(name)
+				isEvent[folder] = strings.ContainsFunc(name, unicode.IsLetter) &&
+					!deviceFolder.MatchString(name) && !strings.Contains(folder, `\`)
 			} else if taken.Sub(first[folder]) > eventSpan {
 				isEvent[folder] = false
 			}

@@ -19,8 +19,8 @@ export function useBrowseSections(category: string) {
   const ref = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<string[]>([])
 
-  // Another page starts at its first row.
-  useLayoutEffect(() => { ref.current?.scrollTo(0, 0) }, [data?.offset])
+  // Another page of stories starts at its first row.
+  useLayoutEffect(() => { if (category === 'stories') ref.current?.scrollTo(0, 0) }, [data?.offset])
   useLayoutEffect(() => {
     const node = ref.current
     if (!node || !data) return
