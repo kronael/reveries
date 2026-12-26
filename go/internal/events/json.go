@@ -220,41 +220,6 @@ func setJSONProperty(value *jsonValue, name string, field any) error {
 	return nil
 }
 
-func (event Event) idValue() *jsonValue {
-	if event.raw != nil {
-		if event.raw.kind != jsonObject {
-			return nil
-		}
-		if event.ID == event.original.ID {
-			value, _ := event.raw.property("id")
-			return value
-		}
-	}
-	value, _ := jsonValueOf(event.ID)
-	return value
-}
-
-func (event Event) isNull() bool {
-	return event.raw != nil && event.raw.kind == jsonNull
-}
-
-func (event Event) dateValue() *jsonValue {
-	if event.raw != nil {
-		if event.raw.kind != jsonObject {
-			return nil
-		}
-		if reflect.DeepEqual(event.Date, event.original.Date) {
-			value, _ := event.raw.property("date")
-			return value
-		}
-	}
-	if event.Date == nil && !event.dateSet {
-		return nil
-	}
-	value, _ := jsonValueOf(event.Date)
-	return value
-}
-
 func marshalJSON(value any) ([]byte, error) {
 	var data bytes.Buffer
 	encoder := json.NewEncoder(&data)

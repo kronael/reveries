@@ -14,7 +14,7 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 ## Architecture
 
 - `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
-  fetch, cast, compiled extensions, plugin-service integration, and the
+  cast, compiled extensions, plugin-service integration, and the
   in-process MCP endpoint.
 - `packages/webapp` is the React 19 and Vite frontend. It renders server
   pages through the `@home-gallery/webapp` package.
@@ -119,7 +119,7 @@ records each output's source, author, license, and changes.
 The two `Undated/` files lack capture dates. Import uses filesystem modification times,
 so undated examples remain blocked. The generator does not forge timestamps.
 Photos do not cover authentication, accounts, access filters, MCP, plugin contracts,
-URL prefixes, watch/import, export/fetch, or recovery. Use `make e2e-local` for those flows.
+URL prefixes, watch/import, export, or recovery. Use `make e2e-local` for those flows.
 That suite also checks Users, personal tags and following with two signed-in users.
 Run the disposable import and browser gate with prepared source and model caches:
 

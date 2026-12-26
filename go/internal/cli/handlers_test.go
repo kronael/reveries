@@ -28,7 +28,7 @@ func TestLoadConfigPrefersTheNamedFile(t *testing.T) {
 
 func TestCommandRequiredPathsCoverEveryPreparedCommand(t *testing.T) {
 	commands := []string{
-		"database", "storage", "extractor", "server", "export", "fetch", "plugin",
+		"database", "storage", "extractor", "server", "export", "plugin",
 	}
 	for _, command := range commands {
 		paths, known := CommandRequiredPaths(command)

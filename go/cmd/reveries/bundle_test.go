@@ -100,3 +100,28 @@ func TestRepeatedBundlesContainOnlyCurrentAssets(t *testing.T) {
 		}
 	}
 }
+
+func copyTree(t *testing.T, source, target string) {
+	t.Helper()
+	err := filepath.WalkDir(source, func(path string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		relative, err := filepath.Rel(source, path)
+		if err != nil {
+			return err
+		}
+		destination := filepath.Join(target, relative)
+		if entry.IsDir() {
+			return os.MkdirAll(destination, 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(destination, data, 0o600)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

@@ -12,7 +12,7 @@ complement this reference.
 
 | Component | Responsibility | Source |
 | --- | --- | --- |
-| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, fetch, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
+| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
 | Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
 | React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
 | Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application](inference-api/main.py), [service definitions](inference-api/services.py) |
@@ -91,15 +91,14 @@ Source media remain separate from derived storage. A preview is not an
 original-file backup. `files[]` records each source reference. Sidecars group
 related source files. Tags group entries independently of sidecar grouping.
 `export meta` writes XMP sidecars: tags in `dc:subject`, comments in
-`dc:description`. `fetch` can copy a gallery for a local
-`serve` process; browsing requires a server.
+`dc:description`. Browsing requires a server.
 
 A source directory can be a symlink. The index and the source watcher walk the
 resolved target, and the index keeps the configured directory as `base` and in
 the checksum paths, so entry names do not change.
 
 The writers of the index and its journals, the database, a new event log,
-storage artifacts, XMP sidecars and `fetch` use
+storage artifacts and XMP sidecars use
 [`atomicfile.Create`](go/internal/atomicfile/atomicfile.go). It opens a
 temporary in the directory of the target with mode 0666, so the umask decides
 the mode, and the caller renames the temporary over the target. A rewrite keeps

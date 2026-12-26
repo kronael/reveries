@@ -77,7 +77,6 @@ var commandRequiredPaths = map[string][]string{
 	"extractor": {"fileIndex.files", "storage.dir"},
 	"server":    {"database.file", "events.file", "storage.dir"},
 	"export":    {"database.file", "storage.dir", "export.dir"},
-	"fetch":     {"remote.url", "database.file", "storage.dir", "events.file"},
 	"plugin":    {},
 }
 
@@ -132,7 +131,5 @@ func setCommandDefaults(
 		SetServerDefaults(config, preparation.PluginFiles)
 	case "export":
 		SetExportMetaDefaults(config)
-	case "fetch":
-		SetFetchDefaults(config)
 	}
 }

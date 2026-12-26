@@ -52,18 +52,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "query", Path: "export.query"},
 		{Arg: "edit", Path: "export.disableEdit", Transform: ArgTransformNegate},
 	},
-	"fetch": {
-		{Arg: "serverUrl", Path: "remote.url"},
-		{Arg: "insecure", Path: "remote.insecure"},
-		{Arg: "query", Path: "remote.query"},
-		{Arg: "watch", Path: "remote.watch"},
-		{Arg: "downloadAll", Path: "remote.downloadAll"},
-		{Arg: "forceDownload", Path: "remote.forceDownload"},
-		{Arg: "delete", Path: "remote.deleteLocal"},
-		{Arg: "storage", Path: "storage.dir"},
-		{Arg: "database", Path: "database.file"},
-		{Arg: "events", Path: "events.file"},
-	},
 	"plugin": {
 		{Arg: "name", Path: "createPlugin.name"},
 		{Arg: "dir", Path: "createPlugin.baseDir"},

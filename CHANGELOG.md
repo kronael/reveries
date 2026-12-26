@@ -45,6 +45,10 @@
 - A photo, tag change or map that fails to load says so and offers Retry.
 - New video previews carry no location.
 
+### Removed
+
+- `reveries fetch` — the single home server reads local source directories directly.
+
 ## [v0.1.8] — 20261207
 
 > Reveries v0.1.8 — comments, written into the photo's sidecar

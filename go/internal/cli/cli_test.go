@@ -599,7 +599,7 @@ func commandByName(name string) (Command, bool) {
 func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
 	want := [][]string{
 		{"index"}, {"extract"}, {"database"}, {"server"}, {"storage"}, {"export"},
-		{"fetch"}, {"cast"}, {"interactive", "$0"}, {"run"}, {"plugin"},
+		{"cast"}, {"interactive", "$0"}, {"run"}, {"plugin"},
 	}
 	commands := AllCommands()
 	if len(commands) != len(want) {
@@ -1048,7 +1048,7 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 
 func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
 	want := []string{
-		"database", "export", "extractor", "fetch", "plugin", "storage", "server",
+		"database", "export", "extractor", "plugin", "storage", "server",
 	}
 	if len(commandArgMappings) != len(want) {
 		t.Errorf("mapped commands = %v, want %v", commandArgMappings, want)

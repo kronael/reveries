@@ -9,8 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -148,8 +146,6 @@ func TestEventStoreProcess(t *testing.T) {
 	switch os.Getenv("REVERIES_EVENT_STORE_OPERATION") {
 	case "append":
 		err = Append(filename, source)
-	case "merge":
-		accepted, err = MergeAt(filename, source, time.Unix(0, 0))
 	case "accept":
 		accepted, err = Accept(filename, source)
 	default:
@@ -211,118 +207,6 @@ func TestAppendSurvivesProcessRestart(t *testing.T) {
 	if len(database.Data) != 2 || database.Data[0].ID != "child" ||
 		database.Data[1].ID != "parent" {
 		t.Fatalf("events after restart = %#v", database.Data)
-	}
-}
-
-func TestConcurrentMergeAndAppendPreserveAcceptedEvents(t *testing.T) {
-	directory := t.TempDir()
-	filename := filepath.Join(directory, "events.ndjson")
-	base := storeTestEvent("base", "base")
-	if err := WriteAt(filename, []Event{base}, time.Unix(0, 0)); err != nil {
-		t.Fatal(err)
-	}
-
-	lock, lockInode := holdEventStoreLock(t, filename)
-	mergeAResult := filepath.Join(directory, "merge-a.json")
-	mergeBResult := filepath.Join(directory, "merge-b.json")
-	mergeA := eventStoreCommand(filename, "merge", []Event{
-		storeTestEvent("merge-a", "a"), storeTestEvent("shared", "a"),
-	}, mergeAResult, nil)
-	mergeB := eventStoreCommand(filename, "merge", []Event{
-		storeTestEvent("merge-b", "b"), storeTestEvent("shared", "b"),
-	}, mergeBResult, nil)
-	appendCommand := eventStoreCommand(filename, "append", []Event{
-		storeTestEvent("append", "append"),
-	}, "", nil)
-	commands := []*exec.Cmd{mergeA, mergeB, appendCommand}
-	outputs := make([]bytes.Buffer, len(commands))
-	for index := range commands {
-		commands[index].Stderr = &outputs[index]
-	}
-	started := 0
-	defer func() {
-		for index := 0; index < started; index++ {
-			if commands[index].ProcessState == nil {
-				_ = commands[index].Process.Kill()
-				_ = commands[index].Wait()
-			}
-		}
-	}()
-
-	for index := 0; index < 2; index++ {
-		if err := commands[index].Start(); err != nil {
-			t.Fatal(err)
-		}
-		started++
-		waitForEventStoreLock(t, commands[index].Process.Pid, lockInode, "")
-	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_SH); err != nil {
-		t.Fatal(err)
-	}
-	for index := 0; index < 2; index++ {
-		waitForEventStoreLock(t, commands[index].Process.Pid, lockInode, "WRITE")
-	}
-	if err := commands[2].Start(); err != nil {
-		t.Fatal(err)
-	}
-	started++
-	waitForEventStoreLock(t, commands[2].Process.Pid, lockInode, "WRITE")
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); err != nil {
-		t.Fatal(err)
-	}
-	if err := lock.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	for index, command := range commands {
-		if err := command.Wait(); err != nil {
-			t.Fatalf("writer %d failed: %v\n%s", index, err, outputs[index].String())
-		}
-	}
-
-	raw, err := os.ReadFile(filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if count := bytes.Count(raw, []byte("home-gallery/events@1.0")); count != 1 {
-		t.Fatalf("header count = %d, want 1", count)
-	}
-	database, err := Read(filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	durable := make(map[string][]Event)
-	for _, event := range database.Data {
-		durable[event.ID] = append(durable[event.ID], event)
-	}
-	for _, id := range []string{"base", "merge-a", "merge-b", "shared", "append"} {
-		if len(durable[id]) != 1 {
-			t.Errorf("durable event %q count = %d, want 1", id, len(durable[id]))
-		}
-	}
-
-	accepted := make(map[string][]Event)
-	for _, result := range []string{mergeAResult, mergeBResult} {
-		data, readErr := os.ReadFile(result)
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		var events []Event
-		if unmarshalErr := json.Unmarshal(data, &events); unmarshalErr != nil {
-			t.Fatal(unmarshalErr)
-		}
-		for _, event := range events {
-			accepted[event.ID] = append(accepted[event.ID], event)
-		}
-	}
-	for _, id := range []string{"merge-a", "merge-b", "shared"} {
-		if len(accepted[id]) != 1 {
-			t.Errorf("accepted event %q count = %d, want 1", id, len(accepted[id]))
-			continue
-		}
-		if len(durable[id]) != 1 || !reflect.DeepEqual(durable[id][0], accepted[id][0]) {
-			t.Errorf("accepted event %q is not durable", id)
-		}
 	}
 }
 
@@ -487,55 +371,4 @@ func storeTestEvent(id string, value string) Event {
 		Type: "userAction", ID: id, TargetIDs: []string{"entry"},
 		Actions: []Action{{Action: "addTag", Value: value}},
 	}
-}
-
-func holdEventStoreLock(t *testing.T, filename string) (*os.File, uint64) {
-	t.Helper()
-	lock, err := os.OpenFile(filename+".lock", os.O_CREATE|os.O_RDWR, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
-		_ = lock.Close()
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-		_ = lock.Close()
-	})
-	stat, err := lock.Stat()
-	if err != nil {
-		_ = lock.Close()
-		t.Fatal(err)
-	}
-	systemStat, ok := stat.Sys().(*syscall.Stat_t)
-	if !ok {
-		_ = lock.Close()
-		t.Fatal("event lock has no syscall stat")
-	}
-	return lock, systemStat.Ino
-}
-
-func waitForEventStoreLock(t *testing.T, pid int, inode uint64, mode string) {
-	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		data, err := os.ReadFile("/proc/locks")
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, line := range strings.Split(string(data), "\n") {
-			fields := strings.Fields(line)
-			if len(fields) < 9 || fields[1] != "->" || fields[2] != "FLOCK" ||
-				fields[5] != strconv.Itoa(pid) ||
-				!strings.HasSuffix(fields[6], ":"+strconv.FormatUint(inode, 10)) {
-				continue
-			}
-			if mode == "" || fields[4] == mode {
-				return
-			}
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("process %d did not wait for %s event lock", pid, mode)
 }

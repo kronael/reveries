@@ -24,7 +24,7 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 	}
 	for _, command := range []string{
 		"index", "extract", "database", "server", "storage", "export",
-		"fetch", "cast", "interactive", "run", "plugin",
+		"cast", "interactive", "run", "plugin",
 	} {
 		if !strings.Contains(output.String(), command) {
 			t.Errorf("help omits %s", command)

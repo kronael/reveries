@@ -145,18 +145,6 @@ func SetExportMetaDefaults(config map[string]any) {
 	config["fileIndex"] = merged
 }
 
-// SetFetchDefaults fills in what the fetch command needs before it runs. The
-// remote object is created even when nothing configured it.
-func SetFetchDefaults(config map[string]any) {
-	remote := map[string]any{}
-	if configured, ok := config["remote"].(map[string]any); ok {
-		for key, value := range configured {
-			remote[key] = value
-		}
-	}
-	config["remote"] = remote
-}
-
 // withPlugins puts the given plugin files before the configured ones.
 func withPlugins(value any, pluginFiles []any) map[string]any {
 	pluginManager := map[string]any{}

@@ -141,8 +141,6 @@ func prepareCommandContract(
 		writeContractPipelineConfig(t, values)
 	case "export-meta":
 		prepareContractMetaExport(t, values)
-	case "fetch":
-		prepared.verify = prepareContractFetchPeer(t, values)
 	case "cast":
 		prepared.verify = prepareContractCastPeers(t, &prepared, values)
 	case "plugin-default", "plugin-list", "plugin-ls", "plugin-plugins",
@@ -386,53 +384,6 @@ pluginManager:
 			t.Errorf(
 				"plugin peer requests = descriptor %d, ready %d",
 				descriptors.Load(), ready.Load(),
-			)
-		}
-	}
-}
-
-func prepareContractFetchPeer(
-	t *testing.T,
-	values map[string]string,
-) func(*testing.T) {
-	t.Helper()
-	var databaseRequests atomic.Int32
-	var eventRequests atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(
-		writer http.ResponseWriter,
-		request *http.Request,
-	) {
-		switch request.URL.Path {
-		case "/api/database.json":
-			databaseRequests.Add(1)
-			writeContractJSON(writer, map[string]any{
-				"type": "home-gallery/database@1.3.0", "created": "now",
-				"data": []any{map[string]any{
-					"id": "remote", "date": "2026-10-11",
-					"files": []any{map[string]any{
-						"index": "remote", "filename": "one.jpg",
-					}},
-					"previews": []any{},
-				}},
-			})
-		case "/api/events.json":
-			eventRequests.Add(1)
-			writeContractJSON(writer, map[string]any{
-				"type": "home-gallery/events@1.0", "created": "now",
-				"data": []any{},
-			})
-		default:
-			http.NotFound(writer, request)
-		}
-	}))
-	t.Cleanup(server.Close)
-	values["{{PEER_URL}}"] = server.URL
-	return func(t *testing.T) {
-		t.Helper()
-		if databaseRequests.Load() != 1 || eventRequests.Load() != 1 {
-			t.Errorf(
-				"fetch peer requests = database %d, events %d",
-				databaseRequests.Load(), eventRequests.Load(),
 			)
 		}
 	}

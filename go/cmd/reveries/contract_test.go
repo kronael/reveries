@@ -96,7 +96,6 @@ var requiredCommandIDs = []string{
 	"default-interactive",
 	"export-meta",
 	"extract",
-	"fetch",
 	"global-config-discovery",
 	"global-config-env",
 	"global-full-version",

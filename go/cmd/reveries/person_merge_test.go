@@ -176,7 +176,7 @@ func TestNamedPeopleMergeChain(t *testing.T) {
 	change(url.Values{"left": {named("anna")}, "right": {named("ann")}}, 204)
 	first := gallery.snapshot().peopleMerges.history[0].ID
 	change(url.Values{"left": {"person:" + first}, "right": {named("anne")}}, 204)
-	if _, err := events.Merge(gallery.EventsFile, []events.Event{{Type: "userAction", ID: "fetched"}}); err != nil {
+	if err := events.Append(gallery.EventsFile, []events.Event{{Type: "userAction", ID: "external"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := gallery.reloadEventsLocked(); err != nil {

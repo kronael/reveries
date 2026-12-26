@@ -450,14 +450,12 @@ actions, or gallery responses do not mutate state.
 
 ### Export or remove derived data
 
-**Story:** An operator wants XMP sidecars, a local gallery copy, or less storage.
+**Story:** An operator wants XMP sidecars or less storage.
 
 `reveries export meta` writes sidecars and supports `--dry-run`.
-`reveries fetch` copies a remote gallery for a local `reveries serve` process.
 `reveries database remove --query ... --dry-run` previews a catalogue rewrite.
 `reveries storage purge --dry-run` reports orphaned storage.
 Sources: [metadata export](go/internal/export/meta.go),
-[fetch](go/cmd/reveries/cli_fetch.go),
 [database removal](go/internal/database/filter.go), and
 [storage purge](go/internal/storage/purge_orphan_files.go).
 
