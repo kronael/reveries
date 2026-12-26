@@ -97,14 +97,6 @@ func TestStoriesRows(t *testing.T) {
 			t.Errorf("%s = %d, want %d", test.suffix, response.Code, test.status)
 		}
 	}
-
-	for _, flag := range []string{"date", "tag", "journey"} {
-		gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{flag}}}
-		response := searchResponse(t, gallery, "/api/suggest.json?browse=stories&limit=47", nil)
-		if response.Code != http.StatusBadRequest {
-			t.Errorf("stories with %s disabled = %d", flag, response.Code)
-		}
-	}
 }
 
 func TestStoriesShowOnlyVisiblePhotos(t *testing.T) {

@@ -54,13 +54,11 @@ func (gallery *Gallery) relatedStories(request *http.Request, generation *galler
 		}
 	}
 	offer("Same week, another year", sameWeek(list, current))
-	if !gallery.browseFlag("similar") {
-		alike, err := gallery.lookingAlike(request, list, current)
-		if err != nil {
-			return nil, err
-		}
-		offer("Looks similar", alike)
+	alike, err := gallery.lookingAlike(request, list, current)
+	if err != nil {
+		return nil, err
 	}
+	offer("Looks similar", alike)
 	return related, nil
 }
 

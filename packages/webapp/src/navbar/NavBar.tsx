@@ -11,7 +11,7 @@ import { SortControl } from './SortControl'
 
 export function NavBar({children}: {children?: ReactNode}) {
   const app = useAppContext()
-  const {config, route, panel, openPanel, disabled, canBrowse, chrome,
+  const {config, route, panel, openPanel, chrome,
     canSearch, selectMode, page,
     index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' :
@@ -38,7 +38,7 @@ export function NavBar({children}: {children?: ReactNode}) {
   const showStatus = route.name !== 'play' && route.name !== 'plugin-status' &&
     !route.home && !route.viewer && !route.category && !selectMode
   return <header className={classes}>
-    {!selectMode && (!route.home || route.query) && !disabled('nav') &&
+    {!selectMode && (!route.home || route.query) &&
       <button className="icon in-tabs" aria-label="Home" title="Home" onClick={home}><Icon name="home" /></button>}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{text}</span>}
     {route.viewer && page.story?.search && <button className="story-search" title="Show the whole story"
@@ -48,7 +48,7 @@ export function NavBar({children}: {children?: ReactNode}) {
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
       {route.query && !page.story && page.total > 0 && ['', 'search', 'photos', 'faces'].includes(route.name) &&
-        canBrowse('stories') && !/^\(?path:"Trash"/.test(route.query) &&
+        !/^\(?path:"Trash"/.test(route.query) &&
         <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}

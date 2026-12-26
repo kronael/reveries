@@ -14,25 +14,14 @@ import { useSavedPosition } from './useSavedPosition'
 import { useSearchDraft, type SearchDraft } from './useSearchDraft'
 import { useSelection } from './useSelection'
 
-const storyFlags = ['date', 'journey', 'tag']
-const categoryFlags: Record<string, string[]> = {
-  years: ['date'], people: ['people', 'tag'], stories: storyFlags, after: storyFlags,
-  trips: ['journey', 'tag'], places: ['map'],
-}
-
 function useGallery() {
   const location = useLocation()
   const route = routeOf(location.pathname, location.search)
   const config = useAppConfig()
   const phone = useBodyDimensions().width < 768
   const [openStacks, setOpenStacks] = useState<ReadonlySet<string>>(new Set())
-  const pageDisabled = config.pages?.disabled || []
-  const mediaDisabled = route.viewer ? config.pages?.mediaView?.disabled || [] : []
-  const disabled = (feature: string) =>
-    pageDisabled.includes(feature) || mediaDisabled.includes(feature as never)
-  const canBrowse = (category: string) => !categoryFlags[category]?.some(disabled)
-  const editable = !config.disabled?.includes('edit') && !disabled('edit') && !disabled('tag')
-  const canSearch = !disabled('search') && route.home
+  const editable = !config.shareSession
+  const canSearch = route.home
 
   // The page starts loading before saved position restoration resets its window.
   const windowPage = usePage(route.query, route.id, route.name === 'play')
@@ -40,7 +29,7 @@ function useGallery() {
     (): SearchDraft => search.saved.current,
     (draft): void => search.restoreDraft(draft))
   const navigation = useGalleryNavigation(
-    location, route, windowPage, save, position.lastViewed, disabled('nav'),
+    location, route, windowPage, save, position.lastViewed,
   )
   const search = useSearchDraft(location, route, position.position, navigation.go, save,
     (): void => panels.setPanel('search'),
@@ -58,7 +47,7 @@ function useGallery() {
 
   return {
     ...position, ...navigation, ...windowPage, ...preferences, ...tagWrites, ...selection, ...fullEntry,
-    phone, locationKey: location.key, route, config, editable, disabled, canBrowse, canSearch,
+    phone, locationKey: location.key, route, config, editable, canSearch,
     panel: panels.panel, openPanel: panels.openPanel, availablePanels: panels.availablePanels,
     menu: panels.menu, setMenu: panels.setMenu, chrome: panels.chrome, setChrome: panels.setChrome,
     searchText: search.searchText, setSearchText: search.setSearchText, searchHome: search.searchHome,

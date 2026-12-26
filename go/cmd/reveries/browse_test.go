@@ -182,7 +182,6 @@ func TestUsersRowsKeepEmptyUsersAndHideInvisiblePictures(t *testing.T) {
 		t.Fatal(err)
 	}
 	gallery.accessState = current
-	gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{"date"}}}
 	routes := gallery.routes()
 	for _, section := range []string{"", "&section=undated"} {
 		response := adminCall{path: "/api/suggest.json?browse=users" + section,
@@ -631,28 +630,8 @@ func TestBrowsePagesReachAllGroupsAndRestoreStableAnchors(t *testing.T) {
 	}
 }
 
-func TestBrowseFlagsNeverBroadenDisabledCategories(t *testing.T) {
+func TestInvalidBrowseParameters(t *testing.T) {
 	gallery := browseTestGallery(t)
-	gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{"date", "tag", "map"}}}
-	var page browsePage
-	searchResponse(t, gallery, "/api/suggest.json?browse=home", &page)
-	if len(page.Categories) != 2 || page.Categories[0].Key != "albums" || page.Categories[0].Count != 3 {
-		t.Fatalf("flags = %+v", page)
-	}
-	searchResponse(t, gallery, "/api/suggest.json?browse=albums", &page)
-	if len(page.Sections) != 1 || page.Sections[0].Key != "all" {
-		t.Fatalf("all dates = %+v", page)
-	}
-	searchResponse(t, gallery, "/api/suggest.json?browse=albums&section=all", &page)
-	if len(page.Groups) != 2 || page.Groups[0].Kind != "folder" || page.Count != 3 {
-		t.Fatalf("folder-only = %+v", page)
-	}
-	for _, category := range []string{"years", "people", "stories", "trips", "places"} {
-		if response := searchResponse(t, gallery, "/api/suggest.json?browse="+category, nil); response.Code != http.StatusBadRequest {
-			t.Fatalf("%s=%d", category, response.Code)
-		}
-	}
-	gallery.config.Webapp = nil
 	for _, suffix := range []string{"browse=no", "browse=albums&browse=places", "browse=albums&limit=49", "browse=albums&offset=-1",
 		"browse=albums&section=garbage", "browse=years&section=undated", "browse=home&section=2024", "browse=home&offset=1"} {
 		if response := searchResponse(t, gallery, "/api/suggest.json?"+suffix, nil); response.Code != http.StatusBadRequest {

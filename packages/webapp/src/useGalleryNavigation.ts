@@ -9,7 +9,6 @@ export function useGalleryNavigation(
   windowPage: ReturnType<typeof usePage>,
   save: ReturnType<typeof useSavedPosition>['save'],
   lastViewed: ReturnType<typeof useSavedPosition>['lastViewed'],
-  navDisabled: boolean,
 ) {
   const {page, loading, error, more, before, reset} = windowPage
   const index = route.viewer ? page.items.findIndex(item => item.id.startsWith(route.id)) : -1
@@ -38,7 +37,7 @@ export function useGalleryNavigation(
   }
 
   async function move(position: number) {
-    if (navDisabled || !page.total || loading || error || index < 0) return
+    if (!page.total || loading || error || index < 0) return
     if (page.story && page.offset + index === page.total - 1 && position >= page.total)
       return go(afterPath(route.query))
     const target = Math.max(0, Math.min(page.total - 1, position))

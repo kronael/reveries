@@ -18,23 +18,19 @@ const Map = lazy(() => import('./map/Map').then(({Map}) => ({default: Map}),
 
 export function AppRoutes() {
   const app = useAppContext()
-  const {route, disabled, canBrowse, selectMode, panel, reduceMotion, locationKey} = app
+  const {route, selectMode, panel, reduceMotion, locationKey} = app
   useLayoutEffect(() => cancel, [locationKey])
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => handleKey(event, app)
     window.addEventListener('keydown', keydown)
     return () => window.removeEventListener('keydown', keydown)
   })
-  if (!route.valid || route.name === 'years' && disabled('date') ||
-    route.name === 'tags' && disabled('tag') || route.name === 'map' && disabled('map') ||
-    route.name === 'similar' && disabled('similar') ||
-    !canBrowse(route.category) ||
-    route.category === 'users' && !window.__homeGallery?.user)
+  if (!route.valid || route.category === 'users' && !window.__homeGallery?.user)
     return <Redirect to="/" />
   if (route.name === 'years') return <Redirect to={route.query ? photosPath(route.query) : '/browse/years'} />
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
   const dark = route.viewer || route.name === 'play'
-  const tabbed = !dark && !selectMode && !disabled('nav')
+  const tabbed = !dark && !selectMode
   const classes = ['gallery', dark ? 'is-viewer' : '',
     selectMode ? 'select-mode' : '', tabbed ? 'tabbed' : ''].join(' ')
   return <div data-reduce-motion={reduceMotion || undefined} className={classes}>

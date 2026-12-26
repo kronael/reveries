@@ -31,7 +31,6 @@ func (gallery *Gallery) browseHome(request *http.Request, browse browseRequest,
 		categories = append(categories, row)
 	}
 	seenIDs := make(map[string]bool, len(entries))
-	tagsEnabled := !gallery.browseFlag("tag")
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
 		id := metadata.item.ID
@@ -41,7 +40,7 @@ func (gallery *Gallery) browseHome(request *http.Request, browse browseRequest,
 		seenIDs[id] = true
 		mergedPerson := len(merges.byEntry[id]) != 0
 		for index := range categories {
-			if browseEligible(metadata, categories[index].Key, tagsEnabled, user, mergedPerson) {
+			if browseEligible(metadata, categories[index].Key, true, user, mergedPerson) {
 				categories[index].Count++
 			}
 		}
@@ -49,7 +48,7 @@ func (gallery *Gallery) browseHome(request *http.Request, browse browseRequest,
 	rows := []browseRow{}
 	for _, row := range categories {
 		hasUndo := row.Key == "people" && user.Username != "" && user.Share == "" &&
-			len(merges.history) > 0 && !gallery.personMergeEditingDisabled()
+			len(merges.history) > 0
 		if row.Count == 0 && !hasUndo {
 			continue
 		}

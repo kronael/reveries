@@ -4,7 +4,7 @@ import { Icon } from './Icon'
 import { Menu } from './Menu'
 
 export function TabBar() {
-  const {route, panel, disabled, openPanel, home, searchHome, go} = useAppContext()
+  const {route, panel, openPanel, home, searchHome, go} = useAppContext()
   const searching = panel === 'search' || route.name === 'search'
   return <nav className="tab-bar" aria-label="Main">
     <button aria-current={!searching && (!route.name || route.name === 'browse') ? 'page' : undefined}
@@ -13,8 +13,8 @@ export function TabBar() {
       openPanel(null)
       if (route.name !== 'photos' || route.query) go(photosPath(''))
     }}><Icon name="photos" />Photos</button>
-    {!disabled('search') && <button aria-current={searching ? 'page' : undefined}
-      onClick={searchHome}><Icon name="search" />Search</button>}
+    <button aria-current={searching ? 'page' : undefined}
+      onClick={searchHome}><Icon name="search" />Search</button>
     <Menu place="tab" />
   </nav>
 }

@@ -11,20 +11,15 @@ func TestAlbumsCountOnlyVisibleTags(t *testing.T) {
 	for _, test := range []struct {
 		name, login string
 		follows     []string
-		disabled    []string
 		count       int
 	}{
-		{"unfollowed", bobPass, nil, nil, 1},
-		{"followed", bobPass, []string{"alice"}, nil, 3},
-		{"owner", alicePass, nil, nil, 3},
-		{"tags disabled", bobPass, []string{"alice"}, []string{"tag"}, 0},
+		{"unfollowed", bobPass, nil, 1},
+		{"followed", bobPass, []string{"alice"}, 3},
+		{"owner", alicePass, nil, 3},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			gallery := usersBrowseGallery(t)
 			gallery.accessState.users[0].Follows = test.follows
-			gallery.config.Webapp = &webappConfig{
-				Pages: &pagesConfig{Disabled: test.disabled},
-			}
 			routes := gallery.routes()
 			for _, category := range []string{"home", "albums"} {
 				response := adminCall{path: "/api/suggest.json?browse=" + category,

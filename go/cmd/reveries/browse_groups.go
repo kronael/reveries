@@ -155,7 +155,7 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 	groups map[string]*browseGroup,
 ) (int, error) {
 	category := browse.category
-	tagsEnabled := !gallery.browseFlag("tag")
+	tagsEnabled := true
 	allTitle := "All photos"
 	if _, err := strconv.Atoi(browse.section); err == nil {
 		allTitle = "All of " + browse.section

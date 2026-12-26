@@ -13,7 +13,7 @@ import { getHigherPreviewUrl, getLowerPreviewUrl } from '../utils/preview'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 function seedViewer() {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+  window.__homeGallery = {searchQuery: '',
     searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
 }
 
@@ -29,7 +29,7 @@ describe('media elements', () => {
 
   it('RV102: a direct viewer address ignores a stored excluding query', async () => {
     localStorage.setItem('gallery-search', JSON.stringify({state: {search: 'tag:excluded'}}))
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
     renderGallery('/view/one')
     expect(await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
@@ -38,7 +38,7 @@ describe('media elements', () => {
 
   /** An unknown photo shows the server's message, not its JSON body. */
   it('shows the api error message when the photo is missing', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([])}
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([])}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(
       {error: {code: 404, message: 'entry not found'}}, {status: 404})))
     renderGallery('/view/missing')
@@ -49,7 +49,7 @@ describe('media elements', () => {
   it('says when a photo cannot load and loads it on Retry', async () => {
     const previews = ['on/e0/none-image-preview-800.jpg']
     const shownPhoto = '.viewer-media img:not([aria-hidden])'
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one', previews})])}
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one', previews})])}
     renderGallery('/view/one')
     fireEvent.error(document.querySelector(shownPhoto)!)
     expect((await screen.findByRole('alert')).textContent).toContain("Photo couldn't load.")
@@ -199,7 +199,7 @@ describe('media elements', () => {
   })
 
   it('steps with the arrow keys beside Details and returns to the photo before leaving', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
@@ -233,7 +233,7 @@ describe('media elements', () => {
 
   it('returns to the last viewed photo after stepping in the viewer', async () => {
     const photos = searchPage(['one', 'two', 'three', 'four', 'five'].map(id => item({id})))
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: photos}
+    window.__homeGallery = {searchQuery: '', searchPage: photos}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(photos)))
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
@@ -287,7 +287,7 @@ describe('media elements', () => {
   })
 
   it('shows the date and the position in the query', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})], 0, 1500)}
     renderGallery('/view/one')
     expect(await screen.findByText('1 Jun 2024 · 1 of 1,500')).toBeTruthy()
@@ -296,7 +296,7 @@ describe('media elements', () => {
   })
 
   it('shows a malformed date as written in the bar and in Details', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one', date: 'not-a-date'})])}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', date: 'not-a-date'}))))
     renderGallery('/view/one')
@@ -417,7 +417,7 @@ describe('media elements', () => {
 
   /** A draft belongs to its photo and outlives a visit to the next one. */
   it('keeps an unsent comment while the reader looks at the next photo', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     worker.use(http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))))
     renderGallery('/view/one')
     const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', {name: 'Add a comment'})
@@ -514,7 +514,7 @@ describe('media elements', () => {
   })
 
   it('keeps the viewer keys after clicking an arrow', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
@@ -528,7 +528,7 @@ describe('media elements', () => {
 
   /** Swipe up scrolls to Details; successive downward swipes return to the photo and then the list. */
   it('scrolls to Details on a swipe up and back to the photo, then the list, on swipe down', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/photos?q=')
     await userEvent.click(await findTile('one'))
@@ -562,7 +562,7 @@ describe('media elements', () => {
   })
 
   it('presses the focused arrow once on Space', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'}), item({id: 'three'})])}
     renderGallery('/view/one')
     screen.getByRole('button', {name: 'Next photo'}).focus()
@@ -584,23 +584,6 @@ describe('media elements', () => {
     expect(link.getAttribute('href')).toBe(`${location.origin}/reveries/api/sources/Camera%20roll/Trips/Summer%20image.jpg`)
     expect(getHigherPreviewUrl(item().previews, 100)).toBe(`${location.origin}/reveries/files/image-preview-128.jpg`)
     expect(toAbsoluteUrl('view/one')).toBe(`${location.origin}/reveries/view/one`)
-  })
-
-  it('respects viewer feature flags for controls and hotkeys', async () => {
-    seedViewer()
-    window.__homeGallery!.pages = {disabled: ['map', 'tag'], mediaView: {disabled: ['nav', 'detail', 'similar', 'annotation']}}
-    renderGallery('/view/one')
-    expect(screen.queryByRole('button', {name: /Return/})).toBeNull()
-    expect(screen.queryByRole('button', {name: 'Next photo'})).toBeNull()
-    for (const name of ['Details', 'Edit tags', 'Similar'])
-      expect(screen.queryByRole('button', {name})).toBeNull()
-    expect(screen.getByRole('toolbar', {name: 'Tools'}).textContent).toBe('Share')
-    ;(document.activeElement as HTMLElement)?.blur()
-    await userEvent.keyboard('{ArrowRight}isam')
-    expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one')
-    expect(screen.queryByRole('region', {name: 'Details'})).toBeNull()
-    expect(viewer().scrollTop).toBe(0)
-    expect(viewer().hasAttribute('data-details')).toBe(false)
   })
 })
 

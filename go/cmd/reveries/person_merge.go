@@ -260,15 +260,7 @@ func (gallery *Gallery) personMergeView(r *http.Request, g *galleryGeneration) (
 	return view, nil
 }
 
-func (gallery *Gallery) personMergeEditingDisabled() bool {
-	return gallery.browseFlag("edit") || gallery.config.Webapp != nil && slices.Contains(gallery.config.Webapp.Disabled, "edit")
-}
-
 func (gallery *Gallery) handlePersonMerge(w http.ResponseWriter, r *http.Request) {
-	if gallery.isBrowseDisabled(r, "people") || gallery.personMergeEditingDisabled() {
-		writeError(w, 403, "People editing is disabled")
-		return
-	}
 	r.Body = http.MaxBytesReader(w, r.Body, 8192)
 	if err := r.ParseForm(); err != nil {
 		writeError(w, 400, "Invalid person merge")

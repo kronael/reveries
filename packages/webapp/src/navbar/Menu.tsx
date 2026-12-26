@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { createUuid } from '../panels/useTagWrites'
 
 export function Menu({place}: {place: 'tab' | 'bar'}) {
-  const {route, config, page, panel, disabled, editable, openPanel, go, startSelection,
+  const {route, config, page, panel, editable, openPanel, go, startSelection,
     tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
@@ -59,20 +59,20 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         <button onClick={() => openPanel('help')}>Shortcuts</button>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
         <a href={toAbsoluteUrl('about')}>About</a>
-        {!disabled('annotation') && <details><summary>Debug</summary>
+        <details><summary>Debug</summary>
           <label><input type="checkbox" checked={showAnnotations}
             onChange={event => setShowAnnotations(event.target.checked)} /> Show annotations</label>
-        </details>}</> : <>
+        </details></> : <>
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
         {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
-        {!disabled('map') && <button onClick={() => {
+        <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)
-        }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>}
+        }}>{route.name === 'map' ? 'View photos' : 'Open map'}</button>
       </>}
     </div></>}
   </div>

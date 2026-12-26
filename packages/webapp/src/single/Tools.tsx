@@ -9,7 +9,7 @@ function sourceUrl(index: string, filename: string) {
 }
 
 export function Tools({onDetails}: {onDetails: () => void}) {
-  const {route, disabled, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()
+  const {route, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()
   const files = fullEntry?.files?.filter(file => config.sources?.some(source =>
     source.downloadable && source.indexName === file.index)) || []
   const comments = fullEntry?.comments ? plural(fullEntry.comments.length, 'comment') : ''
@@ -17,11 +17,11 @@ export function Tools({onDetails}: {onDetails: () => void}) {
     <span className={toolLabels ? '' : 'sr-only'}>{label}</span></>
   return <div className="toolbox" role="toolbar" aria-label="Tools">
     {!window.__homeGallery?.shareSession && <button onClick={() => openPanel('share')}>{tool('share', 'Share')}</button>}
-    {!disabled('detail') && <button aria-label={comments ? `Details, ${comments}` : 'Details'} onClick={onDetails}>
-      {comments ? tool('comment', comments) : tool('details', 'Details')}</button>}
+    <button aria-label={comments ? `Details, ${comments}` : 'Details'} onClick={onDetails}>
+      {comments ? tool('comment', comments) : tool('details', 'Details')}</button>
     {editable && <button onClick={() => openPanel('tag')}>{tool('tag', 'Edit tags')}</button>}
-    {!disabled('similar') && <button aria-label="Similar"
-      onClick={() => { openPanel(null); go(`/similar/${route.id}`) }}>{tool('similar', 'Similar')}</button>}
+    <button aria-label="Similar"
+      onClick={() => { openPanel(null); go(`/similar/${route.id}`) }}>{tool('similar', 'Similar')}</button>
     {files.length === 1 && <a href={sourceUrl(files[0].index, files[0].filename)} download>
       {tool('download', 'Download')}</a>}
     {files.length > 1 && <details><summary>{tool('download', 'Download')}</summary>{files.map(file =>

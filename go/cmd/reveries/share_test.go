@@ -14,15 +14,8 @@ import (
 )
 
 func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
-	for _, test := range []struct {
-		base   string
-		webapp string
-	}{
-		{"/", ""},
-		{"/gallery/", "webapp: {disabled: [serverEvents]}\n"},
-	} {
-		t.Run(test.base, func(t *testing.T) {
-			base := test.base
+	for _, base := range []string{"/", "/gallery/"} {
+		t.Run(base, func(t *testing.T) {
 			directory := t.TempDir()
 			database := filepath.Join(directory, "database.db")
 			mustReplaceDatabase(t, database, []json.RawMessage{
@@ -38,7 +31,7 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			}
 			config := stateTestConfig(t, database, filepath.Join(directory, "events.db"))
 			settings := string(readBytes(t, config)) +
-				test.webapp + "server:\n  prefix: " + base +
+				"server:\n  prefix: " + base +
 				"\n  publicUrl: https://example.com" + base +
 				"\n  auth:\n    usersFile: " + users + "\n    rules: [{deny: all}]\n"
 			if err := os.WriteFile(config, []byte(settings), 0o600); err != nil {
@@ -118,15 +111,12 @@ func TestShareLinkSignsInReadOnlyAndRevokesAccess(t *testing.T) {
 			}
 			webapp := adminCall{path: base, headers: headers}.serve(routes)
 			state := readIndexState(t, webapp.Body.String())
-			if webapp.Code != http.StatusOK || !slices.Contains(state.Disabled, "edit") ||
+			if webapp.Code != http.StatusOK || !state.ShareSession ||
 				strings.Contains(webapp.Body.String(), `"user":`) {
 				t.Errorf("share page = %d %s", webapp.Code, webapp.Body)
 			}
-			if test.webapp != "" && !slices.Contains(state.Disabled, "serverEvents") {
-				t.Errorf("share page lost disabled features: %v", state.Disabled)
-			}
 			owner := adminCall{path: base, login: "owner:secret"}.serve(routes)
-			if slices.Contains(readIndexState(t, owner.Body.String()).Disabled, "edit") ||
+			if readIndexState(t, owner.Body.String()).ShareSession ||
 				!strings.Contains(owner.Body.String(), `"user":`) {
 				t.Errorf("owner page = %d %s", owner.Code, owner.Body)
 			}
@@ -340,4 +330,48 @@ func TestShareSignInRacingARevokeLeavesNoSession(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestShareAndVisitorCannotMergePeopleOrBrowseUsers(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "users.yml")
+	if err := os.WriteFile(file, []byte(shareUsers), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gallery := newGallery(t, "server:\n  auth:\n    usersFile: "+file+"\n    rules: [{allow: all}]\n    public: {filter: 'tag:wedding'}\n")
+	routes := gallery.routes()
+	shareHeaders := map[string]string{"Cookie": shareCookie(t, routes).String()}
+
+	for _, test := range []struct {
+		name    string
+		headers map[string]string
+	}{
+		{"share", shareHeaders},
+		{"visitor", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			merge := adminCall{
+				method: http.MethodPost, path: "/api/people/merge",
+				headers: test.headers,
+			}.serve(routes)
+			if merge.Code != http.StatusForbidden {
+				t.Errorf("POST /api/people/merge = %d, want 403", merge.Code)
+			}
+			users := adminCall{
+				path: "/api/suggest.json?browse=users", headers: test.headers,
+			}.serve(routes)
+			if users.Code != http.StatusBadRequest {
+				t.Errorf("browse=users = %d, want 400", users.Code)
+			}
+			var home browsePage
+			homeRes := adminCall{
+				path: "/api/suggest.json?browse=home", headers: test.headers,
+			}.serve(routes)
+			if homeRes.Code != http.StatusOK || json.Unmarshal(homeRes.Body.Bytes(), &home) != nil {
+				t.Fatalf("browse=home = %d %s", homeRes.Code, homeRes.Body)
+			}
+			if slices.ContainsFunc(home.Categories, func(row browseRow) bool { return row.Key == "users" }) {
+				t.Errorf("home includes users category: %+v", home.Categories)
+			}
+		})
+	}
 }

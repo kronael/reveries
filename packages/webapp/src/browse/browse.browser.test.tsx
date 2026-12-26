@@ -13,7 +13,7 @@ describe('basic browse', () => {
   /** Users show pictures and follow controls; following refreshes their tag rails. */
   it('shows users with pictures and follows one', async () => {
     const user = {username: 'bob', follows: []}
-    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}, user}
+    window.__homeGallery = {user}
     let sections = 0
     let groups = 0
     const posts: string[] = []
@@ -72,7 +72,7 @@ describe('basic browse', () => {
 
   /** A category screen has no global Search button. */
   it('offers no Search on a category', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
@@ -85,9 +85,9 @@ describe('basic browse', () => {
     expect(screen.queryByRole('button', {name: 'Search'})).toBeNull()
   })
 
-  it.each(['/search/', '/search/summer'])('keeps categories reachable without a Home button at %s', async path => {
-    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: path === '/search/' ? [] : ['nav']}}
-    renderGallery(path)
+  it('keeps categories reachable at /search/', async () => {
+    window.__homeGallery = {}
+    renderGallery('/search/')
     await userEvent.click(await screen.findByRole('button', {name: 'Years'}))
     expect(screen.getByLabelText('Current URL').textContent).toBe('/')
   })
@@ -95,7 +95,7 @@ describe('basic browse', () => {
   it('keeps the result count in one piece beside a long heading', async () => {
     await page.viewport(390, 844)
     const title = 'Results for “' + 'horse '.repeat(12) + '”'
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'horse '.repeat(12).trim(),
+    window.__homeGallery = {searchQuery: 'horse '.repeat(12).trim(),
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title}}
     renderGallery('/search/' + encodeURIComponent('horse '.repeat(12).trim()))
     const count = await screen.findByText('2 photos')
@@ -112,7 +112,7 @@ describe('basic browse', () => {
 
   /** An admin finds the user management page from Users. */
   it('links an admin from Users to Manage users', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], user: {username: 'root', admin: true}}
+    window.__homeGallery = {user: {username: 'root', admin: true}}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
@@ -133,7 +133,7 @@ describe('basic browse', () => {
     {user: {username: 'bob'}},
     {user: undefined},
   ])('hides Admin in Settings for $user', async ({user}) => {
-    window.__homeGallery = {disabled: ['serverEvents'], user}
+    window.__homeGallery = {user}
     renderGallery('/')
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
     expect(screen.queryByRole('link', {name: 'Admin'})).toBeNull()
@@ -142,7 +142,7 @@ describe('basic browse', () => {
   /** A follow outlives leaving the Users screen, and so does an unfollow. */
   it('keeps the follow state when returning to Users', async () => {
     const user = {username: 'bob', follows: []}
-    window.__homeGallery = {disabled: ['serverEvents'], user}
+    window.__homeGallery = {user}
     worker.use(
       http.get('*/api/suggest.json', ({request}) => {
         const params = new URL(request.url).searchParams
@@ -171,7 +171,7 @@ describe('basic browse', () => {
   /** A failed follow shows the server's message beside a checked follow control. */
   it('shows a follow error beside the user', async () => {
     const user = {username: 'bob', follows: ['alice']}
-    window.__homeGallery = {disabled: ['serverEvents'], user}
+    window.__homeGallery = {user}
     let sections = 0
     worker.use(
       http.get('*/api/suggest.json', ({request}) => {
@@ -277,7 +277,7 @@ describe('basic browse', () => {
 
   /** Home lists years and albums; submitting Search opens matching photos. */
   it('shows year rows with albums on Home', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage(), title: 'Tag summer'})))
     worker.use(http.get('*/api/suggest.json', async ({request}) => {
       const params = new URL(request.url).searchParams
@@ -344,7 +344,7 @@ describe('basic browse', () => {
 
   it.each([[390, 844], [1440, 900], [320, 700]])('renders plain rails at %s by %s', async (width, height) => {
     await page.viewport(width, height)
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     const {router} = renderGallery('/')
     const card = await screen.findByRole('link', {name: /Summer/})
     const rail = screen.getByLabelText('2024 groups')
@@ -366,7 +366,7 @@ describe('basic browse', () => {
 
   /** A group page names its group and count in the bar and the tab title. */
   it('names a group page with its count in the bar and document title', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json({
       ...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Summer'})))
     renderGallery('/')
@@ -377,7 +377,7 @@ describe('basic browse', () => {
 
   /** A result of only videos counts videos in the bar. */
   it('counts a video-only result as videos', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'type:video',
+    window.__homeGallery = {searchQuery: 'type:video',
       searchPage: {...searchPage([item({id: 'clip', type: 'video'})]), title: 'Videos'}}
     renderGallery('/photos?q=type%3Avideo')
     await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Videos · 1 video'))
@@ -385,7 +385,7 @@ describe('basic browse', () => {
 
   /** Free text is labelled as visual matches; a mixed result counts items. */
   it('shows the server title of free-text results and counts mixed results as items', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'a horse',
+    window.__homeGallery = {searchQuery: 'a horse',
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'clip', type: 'video'})]),
         title: 'Results for “a horse”'}}
     renderGallery('/search/a%20horse')
@@ -395,7 +395,7 @@ describe('basic browse', () => {
 
   /** A reloaded group page carries the title its card list shows. */
   it('names a reloaded group page like its card', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'year:2024 tag:summer',
+    window.__homeGallery = {searchQuery: 'year:2024 tag:summer',
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Summer'}}
     renderGallery('/photos?q=year%3A2024+tag%3Asummer')
     await waitFor(() => expect(document.querySelector('.page-title')?.textContent).toBe('Summer · 2 photos'))
@@ -404,7 +404,7 @@ describe('basic browse', () => {
 
   /** A category the home payload does not offer replaces history with Home. */
   it('sends an absent category to Home', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     renderGallery('/browse/places')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
   })
@@ -420,7 +420,7 @@ describe('basic browse', () => {
   /** Doubled text in tall year sections permits an interior position and direct exit to the next year. */
   it('reads enlarged year sections and reaches the next year', async () => {
     await page.viewport(390, 300)
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({level: 'home',
@@ -486,22 +486,12 @@ describe('basic browse', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  /** Unknown and disabled category links replace the current entry with Home. */
-  it.each(['/browse/unknown', '/browse', '/browse/years'])('returns unsupported category %s to Home', async path => {
-    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}}
+  /** Unknown category links replace the current entry with Home. */
+  it.each(['/browse/unknown', '/browse'])('returns unsupported category %s to Home', async path => {
+    window.__homeGallery = {}
     renderGallery(path)
-    expect(await screen.findByRole('heading', {name: 'Recent photos'})).toBeTruthy()
+    expect(await screen.findByRole('heading', {name: '2024'})).toBeTruthy()
     expect(screen.getByLabelText('Current URL').textContent).toBe('/')
-  })
-
-  /** Hiding dates leaves Albums usable without displaying year headings. */
-  it('respects the date flag while browsing Albums', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], pages: {disabled: ['date']}}
-    renderGallery('/browse/albums')
-    await screen.findByRole('link', {name: /Summer/})
-    expect(screen.queryByRole('button', {name: 'Years'})).toBeNull()
-    expect(screen.queryByRole('heading', {name: '2024'})).toBeNull()
-    expect(screen.getByRole('button', {name: 'Albums'})).toBeTruthy()
   })
 
   /** Legacy annotations cannot enable diagnostics, and explicit off persists. */
@@ -535,7 +525,7 @@ describe('basic browse', () => {
 
   /** Returning to Home keeps a viewer excursion reachable without restoring search into Home. */
   it('returns from Home to the exact viewer and query', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+    window.__homeGallery = {searchQuery: 'tag:summer',
       searchPage: searchPage([item({id: 'one'})])}
     const {router} = renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(tile('one')!)
@@ -550,7 +540,7 @@ describe('basic browse', () => {
   /** A direct group link names its group, and tiles name their date and first tag. */
   it('names a direct group link and its tiles', async () => {
     const query = '(year:2024) (path:"Trips/Summer")'
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: query,
+    window.__homeGallery = {searchQuery: query,
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})]),
         title: 'Year 2024 · Folder Trips/Summer'}}
     renderGallery(`/photos?${new URLSearchParams({q: query})}`)
@@ -988,7 +978,7 @@ describe('basic browse', () => {
 })
 
 it('merges two selected people and undoes the saved merge', async () => {
-  window.__homeGallery = {disabled: ['serverEvents'], user: {username: 'alice'}}
+  window.__homeGallery = {user: {username: 'alice'}}
   const writes: string[] = []
   worker.use(
     http.get('*/api/suggest.json', ({request}) => {
@@ -1024,7 +1014,7 @@ it('merges two selected people and undoes the saved merge', async () => {
 
 describe('menu and suggestions', () => {
   it('closes suggestions when Settings opens', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     renderGallery('/')
     await userEvent.click(await screen.findByRole('button', {name: 'Search'}))
     await screen.findByText(/^Describe a photo/)
@@ -1038,7 +1028,7 @@ describe('menu and suggestions', () => {
 describe('similar lanes', () => {
   function lanes() {
     const requests: URLSearchParams[] = []
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') !== 'similar:seed') return HttpResponse.json(params.get('browse') === 'home'
@@ -1084,19 +1074,12 @@ describe('similar lanes', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=similar%3Aseed+tag%3Aold'))
     expect(await screen.findByRole('combobox', {name: 'Sort by'})).toBeTruthy()
   })
-
-  it('leaves Similar for Home where the page is disabled', async () => {
-    lanes()
-    window.__homeGallery!.pages = {disabled: ['similar']}
-    renderGallery('/similar/seed')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
-  })
 })
 
 /** Home asks for the browser's day and shows the row the server answers. */
 describe('on this day', () => {
   it('sends the local date for the years of Home only', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     vi.useFakeTimers({toFake: ['Date'], now: new Date(2028, 1, 29, 23, 30)})
     const days: (string | null)[] = []
     worker.use(http.get('*/api/suggest.json', ({request}) => {

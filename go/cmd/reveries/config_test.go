@@ -83,7 +83,6 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"/places/0/radius"},
 		},
 		{"browser plugins", "webapp: {pluginManager: {plugins: []}}\n", []string{"pluginManager"}},
-		{"offline flag", "webapp: {disabled: [pwa]}\n", []string{"disabled"}},
 		{
 			"apiServer typo",
 			"extractor: {apiServer: {ulr: x}}\n",
@@ -182,9 +181,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
 `},
 		{"every webapp key", `webapp:
   title: T
-  disabled: [edit]
   sources: [{downloadable: true, indexName: i}]
-  pages: {disabled: [map], mediaView: {disabled: [nav]}}
 `},
 		{"every source key", `sources:
   - dir: p
@@ -221,6 +218,8 @@ func TestReadGalleryConfigRejectsRemovedKeys(t *testing.T) {
 		{"extractor.stream.printEntry", "extractor: {stream: {printEntry: false}}\n", "printEntry"},
 		{"server.openBrowser", "server: {openBrowser: false}\n", "openBrowser"},
 		{"server.api", "server: {api: {}}\n", "api"},
+		{"webapp.disabled", "webapp: {disabled: [edit]}\n", "disabled"},
+		{"webapp.pages", "webapp: {pages: {disabled: [map]}}\n", "pages"},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {

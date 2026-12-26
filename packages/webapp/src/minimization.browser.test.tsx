@@ -8,7 +8,7 @@ import { worker } from './test/server'
 import type { TagEvent } from './api/models'
 
 function seed() {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+  window.__homeGallery = {searchQuery: '',
     searchPage: searchPage(['one', 'two', 'three'].map(id => item({id})))}
 }
 

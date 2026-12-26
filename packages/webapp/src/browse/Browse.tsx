@@ -12,10 +12,10 @@ import { PersonMerge, usePersonMerge } from './PersonMerge'
 import { useBrowse } from './useBrowse'
 
 export function Browse() {
-  const {route, panel, openPanel, page, disabled, canBrowse, loading, editable, searchText,
+  const {route, panel, openPanel, page, loading, editable, searchText,
     startSelection, selectMode, locationKey} = useAppContext()
   const home = useBrowse('home')
-  const categories = (home.data?.categories || []).filter(({key}) => canBrowse(key))
+  const categories = home.data?.categories || []
   const defaultYears = route.home && !route.query && categories.some(row => row.key === 'years')
   const category = route.category || (defaultYears ? 'years' : '')
   const merge = usePersonMerge(category)
@@ -27,7 +27,7 @@ export function Browse() {
     return <Redirect to="/" />
 
   const suggestions = panel === 'search' && <SearchPanel />
-  const showCategories = route.name === 'browse' || route.home && (!route.query || disabled('nav'))
+  const showCategories = route.name === 'browse' || route.home && !route.query
   return <main className={`browse ${route.home ? 'browse-home' : ''}`} onClick={event => {
     if (panel === 'search' && !(event.target as Element).closest('.inline-search') &&
       !document.activeElement?.closest('.inline-search')) openPanel(null, true)

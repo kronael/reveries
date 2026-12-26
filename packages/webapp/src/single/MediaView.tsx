@@ -10,7 +10,7 @@ import { Icon } from '../navbar/Icon'
 
 export function MediaView() {
   const app = useAppContext()
-  const {page, route, loading, error, disabled, fullEntry, entryError, reset, index, move,
+  const {page, route, loading, error, fullEntry, entryError, reset, index, move,
     firstVisible, lastViewed, positions, chrome, setChrome, showAnnotations} = app
   const location = useLocation()
   const [zoom, setZoom] = useState(1)
@@ -59,11 +59,11 @@ export function MediaView() {
 
   function swipe(direction: 'left' | 'right' | 'up' | 'down') {
     if (direction === 'up') {
-      if (!disabled('detail')) showDetails()
+      showDetails()
     } else if (direction === 'down') {
       if (app.panel) app.openPanel(null)
       else if (details) showPhoto()
-      else if (!disabled('nav')) app.back()
+      else app.back()
     } else dispatch({type: direction === 'left' ? 'next' : 'prev'})
   }
 
@@ -97,10 +97,10 @@ export function MediaView() {
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={swipe}>
           <MediaViewImage media={media} onError={() => setFailed(media.id)} prev={page.items[index - 1]} next={page.items[index + 1]}
-            zoomFactor={zoom} showAnnotations={showAnnotations && !disabled('annotation')} />
+            zoomFactor={zoom} showAnnotations={showAnnotations} />
         </Zoomable>)}
       <div className={`viewer-controls ${!chrome ? 'chrome-hidden' : ''}`}>
-        {!disabled('nav') && (page.total > 1 || page.story) && <>
+        {(page.total > 1 || page.story) && <>
           <button className="icon previous" aria-label="Previous photo" title="Previous photo"
             disabled={loading || !!error || index < 0 || page.offset + index <= 0}
             onClick={() => dispatch({type: 'prev'})}><Icon name="back" /></button>
@@ -111,6 +111,6 @@ export function MediaView() {
         {media && <Tools onDetails={showDetails} />}
       </div>
     </div>
-    {media && !disabled('detail') && <section className="viewer-details" aria-label="Details"><Details /></section>}
+    {media && <section className="viewer-details" aria-label="Details"><Details /></section>}
   </main>
 }

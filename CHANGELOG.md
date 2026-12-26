@@ -65,6 +65,7 @@
 - `sources[].offline` — every configured source is treated as a mounted directory.
 - `extractor.useNative` and `--use-native` — image previews always use `ffmpeg` (and `convert` for HEIC).
 - `extractor.video.{ext,scale,frameRate,maxVideoBitRate,videoEncoder,preset,profile,level,addFfmpegArgs,customFfmpegArgs}` — video previews always use the default 720p H.264 MP4 `ffmpeg` command.
+- `webapp.disabled`, `webapp.pages`, `webapp.pages.mediaView`, and `?disabled=` — read-only album links stay read-only through `shareSession`.
 
 ## [v0.1.8] — 20261207
 

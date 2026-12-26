@@ -33,7 +33,7 @@ describe('moving a selection', () => {
   afterEach(async () => { await page.viewport(1000, 700) })
 
   async function select(move = true) {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage(items),
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage(items),
       user: {username: 'anna', admin: true, move}}
     const moves: string[] = []
     worker.use(

@@ -44,31 +44,7 @@ func (gallery *Gallery) isBrowseDisabled(request *http.Request, category string)
 		user, found := gallery.requestUser(request)
 		return !found || user.Share != ""
 	}
-	if gallery.config.Webapp == nil || gallery.config.Webapp.Pages == nil {
-		return false
-	}
-	flags := gallery.config.Webapp.Pages.Disabled
-	if category == "years" {
-		return slices.Contains(flags, "date")
-	}
-	if category == "people" {
-		return slices.Contains(flags, "tag") || slices.Contains(flags, "people")
-	}
-	if category == "trips" {
-		return slices.Contains(flags, "tag") || slices.Contains(flags, "journey")
-	}
-	if category == "places" {
-		return slices.Contains(flags, "map")
-	}
-	if category == "stories" {
-		return slices.Contains(flags, "date") || slices.Contains(flags, "tag") || slices.Contains(flags, "journey")
-	}
 	return false
-}
-
-func (gallery *Gallery) browseFlag(flag string) bool {
-	return gallery.config.Webapp != nil && gallery.config.Webapp.Pages != nil &&
-		slices.Contains(gallery.config.Webapp.Pages.Disabled, flag)
 }
 
 func browseEligible(metadata *entryMetadata, category string,
@@ -224,7 +200,7 @@ func (gallery *Gallery) validateBrowseSection(request *http.Request,
 			return errors.New("invalid browse section")
 		}
 	}
-	if gallery.browseFlag("date") != (section == "all") || category == "years" && section == "undated" {
+	if section == "all" || category == "years" && section == "undated" {
 		return errors.New("invalid browse section for category")
 	}
 	return nil

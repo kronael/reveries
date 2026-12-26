@@ -7,7 +7,7 @@ import { faceLabel } from './face-label'
 import { photosPath, viewerPath } from '../routes'
 
 export function Details() {
-  const {fullEntry: entry, entryError, disabled, go, route,
+  const {fullEntry: entry, entryError, go, route,
     showAnnotations} = useAppContext()
   if (entryError) return <p role="alert">{entryError}</p>
   if (!entry) return <p role="status">Loading details…</p>
@@ -23,21 +23,21 @@ export function Details() {
   return <div className="details">
     {entry.description && <p>{entry.description}</p>}
     <Comments key={entry.id} entry={entry} />
-    {!disabled('date') && dayPath
+    {dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
-    {!disabled('nav') && route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
+    {route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
     {place && <p>{place}</p>}
-    {!disabled('map') && hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
+    {hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
       lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,
     })}`)}>
       Show on map ({entry.latitude!.toFixed(4)}, {entry.longitude!.toFixed(4)})
     </button>}
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
-    {!disabled('tag') && <div className="chips">{entry.tagQueries?.map(tag =>
+    <div className="chips">{entry.tagQueries?.map(tag =>
       tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tag.name}</button>
-        : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>}
-    {showAnnotations && !disabled('annotation') && (!!entry.faces?.length || !!entry.objects?.length) && <section>
+        : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>
+    {showAnnotations && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} <button
         onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button></p>)}

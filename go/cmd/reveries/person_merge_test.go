@@ -215,14 +215,6 @@ func TestNamedPeopleMergeChain(t *testing.T) {
 	if !slices.ContainsFunc(read("home").Categories, emptyPeople) {
 		t.Fatal("author cannot reach empty People section to undo")
 	}
-	gallery.config.Webapp = &webappConfig{Disabled: []string{"edit"}}
-	if err := gallery.reload(); err != nil {
-		t.Fatal(err)
-	}
-	if slices.ContainsFunc(read("home").Categories, emptyPeople) {
-		t.Fatal("empty People category when editing disabled")
-	}
-	gallery.config.Webapp = nil
 	change(url.Values{"undo": {first}}, 204)
 }
 

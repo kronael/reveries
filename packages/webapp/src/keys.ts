@@ -7,8 +7,7 @@ export type Row = {keys: string[], label: string, screen: Screen, when?: (app: A
 
 export const canPlay = (app: App) => !app.selectMode && !app.route.category &&
   !['map', 'play', 'plugin-status'].includes(app.route.name) && app.page.total > (app.route.viewer ? 1 : 0)
-const nav = (app: App) => !app.disabled('nav')
-const canMove = (app: App) => nav(app) && (app.page.total > 1 || !!app.page.story)
+const canMove = (app: App) => app.page.total > 1 || !!app.page.story
 const hasRows = (app: App) => !app.menu && !!document.querySelector('.year-sections') &&
   !document.activeElement?.closest('.panel, .inline-search')
 const step = (event: KeyboardEvent) => event.ctrlKey ? event.shiftKey ? 100 : 10 : 1
@@ -32,7 +31,7 @@ function search(app: App) {
 function leaveViewer(app: App) {
   const viewer = document.querySelector<HTMLElement>('.viewer[data-details]')
   if (viewer) viewer.scrollTo({top: 0})
-  else if (nav(app)) app.back()
+  else app.back()
 }
 
 function focusCard(card: HTMLElement) {
@@ -93,20 +92,18 @@ export const rows: Row[] = [
   {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},
   {keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], label: 'Move between pictures',
     screen: 'any', when: hasRows, run: (_, event) => moveCard(event.key)},
-  {keys: ['Escape'], label: 'Back', screen: 'list', when: nav, run: app => app.back()},
+  {keys: ['Escape'], label: 'Back', screen: 'list', run: app => app.back()},
   {keys: ['ArrowLeft', 'j', 'Backspace'], label: 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
     screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index - step(event))},
   {keys: ['ArrowRight', 'k', 'Space'], label: 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
     screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index + step(event))},
   {keys: ['Home'], label: 'First photo', screen: 'viewer', when: canMove, run: app => void app.move(0)},
   {keys: ['End'], label: 'Last photo', screen: 'viewer', when: canMove, run: app => void app.move(app.page.total - 1)},
-  {keys: ['Escape'], label: 'Back to the photo, then back', screen: 'viewer', when: nav, run: leaveViewer},
-  {keys: ['Escape'], label: 'Back to the photo', screen: 'viewer', when: app => !nav(app), run: leaveViewer},
-  {keys: ['i'], label: 'Details', screen: 'viewer', when: app => !app.disabled('detail'), button: 'Details'},
-  {keys: ['s'], label: 'Similar', screen: 'viewer',
-    when: app => !app.disabled('similar'), button: 'Similar'},
-  {keys: ['m'], label: 'Map', screen: 'viewer', when: app => !app.disabled('map'), run: showMap},
-  {keys: ['c'], label: 'Show in all photos', screen: 'viewer', when: nav,
+  {keys: ['Escape'], label: 'Back to the photo, then back', screen: 'viewer', run: leaveViewer},
+  {keys: ['i'], label: 'Details', screen: 'viewer', button: 'Details'},
+  {keys: ['s'], label: 'Similar', screen: 'viewer', button: 'Similar'},
+  {keys: ['m'], label: 'Map', screen: 'viewer', run: showMap},
+  {keys: ['c'], label: 'Show in all photos', screen: 'viewer',
     run: app => app.go(viewerPath(app.route.id, ''))},
   {keys: ['t'], label: 'Show or hide controls', screen: 'viewer', run: app => app.setChrome(!app.chrome)},
   {keys: ['Space', 'MediaPlayPause'], label: 'Pause or play', screen: 'play',

@@ -230,14 +230,8 @@ func TestAUserFilterHidesWhatItNamesFromThatUserOnly(t *testing.T) {
 }
 
 type indexState struct {
-	Disabled []string `json:"disabled"`
-	Pages    struct {
-		Disabled  []string `json:"disabled"`
-		MediaView struct {
-			Disabled []string `json:"disabled"`
-		} `json:"mediaView"`
-	} `json:"pages"`
-	SearchPage searchPage `json:"searchPage"`
+	ShareSession bool       `json:"shareSession"`
+	SearchPage   searchPage `json:"searchPage"`
 }
 
 func readIndexState(t *testing.T, page string) indexState {

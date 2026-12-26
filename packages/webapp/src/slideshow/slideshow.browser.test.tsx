@@ -12,7 +12,7 @@ import { watchOverlays } from '../test/webgl'
 const slide = () => screen.getByRole('main', {name: 'Slideshow'}).querySelector('img')?.alt.split(' ').at(-1)
 
 function play(items: Item[], total = items.length) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+  window.__homeGallery = {searchQuery: 'tag:summer',
     searchPage: {...searchPage(items, 0, total), slideshow: true}}
   return renderGallery('/play?q=tag%3Asummer')
 }
@@ -54,7 +54,7 @@ describe('slideshow', () => {
   /** A phone bar shows its title whole or not at all, never clipped to a sliver. */
   it('shows the title whole or not at all at 390 px', async () => {
     await page.viewport(390, 844)
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: {...searchPage(['one', 'two'].map(id => item({id, play: 10}))), title: 'All photos', slideshow: true}}
     renderGallery('/play?q=')
     await screen.findByRole('button', {name: 'Pause'})
@@ -76,7 +76,7 @@ describe('slideshow', () => {
   })
 
   it('titles a show started from a search by its query', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+    window.__homeGallery = {searchQuery: 'tag:summer',
       searchPage: {...searchPage([item({id: 'one'})]), title: 'Tag summer'}}
     worker.use(http.get('*/api/search.json', () =>
       HttpResponse.json({...searchPage([item({id: 'one'})]), title: 'Tag summer', slideshow: true})))
@@ -87,14 +87,14 @@ describe('slideshow', () => {
   })
 
   it('offers no Play for an empty search', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch', searchPage: searchPage([])}
+    window.__homeGallery = {searchQuery: 'nomatch', searchPage: searchPage([])}
     renderGallery('/search/nomatch')
     expect(await screen.findByRole('status')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
   })
 
   it('disables Pause when a direct link plays an empty list', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'nomatch',
+    window.__homeGallery = {searchQuery: 'nomatch',
       searchPage: {...searchPage([]), slideshow: true}}
     renderGallery('/play?q=nomatch')
     expect(await screen.findByText('No photos to play')).toBeTruthy()
@@ -236,7 +236,7 @@ describe('slideshow', () => {
       requests.push(new URL(request.url).searchParams)
       return HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), slideshow: true})
     }))
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([item({id: 'old'})])}
+    window.__homeGallery = {searchQuery: 'tag:summer', searchPage: searchPage([item({id: 'old'})])}
     renderGallery('/play?q=tag%3Asummer')
     await waitFor(() => expect(slide()).toBe('one'))
     expect(requests.filter(params => params.get('q') === 'tag:summer').map(params => params.get('slideshow')))

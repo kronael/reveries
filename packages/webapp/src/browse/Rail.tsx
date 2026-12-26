@@ -20,7 +20,7 @@ interface RailProps {
 }
 
 export function Rail({category, section, active, restoreFocus, selected, selectPerson}: RailProps) {
-  const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
+  const {go, position, finishRestore, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const similar = category.startsWith('similar:')
   const [followError, setFollowError] = useState('')
@@ -167,7 +167,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
             onChange={event => follow(section.key, event.target.checked)} /> Show tags
         </label>}
       </> : <>
-        {(similar || !disabled('date')) && <h2>{section.title}</h2>}
+        <h2>{section.title}</h2>
         <span>{plural(section.count, 'item')}</span>
         {(similar || category === 'stories') && <a href={href(photosPath(section.query))}
           aria-label={`Open all ${section.count} from ${section.title}`}

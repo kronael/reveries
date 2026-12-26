@@ -51,7 +51,7 @@ func (gallery *Gallery) browseUsers(request *http.Request,
 	seenIDs := map[string]bool{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
-		if seenIDs[metadata.item.ID] || gallery.browseFlag("tag") {
+		if seenIDs[metadata.item.ID] {
 			continue
 		}
 		seenIDs[metadata.item.ID] = true

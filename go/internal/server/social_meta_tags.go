@@ -102,11 +102,6 @@ func ViewID(escapedPath string) string {
 	return id
 }
 
-func AppendDisabled(object *common.JSObject, names ...string) *common.JSObject {
-	disabled, _ := propertyValue(object, "disabled").([]string)
-	return withProperty(object, "disabled", append(slices.Clone(disabled), names...))
-}
-
 // MetaEntryOf reads the fields a share page describes from a database entry.
 // The camera settings count only when truthy, and the dimensions are written
 // as a template literal writes them: a missing one is the text undefined.

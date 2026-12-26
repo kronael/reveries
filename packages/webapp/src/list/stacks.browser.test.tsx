@@ -12,7 +12,7 @@ afterEach(async () => { await page.viewport(1000, 700) })
 function seed(total = 5) {
   const items = [item({id: 'first'}), item({id: 'shot-1'}), item({id: 'shot-2', burst: true, play: 3}),
     item({id: 'shot-3', burst: true, play: 1}), item({id: 'last'})]
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage(items, 0, total)}
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage(items, 0, total)}
   worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(items, 0, total))),
     http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))))
 }

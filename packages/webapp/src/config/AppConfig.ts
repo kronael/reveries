@@ -6,19 +6,12 @@
  */
 
 /**
- * List of feature flags to disable. By default all features are enabled.
- *
- * The feature flags can also be disabled by query param 'disabled'
- */
-export type FeatureFlags = ("serverEvents" | "edit")[];
-/**
  * List of downloadable media sources. This list will be injected from the server
  */
 export type MediaSources = {
   downloadable?: boolean;
   indexName?: string;
 }[];
-export type MediaViewDisableFlags = (("detail" | "map" | "similar" | "annotation" | "edit" | "tag") | "nav")[];
 
 /**
  * gallery configuration for webapp module
@@ -35,20 +28,5 @@ export interface AppConfig {
    * Title of the webapp
    */
   title?: string;
-  disabled?: FeatureFlags;
   sources?: MediaSources;
-  pages?: Pages;
-}
-/**
- * Customize pages
- */
-export interface Pages {
-  disabled?: (("edit" | "date" | "video" | "map" | "tag") | string)[];
-  mediaView?: MediaViewPage;
-}
-/**
- * Customize single media view
- */
-export interface MediaViewPage {
-  disabled?: MediaViewDisableFlags;
 }

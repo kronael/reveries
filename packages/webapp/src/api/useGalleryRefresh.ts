@@ -19,9 +19,6 @@ export function useGalleryRefresh(
     void reset(firstVisible.current, route.viewer ? route.id : visiblePhoto)
     retryEntry()
   }
-  useEffect(() => {
-    if (!config.disabled?.includes('serverEvents'))
-      return eventStream(() => refreshWindow.current())
-  }, [config])
+  useEffect(() => eventStream(() => refreshWindow.current()), [config])
   return () => refreshWindow.current()
 }

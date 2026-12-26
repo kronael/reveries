@@ -746,18 +746,6 @@
           "description": "Title of the webapp",
           "default": "Reveries"
         },
-        "disabled": {
-          "title": "FeatureFlags",
-          "description": "List of feature flags to disable. By default all features are enabled.\n\nThe feature flags can also be disabled by query param 'disabled'",
-          "default": [],
-          "type": "array",
-          "items": {
-            "enum": [
-              "serverEvents",
-              "edit"
-            ]
-          }
-        },
         "sources": {
           "title": "MediaSources",
           "description": "List of downloadable media sources. This list will be injected from the server",
@@ -773,68 +761,6 @@
               },
               "indexName": {
                 "type": "string"
-              }
-            }
-          }
-        },
-        "pages": {
-          "title": "Pages",
-          "description": "Customize pages",
-          "default": [],
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "disabled": {
-              "type": "array",
-              "items": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "edit",
-                      "date",
-                      "video",
-                      "map",
-                      "tag"
-                    ]
-                  },
-                  {
-                    "type": "string",
-                    "minLength": 0
-                  }
-                ]
-              }
-            },
-            "mediaView": {
-              "title": "MediaViewPage",
-              "description": "Customize single media view",
-              "default": [],
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "disabled": {
-                  "title": "MediaViewDisableFlags",
-                  "type": "array",
-                  "items": {
-                    "anyOf": [
-                      {
-                        "enum": [
-                          "detail",
-                          "map",
-                          "similar",
-                          "annotation",
-                          "edit",
-                          "tag"
-                        ]
-                      },
-                      {
-                        "description": "Disables navigation to overview, prev and next",
-                        "enum": [
-                          "nav"
-                        ]
-                      }
-                    ]
-                  }
-                }
               }
             }
           }

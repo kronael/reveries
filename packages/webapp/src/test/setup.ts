@@ -7,7 +7,7 @@ beforeAll(async () => {
   await worker.start({onUnhandledRequest: 'error', quiet: true,
     serviceWorker: {url: '/mockServiceWorker.js'}})
 })
-beforeEach(() => { window.__homeGallery = {disabled: ['serverEvents']} })
+beforeEach(() => { window.__homeGallery = {} })
 afterEach(() => {
   cleanup()
   worker.resetHandlers()

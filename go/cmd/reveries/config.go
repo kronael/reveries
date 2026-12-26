@@ -151,42 +151,13 @@ func (source *sourceConfig) name() string {
 }
 
 type webappConfig struct {
-	Title    string         `json:"title"`
-	Disabled []string       `json:"disabled"`
-	Sources  []webappSource `json:"sources"`
-	Pages    *pagesConfig   `json:"pages"`
+	Title   string         `json:"title"`
+	Sources []webappSource `json:"sources"`
 }
 
 type webappSource struct {
 	Downloadable bool   `json:"downloadable"`
 	IndexName    string `json:"indexName"`
-}
-
-type pagesConfig struct {
-	Disabled  []string         `json:"disabled,omitempty"`
-	MediaView *mediaViewConfig `json:"mediaView,omitempty"`
-}
-
-type mediaViewConfig struct {
-	Disabled []string `json:"disabled,omitempty"`
-}
-
-func (pages *pagesConfig) object() *common.JSObject {
-	object := &common.JSObject{}
-	if len(pages.Disabled) > 0 {
-		object.Properties = append(object.Properties,
-			common.Property{Name: "disabled", Value: pages.Disabled})
-	}
-	if pages.MediaView != nil {
-		mediaView := &common.JSObject{}
-		if len(pages.MediaView.Disabled) > 0 {
-			mediaView.Properties = append(mediaView.Properties,
-				common.Property{Name: "disabled", Value: pages.MediaView.Disabled})
-		}
-		object.Properties = append(object.Properties,
-			common.Property{Name: "mediaView", Value: mediaView})
-	}
-	return object
 }
 
 type apiServerConfig struct {
@@ -576,14 +547,8 @@ func (webapp *webappConfig) object() *common.JSObject {
 	if webapp.Title != "" {
 		add("title", webapp.Title)
 	}
-	if webapp.Disabled != nil {
-		add("disabled", webapp.Disabled)
-	}
 	if webapp.Sources != nil {
 		add("sources", webapp.Sources)
-	}
-	if webapp.Pages != nil {
-		add("pages", webapp.Pages.object())
 	}
 	return object
 }

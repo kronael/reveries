@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -77,42 +76,6 @@ func TestRelatedStories(t *testing.T) {
 	for _, row := range card("folder/") {
 		if strings.HasPrefix(row, "Next") {
 			t.Errorf("after the last story: %s", row)
-		}
-	}
-	for limit, test := range []struct {
-		flag string
-		rows []string
-	}{
-		{"people", slices.Delete(slices.Clone(all), 1, 2)},
-		{"map", slices.Delete(slices.Clone(all), 2, 3)},
-		{"similar", all[:4]},
-	} {
-		gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{test.flag}}}
-		response := searchResponse(t, gallery,
-			fmt.Sprintf("/api/suggest.json?limit=%d&%s", 30+limit, endCardScreen(t, "2024-05")), nil)
-		for _, row := range test.rows {
-			title, _, _ := strings.Cut(row, " (")
-			encoded, _ := json.Marshal(title)
-			if !strings.Contains(response.Body.String(), string(encoded)) {
-				t.Errorf("%s disabled: %s is missing from %s", test.flag, title, response.Body)
-			}
-		}
-		var page browsePage
-		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || len(page.Sections) != len(test.rows) {
-			t.Errorf("%s disabled = %+v, %v", test.flag, page.Sections, err)
-		}
-	}
-
-	for limit, flag := range []string{"date", "tag", "journey"} {
-		gallery.config.Webapp = &webappConfig{Pages: &pagesConfig{Disabled: []string{flag}}}
-		response := searchResponse(t, gallery, "/api/suggest.json?"+endCardScreen(t, "2024-05"), nil)
-		if response.Code != http.StatusBadRequest {
-			t.Errorf("end card with %s disabled = %d", flag, response.Code)
-		}
-		var page searchPage
-		searchResponse(t, gallery, fmt.Sprintf("/api/search.json?limit=%d&q=story:2024-05", 30+limit), &page)
-		if page.Story != nil {
-			t.Errorf("story of a list with %s disabled = %+v", flag, page.Story)
 		}
 	}
 }

@@ -24,6 +24,7 @@ export const worker = setupWorker(
       covers: [imageEntry()]}]})
   }),
   http.get('*/api/entry/:id', ({params}) => HttpResponse.json(imageEntry({id: String(params.id)}))),
+  http.get('*/api/events/stream', () => new HttpResponse('', {headers: {'Content-Type': 'text/event-stream'}})),
   http.get('*/files/*', () => new HttpResponse(PNG, {headers: {'Content-Type': 'image/png'}})),
   http.get('https://*.tile.openstreetmap.org/*', () => new HttpResponse(PNG, {headers: {'Content-Type': 'image/png'}})),
 )

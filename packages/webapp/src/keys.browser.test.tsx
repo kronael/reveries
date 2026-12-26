@@ -18,7 +18,7 @@ const paths = {any: '/photos?q=tag%3Asummer', list: '/photos?q=tag%3Asummer', ho
 type Name = keyof typeof paths
 
 function open(name: Name) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage:
+  window.__homeGallery = {searchQuery: 'tag:summer', searchPage:
     {...searchPage(['one', 'two'].map(id => item({id, play: 10}))), slideshow: name === 'play'}}
   return renderGallery(paths[name])
 }
@@ -44,7 +44,7 @@ describe('keys', () => {
   it.each([['/', '/play?q='], ['/search/beach', '/play?q=beach'],
     ['/photos?q=tag%3Asummer', '/play?q=tag%3Asummer'], ['/view/two', '/play?q=']])(
     'starts the slideshow on p from %s, which shows Play slideshow', async (path, played) => {
-      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+      window.__homeGallery = {searchQuery: '',
         searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
       renderGallery(path)
       await screen.findByRole('button', {name: 'Play slideshow'})
@@ -56,7 +56,7 @@ describe('keys', () => {
   it.each([['a one-photo viewer', '/view/one', 1], ['an empty list', '/photos?q=', 0]])(
     'does nothing on p in %s, which has no Play slideshow', async (_, path, count) => {
       const body = searchPage(Array.from({length: count}, (_, index) => item({id: ['one', 'two'][index]})))
-      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: body}
+      window.__homeGallery = {searchQuery: '', searchPage: body}
       worker.use(http.get('*/api/search.json', () => HttpResponse.json(body)))
       renderGallery(path)
       await waitFor(() => expect(document.querySelector('.viewer img, .empty-state')).toBeTruthy())
@@ -67,7 +67,7 @@ describe('keys', () => {
     })
 
   it('leaves Escape on a focused video to the video', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer', searchPage: searchPage([
+    window.__homeGallery = {searchQuery: 'tag:summer', searchPage: searchPage([
       item({id: 'one', type: 'video', seconds: 1, previews: ['video-preview-720.mp4']}), item({id: 'two'})])}
     renderGallery('/view/one?q=tag%3Asummer')
     await waitFor(() => expect(document.querySelector('video')).toBeTruthy())
@@ -76,7 +76,7 @@ describe('keys', () => {
   })
 
   it('types p into a text field and ignores it while selecting', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     renderGallery('/search/beach')
     const box = await screen.findByRole('textbox') as HTMLInputElement
@@ -134,20 +134,8 @@ describe('keys', () => {
     await waitFor(() => expect(screen.queryByRole('complementary', {name: 'Shortcuts panel'})).toBeNull())
   })
 
-  it('lists only the keys the flags leave', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
-      pages: {disabled: ['map'], mediaView: {disabled: ['nav', 'detail', 'similar']}},
-      searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
-    renderGallery('/view/one')
-    await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
-    blur()
-    await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close, then back to the photo',
-      'Show or hide shortcuts', 'Play slideshow', 'Show or hide controls']))
-  })
-
   it('offers no Play slideshow on a category, and p does nothing there', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     renderGallery('/browse/albums')
     await screen.findByRole('heading', {name: '2024'})
@@ -159,7 +147,7 @@ describe('keys', () => {
 
   it('lists no photo movement or Play in a one-photo viewer', async () => {
     const body = searchPage([item({id: 'one'})])
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: body}
+    window.__homeGallery = {searchQuery: '', searchPage: body}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(body)))
     renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
@@ -170,7 +158,7 @@ describe('keys', () => {
   })
 
   it('lists no Play slideshow on Plugins', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({data: []})))
     renderGallery('/plugin-status')
     await userEvent.keyboard('?')
@@ -194,7 +182,7 @@ describe('keys', () => {
   })
 
   it('walks Home, Tab, Enter, p, the arrows, ? and Escape by keyboard only', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: ''}
+    window.__homeGallery = {searchQuery: ''}
     worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json({
       ...searchPage(['one', 'two', 'three'].map(id => item({id, play: 10}))),
       slideshow: new URL(request.url).searchParams.has('slideshow')})))
@@ -226,7 +214,7 @@ describe('arrows on lists of rows', () => {
   const months = Array.from({length: 8}, (_, index) => `Month ${index + 1}`)
 
   function library(total = months.length, empty = '') {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({categories:

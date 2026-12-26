@@ -16,10 +16,6 @@ func StaticWebappState(
 	if title == "" {
 		title = defaultWebappTitle
 	}
-	disabled, _ := propertyValue(webapp, "disabled").([]string)
-	if disabled == nil {
-		disabled = []string{}
-	}
 	listed := make([]any, len(sources))
 	for index, source := range sources {
 		listed[index] = &common.JSObject{Properties: []common.Property{
@@ -29,6 +25,5 @@ func StaticWebappState(
 	}
 
 	state := withProperty(webapp, "title", title)
-	state = withProperty(state, "disabled", disabled)
 	return withProperty(state, "sources", listed)
 }

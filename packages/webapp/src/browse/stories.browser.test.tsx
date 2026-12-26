@@ -12,7 +12,7 @@ const may = '(story:"2025-05") order by date asc'
 /** Stories shows one row of pictures per story; a picture opens inside its story. */
 describe('stories', () => {
   function stories() {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
@@ -46,17 +46,6 @@ describe('stories', () => {
     await act(() => router.navigate(-1))
     await waitFor(() => expect(document.activeElement?.getAttribute('data-group')).toBe('second'))
   })
-
-  it.each([
-    ['/browse/stories', 'date'], ['/browse/stories', 'tag'], ['/browse/stories', 'journey'],
-    [`/after?${new URLSearchParams({q: june})}`, 'date'],
-  ] as const)('leaves %s for Home where %s is disabled', async (path, flag) => {
-    stories()
-    window.__homeGallery!.pages = {disabled: [flag]}
-    renderGallery(path)
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
-    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
-  })
 })
 
 /** Past the last photo of a story comes the end card, which offers other stories. */
@@ -67,7 +56,7 @@ describe('the end of a story', () => {
   const next = () => screen.getByRole('button', {name: 'Next photo'}) as HTMLButtonElement
 
   function story(photos: string[]) {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', ({request}) => {
       const params = new URL(request.url).searchParams
       const ids = params.get('q') === may ? ['third'] : photos
@@ -158,7 +147,7 @@ describe('a search as stories', () => {
   const viewer = (id: string, query: string) => `/view/${id}?${new URLSearchParams({q: query})}`
 
   function library() {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', ({request}) => {
       const query = new URL(request.url).searchParams.get('q')
       const page = searchPage([item({id: 'first'}), item({id: 'second'})])
@@ -194,14 +183,6 @@ describe('a search as stories', () => {
     expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
   })
 
-  it('offers no stories button where stories are disabled', async () => {
-    library()
-    window.__homeGallery!.pages = {disabled: ['date']}
-    renderGallery('/photos?q=dog')
-    await screen.findByRole('button', {name: 'Play slideshow'})
-    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
-  })
-
   it('shows the search of a story and drops it on the same photo', async () => {
     library()
     renderGallery(viewer('second', searched))
@@ -222,7 +203,7 @@ describe('stories in view', () => {
   }
 
   function months(count: number, search = '') {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
@@ -300,7 +281,7 @@ describe('stories in view', () => {
   })
 
   it('asks for no row of the category before it', async () => {
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     const asked: string[] = []
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams

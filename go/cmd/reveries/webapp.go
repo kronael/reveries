@@ -104,7 +104,6 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		return
 	}
 	if gallery.isShareUser(request) {
-		state = server.AppendDisabled(state, "edit")
 		state.Properties = append(state.Properties, common.Property{Name: "shareSession", Value: true})
 	} else if user != nil {
 		state.Properties = append(state.Properties, common.Property{Name: "user", Value: user})

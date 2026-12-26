@@ -113,8 +113,8 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 	entries []*query.Entry, scope, order string, chosen *entryMetadata, ranks bool,
 ) ([]*similarLane, bool, error) {
 	user, _ := gallery.requestUser(request)
-	moments := similarMoments{user: user, tags: !gallery.browseFlag("tag"),
-		datesEnabled: !gallery.browseFlag("date")}
+	moments := similarMoments{user: user, tags: true,
+		datesEnabled: true}
 	sizes := map[string]similarAlbum{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
@@ -203,9 +203,6 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 	entries []*query.Entry, text, id string, limit int,
 ) (browsePage, int, error) {
 	params := request.URL.Query()
-	if gallery.browseFlag("similar") {
-		return browsePage{}, 400, errors.New("browse category is disabled")
-	}
 	offset, err := pageParameter(params, "offset", 0, 0, 0)
 	if err != nil {
 		return browsePage{}, 400, err

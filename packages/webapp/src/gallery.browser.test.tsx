@@ -9,7 +9,7 @@ import { findTile, renderGallery, menuAction, tile } from './test/gallery'
 import type { TagEvent } from './api/models'
 
 function seed() {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+  window.__homeGallery = {searchQuery: '',
     searchPage: searchPage([item({id: 'one'}), item({id: 'two', tags: []})])}
 }
 
@@ -166,13 +166,13 @@ describe('gallery routes', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
-  /** Ordinary lists and lists with editing disabled offer no naming action. */
+  /** Ordinary lists and share sessions offer no naming action. */
   it.each([['tag:summer', false, false], ['face:abc.0', true, true]])(
-    'omits Name this person for %s with editing disabled: %s', async (query, nameable, readOnly) => {
+    'omits Name this person for %s with share session: %s', async (query, nameable, shareSession) => {
       seed()
       window.__homeGallery!.searchQuery = query
       window.__homeGallery!.searchPage!.nameable = nameable
-      if (readOnly) window.__homeGallery!.disabled = ['serverEvents', 'edit']
+      if (shareSession) window.__homeGallery!.shareSession = true
       renderGallery(`/photos?q=${encodeURIComponent(query)}`)
       await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
       expect(screen.queryByRole('button', {name: 'Name this person'})).toBeNull()
@@ -548,17 +548,17 @@ describe('gallery routes', () => {
     expect(Source.instances[0].close).toHaveBeenCalledOnce()
   })
 
-  it('shows only browsing cards when editing is disabled', async () => {
+  it('shows only browsing cards in a share session', async () => {
     seed()
-    window.__homeGallery!.disabled = ['edit', 'serverEvents']
+    window.__homeGallery!.shareSession = true
     renderGallery('/photos?q=')
     expect(await findTile('one')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Select one'})).toBeNull()
   })
 
-  /** A list with downloadable originals sends its query and the password it shows, including read-only lists. */
-  it.each([false, true])('offers Download as ZIP with editing disabled: %s', async readOnly => {
-    window.__homeGallery = {disabled: readOnly ? ['serverEvents', 'edit'] : ['serverEvents'],
+  /** A list with downloadable originals sends its query and the password it shows, including share sessions. */
+  it.each([false, true])('offers Download as ZIP with share session: %s', async shareSession => {
+    window.__homeGallery = {shareSession,
       sources: [{indexName: 'Camera roll', downloadable: true}],
       searchQuery: 'tag:summer', searchPage: searchPage()}
     renderGallery('/photos?q=tag%3Asummer')
@@ -576,7 +576,7 @@ describe('gallery routes', () => {
   it.each(['no sources', 'not downloadable', 'no results'])(
     'omits Download as ZIP with %s', async condition => {
       const results = searchPage(condition === 'no results' ? [] : [item()])
-      window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+      window.__homeGallery = {searchQuery: 'tag:summer',
         sources: condition === 'no sources' ? [] : [{indexName: 'Camera roll',
           downloadable: condition !== 'not downloadable'}], searchPage: results}
       worker.use(http.get('*/api/search.json', () => HttpResponse.json(results)))
@@ -650,7 +650,7 @@ describe('gallery routes', () => {
       arounds[params.get('q') || ''] = params.get('around')
       return HttpResponse.json(searchPage([item({id: 'one'}), item({id: 'two'})]))
     }))
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:old',
+    window.__homeGallery = {searchQuery: 'tag:old',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})])}
     renderGallery('/photos?q=tag%3Aold')
     await findTile('two')
@@ -663,7 +663,7 @@ describe('gallery routes', () => {
   })
 
   it('plays from the viewed photo, titled by its query', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:summer',
+    window.__homeGallery = {searchQuery: 'tag:summer',
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Tag summer'}}
     worker.use(http.get('*/api/search.json', () =>
       HttpResponse.json({...searchPage([item({id: 'one'}), item({id: 'two'})]), title: 'Tag summer', slideshow: true})))
@@ -676,7 +676,7 @@ describe('gallery routes', () => {
   })
 
   it('has no Play slideshow in the viewer of a one-photo list', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one'})])}
     renderGallery('/view/one')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
@@ -684,7 +684,7 @@ describe('gallery routes', () => {
 
   it.each([[1440, 900], [390, 844]])('lays photo rows inside the stream scroller at %ix%i', async (width, height) => {
     await page.viewport(width, height)
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '',
+    window.__homeGallery = {searchQuery: '',
       searchPage: {...searchPage(Array.from({length: 30}, (_, index) => item({id: `photo-${index}`}))), notice: 'Text matches only'}}
     renderGallery('/photos?q=')
     const stream = await screen.findByLabelText('Photo stream')
@@ -709,7 +709,7 @@ describe('gallery routes', () => {
 
 describe('empty list actions', () => {
   it('offers no Select photos on an empty list', async () => {
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: 'tag:unknown', searchPage: searchPage([])}
+    window.__homeGallery = {searchQuery: 'tag:unknown', searchPage: searchPage([])}
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
     renderGallery('/photos?q=tag%3Aunknown')
     await screen.findByText('No photos match tag:unknown.')

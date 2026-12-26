@@ -36,8 +36,8 @@ func (gallery *Gallery) browseSections(browse browseRequest, generation *gallery
 ) ([]browseRow, int) {
 	seenIDs := make(map[string]bool, len(entries))
 	counts := map[string]int{}
-	tagsEnabled := !gallery.browseFlag("tag")
-	datesEnabled := !gallery.browseFlag("date")
+	tagsEnabled := true
+	datesEnabled := true
 	count, onThisDay := 0, 0
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]

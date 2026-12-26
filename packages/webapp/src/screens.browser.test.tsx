@@ -10,7 +10,7 @@ import { worker } from './test/server'
 afterEach(async () => { await page.viewport(1000, 700) })
 
 function seed(count = 2) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage:
+  window.__homeGallery = {searchQuery: '', searchPage:
     searchPage(Array.from({length: count}, (_, index) => item({id: `photo-${index}`})))}
 }
 
@@ -432,7 +432,7 @@ describe('responsive screens', () => {
   /** Search restores its 300th photo, also after a different query. */
   it('returns to the 300th photo opened from Home search', async () => {
     await page.viewport(1000, 700)
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     worker.use(http.get('*/api/search.json', ({request}) => {
       const params = new URL(request.url).searchParams
       const id = params.get('around') || ''
@@ -569,20 +569,14 @@ describe('responsive screens', () => {
     expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3AA')
   })
 
-  it('opens the standalone map from Menu and respects the map flag', async () => {
+  it('opens the standalone map from Menu', async () => {
     seed()
-    const first = renderGallery('/photos?q=tag%3Asummer')
+    renderGallery('/photos?q=tag%3Asummer')
     await userEvent.click(await screen.findByRole('button', {name: 'Actions'}))
     await userEvent.click(screen.getByRole('button', {name: 'Open map'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/map?q=tag%3Asummer'))
     await menuAction('View photos')
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
-    first.unmount()
-    seed()
-    window.__homeGallery!.pages = {disabled: ['map']}
-    renderGallery('/years')
-    await screen.findByRole('heading', {name: '2024'})
-    expect(screen.queryByRole('button', {name: 'Open map'})).toBeNull()
   })
 
   it('renders tools after a fileless entry arrives', async () => {
@@ -629,7 +623,7 @@ describe('responsive screens', () => {
       .toMatch(/\/auth\/\?picture=photo-0$/)
   })
 
-  /** A share viewer gets a sign-out form and no account link. */
+  /** A share viewer gets a sign-out form and no account, edit, or share actions. */
   it('offers a share viewer a sign out and no account link', async () => {
     seed()
     window.__homeGallery!.shareSession = true
@@ -639,10 +633,21 @@ describe('responsive screens', () => {
     expect(form.getAttribute('method')).toBe('post')
     expect(form.getAttribute('action')).toMatch(/\/auth\/logout$/)
     expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Users'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Plugins'})).toBeNull()
     home.unmount()
-    renderGallery('/view/photo-0')
+    const photos = renderGallery('/photos')
+    expect(await screen.findByRole('button', {name: 'Actions'})).toBeTruthy()
+    expect(screen.queryByRole('button', {name: 'Select photo-0'})).toBeNull()
+    photos.unmount()
+    const viewer = renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     expect(screen.queryByRole('button', {name: 'Share'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Edit tags'})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Details'}))
+    expect(screen.queryByLabelText('Add a comment')).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Post'})).toBeNull()
+    viewer.unmount()
   })
 
   /** An unsigned viewer gets no account, picture or sign-out links. */
@@ -654,6 +659,7 @@ describe('responsive screens', () => {
     await userEvent.click(settings)
     expect(screen.queryByRole('link', {name: 'Account'})).toBeNull()
     expect(screen.queryByRole('button', {name: 'Sign out'})).toBeNull()
+    expect(screen.queryByRole('button', {name: 'Users'})).toBeNull()
     home.unmount()
     renderGallery('/view/photo-0')
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
@@ -767,7 +773,7 @@ describe('responsive screens', () => {
   it('scrolls fast through a long list with the phone slider and names the month', async () => {
     await page.viewport(390, 844)
     const items = (offset: number) => Array.from({length: 200}, (_, index) => item({id: `photo-${offset + index}`}))
-    window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: {...searchPage(items(0), 0, 1000),
+    window.__homeGallery = {searchQuery: '', searchPage: {...searchPage(items(0), 0, 1000),
       months: [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]}}
     worker.use(http.get('*/api/search.json', ({request}) => {
       const offset = Number(new URL(request.url).searchParams.get('offset'))
@@ -840,7 +846,7 @@ describe('part 3 screenshots', () => {
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width)
       return page.screenshot({path: `.vitest/attachments/reveries-part3-${name}-${width}.png`})
     }
-    window.__homeGallery = {disabled: ['serverEvents']}
+    window.__homeGallery = {}
     const home = renderGallery('/')
     await screen.findByRole('link', {name: /Summer/})
     await shoot('home')

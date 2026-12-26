@@ -7,7 +7,7 @@ import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Suggestion } from '../api/models'
 
 export function SearchPanel() {
-  const {submit, disabled, searchText} = useAppContext()
+  const {submit, searchText} = useAppContext()
   const {data, error} = useSuggestions(searchText, 12)
   function chip(row: Suggestion, label: string) {
     return <button key={row.query} aria-label={label} onClick={() => submit(row.query)}>
@@ -25,7 +25,7 @@ export function SearchPanel() {
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p role="status">Loading suggestions…</p>}
     {data && <>
-      {!disabled('tag') && rows('Tags', data.tags)}
+      {rows('Tags', data.tags)}
       {folders.length > 0 && <section><h3>Folders</h3><div className="group-rail suggestion-rail">
         {folders.map(row => <a key={row.query} className="group-card" href={href(searchPath(row.query))}
           aria-label={row.path} title={row.path}
@@ -35,9 +35,9 @@ export function SearchPanel() {
           <strong>{row.path!.split('/').pop()}</strong>{' '}
           <small>{plural(row.count, 'item')}</small>
         </a>)}</div></section>}
-      {!disabled('date') && rows('Years', data.years)}
-      {!disabled('map') && rows('Places', data.places)}
-      {!disabled('video') && data.videos.count > 0 &&
+      {rows('Years', data.years)}
+      {rows('Places', data.places)}
+      {data.videos.count > 0 &&
         <div className="chips">{chip(data.videos, 'Videos')}</div>}
     </>}
   </>

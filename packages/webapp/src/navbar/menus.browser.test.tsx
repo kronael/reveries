@@ -8,7 +8,7 @@ import { item, searchPage } from '../test/fixtures'
 afterEach(async () => { await page.viewport(1000, 700) })
 
 function seed(count = 2) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage:
+  window.__homeGallery = {searchQuery: '', searchPage:
     searchPage(Array.from({length: count}, (_, index) => item({id: `photo-${index}`})))}
 }
 
@@ -64,15 +64,6 @@ describe('phone tab bar', () => {
     await findTile('photo-0')
     await menuAction('Select photos')
     expect(tabs()).toBeNull()
-  })
-
-  it('is absent where navigation is disabled, and the top bar keeps its buttons', async () => {
-    seed()
-    window.__homeGallery!.pages = {disabled: ['nav']}
-    await phone('/')
-    expect(tabs()).toBeNull()
-    expect(button('Search')).toBeTruthy()
-    expect(button('Settings')).toBeTruthy()
   })
 
   it('moves between Home, Photos and Search', async () => {

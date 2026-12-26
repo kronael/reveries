@@ -12,7 +12,7 @@ const link = {name: 'summer-lake', url: 'https://g.example/s/summer-lake', expir
 afterEach(async () => { vi.restoreAllMocks(); await page.viewport(1000, 700) })
 
 async function openShare(share?: typeof link, type: 'image' | 'video' = 'image', editable = true) {
-  window.__homeGallery = {disabled: ['serverEvents'], searchQuery: '', searchPage: searchPage([item({id: 'one', type})]),
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one', type})]),
     user: {username: 'anna', editable}}
   let current = share
   const requests: string[] = []
