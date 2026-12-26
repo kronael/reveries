@@ -189,10 +189,6 @@ func MapArgs(
 // configuration. The second result reports whether the mapping applies at all.
 func applyTransform(mapping CommandArgMapping, value any) (any, bool) {
 	switch mapping.Transform {
-	case ArgTransformSplitList:
-		values := splitListValues(value)
-		// A list of nothing but absent entries leaves the configuration alone.
-		return values, len(values) > 0
 	case ArgTransformClamp:
 		return clampNumber(mapping.Minimum, value, mapping.Maximum), true
 	case ArgTransformUsers:
@@ -201,29 +197,6 @@ func applyTransform(mapping CommandArgMapping, value any) (any, bool) {
 		return splitPairs(value, "type", "value"), true
 	}
 	return value, true
-}
-
-// splitListValues drops the absent entries of a list option and splits what
-// remains on commas.
-func splitListValues(value any) []any {
-	values, isList := value.([]any)
-	if !isList {
-		return nil
-	}
-	result := []any{}
-	for _, entry := range values {
-		if entry == nil {
-			continue
-		}
-		text, isText := entry.(string)
-		if !isText {
-			continue
-		}
-		for _, part := range strings.Split(text, ",") {
-			result = append(result, part)
-		}
-	}
-	return result
 }
 
 // clampNumber keeps a number inside the range its option allows. A value that

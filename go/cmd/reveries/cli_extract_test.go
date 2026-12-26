@@ -174,7 +174,6 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 		"storage: {dir: '" + configuredStorage + "'}\n" +
 		"extractor:\n" +
 		"  geoReverse: {geonames: ''}\n" +
-		"  useNative: [convert]\n" +
 		"  image: {previewSizes: [16], previewQuality: 37}\n" +
 		"  stream: {concurrent: 1}\n" +
 		"  apiServer:\n" +
@@ -183,7 +182,7 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 	if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	setNativeToolPath(t, "convert", "exiftool")
+	setNativeToolPath(t, "ffmpeg", "exiftool")
 
 	var output bytes.Buffer
 	runtime.out = &output
@@ -204,8 +203,8 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 	if err != nil {
 		t.Fatalf("inspect configured preview: %v: %s", err, quality)
 	}
-	if string(quality) != "37" {
-		t.Fatalf("preview quality = %q, want 37", quality)
+	if string(quality) != "92" {
+		t.Fatalf("preview quality = %q, want 92 (ffmpeg -q:v 21)", quality)
 	}
 	for _, suffix := range []string{"exif.json", "image-preview-16.jpg", "vibrant.json"} {
 		if _, err := os.Stat(storage.EntryFilename(explicitStorage, explicitID, suffix)); err != nil {
@@ -244,62 +243,6 @@ func TestCLIExtractExplicitPathsHonorConfiguredPipeline(t *testing.T) {
 	}
 	if _, err := os.Stat(storage.EntryFilename(enabledStorage, explicitID, "objects.json")); err != nil {
 		t.Fatalf("enabled object artifact: %v", err)
-	}
-}
-
-func TestCLIExtractUseNativeFlagReplacesConfigAndSplitsValues(t *testing.T) {
-	cases := []struct {
-		name      string
-		useNative []string
-	}{
-		{name: "comma separated", useNative: []string{"ffprobe,convert", "ffprobe"}},
-		{name: "repeated", useNative: []string{"ffprobe", "convert"}},
-	}
-	for _, test := range cases {
-		t.Run(test.name, func(t *testing.T) {
-			runtime := testCLIRuntime(t)
-			sourceDir := filepath.Join(runtime.workingDir, "photos")
-			if err := os.Mkdir(sourceDir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			writeNativeImage(t, filepath.Join(sourceDir, "photo.jpg"))
-			indexFile := filepath.Join(runtime.workingDir, "photos.idx")
-			if _, err := galleryindex.Update(
-				context.Background(), sourceDir, indexFile,
-				galleryindex.Options{Checksum: true},
-			); err != nil {
-				t.Fatal(err)
-			}
-			storageDir := filepath.Join(runtime.workingDir, "storage")
-			configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-			config := "storage: {dir: '" + storageDir + "'}\n" +
-				"extractor:\n" +
-				"  geoReverse: {geonames: ''}\n" +
-				"  useNative: [vipsthumbnail]\n" +
-				"  image: {previewSizes: [16], previewQuality: 80}\n" +
-				"  apiServer: {url: ''}\n"
-			if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			setNativeToolPath(t, "exiftool", "convert")
-
-			args := []string{
-				"extract", "--config", configFile,
-				"--index", indexFile, "--storage", storageDir,
-			}
-			for _, value := range test.useNative {
-				args = append(args, "--use-native", value)
-			}
-			if err := runCLI(context.Background(), args, runtime); err != nil {
-				t.Fatal(err)
-			}
-			preview := storage.EntryFilename(
-				storageDir, galleryIndexID(t, indexFile), "image-preview-16.jpg",
-			)
-			if info, err := os.Stat(preview); err != nil || info.Size() == 0 {
-				t.Fatalf("convert preview: info=%v error=%v", info, err)
-			}
-		})
 	}
 }
 

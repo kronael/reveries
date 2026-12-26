@@ -63,6 +63,7 @@
 - `webapp.format` — dates always use the browser's locale format via `Intl.DateTimeFormat`.
 - `extractor.geoReverse.url`, `extractor.geoReverse.addressLanguage`, `--geo-server`, and `--geo-address-language` — place names are resolved offline from GeoNames.
 - `sources[].offline` — every configured source is treated as a mounted directory.
+- `extractor.useNative` and `--use-native` — image previews always use `ffmpeg` (and `convert` for HEIC).
 
 ## [v0.1.8] — 20261207
 

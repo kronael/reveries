@@ -7,8 +7,6 @@ type ArgTransform string
 const (
 	// ArgTransformNone writes the argument as it arrived.
 	ArgTransformNone ArgTransform = ""
-	// ArgTransformSplitList splits comma separated values into one list.
-	ArgTransformSplitList ArgTransform = "splitList"
 	// ArgTransformClamp keeps a number inside the range the option allows.
 	ArgTransformClamp ArgTransform = "clamp"
 	// ArgTransformUsers expands the user shorthand of the server command.
@@ -57,10 +55,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "concurrent", Path: "extractor.stream.concurrent"},
 		{Arg: "skip", Path: "extractor.stream.skip"},
 		{Arg: "limit", Path: "extractor.stream.limit"},
-		{
-			Arg: "useNative", Path: "extractor.useNative",
-			Transform: ArgTransformSplitList,
-		},
 	},
 	"storage": {
 		{Arg: "index", Path: "fileIndex.files"},

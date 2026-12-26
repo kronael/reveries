@@ -1169,23 +1169,6 @@ func TestMapArgsClampsAndSplitsExtractorArguments(t *testing.T) {
 	if apiServer["concurrent"] != float64(1) {
 		t.Errorf("concurrent = %v, want 1", apiServer["concurrent"])
 	}
-
-	split := map[string]any{}
-	MapArgs(map[string]any{"useNative": []any{"a,b", "c"}}, split, mappings)
-	native := split["extractor"].(map[string]any)["useNative"].([]any)
-	if !reflect.DeepEqual(native, []any{"a", "b", "c"}) {
-		t.Errorf("useNative = %v", native)
-	}
-
-	// An empty list leaves the configured value alone.
-	configured := map[string]any{
-		"extractor": map[string]any{"useNative": []any{"configured"}},
-	}
-	MapArgs(map[string]any{"useNative": []any{}}, configured, mappings)
-	kept := configured["extractor"].(map[string]any)["useNative"].([]any)
-	if !reflect.DeepEqual(kept, []any{"configured"}) {
-		t.Errorf("useNative = %v, want the configured value", kept)
-	}
 }
 
 func TestGeoReverseDefaultsResolveOffline(t *testing.T) {

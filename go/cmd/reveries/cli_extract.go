@@ -90,7 +90,6 @@ func uniqueStrings(values []string) []string {
 type configuredExtractor struct {
 	Excludes        []string `json:"excludes"`
 	ExcludeFromFile string   `json:"excludeFromFile"`
-	UseNative       []string `json:"useNative"`
 	Stream          struct {
 		Concurrent float64 `json:"concurrent"`
 		Skip       float64 `json:"skip"`
@@ -139,8 +138,7 @@ func extractorOptionsFromConfig(
 	}
 	return extractor.PipelineOptions{
 		ChecksumFrom: minimumChecksumDate,
-		Excludes:     configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
-		UseNative:  configured.UseNative,
+		Excludes:   configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
 		Concurrent: int(configured.Stream.Concurrent), Skip: int(configured.Stream.Skip), Limit: int(configured.Stream.Limit), PreviewSizes: sizes,
 		PreviewQuality: int(configured.Image.PreviewQuality), VideoPreviewSize: int(configured.Video.PreviewSize),
 		VideoExtension: configured.Video.Extension, VideoScale: configured.Video.Scale,

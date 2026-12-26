@@ -85,7 +85,6 @@ type PipelineOptions struct {
 	ExifTool             string
 	FFProbe              string
 	FFmpeg               string
-	UseNative            []string
 	ToolTimeout          time.Duration
 	Runner               CommandRunner
 	Services             *plugins.Services
@@ -576,7 +575,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 		}
 	}
 	if !hasSuffix(entry.Files, entry.SHA1Sum, VideoPosterSuffix) {
-		data, err := renderFFmpegJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
+		data, err := renderJPEG(ctx, options, source, maxPreviewSize(options.PreviewSizes))
 		if err != nil {
 			return err
 		}
@@ -763,38 +762,9 @@ func videoDuration(entry *storage.Entry) float64 {
 }
 
 func renderJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
-	if UsesNativeCommand(options.UseNative, "vipsthumbnail") {
-		return renderVipsJPEG(ctx, options, source, size)
-	}
-	if UsesNativeCommand(options.UseNative, "convert") {
-		return renderConvertJPEG(ctx, options, source, size)
-	}
-	return renderFFmpegJPEG(ctx, options, source, size)
-}
-
-func renderFFmpegJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
 	quality := max(2, 31-options.PreviewQuality*29/100)
 	scale := fmt.Sprintf("scale='if(gte(iw,ih),min(%d,iw),-2)':'if(gte(iw,ih),-2,min(%d,ih))'", size, size)
 	return renderFile(ctx, options, ".jpg", options.FFmpeg, "-v", "error", "-y", "-i", source, "-vf", scale, "-frames:v", "1", "-q:v", strconv.Itoa(quality))
-}
-
-func renderConvertJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
-	geometry := fmt.Sprintf("%dx%d", size, size)
-	return renderFile(
-		ctx, options, ".jpg", "convert", source, "-auto-orient", "-resize", geometry,
-		"-strip", "-quality", strconv.Itoa(options.PreviewQuality),
-	)
-}
-
-func renderVipsJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {
-	geometry := fmt.Sprintf("%dx%d", size, size)
-	jpegOptions := fmt.Sprintf(
-		"Q=%d,interlace,optimize-coding,trellis-quant,overshoot-deringing,optimize-scans,quant-table=3,strip",
-		options.PreviewQuality,
-	)
-	return renderOutputFile(ctx, options, ".jpg", "vipsthumbnail", func(filename string) []string {
-		return []string{"-s", geometry, "-o", filename + "[" + jpegOptions + "]", source}
-	})
 }
 
 func renderHEICJPEG(ctx context.Context, options PipelineOptions, source string, size int) ([]byte, error) {

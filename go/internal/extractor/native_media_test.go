@@ -377,42 +377,6 @@ func TestPipelineSmallImageDoesNotUpscale(t *testing.T) {
 	)
 }
 
-func TestPipelineUsesConfiguredNativeImageResizer(t *testing.T) {
-	requireNativeTools(t, "exiftool", "ffmpeg")
-	for _, backend := range []string{"convert", "vipsthumbnail"} {
-		t.Run(backend, func(t *testing.T) {
-			if _, err := exec.LookPath(backend); err != nil {
-				t.Skipf("required native tool %s: %v", backend, err)
-			}
-			sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
-			writeNativeJPEG(
-				t, filepath.Join(sourceDir, "photo.jpg"), image.Rect(0, 0, 1200, 600),
-			)
-			entries := updateNativeIndex(t, sourceDir, indexFile)
-			runner := &nativeRecordingRunner{}
-			result, err := RunPipeline(context.Background(), PipelineOptions{
-				IndexFiles: []string{indexFile}, StorageDir: storageDir,
-				PreviewSizes: []int{640, 256}, UseNative: []string{backend}, Runner: runner,
-			})
-			if err != nil {
-				t.Fatalf("result = %+v, error = %v", result, err)
-			}
-			if !runner.Used(backend) {
-				t.Fatalf("native commands = %v, want %s", runner.commands, backend)
-			}
-			entry := entries["photo.jpg"]
-			assertNativeArtifacts(
-				t, storageDir, entry, ExifSuffix, "image-preview-640.jpg",
-				"image-preview-256.jpg", "vibrant.json",
-			)
-			assertNativeJPEGFile(
-				t, storage.EntryFilename(storageDir, entry.SHA1Sum, "image-preview-640.jpg"),
-				image.Pt(640, 320),
-			)
-		})
-	}
-}
-
 func TestPipelineConcurrentOneBoundsNativeCommands(t *testing.T) {
 	requireNativeTools(t, "exiftool", "ffmpeg")
 	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)

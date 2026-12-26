@@ -47,28 +47,6 @@ func TestParseGeoPositionFormatsAndValidates(t *testing.T) {
 	}
 }
 
-func TestUsesNativeCommandMatchesExactly(t *testing.T) {
-	tests := []struct {
-		useNative []string
-		tool      string
-		want      bool
-	}{
-		{useNative: []string{"ffmpeg"}, tool: "ffmpeg", want: true},
-		{useNative: []string{"ffmpeg", "ffprobe"}, tool: "ffprobe", want: true},
-		{useNative: []string{"ffprobe"}, tool: "ffmpeg"},
-		{useNative: nil, tool: "ffmpeg"},
-		{useNative: []string{"FFMPEG"}, tool: "ffmpeg"},
-		{useNative: []string{"ffmpeg2"}, tool: "ffmpeg"},
-	}
-
-	for _, test := range tests {
-		if got := UsesNativeCommand(test.useNative, test.tool); got != test.want {
-			t.Errorf("UsesNativeCommand(%v, %q) = %v, want %v",
-				test.useNative, test.tool, got, test.want)
-		}
-	}
-}
-
 func TestParseGPSCoordinateConvertsToDecimalDegrees(t *testing.T) {
 	tests := []struct {
 		value string

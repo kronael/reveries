@@ -186,12 +186,6 @@ func AllCommands() []Command {
 					Describe: "File index journal suffix",
 				},
 				{
-					Name:     "use-native",
-					String:   true,
-					Array:    true,
-					Describe: "Use native system executables. Possible values are exitool, vipsthumbnail, convert, ffprobe or ffmpeg",
-				},
-				{
 					Name:     "config",
 					Aliases:  []string{"c"},
 					Describe: "Configuration file",

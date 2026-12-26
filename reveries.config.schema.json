@@ -438,28 +438,6 @@
             }
           }
         },
-        "useNative": {
-          "type": "array",
-          "items": {
-            "anyOf": [
-              {
-                "description": "use libvips to resize images",
-                "const": "vipsthumbnail"
-              },
-              {
-                "description": "use ImageMagick to resize images",
-                "const": "convert"
-              },
-              {
-                "description": "Use ffprobe/ffmpeg from system",
-                "enum": [
-                  "ffprobe",
-                  "ffmpeg"
-                ]
-              }
-            ]
-          }
-        },
         "stream": {
           "description": "Entry stream settings of the extractor",
           "type": "object",
