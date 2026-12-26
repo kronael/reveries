@@ -137,8 +137,11 @@ func termValue(term *query.Node) string {
 	return value
 }
 
-// dateTitle names the year, month or day that node asks for, or is empty.
+// dateTitle names the year, month, day or range of days that node asks for, or is empty.
 func dateTitle(node *query.Node) string {
+	if node.Type == "inRange" && node.Key == "date" {
+		return rangeTitle(node)
+	}
 	terms := []*query.Node{node}
 	if node.Type == "terms" {
 		terms = node.Value.([]*query.Node)
@@ -160,6 +163,19 @@ func dateTitle(node *query.Node) string {
 		return ""
 	}
 	return date.Format([]string{"2006", "January 2006", "2 January 2006"}[last])
+}
+
+func rangeTitle(node *query.Node) string {
+	days := []string{}
+	for _, bound := range node.Value.([]*query.Node) {
+		value, _ := bound.Value.(string)
+		day, err := time.Parse(time.DateOnly, value)
+		if err != nil {
+			return ""
+		}
+		days = append(days, day.Format("2 January 2006"))
+	}
+	return strings.Join(slices.Compact(days), " to ")
 }
 
 func dayQuery(date string) string {

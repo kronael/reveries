@@ -57,7 +57,7 @@ the most important people: those much seen, with few others.
 All queries, totals, covers and list titles remain server-owned and visibility-filtered.
 A list's title in the bar and its filter chip is the search page's `title`, so a
 reloaded or copied list reads the same as when it was reached from its card,
-for example 2024 · Tag summer. A year, month or day reads as a date, such as 11 February 2024.
+for example 2024 · Tag summer. A year, month, day or range of days reads as dates, such as 11 February 2024.
 Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
 all date scopes. Empty search submits to that All photos stream, not Home.
 A copied group link retains its photo-list layout without an in-app marker.
