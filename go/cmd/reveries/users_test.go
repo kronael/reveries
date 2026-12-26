@@ -283,9 +283,11 @@ func TestAUsersFileWithNoAdminOrNoUserIsAStartupError(t *testing.T) {
 }
 
 func TestAUsersFileErrorHidesThePassword(t *testing.T) {
-	for _, written := range []string{"*s3cret", "!!int s3cret"} {
+	for written, advice := range map[string]string{
+		" *s3cret": "in quotes", " !!int s3cret": "in quotes", "s3cret": "a space after",
+	} {
 		file := filepath.Join(t.TempDir(), "users.yml")
-		users := "- {username: anna, admin: true, password: " + written + "}\n"
+		users := "- {username: anna, admin: true, password:" + written + "}\n"
 		if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +296,7 @@ func TestAUsersFileErrorHidesThePassword(t *testing.T) {
 			t.Fatalf("%s: the gallery started", written)
 		}
 		message := err.Error()
-		if !strings.Contains(message, file) || !strings.Contains(message, "in quotes") ||
+		if !strings.Contains(message, file) || !strings.Contains(message, advice) ||
 			strings.Contains(message, "s3c") {
 			t.Errorf("%s: %q, want the file, what to write and no password", written, message)
 		}

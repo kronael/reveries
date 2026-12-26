@@ -120,6 +120,9 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	if !ok {
 		return nil, fmt.Errorf("configuration %s is not an object", configFile)
 	}
+	if err := CheckColons(config); err != nil {
+		return nil, fmt.Errorf("parse configuration %s: %w", configFile, err)
+	}
 	dropEmptySections(config)
 	if err := checkEmptyAuth(config); err != nil {
 		return nil, err
@@ -141,6 +144,30 @@ func HideValue(err error) error {
 		return errors.New("write a value that starts with * or ! in quotes")
 	}
 	return err
+}
+
+// CheckColons refuses a key that holds a colon: a value written right after the
+// colon reads as part of the key, and an error that names the key would print
+// it.
+func CheckColons(value any) error {
+	switch value := value.(type) {
+	case map[string]any:
+		for key, item := range value {
+			if name, _, found := strings.Cut(key, ":"); found {
+				return fmt.Errorf("write a space after %q", name+":")
+			}
+			if err := CheckColons(item); err != nil {
+				return err
+			}
+		}
+	case []any:
+		for _, item := range value {
+			if err := CheckColons(item); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func unmarshalYAML(data []byte, value any) error {

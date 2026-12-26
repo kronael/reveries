@@ -131,6 +131,9 @@ func readUsersFile(file string) (usersFile, error) {
 	if err := yaml.Unmarshal(data, &parsed); err != nil {
 		return usersFile{}, fmt.Errorf("parse %s: %w", file, gallerycli.HideValue(err))
 	}
+	if err := gallerycli.CheckColons(parsed); err != nil {
+		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
+	}
 	asJSON, err := json.Marshal(parsed)
 	if err != nil {
 		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)

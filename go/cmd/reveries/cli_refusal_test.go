@@ -124,12 +124,14 @@ func TestCLIReadsAJSONFileAsJSON(t *testing.T) {
 }
 
 func TestCLIParseErrorDoesNotPrintAPassword(t *testing.T) {
-	for _, password := range []string{"*s3cret", "!!int s3cret"} {
+	for password, advice := range map[string]string{
+		" *s3cret": "in quotes", " !!int s3cret": "in quotes", "s3cret": "a space after",
+	} {
 		runtime := testCLIRuntime(t)
 		writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"),
-			"server:\n  auth:\n    google:\n      clientSecret: "+password+"\n")
+			"server:\n  auth:\n    google: {clientId: a, clientSecret:"+password+"}\n")
 		err := runCLI(context.Background(), []string{"serve"}, runtime)
-		if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "in quotes") {
+		if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), advice) {
 			t.Errorf("%q: error = %v", password, err)
 		}
 	}
