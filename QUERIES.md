@@ -328,8 +328,7 @@ also fail with HTTP 400, including `unknown:value tag:holiday` and
 A query that needs more than 50,000 parser states returns HTTP 400 with the
 message `query too complex`. Shorten the query or split it into smaller ones.
 
-`/api/database.json` accepts one `q` parameter. A repeated `q`, and the keys
-`q[]`, `q[0]` and `q[x]`, return HTTP 400.
+`/api/database.json` accepts one `q` parameter. A repeated `q` returns HTTP 400.
 
 A list, `exists` or `count` expression that no table or plugin serves also
 fails with HTTP 400. An unknown order key uses a constant score and falls back

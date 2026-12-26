@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -96,31 +94,16 @@ func QueryText(values []string) (text, display string, err error) {
 	return "", display, notTextError(display)
 }
 
-// RequestQueryText is QueryText for a request's parameters. The bracket forms
-// q[], q[0] and q[x] are an array or an object to Express, so they fail as a
-// repeated q does.
+// RequestQueryText reads the q parameter from a request's URL query values.
 func RequestQueryText(params url.Values) (text, display string, err error) {
-	values := slices.Clone(params["q"])
-	bracketed := false
-	for _, key := range slices.Sorted(maps.Keys(params)) {
-		if strings.HasPrefix(key, "q[") {
-			values = append(values, params[key]...)
-			bracketed = true
-		}
-	}
-	if !bracketed {
-		return QueryText(values)
-	}
-	display = strings.Join(values, ",")
-	return "", display, notTextError(display)
+	return QueryText(params["q"])
 }
 
 func notTextError(display string) error {
-	cause := errors.New("text?.trim is not a function")
+	cause := errors.New("multiple q parameters")
 	return &plugins.QueryError{
-		Message: "Failed to parse query '" + display + "': TypeError: " +
-			cause.Error(),
-		Cause: cause,
+		Message: "Failed to parse query '" + display + "': " + cause.Error(),
+		Cause:   cause,
 	}
 }
 

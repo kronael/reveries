@@ -141,7 +141,7 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 		{
 			"q=a&q=b",
 			"Failed to filter database with query 'a,b': Error: " +
-				"Failed to parse query 'a,b': TypeError: text?.trim is not a function",
+				"Failed to parse query 'a,b': multiple q parameters",
 		},
 	}
 	for _, test := range cases {
@@ -160,27 +160,6 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 		"Failed to parse query '(': Error: "
 	if recorder.Code != 400 || !strings.HasPrefix(errorMessage(t, recorder), prefix) {
 		t.Errorf("q=(: status %d, body %s", recorder.Code, recorder.Body)
-	}
-}
-
-func TestBracketedQueryParametersFailLikeARepeatedOne(t *testing.T) {
-	routes := newRoutes(t, "")
-
-	for _, query := range []string{"q[]=a", "q[0]=a", "q[x]=y", "q=b&q[]=a"} {
-		recorder := databaseCall(query, nil).serve(routes)
-		if recorder.Code != 400 {
-			t.Errorf("%s: status %d, want 400", query, recorder.Code)
-			continue
-		}
-		if got := errorMessage(t, recorder); !strings.HasSuffix(
-			got, "TypeError: text?.trim is not a function",
-		) {
-			t.Errorf("%s: message %q", query, got)
-		}
-	}
-
-	if got := readDatabaseBody(t, databaseCall("q=boat&other[]=a", nil).serve(routes)); len(got.Data) == 0 {
-		t.Error("a bracketed parameter other than q changed the answer")
 	}
 }
 

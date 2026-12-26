@@ -461,48 +461,6 @@ func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 	}
 }
 
-func TestParseIntJSStopsAtTheFirstNonDigit(t *testing.T) {
-	tests := []struct {
-		value any
-		want  float64
-		ok    bool
-	}{
-		{value: "0", ok: true},
-		{value: "42", want: 42, ok: true},
-		{value: "  42  ", want: 42, ok: true},
-		{value: "+7", want: 7, ok: true},
-		{value: "-7", want: -7, ok: true},
-		{value: "12abc", want: 12, ok: true},
-		{value: "3.9", want: 3, ok: true},
-		{value: "1e3", want: 1, ok: true},
-		// Radix ten stops at the x.
-		{value: "0x10", want: 0, ok: true},
-		{value: "abc"},
-		{value: ""},
-		{value: " "},
-		{value: nil},
-		{value: []any{}},
-		{value: []any{"7"}, want: 7, ok: true},
-		{value: []any{"7", "8"}, want: 7, ok: true},
-		{value: true},
-		{value: float64(5), want: 5, ok: true},
-		{value: 5.9, want: 5, ok: true},
-		// String conversion runs first, so a large float parses its mantissa.
-		{value: 1e21, want: 1, ok: true},
-	}
-
-	for _, test := range tests {
-		got, ok := ParseIntJS(test.value)
-		if ok != test.ok {
-			t.Errorf("ParseIntJS(%v) ok = %v, want %v", test.value, ok, test.ok)
-			continue
-		}
-		if ok && got != test.want {
-			t.Errorf("ParseIntJS(%v) = %v, want %v", test.value, got, test.want)
-		}
-	}
-}
-
 func TestSanitizeIntClampsIntoRange(t *testing.T) {
 	tests := []struct {
 		value    any

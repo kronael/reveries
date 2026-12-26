@@ -2,50 +2,11 @@ package server
 
 import (
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/common"
 )
-
-// ParseIntJS mirrors parseInt with radix ten: the value is converted to a
-// string, leading whitespace and an optional sign are consumed, and parsing
-// stops at the first character that is not a digit. A value with no leading
-// digits is not a number.
-func ParseIntJS(value any) (float64, bool) {
-	text := jsToString(value)
-	text = strings.TrimLeftFunc(text, isJSWhitespace)
-
-	index := 0
-	negative := false
-	if index < len(text) && (text[index] == '+' || text[index] == '-') {
-		negative = text[index] == '-'
-		index++
-	}
-
-	start := index
-	for index < len(text) && text[index] >= '0' && text[index] <= '9' {
-		index++
-	}
-	if index == start {
-		return math.NaN(), false
-	}
-
-	number := common.JSToNumber(text[start:index])
-	if negative {
-		number = -number
-	}
-	return number, true
-}
-
-func isJSWhitespace(value rune) bool {
-	switch value {
-	case '\t', '\n', '\v', '\f', '\r', ' ', '\u00a0', '\ufeff':
-		return true
-	}
-	return value >= '\u2000' && value <= '\u200a' ||
-		value == '\u1680' || value == '\u2028' || value == '\u2029' ||
-		value == '\u202f' || value == '\u205f' || value == '\u3000'
-}
 
 // jsToString renders a query value the way string conversion would.
 func jsToString(value any) string {
@@ -78,10 +39,19 @@ func jsToString(value any) string {
 }
 
 // SanitizeInt clamps a query parameter into a range, falling back to a default
-// when it is not a number.
+// when it is not an integer.
 func SanitizeInt(value any, minimum, maximum, defaultValue float64) float64 {
-	number, ok := ParseIntJS(value)
-	if !ok {
+	var number float64
+	switch typed := value.(type) {
+	case string:
+		parsed, err := strconv.Atoi(strings.TrimSpace(typed))
+		if err != nil {
+			return defaultValue
+		}
+		number = float64(parsed)
+	case float64:
+		number = math.Trunc(typed)
+	default:
 		return defaultValue
 	}
 	return math.Max(minimum, math.Min(number, maximum))

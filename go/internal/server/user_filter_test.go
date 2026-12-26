@@ -184,7 +184,7 @@ func TestQueryText(t *testing.T) {
 	_, display, err = QueryText([]string{"a", "b"})
 	var failed *plugins.QueryError
 	if display != "a,b" || !errors.As(err, &failed) || failed.Cause == nil ||
-		err.Error() != "Failed to parse query 'a,b': TypeError: text?.trim is not a function" {
+		err.Error() != "Failed to parse query 'a,b': multiple q parameters" {
 		t.Errorf("two values: %q %v", display, err)
 	}
 }

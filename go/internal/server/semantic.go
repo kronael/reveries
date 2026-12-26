@@ -211,7 +211,7 @@ func (semantic *SemanticQuery) PrepareQuery(
 		comparisons: map[*query.Node]*semanticScore{}, named: map[*query.Entry]bool{},
 	}
 	for _, comparison := range findAST(ast, isWordsComparison) {
-		text := strings.TrimFunc(semanticText(comparison.Value), isJSWhitespace)
+		text := strings.TrimSpace(semanticText(comparison.Value))
 		if text == "" {
 			continue
 		}
@@ -231,7 +231,7 @@ func (semantic *SemanticQuery) PrepareQuery(
 		state.scores = append(state.scores, score)
 	}
 	for _, comparison := range findAST(ast, isSemanticComparison) {
-		text := strings.TrimFunc(semanticText(comparison.Value), isJSWhitespace)
+		text := strings.TrimSpace(semanticText(comparison.Value))
 		if text == "" {
 			state.comparisons[comparison] = nil
 			continue
