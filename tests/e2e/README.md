@@ -18,7 +18,7 @@ needs `EXPECT_ML=1`. The smoke target sets it and `FORBID_SKIPS=1`.
 The local suite also forbids skips.
 
 Every spec uses relative paths such as `request.get('api/database.json')`,
-`page.goto('./')` and `page.goto('years')`. A leading slash would bypass a
+`page.goto('./')` and `page.goto('browse/years')`. A leading slash would bypass a
 proxy that strips the prefix. The runner accepts a base URL with or without a
 final slash. The prefix test rejects requests outside it and checks global
 search, copied links, single-photo access, Back and reload.
@@ -37,8 +37,8 @@ licence, artist and source of each in `CREDITS.json`; the previews derived from
 them are shared under the same terms. The other eight are generated scenes.
 
 Go HTTP tests serve that database. The local suite copies two credited previews
-and the generated WebM from the S22 fixture in `tests/fixtures/e2e-media/` into
-a fresh source. It checks IDs, model identity, dimensions and stored files
+from the gallery fixture and a generated WebM from the S22 fixture in
+`tests/fixtures/e2e-media/` into a fresh source. It checks IDs, model identity, dimensions and stored files
 before opening the browser.
 
 [local-flow.spec.js](specs/local-flow.spec.js) checks keyword and semantic

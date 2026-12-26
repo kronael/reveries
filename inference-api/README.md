@@ -1,6 +1,6 @@
 # Reveries inference API
 
-One FastAPI process runs two services. The gallery asks `/embeddings` for
+One [FastAPI process](main.py) runs two [services](services.py). The gallery asks `/embeddings` for
 SigLIP vectors to compare photos and search text. It asks `/vision` for
 objects, faces and text in photos. Keep both services private.
 
