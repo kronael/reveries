@@ -354,7 +354,54 @@ describe('gallery routes', () => {
       await userEvent.keyboard('{Enter}')
     }
     await waitFor(() => expect(events.slice(1).map(event => event.actions[0].value))
-      .toEqual(['Zahrada', 'Anna', 'person/Anna', '@babi/Zahrada']))
+      .toEqual(['Zahrada', 'person/Anna', 'person/Anna', '@babi/Zahrada']))
+  })
+
+  it('waits for the first tag list, and keeps it while the next one loads', async () => {
+    seed()
+    let answer = () => {}
+    const first = new Promise<void>(resolve => { answer = resolve })
+    let reload = () => {}
+    vi.stubGlobal('EventSource', class {
+      onmessage: ((message: {data: string}) => void) | null = null
+      constructor() { reload = () => this.onmessage?.({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}) }
+      close() {}
+    })
+    const trip = 'journey/trip/Alps'
+    let asked = 0
+    const events: TagEvent[] = []
+    worker.use(
+      http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)),
+      http.get('*/api/suggest.json', async () => {
+        if (++asked > 1) await delay('infinite')
+        await first
+        return HttpResponse.json({...suggested, tags: [{name: trip, query: '', count: 1}]})
+      }),
+      http.post('*/api/events', async ({request}) => {
+        events.push(await request.json() as TagEvent)
+        return new HttpResponse(null, {status: 204})
+      }),
+    )
+    renderGallery('/photos?q=')
+    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select one'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    const input = screen.getByRole('combobox', {name: 'Add tag'})
+    const add = screen.getByRole<HTMLButtonElement>('button', {name: 'Add'})
+    await userEvent.fill(input, 'Alps,')
+    expect(add.disabled).toBe(true)
+    await userEvent.keyboard('{Enter}')
+    expect(events).toEqual([])
+    answer()
+    await waitFor(() => expect(add.disabled).toBe(false))
+    await userEvent.click(add)
+    await waitFor(() => expect(events).toHaveLength(1))
+    act(() => reload())
+    await waitFor(() => expect(asked).toBe(2))
+    await userEvent.fill(input, 'Alps')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events.map(event => event.actions[0].value)).toEqual([trip, trip]))
+    vi.unstubAllGlobals()
   })
 
   /** Personal additions gain the user's prefix; existing tag names stay unchanged across a remount. */

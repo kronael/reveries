@@ -9,7 +9,6 @@ export function useSuggestions(text: string, limit = 12) {
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
-    setData(null)
     setError('')
     suggestions(text, '', limit, controller.signal).then(setData).catch(reason => {
       if (reason.name !== 'AbortError') setError(reason.message)

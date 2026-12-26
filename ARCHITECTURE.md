@@ -766,8 +766,10 @@ list. A tag that already starts with `@<word>/` reads as that user's; the query
 `tag ~ "@"` lists such tags.
 
 The Tag panel's Add to my tags prefixes unowned names with `@<username>/`.
-The checkbox defaults to off and persists with browser preferences. Current
-and Recent tags keep their stored names. Only the owner can add or remove
+The checkbox defaults to off and persists with browser preferences. The panel
+shows every tag by the name people read. With the checkbox off, a typed name
+that reads exactly like a listed tag adds that tag, and any other text is stored
+as typed. Only the owner can add or remove
 a personal tag; anyone who sees a photo can change its shared tags.
 
 The write boundary accepts `addTag`, `removeTag`, `comment` and `removeComment`. Historical collection

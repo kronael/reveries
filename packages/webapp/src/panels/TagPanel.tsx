@@ -14,6 +14,7 @@ export function TagPanel() {
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
   const names = new Set(targets.flatMap(item => item.tags || []))
   const listed = data?.tags.map(row => row.name!) || []
+  const ready = !!data || !!error
   const savedHere = saved && saved.targetIds.every(id =>
     targets.some(item => item.id === id))
 
@@ -29,10 +30,9 @@ export function TagPanel() {
 
   function commitText(value: string) {
     for (const typed of new Set(value.split(',').map(name => name.trim()).filter(Boolean))) {
-      // Only a trip is picked by its name; any other text is stored as typed.
-      const trip = !(user && personalTags) &&
-        listed.find(name => /^journey\//i.test(name) && tagName(name) === typed)
-      commit(trip || typed)
+      // A listed tag is also picked as people read it; any other text is stored as typed.
+      const known = !(user && personalTags) && listed.find(name => tagName(name) === typed)
+      commit(known || typed)
     }
     setText('')
   }
@@ -45,10 +45,10 @@ export function TagPanel() {
       <input aria-label="Add tag" placeholder="Add tag" autoFocus={!phone} value={text} disabled={!targets.length}
         list="tag-suggestions" onChange={event => {
           const value = event.target.value
-          if (value.includes(',')) commitText(value)
+          if (ready && value.includes(',')) commitText(value)
           else setText(value)
         }} />
-      <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
+      <button className="primary" type="submit" disabled={!ready || !targets.length || !text.trim()}>Add</button>
       <datalist id="tag-suggestions">{listed.map(name => <option key={name} value={name} label={tagName(name)} />)}</datalist>
     </form>
     {user && <><label className="personal-tags"><input type="checkbox" checked={personalTags}
