@@ -246,16 +246,7 @@
             "disable": {
               "type": "array",
               "items": {
-                "anyOf": [
-                  {
-                    "enum": [
-                      "semanticEmbeddings",
-                      "objects",
-                      "faces",
-                      "textRecognition"
-                    ]
-                  }
-                ]
+                "const": "textRecognition"
               }
             }
           }

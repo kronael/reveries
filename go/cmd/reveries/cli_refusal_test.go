@@ -91,7 +91,8 @@ func TestCLIRefusesAValueOfTheWrongType(t *testing.T) {
 			writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"), body)
 			runtime.serve = func(serverLaunch) error { t.Error("the server started"); return nil }
 			err := runCLI(context.Background(), []string{"serve"}, runtime)
-			if err == nil || !strings.HasPrefix(err.Error(), key+" is not ") {
+			path := "at '/" + strings.ReplaceAll(key, ".", "/") + "': got "
+			if err == nil || !strings.Contains(err.Error(), path) {
 				t.Fatalf("error = %v", err)
 			}
 		})
@@ -270,8 +271,8 @@ func TestCLIRefusesAVariableThatNothingReads(t *testing.T) {
 
 func TestCLIRefusesAnUnclearFile(t *testing.T) {
 	tests := map[string]string{
-		"sources: /photos\n":                    "sources is not a list",
-		"sources: {dir: /photos}\n":             "sources is not a list",
+		"sources: /photos\n":                    "at '/sources': got string, want array",
+		"sources: {dir: /photos}\n":             "at '/sources': got object, want array",
 		"server: {auth: }\n":                    "server.auth is empty",
 		"server: {auth: {}}\n":                  "server.auth is empty",
 		"server:\n  auth: null\n":               "server.auth is empty",
@@ -338,5 +339,15 @@ func TestCLINamesImportForAnOldCommand(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "reveries run import") {
 			t.Errorf("%v: %v", args, err)
 		}
+	}
+}
+
+// The example file leaves sources empty, and a commented block leaves a section.
+func TestCLIStartsWithEmptySections(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"),
+		"sources:\nserver:\nextractor: {apiServer: }\npluginManager: {plugins: }\nlogger:\n")
+	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil {
+		t.Fatal(err)
 	}
 }

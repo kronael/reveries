@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/kronael/reveries/go/internal/cli"
 )
 
 func writeConfig(t *testing.T, content string) string {
@@ -357,7 +359,7 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := validateGallerySchema(map[string]any{}); err != nil {
+	if err := cli.ValidateSchema(map[string]any{}); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(working)

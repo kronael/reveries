@@ -44,13 +44,13 @@ storage: {dir: %q}
 database: {file: %q}
 extractor:
   geoReverse: {geonames: ''}
-  apiServer: {url: %q, disable: [textRecognition, faces]}
+  apiServer: {url: %q, disable: [textRecognition]}
 `, layout.sourceDir, layout.indexFile, layout.storageDir, layout.database, service.URL))
 	err := runCLI(context.Background(), []string{"run", "import", "--config", layout.configFile}, runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]int{"objects": 1, "text": 0, "faces": 0} {
+	for name, want := range map[string]int{"objects": 1, "text": 0, "faces": 1} {
 		files, err := filepath.Glob(filepath.Join(layout.storageDir, "*", "*", "*-"+name+".json"))
 		if err != nil || len(files) != want {
 			t.Errorf("%s results = %v, error = %v", name, files, err)
@@ -58,18 +58,14 @@ extractor:
 	}
 }
 
-func TestCLIRefusesARenamedCapability(t *testing.T) {
-	for old, word := range map[string]string{
-		"similarDetection": "semanticEmbeddings",
-		"objectDetection":  "objects",
-		"faceDetection":    "faces",
-	} {
+func TestCLIRefusesToDisableAnythingButTextRecognition(t *testing.T) {
+	for _, name := range []string{"faces", "objects", "semanticEmbeddings", "faceDetection"} {
 		runtime := testCLIRuntime(t)
 		layout := newImportLifecycleLayout(t, runtime)
-		writeContractFile(t, layout.configFile, "extractor: {apiServer: {disable: ["+old+"]}}\n")
+		writeContractFile(t, layout.configFile, "extractor: {apiServer: {disable: ["+name+"]}}\n")
 		err := runCLI(context.Background(), []string{"run", "import", "--config", layout.configFile}, runtime)
-		if err == nil || !strings.Contains(err.Error(), old+" is not a name: write "+word) {
-			t.Errorf("%s: %v", old, err)
+		if err == nil || !strings.Contains(err.Error(), "/extractor/apiServer/disable/0") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

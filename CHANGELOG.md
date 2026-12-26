@@ -73,7 +73,7 @@
 - `reveries index` (with `index stats`), `reveries extract` and `reveries database` (with `database remove`) — `reveries run import` reads, extracts and builds the database, and prints the counts. To drop photos, move them to Trash or exclude them on their source.
 - `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes` and `database.excludeFromFile` — set them on `sources[]`, or put `.galleryignore` in a folder.
 - `extractor.image.previewSizes`, `extractor.image.previewQuality`, `extractor.video.previewSize`, `extractor.stream.skip`, `extractor.stream.limit` and `extractor.apiServer.concurrent` — the built-in values apply.
-- `extractor.apiServer.disable: [similarDetection]`, `[objectDetection]` and `[faceDetection]` — write `semanticEmbeddings`, `objects` and `faces`.
+- `extractor.apiServer.disable` takes `textRecognition` only — remove any other name.
 - `server.key` and `server.cert` (`--key`, `--cert`) — put a reverse proxy in front for HTTPS.
 - `webapp.sources` — remove it.
 - A plain URL string in `pluginManager.plugins` — write `- url: ...`.

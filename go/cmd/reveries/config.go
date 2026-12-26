@@ -7,18 +7,15 @@ import (
 	"fmt"
 	"math"
 	"net/url"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 
 	"github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/server"
-	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 type galleryConfig struct {
@@ -189,32 +186,7 @@ func readGalleryConfig(file string, env map[string]string) (*galleryConfig, erro
 	return decodeGalleryConfig(raw)
 }
 
-var renamedCapabilities = map[string]string{
-	"similarDetection": "semanticEmbeddings",
-	"objectDetection":  "objects",
-	"faceDetection":    "faces",
-}
-
-func checkDisabledCapabilities(raw map[string]any) error {
-	extractor, _ := raw["extractor"].(map[string]any)
-	api, _ := extractor["apiServer"].(map[string]any)
-	disabled, _ := api["disable"].([]any)
-	for _, value := range disabled {
-		name, _ := value.(string)
-		if word := renamedCapabilities[name]; word != "" {
-			return fmt.Errorf("extractor.apiServer.disable: %s is not a name: write %s", name, word)
-		}
-	}
-	return nil
-}
-
 func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
-	if err := checkDisabledCapabilities(raw); err != nil {
-		return nil, err
-	}
-	if err := validateGallerySchema(raw); err != nil {
-		return nil, err
-	}
 	config := &galleryConfig{}
 	sections := []struct {
 		path   string
@@ -242,63 +214,11 @@ func decodeGalleryConfig(raw map[string]any) (*galleryConfig, error) {
 	return config, nil
 }
 
-var (
-	gallerySchemaOnce sync.Once
-	gallerySchema     *jsonschema.Schema
-	gallerySchemaErr  error
-)
-
-func validateGallerySchema(config map[string]any) error {
-	gallerySchemaOnce.Do(func() {
-		file, err := findGalleryAsset("reveries.config.schema.json")
-		if err != nil {
-			gallerySchemaErr = err
-			return
-		}
-		gallerySchema, gallerySchemaErr = jsonschema.NewCompiler().Compile(file)
-	})
-	if gallerySchemaErr != nil {
-		return fmt.Errorf("load gallery configuration schema: %w", gallerySchemaErr)
-	}
-	if err := gallerySchema.Validate(config); err != nil {
-		return fmt.Errorf("configuration does not match reveries.config.schema.json: %w", err)
-	}
-	return nil
-}
-
-func findGalleryAsset(name string) (string, error) {
-	roots := []string{}
-	if executable, err := os.Executable(); err == nil {
-		roots = append(roots, filepath.Dir(executable))
-	}
-	if workingDir, err := os.Getwd(); err == nil {
-		roots = append(roots, workingDir)
-	}
-	seen := map[string]bool{}
-	for _, root := range roots {
-		for range 8 {
-			candidate := filepath.Join(root, name)
-			if !seen[candidate] {
-				seen[candidate] = true
-				if info, err := os.Stat(candidate); err == nil && info.Mode().IsRegular() {
-					return candidate, nil
-				}
-			}
-			parent := filepath.Dir(root)
-			if parent == root {
-				break
-			}
-			root = parent
-		}
-	}
-	return "", fmt.Errorf("%s was not found from the executable or working directory", name)
-}
-
 func resolveWebappDir(configured string) (string, error) {
 	if configured != "" {
 		return configured, nil
 	}
-	indexFile, err := findGalleryAsset(filepath.Join("public", "index.html"))
+	indexFile, err := cli.FindAsset(filepath.Join("public", "index.html"))
 	if err != nil {
 		return "", fmt.Errorf("find bundled webapp: %w", err)
 	}

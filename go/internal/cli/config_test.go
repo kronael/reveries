@@ -38,12 +38,13 @@ func TestReadConfigLoadsLiveShapeAndMergeKeys(t *testing.T) {
 	dir := t.TempDir()
 	configFile := filepath.Join(dir, "reveries.config.yml")
 	body := `
-defaults: &defaults
-  downloadable: false
 sources:
-  - <<: *defaults
+  - &defaults
+    downloadable: false
     dir: ~/photos
     index: ./photos.idx
+  - <<: *defaults
+    index: ./copy.idx
 storage:
   dir: '{cacheDir}/storage'
 database:
@@ -94,8 +95,9 @@ logger:
 	if source["index"] != filepath.Join(dir, "photos.idx") {
 		t.Errorf("source.index = %v", source["index"])
 	}
-	if source["downloadable"] != false {
-		t.Errorf("merge key downloadable = %v", source["downloadable"])
+	merged := sources[1].(map[string]any)
+	if merged["downloadable"] != false || merged["dir"] != source["dir"] {
+		t.Errorf("merge key source = %v", merged)
 	}
 	if config["storage"].(map[string]any)["dir"] != filepath.Join(dir, "cache", "storage") {
 		t.Errorf("storage.dir = %v", config["storage"])

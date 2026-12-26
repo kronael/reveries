@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
 )
 
 // Every row either refuses to start or listens with a sign-in in front: no row
@@ -22,7 +24,7 @@ func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
 	webapp := t.TempDir()
 	writeContractFile(t, filepath.Join(webapp, "index.html"), indexPage)
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
-	if err := validateGallerySchema(map[string]any{}); err != nil {
+	if err := gallerycli.ValidateSchema(map[string]any{}); err != nil {
 		t.Fatalf("load the schema before the rows leave its directory: %v", err)
 	}
 
@@ -47,8 +49,8 @@ func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
 		{name: "a missing REVERIES_CONFIG", config: "sources: []\n", args: []string{"serve"},
 			env: map[string]string{"REVERIES_CONFIG": "missing.yml"}, refusal: "REVERIES_CONFIG"},
 		{name: "server as a list", config: "server:\n  - auth: {usersFile: ./users.yml}\n",
-			refusal: "server is not a section"},
-		{name: "server as text", config: "server: signIn\n", refusal: "server is not a section"},
+			refusal: "at '/server': got array"},
+		{name: "server as text", config: "server: signIn\n", refusal: "at '/server': got string"},
 		{name: "auth as text", config: "server: {auth: text}\n", refusal: "/server/auth"},
 		{name: "a misspelled key", config: "server: {auth: {userFile: ./users.yml}}\n", refusal: "userFile"},
 		{name: "server twice", config: signIn + "server: {port: 4000}\n", refusal: `"server" already defined`},

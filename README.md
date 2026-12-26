@@ -174,8 +174,7 @@ users. Caption generation is deferred.
 
 The inference service also reads the text in a photo, for search and Details. After an
 upgrade, the next import reads the photos already in the gallery, which can take hours on a
-small computer. `extractor.apiServer.disable: [textRecognition]` turns this off; `faces`,
-`objects` and `semanticEmbeddings` in the same list turn those off.
+small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
 
 ### Places
 

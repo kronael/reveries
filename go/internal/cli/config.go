@@ -127,7 +127,11 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	if !ok {
 		return nil, fmt.Errorf("configuration %s is not an object", configFile)
 	}
-	if err := checkTypes(config); err != nil {
+	dropEmptySections(config)
+	if err := checkEmptyAuth(config); err != nil {
+		return nil, err
+	}
+	if err := ValidateSchema(config); err != nil {
 		return nil, err
 	}
 	expandDefaults(config, env)
@@ -184,35 +188,16 @@ func checkKeys(decoder *json.Decoder) error {
 	return err
 }
 
-func checkTypes(config map[string]any) error {
+// dropEmptySections reads a section with nothing below it as absent.
+func dropEmptySections(config map[string]any) {
 	extractor, _ := config["extractor"].(map[string]any)
-	sections := []struct {
-		name  string
-		value any
-	}{
-		{"server", config["server"]},
-		{"storage", config["storage"]},
-		{"database", config["database"]},
-		{"events", config["events"]},
-		{"extractor", config["extractor"]},
-		{"extractor.stream", extractor["stream"]},
-		{"extractor.geoReverse", extractor["geoReverse"]},
-		{"extractor.apiServer", extractor["apiServer"]},
-		{"pluginManager", config["pluginManager"]},
+	plugins, _ := config["pluginManager"].(map[string]any)
+	for _, section := range []map[string]any{config, extractor, plugins} {
+		maps.DeleteFunc(section, func(_ string, value any) bool { return value == nil })
 	}
-	for _, section := range sections {
-		if _, ok := section.value.(map[string]any); section.value != nil && !ok {
-			return fmt.Errorf("%s is not a section: write its keys indented below it, or remove it", section.name)
-		}
-	}
-	for _, name := range []string{"baseDir", "configDir", "cacheDir"} {
-		if _, ok := config[name].(string); config[name] != nil && !ok {
-			return fmt.Errorf("%s is not text: write it in quotes, or remove it", name)
-		}
-	}
-	if _, ok := config["sources"].([]any); config["sources"] != nil && !ok {
-		return errors.New("sources is not a list: start each source with a - below it")
-	}
+}
+
+func checkEmptyAuth(config map[string]any) error {
 	server, _ := config["server"].(map[string]any)
 	auth, present := server["auth"]
 	if section, ok := auth.(map[string]any); present && (auth == nil || ok && len(section) == 0) {
@@ -287,11 +272,7 @@ func expandDefaults(config map[string]any, env map[string]string) {
 	for _, entry := range sources {
 		source, ok := entry.(map[string]any)
 		if !ok {
-			if dir, isString := entry.(string); isString {
-				source = map[string]any{"dir": dir}
-			} else {
-				source = map[string]any{"dir": entry}
-			}
+			source = map[string]any{"dir": entry}
 		}
 		expandedSources = append(expandedSources, withDefaults(source, map[string]any{
 			"index":            "{configDir}/{basename(dir)}.idx",
@@ -336,17 +317,9 @@ func expandDefaults(config map[string]any, env map[string]string) {
 		"watchSources":  true,
 	})
 
-	pluginManager, _ := config["pluginManager"].(map[string]any)
-	plugins := copyMap(pluginManager)
-	switch typed := pluginManager["plugins"].(type) {
-	case nil:
-		plugins["plugins"] = []any{}
-	case []any:
-		plugins["plugins"] = typed
-	default:
-		plugins["plugins"] = []any{typed}
-	}
-	config["pluginManager"] = plugins
+	config["pluginManager"] = withDefaults(config["pluginManager"], map[string]any{
+		"plugins": []any{},
+	})
 
 	expandPairList(config, "server", "auth", "users", "username", "password")
 	expandPairList(config, "server", "auth", "rules", "type", "value")
