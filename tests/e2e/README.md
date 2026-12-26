@@ -37,7 +37,7 @@ licence, artist and source of each in `CREDITS.json`; the previews derived from
 them are shared under the same terms. The other eight are generated scenes.
 
 Go HTTP tests serve that database. The local suite copies two credited previews
-from the gallery fixture and a generated WebM from the S22 fixture in
+from the gallery fixture and a generated WebM from
 `tests/fixtures/e2e-media/` into a fresh source. It checks IDs, model identity, dimensions and stored files
 before opening the browser.
 
