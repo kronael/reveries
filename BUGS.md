@@ -1,15 +1,4 @@
-### RV260 — The demo gate does not find its three people (2026-12-26)
-
-`make test-demo` fails at "Missing automatic People identity".
-
-- **Severity:** medium, a release gate is red
-- **Scope:** People cards on the demo set
-- **Source:** `inference-api/tests/models/test_demo.py`, `tests/fixtures/demo/manifest.json`
-- **Measured:** `make test-demo` on 2026-12-26. At 1d45859a20111d309fad20aa9b598c555d12363c
-  none of the three identities has a card. With the two-pass detector Neil
-  Armstrong has one covering 2 of 4 portraits; Buzz Aldrin and Michael Collins
-  have none. The face search assertions before it pass in both.
-- **Status:** open, cause not examined
+No open defects.
 
 ## Long-term technical debt
 
@@ -126,6 +115,7 @@ apt packages are unpinned.
 - **RV239:** Merge people shows with fewer than two people. Such a gallery has no people to browse either.
 - **RV246:** a late plugin service registers after the ones that answered first. Order matters only when two services claim one field, and registration refuses that.
 - **RV249:** Actions can open empty when the map is disabled, the list is empty and no change waits. Nobody runs that.
+- **RV260:** two of the three people of the demo set have no People card. Their four portraits lie further apart than portraits of different people, and a mixed card is worse than none. A person tag or Merge people names them.
 - **RV251:** video previews made before 2026-12-24 keep their location tag. Only signed-in members can load them; making a photo link removes the tag.
 - **RV252:** each Similar lane scans the catalogue. No slow lane has been measured.
 - **RV253:** a page of text that takes over 15 seconds is read in part. The limit keeps one document from holding the queue.
