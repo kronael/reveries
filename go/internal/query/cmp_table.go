@@ -1,6 +1,7 @@
 package query
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/common"
@@ -9,264 +10,226 @@ import (
 // DateKeys are the parts of a date a query can compare.
 var DateKeys = []string{"year", "month", "day", "hour", "minute"}
 
-// CompareKind is how a comparison reads an entry.
-type CompareKind int
-
-const (
-	// CompareUnsupported marks a key, operator and value the table cannot
-	// serve, which matches everything.
-	CompareUnsupported CompareKind = iota
-	CompareIDPrefix
-	CompareIDNotPrefix
-	CompareIDContains
-	CompareLowerText
-	CompareExactText
-	CompareFileIndex
-	CompareFileName
-	CompareFilePath
-	CompareFileBasename
-	CompareFileExtension
-	CompareFileSize
-	CompareDateField
-	CompareDate
-	CompareNumericField
-	CompareRatio
-	CompareDuration
-	CompareTag
-	CompareObject
-	CompareRecognizedText
-)
-
 var (
 	textOps    = []string{"=", "!=", "~"}
 	numericOps = []string{"=", "<", "<=", ">", ">=", "!="}
 	equalOps   = []string{"=", "!="}
 )
 
-// compareRule binds a set of keys and operators to a way of reading an entry.
+// entryTest reports whether the fields of an entry satisfy one comparison.
+type entryTest func(entry map[string]any) bool
+
+// compareRule is what one key serves: its operators, the values it takes and
+// how it reads an entry.
 type compareRule struct {
-	keys  []string
-	ops   []string
-	kind  CompareKind
-	match func(value string) bool
+	ops     []string
+	accepts func(value string) bool
+	matches func(entry map[string]any, key, op, value string) bool
 }
 
-// compareRules are tried in order, so an earlier rule wins for a key that
-// several could serve.
-var compareRules = []compareRule{
-	{keys: []string{"id"}, ops: []string{"="}, kind: CompareIDPrefix},
-	{keys: []string{"id"}, ops: []string{"!="}, kind: CompareIDNotPrefix},
-	{keys: []string{"id"}, ops: []string{"~"}, kind: CompareIDContains},
-	{
-		keys: []string{"model", "make", "description", "country", "state", "city", "road"},
-		ops:  textOps, kind: CompareLowerText,
-	},
-	{
-		keys: []string{"type"}, ops: equalOps, kind: CompareExactText,
-		match: func(value string) bool {
-			return value == "image" || value == "rawImage" || value == "video"
-		},
-	},
-	{keys: []string{"index"}, ops: textOps, kind: CompareFileIndex},
-	{keys: []string{"file"}, ops: textOps, kind: CompareFileName},
-	{keys: []string{"path"}, ops: textOps, kind: CompareFilePath},
-	{keys: []string{"filename"}, ops: textOps, kind: CompareFileBasename},
-	{keys: []string{"ext"}, ops: textOps, kind: CompareFileExtension},
-	{
-		keys: []string{"filesize"}, ops: numericOps, kind: CompareFileSize,
-		match: func(value string) bool { _, ok := ParseBytes(value); return ok },
-	},
-	{
-		keys: DateKeys, ops: numericOps, kind: CompareDateField,
-		match: IsNumberText,
-	},
-	{keys: []string{"date"}, ops: numericOps, kind: CompareDate, match: IsDateText},
-	{
-		keys: []string{"width", "height", "iso"}, ops: numericOps,
-		kind: CompareNumericField, match: IsNumberText,
-	},
-	{
-		keys: []string{"ratio"}, ops: numericOps, kind: CompareRatio,
-		match: func(value string) bool { _, ok := ParseRatio(value); return ok },
-	},
-	{
-		keys: []string{"duration"}, ops: numericOps, kind: CompareDuration,
-		match: func(value string) bool { _, ok := ParseDuration(value); return ok },
-	},
-	{
-		keys: []string{"latitude", "longitude"}, ops: numericOps,
-		kind: CompareNumericField, match: IsFloatText,
-	},
-	{keys: []string{"tag"}, ops: textOps, kind: CompareTag},
-	{keys: []string{"object"}, ops: textOps, kind: CompareObject},
-	{keys: []string{"text"}, ops: textOps, kind: CompareRecognizedText},
+var (
+	lowerText = compareRule{ops: textOps, matches: matchLowerText}
+	dateField = compareRule{ops: numericOps, accepts: IsNumberText, matches: matchDateField}
+	wholeSize = compareRule{ops: numericOps, accepts: IsNumberText, matches: matchNumber}
+	location  = compareRule{ops: numericOps, accepts: IsFloatText, matches: matchNumber}
+)
+
+var compareRules = map[string]compareRule{
+	"id":          {ops: textOps, matches: matchID},
+	"model":       lowerText,
+	"make":        lowerText,
+	"description": lowerText,
+	"country":     lowerText,
+	"state":       lowerText,
+	"city":        lowerText,
+	"road":        lowerText,
+	"type":        {ops: equalOps, accepts: isEntryType, matches: matchExactText},
+	"index":       matchFiles(func(file map[string]any) string { return fileText(file, "index") }),
+	"file":        matchFiles(func(file map[string]any) string { return fileText(file, "filename") }),
+	"path":        matchFiles(func(file map[string]any) string { return Dirname(fileText(file, "filename")) }),
+	"filename":    matchFiles(func(file map[string]any) string { return Basename(fileText(file, "filename")) }),
+	"ext":         {ops: textOps, matches: matchExtension},
+	"filesize":    {ops: numericOps, accepts: parses(ParseBytes), matches: matchFileSize},
+	"year":        dateField,
+	"month":       dateField,
+	"day":         dateField,
+	"hour":        dateField,
+	"minute":      dateField,
+	"date":        {ops: numericOps, accepts: IsDateText, matches: matchDate},
+	"width":       wholeSize,
+	"height":      wholeSize,
+	"iso":         wholeSize,
+	"latitude":    location,
+	"longitude":   location,
+	"ratio":       {ops: numericOps, accepts: parses(ParseRatio), matches: matchRatio},
+	"duration":    {ops: numericOps, accepts: parses(ParseDuration), matches: matchDuration},
+	"tag":         {ops: textOps, matches: matchTag},
+	"object":      {ops: textOps, matches: matchObject},
+	"text":        {ops: textOps, matches: matchRecognizedText},
 }
 
-// CompareKindOf reports how a comparison reads an entry, or that it cannot.
-func CompareKindOf(key, op, value string) CompareKind {
-	for _, rule := range compareRules {
-		if !containsText(rule.keys, key) || !containsText(rule.ops, op) {
-			continue
-		}
-		if rule.match != nil && !rule.match(value) {
-			continue
-		}
-		return rule.kind
+// newComparison builds the test of a comparison, or nil for a key, operator or
+// value nothing serves.
+func newComparison(key, op, value string) entryTest {
+	rule, known := compareRules[key]
+	if !known || !slices.Contains(rule.ops, op) || rule.accepts != nil && !rule.accepts(value) {
+		return nil
 	}
-	return CompareUnsupported
-}
-
-func containsText(values []string, candidate string) bool {
-	for _, value := range values {
-		if value == candidate {
-			return true
-		}
-	}
-	return false
+	return func(entry map[string]any) bool { return rule.matches(entry, key, op, value) }
 }
 
 // CompareEntry reports whether an entry satisfies a comparison.
 //
-// A comparison the table cannot serve matches everything, so an unusable query
-// widens the result rather than emptying it.
+// A comparison nothing serves matches everything, so an unusable query widens
+// the result rather than emptying it.
 func CompareEntry(entry map[string]any, key, op, value string) bool {
-	return compareEntry(entry, key, op, value, CompareKindOf(key, op, value))
+	test := newComparison(key, op, value)
+	return test == nil || test(entry)
 }
 
-func compareEntry(entry map[string]any, key, op, value string, kind CompareKind) bool {
-	switch kind {
-	case CompareIDPrefix, CompareIDNotPrefix, CompareIDContains:
-		// An id shorter than five characters never matches, so a stray word
-		// cannot select the whole library.
-		if len([]rune(value)) < 5 {
-			return false
-		}
-		id := ToLower(entry["id"])
-		switch kind {
-		case CompareIDPrefix:
-			return strings.HasPrefix(id, value)
-		case CompareIDNotPrefix:
-			return !strings.HasPrefix(id, value)
-		default:
-			return strings.Contains(id, ToLower(value))
-		}
-	case CompareLowerText:
-		return CompareText(ToLower(entry[key]), op, ToLower(value))
-	case CompareExactText:
-		text, _ := entry[key].(string)
-		return CompareText(text, op, value)
-	case CompareFileIndex:
-		return compareFileField(entry, op, value, "index", false)
-	case CompareFileName:
-		return compareFileField(entry, op, value, "filename", false)
-	case CompareFilePath:
-		return compareFileField(entry, op, value, "dirname", false)
-	case CompareFileBasename:
-		return compareFileField(entry, op, value, "basename", false)
-	case CompareFileExtension:
-		return compareFileField(entry, op, ToLower(value), "ext", true)
-	case CompareFileSize:
-		right, _ := ParseBytes(value)
-		files, present := entryList(entry, "files")
-		sizes := []float64{}
-		for _, file := range files {
-			object, _ := file.(map[string]any)
-			size, _ := object["size"].(float64)
-			sizes = append(sizes, size)
-		}
-		return CompareNumberList(sizes, op, right, present)
-	case CompareDateField:
-		date, _ := entry["date"].(string)
-		field, _ := DateField(date, key)
-		return CompareNumbers(field, op, jsNumber(value))
-	case CompareDate:
-		date, _ := entry["date"].(string)
-		return CompareText(sliceString(date, 0, 10), op, value)
-	case CompareNumericField:
-		number, ok := entry[key].(float64)
-		if !ok {
-			return op == "!="
-		}
-		return CompareNumbers(number, op, jsNumber(value))
-	case CompareRatio:
-		width, hasWidth := entry["width"].(float64)
-		height, hasHeight := entry["height"].(float64)
-		if !hasWidth || !hasHeight || width <= 0 || height <= 0 {
-			return false
-		}
-		right, _ := ParseRatio(value)
-		return CompareNumbers(width/height, op, right)
-	case CompareDuration:
-		duration, ok := entry["duration"].(float64)
-		if !ok {
-			return op == "!="
-		}
-		right, _ := ParseDuration(value)
-		return CompareNumbers(duration, op, right)
-	case CompareTag:
-		tags, present := entryList(entry, "tags")
-		if !present {
-			return op == "!="
-		}
-		right := ToLower(value)
-		for _, tag := range tags {
-			text := ToLower(tag)
-			if op == "!=" {
-				if text == right {
-					return false
-				}
-			} else if CompareText(text, op, right) {
-				return true
-			}
-		}
-		return op == "!="
-	case CompareObject:
-		objects, present := entryList(entry, "objects")
-		values := make([]string, len(objects))
-		for index, object := range objects {
-			entry, _ := object.(map[string]any)
-			values[index] = ToLower(entry["class"])
-		}
-		return CompareTextList(values, op, ToLower(value), present)
-	case CompareRecognizedText:
-		return compareRecognizedText(recognizedText(entry), op, foldPhrase(value))
+func isEntryType(value string) bool {
+	return value == "image" || value == "rawImage" || value == "video"
+}
+
+func parses(parse func(string) (float64, bool)) func(string) bool {
+	return func(value string) bool { _, ok := parse(value); return ok }
+}
+
+// matchID never matches a value shorter than five characters, so a stray word
+// cannot select the whole library.
+func matchID(entry map[string]any, _, op, value string) bool {
+	if len([]rune(value)) < 5 {
+		return false
+	}
+	id := ToLower(entry["id"])
+	switch op {
+	case "=":
+		return strings.HasPrefix(id, value)
+	case "!=":
+		return !strings.HasPrefix(id, value)
 	default:
-		return true
+		return strings.Contains(id, ToLower(value))
 	}
 }
 
-// compareFileField compares a field of every file of an entry.
-func compareFileField(
-	entry map[string]any,
-	op, value, field string,
-	lower bool,
-) bool {
+func matchLowerText(entry map[string]any, key, op, value string) bool {
+	return CompareText(ToLower(entry[key]), op, ToLower(value))
+}
+
+func matchExactText(entry map[string]any, key, op, value string) bool {
+	text, _ := entry[key].(string)
+	return CompareText(text, op, value)
+}
+
+func fileText(file map[string]any, field string) string {
+	text, _ := file[field].(string)
+	return text
+}
+
+// matchFiles compares one text of every file of an entry.
+func matchFiles(read func(file map[string]any) string) compareRule {
+	return compareRule{ops: textOps, matches: func(entry map[string]any, _, op, value string) bool {
+		return compareFileTexts(entry, op, value, read)
+	}}
+}
+
+func matchExtension(entry map[string]any, _, op, value string) bool {
+	return compareFileTexts(entry, op, ToLower(value), func(file map[string]any) string {
+		return ToLower(Extension(fileText(file, "filename")))
+	})
+}
+
+func compareFileTexts(entry map[string]any, op, value string, read func(file map[string]any) string) bool {
 	files, present := entryList(entry, "files")
 	values := []string{}
 	for _, file := range files {
 		object, _ := file.(map[string]any)
-		var text string
-		switch field {
-		case "index":
-			text, _ = object["index"].(string)
-		case "filename":
-			text, _ = object["filename"].(string)
-		case "dirname":
-			name, _ := object["filename"].(string)
-			text = Dirname(name)
-		case "basename":
-			name, _ := object["filename"].(string)
-			text = Basename(name)
-		case "ext":
-			name, _ := object["filename"].(string)
-			text = Extension(name)
-		}
-		if lower {
-			text = ToLower(text)
-		}
-		values = append(values, text)
+		values = append(values, read(object))
 	}
 	return CompareTextList(values, op, value, present)
+}
+
+func matchFileSize(entry map[string]any, _, op, value string) bool {
+	right, _ := ParseBytes(value)
+	files, present := entryList(entry, "files")
+	sizes := []float64{}
+	for _, file := range files {
+		object, _ := file.(map[string]any)
+		size, _ := object["size"].(float64)
+		sizes = append(sizes, size)
+	}
+	return CompareNumberList(sizes, op, right, present)
+}
+
+func matchDateField(entry map[string]any, key, op, value string) bool {
+	date, _ := entry["date"].(string)
+	field, _ := DateField(date, key)
+	return CompareNumbers(field, op, jsNumber(value))
+}
+
+func matchDate(entry map[string]any, _, op, value string) bool {
+	date, _ := entry["date"].(string)
+	return CompareText(sliceString(date, 0, 10), op, value)
+}
+
+func matchNumber(entry map[string]any, key, op, value string) bool {
+	number, ok := entry[key].(float64)
+	if !ok {
+		return op == "!="
+	}
+	return CompareNumbers(number, op, jsNumber(value))
+}
+
+func matchRatio(entry map[string]any, _, op, value string) bool {
+	width, hasWidth := entry["width"].(float64)
+	height, hasHeight := entry["height"].(float64)
+	if !hasWidth || !hasHeight || width <= 0 || height <= 0 {
+		return false
+	}
+	right, _ := ParseRatio(value)
+	return CompareNumbers(width/height, op, right)
+}
+
+func matchDuration(entry map[string]any, key, op, value string) bool {
+	duration, ok := entry[key].(float64)
+	if !ok {
+		return op == "!="
+	}
+	right, _ := ParseDuration(value)
+	return CompareNumbers(duration, op, right)
+}
+
+func matchTag(entry map[string]any, _, op, value string) bool {
+	tags, present := entryList(entry, "tags")
+	if !present {
+		return op == "!="
+	}
+	right := ToLower(value)
+	for _, tag := range tags {
+		text := ToLower(tag)
+		if op == "!=" {
+			if text == right {
+				return false
+			}
+		} else if CompareText(text, op, right) {
+			return true
+		}
+	}
+	return op == "!="
+}
+
+func matchObject(entry map[string]any, _, op, value string) bool {
+	objects, present := entryList(entry, "objects")
+	values := make([]string, len(objects))
+	for index, object := range objects {
+		fields, _ := object.(map[string]any)
+		values[index] = ToLower(fields["class"])
+	}
+	return CompareTextList(values, op, ToLower(value), present)
+}
+
+func matchRecognizedText(entry map[string]any, _, op, value string) bool {
+	return compareRecognizedText(recognizedText(entry), op, foldPhrase(value))
 }
 
 func entryList(entry map[string]any, key string) ([]any, bool) {

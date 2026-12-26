@@ -376,7 +376,7 @@ func TestExistsFilterTestsByKeyKind(t *testing.T) {
 		}
 	}
 
-	if ExistsFilterKindOf("unknown") != ExistsUnknown {
+	if existsTests["unknown"] != nil {
 		t.Error("an unknown key was classified")
 	}
 	want := "Unknown exists mapping. key=unknown is unknown"
@@ -553,39 +553,39 @@ func TestCompareTextListMatchesAnyValue(t *testing.T) {
 	}
 }
 
-func TestCompareKindOfDispatchesByKeyOperatorAndValue(t *testing.T) {
+func TestComparisonsServeByKeyOperatorAndValue(t *testing.T) {
 	tests := []struct {
 		key   string
 		op    string
 		value string
-		want  CompareKind
+		want  bool
 	}{
-		{key: "id", op: "=", value: "abcde", want: CompareIDPrefix},
-		{key: "id", op: "!=", value: "abcde", want: CompareIDNotPrefix},
-		{key: "id", op: "~", value: "abcde", want: CompareIDContains},
-		{key: "make", op: "=", value: "x", want: CompareLowerText},
-		{key: "type", op: "=", value: "image", want: CompareExactText},
+		{key: "id", op: "=", value: "abcde", want: true},
+		{key: "id", op: "!=", value: "abcde", want: true},
+		{key: "id", op: "~", value: "abcde", want: true},
+		{key: "make", op: "=", value: "x", want: true},
+		{key: "type", op: "=", value: "image", want: true},
 		// The type must name one the gallery knows.
-		{key: "type", op: "=", value: "bogus", want: CompareUnsupported},
-		{key: "filesize", op: ">", value: "1k", want: CompareFileSize},
-		{key: "year", op: "=", value: "2026", want: CompareDateField},
-		{key: "date", op: "=", value: "2026-01-02", want: CompareDate},
-		{key: "width", op: ">", value: "100", want: CompareNumericField},
+		{key: "type", op: "=", value: "bogus", want: false},
+		{key: "filesize", op: ">", value: "1k", want: true},
+		{key: "year", op: "=", value: "2026", want: true},
+		{key: "date", op: "=", value: "2026-01-02", want: true},
+		{key: "width", op: ">", value: "100", want: true},
 		// A width has to be written as a whole number.
-		{key: "width", op: ">", value: "abc", want: CompareUnsupported},
-		{key: "ratio", op: "=", value: "16/9", want: CompareRatio},
-		{key: "duration", op: "=", value: "1:30", want: CompareDuration},
-		{key: "latitude", op: ">", value: "-48.1", want: CompareNumericField},
-		{key: "tag", op: "=", value: "x", want: CompareTag},
-		{key: "object", op: "=", value: "x", want: CompareObject},
-		{key: "unknown", op: "=", value: "x", want: CompareUnsupported},
-		{key: "type", op: "<", value: "image", want: CompareUnsupported},
+		{key: "width", op: ">", value: "abc", want: false},
+		{key: "ratio", op: "=", value: "16/9", want: true},
+		{key: "duration", op: "=", value: "1:30", want: true},
+		{key: "latitude", op: ">", value: "-48.1", want: true},
+		{key: "tag", op: "=", value: "x", want: true},
+		{key: "object", op: "=", value: "x", want: true},
+		{key: "unknown", op: "=", value: "x", want: false},
+		{key: "type", op: "<", value: "image", want: false},
 	}
 
 	for _, test := range tests {
-		got := CompareKindOf(test.key, test.op, test.value)
+		got := newComparison(test.key, test.op, test.value) != nil
 		if got != test.want {
-			t.Errorf("CompareKindOf(%q, %q, %q) = %v, want %v",
+			t.Errorf("newComparison(%q, %q, %q) = %v, want %v",
 				test.key, test.op, test.value, got, test.want)
 		}
 	}

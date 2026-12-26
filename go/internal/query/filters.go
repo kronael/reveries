@@ -2,45 +2,31 @@ package query
 
 import "github.com/kronael/reveries/go/internal/common"
 
-// existsTextKeys hold a value that simply has to be set.
-var existsTextKeys = []string{"make", "model", "country", "state", "city", "road"}
+// existsTests say per key what counts as present.
+var existsTests = map[string]func(value any) bool{
+	"make":      common.JSTruthy,
+	"model":     common.JSTruthy,
+	"country":   common.JSTruthy,
+	"state":     common.JSTruthy,
+	"city":      common.JSTruthy,
+	"road":      common.JSTruthy,
+	"latitude":  isSetCoordinate,
+	"longitude": isSetCoordinate,
+	"tags":      isFilledList,
+	"faces":     isFilledList,
+	"objects":   isFilledList,
+	"files":     isFilledList,
+}
 
-// existsCoordinateKeys hold a coordinate, where the origin counts as unset.
-var existsCoordinateKeys = []string{"latitude", "longitude"}
+// isSetCoordinate counts the origin as unset, so an entry there is not located.
+func isSetCoordinate(value any) bool {
+	number, ok := value.(float64)
+	return ok && number != 0
+}
 
-// existsListKeys hold a list that has to have something in it.
-var existsListKeys = []string{"tags", "faces", "objects", "files"}
-
-// ExistsFilterKind is how an exists query tests a key.
-type ExistsFilterKind int
-
-const (
-	// ExistsUnknown marks a key the query cannot test, which matches
-	// everything and reports an error.
-	ExistsUnknown ExistsFilterKind = iota
-	ExistsText
-	ExistsCoordinate
-	ExistsList
-)
-
-// ExistsFilterKindOf reports how a key is tested.
-func ExistsFilterKindOf(key string) ExistsFilterKind {
-	for _, candidate := range existsTextKeys {
-		if candidate == key {
-			return ExistsText
-		}
-	}
-	for _, candidate := range existsCoordinateKeys {
-		if candidate == key {
-			return ExistsCoordinate
-		}
-	}
-	for _, candidate := range existsListKeys {
-		if candidate == key {
-			return ExistsList
-		}
-	}
-	return ExistsUnknown
+func isFilledList(value any) bool {
+	length, ok := common.JSLength(value)
+	return ok && length > 0
 }
 
 // UnknownExistsMessage is what an exists query reports for a key it cannot
@@ -54,21 +40,8 @@ func UnknownExistsMessage(key string) string {
 // A key the query cannot test matches everything, so an unusable query widens
 // the result rather than emptying it.
 func ExistsFilter(entry map[string]any, key string) bool {
-	value := entryValue(entry, key)
-
-	switch ExistsFilterKindOf(key) {
-	case ExistsText:
-		return common.JSTruthy(value)
-	case ExistsCoordinate:
-		// The origin counts as unset, so an entry there is not located.
-		number, ok := value.(float64)
-		return ok && number != 0
-	case ExistsList:
-		length, ok := common.JSLength(value)
-		return ok && length > 0
-	default:
-		return true
-	}
+	test, known := existsTests[key]
+	return !known || test(entryValue(entry, key))
 }
 
 // UnknownInListMessage is what a list query reports for a key it cannot test.

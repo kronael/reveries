@@ -147,8 +147,8 @@ func assembleCompare(node *Node, context *Context) error {
 		node.Filter = func(entry *Entry) (bool, error) { return slices.Contains(entry.PersonMerges, text), nil }
 		return nil
 	}
-	kind := CompareKindOf(node.Key, node.Operation, text)
-	if kind == CompareUnsupported {
+	test := newComparison(node.Key, node.Operation, text)
+	if test == nil {
 		node.Filter = matchAll
 		_, err := context.HandleError(
 			node, context, UnknownCompareMessage(node.Key, node.Operation),
@@ -160,18 +160,18 @@ func assembleCompare(node *Node, context *Context) error {
 	rightText := foldPhrase(text)
 	node.Filter = func(entry *Entry) (bool, error) {
 		if entry.metadata != nil {
-			switch {
-			case kind == CompareTag:
+			switch node.Key {
+			case "tag":
 				return CompareTextList(entry.metadata.tags, node.Operation,
 					rightTag, entry.metadata.hasTags), nil
-			case kind == CompareDateField && node.Key == "year":
+			case "year":
 				return CompareNumbers(entry.metadata.year, node.Operation,
 					rightYear), nil
-			case kind == CompareRecognizedText:
+			case "text":
 				return compareRecognizedText(entry.metadata.text, node.Operation, rightText), nil
 			}
 		}
-		return compareEntry(entry.Fields, node.Key, node.Operation, text, kind), nil
+		return test(entry.Fields), nil
 	}
 	return nil
 }
@@ -199,7 +199,7 @@ func assembleCompareFn(node *Node, context *Context) error {
 }
 
 func assembleExists(node *Node, context *Context) error {
-	if ExistsFilterKindOf(node.Key) == ExistsUnknown {
+	if existsTests[node.Key] == nil {
 		node.Filter = matchAll
 		_, err := context.HandleError(node, context, UnknownExistsMessage(node.Key))
 		return err

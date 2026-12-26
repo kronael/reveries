@@ -63,7 +63,7 @@ func TestPreparedTagComparisonMatchesListComparison(t *testing.T) {
 					values[index] = ToLower(tag)
 				}
 				want := CompareTextList(values, op, ToLower(value), tags != nil)
-				got := compareEntry(fields, "tag", op, value, CompareTag)
+				got := CompareEntry(fields, "tag", op, value)
 				if got != want {
 					t.Fatalf("%v %s %q = %v, want %v", tags, op, value, got, want)
 				}
