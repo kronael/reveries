@@ -24,11 +24,20 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 	}
 	for _, command := range []string{
 		"index", "extract", "database", "server", "storage", "export",
-		"interactive", "run", "plugin",
+		"run", "plugin",
 	} {
 		if !strings.Contains(output.String(), command) {
 			t.Errorf("help omits %s", command)
 		}
+	}
+
+	var defaultOutput bytes.Buffer
+	runtime.out = &defaultOutput
+	if err := runCLI(context.Background(), nil, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if defaultOutput.String() != output.String() {
+		t.Errorf("no-arg output = %q, want %q", defaultOutput.String(), output.String())
 	}
 }
 
@@ -397,7 +406,6 @@ func testCLIRuntime(t *testing.T) cliRuntime {
 	workingDir := t.TempDir()
 	galleryDir := t.TempDir()
 	return cliRuntime{
-		in:         strings.NewReader(""),
 		out:        &bytes.Buffer{},
 		err:        &bytes.Buffer{},
 		env:        map[string]string{"HOME": t.TempDir()},

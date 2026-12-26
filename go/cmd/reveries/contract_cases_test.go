@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -134,29 +133,6 @@ func prepareCommandContract(
 	return prepared
 }
 
-func contractCommand(
-	ctx context.Context,
-	binary string,
-	args []string,
-	terminal bool,
-) *exec.Cmd {
-	if !terminal {
-		return exec.CommandContext(ctx, binary, args...)
-	}
-	parts := append([]string{binary}, args...)
-	quoted := make([]string, len(parts))
-	for index, part := range parts {
-		quoted[index] = shellQuoteContractArgument(part)
-	}
-	return exec.CommandContext(
-		ctx, "/usr/bin/script", "-qefc", strings.Join(quoted, " "), os.DevNull,
-	)
-}
-
-func shellQuoteContractArgument(value string) string {
-	return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'"
-}
-
 func contractEnvironment(extra []string) []string {
 	environment := make([]string, 0, len(os.Environ())+len(extra))
 	for _, value := range os.Environ() {
@@ -168,13 +144,6 @@ func contractEnvironment(extra []string) []string {
 		environment = append(environment, value)
 	}
 	return append(environment, extra...)
-}
-
-func normalizeContractOutput(value string, terminal bool) string {
-	if terminal {
-		return strings.ReplaceAll(value, "\r\n", "\n")
-	}
-	return value
 }
 
 func assertCommandSideEffects(

@@ -35,17 +35,15 @@ type buildMetadata struct {
 }
 
 type cliRuntime struct {
-	in          io.Reader
-	interactive bool
-	out         io.Writer
-	err         io.Writer
-	env         map[string]string
-	workingDir  string
-	homeDir     string
-	galleryDir  string
-	build       buildMetadata
-	plugins     *plugins.ExtensionRegistry
-	serve       func(serverLaunch) error
+	out        io.Writer
+	err        io.Writer
+	env        map[string]string
+	workingDir string
+	homeDir    string
+	galleryDir string
+	build      buildMetadata
+	plugins    *plugins.ExtensionRegistry
+	serve      func(serverLaunch) error
 }
 
 type serverLaunch struct {
@@ -79,17 +77,15 @@ func defaultCLIRuntime() (cliRuntime, error) {
 		return cliRuntime{}, fmt.Errorf("get executable path: %w", err)
 	}
 	return cliRuntime{
-		in:          os.Stdin,
-		interactive: stdinInteractive(),
-		out:         os.Stdout,
-		err:         os.Stderr,
-		env:         environment(),
-		workingDir:  workingDir,
-		homeDir:     homeDir,
-		galleryDir:  filepath.Dir(executable),
-		build:       currentBuildMetadata(),
-		plugins:     newExtensionRegistry(),
-		serve:       serveGallery,
+		out:        os.Stdout,
+		err:        os.Stderr,
+		env:        environment(),
+		workingDir: workingDir,
+		homeDir:    homeDir,
+		galleryDir: filepath.Dir(executable),
+		build:      currentBuildMetadata(),
+		plugins:    newExtensionRegistry(),
+		serve:      serveGallery,
 	}, nil
 }
 
@@ -151,8 +147,6 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runStoragePurgeCLI(invocation, runtime)
 	case "export meta":
 		runErr = runExportMetaCLI(invocation, runtime)
-	case "interactive":
-		runErr = runInteractiveCLI(ctx, invocation, runtime)
 	case "run init":
 		runErr = runInit(invocation, runtime)
 	case "run import":
@@ -179,8 +173,7 @@ func parseCLIEnv(args []string, env map[string]string) (cliInvocation, error) {
 	}
 	invocation.full = boolValue(invocation.values["fullVersion"], false)
 	if len(args) == 0 {
-		invocation.path = []string{"interactive"}
-		invocation.command = "interactive"
+		invocation.help = true
 		return invocation, nil
 	}
 
@@ -849,7 +842,6 @@ Commands:
   server      Start the web server
   storage     Purge unreferenced storage files
   export      Export metadata sidecars
-  interactive Open the command menu
   run         Initialize, import, or serve a gallery
   plugin      List plugins`)
 		return err

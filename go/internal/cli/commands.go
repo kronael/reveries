@@ -505,17 +505,6 @@ func AllCommands() []Command {
 			},
 		},
 		{
-			Names:    []string{"interactive", "$0"},
-			Describe: "Interactive menu",
-			Options: []Option{
-				{
-					Name:     "config",
-					Aliases:  []string{"c"},
-					Describe: "Configuration file",
-				},
-			},
-		},
-		{
 			Names:    []string{"run"},
 			Describe: "Run common tasks",
 			Options: []Option{

@@ -596,7 +596,7 @@ func commandByName(name string) (Command, bool) {
 func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
 	want := [][]string{
 		{"index"}, {"extract"}, {"database"}, {"server"}, {"storage"}, {"export"},
-		{"interactive", "$0"}, {"run"}, {"plugin"},
+		{"run"}, {"plugin"},
 	}
 	commands := AllCommands()
 	if len(commands) != len(want) {

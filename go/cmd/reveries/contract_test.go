@@ -30,8 +30,6 @@ type commandContract struct {
 	ID       string              `json:"id"`
 	Argv     []string            `json:"argv"`
 	Env      map[string]string   `json:"env"`
-	Input    string              `json:"input"`
-	Terminal bool                `json:"terminal"`
 	Owner    string              `json:"owner"`
 	Source   string              `json:"source"`
 	Contract string              `json:"contract"`
@@ -91,7 +89,7 @@ type fixtureDatabase struct {
 var requiredCommandIDs = []string{
 	"database-create",
 	"database-default",
-	"default-interactive",
+	"default-help",
 	"export-meta",
 	"extract",
 	"global-config-discovery",
@@ -106,7 +104,6 @@ var requiredCommandIDs = []string{
 	"index-journal-remove",
 	"index-stats",
 	"index-update",
-	"interactive",
 	"plugin-default",
 	"plugin-list",
 	"plugin-list-plugins",
@@ -284,12 +281,9 @@ func runCommandContract(
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	command := contractCommand(ctx, binary, args, contract.Terminal)
+	command := exec.CommandContext(ctx, binary, args...)
 	command.Dir = prepared.directory
 	command.Env = contractEnvironment(prepared.environment)
-	command.Stdin = strings.NewReader(expandContractValue(
-		contract.Input, prepared.values,
-	))
 	for name, value := range contract.Env {
 		command.Env = append(command.Env,
 			name+"="+expandContractValue(value, prepared.values))
@@ -311,8 +305,8 @@ func runCommandContract(
 		exit = exitError.ExitCode()
 	}
 	want := *contract.Expected
-	gotStdout := normalizeContractOutput(stdout.String(), contract.Terminal)
-	gotStderr := normalizeContractOutput(stderr.String(), contract.Terminal)
+	gotStdout := stdout.String()
+	gotStderr := stderr.String()
 	wantStdout := expandContractValue(want.Stdout, prepared.values)
 	wantStderr := expandContractValue(want.Stderr, prepared.values)
 	if exit != want.Exit ||
