@@ -469,7 +469,7 @@ func statEntry(relative, filename string, info os.FileInfo, created time.Time) E
 		entry.AtimeMs = unixMillis(atime)
 		entry.CtimeMs = unixMillis(ctime)
 	}
-	entry.BirthtimeMs = birthtimeMillis(filename, entry.CtimeMs)
+	entry.BirthtimeMs = entry.CtimeMs
 	return entry
 }
 

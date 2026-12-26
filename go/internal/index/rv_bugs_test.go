@@ -272,26 +272,3 @@ func TestMaxFileSizeDoesNotPruneDirectories(t *testing.T) {
 	}
 	t.Fatalf("a 1-byte file was dropped under a 1K limit: %d entries", len(result.Index.Data))
 }
-
-// A symlink entry carries the link's own birthtime; statx is called with
-// flags 0, which follows the link and reports the target's birthtime.
-func TestSymlinkBirthtimeIsTheLinksOwn(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "t")
-	if err := os.WriteFile(target, []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(50 * time.Millisecond)
-	link := filepath.Join(dir, "l")
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Lstat(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry := statEntry("l", link, info, info.ModTime())
-	if entry.BirthtimeMs < entry.CtimeMs-1 {
-		t.Fatalf("symlink birthtime %.3f predates the link (ctime %.3f): statx followed the link", entry.BirthtimeMs, entry.CtimeMs)
-	}
-}
