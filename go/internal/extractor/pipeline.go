@@ -63,7 +63,6 @@ const (
 	remoteConcurrent = 5
 )
 
-// The largest size comes first: each preview is scaled from the one before.
 var previewSizes = []int{1920, 1280, 800, 320, 128}
 
 // PipelineOptions selects index inputs, filters, storage, native tools, and services.

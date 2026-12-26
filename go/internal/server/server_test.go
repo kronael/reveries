@@ -394,7 +394,6 @@ func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 	}
 }
 
-
 func TestIsByteRangeSpecAcceptsOnlyWellFormedRanges(t *testing.T) {
 	valid := []string{
 		"bytes=0-1", "bytes=2-", "bytes=-2", "bytes=0-", "bytes=1-1",

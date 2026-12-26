@@ -172,8 +172,6 @@ func isWordsComparison(node *query.Node) bool {
 	return node.Type == "cmp" && node.Key == wordsKey && node.Operation == ":"
 }
 
-// comparesPictures reports a condition that compares pictures. A word does so
-// only where an inference service is configured.
 func (semantic *SemanticQuery) comparesPictures(node *query.Node) bool {
 	if node.Type != "cmp" {
 		return false

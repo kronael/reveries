@@ -183,8 +183,6 @@ func newFlagSet(name string, out io.Writer) *flag.FlagSet {
 	return flags
 }
 
-// parseFlags refuses a word that is not a flag: the flag package stops there and
-// drops the flags after it, --dry-run included.
 func parseFlags(flags *flag.FlagSet, args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -279,7 +277,6 @@ func runServerCLI(ctx context.Context, args []string, runtime cliRuntime) error 
 		config.Server.WatchSources = &value
 	}
 
-	// the flags and variables above are not checked yet
 	if err := config.validate(); err != nil {
 		return err
 	}

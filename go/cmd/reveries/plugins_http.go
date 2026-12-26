@@ -12,17 +12,17 @@ type pluginAPIResponse struct {
 }
 
 type pluginAPIDescriptor struct {
-	Name         string                    `json:"name"`
-	Version      *string                   `json:"version"`
-	Kind         string                    `json:"kind"`
-	State        string                    `json:"state"`
-	URL          string                    `json:"url"`
-	APIVersion   *string                   `json:"apiVersion"`
-	Error        string                    `json:"error,omitempty"`
-	Ready        bool                      `json:"ready"`
-	Cached       bool                      `json:"cached,omitempty"`
-	Warning      string                    `json:"warning,omitempty"`
-	HealthError  string                    `json:"healthError,omitempty"`
+	Name         string                `json:"name"`
+	Version      *string               `json:"version"`
+	Kind         string                `json:"kind"`
+	State        string                `json:"state"`
+	URL          string                `json:"url"`
+	APIVersion   *string               `json:"apiVersion"`
+	Error        string                `json:"error,omitempty"`
+	Ready        bool                  `json:"ready"`
+	Cached       bool                  `json:"cached,omitempty"`
+	Warning      string                `json:"warning,omitempty"`
+	HealthError  string                `json:"healthError,omitempty"`
 	Capabilities []pluginAPICapability `json:"capabilities"`
 }
 

@@ -22,10 +22,8 @@ func TestCLIServeRefusesOrAsksAStrangerToSignIn(t *testing.T) {
 	webapp := t.TempDir()
 	writeContractFile(t, filepath.Join(webapp, "index.html"), indexPage)
 	t.Setenv("REVERIES_WEBAPP_DIR", webapp)
-	// The schema is found from the working directory and kept: load it before
-	// the rows change that directory.
 	if err := validateGallerySchema(map[string]any{}); err != nil {
-		t.Fatal(err)
+		t.Fatalf("load the schema before the rows leave its directory: %v", err)
 	}
 
 	tests := []struct {

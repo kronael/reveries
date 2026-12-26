@@ -28,15 +28,15 @@ type Source struct {
 
 // ImportOptions configures an import.
 type ImportOptions struct {
-	Sources                 []Source
-	StorageDir              string
-	DatabaseFile            string
-	Journal                 string
-	Services                *plugins.Services
-	Runner                  extractor.CommandRunner
-	Extractor               extractor.PipelineOptions
-	Now                     func() time.Time
-	Logf                    func(string, ...any)
+	Sources      []Source
+	StorageDir   string
+	DatabaseFile string
+	Journal      string
+	Services     *plugins.Services
+	Runner       extractor.CommandRunner
+	Extractor    extractor.PipelineOptions
+	Now          func() time.Time
+	Logf         func(string, ...any)
 }
 
 // ImportResult summarizes an import across all completed batches.

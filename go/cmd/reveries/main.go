@@ -44,9 +44,9 @@ type Gallery struct {
 	EventsFile   string
 	StorageDir   string
 	WebappDir    string
-	Address string
+	Address      string
 
-	config *galleryConfig
+	config      *galleryConfig
 	logger      *log.Logger
 	errorLogger *log.Logger
 

@@ -22,7 +22,6 @@ const NoConfigMessage = "No configuration could be found. " +
 
 var configFilenames = []string{"reveries.config.yml", "reveries.config.json"}
 
-// unreadVariables are variables that would be ignored, with what to do instead.
 var unreadVariables = map[string]string{
 	"REVERIES_ADD_LIMITS":            "",
 	"REVERIES_API_SERVER":            "write extractor.apiServer.url",
@@ -185,9 +184,6 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	return config, nil
 }
 
-// checkTypes runs before the defaults, which replace a value of another type and
-// with it what the value holds, a sign-in included.
-// unmarshalYAML reads a file of one document: a second one would be ignored.
 func unmarshalYAML(data []byte, value any) error {
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	if err := decoder.Decode(value); err != nil && !errors.Is(err, io.EOF) {
@@ -450,8 +446,6 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 	return nil
 }
 
-// resolveNestedPath refuses a placeholder it does not know: the path would name
-// a new, empty file or folder.
 func resolveNestedPath(config map[string]any, resolve func(string) string, key string) error {
 	names := strings.Split(key, ".")
 	current := config
