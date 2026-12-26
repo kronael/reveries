@@ -191,24 +191,6 @@ func appendJSONString(output *bytes.Buffer, value string) {
 	output.WriteByte('"')
 }
 
-func appendStringArray(output *bytes.Buffer, values []string) {
-	output.WriteByte('[')
-	for index, value := range values {
-		if index > 0 {
-			output.WriteByte(',')
-		}
-		appendJSONString(output, value)
-	}
-	output.WriteByte(']')
-}
-
-func isoTime(clock Clock) string {
-	if clock == nil {
-		clock = time.Now
-	}
-	return clock().UTC().Format("2006-01-02T15:04:05.000Z")
-}
-
 func compareUTF16(left, right string) int {
 	leftUnits := utf16.Encode([]rune(left))
 	rightUnits := utf16.Encode([]rune(right))

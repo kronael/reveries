@@ -2,11 +2,9 @@ package storage
 
 import (
 	"bytes"
-	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -384,20 +382,4 @@ func removeStorageTestPath(t *testing.T, path string) {
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("remove %s: %v", path, err)
 	}
-}
-
-func gunzipStorageTest(t *testing.T, data []byte) []byte {
-	t.Helper()
-	reader, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	result, err := io.ReadAll(reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := reader.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return result
 }

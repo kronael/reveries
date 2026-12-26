@@ -49,35 +49,6 @@ func nodePathJoin(elements ...string) string {
 	return result
 }
 
-func nodeDirname(value string) string {
-	if value == "" {
-		return "."
-	}
-	hasRoot := value[0] == '/'
-	end := -1
-	matchedSlash := true
-	for index := len(value) - 1; index >= 1; index-- {
-		if value[index] == '/' {
-			if !matchedSlash {
-				end = index
-				break
-			}
-		} else {
-			matchedSlash = false
-		}
-	}
-	if end == -1 {
-		if hasRoot {
-			return "/"
-		}
-		return "."
-	}
-	if hasRoot && end == 1 {
-		return "//"
-	}
-	return value[:end]
-}
-
 func nodeBasename(value string) string {
 	end := -1
 	start := 0
