@@ -31,7 +31,7 @@ access state the request was admitted under, the username, the method, the
 path and the raw query string, so a page, an `around`, a `text` prefix and a
 `limit` are each their own entry, and two users never share one because their
 filters differ. A share link signs in as its share user of
-[spec 2/1](1-share-links.md), so it gets its own entries too. The access state
+spec 2/1, so it gets its own entries too. The access state
 holds every user's filter, the requesting user's follows and the user list
 the Users category reads; a follow toggle or an admin edit replaces it
 (`go/cmd/reveries/users.go:256`) without a new generation, so the next

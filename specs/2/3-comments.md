@@ -45,7 +45,7 @@ publish per accepted event (`go/cmd/reveries/state.go:85-103`), and the
 visibility rule on `POST /api/events`
 ([ARCHITECTURE.md](../../ARCHITECTURE.md#the-users-filter-is-the-permission-on-every-route))
 covers comments with no second gate. A second file in the shape of `shares.jsonl`
-([spec 2/1](1-share-links.md)) would need its own lock, reader, projection
+(spec 2/1) would need its own lock, reader, projection
 and publish. A HomeGallery reader loses nothing: its events package parses
 every line whole and applies only `addTag` and `removeTag`, marking the
 event applied, the same as `go/internal/events/apply.go:3-43`; the Reveries

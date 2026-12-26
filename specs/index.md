@@ -2,7 +2,6 @@
 
 | Spec | Status | Summary |
 |------|--------|---------|
-| [2/1-share-links.md](2/1-share-links.md) | shipped | An admin-made bearer link that signs its opener in as a read-only user filtered to one album |
 | [2/2-zip-export.md](2/2-zip-export.md) | shipped | A query result streams as one password-protected zip of downloadable originals, under the requester's filter |
 | [2/3-comments.md](2/3-comments.md) | partial | Comments as events on one photo, read and written in Details. The Whisper sub-app is not built: a phone keyboard dictates into the field |
 | [2/4-page-view-cache.md](2/4-page-view-cache.md) | shipped | One answer map per generation for repeated search and suggestion requests |

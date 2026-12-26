@@ -10,7 +10,7 @@ A zip export streams one query result as a password-protected zip of downloadabl
 
 The viewer downloads one original at a time from a downloadable source
 (`go/cmd/reveries/sources.go:11-72`). The owner wants an album as one download,
-including for the read-only user of an [album link](1-share-links.md).
+including for the read-only user of an album link.
 The user's filter already gates file access (`go/cmd/reveries/sources.go:38-55`).
 
 ## Approach
