@@ -1,140 +1,191 @@
 # Reveries screens and states
 
-This file says what each screen shows. FLOWS owns tasks and DESIGN owns visible
-composition.
+Use this page to find a control or see what Back will do. For a task such
+as sharing an album, see [User flows](FLOWS.md#user-flows).
 
 ## Screens
 
-| Surface | Plain composition | Actions |
-| --- | --- | --- |
-| Home `/` | Category strip. On this day comes first when earlier years have photos from today's month and day, with one card per matching year. Year lanes and their album cards run oldest first. | Search, Play and Settings where available. Choose Years, People, Stories, Trips, Albums or Places when present. All photos is in the desktop strip and the Photos tab on phone. |
-| Similar `/similar/:id` | The photo's own album or day first, then a lane for each moment that holds a similar photo, best match first; a lane starts at that photo and continues through its album, or through the same day | List for the flat result, Open all for a lane's whole group, open a photo |
-| Category `/browse/:category` | Category strip above year lanes. Each lane holds horizontal group cards with a cover, name and count. | Home, category choices and viewport-step arrows on overflowing lanes with a fine pointer. People also offers Merge people to eligible editors. |
-| Stories `/browse/stories` | Category strip above one lane per story, oldest first, each with its title, count and a few of its pictures in date order. After a search, only the stories and photos it matches, below a button that names the search with an ×, and the search notice. | Open a picture inside its story, Open all for the whole story as a grid with its actions, the × button for all stories, arrow keys between pictures and lanes, Previous stories and Next stories past 48 lanes |
-| End of a story `/after?q=` | The Stories lanes without the category strip. Each heading gives the reason before the story, as in Next · May 2025. With no related story it says so. | Open a picture to start that story, arrow keys, Back to the last photo |
-| Users `/browse/users` | One row per user with their picture, name, count and a lane of their tag cards. Other users have a Show tags checkbox. | Home, Show tags, Manage users for an admin |
-| Photos `/photos?q=` | Full-width justified grid with 2 px gaps. The bar shows the title, count and Sort by icon. Near-identical shots share a numbered burst badge that opens them in place. | Home, Sort by outside album-share sessions, Stories for a filtered list outside Trash, Play and Actions where available. Actions includes Select photos, Name this person, Download as ZIP and Open map when permitted. |
-| Home search `/search/:term` | One inline input and suggestions on focus. Matching photos default to best match first. The result count stays visible on phone and the result heading stays accessible. The availability notice appears when description search is unavailable. | Search and Clear search beside the input. Home for categories. Sort by, Stories, Play and Select photos where available. Edit search after No photos found. |
-| Photo selection | The photo grid with marked targets and a bar that wraps on phone. The bar shows the selected count and highlights Done. | Edit tags, Move for an admin of a writable source, Download, Same moment, Clear selection or Select all loaded, Done |
-| Move, a side panel or phone sheet over the selection | The number of selected photos, a new folder named after the day of the first one, Trash and the folders with photos; a selection in Trash has no Trash. The bar then says how many photos moved where. A refused move names the file and keeps the selection. | New folder, Trash, a folder, Close Move to return to the selection |
-| Download, a side panel or phone sheet over a list or the selection | The number of photos, a new password in large type and a note that the gallery does not store it | Copy password, Download |
-| Map `/map` | Photo markers on the map with a map status message above the attribution links. | Zoom, open a marker, open a photo and switch to View photos from Actions |
-| Slideshow `/play?q=` | The bar over black, the largest preview contained, the description as a large caption when there is one, one line of date, place and position | Home, Previous, Pause or Play, Next, Open and, except on touch screens, Shortcuts (`?`) in the bar; Space or the remote's play key while no button or link has focus; arrows and Escape always |
-| Viewer | Contained photo or native video with an open toolbox at the photo's lower edge. Scrolling shrinks the photo to 45 percent of viewport height and reveals Details below. | Home, Shortcuts on fine pointers, photo tools and movement when adjacent results exist. Edit tags offers Add to my tags to signed-in users. A photo in Trash offers Details only, shows its comments without a form, and a Trash selection offers Move but no Edit tags or Download. Details of a photo in Trash says after which day it is deleted. The Trash screen says how many days Trash keeps a photo, and an empty one says Trash is empty. In a story, moving past the last photo opens the end of the story, and after a search a button in the bar names it with an × and shows the whole story around the photo. Open Details by scrolling, swiping up, pressing `i` or using the Details tool. A photo that is gone or hidden from the user shows Photo not found. Swipe down or Escape closes a panel, then returns to the photo, then goes back. |
-| Details, below the viewer | Description and comments first, then date, location, video duration and tags when present. Technical details starts collapsed and holds dimensions, exposure, files, ID and type. | Post a comment or delete your own when permitted. Read a trip or a person tag by its name, without its `journey/trip/` or `person/` part, and a user's own tag as name · user. Follow date and tag links, show the photo on the map or in all photos, expand Technical details, or choose Use as my picture when available. |
-| Settings | Account, Users and Admin by permission, Trash for an admin of a writable source. Animations and Tool labels default on. Debug starts collapsed when annotations are available. | Open Tag changes for pending writes, Account, Users, Admin, Trash, Shortcuts except on touch screens, Plugins or About when available. Expand Debug to reach Show annotations. |
-| Sign-in `/auth/sign-in` and private gallery home | Sign in with a passkey on the public address, configured providers and a Sign in with a password disclosure. A sign-in without passkeys and providers shows the password form directly. A password error leaves the form open. | Use a passkey, choose a provider or submit username and password. Open Privacy or Terms. |
-| Join `/join/:name` | A valid invite opens the Join Reveries page with a name field, Create a passkey and the configured providers. A sign-in link opens Welcome back without the name field. | Create a passkey or choose a provider. |
-| Share, a side panel or phone sheet over the viewer | Optional link name and lifetime before creation. The link state shows the address and, for public photo links, the expiry. The phone sheet starts at half height. | Create link, Share with an app when supported, Copy link and direct links to WhatsApp, Facebook, X and Email. Stop sharing for an active photo link. |
-| Shared photo `/s/:name` | One photo or video across the page, contained to the viewport with its date below. A stopped or expired name says the photo is no longer shared. | Play a video |
-| Privacy `/privacy` and Terms `/terms` | Public gallery policies | Read without signing in |
-| No user, after a provider callback | The provider and the account id that no gallery user holds, with a note to ask an admin for an invite | Back to sign in |
-| Account `/auth/` | The username, name, picture and whether each provider is linked; a name and picture form and a password form when users live in the users file | Add a passkey, Save, Change password, Sign out for a session, Admin for an admin |
-| Admin Users `/admin/`, a user `/admin/users/:name` | A row per user with name, role, count of visible photos and sign-in; a user's page has a summary, access and password, linked accounts, sign-in link, album share link and deletion | Create user, open a user, Save, Unlink, Create sign-in link, Create share link, Remove share link, Delete |
-| Admin Invites `/admin/invites`, an invite `/admin/invites/:name` | A row per invite with link name, status, uses, access and expiry; an invite's page has its link, a summary and revocation | Create invite, open an invite, Email this invite, Revoke invite |
-| Admin Links `/admin/links`, a link `/admin/links/:name` | A row per photo link with name, status, creator and expiry; a link's page adds its address | Open a link, Open the photo in the gallery, Stop sharing |
-| Admin Access `/admin/access` | Who sees what table in a labelled, focusable scroll region. Row names wrap in the sticky first column. | Scroll the table horizontally. |
+### Home and categories
 
-Without dated photos, Home shows the photo stream under Recent photos.
+Home (`/`) shows the categories you can open. On this day comes first when
+earlier years have photos from today's date, with one card per matching year.
+Years and their albums run oldest first. Without dated photos, Home shows
+Recent photos. All photos sits in the desktop strip.
 
-The server renders sign-in, account and admin pages as HTML. Sign-in uses a 480 px column
-and a full-width submit button. Account uses a 720 px column. Its picture picker uses
-square thumbnails with 2 px gaps. Admin uses a 1080 px maximum width and 560 px forms. A detail page
-links back to its parent above the heading. Users, Invites, Links, Access and Gallery stay
-in a sticky sidebar on desktop and a fixed bottom bar on phone. Phone lists run to the edges
-with two columns. Detail summaries also use two columns. Fields such as link addresses take
-a full row. The server layouts use 20 px gutters and 48 px form controls. Below 380 px
-the server footer uses three columns.
+Below 768 px, Home, Photos, Search and Settings sit at the bottom. The viewer,
+slideshow and selection have their own controls. Settings and Actions open
+from the bottom as sheets.
 
-Below 768 px, the gallery uses a bottom bar for Home, Photos, Search and Settings.
-The viewer, slideshow and selection use their own controls. Settings
-and Actions open as sheets from the bottom edge. When a photo list scrolls or its slider has
-keyboard focus, the slider appears at the right edge. Dated lists show the current month.
+Each category (`/browse/:category`) has a strip above horizontal rows of
+cards. Each card shows a cover, name and count. A failed row offers Retry
+and leaves the others usable. Empty groups stay out of sight.
 
-People shows face groups, named through `person/` tags, and Trips shows derived and supplied journey tags.
-Missing groups stay absent. Each People year lane lists Photos with people first, then
-the most important people: those much seen, with few others.
-All queries, totals, covers and list titles remain server-owned and visibility-filtered.
-A list's title in the bar and its filter chip is the search page's `title`, so a
-reloaded or copied list reads the same as when it was reached from its card,
-for example 2024 · Tag summer. A year, month, day or range of days reads as dates, such as 11 February 2024.
-Paged groups remain complete beyond 1000. Group streams use `/photos?q=` for
-all date scopes. Empty search submits to that All photos stream, not Home.
-A copied group link retains its photo-list layout without an in-app marker.
+- Years, Albums, Trips and Places open [groups of photos](FLOWS.md#browse).
+- People starts each year with Photos with people, then favours people
+  who appear often with few others. A `person/` tag names a group.
+  Editors with permission can choose Merge people.
+- Users (`/browse/users`) shows each user's picture, name, count and tag
+  cards. Other users have a Show tags checkbox. Admins get Manage users.
+- Stories (`/browse/stories`) shows a title, count and sample photos in date
+  order for each story, oldest first. Previous stories and Next stories
+  page through 48 rows at a time. Open all shows the grid and its actions.
 
-Only Home and its search results have a search field. Home in the bar reaches category
-choices and the year rows, and Home on Home adds no history entry. Browser Back restores
-the prior view/query and photo/section/rail anchors, including numeric offsets
-and pixel deltas. Native Back/Forward own history. Saved metadata never contains
-full pages or images, and at most 32 positions stay in memory. Visible/focused row
-geometry survives photo-page eviction. Closing a panel, scrolling and editing a draft add
-no history entry. A reload keeps what the URL says, not positions or drafts. Back from a
-directly opened viewer opens its photo list, and from a directly opened slideshow, Home.
-A missing anchor falls back to the saved position. A row that fails offers Retry and
-leaves the other rows usable.
-Escape goes back from the slideshow, and from the viewer once it shows the whole photo.
-`p` or the remote's play key starts the slideshow wherever the bar shows Play
-slideshow. `?` opens Shortcuts, which lists the keys of the current screen.
-`/` opens Search on Home. Escape closes a menu or a panel first, then ends the
-selection, then scrolls the viewer back to the photo, then goes back. Keys do
-nothing in text fields and on native video controls, ignore Alt and Meta, and
-take Ctrl only with the arrow keys.
-On every screen with lanes the first arrow key puts the focus on the first
-picture in view. Left and Right move along the lane or the category strip, Up
-and Down to the next lane, paging button or the strip, and Enter opens. Another
-page of lanes starts at its first lane. Escape goes back from every screen but
-Home. Tab follows the visual order, and focus returns to the tile it came from.
+After a search, Stories shows the search notice and only matching photos
+and stories. Press × beside the search to see all stories. In the viewer
+that button replaces the date and keeps the photo in its full story.
 
-Native year/card snap uses mandatory alignment and normal stops. Flings may
-pass intermediate cards before settling. Rail buttons move by a viewport and
-settle at a reachable card boundary. Tall sections allow interior reading.
-Photo/search grids remain unsnapped. Touch, wheel, Tab and ordinary buttons work.
+Past the last photo, `/after?q=` offers related stories without the strip.
+Each heading gives a reason, such as “Next · May 2025”. If nothing matches,
+the page says so. Playback waits for a choice.
 
-Show annotations is under Settings then Debug. A fresh preference origin is off; legacy
-annotation preferences do not opt in. Explicit off persists through the existing
-preference module and clears overlays/raw rows immediately. Useful People names
-remain normal tag labels. Recognised text is not a diagnostic: Details lists it
-under Text in the photo when a photo has any.
-Acceptance and browser/device
-limits are listed in DESIGN.md.
+Similar (`/similar/:id`) starts with the photo's album or day. Each row
+below starts at a match and continues through that album or day, best
+match first. Open all shows the group. List shows all matches together.
 
-The slideshow plays the list the bar belongs to. Each photo stays for the
-search item's `play` seconds; a video shows its poster. The next page loads
-when three photos remain, and the show starts over after the last photo. The
-bar stays at the top for the whole show. Space or the remote's play key pauses or plays; on a
-focused button or link, Space belongs to that control. The arrow keys show the
-next or previous photo. Escape leaves the slideshow. Most changes of photo are a
-quiet fade, and some are a wipe, zoom or other effect.
+### Search, lists and map
+
+Only Home and its results (`/search/:term`) have a search field. Focus it
+for suggestions. Search and Clear search sit beside the field. Results
+start in best match order. A notice explains when description search is
+unavailable. No photos found offers Edit search.
+
+Photos (`/photos?q=`) fills the width with a grid. Its bar shows the count,
+Sort by outside album sessions and the server's title, such as “2024 · Tag
+summer” or “11 February 2024”. The filter chip uses that title too. A copied
+link keeps the grid and date range. Paging reaches beyond 1,000 photos.
+Scroll or focus the slider on the right to see it. Dated lists show the month.
+
+A numbered badge opens a burst of similar shots in place. Filtered lists
+outside Trash offer Stories. Depending on access, the bar offers Play and
+Actions. Look there for Select photos, Name this person, Download as ZIP
+and Open map. Map (`/map`) shows photo markers and a status message above
+the attribution links. Actions offers View photos.
+
+### Settings and shortcuts
+
+Settings offers Account, Users, Admin, Plugins (`/plugin-status`) and About
+as available. Tag changes shows pending writes. Animations and Tool labels
+start on. Turn Tool labels off for icons alone. The gallery remembers both.
+
+Debug starts collapsed. Show annotations defaults off, even with an older
+preference. Turning it off immediately hides boxes and raw model data and
+saves that choice. Ordinary names, trip labels and Text in the photo stay
+visible. See [visual design](DESIGN.md) for motion and device limits.
+
+Press `?` for this screen's shortcuts. A fine pointer also gives you a
+Shortcuts button. On Home, `/` opens Search. The first arrow key focuses
+the first visible picture. Left and Right move along a row or the strip.
+Up and Down reach other rows, paging buttons and the strip. Enter opens.
+A new page starts at its first row. Tab follows the visual order.
+
+Text fields and native video controls keep their own keys. Gallery shortcuts
+ignore Alt and Meta. Only arrows take Ctrl. Escape closes a menu or panel,
+then ends selection, returns to the whole photo and finally goes back.
+Home has nowhere to go back to with Escape.
+
+### Back and reload
+
+The browser owns Back and Forward. Returning restores the query and focus
+on the tile. The gallery remembers up to 32 positions in memory by photo,
+section and row, with offsets and pixel distances. It keeps visible and
+focused rows in place as pages leave memory. If the item disappears, the
+saved position stands in. History holds no pages or images.
+
+Scrolling, closing a panel, editing a draft and choosing Home on Home add
+no history. Reload keeps the URL and loses drafts and positions. Back from
+a direct viewer link opens its list. From a direct slideshow link it opens Home.
+
+### Slideshow
+
+`/play?q=` shows the largest preview against black, a large description
+when available and one line for date, place and position. The bar stays
+visible with Home, Previous, Pause or Play, Next, Open and Shortcuts on
+non-touch screens. Most photos fade into the next. See [timing and playback](ARCHITECTURE.md#the-slideshow-plays-any-list-the-stream-can-show).
 
 ## Viewer
 
-The toolbox holds Share, Details, Edit tags, Similar and Download for permitted
-originals. An album-link visitor gets no Share. A photo with comments names the
-Details tool with their count, such as 3 comments. Several originals open as a
-list inside Download. The viewer bar has no Actions menu.
+`/view/:id` fits the photo or native video to the screen. A missing or
+inaccessible photo says Photo not found. The bar shows Home, the date
+and a position such as “12 of 340”. Hiding it leaves the photo in place.
 
-The bar names the date and the position in the query, "12 of 340". Hiding it
-never moves the photo. An open panel keeps the photo between the bar and the
-panel, and on a phone above the sheet. A swipe up scrolls to Details and the
-wheel scrolls the viewer. A zoomed photo pans instead, and a video takes
-sideways swipes only. Arrows and swipes keep working while Details shows or
-Edit tags is open, and the editor follows the current photo. A single result
-outside a story has no arrows.
+The toolbox sits at the bottom of the photo. It offers Share, Details,
+Edit tags, Similar and Download where allowed. Several originals open as
+a list. Album visitors have no Share. There is no Actions menu. Panels
+leave the photo visible beside them or above a phone sheet.
 
-With a fine pointer the controls fade after two idle seconds. An open panel or
-menu and keyboard focus keep them visible, and a tap on the photo restores them.
-Hidden controls leave the focus order. Video playback hides them and pause
-restores them. Show in all photos appears in Details only for a query.
+- Use the arrows or swipe sideways, even in Details or Edit tags. The
+  editor follows the photo. One result outside a story has no arrows.
+  Pan a zoomed photo. Video accepts sideways swipes only.
+- Left, `j` and Backspace go back one photo. Right, `k` and Space advance.
+  Ctrl with an arrow skips 10, Ctrl+Shift skips 100. Home and End go to
+  the first and last photo.
+- Press `i` for Details, `s` for Similar, `m` for the map, `c` for Show in
+  all photos or `t` to toggle controls where available.
+
+With a fine pointer the controls fade after two idle seconds. An open panel,
+menu or keyboard focus keeps them visible. Tap the photo to restore them.
+Hidden controls leave the focus order. Video hides them until you pause.
+
+### Details and Trash
+
+Scroll, swipe up or choose Details to shrink the photo. The tool shows
+the comment count when there are comments. Swipe down to close a panel,
+return to the photo and then go back, one step at a time.
+
+Description and comments come first. Below them look for date, location,
+video duration and tags. Date and tag links open matching photos. Coordinates
+offer Show on map. Show in all photos appears for a query. Trip and person
+names omit `journey/trip/` and `person/`. Personal tags read “name · user”.
+
+Expand Technical details for dimensions, known exposure values, files and
+finally the ID and type. ISO, aperture and focal length must be positive.
+Unknown shutter values stay hidden.
+
+Admins with a writable source find Trash in Settings. It shows the retention
+period or Trash is empty. A trashed photo offers Details only, including
+the deletion date and read-only comments. You can move a selection out of
+Trash. Edit tags, Download and another move to Trash are unavailable.
 
 ## Selection and tag editing
 
-Select photos, a tile's check circle, Shift-click and a long press start a
-selection. Shift-click selects a range. A change reaches only the selected
-loaded photos. Opening the tag editor hides the selection bar. The editor shows
-the count, up to eight thumbnails, the Add tag field, Current tags and Recent
-tags, and no folder or tag browser. A tag that only some photos carry shows a
-fraction. Add, Enter and a comma save at once, so Done saves nothing more.
-Success names the tag and the number of photos. A change that is still sending or
-has failed stays under Not saved yet, and Retry sends the same event to the same
-photos. Home or browser Back clears the selection and keeps such changes, which
-Edit tags or Tag changes shows again.
+Select photos, a tile's check circle, Shift-click or a long press starts a
+selection. Shift-click selects a range. Browsing alone selects nothing.
+The bar wraps on phones and highlights Done. It shows the count and offers
+Select all loaded or Clear selection, Same moment and permitted actions.
+
+Edit tags replaces the bar with a count, up to eight thumbnails, Add tag,
+Current tags and Recent tags. Fractions show partial matches. Signed-in
+users can choose Add to my tags. Add, Enter and comma save distinct names
+immediately. Done exits. Success names the tag and number of photos.
+
+Home and Back clear selection. Not saved yet keeps pending and failed edits
+in Edit tags or Tag changes until reload. Retry resends the same change to
+the same photos. Move and Download each show the target count. Close Move
+returns to the selection.
+
+## Sign-in and administration
+
+The server renders these pages. See [account and sharing tasks](FLOWS.md#sign-in-and-account).
+
+- A private Home and `/auth/sign-in` offer a passkey on the public address
+  and configured providers. Sign in with a password expands the form. It
+  opens by default if it's the only choice and stays open after an error.
+  Privacy (`/privacy`) and Terms (`/terms`) are public.
+- `/join/:name` shows Join Reveries or, for an existing account, Welcome
+  back without a name field. An unrecognised provider account gets the
+  provider and account ID, advice to ask for an invite and Back to sign in.
+- Account (`/auth/`) shows the username, profile and linked providers.
+  Users in the users file can edit their profile and password. Sessions
+  offer Sign out. Admins get Admin.
+- Users (`/admin/`) lists name, role, access and sign-in. A user page
+  (`/admin/users/:name`) adds linked accounts, access and password forms,
+  sign-in and album links and deletion.
+- Invites (`/admin/invites`) lists name, status, uses, access and expiry.
+  `/admin/invites/:name` shows the link, summary and revocation.
+- Links (`/admin/links`) lists name, status, creator and expiry.
+  `/admin/links/:name` adds the address and Open the photo in the gallery.
+- Access (`/admin/access`) compares visibility in Who sees what. Focus
+  the labelled region to scroll sideways. Row names wrap and stay in view.
+
+A public link (`/s/:name`) shows just the photo or playable video with its
+date below. An expired or stopped link says sharing has ended.

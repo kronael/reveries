@@ -1,167 +1,156 @@
-# Reveries user and operator flows
-
-User tasks below are target contracts, not deployment claims. Operator flows
-retain their existing CLI/server boundary.
+# Using and running Reveries
 
 ## User flows
 
-Browse. From [Home](SCREENS.md#screens), choose a category, scroll to a year
-and pick a group card. Open a photo in the group's grid. All photos or the phone's Photos
-tab opens `/photos?q=` directly. On this day opens photos from today's date in an earlier
-year. People groups faces automatically. Trips uses journey tags.
-Years shows an All of <year> card in each year beside its folders and tags. Places groups
-photos by the city of their GPS position. A group's count is the exact number of its
-items, videos included. A city or trip card in a year opens that year's photos only, a
-folder leaves out its child folders, and a photo in two groups counts once in its category.
+### Browse
 
-Stories. Choose Stories on Home. Each lane is one trip, event folder or month, oldest first; swipe along it and
-open a picture. Step through the story; after its last photo the end card offers the
-next story and related ones. Back returns to the last photo, and again to the lanes, on
-the picture of the photo seen last, or, where the row does not show that photo, on the
-picture you opened. To see a search as stories, choose Stories on its
-results or on a filtered list. The lanes and the viewer keep to the matches; the button
-with the search and an × drops it.
+On [Home](SCREENS.md#screens), choose a category, scroll to a year and open
+a card. Use All photos or the phone's Photos tab to skip the groups.
 
-Find. Open Search on Home or use the phone's Search tab. Type in the inline input or
-choose a suggestion. The results appear below the input. If none match, the input
-keeps your query and Edit search opens suggestions. An empty submission opens All photos.
-Editing the input leaves the submitted results in place until the next search.
-Plain words find names, tags, folders, places, dates and pictures, text matches first;
-when pictures cannot be searched, a line says so. A failed search keeps the input, and a
-reload keeps the submitted search, not an unsent draft. Clear search returns to the
-categories and keeps the draft. Search on Home brings back the draft and the results.
-Use Home to reach categories from results. Browser Back or viewer Escape restores the
-prior query, draft and photo position. Browser Back from Home restores the photo and its query.
+Years puts All of that year beside its folders and tags. A folder excludes
+child folders. Places uses the city at the photo's GPS position. Trips
+uses journey tags, including ones the gallery derives. A city or trip card
+in a year opens just that year's photos. Counts include videos. A photo
+in two groups counts once in the category total.
 
-Sort and move through photos. Choose the Sort by icon on [Photos or search results](SCREENS.md#screens).
-Pick a direction for Photo date, File name, File modified or Date added. Date added is the time the file arrived on the server or was last moved.
-The URL keeps the order with the current filter. Automatic clears the explicit order.
-On a phone, drag the right-edge slider after scrolling to reach a distant part of the list.
-Tap a burst count to open its shots in the grid.
+Choose Stories for a trip, event folder or month. Swipe along a row, open
+a picture and step through the story. After the last photo, choose the next
+story or a related one. Back returns to the last photo. Back again returns
+to that picture in its row, or to the picture you opened if the last photo
+isn't in the row. Choose Stories on a filtered list to follow just the matches.
 
-Slide: native vertical year scrolling and horizontal group scrolling settle at
-discrete positions. Flings can pass intermediate stops. Viewport-step buttons
-on a fine pointer reach distant groups without one-card traversal. Vertical
-wheel over a rail moves years. Focus and history restoration preserve anchors,
-numeric offsets and pixel deltas. No GPU or animation moves the rows.
+### Find and sort
 
-Edit: Select photos, check loaded targets, Edit tags, Add/remove and Done. The
-editor owns one count and one exit. Failed exact events remain retryable across
-Home/panel changes. Browsing a group never activates selection.
-Name this person on an Unnamed person list tags every loaded photo
-`person/<name>`, and the group's other photos follow.
+Open Search on Home or the phone's Search tab. Type [a query](QUERIES.md)
+or choose a suggestion. Plain words find names, tags, folders, places,
+dates and pictures. Text matches come first. Submit an empty field for
+All photos. A failed search leaves the input in place.
 
-Move. An admin of a writable source opens Select photos and taps one photo of an event.
-Same moment adds the loaded photos before and after it, with gaps of at most four hours.
-Move lists the folders: choose one, or keep or change the proposed name and choose New
-folder. The bar says "12 photos moved to Prague" and the selection is ready for the next
-event. The photos appear in the folder when the import ends, with their tags and comments.
-If the move is refused, the panel names the file and nothing has moved.
+While you edit, the results below still belong to the last search. Clear
+search returns to the categories. Reopen Search to resume the draft and
+results. Back restores your earlier search and position, even from Home.
 
-Download. Choose Download as ZIP in Actions, or select photos and choose Download. The
-panel shows a new password: copy it, then choose Download. The computer asks for the
-password when you open the ZIP. The gallery does not store it. If you lose it, download again.
-If Windows cannot open the ZIP, use 7-Zip.
+Use Sort by to pick a direction for Photo date, File name, File modified
+or Date added. Date added uses the file's status change time, which can
+reflect a move. Copy the URL to keep the order and filter. Automatic
+clears the order. On phones, scroll and drag the right edge to jump ahead.
 
-Hide. An admin selects the photos, chooses Edit tags and adds `hidden`. Everybody else stops
-seeing them, album links and public photo links included. Remove the tag to show them again. A member can add the tag
-too, but only an admin can take it off, because the photo is then gone for the member.
+Choose Similar in the viewer to look through other moments. Scroll down
+between moments and across within one. For nearby photos choose Show on map
+in Details or Open map in Actions. Pan, zoom and open a cluster or marker.
+The map uses OpenStreetMap tiles and shows up to 1,000 photos. Zoom in
+when it asks. View photos returns to the list.
 
-Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
-finds them in Settings, Trash, and moves them to a folder to keep them. A photo there has no
-Share, Edit tags, Similar, Download or new comments; move it out to download it. The server
-deletes them after 180 days. The notice after the move, the Trash screen and Details say so.
+### Play on a TV
 
-Follow a user's tags. Open Settings, choose Users and tick Show tags on that user's row.
-Their tags join Albums, Details and Edit tags.
+On Home, Tab to All photos or a group and press Enter. Press `p` or the
+remote's play key wherever Play appears. From a list the slideshow starts
+with that list. From the viewer it starts at the current photo. Category
+screens, empty lists, single-result viewers and shared pages lack Play.
 
-Inspect. Open [Details](SCREENS.md#screens) below the photo for the date, location
-and tags. Expand Technical details for dimensions, exposure, files and the photo ID.
-In Settings, expand Debug and switch on Show annotations for diagnostic boxes and data.
-Turning it off immediately removes them and persists the explicit off choice.
-Default is off, and legacy true preferences do not grant consent. The diagnostics hold
-the face and object boxes, classes, confidence, age and gender estimates and Find similar
-face. The switch changes the display only, not extraction or what a user may see.
+Use Left and Right to step. Space or the play key pauses and resumes when
+no button or link has focus. Open takes you to the viewer in the same list.
+Back or Escape leaves. To give a photo more time, add `favorite` in Edit
+tags. For Stories, use arrows and Enter to open a story and Right to advance.
+Press `?` for [other keys](SCREENS.md#settings-and-shortcuts).
 
-Comment. Open Details, write in Add a comment and choose Post. The newest comment
-appears first with the author and date below its text. An unsent text stays with its
-photo until the page reloads. If you choose Delete on your
-own comment, confirm to remove it.
+### Tag, name and comment
 
-Share a photo. Open Share in the viewer. If you can create a public photo link, choose
-how long it works, add a name if desired and choose Create link. Copy the address or
-send it with the device share menu, WhatsApp, Facebook, X or Email. Anyone with a
-public photo link can open that photo. Confirm Stop sharing to end it early.
-The link also ends when its creator loses the photo or the account, and its name stays
-with the user who made it.
-If Share offers the gallery address, the recipient needs gallery access.
+Choose Select photos, mark the photos you want, open Edit tags and add or
+remove tags. Choose Done to leave. Check the [target count and save status](SCREENS.md#selection-and-tag-editing)
+before leaving the page. In Settings, choose Users and tick Show tags to
+see someone's tags in Albums, Details and Edit tags.
 
-Find similar photos. Choose Similar in the viewer. Scroll down to another moment or
-across to the photos in one moment. Open a photo, choose Open all for that group
-or choose List for the flat result.
+On an Unnamed person list, Name this person adds `person/<name>` to every
+loaded photo. Other photos can inherit the name through the group.
+See [how names and merges work](ARCHITECTURE.md#names-and-merges).
 
-Map: choose Open map in Actions, or Show on map in a photo's Details. Pan, zoom and open a
-marker or a cluster, or choose View photos to return to the same query. The map shows up
-to 1,000 photos and asks you to zoom in when there are more. It loads its tiles from
-OpenStreetMap.
+Open Details, write in Add a comment and choose Post. The newest comment
+appears first. An unsent draft stays with its photo until reload. To remove
+your own comment, choose Delete and confirm.
 
-Play: choose the Play icon in the bar, or press `p` or the remote's play key, on
-Home, Photos, search results or the viewer. The slideshow plays that list on black, each photo for the
-seconds the server sets, from 1 to 10, longer for a favorite or a face and
-shorter for a near-duplicate of the photo before it. The bar offers Previous,
-Pause or Play, Next, Home, Open, which opens the viewer in the same query, and Shortcuts. From the
-viewer it starts at the viewed photo, and a category screen, a single-result viewer, an empty list or a shared page
-has no Play icon, and `p` does nothing there. Browser Back or Escape leaves. To make a photo play longer, give it the tag `favorite` in
-the viewer's Tag panel.
+To inspect detections, open Settings, expand Debug and turn on Show
+annotations. Look for face and object boxes, classes, confidence, available
+age and gender estimates and Find similar face. This changes only the
+display. It leaves extraction and permissions alone.
 
-Watch on a TV: with a keyboard or remote alone, Tab to All photos or a group and
-press Enter, press `p`, step with the arrow keys, pause with Space or the play
-key, and leave with Escape. For Stories, walk with the arrow keys from Home to the category
-strip, choose Stories with Enter, move with the arrow keys, open with Enter and step with
-Right; Escape goes back. `?` lists the keys of
-the current screen, and Escape closes the list.
+### Move, hide or delete
 
-Sign in. When address rules require credentials, choose Sign in with a passkey, choose a
-configured provider, or open Sign in with a password and submit your credentials. The
-password form is already visible when the gallery offers neither passkeys nor providers. After a password error, the form stays open for retry.
-Privacy and Terms are available from the footer. The session lasts 30 days, and a server
-restart ends it. Sign out is on the account page.
+Admins can move originals on writable sources. Select a photo from an
+event. Same moment extends the selection both ways through loaded photos
+as long as each gap is at most four hours.
 
-Account: Settings then Account opens `/auth/`. The user sets a name and a
-picture, adds a passkey, and changes the password. In the viewer, Use as my picture opens that
-page with the photo filled in. A password change needs the current password
-when one is set.
+Choose Move and pick a folder with photos, or edit the suggested earliest
+date and choose New folder. The bar confirms the count and destination.
+You can select the next event immediately. A refusal keeps the selection
+and explains the problem. See [which files move together](ARCHITECTURE.md#move-renames-originals-inside-one-source).
 
-Administer. Open Settings, then Admin at `/admin/`. Choose Users and Create user to
-add a user with a filter. Open a user to edit access or the password, unlink a provider
-or delete the user. The link above the title returns to the list. Use Access to compare
-visible photos and scroll the table within its labelled region. Open Links, then a link,
-to visit the photo or stop sharing.
+To hide photos from everyone except admins, add `hidden` in Edit tags.
+This also hides them from album and public photo links. A member can add
+the tag but loses sight of the photo. Ask an admin to remove it.
 
-Invite. Open Admin, choose Invites and create an invite. You can give it a name that
-the recipient can type. Open the saved invite and use Email this invite to prepare a message.
-The recipient opens the link. On the Join Reveries page they enter their name and choose
-Create a passkey, or they sign in with a provider.
-The first sign-in creates the gallery user and spends one use. The invite page shows
-uses and offers Revoke invite.
+To delete photos, choose Move, then Trash. Check the deletion date in
+Details. To keep them or download them, open Settings, choose Trash and
+move them back into a folder before that date.
 
-Lost phone. Open the user in Admin, choose Create sign-in link and send it. The link works
-once, for seven days. The person creates a new passkey or signs in with a provider, and has
-the same account, access and tags. If the phone was stolen, unlink its passkey first.
+### Download originals
 
-A saved admin change holds on the next request. A user who is
-deleted, or whose existing password, passkey or provider link changes, loses their sessions.
+Choose Download as ZIP in Actions for the list, or Download for a selection.
+Copy the password before downloading. Enter it when opening the ZIP. If
+Windows cannot open it, try 7-Zip. The gallery forgets the password. If you
+lose it, download again. See [encryption and missing files](ARCHITECTURE.md#album-downloads-stream-originals-under-the-users-filter).
 
-Share an album: an admin adds a user with the album's query as its filter,
-then opens the user's page, chooses Create share link and sends the link. Opening the link signs the
-recipient in and shows that album, read-only, without an account. Remove share
-link ends the recipient's sessions and makes the link invalid.
+### Share a photo
 
-Verification covers native keyboard/touch, paging beyond 1000, query/anchor
-restoration, visibility, annotation opt-out and bounded memory. Focused-input and
-visual-viewport browser checks name their limits; physical OS keyboard behavior
-remains unverified without device access. A keyboard-only path, Home, Tab, Enter, `p`,
-the arrow keys and Escape, works.
+Open Share in the viewer. For a public link, choose 7 days, 30 days
+(the default) or 1 year. Add an optional name and choose Create link.
+Anyone with this link can see the photo until the displayed expiry,
+subject to [the creator's access](ARCHITECTURE.md#public-photo-links).
+Confirm Stop sharing to end it early. A gallery address alone grants no
+access.
+
+Use Copy link, Share with an app if supported, or WhatsApp, Facebook, X
+or Email.
+
+### Sign in and account
+
+Choose a passkey, a provider or Sign in with a password. Sessions last
+30 days at most and end on server restart. In Settings, open Account to
+sign out, set a name or picture, add a passkey or change your password.
+Enter your current password if you have one. Use as my picture in Details
+opens Account with that photo selected.
+
+### Manage access
+
+Open Settings, then Admin. In Users choose Create user and set a filter.
+Open a user to edit access, set a password, unlink a provider or delete
+the account. Changes apply on the next request. Deletion or removal or
+replacement of a sign-in method can [end sessions](ARCHITECTURE.md#sessions-live-in-memory).
+Use Access to compare visible photos. Under Links you can open a shared
+photo or stop sharing it.
+
+**Invite a new member.** In Invites choose Create invite. Set access,
+expiry in UTC and the number of uses. An optional name such as `summer-2026`
+starts the link. Copy the full address, including its random ending, or
+choose Email this link. The recipient can enter a name and create a passkey
+or choose a provider. Check uses on the invite page. Revoke invite stops
+further joins.
+
+**Replace a lost phone.** If stolen, unlink its passkey first. Open the user
+and choose Create sign-in link. Send it to the account holder. They can add
+a passkey or sign in with a provider and keep their account, access and tags.
+See [link lifetimes](ARCHITECTURE.md#invites-and-sign-in-links).
+
+**Share an album.** Create a non-admin user with the album query as its
+filter. Choose Create share link on that user's page and send the link.
+Guests can view the album without registering. An unfiltered member who
+opens it keeps their session. Remove share link invalidates the link and
+ends its guest sessions.
+
+### Browser checks
+
+Check keyboard and touch, paging past 1,000, query and position restoration,
+visibility, annotation preferences and memory limits.
 
 Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
 [grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
@@ -175,146 +164,74 @@ Browser tests exercise [categories, search and Debug](packages/webapp/src/browse
 
 ### Import source media
 
-**Story:** An operator wants new files to appear with previews and metadata.
+Run this once to update the catalogue and previews from configured sources.
 
 ```sh
 reveries run import --config reveries.config.yml
 ```
 
-The command reads configured sources and runs index, extract, and database in
-order, then ends. The server runs the same import at its start and watches the
-sources when `server.importSources` and `server.watchSources` are on. Sources:
-[import command](go/cmd/reveries/cli_import.go),
-[orchestrator](go/internal/pipeline/import.go), and
-[server lifecycle](go/cmd/reveries/serve.go).
-
-**Output:** The command updates indices and storage, then atomically publishes
-the compressed catalogue. It applies each source journal after the database
-publication succeeds.
-
-**Check:** Inspect the command result, representative previews, expected
-artifacts, and catalogue fields. A failed extraction stage returns a nonzero
-result and records the failure.
+Read the counts and exit status. Check a few previews, extraction files and
+catalogue fields. See the [pipeline](ARCHITECTURE.md#native-data-pipeline)
+for publication order, source journals and damaged files.
 
 ### Watch source changes
 
-**Story:** An operator wants adds, changes, and removals to reach open browsers.
-
-1. Enable `server.importSources` and `server.watchSources`.
-2. Start `reveries serve`.
-3. Add, replace, or remove a source file.
-4. Wait for the configured quiet period.
-5. Confirm the browser receives the database reload event.
-
-The watcher fingerprints file path, size, and modification time in sorted
-order. It runs an import after the quiet delay or maximum delay. The server
-file watcher loads the new database as one generation. Sources:
-[source fingerprint](go/internal/pipeline/watch.go) and
-[database watcher](go/cmd/reveries/reload.go).
-
-**Failure:** The server logs a watched source import failure and keeps the import
-pending for retry. A corrupt database replacement keeps the last valid
-generation and makes readiness fail.
+Enable `server.importSources` and `server.watchSources`. Start `reveries serve`,
+then add, replace or remove a source file. After the [watcher](go/internal/pipeline/watch.go)
+sees a quiet period and import finishes, check the browser for the database
+reload event. If the replacement is corrupt, the [server](go/cmd/reveries/reload.go)
+keeps the last good catalogue and fails readiness.
 
 ### Register and inspect a service plugin
 
-**Story:** An operator wants optional extraction without adding its runtime to
-the gallery executable.
+Start the service at a private URL the server can reach. Check `/plugin.json`,
+`/ready` and the extraction schemas. Put the base URL in `pluginManager.plugins`.
+Run `reveries plugin list --long` and check live readiness. A cached
+[descriptor](ARCHITECTURE.md#extension-model) can survive an outage.
 
-1. Start the service on a private reachable URL.
-2. Check `/plugin.json`, `/ready`, and its extraction schemas.
-3. Add the base URL to `pluginManager.plugins`.
-4. Run `reveries plugin list --long`.
-5. Run extraction and rebuild the database.
-6. Inspect artifacts, failures, and mapped fields.
-
-Reveries fetches the descriptor and schemas from the base URL. The service
-declares artifact suffixes and field paths. It never supplies executable mapper
-code. Sources: [service loader](go/internal/plugins/service.go) and
-[catalog command](go/cmd/reveries/cli_plugin.go).
-
-**Success:** The registry reports the service ready. Extraction writes valid
-artifacts and database mapping writes the declared fields.
-
-**Failure:** Registration and live readiness are distinct. Cached descriptors
-can keep metadata available while readiness is false. Extraction fails when a
-required service cannot run.
+Run `reveries run import`. Compare the files, failures and database fields
+with the service's declarations.
 
 ### Add semantic artifacts
 
-**Story:** An operator wants semantic search over an existing library.
-
-Set `extractor.apiServer.url` to the inference service and run
-`reveries run import`; it adds the missing vectors. Preserve legacy
-`similarity-embeddings.json` and face descriptors.
-
-**Success:** Entries contain valid `semanticEmbedding` objects. Search-route bare
-text and database-route explicit `semantic:` queries use compatible vectors.
-
-**Failure:** Artifact counts do not prove ranking quality. `/ready` proves that
-the service loaded its models. It does not prove that the catalogue contains
-their output. A checkpoint change changes the native SigLIP version identity.
+Set `extractor.apiServer.url` to the embeddings service and run
+`reveries run import` to fill gaps. Keep `similarity-embeddings.json` and face
+descriptors. Check `semanticEmbedding` in the catalogue. A different checkpoint
+changes the version. Test plain words in search and `semantic:` in a database
+query. Model readiness alone says nothing about coverage or [ranking quality](inference-api/README.md).
 
 ### Use MCP
 
-**Story:** An agent wants to search and organize the gallery through the
-server's normal access boundary.
-
-1. Connect a Streamable HTTP MCP client to `/mcp`.
-2. Supply Basic credentials when the gallery requires them.
-3. List the four tools: `search`, `get_entry`, `tag`, and `plugins`.
-4. Search or inspect entries.
-5. Use `tag` for durable changes.
-
-MCP calls the in-process REST routes. The same prefix, credentials, query
-filters, validation, event log, and SSE publication therefore apply. Entry
-results remove embedding arrays and face descriptor arrays. Source:
-[MCP handler](go/cmd/reveries/mcp.go).
-
-**Success:** The REST and browser views show accepted MCP mutations.
-
-**Failure:** Tool errors return an MCP error result. Invalid full IDs,
-actions, or gallery responses do not mutate state.
+Connect a Streamable HTTP client to `/mcp` under the gallery prefix. Supply
+Basic credentials when required. List the [four tools](ARCHITECTURE.md#in-process-mcp).
+Search, inspect a full ID and add a tag. Check the change through REST and
+in the browser. Inspect the tool result for errors before retrying.
 
 ### Export or remove derived data
 
-**Story:** An operator wants XMP sidecars or less storage.
-
-`reveries export meta` writes sidecars and supports `--dry-run`.
-`reveries storage purge --dry-run` reports orphaned storage.
-Sources: [metadata export](go/internal/export/meta.go) and
-[storage purge](go/internal/storage/purge_orphan_files.go).
-
-Purging storage does not delete the source media. Review dry-run
-output and backups before a destructive run.
+Use `reveries export meta --dry-run` to preview [XMP writes](go/internal/export/meta.go).
+Add `--changes-after` with an RFC 3339 time to restrict events.
+`reveries storage purge --dry-run` reports [orphaned files](go/internal/storage/purge_orphan_files.go).
+Purge leaves source media alone. Review the output and backups before
+removing `--dry-run`.
 
 ### Recover from a failed write or stale gallery
 
-| Symptom | Cause to check | Recovery check |
-| --- | --- | --- |
-| New files do not appear | Import is disabled, watcher failed, or source is offline | Run import, inspect logs, and compare entry IDs |
-| `/ready` returns 503 | Database or event reload failed | Repair the named file and wait for reload |
-| A tag chip shows Retry | The event request failed | Read the alert, check the event API, and retry |
-| Another browser misses an edit | SSE disconnected or mutation failed | Check the stream, event log, and fresh API entry |
-| Semantic search errors | Missing URL, unavailable models, or invalid response | Check the embeddings service `/ready` and entry vectors |
-| Semantic search returns nothing | Missing, incompatible, or below-threshold vectors | Inspect artifacts and `semanticEmbedding` identity |
-| An API returns HTML | A proxy or prefix sent the request to the browser route | Check the base URL, prefix, content type, and route |
-| The gallery looks incomplete | Active query, user filter, failed page refresh, or partial import | Compare the raw API, logs, filters, and site data |
-
-Back up the event file before repair. Event acceptance uses a file lock and
-atomic replacements where a rewrite is required. Do not edit a live event file
-without controlling its writer.
+- **Missing photos.** Check the query, user filter, page refresh and site
+  data against the API. Check the source mount and watcher logs. Run import
+  and compare entry IDs.
+- **Gallery `/ready` returns 503.** Inspect the database and event reload
+  errors. Repair the named file and wait for reload.
+- **Retry on a tag.** Read the alert and check the event API. If another
+  browser missed the edit, compare the event log, SSE stream and fresh entry.
+  Stop or control the writer and back up the event file before repair.
+- **Semantic search fails.** Check the embeddings URL, `/ready` and response.
+  For empty results check missing vectors, model identity and score thresholds.
+- **API returns HTML.** Check the proxy, prefix, route and content type.
+  The request may have reached the browser page.
 
 ### Verify a release candidate
 
-Use the [source contract table](ARCHITECTURE.md#source-contracts-and-recorded-evidence).
-Root targets cover Go, Python, React, mounted components, and three disposable
-whole flows. Real model and image gates need more memory and time.
-
-Required checks cover Go packages under the race detector, model-free Python
-tests, mounted component tests, and disposable whole flows. Real-model gates
-use 176 licensed photos and require complete artifacts, compatible model
-identity, and retrieval quality. `make image-test` verifies runtime behavior,
-memory limits, and clean shutdown. `make smoke` checks the deployed gallery
-without changing its data. RV169 in [BUGS.md](BUGS.md) records the remaining
-latency gap.
+Follow the [release checks](ARCHITECTURE.md#source-contracts-and-recorded-evidence).
+Run model and image checks separately. `make smoke` checks a deployment
+without changing its data. See RV169 in [BUGS.md](BUGS.md) for the latency gap.
