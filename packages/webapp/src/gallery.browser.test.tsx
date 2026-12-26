@@ -319,7 +319,7 @@ describe('gallery routes', () => {
   })
 
   /** A tag reads the same everywhere; a user's own tag names the user. */
-  it('shows a tag by its name, and picks the stored tag behind it', async () => {
+  it('shows a tag by its name, and stores what is typed or chosen', async () => {
     seed()
     const tag = (name: string) => ({name, query: `tag:"${name}"`, count: 1})
     const tags = ['journey/trip/Paris January 2023', '@babi/Zahrada', 'person/Anna', 'sea', '@babi/sea']
@@ -345,8 +345,16 @@ describe('gallery routes', () => {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(events.map(event => event.actions[0].value)).toEqual(['journey/trip/Paris January 2023']))
     expect(await screen.findByText('Paris January 2023 added to 1 photo.')).toBeTruthy()
-    expect([...document.querySelectorAll('#tag-suggestions option')].map(option => option.getAttribute('value')))
+    const options = [...document.querySelectorAll<HTMLOptionElement>('#tag-suggestions option')]
+    expect(options.map(option => option.value)).toEqual(tags)
+    expect(options.map(option => option.label))
       .toEqual(['Paris January 2023', 'Zahrada · babi', 'Anna', 'sea', 'sea · babi'])
+    for (const text of ['Zahrada', 'Anna', 'person/Anna', '@babi/Zahrada']) {
+      await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), text)
+      await userEvent.keyboard('{Enter}')
+    }
+    await waitFor(() => expect(events.slice(1).map(event => event.actions[0].value))
+      .toEqual(['Zahrada', 'Anna', 'person/Anna', '@babi/Zahrada']))
   })
 
   /** Personal additions gain the user's prefix; existing tag names stay unchanged across a remount. */

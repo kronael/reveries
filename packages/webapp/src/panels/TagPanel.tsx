@@ -29,8 +29,10 @@ export function TagPanel() {
 
   function commitText(value: string) {
     for (const typed of new Set(value.split(',').map(name => name.trim()).filter(Boolean))) {
-      const picked = !(user && personalTags) && listed.find(name => tagName(name) === typed)
-      commit(picked || typed)
+      // Only a trip is picked by its name; any other text is stored as typed.
+      const trip = !(user && personalTags) &&
+        listed.find(name => /^journey\/trip\//i.test(name) && tagName(name) === typed)
+      commit(trip || typed)
     }
     setText('')
   }
@@ -47,7 +49,7 @@ export function TagPanel() {
           else setText(value)
         }} />
       <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
-      <datalist id="tag-suggestions">{listed.map(name => <option key={name} value={tagName(name)} />)}</datalist>
+      <datalist id="tag-suggestions">{listed.map(name => <option key={name} value={name} label={tagName(name)} />)}</datalist>
     </form>
     {user && <><label className="personal-tags"><input type="checkbox" checked={personalTags}
       onChange={event => setPersonalTags(event.target.checked)} /> Add to my tags</label>
