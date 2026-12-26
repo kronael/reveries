@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/kronael/reveries/go/internal/events"
@@ -77,8 +79,16 @@ func TestCLIImportSkipsAFolderWithGalleryignore(t *testing.T) {
 }
 
 func TestCLICancelledRunningImportReturnsSignalExitCode(t *testing.T) {
+	// With one photo none waits when the import is cancelled.
+	for _, photos := range []int{1, 2} {
+		t.Run(strconv.Itoa(photos), func(t *testing.T) { cancelRunningImport(t, photos) })
+	}
+}
+
+func cancelRunningImport(t *testing.T, photos int) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	var interrupted atomic.Bool
 	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
@@ -96,6 +106,10 @@ func TestCLICancelledRunningImportReturnsSignalExitCode(t *testing.T) {
 		case "/extract":
 			// the server sees the client leave only after the body is read
 			_, _ = io.Copy(io.Discard, request.Body)
+			if interrupted.Swap(true) {
+				writeJSONResponse(t, writer, map[string]any{})
+				return
+			}
 			cancel()
 			<-request.Context().Done()
 		default:
@@ -105,15 +119,26 @@ func TestCLICancelledRunningImportReturnsSignalExitCode(t *testing.T) {
 	defer service.Close()
 	runtime := testCLIRuntime(t)
 	layout := newImportLifecycleLayout(t, runtime)
-	// A second photo is still waiting: the import stops between the two.
 	writeNativeImage(t, filepath.Join(layout.sourceDir, "one.jpg"))
-	writeImportLifecycleImage(t, filepath.Join(layout.sourceDir, "two.jpg"), "#1166cc")
+	if photos > 1 {
+		writeImportLifecycleImage(t, filepath.Join(layout.sourceDir, "two.jpg"), "#1166cc")
+	}
 	writeContractFile(t, layout.configFile,
 		string(mustReadFile(t, layout.configFile))+"pluginManager: {plugins: [{url: '"+service.URL+"'}]}\n")
 	err := runCLI(ctx, []string{"run", "import", "--config", layout.configFile}, runtime)
 	var exit *cliExitError
 	if !errors.As(err, &exit) || exit.Code != 130 {
 		t.Fatalf("error = %v", err)
+	}
+	failures := filepath.Join(layout.storageDir, "extraction-failures.ndjson")
+	if _, err := os.Stat(failures); !os.IsNotExist(err) {
+		t.Errorf("a cancelled photo is recorded as failed: %v", err)
+	}
+	var out strings.Builder
+	runtime.out = &out
+	if err := runCLI(context.Background(), []string{"run", "import", "--config", layout.configFile}, runtime); err != nil ||
+		!strings.Contains(out.String(), "extracted "+strconv.Itoa(photos)+",") {
+		t.Errorf("the next import: %v, %s", err, out.String())
 	}
 }
 

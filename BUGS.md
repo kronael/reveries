@@ -20,15 +20,6 @@ Browse and Similar group by the UTC day too.
 - **Status:** open: showing UTC would shift the hour of every phone photo, and
   the hour-range link needs the new title rule.
 
-### RV264 — Ctrl-C during the last photo of an import exits 1, not 130 (2026-12-26)
-
-`extractor.RunPipeline` (`go/internal/extractor/pipeline.go`) returns the
-cancellation only while photos still wait in its queue. Cancelled after the last
-one started, it reports `extraction failed` and records the photo as a failure.
-
-- **Severity:** low
-- **Status:** open, no fix yet.
-
 ### RV265 — A stray quote in a search breaks the cards under it (2026-12-26)
 
 `a"` is accepted: a quote that nothing closes is part of a bare word. Browse

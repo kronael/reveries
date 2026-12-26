@@ -185,6 +185,10 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	}
 	close(queue)
 	group.Wait()
+	// The last photos were cut off, their failures are not their own.
+	if err := ctx.Err(); err != nil {
+		return PipelineResult{}, err
+	}
 
 	result := PipelineResult{Processed: len(jobs), Skipped: skipped}
 	for _, extracted := range results {
