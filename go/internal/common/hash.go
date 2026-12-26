@@ -11,10 +11,6 @@ func CreateHash(value string) string {
 	return hex.EncodeToString(digest[:])
 }
 
-func SHA1Hex(value string) string {
-	return CreateHash(value)
-}
-
 func nodeStringBytes(value string) []byte {
 	var normalized strings.Builder
 	normalized.Grow(len(value))

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,20 +61,24 @@ func TestGetMetaKeyNameMatchesNodePathAndRegexes(t *testing.T) {
 }
 
 func TestMetadataPreservesJavaScriptPropertyOrder(t *testing.T) {
-	var metadata Metadata
-	if err := json.Unmarshal([]byte(`{"10":"ten","2":"two","b":1,"a":2,"b":3,"01":4}`), &metadata); err != nil {
-		t.Fatal(err)
+	metadata := NewMetadata()
+	for _, entry := range []struct {
+		name  string
+		value string
+	}{
+		{"10", `"ten"`},
+		{"2", `"two"`},
+		{"b", `1`},
+		{"a", `2`},
+		{"b", `3`},
+		{"01", `4`},
+	} {
+		if err := metadata.Set(entry.name, json.RawMessage(entry.value)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if want := []string{"2", "10", "b", "a", "01"}; !reflect.DeepEqual(metadata.Names(), want) {
 		t.Fatalf("names = %v, want %v", metadata.Names(), want)
-	}
-	encoded, err := metadata.MarshalJSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	const want = `{"2":"two","10":"ten","b":3,"a":2,"01":4}`
-	if string(encoded) != want {
-		t.Fatalf("metadata JSON = %s, want %s", encoded, want)
 	}
 }
 
@@ -209,7 +214,7 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			fixture.writeStorageID(validDatabaseID, "preview.jpg", []byte("valid"))
 			orphanFile := fixture.writeStorageID(orphanID, "preview.jpg", []byte("orphan"))
 			fixture.writeStorageID(validIndexID, "preview.jpg", []byte("index"))
-			cacheID := common.SHA1Hex("idx:photos")
+			cacheID := common.CreateHash("idx:photos")
 			metaCacheFile := fixture.writeStorageID(cacheID, "meta.cache", []byte("entry-cache"))
 			mediaCacheFile := fixture.writeStorageID(cacheID, "media.cache", []byte("media-cache"))
 			fixture.writeRelative(
@@ -318,7 +323,16 @@ func newPurgeFixture(t *testing.T, base string) *purgeFixture {
 func (fixture *purgeFixture) writeGzip(name string, data []byte) string {
 	fixture.t.Helper()
 	filename := filepath.Join(fixture.base, name)
-	if err := writeJSONGzipFile(filename, data); err != nil {
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	writer.Header.OS = 3
+	if _, err := writer.Write(data); err != nil {
+		fixture.t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		fixture.t.Fatal(err)
+	}
+	if err := writeSafe(filename, compressed.Bytes()); err != nil {
 		fixture.t.Fatal(err)
 	}
 	fixture.files = append(fixture.files, filename)

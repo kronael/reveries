@@ -38,18 +38,6 @@ func (version *SemVer) HasPatch() bool {
 	return version.VersionDepth > 2
 }
 
-func (version *SemVer) GreaterThan(other *SemVer) bool {
-	return version.Major > other.Major ||
-		(version.Major == other.Major &&
-			((!version.HasMinor() && other.HasMinor()) ||
-				(version.HasMinor() && other.HasMinor() &&
-					version.Minor > other.Minor))) ||
-		(version.Major == other.Major && version.Minor == other.Minor &&
-			((!version.HasPatch() && other.HasPatch()) ||
-				(version.HasPatch() && other.HasPatch() &&
-					version.Patch > other.Patch)))
-}
-
 func (version *SemVer) GreaterThanOrEqual(other *SemVer) bool {
 	return version.Major > other.Major ||
 		(version.Major == other.Major &&
@@ -58,12 +46,6 @@ func (version *SemVer) GreaterThanOrEqual(other *SemVer) bool {
 		(version.Major == other.Major && version.Minor == other.Minor &&
 			(!version.HasPatch() || !other.HasPatch() ||
 				version.Patch >= other.Patch))
-}
-
-func (version *SemVer) IsCompatible(other *SemVer) bool {
-	return version.Major == other.Major &&
-		(!version.HasMinor() || !other.HasMinor() ||
-			version.Minor >= other.Minor)
 }
 
 func (version *SemVer) String() string {

@@ -28,19 +28,3 @@ func (metadata Metadata) Get(name string) (json.RawMessage, bool) {
 func (metadata Metadata) Names() []string {
 	return metadata.object.names()
 }
-
-func (metadata Metadata) MarshalJSON() ([]byte, error) {
-	if metadata.object.indices == nil {
-		return []byte("{}"), nil
-	}
-	return metadata.object.marshalJSON()
-}
-
-func (metadata *Metadata) UnmarshalJSON(data []byte) error {
-	object, err := parseRawObject(data)
-	if err != nil {
-		return err
-	}
-	metadata.object = object
-	return nil
-}

@@ -3,9 +3,6 @@ package storage
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
 	"sort"
 	"strconv"
 	"time"
@@ -40,47 +37,6 @@ type rawProperty struct {
 type rawObject struct {
 	properties []rawProperty
 	indices    map[string]int
-}
-
-func parseRawObject(data []byte) (rawObject, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	token, err := decoder.Token()
-	if err != nil {
-		return rawObject{}, err
-	}
-	if token != json.Delim('{') {
-		return rawObject{}, errors.New("JSON value is not an object")
-	}
-	result := rawObject{indices: make(map[string]int)}
-	for decoder.More() {
-		nameToken, err := decoder.Token()
-		if err != nil {
-			return rawObject{}, err
-		}
-		name, ok := nameToken.(string)
-		if !ok {
-			return rawObject{}, fmt.Errorf("JSON object key is %T", nameToken)
-		}
-		var value json.RawMessage
-		if err := decoder.Decode(&value); err != nil {
-			return rawObject{}, err
-		}
-		value, err = compactRaw(value)
-		if err != nil {
-			return rawObject{}, fmt.Errorf("decode property %q: %w", name, err)
-		}
-		result.set(name, value)
-	}
-	if _, err := decoder.Token(); err != nil {
-		return rawObject{}, err
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		if err == nil {
-			return rawObject{}, errors.New("unexpected trailing JSON token")
-		}
-		return rawObject{}, err
-	}
-	return result, nil
 }
 
 func compactRaw(value json.RawMessage) (json.RawMessage, error) {
@@ -136,59 +92,12 @@ func (object rawObject) names() []string {
 	return result
 }
 
-func (object rawObject) marshalJSON() ([]byte, error) {
-	var output bytes.Buffer
-	output.WriteByte('{')
-	for index, name := range object.names() {
-		if index > 0 {
-			output.WriteByte(',')
-		}
-		appendJSONString(&output, name)
-		output.WriteByte(':')
-		value, _ := object.get(name)
-		output.Write(value)
-	}
-	output.WriteByte('}')
-	return output.Bytes(), nil
-}
-
 func jsArrayIndex(value string) (uint64, bool) {
 	if value == "" || value != "0" && value[0] == '0' {
 		return 0, false
 	}
 	index, err := strconv.ParseUint(value, 10, 32)
 	return index, err == nil && index < 0xffffffff
-}
-
-func appendJSONString(output *bytes.Buffer, value string) {
-	const hex = "0123456789abcdef"
-	output.WriteByte('"')
-	for _, character := range value {
-		switch character {
-		case '"', '\\':
-			output.WriteByte('\\')
-			output.WriteRune(character)
-		case '\b':
-			output.WriteString(`\b`)
-		case '\t':
-			output.WriteString(`\t`)
-		case '\n':
-			output.WriteString(`\n`)
-		case '\f':
-			output.WriteString(`\f`)
-		case '\r':
-			output.WriteString(`\r`)
-		default:
-			if character < 0x20 {
-				output.WriteString(`\u00`)
-				output.WriteByte(hex[byte(character)>>4])
-				output.WriteByte(hex[byte(character)&0x0f])
-			} else {
-				output.WriteRune(character)
-			}
-		}
-	}
-	output.WriteByte('"')
 }
 
 func compareUTF16(left, right string) int {

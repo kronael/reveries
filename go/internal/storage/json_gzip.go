@@ -41,19 +41,6 @@ func readJSONGzipFile(filename string, target any) error {
 	return nil
 }
 
-func writeJSONGzipFile(filename string, data []byte) error {
-	var compressed bytes.Buffer
-	writer := gzip.NewWriter(&compressed)
-	writer.Header.OS = 3
-	if _, err := writer.Write(data); err != nil {
-		return fmt.Errorf("compress JSON %s: %w", filename, err)
-	}
-	if err := writer.Close(); err != nil {
-		return fmt.Errorf("finish JSON gzip %s: %w", filename, err)
-	}
-	return writeSafe(filename, compressed.Bytes())
-}
-
 const writeTemporaryPrefix = ".gallery-write-"
 
 func writeSafe(filename string, data []byte) error {

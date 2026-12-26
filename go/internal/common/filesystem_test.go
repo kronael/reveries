@@ -125,23 +125,6 @@ func TestGroupSidecarFilesSortsByFilename(t *testing.T) {
 	assertEntryIDs(t, grouped, "ascii", "astral", "unicode-high")
 }
 
-func TestSHA1Hex(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]string{
-		"":            "da39a3ee5e6b4b0d3255bfef95601890afd80709",
-		"HomeGallery": "6f0cb378270c4aad9772e77e9f742e28624b94a6",
-		"idx:dir":     "65dc80f1b736aaf13b0c6af63b410415bef1e3a3",
-		"ä/🌌":         "70b625cf31071d6146efa457e8c30f55ecd985f7",
-		"�":           "9bdb77276c1852e1fb067820472812fcf6084024",
-	}
-	for value, expected := range cases {
-		if actual := SHA1Hex(value); actual != expected {
-			t.Errorf("SHA1Hex(%q) = %q, want %q", value, actual, expected)
-		}
-	}
-}
-
 func newFilesystemEntry(id string, filename string, size float64) *filesystemEntry {
 	return &filesystemEntry{id: id, filename: filename, size: size}
 }
