@@ -20,17 +20,6 @@ Browse and Similar group by the UTC day too.
 - **Status:** open: showing UTC would shift the hour of every phone photo, and
   the hour-range link needs the new title rule.
 
-### RV265 — A stray quote in a search breaks the cards under it (2026-12-26)
-
-`a"` is accepted: a quote that nothing closes is part of a bare word. Browse
-wraps the search in parentheses and adds the term of a card
-(`go/cmd/reveries/browse.go`, `browseQuery`). The stray quote then pairs with
-the next one, so `(a") (tag:"summer trip")` is refused. The cards send text, so
-closing the quote means writing the search again from its tree.
-
-- **Severity:** low
-- **Status:** open, no fix yet.
-
 ## Long-term technical debt
 
 Accepted costs. Pay one down when its trigger fires.

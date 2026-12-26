@@ -102,8 +102,14 @@ func browseScope(scope string) (string, string, error) {
 }
 
 func browseQuery(scope, order string, filters ...string) string {
+	all := append([]string{scope}, filters...)
+	// A quote that nothing closes stays a part of its word only while no
+	// quote follows it, so such a search comes last.
+	if query.HasLoneQuote(scope) {
+		all = append(filters, scope)
+	}
 	parts := []string{}
-	for _, filter := range append([]string{scope}, filters...) {
+	for _, filter := range all {
 		if filter != "" {
 			parts = append(parts, "("+filter+")")
 		}

@@ -63,6 +63,18 @@ func (lexer *lexer) next() *token {
 	return read
 }
 
+// HasLoneQuote says whether a word of text starts with a quote that nothing
+// closes. It would pair with a quote written after the text.
+func HasLoneQuote(text string) bool {
+	lexer := newLexer(text)
+	for next := lexer.next(); next != nil; next = lexer.next() {
+		if next.kind == "value" && (next.value[0] == '"' || next.value[0] == '\'') {
+			return true
+		}
+	}
+	return false
+}
+
 func (lexer *lexer) match() (string, int, string) {
 	start := lexer.index
 	remaining := lexer.buffer[start:]
