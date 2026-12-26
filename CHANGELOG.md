@@ -64,6 +64,7 @@
 - `extractor.geoReverse.url`, `extractor.geoReverse.addressLanguage`, `--geo-server`, and `--geo-address-language` — place names are resolved offline from GeoNames.
 - `sources[].offline` — every configured source is treated as a mounted directory.
 - `extractor.useNative` and `--use-native` — image previews always use `ffmpeg` (and `convert` for HEIC).
+- `extractor.video.{ext,scale,frameRate,maxVideoBitRate,videoEncoder,preset,profile,level,addFfmpegArgs,customFfmpegArgs}` — video previews always use the default 720p H.264 MP4 `ffmpeg` command.
 
 ## [v0.1.8] — 20261207
 

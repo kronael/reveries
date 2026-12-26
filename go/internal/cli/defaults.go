@@ -48,7 +48,6 @@ func ExpandConfigDefaults(
 	})
 	expanded["video"] = withDefaults(extractor["video"], map[string]any{
 		"previewSize": float64(720),
-		"ext":         "mp4",
 	})
 	expanded["geoReverse"] = withDefaults(extractor["geoReverse"], map[string]any{
 		"geonames": "{configDir}/geonames",

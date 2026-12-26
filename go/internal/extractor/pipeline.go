@@ -70,17 +70,7 @@ type PipelineOptions struct {
 	PreviewSizes         []int
 	PreviewQuality       int
 	VideoPreviewSize     int
-	VideoExtension       string
 	VideoFrameCount      int
-	VideoScale           string
-	VideoFrameRate       int
-	MaxVideoBitRate      int
-	VideoEncoder         string
-	VideoPreset          string
-	VideoProfile         string
-	VideoLevel           string
-	AddFFmpegArgs        []string
-	CustomFFmpegArgs     []string
 	GeoNames             string
 	ExifTool             string
 	FFProbe              string
@@ -234,29 +224,8 @@ func setPipelineDefaults(options *PipelineOptions) {
 	if options.VideoPreviewSize <= 0 {
 		options.VideoPreviewSize = 720
 	}
-	if options.VideoExtension == "" {
-		options.VideoExtension = "mp4"
-	}
 	if options.VideoFrameCount <= 0 {
 		options.VideoFrameCount = 5
-	}
-	if options.VideoFrameRate <= 0 {
-		options.VideoFrameRate = 30
-	}
-	if options.MaxVideoBitRate <= 0 {
-		options.MaxVideoBitRate = 4000
-	}
-	if options.VideoEncoder == "" {
-		options.VideoEncoder = "libx264"
-	}
-	if options.VideoPreset == "" {
-		options.VideoPreset = "slow"
-	}
-	if options.VideoProfile == "" {
-		options.VideoProfile = "baseline"
-	}
-	if options.VideoLevel == "" {
-		options.VideoLevel = "3.0"
 	}
 	if options.RemoteConcurrent <= 0 {
 		options.RemoteConcurrent = 5
@@ -567,7 +536,7 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 			return err
 		}
 	}
-	previewSuffix := fmt.Sprintf("video-preview-%d.%s", options.VideoPreviewSize, options.VideoExtension)
+	previewSuffix := fmt.Sprintf("video-preview-%d.mp4", options.VideoPreviewSize)
 	if !hasSuffix(entry.Files, entry.SHA1Sum, previewSuffix) {
 		arguments := append([]string{"-v", "error", "-y", "-i", source}, videoFFmpegArguments(entry, options)...)
 		if err := renderTranscode(ctx, options, entry, previewSuffix, options.FFmpeg, arguments...); err != nil {
@@ -606,40 +575,19 @@ func extractVideo(ctx context.Context, options PipelineOptions, source string, e
 }
 
 func videoFFmpegArguments(entry *storage.Entry, options PipelineOptions) []string {
-	arguments := []string{"-map_metadata", "-1"}
-	if len(options.CustomFFmpegArgs) != 0 {
-		arguments = append(arguments, flattenFFmpegArguments(options.CustomFFmpegArgs)...)
-		if videoIsPortrait(entry) {
-			for position, argument := range arguments {
-				arguments[position] = fixRotatedScaleArgument(argument)
-			}
-		}
-	} else {
-		scale := options.VideoScale
-		if scale == "" {
-			scale = fmt.Sprintf("-2:'min(%d,ih)'", options.VideoPreviewSize)
-		}
-		if videoIsPortrait(entry) {
-			scale = swapVideoScale(scale)
-		}
-		arguments = append(arguments,
-			"-c:v", options.VideoEncoder, "-c:a", "aac",
-			"-r", strconv.Itoa(options.VideoFrameRate), "-vf", "scale="+scale+",format=yuv420p",
-			"-preset", options.VideoPreset, "-tune", "film", "-profile:v", options.VideoProfile,
-			"-level:v", options.VideoLevel, "-maxrate", strconv.Itoa(options.MaxVideoBitRate)+"k",
-			"-bufsize", strconv.Itoa(2*options.MaxVideoBitRate)+"k", "-movflags", "+faststart", "-b:a", "128k",
-		)
+	scale := fmt.Sprintf("-2:'min(%d,ih)'", options.VideoPreviewSize)
+	if videoIsPortrait(entry) {
+		scale = fmt.Sprintf("'min(%d,iw)':-2", options.VideoPreviewSize)
 	}
-	arguments = append(arguments, flattenFFmpegArguments(options.AddFFmpegArgs)...)
-	return append(arguments, "-f", options.VideoExtension)
-}
-
-func flattenFFmpegArguments(configured []string) []string {
-	result := []string{}
-	for _, value := range configured {
-		result = append(result, strings.Fields(value)...)
+	return []string{
+		"-map_metadata", "-1",
+		"-c:v", "libx264", "-c:a", "aac",
+		"-r", "30", "-vf", "scale=" + scale + ",format=yuv420p",
+		"-preset", "slow", "-tune", "film", "-profile:v", "baseline",
+		"-level:v", "3.0", "-maxrate", "4000k",
+		"-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k",
+		"-f", "mp4",
 	}
-	return result
 }
 
 func videoIsPortrait(entry *storage.Entry) bool {
@@ -667,67 +615,6 @@ func videoIsPortrait(entry *storage.Entry) bool {
 		}
 	}
 	return false
-}
-
-func swapVideoScale(scale string) string {
-	parts := strings.SplitN(scale, ":", 2)
-	if len(parts) != 2 {
-		return swapVideoDimensions(scale)
-	}
-	return swapVideoDimensions(parts[1]) + ":" + swapVideoDimensions(parts[0])
-}
-
-func swapVideoDimensions(scale string) string {
-	placeholder := "__gallery_dimension__"
-	scale = strings.ReplaceAll(scale, "in_h", placeholder)
-	scale = strings.ReplaceAll(scale, "in_w", "in_h")
-	scale = strings.ReplaceAll(scale, placeholder, "in_w")
-	scale = strings.ReplaceAll(scale, "ih", placeholder)
-	scale = strings.ReplaceAll(scale, "iw", "ih")
-	return strings.ReplaceAll(scale, placeholder, "iw")
-}
-
-func fixRotatedScaleArgument(argument string) string {
-	position := strings.Index(argument, "scale=")
-	if position < 0 {
-		return argument
-	}
-	prefix := argument[:position+len("scale=")]
-	value := argument[position+len("scale="):]
-	end := videoFilterSeparator(value)
-	if end < 0 {
-		return prefix + swapVideoScale(value)
-	}
-	return prefix + swapVideoScale(value[:end]) + value[end:]
-}
-
-func videoFilterSeparator(value string) int {
-	depth := 0
-	var quote byte
-	for position := 0; position < len(value); position++ {
-		character := value[position]
-		if quote != 0 {
-			if character == quote {
-				quote = 0
-			}
-			continue
-		}
-		if character == '\'' || character == '"' {
-			quote = character
-			continue
-		}
-		switch character {
-		case '(':
-			depth++
-		case ')':
-			depth = max(0, depth-1)
-		case ',':
-			if depth == 0 {
-				return position
-			}
-		}
-	}
-	return -1
 }
 
 func videoDuration(entry *storage.Entry) float64 {

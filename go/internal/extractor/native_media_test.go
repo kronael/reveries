@@ -405,48 +405,6 @@ func TestPipelineConcurrentOneBoundsNativeCommands(t *testing.T) {
 	}
 }
 
-func TestPipelineHonorsConfiguredVideoDimensionsAndFrameRate(t *testing.T) {
-	requireNativeTools(t, "exiftool", "ffmpeg", "ffprobe")
-	cases := []struct {
-		name       string
-		sourceSize string
-		scale      string
-		want       image.Point
-	}{
-		{name: "preview size and frame rate", sourceSize: "1280x720", want: image.Pt(1138, 640)},
-		{
-			name: "minimum and maximum scale", sourceSize: "1920x1080",
-			scale: "-2:'min(ih,max(320,min(640,ih*.5)))'", want: image.Pt(960, 540),
-		},
-	}
-	for _, testCase := range cases {
-		t.Run(testCase.name, func(t *testing.T) {
-			sourceDir, indexFile, storageDir := newNativePipelineDirs(t)
-			source := filepath.Join(sourceDir, "video.mp4")
-			createNativeVideo(t, source, testCase.sourceSize)
-			entries := updateNativeIndex(t, sourceDir, indexFile)
-			result, err := RunPipeline(context.Background(), PipelineOptions{
-				IndexFiles: []string{indexFile}, StorageDir: storageDir,
-				PreviewSizes: []int{128}, VideoPreviewSize: 640,
-				VideoFrameRate: 25, VideoFrameCount: 1, VideoScale: testCase.scale,
-			})
-			if err != nil {
-				t.Fatalf("result = %+v, error = %v", result, err)
-			}
-			entry := entries["video.mp4"]
-			assertNativeArtifacts(
-				t, storageDir, entry, ExifSuffix, FFProbeSuffix, "video-preview-640.mp4",
-				VideoPosterSuffix, "image-preview-128.jpg", "video-frame-001.jpg", "vibrant.json",
-			)
-			preview := storage.EntryFilename(storageDir, entry.SHA1Sum, "video-preview-640.mp4")
-			dimensions, frameRate := nativeVideoProbe(t, preview)
-			if dimensions != testCase.want || frameRate != "25/1" {
-				t.Fatalf("video stream = %dx%d at %s", dimensions.X, dimensions.Y, frameRate)
-			}
-		})
-	}
-}
-
 func TestPipelineSmallVideoPosterDoesNotUpscale(t *testing.T) {
 	requireNativeTools(t, "exiftool", "ffmpeg", "ffprobe")
 	sourceDir, indexFile, storageDir := newNativePipelineDirs(t)

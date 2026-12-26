@@ -100,17 +100,7 @@ type configuredExtractor struct {
 		PreviewQuality float64   `json:"previewQuality"`
 	} `json:"image"`
 	Video struct {
-		PreviewSize      float64  `json:"previewSize"`
-		Extension        string   `json:"ext"`
-		Scale            string   `json:"scale"`
-		FrameRate        float64  `json:"frameRate"`
-		MaxVideoBitRate  float64  `json:"maxVideoBitRate"`
-		VideoEncoder     string   `json:"videoEncoder"`
-		Preset           string   `json:"preset"`
-		Profile          string   `json:"profile"`
-		Level            string   `json:"level"`
-		AddFFmpegArgs    []string `json:"addFfmpegArgs"`
-		CustomFFmpegArgs []string `json:"customFfmpegArgs"`
+		PreviewSize float64 `json:"previewSize"`
 	} `json:"video"`
 	GeoReverse struct {
 		GeoNames string `json:"geonames"`
@@ -141,11 +131,6 @@ func extractorOptionsFromConfig(
 		Excludes:   configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
 		Concurrent: int(configured.Stream.Concurrent), Skip: int(configured.Stream.Skip), Limit: int(configured.Stream.Limit), PreviewSizes: sizes,
 		PreviewQuality: int(configured.Image.PreviewQuality), VideoPreviewSize: int(configured.Video.PreviewSize),
-		VideoExtension: configured.Video.Extension, VideoScale: configured.Video.Scale,
-		VideoFrameRate: int(configured.Video.FrameRate), MaxVideoBitRate: int(configured.Video.MaxVideoBitRate),
-		VideoEncoder: configured.Video.VideoEncoder, VideoPreset: configured.Video.Preset,
-		VideoProfile: configured.Video.Profile, VideoLevel: configured.Video.Level,
-		AddFFmpegArgs: configured.Video.AddFFmpegArgs, CustomFFmpegArgs: configured.Video.CustomFFmpegArgs,
 		GeoNames:         configured.GeoReverse.GeoNames,
 		RemoteConcurrent: int(configured.APIServer.Concurrent), DisabledCapabilities: configured.APIServer.Disable,
 	}, nil

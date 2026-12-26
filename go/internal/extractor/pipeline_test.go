@@ -556,24 +556,15 @@ func TestMediaTypeByNameUsesCompleteCommonSuffixes(t *testing.T) {
 	}
 }
 
-func TestVideoFFmpegArgumentsHonorConfiguredOptionsAndRotation(t *testing.T) {
+func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 	entry := &storage.Entry{Meta: storage.NewMetadata()}
 	if err := entry.Meta.Set("ffprobe", []byte(`{"streams":[{"codec_type":"video","side_data_list":[{"side_data_type":"Display Matrix","rotation":90}]}]}`)); err != nil {
 		t.Fatal(err)
 	}
-	options := PipelineOptions{VideoPreviewSize: 720, VideoExtension: "mov", VideoScale: "-2:'min(720,ih)'", VideoFrameRate: 25, MaxVideoBitRate: 2000, VideoEncoder: "h264_qsv", VideoPreset: "faster", VideoProfile: "high", VideoLevel: "4.2", AddFFmpegArgs: []string{"-global_quality 25"}}
-	actual := videoFFmpegArguments(entry, options)
-	want := []string{"-map_metadata", "-1", "-c:v", "h264_qsv", "-c:a", "aac", "-r", "25", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "faster", "-tune", "film", "-profile:v", "high", "-level:v", "4.2", "-maxrate", "2000k", "-bufsize", "4000k", "-movflags", "+faststart", "-b:a", "128k", "-global_quality", "25", "-f", "mov"}
+	actual := videoFFmpegArguments(entry, PipelineOptions{VideoPreviewSize: 720})
+	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
-	}
-	custom := options
-	custom.CustomFFmpegArgs = []string{"-c:v", "libx264", "-vf", "scale=-2:'min(720,ih)',format=yuv420p"}
-	custom.AddFFmpegArgs = nil
-	actual = videoFFmpegArguments(entry, custom)
-	want = []string{"-map_metadata", "-1", "-c:v", "libx264", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-f", "mov"}
-	if strings.Join(actual, "|") != strings.Join(want, "|") {
-		t.Fatalf("custom args=%q\nwant=%q", actual, want)
 	}
 }
 
