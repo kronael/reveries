@@ -4,7 +4,7 @@ import { playwright } from '@vitest/browser-playwright'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
-  publicDir: 'src/test/public',
+  publicDir: '../../node_modules/msw/lib',
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
     include: ['leaflet', 'react-dom/client', 'react-leaflet'],
