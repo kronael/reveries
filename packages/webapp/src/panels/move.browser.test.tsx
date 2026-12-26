@@ -133,7 +133,7 @@ describe('moving a selection', () => {
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
-    expect(screen.queryByText(/Trash are deleted|you move to Trash/)).toBeNull()
+    expect(screen.queryByText(/you move to Trash/)).toBeNull()
     await userEvent.click(await findTile('mine'))
     for (const name of ['Edit tags', 'Download'])
       expect(screen.getByRole('button', {name})).toBeTruthy()
@@ -147,7 +147,7 @@ describe('moving a selection', () => {
       user: {username: 'anna', admin: true, move: true, trashDays: 180}}
     renderGallery('/photos?q=path%3A%22Trash%22')
     expect(await screen.findByText('Trash is empty.')).toBeTruthy()
-    expect(screen.getByText('Photos in Trash are deleted 180 days after they are moved here.')).toBeTruthy()
+    expect(screen.getByText('Photos you move to Trash are deleted after 180 days.')).toBeTruthy()
     expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
   })
 
