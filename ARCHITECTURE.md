@@ -12,7 +12,7 @@ complement this reference.
 
 | Component | Responsibility | Source |
 | --- | --- | --- |
-| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, cast, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
+| Go executable | Configuration, CLI dispatch, indexing, extraction, database creation, imports, source watching, exports, server, and MCP | [CLI dispatch](go/cmd/reveries/cli.go), [server](go/cmd/reveries/serve.go) |
 | Go internal packages | File formats, native media pipeline, queries, events, exports, extensions, and HTTP contracts | [packages](go/internal) |
 | React application | Routes, loaded pages, viewer, search and tag panels, and maps | [routes](packages/webapp/src/AppRoutes.tsx), [application context](packages/webapp/src/AppContext.tsx) |
 | Python inference | SigLIP image and text vectors, object detection, and face descriptors | [application](inference-api/main.py), [service definitions](inference-api/services.py) |

@@ -16,7 +16,6 @@ vector comparisons, and ordering.
 The [search transforms](go/internal/server/search_query.go),
 [database handler](go/cmd/reveries/database.go), and
 [query executor](go/internal/server/query_executor.go) define these boundaries.
-The database route also serves `cast`.
 
 ## Examples
 

@@ -89,7 +89,6 @@ type fixtureDatabase struct {
 }
 
 var requiredCommandIDs = []string{
-	"cast",
 	"database-create",
 	"database-default",
 	"database-remove",

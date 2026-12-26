@@ -1,15 +1,11 @@
 package main
 
 import (
-	"bufio"
 	"compress/gzip"
 	"context"
-	"crypto/tls"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -20,7 +16,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/kronael/reveries/go/internal/events"
 	galleryindex "github.com/kronael/reveries/go/internal/index"
@@ -141,8 +136,6 @@ func prepareCommandContract(
 		writeContractPipelineConfig(t, values)
 	case "export-meta":
 		prepareContractMetaExport(t, values)
-	case "cast":
-		prepared.verify = prepareContractCastPeers(t, &prepared, values)
 	case "plugin-default", "plugin-list", "plugin-ls", "plugin-plugins",
 		"plugin-list-plugins", "plugin-ls-plugins":
 		prepared.verify = prepareContractPluginPeer(t, values)
@@ -387,213 +380,6 @@ pluginManager:
 			)
 		}
 	}
-}
-
-func prepareContractCastPeers(
-	t *testing.T,
-	prepared *preparedCommandContract,
-	values map[string]string,
-) func(*testing.T) {
-	t.Helper()
-	var databaseRequests atomic.Int32
-	gallery := httptest.NewServer(http.HandlerFunc(func(
-		writer http.ResponseWriter,
-		request *http.Request,
-	) {
-		if request.URL.Path != "/api/database.json" {
-			http.NotFound(writer, request)
-			return
-		}
-		databaseRequests.Add(1)
-		writeContractJSON(writer, map[string]any{
-			"type": "home-gallery/database@1.3.0",
-			"data": []any{map[string]any{
-				"id": "cast-entry", "type": "image", "date": "2026-10-11",
-				"files":    []any{map[string]any{"filename": "one.jpg"}},
-				"previews": []string{"one-image-preview-800.jpg"},
-			}},
-		})
-	}))
-	t.Cleanup(gallery.Close)
-	values["{{PEER_URL}}"] = gallery.URL
-	address, loads, done := startContractCastPeer(t, gallery.URL)
-	values["{{CAST_ADDRESS}}"] = address
-	prepared.environment = append(
-		prepared.environment, "REVERIES_CAST_ADDRESS="+address,
-	)
-	return func(t *testing.T) {
-		t.Helper()
-		select {
-		case err := <-done:
-			if err != nil {
-				t.Error(err)
-			}
-		case <-time.After(time.Second):
-			t.Error("Cast peer did not finish")
-		}
-		if databaseRequests.Load() != 1 || loads.Load() != 1 {
-			t.Errorf(
-				"Cast boundaries = database %d, loads %d",
-				databaseRequests.Load(), loads.Load(),
-			)
-		}
-	}
-}
-
-func startContractCastPeer(
-	t *testing.T,
-	galleryURL string,
-) (string, *atomic.Int32, <-chan error) {
-	t.Helper()
-	tlsSource := httptest.NewTLSServer(http.NotFoundHandler())
-	certificate := tlsSource.TLS.Certificates[0]
-	tlsSource.Close()
-	listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{
-		Certificates: []tls.Certificate{certificate},
-		MinVersion:   tls.VersionTLS12,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	loads := &atomic.Int32{}
-	done := make(chan error, 1)
-	go func() {
-		done <- runContractCastPeer(listener, galleryURL, loads)
-	}()
-	return listener.Addr().String(), loads, done
-}
-
-func runContractCastPeer(
-	listener net.Listener,
-	galleryURL string,
-	loads *atomic.Int32,
-) error {
-	connection, err := listener.Accept()
-	if err != nil {
-		return err
-	}
-	defer connection.Close()
-	reader := bufio.NewReader(connection)
-	for range 2 {
-		if _, err := readContractCastJSON(reader); err != nil {
-			return err
-		}
-	}
-	if err := writeContractCastJSON(connection, "urn:x-cast:com.google.cast.receiver", map[string]any{
-		"type": "RECEIVER_STATUS",
-		"status": map[string]any{"applications": []any{map[string]any{
-			"appId":       "CC1AD845",
-			"transportId": "contract-transport",
-			"sessionId":   "contract-session",
-		}}},
-	}); err != nil {
-		return err
-	}
-	if _, err := readContractCastJSON(reader); err != nil {
-		return err
-	}
-	message, err := readContractCastJSON(reader)
-	if err != nil {
-		return err
-	}
-	if message["type"] != "LOAD" {
-		return fmt.Errorf("Cast peer received %v", message["type"])
-	}
-	media, _ := message["media"].(map[string]any)
-	wantContent := galleryURL + "/files/one-image-preview-800.jpg"
-	if media["contentId"] != wantContent {
-		return fmt.Errorf("Cast content = %v", media["contentId"])
-	}
-	loads.Add(1)
-	return writeContractCastJSON(
-		connection,
-		"urn:x-cast:com.google.cast.media",
-		map[string]any{"type": "INVALID_REQUEST"},
-	)
-}
-
-func readContractCastJSON(reader io.Reader) (map[string]any, error) {
-	header := make([]byte, 4)
-	if _, err := io.ReadFull(reader, header); err != nil {
-		return nil, err
-	}
-	length := binary.BigEndian.Uint32(header)
-	if length > 1<<20 {
-		return nil, fmt.Errorf("Cast frame is %d bytes", length)
-	}
-	data := make([]byte, length)
-	if _, err := io.ReadFull(reader, data); err != nil {
-		return nil, err
-	}
-	payload := ""
-	for len(data) != 0 {
-		key, count := binary.Uvarint(data)
-		if count <= 0 {
-			return nil, errors.New("invalid Cast key")
-		}
-		data = data[count:]
-		wire := key & 7
-		if wire == 0 {
-			_, count = binary.Uvarint(data)
-			if count <= 0 {
-				return nil, errors.New("invalid Cast value")
-			}
-			data = data[count:]
-			continue
-		}
-		if wire != 2 {
-			return nil, fmt.Errorf("unsupported Cast wire type %d", wire)
-		}
-		size, sizeCount := binary.Uvarint(data)
-		if sizeCount <= 0 || size > uint64(len(data[sizeCount:])) {
-			return nil, errors.New("invalid Cast field")
-		}
-		field := data[sizeCount : sizeCount+int(size)]
-		if key>>3 == 6 {
-			payload = string(field)
-		}
-		data = data[sizeCount+int(size):]
-	}
-	var value map[string]any
-	if err := json.Unmarshal([]byte(payload), &value); err != nil {
-		return nil, err
-	}
-	return value, nil
-}
-
-func writeContractCastJSON(
-	writer io.Writer,
-	namespace string,
-	value map[string]any,
-) error {
-	payload, err := json.Marshal(value)
-	if err != nil {
-		return err
-	}
-	message := []byte{}
-	message = appendContractCastVarint(message, 1, 0)
-	message = appendContractCastString(message, 2, "receiver-0")
-	message = appendContractCastString(message, 3, "sender-0")
-	message = appendContractCastString(message, 4, namespace)
-	message = appendContractCastVarint(message, 5, 0)
-	message = appendContractCastString(message, 6, string(payload))
-	frame := make([]byte, 4+len(message))
-	binary.BigEndian.PutUint32(frame, uint32(len(message)))
-	copy(frame[4:], message)
-	_, err = writer.Write(frame)
-	return err
-}
-
-func appendContractCastVarint(data []byte, field, value uint64) []byte {
-	data = binary.AppendUvarint(data, field<<3)
-	return binary.AppendUvarint(data, value)
-}
-
-func appendContractCastString(data []byte, field uint64, value string) []byte {
-	data = binary.AppendUvarint(data, field<<3|2)
-	data = binary.AppendUvarint(data, uint64(len(value)))
-	return append(data, value...)
 }
 
 func writeContractJSON(writer http.ResponseWriter, value any) {

@@ -9,7 +9,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  cast        Cast a gallery slideshow\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List or create plugins\n",
         "stderr": ""
       }
     },
@@ -253,19 +253,6 @@
       "contract": "product",
       "expected": {"exit": 0, "stdout": "exported 1 of 1 metadata sidecars\n", "stderr": ""},
       "effects": [{"path": "{{SOURCE}}/one.jpg.xmp", "state": "file", "contains": "contract-tag"}]
-    },
-    {
-      "id": "cast",
-      "argv": ["cast", "--server-url", "{{PEER_URL}}", "--no-proxy", "--delay", "0"],
-      "env": {"REVERIES_CAST_ADDRESS": "{{CAST_ADDRESS}}"},
-      "owner": "S16",
-      "source": "go/cmd/reveries/cli_cast.go",
-      "contract": "product",
-      "expected": {
-        "exit": 1,
-        "stdout": "casting 1 entries to {{CAST_ADDRESS}}\n",
-        "stderrContains": ["Failed: cast receiver rejected request"]
-      }
     },
     {
       "id": "plugin-default",

@@ -14,8 +14,8 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 ## Architecture
 
 - `go/cmd/reveries` owns the CLI, index, extraction, database, server, export,
-  cast, compiled extensions, plugin-service integration, and the
-  in-process MCP endpoint.
+  compiled extensions, plugin-service integration, and the in-process MCP
+  endpoint.
 - `packages/webapp` is the React 19 and Vite frontend. It renders server
   pages through the `@home-gallery/webapp` package.
 - `inference-api` is the Python 3.13 FastAPI service for SigLIP embeddings,

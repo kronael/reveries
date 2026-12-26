@@ -153,8 +153,6 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runStoragePurgeCLI(invocation, runtime)
 	case "export meta":
 		runErr = runExportMetaCLI(invocation, runtime)
-	case "cast":
-		runErr = runCastCLI(ctx, invocation, runtime)
 	case "plugin create":
 		runErr = runPluginCreateCLI(invocation, runtime)
 	case "interactive":
@@ -855,7 +853,6 @@ Commands:
   server      Start the web server
   storage     Purge unreferenced storage files
   export      Export metadata sidecars
-  cast        Cast a gallery slideshow
   interactive Open the command menu
   run         Initialize, import, or serve a gallery
   plugin      List or create plugins`)

@@ -599,7 +599,7 @@ func commandByName(name string) (Command, bool) {
 func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
 	want := [][]string{
 		{"index"}, {"extract"}, {"database"}, {"server"}, {"storage"}, {"export"},
-		{"cast"}, {"interactive", "$0"}, {"run"}, {"plugin"},
+		{"interactive", "$0"}, {"run"}, {"plugin"},
 	}
 	commands := AllCommands()
 	if len(commands) != len(want) {
@@ -707,17 +707,17 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 // An option may declare its aliases as a list even when there is only one,
 // which the declaration keeps so it round trips exactly.
 func TestOptionAliasListsRoundTrip(t *testing.T) {
-	cast, _ := commandByName("cast")
-	for _, option := range cast.Options {
-		if option.Name != "reverse" {
+	server, _ := commandByName("server")
+	for _, option := range server.Options {
+		if option.Name != "ip-whitelist-rule" {
 			continue
 		}
-		if !option.AliasList || !reflect.DeepEqual(option.Aliases, []string{"r"}) {
-			t.Errorf("reverse aliases = %v list=%v", option.Aliases, option.AliasList)
+		if !option.AliasList || !reflect.DeepEqual(option.Aliases, []string{"rule", "R"}) {
+			t.Errorf("ip-whitelist-rule aliases = %v list=%v", option.Aliases, option.AliasList)
 		}
 		return
 	}
-	t.Error("the cast command has no reverse option")
+	t.Error("the server command has no ip-whitelist-rule option")
 }
 
 func TestMapArgsWritesSuppliedArgumentsOnly(t *testing.T) {

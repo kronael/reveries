@@ -20,7 +20,6 @@ func TestContractS13ToS17CommandInventory(t *testing.T) {
 		{name: "database remove", args: []string{"database", "remove", "--query", "tag:keep", "--dry-run"}, path: "database remove", want: map[string]any{"query": "tag:keep", "dryRun": true}},
 		{name: "storage purge", args: []string{"storage", "purge", "--dry-run"}, path: "storage purge", want: map[string]any{"dryRun": true}},
 		{name: "export metadata", args: []string{"export", "meta", "--dry-run", "--changes-after", "2026-01-02T03:04:05Z"}, path: "export meta", want: map[string]any{"dryRun": true, "changesAfter": "2026-01-02T03:04:05Z"}},
-		{name: "cast", args: []string{"cast", "--url", "https://gallery", "--shuffle", "--reverse", "--no-proxy", "--max-preview-size", "1280"}, path: "cast", want: map[string]any{"serverUrl": "https://gallery", "random": true, "reverse": true, "proxy": false, "maxPreviewSize": float64(1280)}},
 		{name: "interactive", args: []string{"interactive", "--config", "gallery.yml"}, path: "interactive", want: map[string]any{"config": "gallery.yml"}},
 		{name: "compiled plugin", args: []string{"plugin", "create", "--name", "vision", "--sourceType", "go-compiled", "--modules", "extractor", "--environment", "browser"}, path: "plugin create", want: map[string]any{"name": "vision", "sourceType": "go-compiled", "modules": []any{"extractor"}, "environment": []any{"browser"}}},
 		{name: "service plugin", args: []string{"plugin", "create", "--name", "vision", "--sourceType", "go-service"}, path: "plugin create", want: map[string]any{"name": "vision", "sourceType": "go-service"}},
