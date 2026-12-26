@@ -16,6 +16,10 @@ import (
 	"github.com/kronael/reveries/go/internal/server"
 )
 
+// queryLimit holds on a slow CI machine too, where the costliest query takes
+// about one second. A cost that grows faster than the query takes far longer.
+const queryLimit = 2 * time.Second
+
 // The costliest queries the limits accept, on 20,000 entries. None matches, so
 // the answer adds nothing to the time and memory of the query.
 func TestLongQueryLatency(t *testing.T) {
@@ -79,7 +83,7 @@ func TestLongQueryLatency(t *testing.T) {
 		if recorder.Code != http.StatusOK {
 			t.Errorf("%s = %d %.200s", name, recorder.Code, recorder.Body.String())
 		}
-		if elapsed > time.Second || allocated > 100 {
+		if elapsed > queryLimit || allocated > 100 {
 			t.Errorf("%s took %v and allocated %d MiB", name, elapsed, allocated)
 		}
 	}
@@ -130,7 +134,7 @@ func TestPictureQueryLatency(t *testing.T) {
 		if recorder.Code != http.StatusOK {
 			t.Errorf("%s = %d %.200s", name, recorder.Code, recorder.Body.String())
 		}
-		if elapsed > time.Second || allocated > 128 {
+		if elapsed > queryLimit || allocated > 128 {
 			t.Errorf("%s took %v and allocated %d MiB", name, elapsed, allocated)
 		}
 	}
