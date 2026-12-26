@@ -34,6 +34,14 @@ Adapters load at application start. One lock per adapter protects model state
 while worker threads keep the event loop free, so `/health` stays responsive.
 A route outside a sub-app's capabilities returns 503 `capability_not_served`.
 
+The [face adapter](inference-api/faces.py) runs YuNet twice on a picture, with
+the long side at 1600 (scaled up when smaller) and at 600 (never scaled up). It
+keeps faces that score 0.75 or more and joins the two runs by non-maximum
+suppression at overlap 0.3. The faces capability asks for the 1280 px preview.
+On 500 event pictures of the public WIDER FACE validation set this finds 68.4%
+of the faces, against 55.2% for the 800 px detector `detector/2`, at the same
+precision of 95.6%.
+
 ## Serving generations
 
 Go prepares each catalogue generation with event projections, validated vector
@@ -81,6 +89,11 @@ plugin service that answers late ask for an import without the quiet period.
 When no new files are left, an import adds the artifacts that known photos lack, 100
 photos at a time, from stored previews. A library imported before a capability existed
 gets its field this way. A failure is logged and does not fail the import.
+
+The same batches repeat old face results once `inferenceVision` reports version
+1.3 or later: a `runtimeVersion` that starts with `detector/2:`, and an empty
+result whose version does not start with `detector/`. A result without a
+`runtimeVersion`, as HomeGallery writes it, stays.
 
 The extractor uses ExifTool, FFmpeg, FFprobe, ImageMagick, libvips, and native
 Go image operations. It can also call registered HTTP services. The
@@ -811,7 +824,8 @@ The [reload paths](go/cmd/reveries/state.go) derive names after projecting the
 stored events, then project again with derived events first when needed.
 Event reloads reuse automatic groups. Database reloads update them.
 A signed-in user can merge two cards across the library. The events file
-records their photo IDs and face anchors. The merged card keeps those photos
+records their photo IDs and face anchors. A new detection still matches an anchor
+by its photo and the place of its box. The merged card keeps those photos
 and adds matches from the current groups. Undo removes the merge from the
 projection. The [People contract](specs/4/3-people.md) defines how anchors
 resolve against the current groups.

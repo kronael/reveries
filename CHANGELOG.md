@@ -27,6 +27,7 @@
 
 ### Changed
 
+- Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).
 - Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.
 - Lists run from the oldest photo to the newest.
 - People cards come in order of importance, not of date: a photo gives each person in it one point shared by its faces.

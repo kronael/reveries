@@ -61,10 +61,21 @@ events file ──► projection 1 ──► name of each listed group = plurali
 
    The gallery calls inference services on loopback or a private LAN address.
    Photos and face descriptors can reach the configured LAN inference host.
-   YuNet retries an empty detection on a 600-pixel preview when the input is
-   larger. The score floor is 0.7 on both passes. SFace matching excludes a
-   face centered inside a detected COCO animal unless a person box also
-   contains its center. The stored descriptor and face index stay intact.
+   The faces service gets the 1280-pixel preview, or the largest one that
+   exists. YuNet runs with its long side at 1600, scaled up when smaller, and
+   at 600, never scaled up. Faces that score 0.75 or more are joined by
+   non-maximum suppression at overlap 0.3. On 500 event pictures of the public
+   WIDER FACE validation set this finds 68.4% of the faces, against 55.2% for
+   one pass on the 800-pixel preview with a floor of 0.7 and a retry at 600
+   when it found none. Precision is 95.6% for both, and 359 pictures of
+   animals, statues and pictures from Open Images raise 84 false alarms for
+   both. SFace matching excludes a face centered inside a detected COCO animal
+   unless a person box also contains its center. The stored descriptor and
+   face index stay intact.
+
+   An import repeats the results of the older Reveries detector
+   (`runtimeVersion` `detector/2:`) from stored previews, 100 photos at a time.
+   Names are tags on photos, so they stay.
 
    Comparing with every member keeps a person in one group when their photos lie
    far from any single face, and keeps out a stranger who is close to one face
@@ -227,7 +238,9 @@ events file ──► projection 1 ──► name of each listed group = plurali
     the two whole cards. The server requires access to every member of both.
     It writes a `personMerge` record with a fresh ID, the member photo IDs,
     and each card's key and face anchors to the events file. An anchor
-    identifies a photo, face index and box. Each projection includes the
+    identifies a photo, face index and box. A face matches an anchor on the
+    same photo when their centres lie within half a box side, so a new
+    detection keeps the merge. Each projection includes the
     recorded photos that still exist and the current members of each matched
     card. A named card follows its tag. A face group follows the unique
     group with the most matching anchors. A tie contributes only the stored
