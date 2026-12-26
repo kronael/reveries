@@ -145,15 +145,15 @@ func storySearch(text string) string {
 }
 
 // storyQuery is what the viewer steps through for the story of key, narrowed by
-// search. Plain words that only Search can read are quoted; quote marks and
-// backslashes in them only separate words.
+// search. Plain words that only Search can read are quoted; a backslash in them
+// only separates words.
 func storyQuery(key, search string) (string, error) {
 	term, err := suggestionQuery("story:", key)
 	if err != nil {
 		return "", err
 	}
 	if _, err := query.Parse(search); search != "" && err != nil {
-		search = `"` + strings.NewReplacer(`"`, "'", `\`, " ").Replace(search) + `"`
+		search = `"` + strings.NewReplacer(`"`, `\"`, `\`, " ").Replace(search) + `"`
 	}
 	return browseQuery("", "order by date asc", term, search), nil
 }

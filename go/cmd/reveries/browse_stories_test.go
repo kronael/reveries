@@ -169,7 +169,7 @@ func TestSearchAsStories(t *testing.T) {
 		{"tag:person/Anna", "Anna", []string{"Lisbon June 2025 (1): 3"}},
 		{`path:"holiday"`, "Folder holiday", []string{"Lisbon June 2025 (2): 3 4"}},
 		{"a,b", "a,b", []string{"July 2025 (1): 5"}},
-		{`a,"b'`, `a,'b'`, []string{"July 2025 (1): 5"}},
+		{`a,"b'`, `a,"b'`, []string{"July 2025 (1): 5"}},
 		{"tag:dog or tag:cat", "tag:dog or tag:cat",
 			[]string{"August 2025 (1): 6", "Lisbon June 2025 (1): 3", "May 2025 (2): 1 2"}},
 		{"similar:" + discoverID(1), "Similar photos", []string{"May 2025 (2): 1 2"}},
@@ -283,14 +283,16 @@ func TestTheRowsOfAScreenAskTheInferenceServiceOnce(t *testing.T) {
 
 func TestAStoryKeepsTheSearchAsTyped(t *testing.T) {
 	for _, search := range []string{
-		"", "dog", "a,b", `"tag:dog"`, `"red boat"`, "red boat", "tag:dog or tag:cat",
+		"", "dog", "a,b", `"tag:dog"`, `"red boat"`, `a,"b'`, "red boat", "tag:dog or tag:cat",
 	} {
-		text, err := storyQuery("2025-05", search)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if key, got := splitStory(text); key != "2025-05" || got != search {
-			t.Errorf("%s gives story %q and search %q, want %q", text, key, got, search)
+		for _, story := range []string{"2025-05", `journey/trip/Anna's "big" day`} {
+			text, err := storyQuery(story, search)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if key, got := splitStory(text); key != story || got != search {
+				t.Errorf("%s gives story %q and search %q, want %q and %q", text, key, got, story, search)
+			}
 		}
 	}
 }

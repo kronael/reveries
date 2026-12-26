@@ -149,7 +149,7 @@ func TestBootstrapEscapesStoredTextAndEntrySuppliesTagQueries(t *testing.T) {
 	if page.Total != 1 {
 		t.Fatalf("query %q did not match", entry.Queries[0].Query)
 	}
-	raw, err = json.Marshal(map[string]any{"id": searchFirstID, "tags": []string{`Anna's "summer trip"`}})
+	raw, err = json.Marshal(map[string]any{"id": searchFirstID, "tags": []string{`Anna's "summer\ trip"`}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestBootstrapEscapesStoredTextAndEntrySuppliesTagQueries(t *testing.T) {
 	}
 	entry.Queries = nil
 	searchResponse(t, gallery, "/api/entry/"+searchFirstID, &entry)
-	if len(entry.Queries) != 1 || entry.Queries[0].Query != "" || entry.Queries[0].Error == "" || entry.Tags[0] != `Anna's "summer trip"` {
+	if len(entry.Queries) != 1 || entry.Queries[0].Query != "" || entry.Queries[0].Error == "" || entry.Tags[0] != `Anna's "summer\ trip"` {
 		t.Fatalf("unrepresentable tag = %+v", entry)
 	}
 }

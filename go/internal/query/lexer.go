@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 type Token struct {
@@ -103,7 +104,8 @@ func (lexer *lexer) match() (string, int, string) {
 	if quote, size := firstRune(remaining); quote == '\'' || quote == '"' {
 		if end, ok := matchQuoted(lexer.buffer, start, quote, size); ok {
 			text := lexer.buffer[start:end]
-			return "text", end, text[size : len(text)-size]
+			value := text[size : len(text)-size]
+			return "text", end, strings.ReplaceAll(value, `\`+string(quote), string(quote))
 		}
 	}
 
@@ -176,10 +178,10 @@ func matchHex(text string, start int) (int, bool) {
 }
 
 func firstRune(text string) (rune, int) {
-	for _, current := range text {
-		return current, len(string(current))
+	if text == "" {
+		return 0, 0
 	}
-	return 0, 0
+	return utf8.DecodeRuneInString(text)
 }
 
 func isIdentifierRune(value rune) bool {

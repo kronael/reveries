@@ -227,7 +227,8 @@ func suggestionRows(values map[*suggestion]*suggestion, limit int) []suggestion 
 }
 
 func suggestionQuery(key, name string) (string, error) {
-	for _, value := range []string{`"` + name + `"`, "'" + name + "'", name} {
+	escaped := strings.ReplaceAll(name, `"`, `\"`)
+	for _, value := range []string{`"` + name + `"`, "'" + name + "'", name, `"` + escaped + `"`} {
 		text := key + value
 		parsed, err := query.Parse(text)
 		if err != nil || parsed.HasOrderBy {

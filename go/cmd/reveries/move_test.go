@@ -89,7 +89,7 @@ func TestARefusedMoveChangesNothing(t *testing.T) {
 		{"absolute", "/out", "in/b.jpg", "cannot be a folder name"},
 		{"hidden", "new/.hidden", "in/b.jpg", "cannot be a folder name"},
 		{"not clean", "new//x", "in/b.jpg", "cannot be a folder name"},
-		{"no query can name it", `it's 5"`, "in/b.jpg", "cannot be a folder name"},
+		{"no query can name it", `it's \5"`, "in/b.jpg", "cannot be a folder name"},
 		{"inside Trash", "trash/x", "in/b.jpg", "no folders of its own"},
 		{"a file", "in/a.jpg", "in/b.jpg", "is not a folder"},
 		{"a link", "link", "in/b.jpg", "is not a folder"},

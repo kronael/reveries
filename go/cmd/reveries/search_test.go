@@ -296,8 +296,21 @@ func TestRecentTagsUseVisibleExactTargets(t *testing.T) {
 	}
 }
 
+func TestAQueryThatIsNoValidTextGetsAnAnswer(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{storyPhoto(1, "2025-05-01T10:00:00Z", "dog")})
+	for _, route := range []string{"search.json?q=", "database.json?q=", "suggest.json?browse=stories&q="} {
+		for _, broken := range []string{"%ff%fe", "dog%ff", "tag:%ff", "%22%ff"} {
+			response := searchResponse(t, gallery, "/api/"+route+broken, nil)
+			if response.Code != http.StatusOK && response.Code != http.StatusBadRequest {
+				t.Errorf("%s%s = %d", route, broken, response.Code)
+			}
+		}
+	}
+}
+
 func TestSuggestionQueriesPreservePunctuation(t *testing.T) {
-	for index, name := range []string{"beach", "summer trip", "Anna's trip", `say "hello"`, `folder\name`, "a:b", "a(b),c"} {
+	for index, name := range []string{"beach", "summer trip", "Anna's trip", `say "hello"`, `folder\name`, "a:b", "a(b),c",
+		`Anna's "summer trip"`, `it's 5"`} {
 		t.Run(strconv.Itoa(index), func(t *testing.T) {
 			fields := map[string]any{"id": searchFirstID, "type": "image", "date": "2026-01-01", "tags": []string{name}}
 			raw, err := json.Marshal(fields)
@@ -314,7 +327,7 @@ func TestSuggestionQueriesPreservePunctuation(t *testing.T) {
 			}
 		})
 	}
-	if _, err := suggestionQuery("tag:", `Anna's "summer trip"`); err == nil {
+	if _, err := suggestionQuery("tag:", `Anna's "summer\ trip"`); err == nil {
 		t.Fatal("unrepresentable name must fail visibly")
 	}
 }

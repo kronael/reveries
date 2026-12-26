@@ -159,7 +159,8 @@ See the native [function filters](go/internal/query/filters.go).
 Use matching single or double quotes around a value that contains whitespace.
 Also quote a value that contains query punctuation such as `:`, `,`, parentheses, or brackets.
 Quote a value that is also a keyword.
-The parser removes the outer quotes but does not decode backslash escapes into control characters.
+The parser removes the outer quotes. A backslash before the outer quote mark puts that mark into the
+value, as in `tag:"Anna's \"big\" day"`; every other backslash stays as it is.
 
 ```text
 city:"New York"

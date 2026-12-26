@@ -813,7 +813,7 @@ func TestBrowseWireKeepsPlainPagesAndThinCovers(t *testing.T) {
 func TestBrowseUnrepresentableNamesFailWithoutPartialGroups(t *testing.T) {
 	raw, err := json.Marshal(map[string]any{
 		"id": searchFirstID, "date": "2024-01-01",
-		"tags": []string{"visible", `Anna's "summer trip"`},
+		"tags": []string{"visible", `Anna's "summer\ trip"`},
 	})
 	if err != nil {
 		t.Fatal(err)
