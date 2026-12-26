@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -48,7 +49,7 @@ func (gallery *Gallery) handlePlugins(
 			address := publicPluginURL(status.URL)
 			name := status.Name
 			if name == "" {
-				name = firstNonempty(address, "Plugin service")
+				name = cmp.Or(address, "Plugin service")
 			}
 			state := "registered"
 			if status.RegistrationFailed {
@@ -86,7 +87,7 @@ func (gallery *Gallery) handlePlugins(
 				URL: address, APIVersion: apiVersion, Error: registrationError,
 				Ready: status.Ready, Cached: status.Cached, HealthError: healthError, Warning: warning,
 				Capabilities: capabilities,
-				Extensions: append([]plugins.ExtensionStatus{}, status.Extensions...),
+				Extensions:   append([]plugins.ExtensionStatus{}, status.Extensions...),
 			})
 		}
 	}
@@ -112,6 +113,6 @@ func pluginMessage(admin bool, message, generic string) string {
 		return generic
 	}
 	return messageURL.ReplaceAllStringFunc(message, func(address string) string {
-		return firstNonempty(publicPluginURL(address), "<plugin URL>")
+		return cmp.Or(publicPluginURL(address), "<plugin URL>")
 	})
 }

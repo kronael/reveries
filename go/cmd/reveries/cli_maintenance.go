@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
@@ -57,8 +58,8 @@ func runExportMetaCLI(invocation cliInvocation, runtime cliRuntime) error {
 		if err != nil {
 			return err
 		}
-		databaseFile = firstNonempty(databaseFile, config.Database.File)
-		eventsFile = firstNonempty(eventsFile, config.Events.File)
+		databaseFile = cmp.Or(databaseFile, config.Database.File)
+		eventsFile = cmp.Or(eventsFile, config.Events.File)
 		if len(indices) == 0 {
 			indices = config.indexFiles()
 		}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -63,7 +64,7 @@ func runExtractCLI(ctx context.Context, invocation cliInvocation, runtime cliRun
 	}
 	for _, status := range services.Status() {
 		if status.Error != "" {
-			return fmt.Errorf("plugin service %s is unavailable: %s", firstNonempty(status.Name, status.URL), status.Error)
+			return fmt.Errorf("plugin service %s is unavailable: %s", cmp.Or(status.Name, status.URL), status.Error)
 		}
 	}
 	extractorOptions.Services = services
@@ -128,21 +129,12 @@ func extractorOptionsFromConfig(
 	}
 	return extractor.PipelineOptions{
 		ChecksumFrom: minimumChecksumDate,
-		Excludes:   configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
+		Excludes:     configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
 		Concurrent: int(configured.Stream.Concurrent), Skip: int(configured.Stream.Skip), Limit: int(configured.Stream.Limit), PreviewSizes: sizes,
 		PreviewQuality: int(configured.Image.PreviewQuality), VideoPreviewSize: int(configured.Video.PreviewSize),
 		GeoNames:         configured.GeoReverse.GeoNames,
 		RemoteConcurrent: int(configured.APIServer.Concurrent), DisabledCapabilities: configured.APIServer.Disable,
 	}, nil
-}
-
-func firstNonempty(values ...string) string {
-	for _, value := range values {
-		if value != "" {
-			return value
-		}
-	}
-	return ""
 }
 
 func numberValue(value any, fallback float64) float64 {

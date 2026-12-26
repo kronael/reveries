@@ -414,7 +414,7 @@ func loadRemoteService(
 		return nil, err
 	}
 	for _, capability := range service.Descriptor.Capabilities {
-		if !containsString(capability.Hooks, "extractor") {
+		if !slices.Contains(capability.Hooks, "extractor") {
 			continue
 		}
 		path := "/extract.schema.json?capability=" + url.QueryEscape(capability.Name)
@@ -605,7 +605,7 @@ func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteSer
 				service.Descriptor.Name, capability.Name, capability.EntrySuffix, owner,
 			)
 		}
-		if containsString(capability.Hooks, "database") {
+		if slices.Contains(capability.Hooks, "database") {
 			owner := service.Descriptor.Name + "." + capability.Name
 			for _, field := range capability.Fields {
 				claim := fieldOwner{strings.Split(field.To, "."), owner}
@@ -639,7 +639,7 @@ func (registry *ExtensionRegistry) databaseFieldsLocked(replaced *RemoteService)
 			continue
 		}
 		for _, capability := range service.Descriptor.Capabilities {
-			if containsString(capability.Hooks, "database") {
+			if slices.Contains(capability.Hooks, "database") {
 				for _, field := range capability.Fields {
 					fields = append(fields, fieldOwner{
 						strings.Split(field.To, "."), service.Descriptor.Name + "." + capability.Name,
@@ -796,7 +796,7 @@ func readServiceCache(filename string) (serviceCache, error) {
 		}
 		compiled := map[string]*jsonschema.Schema{}
 		for _, capability := range entry.Descriptor.Capabilities {
-			if !containsString(capability.Hooks, "extractor") {
+			if !slices.Contains(capability.Hooks, "extractor") {
 				continue
 			}
 			schema, err := compileSchema(entry.Schemas[capability.Name])
@@ -836,13 +836,4 @@ func serviceDefaults(options ServiceOptions) ServiceOptions {
 		options.Now = time.Now
 	}
 	return options
-}
-
-func containsString(values []string, expected string) bool {
-	for _, value := range values {
-		if value == expected {
-			return true
-		}
-	}
-	return false
 }

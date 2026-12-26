@@ -160,7 +160,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 			return Result{}, err
 		}
 		if !exists {
-			current = File{Type: Type, Created: iso(now(options)), Base: base, Data: []Entry{}}
+			current = File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: []Entry{}}
 			if !options.DryRun {
 				if err := Write(filename, current); err != nil {
 					return Result{}, err
@@ -168,7 +168,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 			}
 		}
 		journal := Journal{
-			Type: JournalType, Created: iso(now(options)), Base: base,
+			Type: JournalType, Created: common.ISOTime(now(options)), Base: base,
 			IndexCreated: current.Created, Data: changes,
 		}
 		if !options.DryRun {
@@ -181,7 +181,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 	if exists && current.Base == base && emptyChanges(changes) {
 		return Result{Index: current, LimitExceeded: exceeded}, nil
 	}
-	result := File{Type: Type, Created: iso(now(options)), Base: base, Data: entries}
+	result := File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: entries}
 	if !options.DryRun {
 		if err := Write(filename, result); err != nil {
 			return Result{}, err
@@ -256,7 +256,7 @@ func ReadJournal(indexFilename, journal string) (Journal, error) {
 
 func hydrateEntries(entries []Entry) {
 	for entryIndex := range entries {
-		entries[entryIndex].Mtime = iso(millisTime(entries[entryIndex].MtimeMs))
+		entries[entryIndex].Mtime = common.ISOTime(millisTime(entries[entryIndex].MtimeMs))
 	}
 }
 
@@ -297,7 +297,7 @@ func ApplyJournal(indexFilename, journal string, keep, dryRun bool) (File, error
 		)
 	}
 	if !exists {
-		index = File{Type: Type, Created: iso(time.Now()), Base: change.Base, Data: []Entry{}}
+		index = File{Type: Type, Created: common.ISOTime(time.Now()), Base: change.Base, Data: []Entry{}}
 	}
 	if exists && emptyChanges(change.Data) {
 		if !dryRun && !keep {
@@ -308,7 +308,7 @@ func ApplyJournal(indexFilename, journal string, keep, dryRun bool) (File, error
 		return index, nil
 	}
 	entries := applyChanges(index, change)
-	result := File{Type: Type, Created: iso(time.Now()), Base: change.Base, Data: entries}
+	result := File{Type: Type, Created: common.ISOTime(time.Now()), Base: change.Base, Data: entries}
 	if !dryRun {
 		if err := Write(indexFilename, result); err != nil {
 			return File{}, err
@@ -436,7 +436,7 @@ func walk(
 
 func statEntry(relative, filename string, info os.FileInfo, created time.Time) Entry {
 	entry := Entry{
-		Mode: uint32(info.Mode()), Size: info.Size(), Created: iso(created),
+		Mode: uint32(info.Mode()), Size: info.Size(), Created: common.ISOTime(created),
 		Filename: relative, IsDirectory: info.IsDir(), IsFile: info.Mode().IsRegular(),
 		IsSymbolicLink: info.Mode()&os.ModeSymlink != 0,
 	}
@@ -451,7 +451,7 @@ func statEntry(relative, filename string, info os.FileInfo, created time.Time) E
 	default:
 		entry.FileType = "o"
 	}
-	entry.Mtime = iso(info.ModTime())
+	entry.Mtime = common.ISOTime(info.ModTime())
 	entry.MtimeMs = unixMillis(info.ModTime())
 	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
 		entry.Dev = uint64(stat.Dev)
@@ -483,7 +483,7 @@ func millisTime(value float64) time.Time {
 }
 
 func checksumEntries(ctx context.Context, base string, entries []Entry, stamp time.Time) error {
-	date := iso(stamp)
+	date := common.ISOTime(stamp)
 	for index := range entries {
 		entry := &entries[index]
 		if !entry.IsFile || entry.SHA1Sum != "" {
@@ -791,10 +791,6 @@ func now(options Options) time.Time {
 		return options.Now()
 	}
 	return time.Now()
-}
-
-func iso(value time.Time) string {
-	return value.UTC().Format("2006-01-02T15:04:05.000Z")
 }
 
 func writeJSONGzip(filename string, value any) (resultErr error) {

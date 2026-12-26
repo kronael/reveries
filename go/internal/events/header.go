@@ -1,6 +1,10 @@
 package events
 
-import "time"
+import (
+	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
+)
 
 type Header struct {
 	Type    string `json:"type"`
@@ -10,6 +14,6 @@ type Header struct {
 func CreateHeaderAt(now time.Time) Header {
 	return Header{
 		Type:    HeaderType,
-		Created: now.UTC().Format("2006-01-02T15:04:05.000Z"),
+		Created: common.ISOTime(now),
 	}
 }

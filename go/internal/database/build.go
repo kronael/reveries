@@ -59,7 +59,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	if options.Now != nil {
 		current = options.Now().UTC()
 	}
-	updated := isoTime(current)
+	updated := common.ISOTime(current)
 	if options.Registry == nil {
 		options.Registry = plugins.RegistryFromContext(ctx)
 	}
@@ -934,7 +934,7 @@ func firstExifDate(exif map[string]any, fallback string) string {
 			layout += "Z07:00"
 		}
 		if parsed, err := time.Parse(layout, normalized); err == nil {
-			return isoTime(parsed.UTC())
+			return common.ISOTime(parsed.UTC())
 		}
 	}
 	return fallback
@@ -974,8 +974,6 @@ func mediaTypeByName(filename string) string {
 		return ""
 	}
 }
-
-func isoTime(value time.Time) string { return value.UTC().Format("2006-01-02T15:04:05.000Z") }
 
 func writeCompressedAtomic(filename string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {

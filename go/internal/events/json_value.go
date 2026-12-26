@@ -272,14 +272,6 @@ func orderedProperties(properties []jsonProperty) []jsonProperty {
 	return append(indices, stringsInOrder...)
 }
 
-func arrayIndex(value string) (uint64, bool) {
-	if value == "" || value != "0" && value[0] == '0' {
-		return 0, false
-	}
-	index, err := strconv.ParseUint(value, 10, 32)
-	return index, err == nil && index < 0xffffffff
-}
-
 func arrayIndexUnits(units []uint16) (uint64, bool) {
 	if len(units) == 0 {
 		return 0, false
@@ -291,7 +283,7 @@ func arrayIndexUnits(units []uint16) (uint64, bool) {
 		}
 		value[index] = byte(unit)
 	}
-	return arrayIndex(string(value))
+	return common.ArrayIndex(string(value))
 }
 
 func jsonValueOf(value any) (*jsonValue, error) {

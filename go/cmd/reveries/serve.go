@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -258,7 +259,7 @@ func serverWatchOptions() gallerypipeline.WatchOptions {
 func (gallery *Gallery) logStartup() {
 	if gallery.plugins != nil {
 		for _, status := range gallery.plugins.Catalog() {
-			if detail := firstNonempty(status.Error, status.HealthError, status.Warning); detail != "" {
+			if detail := cmp.Or(status.Error, status.HealthError, status.Warning); detail != "" {
 				gallery.errorf("plugin service %s failed: %s", status.URL, detail)
 			}
 		}

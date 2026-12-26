@@ -9,12 +9,12 @@ type Option struct {
 	// Aliases holds every short or long alternative name.
 	Aliases  []string
 	Type     string
-	Boolean   bool
-	String    bool
-	Array     bool
-	Choices   []string
-	Default   any
-	Describe  string
+	Boolean  bool
+	String   bool
+	Array    bool
+	Choices  []string
+	Default  any
+	Describe string
 }
 
 // logLevels are the console log levels the cli accepts.

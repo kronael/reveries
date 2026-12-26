@@ -5,7 +5,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kronael/reveries/go/internal/journeys"
 	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/stories"
 )
 
 type photo struct {
@@ -34,9 +36,8 @@ func photoOf(entry *query.Entry) photo {
 	tags, _ := entry.Fields["tags"].([]any)
 	for _, tag := range tags {
 		name, _ := tag.(string)
-		parts := strings.SplitN(query.ToLower(name), "/", 3)
-		if len(parts) == 3 && parts[0] == "journey" && strings.TrimSpace(parts[1]) != "" && strings.TrimSpace(parts[2]) != "" {
-			result.journeys = append(result.journeys, strings.Join(parts, "/"))
+		if _, trip := stories.TripName(name); trip {
+			result.journeys = append(result.journeys, query.ToLower(name))
 		}
 	}
 	result.latitude, _ = entry.Fields["latitude"].(float64)
@@ -47,18 +48,9 @@ func photoOf(entry *query.Entry) photo {
 	return result
 }
 
-func kilometres(left, right photo) float64 {
-	const radius = 6371
-	lat1, lat2 := left.latitude*math.Pi/180, right.latitude*math.Pi/180
-	dlat := lat2 - lat1
-	dlon := (right.longitude - left.longitude) * math.Pi / 180
-	haversine := math.Sin(dlat/2)*math.Sin(dlat/2) + math.Cos(lat1)*math.Cos(lat2)*math.Sin(dlon/2)*math.Sin(dlon/2)
-	return 2 * radius * math.Asin(math.Sqrt(haversine))
-}
-
 func isSamePlace(left, right photo) bool {
 	if left.hasGPS && right.hasGPS {
-		return kilometres(left, right) <= 2
+		return journeys.Kilometres(left.latitude, left.longitude, right.latitude, right.longitude) <= 2
 	}
 	return left.city != "" && left.country != "" &&
 		strings.EqualFold(left.city, right.city) && strings.EqualFold(left.country, right.country)
@@ -100,7 +92,7 @@ func classify(previous, next photo) change {
 	if hasScore && score >= 0.9 {
 		return changeSimilar
 	}
-	if days > 0 || previous.hasGPS && next.hasGPS && kilometres(previous, next) >= 10 || hasScore && score <= 0.55 {
+	if days > 0 || previous.hasGPS && next.hasGPS && journeys.Kilometres(previous.latitude, previous.longitude, next.latitude, next.longitude) >= 10 || hasScore && score <= 0.55 {
 		return changeStrong
 	}
 	return changeNormal

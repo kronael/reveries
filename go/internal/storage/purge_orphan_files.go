@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 var storageFilenamePattern = regexp.MustCompile(`^[a-z0-9]{36}-.*`)
@@ -140,7 +142,7 @@ func walkStorage(
 		return err
 	}
 	sort.SliceStable(files, func(left, right int) bool {
-		return compareUTF16(files[left], files[right]) < 0
+		return common.CompareUTF16(files[left], files[right]) < 0
 	})
 	if depth == 0 {
 		stats.Level0TotalDirs = len(files)

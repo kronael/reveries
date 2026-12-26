@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -870,7 +871,7 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 
 func extractsMedia(options PipelineOptions, capability plugins.RemoteCapability, mediaType string) bool {
 	return !capabilityDisabled(capability.Name, options.DisabledCapabilities) &&
-		contains(capability.MediaTypes, mediaType) && contains(capability.Hooks, "extractor")
+		slices.Contains(capability.MediaTypes, mediaType) && slices.Contains(capability.Hooks, "extractor")
 }
 
 func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool {
@@ -1092,16 +1093,7 @@ func mediaTypeByName(filename string) string {
 }
 
 func hasSuffix(files []string, sha1sum, suffix string) bool {
-	return contains(files, storage.EntryStorageName(sha1sum, suffix))
-}
-
-func contains(values []string, expected string) bool {
-	for _, value := range values {
-		if value == expected {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(files, storage.EntryStorageName(sha1sum, suffix))
 }
 
 func writeFailures(storageDir string, failures []Failure) error {

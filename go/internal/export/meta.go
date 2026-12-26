@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
+	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
 	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
@@ -295,7 +296,7 @@ func parseChangesAfter(value string) (string, error) {
 			"invalid changes-after %q: use an ISO 8601 timestamp: %w", value, err,
 		)
 	}
-	return parsed.UTC().Format("2006-01-02T15:04:05.000Z"), nil
+	return common.ISOTime(parsed), nil
 }
 
 func metadataSidecar(

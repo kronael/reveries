@@ -116,7 +116,7 @@ func TestJournalExtractionSelectsFreshAddChangeRenameDeleteAndNoopArtifacts(
 				}
 			}
 			for _, entry := range baseline {
-				if !entry.IsFile || contains(selectedIDs, entry.SHA1Sum) {
+				if !entry.IsFile || slices.Contains(selectedIDs, entry.SHA1Sum) {
 					continue
 				}
 				filename := storage.EntryFilename(storageDir, entry.SHA1Sum, ExifSuffix)

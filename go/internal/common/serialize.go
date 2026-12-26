@@ -427,6 +427,15 @@ func asciiText(value string) bool {
 	return true
 }
 
+// ArrayIndex reads a property name that JavaScript orders as an array index.
+func ArrayIndex(name string) (uint64, bool) {
+	if name == "" || name != "0" && name[0] == '0' {
+		return 0, false
+	}
+	index, err := strconv.ParseUint(name, 10, 32)
+	return index, err == nil && index < 0xffffffff
+}
+
 func CompareUTF16(left, right string) int {
 	return compareUTF16(left, right)
 }

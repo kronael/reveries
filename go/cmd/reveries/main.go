@@ -155,16 +155,16 @@ func loadConfiguredGallery(
 		errorLogger: log.New(logger.Writer(), logger.Prefix(), logger.Flags()),
 		trusted:     trusted,
 		sources:     downloadableSources,
-		plugins: registry,
+		plugins:     registry,
 		webapp: server.StaticWebappState(
 			config.Webapp.object(), downloadableSources,
 		),
-		basePath: server.BrowserBasePath(config.Server.Prefix),
-		streams:  newEventStreams(),
-		sessions:            newSessionStore(),
-		passkeys:            passkeys,
-		guesses:             server.NewGuesses(),
-		importAgain:         make(chan struct{}, 1),
+		basePath:    server.BrowserBasePath(config.Server.Prefix),
+		streams:     newEventStreams(),
+		sessions:    newSessionStore(),
+		passkeys:    passkeys,
+		guesses:     server.NewGuesses(),
+		importAgain: make(chan struct{}, 1),
 	}
 	gallery.accessState, err = gallery.newAccess(snapshot.Users)
 	if err != nil {

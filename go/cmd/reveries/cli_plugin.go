@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -140,7 +141,7 @@ func writePluginCatalog(runtime cliRuntime, status []plugins.ServiceStatus, long
 		detail := ""
 		if !item.Ready {
 			state = "DOWN"
-			detail = firstNonempty(item.Error, item.HealthError, item.Warning)
+			detail = cmp.Or(item.Error, item.HealthError, item.Warning)
 		}
 		if detail != "" {
 			detail = ": " + detail

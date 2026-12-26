@@ -1,6 +1,9 @@
 package common
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 type FileType string
 
@@ -30,7 +33,7 @@ func GetFileTypeByExtension(filename string) FileType {
 		return FileTypeUnknown
 	}
 	for _, spec := range fileTypeSpecs {
-		if containsString(spec.Extensions, extension) {
+		if slices.Contains(spec.Extensions, extension) {
 			return spec.Type
 		}
 	}
@@ -59,13 +62,4 @@ func fileExtension(filename string) (string, bool) {
 
 func splitExtensions(value string) []string {
 	return strings.Split(value, ",")
-}
-
-func containsString(values []string, target string) bool {
-	for _, value := range values {
-		if value == target {
-			return true
-		}
-	}
-	return false
 }

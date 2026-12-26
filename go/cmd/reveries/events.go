@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/server"
 )
@@ -317,7 +318,7 @@ func writeStreamMessage(writer io.Writer, message []byte) bool {
 func commentEvent(event events.Event, username string) events.Event {
 	date := event.Date
 	if date == nil {
-		now := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
+		now := common.ISOTime(time.Now())
 		date = &now
 	}
 	action := event.Actions[0]

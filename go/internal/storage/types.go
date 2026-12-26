@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
-	"strconv"
 	"time"
-	"unicode/utf16"
+
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 type Clock func() time.Time
@@ -72,8 +72,8 @@ func (object rawObject) get(name string) (json.RawMessage, bool) {
 func (object rawObject) names() []string {
 	properties := append([]rawProperty(nil), object.properties...)
 	sort.SliceStable(properties, func(left, right int) bool {
-		leftIndex, leftOK := jsArrayIndex(properties[left].name)
-		rightIndex, rightOK := jsArrayIndex(properties[right].name)
+		leftIndex, leftOK := common.ArrayIndex(properties[left].name)
+		rightIndex, rightOK := common.ArrayIndex(properties[right].name)
 		switch {
 		case leftOK && rightOK:
 			return leftIndex < rightIndex
@@ -90,26 +90,4 @@ func (object rawObject) names() []string {
 		result[index] = property.name
 	}
 	return result
-}
-
-func jsArrayIndex(value string) (uint64, bool) {
-	if value == "" || value != "0" && value[0] == '0' {
-		return 0, false
-	}
-	index, err := strconv.ParseUint(value, 10, 32)
-	return index, err == nil && index < 0xffffffff
-}
-
-func compareUTF16(left, right string) int {
-	leftUnits := utf16.Encode([]rune(left))
-	rightUnits := utf16.Encode([]rune(right))
-	for index := 0; index < min(len(leftUnits), len(rightUnits)); index++ {
-		if leftUnits[index] < rightUnits[index] {
-			return -1
-		}
-		if leftUnits[index] > rightUnits[index] {
-			return 1
-		}
-	}
-	return len(leftUnits) - len(rightUnits)
 }
