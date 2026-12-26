@@ -325,7 +325,7 @@ also fail with HTTP 400, including `unknown:value tag:holiday` and
 `not unknown:value`.
 
 A query of more than 65,536 bytes, or with more than 500 conditions, returns
-HTTP 400, and so does one with more than 32 picture conditions: `semantic:`,
+HTTP 400, and so does one that searches for more than 32 things at once: `semantic:`,
 `similar:`, `face:` and, with inference configured, each search for words, such
 as the words between two `or`. A condition is a word, a comparison, a list, a range or a function;
 the values of a list are not counted. On the search routes, text read as

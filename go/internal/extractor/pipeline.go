@@ -107,7 +107,6 @@ var (
 )
 
 func isDamaged(err error) bool {
-	// A full disk makes the tools reject good files too.
 	if strings.Contains(strings.ToLower(err.Error()), syscall.ENOSPC.Error()) {
 		return false
 	}
@@ -191,7 +190,6 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	for _, extracted := range results {
 		result.Failures = append(result.Failures, extracted.failures...)
 	}
-	// A run with nothing to do keeps what the last one could not extract.
 	if len(jobs) > 0 {
 		if err := writeFailures(options.StorageDir, result.Failures); err != nil {
 			return result, err

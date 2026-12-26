@@ -190,8 +190,8 @@ func parseFlags(flags *flag.FlagSet, args []string) error {
 		return err
 	}
 	if flags.NArg() > 0 {
-		return fmt.Errorf("unexpected argument %q: write every setting as a flag, "+
-			"such as --import-sources=false", flags.Arg(0))
+		return fmt.Errorf("unexpected argument %q: write a value with its flag, "+
+			"as --name=value", flags.Arg(0))
 	}
 	return nil
 }

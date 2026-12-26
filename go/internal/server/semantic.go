@@ -223,7 +223,7 @@ func (semantic *SemanticQuery) PrepareQuery(
 	ctx context.Context, ast *query.Node, queryContext *query.Context,
 ) error {
 	if len(findAST(ast, semantic.comparesPictures)) > maxPictureConditions {
-		return &query.ParseError{Message: "the query has more than 32 picture conditions"}
+		return &query.ParseError{Message: "the query searches for more than 32 things at once"}
 	}
 	state := &semanticState{
 		comparisons: map[*query.Node]*semanticEmbedding{},

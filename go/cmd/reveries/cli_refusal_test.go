@@ -174,7 +174,7 @@ func TestCLIRefusesAnUnknownPlaceholder(t *testing.T) {
 			writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"), body)
 			err := runCLI(context.Background(), []string{"serve"}, runtime)
 			if err == nil || !strings.HasPrefix(err.Error(), key+" ") ||
-				!strings.Contains(err.Error(), "unknown placeholder") {
+				!strings.Contains(err.Error(), "a path may not contain {") {
 				t.Fatalf("error = %v", err)
 			}
 		})

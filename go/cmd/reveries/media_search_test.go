@@ -153,7 +153,7 @@ func TestAQueryHasAtMost32PictureConditions(t *testing.T) {
 			}
 			text := url.QueryEscape(strings.Join(terms, " or "))
 			recorder := call{path: "/api/search.json?q=" + text, peer: loopback}.serve(gallery.routes())
-			refused := strings.Contains(recorder.Body.String(), "more than 32 picture conditions")
+			refused := strings.Contains(recorder.Body.String(), "searches for more than 32 things at once")
 			if recorder.Code != status || refused != (status == http.StatusBadRequest) {
 				t.Errorf("%d %s = %d %.200s", count, name, recorder.Code, recorder.Body.String())
 			}

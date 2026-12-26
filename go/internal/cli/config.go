@@ -22,12 +22,9 @@ const NoConfigMessage = "No configuration could be found. " +
 
 var configFilenames = []string{"reveries.config.yml", "reveries.config.json"}
 
-// readVariables are the REVERIES_ names the program or another part of the
-// project reads.
 var readVariables = []string{
 	"REVERIES_CACHE_DIR", "REVERIES_CONFIG", "REVERIES_CONFIG_DIR", "REVERIES_HOST",
 	"REVERIES_PORT", "REVERIES_READY_URL_FILE", "REVERIES_WEBAPP_DIR",
-	// compose, the image, the dev server and the tests
 	"REVERIES_BIN", "REVERIES_DATA", "REVERIES_GID", "REVERIES_IMAGE", "REVERIES_LATENCY",
 	"REVERIES_PASSWORD", "REVERIES_SERVER_URL", "REVERIES_TOKEN", "REVERIES_UID", "REVERIES_URL",
 }
@@ -162,7 +159,6 @@ func unmarshalJSON(data []byte, value any) error {
 	return checkKeys(json.NewDecoder(bytes.NewReader(data)))
 }
 
-// checkKeys walks the next value of valid JSON.
 func checkKeys(decoder *json.Decoder) error {
 	opening, err := decoder.Token()
 	if _, ok := opening.(json.Delim); err != nil || !ok {
@@ -188,7 +184,6 @@ func checkKeys(decoder *json.Decoder) error {
 	return err
 }
 
-// dropEmptySections reads a section with nothing below it as absent.
 func dropEmptySections(config map[string]any) {
 	extractor, _ := config["extractor"].(map[string]any)
 	plugins, _ := config["pluginManager"].(map[string]any)
@@ -372,8 +367,7 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 	resolveKnown := func(key, value string) (string, error) {
 		resolved := resolveOne(value)
 		if strings.Contains(resolved, "{") {
-			return "", fmt.Errorf("%s %q has an unknown placeholder: write {baseDir}, {configDir}, "+
-				"{cacheDir} or the path itself", key, resolved)
+			return "", fmt.Errorf("%s %q: a path may not contain {", key, resolved)
 		}
 		return resolved, nil
 	}
@@ -396,7 +390,6 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 				source["excludeFromFile"] = resolved
 			}
 			if idx, ok := source["index"].(string); ok {
-				// the photo folder's own name may hold braces
 				key := fmt.Sprintf("sources[%d].index", position)
 				if _, err := resolveKnown(key, strings.ReplaceAll(idx, "{basename(dir)}", "x")); err != nil {
 					return err
