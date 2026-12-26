@@ -53,8 +53,8 @@ remote's play key wherever Play appears. From a list the slideshow starts
 with that list. From the viewer it starts at the current photo. Category
 screens, empty lists, single-result viewers and public photo pages lack Play.
 
-Use Left and Right to step. Space or the play key pauses and resumes when
-no button or link has focus. Open takes you to the viewer in the same list.
+Use Left and Right to step. The play key pauses and resumes. So does Space,
+unless a button or link has focus. Open takes you to the viewer in the same list.
 Back or Escape leaves. To give a photo more time, add `favorite` in Edit
 tags. For Stories, use arrows and Enter to open a story and Right to advance.
 Press `?` for [other keys](SCREENS.md#settings-and-shortcuts).
@@ -95,7 +95,8 @@ This also hides them from album and public photo links. A member can add
 the tag but loses sight of the photo. Ask an admin to remove it.
 
 To delete photos, choose Move, then Trash. Check the deletion date in
-Details. To keep them or download them, open Settings, choose Trash and
+Details. After 180 days the server deletes them for good. To keep them or
+download them, open Settings, choose Trash and
 move them back into a folder before that date.
 
 ### Download originals
@@ -107,12 +108,12 @@ lose it, download again. See [encryption and missing files](ARCHITECTURE.md#albu
 
 ### Share a photo
 
-Open Share in the viewer. For a public link, choose 7 days, 30 days
-(the default) or 1 year. Add an optional name and choose Create link.
-Anyone with this link can see the photo until the displayed expiry,
-subject to [the creator's access](ARCHITECTURE.md#public-photo-links).
-Confirm Stop sharing to end it early. A gallery address alone grants no
-access.
+Open Share in the viewer. For a public link, choose 7 days, 30 days (the
+default) or 1 year. Add an optional name and choose Create link. Anyone with
+this link can see the photo until the displayed expiry, subject to [the
+creator's access](ARCHITECTURE.md#public-photo-links). Confirm Stop sharing to
+end it early. Without a signed-in account, Share offers the gallery address
+instead. The recipient needs access to the gallery.
 
 Use Copy link, Share with an app if supported, or WhatsApp, Facebook, X
 or Email.
@@ -134,13 +135,13 @@ sessions](ARCHITECTURE.md#users-live-in-one-file-the-server-owns).
 Use Access to compare visible photos. Under Links you can open a shared
 photo or stop sharing it.
 
-**Invite a new member.** In Invites choose Create invite. Set access,
-expiry in UTC and the number of uses. An optional name such as `summer-2026`
-starts the link. Copy the full address, including its random ending, or
-choose Email this link. The message includes the sign-in options and expiry.
-The recipient enters a name and creates a passkey or chooses a provider,
-then can set a display name and picture in Account. Check uses on the invite page. Revoke invite stops
-further joins.
+**Invite a new member.** In Invites choose Create invite. Set access, expiry in
+UTC and the number of uses. An optional name such as `summer-2026` starts the
+link. Copy the full address, including its random ending, or choose Email this
+link. The message includes the sign-in options and expiry. The recipient enters
+a name and creates a passkey or chooses a provider, then can set a display name
+and picture in Account. Check uses on the invite page. Revoke link stops further
+joins.
 
 **Replace a lost phone.** If someone stole it, unlink its passkey first. Open the user
 and choose Create sign-in link. Send it to the account holder. They can add
@@ -152,19 +153,6 @@ filter. Choose Create share link on that user's page and send the link.
 Guests can view the album without registering. An unfiltered member who
 opens it keeps their session. Remove share link invalidates the link and
 ends its guest sessions.
-
-### Browser checks
-
-Check keyboard and touch, paging past 1,000, query and position restoration,
-visibility, annotation preferences and memory limits.
-
-Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
-[grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
-[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx),
-[moving photos](packages/webapp/src/panels/move.browser.test.tsx) and
-[photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
-[password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js),
-[moving photos](tests/e2e/specs/move.spec.js) and [Stories](tests/e2e/specs/stories.spec.js).
 
 ## Operator flows
 
@@ -223,9 +211,9 @@ removing `--dry-run`.
 
 ### Recover from a failed write or stale gallery
 
-- **Missing photos.** Check the query, user filter, page refresh and site
-  data against the API. Check the source mount and watcher logs. Run import
-  and compare entry IDs.
+- **Missing photos.** Check the query and the user's filter, reload the page,
+  and compare with what the API returns. Check the source mount and watcher
+  logs. Run import and compare entry IDs.
 - **Gallery `/ready` returns 503.** Inspect the database and event reload
   errors. Repair the named file and wait for reload.
 - **Retry on a tag.** Read the alert and check the event API. If another
@@ -235,6 +223,16 @@ removing `--dry-run`.
   For empty results check missing vectors, model identity and score thresholds.
 - **API returns HTML.** Check the proxy, prefix, route and content type.
   The request may have reached the browser page.
+
+### Browser checks
+
+Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
+[grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
+[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx),
+[moving photos](packages/webapp/src/panels/move.browser.test.tsx) and
+[photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
+[password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js),
+[moving photos](tests/e2e/specs/move.spec.js) and [Stories](tests/e2e/specs/stories.spec.js).
 
 ### Verify a release candidate
 
