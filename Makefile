@@ -1,5 +1,5 @@
 .PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build bundle test \
-	test-contract test-pipeline test-all test-models \
+	test-pipeline test-all test-models \
 	test-model-pipeline test-components right right-webapp image clean \
 	e2e e2e-local smoke test-demo
 
@@ -39,9 +39,6 @@ test:
 	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
-
-test-contract:
-	$(MAKE) -C go test-contract
 
 test-pipeline:
 	$(MAKE) -C go test TEST_PACKAGES="./internal/index ./internal/extractor ./internal/database ./internal/pipeline ./internal/storage ./cmd/reveries"

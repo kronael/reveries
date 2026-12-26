@@ -178,14 +178,7 @@ Reveries uses SHA-1 where the persisted HomeGallery contract requires it. It
 does not use that hash as a security primitive. The
 [compatibility hash](go/internal/common/hash.go) also preserves Node string
 byte behavior. The database builder preserves stable entry ordering, field
-omission, and hashes. CLI contract fixtures pin output, exit codes, filenames,
-and side effects in [commands.json](tests/fixtures/contracts/commands.json).
-Every row asserts the exact exit status of the built executable; help output
-or a signal exit does not satisfy a command contract. The
-[fixtures](tests/fixtures/contracts/fixtures.json) pin bytes, database IDs,
-filenames and provenance without running Node. JavaScript exception strings,
-malformed-input coercion, help wrapping and V8 internals outside persisted order
-are oracle quirks, not format contracts.
+omission, and hashes.
 
 Configuration, event append, database replacement, extraction and plugin output
 fail closed. A failed operation keeps the last complete readable data or returns

@@ -1,4 +1,4 @@
-.PHONY: prepare build test test-contract test-latency test-all right clean
+.PHONY: prepare build test test-latency test-all right clean
 
 GO ?= go
 STATICCHECK ?= $(CURDIR)/dist/staticcheck
@@ -16,10 +16,6 @@ build:
 
 test:
 	$(GO) test -race -count=1 $(TEST_PACKAGES)
-
-test-contract:
-	$(GO) test -race -count=1 -timeout=5m -v ./cmd/reveries \
-		-run '^TestContract'
 
 test-latency:
 	@test "$$($(GO) env GOOS)" = linux || \
