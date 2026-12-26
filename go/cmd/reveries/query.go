@@ -142,7 +142,7 @@ func (gallery *Gallery) sharePage(
 	return page, nil
 }
 
-// metaRequest names the address a share page's meta tags point at. The
+// metaRequest names the address that photo and album links start with. The
 // protocol follows X-Forwarded-Proto, because the gallery is served behind
 // proxies that terminate TLS.
 func (gallery *Gallery) metaRequest(request *http.Request) server.MetaRequest {

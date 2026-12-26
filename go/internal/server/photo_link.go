@@ -16,18 +16,11 @@ var (
 	imagePreviewPattern  = regexp.MustCompile(`-image-preview-(\d+)\.`)
 )
 
-// MetaEntry is the database entry a share page describes.
+// MetaEntry is what a public photo link reads from a database entry.
 type MetaEntry struct {
-	ID           string
-	Files        []string
-	Previews     []string
-	Model        string
-	ISO          string
-	ShutterSpeed string
-	Aperture     string
-	FocalLength  string
-	Width        string
-	Height       string
+	Previews []string
+	Width    string
+	Height   string
 }
 
 // MetaRequest is the incoming request a public url is derived from.
@@ -43,7 +36,7 @@ func IsShareID(id string) bool {
 	return shareIDPattern.MatchString(id)
 }
 
-// PublicURL derives the absolute url the meta tags point at, dropping a single
+// PublicURL derives the absolute url of the gallery, dropping a single
 // trailing slash unless the url is only a slash.
 func PublicURL(request MetaRequest) string {
 	basePath := request.BasePath
@@ -102,16 +95,10 @@ func ViewID(escapedPath string) string {
 	return id
 }
 
-// MetaEntryOf reads the fields a share page describes from a database entry.
-// The camera settings count only when truthy, and the dimensions are written
-// as a template literal writes them: a missing one is the text undefined.
+// MetaEntryOf reads the fields a photo link needs from a database entry. The
+// dimensions are written as a template literal writes them: a missing one is
+// the text undefined.
 func MetaEntryOf(fields map[string]any) MetaEntry {
-	truthy := func(name string) string {
-		if !common.JSTruthy(fields[name]) {
-			return ""
-		}
-		return jsToString(fields[name])
-	}
 	printed := func(name string) string {
 		value, present := fields[name]
 		if !present {
@@ -120,24 +107,7 @@ func MetaEntryOf(fields map[string]any) MetaEntry {
 		return jsToString(value)
 	}
 
-	entry := MetaEntry{
-		Model:        truthy("model"),
-		ISO:          truthy("iso"),
-		ShutterSpeed: truthy("shutterSpeed"),
-		Aperture:     truthy("aperture"),
-		FocalLength:  truthy("focalLength"),
-		Width:        printed("width"),
-		Height:       printed("height"),
-	}
-	entry.ID, _ = fields["id"].(string)
-
-	files, _ := fields["files"].([]any)
-	if len(files) > 0 {
-		first, _ := files[0].(map[string]any)
-		if filename, _ := first["filename"].(string); filename != "" {
-			entry.Files = []string{filename}
-		}
-	}
+	entry := MetaEntry{Width: printed("width"), Height: printed("height")}
 	previews, _ := fields["previews"].([]any)
 	for _, preview := range previews {
 		if name, isName := preview.(string); isName {
