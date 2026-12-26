@@ -946,10 +946,20 @@ func writeRemotePath(target map[string]any, path string, value any) error {
 
 func compatibleAPIVersion(version string) bool {
 	parts := strings.Split(version, ".")
-	if len(parts) == 0 || parts[0] != "1" {
+	if len(parts) < 1 || len(parts) > 3 || parts[0] != "1" {
 		return false
 	}
-	return len(parts) == 1 || parts[1] == "0"
+	for _, part := range parts[1:] {
+		if part == "" {
+			return false
+		}
+		for _, r := range part {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (registry *Services) writeCache(rebuild bool) error {

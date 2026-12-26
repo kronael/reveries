@@ -715,3 +715,29 @@ func TestRetryReplacesACachedDescriptorWhenTheServiceAnswers(t *testing.T) {
 		t.Errorf("service = %+v", service)
 	}
 }
+
+func TestCompatibleAPIVersion(t *testing.T) {
+	cases := []struct {
+		version string
+		want    bool
+	}{
+		{"1.0", true},
+		{"1.0.0", true},
+		{"1.2", true},
+		{"2.0", false},
+		{"", false},
+		{"abc", false},
+		{"1.", false},
+		{"1.x", false},
+		{"1.0.x", false},
+		{"1.0.0.0", false},
+		{"1.-1", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.version, func(t *testing.T) {
+			if got := compatibleAPIVersion(tc.version); got != tc.want {
+				t.Fatalf("compatibleAPIVersion(%q) = %v, want %v", tc.version, got, tc.want)
+			}
+		})
+	}
+}

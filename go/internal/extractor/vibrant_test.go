@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -75,5 +76,27 @@ func assertValidVibrantPalette(t *testing.T, filename string) {
 	}
 	if present == 0 {
 		t.Fatal("vibrant palette has no swatches")
+	}
+}
+
+func TestFixtureVibrantPaletteMatchesPinnedLiteral(t *testing.T) {
+	filename := filepath.Join(
+		"..", "..", "..", "tests", "fixtures", "gallery", "storage",
+		"4f/e2/4e1a255936f2c307194bd57e5f6a38cacda3-image-preview-128.jpg",
+	)
+	got, err := extractVibrantPalette(filename)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := vibrantPalette{
+		Vibrant:      &vibrantSwatch{RGB: []float64{172.5, 127.5, 82.49999999999999}, Population: 0},
+		LightVibrant: &vibrantSwatch{RGB: []float64{212.1, 188.7, 165.29999999999998}, Population: 0},
+		DarkVibrant:  &vibrantSwatch{RGB: []float64{92, 68, 44}, Population: 1},
+		Muted:        &vibrantSwatch{RGB: []float64{155, 135, 115}, Population: 35},
+		LightMuted:   &vibrantSwatch{RGB: []float64{201, 190, 176}, Population: 36},
+		DarkMuted:    &vibrantSwatch{RGB: []float64{81, 55, 46}, Population: 8},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("palette = %+v\nwant      %+v", got, want)
 	}
 }
