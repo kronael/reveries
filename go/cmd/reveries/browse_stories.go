@@ -9,10 +9,6 @@ import (
 	"github.com/kronael/reveries/go/internal/stories"
 )
 
-// browseStories answers browse=stories with one row per story that the search
-// of the query text matches, and browse=after with the rows that follow the
-// story of the query text. With a section, which is a story's key, it answers
-// the pictures of that row.
 func (gallery *Gallery) browseStories(request *http.Request,
 	generation *galleryGeneration, text string, limit int,
 ) (browsePage, int, error) {
@@ -96,8 +92,6 @@ func storyRow(story stories.Story) browseRow {
 	return row
 }
 
-// storyPictures fills page with the pictures of story, each a
-// card that opens its photo inside the story.
 func storyPictures(page browsePage, params url.Values,
 	generation *galleryGeneration, story stories.Story, search string,
 ) (browsePage, int, error) {

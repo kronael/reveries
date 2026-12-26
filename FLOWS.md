@@ -15,7 +15,8 @@ year. People groups faces automatically. Trips uses journey tags.
 Stories. Choose Stories on Home. Each lane is one trip, event folder or month, oldest first; swipe along it and
 open a picture. Step through the story; after its last photo the end card offers the
 next story and related ones. Back returns to the last photo, and again to the lanes, on
-the picture of the photo seen last. To see a search as stories, choose Stories on its
+the picture of the photo seen last, or, where the row does not show that photo, on the
+picture you opened. To see a search as stories, choose Stories on its
 results or on a filtered list. The lanes and the viewer keep to the matches; the button
 with the search and an × drops it.
 
@@ -101,8 +102,9 @@ the viewer's Tag panel.
 
 Watch on a TV: with a keyboard or remote alone, Tab to All photos or a group and
 press Enter, press `p`, step with the arrow keys, pause with Space or the play
-key, and leave with Escape. For Stories, Tab to Stories and press Enter, move with the
-arrow keys, open with Enter and step with Right; Escape goes back. `?` lists the keys of
+key, and leave with Escape. For Stories, walk with the arrow keys from Home to the category
+strip, choose Stories with Enter, move with the arrow keys, open with Enter and step with
+Right; Escape goes back. `?` lists the keys of
 the current screen, and Escape closes the list.
 
 Sign in. When address rules require credentials, choose Sign in with a passkey, choose a

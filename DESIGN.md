@@ -30,8 +30,8 @@ only the stories and photos the search matches, below a button that names the se
 tap shows all stories. In the viewer the bar has the same button in place of the date; a tap keeps
 the photo and shows its whole story.
 
-On Stories and the end card the arrow keys move between pictures. The focused picture has a 6 px
-accent outline, to be seen across a room on a TV.
+The arrow keys walk the lanes of every screen that has them, and the category strip. The focused
+picture has a 6 px accent outline, to be seen across a room on a TV.
 
 Controls retain at least 44 px hit areas. Desktop Home Search is a labelled magnifier with a
 48 px target. It expands one inline form. Phones use the Search tab.
@@ -305,7 +305,6 @@ WebGL acceptance follows [Photo browse home](specs/4/1-photo-browse-home.md)
 § Budgets and acceptance: real atlas uploads and shader draws, endpoints within
 2 CSS px, held responses that fall back to DOM, context loss, and twenty
 open/close cycles that leave no texture or idle RAF. Test instrumentation
-belongs in the existing browser projects and native Playwright flows. The
-browser limits are 4413 handwritten lines and 463000 shipped JavaScript bytes.
+belongs in the existing browser projects and native Playwright flows.
 A budget miss is a design constraint to resolve, not permission to substitute
 CSS for WebGL.

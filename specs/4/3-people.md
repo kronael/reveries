@@ -66,17 +66,18 @@ events file ──► projection 1 ──► name of each listed group = plurali
    face centered inside a detected COCO animal unless a person box also
    contains its center. The stored descriptor and face index stay intact.
 
-   Comparing with every member keeps a person in one group when their photos
-   lie far from any single face, and keeps out a stranger who is close to one
-   face only. On a public set of 45 people and 239 strangers (1411 faces) the
-   single-seed rule (every face within 1.128 of one face) makes 81 cards,
-   1.62 per person, 47 of them with two people. This rule makes 55 cards, 1.22
-   per person, 3 with two people, and leaves 4.3% of the faces in no card. A
-   merge limit of 0.95 makes 1.11 cards per person and puts 2.1% of the faces
-   on another person's card, against 0.8% at 0.92. Two people in one card are
-   worse than one person in two, so the limit is 0.92. One limit for join and
-   merge at 0.92 gives 1.24 cards per person and 1.3% wrong faces; join without
-   merge at 0.95 gives 1.24 and 2.0%. No data measures the face-api limits.
+   Comparing with every member keeps a person in one group when their photos lie
+   far from any single face, and keeps out a stranger who is close to one face
+   only. On a public set of 45 people and 239 strangers (1411 faces) the
+   single-seed rule (every face within 1.128 of one face) makes 81 cards, 73 of
+   them for the 45 people (1.62 each) and 8 for strangers, 47 with two people.
+   This rule makes 55 cards, 1.22 per person, 3 with two people, and leaves 4.3%
+   of the faces in no card. A merge limit of 0.95 makes 1.11 cards per person
+   and puts 2.1% of the faces on another person's card, against 0.8% at 0.92.
+   Two people in one card are worse than one person in two, so the limit is
+   0.92. One limit for join and merge at 0.92 gives 1.24 cards per person and
+   1.3% wrong faces; join without merge at 0.95 gives 1.24 and 2.0%. No data
+   measures the face-api limits.
 
    `people_test.go` checks both limits for both models, a chain of faces that
    makes one card, two similar strangers who share none, and a new photo that
@@ -320,8 +321,8 @@ names and crops run in the gallery process, and pictures are previews under
 - The steps after a start compare each face with each group on one core: 7
   minutes of grouping for 60,000 faces in 20,000 groups on a desktop CPU, the
   longest step 3 seconds. A new tag waits for the running step. Not measured on
-  a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go:22-60`)
-  gains a bound of 5 s for its synthetic faces and the second projection.
+  a Raspberry Pi. The 100,000-entry latency test (`go/cmd/reveries/search_latency_linux_test.go`)
+  has a bound of 5 s for grouping its synthetic faces.
 - A projection with derived events runs twice per accepted event; without a
   named group it runs once.
 

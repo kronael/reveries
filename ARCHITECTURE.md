@@ -342,13 +342,13 @@ filter without users filters every request as anonymous.
 
 ### The user's filter is the permission on every route
 
-A user's access is the `filter` on the user record. The server ANDs it onto
-every query of that user, so one line names what the user sees: `tag:family`
-for a tag, `path = "2024/holiday"` for one folder, `path = holiday or path ~
-holiday/` for a folder and its subfolders, `index = family` for a source, and
-`and`, `not` and parentheses combine them. `~` means contains, so
-`path ~ holiday/` also matches `archive/holiday/day1`. A user without a
-filter sees everything but hidden photos. The invite grant supplies the initial filter for each account it creates.
+A user's access is the `filter` on the user record. The server ANDs it onto every query
+of that user, so one line names what the user sees: `tag:family` for a tag, `path =
+"2024/holiday"` for one folder, `path = holiday or path ~ holiday/` for a folder and its
+subfolders, `index = family` for a source, and `and`, `not` and parentheses combine
+them. `~` means contains, so `path ~ holiday/` also matches `archive/holiday/day1`. A
+user without a filter sees everything; only an admin sees hidden photos. The invite
+grant supplies the initial filter for each account it creates.
 
 A photo with the tag `hidden`, in any spelling of upper and lower case, is for admins only. The server ANDs
 `not tag = hidden` onto the filter of every other user, of album links and of the public view
@@ -536,8 +536,9 @@ replacement needs a business or creator account
 | `oidc` | discovery at `server.auth.oidc.issuer` | `sub` of the ID token | the issuer's host |
 | `facebook` | fixed in [oauth.go](go/cmd/reveries/oauth.go), because Facebook sends no ID token in this flow | `id` of `/me`, called with `appsecret_proof` | Facebook |
 
-An OIDC account is stored as the issuer address, a space and `sub`, because two issuers can
-use an equal `sub`. After a change of `server.auth.oidc.issuer`, its users need a new invite.
+An OIDC account is stored as the issuer address, a space and `sub`, because two issuers
+can use an equal `sub`. After a change of `server.auth.oidc.issuer`, its users need a
+sign-in link: an invite would make them a second account.
 The gallery reads an issuer's addresses at the first sign-in and keeps them, so it
 starts while the issuer is down. Until the issuer answers, its button gives 502 and
 the other sign-ins work.
@@ -553,7 +554,7 @@ page shows no link for it.
    server start. The server keeps nothing, so a flood of starts cannot block
    the family. The handler redirects
    to the authorize URL with `client_id`, `redirect_uri`, `response_type=code` and
-   `state`. An OIDC issuer also gets `scope=openid` and the state as `nonce`.
+   `state`. Every provider gets the state as `nonce`; Google and `oidc` also get `scope=openid`.
 2. `GET /auth/<provider>/callback` checks the cookie's signature and end and
    clears the cookie. A missing, changed or expired cookie, a provider
    mismatch, or a query `state` unlike the cookie's is 400.
@@ -563,7 +564,8 @@ page shows no link for it.
    token keyed with the app secret. It discards the tokens. Each call has a 10 s
    timeout. Any failure is 400 with one sentence, no session and no binding.
 4. With an invite, the server checks the current grant and provider ID under
-   the users mutex. A valid redemption creates a user with an assigned
+   the users mutex. A sign-in link adds the provider ID to its user and creates none.
+   Any other valid redemption creates a user with an assigned
    username, the provider ID, and the grant's filter and admin flag. One file
    save publishes the new user and increments `used`. A successful callback
    starts a session and redirects to Account. An unusable grant or linked ID
@@ -613,8 +615,10 @@ user.
 
 [go-webauthn](https://github.com/go-webauthn/webauthn) makes the questions to the device and
 checks the answers. Passkeys are on with `server.auth.usersFile` and an https
-`server.publicUrl` whose host is a name, because a browser binds a passkey to
-that name. The page's script shows the passkey form only on that host.
+`server.publicUrl` whose host is a domain name or `localhost`, because a browser
+binds a passkey to that name. With an IP address or a bare machine name there
+are none, and another host name that WebAuthn refuses stops the load. The page's
+script shows the passkey form only on that host.
 
 1. `POST /auth/passkey` returns the question for a sign-in, and `POST /auth/new-passkey` the
    question for a new passkey, for the `invite` in the form or else for the session's user.
@@ -633,13 +637,14 @@ to that user. Deleting the user deletes the link.
 
 ### Cross-origin writes are refused
 
-The password sign-in form and gated routes sit behind Go's `http.CrossOriginProtection`, which trusts the
-origin of `server.publicUrl`. Unless its Origin is trusted, a request other than GET, HEAD or OPTIONS is 403
-when its `Sec-Fetch-Site` is not `same-origin` or `none`, or, without that
-header, when its `Origin` is not the request's Host. A client that sends
-neither header, such as `curl` or MCP, passes. `POST /api/events` answers 415
-to a body that is not `application/json`. The provider routes are GET and sit
-outside the gate: the `state` cookie and `SameSite=Lax` guard them.
+The password sign-in form, the passkey routes and gated routes sit behind Go's
+`http.CrossOriginProtection`, which trusts the origin of `server.publicUrl`. Unless its
+Origin is trusted, a request other than GET, HEAD or OPTIONS is 403 when its
+`Sec-Fetch-Site` is not `same-origin` or `none`, or, without that header, when its
+`Origin` is not the request's Host. A client that sends neither header, such as `curl`
+or MCP, passes. `POST /api/events` answers 415 to a body that is not `application/json`.
+The provider routes are GET and sit outside the gate: the `state` cookie and
+`SameSite=Lax` guard them.
 
 Five wrong passwords for one username from one client address, through Basic,
 the sign-in form or the account page, cause subsequent attempts to answer 429
@@ -764,7 +769,8 @@ box also contains the center.
 
 A database reload keeps the group of every face whose photo's descriptors did
 not change, sums those groups again and adds the other faces by the same two
-rules. A kept face is never compared again. At a start no face is kept. A
+rules. The sums are dropped after the last step. A kept face is never compared
+again. At a start no face is kept. A
 running gallery and a restarted one can therefore group a library differently.
 
 A load adds at most 200 faces, so the gallery opens at once. The
@@ -900,7 +906,7 @@ moves a cut or changes a title.
 | --- | --- | --- |
 | Order | ascending [date](go/internal/query/order_by.go) | rows, viewer and cuts agree on equal dates |
 | Episode | a gap over 4 hours starts the next one | the limit of [Same moment](packages/webapp/src/list/moments.ts) |
-| Story | the `journey/trip/` tag on more than half of the episode's photos, else the event folder that holds more than half, else the month of its first photo | an episode is never split; a tie goes to the month |
+| Story | the trip tag (`journey/<kind>/<name>`, in any letter case) on more than half of the episode's photos, else the event folder that holds more than half, else the month of its first photo | an episode is never split; exactly half does not count |
 | Event folder | its own name has a letter, and the photos the viewer sees in it lie within 31 days | a folder of one event is a story; an archive of years is not |
 | Without a date | with the event folder of its first file, else one story per folder, by path, after all others | a date that does not parse, or a year below 1000, counts as none |
 | Key | `2025-05`, the trip tag itself, or `folder/<path>` | the title comes from the key alone |
@@ -937,17 +943,19 @@ first reason. A reason is left out when its category is disabled.
 | Same week, another year | the latest episode that starts in the same ISO week of another year |
 | Looks similar | the best `similar:` match of the story's first picture among the pictures of other stories, at the 0.5 floor of [media queries](go/internal/server/media_query.go) |
 
-On the rows and the end card the [arrow keys](packages/webapp/src/keys.ts) move
-the focus from picture to picture, along a row and between rows, so a TV remote
-is enough. A trip or person name on a visible photo can have been derived with
-the help of a photo the viewer does not see; Stories shows the name as Trips and
-People do.
+On every screen with rows the [arrow keys](packages/webapp/src/keys.ts) walk the
+category strip, along a row, between the rows and to the paging buttons, and
+Escape goes back, so a TV remote is enough. A trip or person name on a visible
+photo can have been derived with the help of a photo the viewer does not see;
+Stories shows the name as Trips and People do.
 
 At 100,000 photos on four cores of a desktop the rows and one row take 1 ms, the
 rows of a tag search 2 ms, a story in the viewer 105 ms and the end card 81 ms,
-after a first build of about 1 s. A kept list holds 11.3 bytes per photo. The
-[latency cases](go/cmd/reveries/search_latency_linux_test.go) and the
-[memory test](go/cmd/reveries/story_lists_test.go) keep these within bounds.
+after a first build of about 1 s. The
+[latency cases](go/cmd/reveries/search_latency_linux_test.go) bound each Stories
+route at 200 ms (`make -C go test-latency`), and the
+[memory test](go/cmd/reveries/story_lists_test.go) bounds a kept list at 24 bytes
+per photo (`go test ./cmd/reveries -run TestStoryListMemory` in `go/`).
 
 ### The slideshow plays any list the stream can show
 

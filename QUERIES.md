@@ -156,11 +156,12 @@ See the native [function filters](go/internal/query/filters.go).
 
 ## Values and quoting
 
-Use matching single or double quotes around a value that contains whitespace.
-Also quote a value that contains query punctuation such as `:`, `,`, parentheses, or brackets.
-Quote a value that is also a keyword.
-The parser removes the outer quotes. A backslash before the outer quote mark puts that mark into the
-value, as in `tag:"Anna's \"big\" day"`; every other backslash stays as it is.
+Use matching single or double quotes around a value that contains whitespace. Also quote a value
+that contains query punctuation such as `:`, `,`, parentheses, or brackets. Quote a value that is
+also a keyword. The parser removes the outer quotes. A backslash before the outer quote mark puts
+that mark into the value, as in `tag:"Anna's \"big\" day"`. Inside quotes a backslash may stand only
+before that mark, another backslash, `r` or `n`, and those last three stay as written. Before
+anything else, the quotes are not read as quotes: they stay part of the value, and a space ends it.
 
 ```text
 city:"New York"
@@ -252,17 +253,13 @@ database routes. Stories are cut from all the photos the viewer may see, so two
 viewers can get different photos for one key. The rest of the query narrows the
 story and never moves a cut.
 
-The dated photos, oldest first, form episodes: a gap over four hours starts the
-next one. An episode belongs to the `journey/trip/` tag that more than half of
-its photos carry, else to the event folder that holds more than half of them,
-else to the month of its first photo. Photos without a date belong to the folder
-of their first file. [Story rules](ARCHITECTURE.md#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
-say what an event folder is.
+[Story rules](ARCHITECTURE.md#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
+say which photos each story holds.
 
 | Key | Story |
 | --- | --- |
 | `story:"2025-05"` | The episodes of May 2025 that belong to no trip or event folder |
-| `story:"journey/trip/<name>"` | The episodes of that trip |
+| `story:"journey/<kind>/<name>"` | The episodes of the trip with that tag |
 | `story:"folder/<path>"` | The episodes of that event folder, or the photos without a date in that folder |
 
 The key is matched exactly, letter case included. A key that names no story

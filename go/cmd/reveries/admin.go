@@ -246,7 +246,6 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 	})
 }
 
-// handleAdminSignInLink replaces the user's earlier link, so one works at a time.
 func (gallery *Gallery) handleAdminSignInLink(writer http.ResponseWriter, request *http.Request) {
 	setInviteHeaders(writer)
 	username := request.PathValue("name")

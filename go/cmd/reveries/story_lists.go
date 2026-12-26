@@ -26,7 +26,6 @@ type storyLists struct {
 	lists map[storyListKey]foundStories
 }
 
-// foundStories is a story list and the notice of the search that narrowed it.
 type foundStories struct {
 	stories []stories.Story
 	notice  string
@@ -89,7 +88,6 @@ func (gallery *Gallery) storyList(
 	return list, notice, nil
 }
 
-// matchingStories keeps the matched photos of list, without moving a cut.
 func matchingStories(list []stories.Story, matches []*query.Entry) []stories.Story {
 	matched := make(map[*query.Entry]bool, len(matches))
 	for _, photo := range matches {

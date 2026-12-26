@@ -78,7 +78,6 @@ func (store *sessionStore) sign(text string) []byte {
 	return mac.Sum(nil)
 }
 
-// open returns the text of a cookie that this server signed.
 func (store *sessionStore) open(cookie string) (string, bool) {
 	data, err := base64.RawURLEncoding.DecodeString(cookie)
 	if err != nil || len(data) < sha256.Size {

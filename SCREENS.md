@@ -9,7 +9,7 @@ DESIGN owns visible composition. The sections below keep the scopes separate.
 
 | Surface | Plain composition | Actions |
 | --- | --- | --- |
-| Home `/` | Category strip. On this day comes first when earlier years have photos from today's month and day, with one card per matching year. Year lanes and their album cards run oldest first. | Search, Play and Settings where available. Choose Years, Stories, People, Trips, Albums or Places when present. All photos is in the desktop strip and the Photos tab on phone. |
+| Home `/` | Category strip. On this day comes first when earlier years have photos from today's month and day, with one card per matching year. Year lanes and their album cards run oldest first. | Search, Play and Settings where available. Choose Years, People, Stories, Trips, Albums or Places when present. All photos is in the desktop strip and the Photos tab on phone. |
 | Similar `/similar/:id` | The photo's own album or day first, then a lane for each moment that holds a similar photo, best match first; a lane starts at that photo and continues through its album, or through the same day | List for the flat result, Open all for a lane's whole group, open a photo |
 | Category `/browse/:category` | Category strip above year lanes. Each lane holds horizontal group cards with a cover, name and count. | Home, category choices and viewport-step arrows on overflowing lanes with a fine pointer. People also offers Merge people to eligible editors. |
 | Stories `/browse/stories` | Category strip above one lane per story, oldest first, each with its title, count and a few of its pictures in date order. After a search, only the stories and photos it matches, below a button that names the search with an ×, and the search notice. | Open a picture inside its story, Open all for the whole story as a grid with its actions, the × button for all stories, arrow keys between pictures and lanes, Previous stories and Next stories past 48 lanes |
@@ -71,9 +71,11 @@ Escape goes back from the slideshow, and from the viewer once it shows the whole
 `p` or the remote's play key starts the slideshow wherever the bar shows Play
 slideshow. `?` opens Shortcuts, which lists the keys of the current screen;
 Escape closes it.
-On Stories and the end of a story the first arrow key puts the focus on the
-first picture in view. Left and Right move along the lane, Up and Down to the
-next lane or paging button and bring it to the top, and Enter opens.
+On every screen with lanes the first arrow key puts the focus on the first
+picture in view. Left and Right move along the lane or the category strip, Up
+and Down to the next lane, paging button or the strip, and Enter opens. Another
+page of lanes starts at its first lane. Escape goes back from every screen but
+Home.
 
 Native year/card snap uses mandatory alignment and normal stops. Flings may
 pass intermediate cards before settling. Rail buttons move by a viewport and

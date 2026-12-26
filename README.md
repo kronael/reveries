@@ -253,7 +253,7 @@ server:
   on and needs an https `publicUrl`. The redirect URI to register at the provider is
   `<publicUrl>auth/google/callback`, `<publicUrl>auth/facebook/callback` or
   `<publicUrl>auth/oidc/callback`. An account belongs to its
-  issuer: after a change of `issuer`, each of its users needs a new invite.
+  issuer: after a change of `issuer`, each of its users needs a sign-in link.
 
 To create the first admin, make a password hash with the generator in the
 `server.auth.users` description of `reveries.config.schema.json`, write the

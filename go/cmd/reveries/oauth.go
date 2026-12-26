@@ -25,8 +25,6 @@ import (
 
 const stateCookie = "reveries_state"
 
-// providers maps a sign-in provider to its label. The label of oidc is the host
-// of its issuer.
 var providers = map[string]string{"facebook": "Facebook", "google": "Google", "oidc": ""}
 
 var (

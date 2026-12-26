@@ -90,7 +90,6 @@ func newPasskeys(config *galleryConfig) (*webauthn.WebAuthn, error) {
 	})
 }
 
-// passkeyHost names the host whose pages may use passkeys, or is empty.
 func (gallery *Gallery) passkeyHost() string {
 	if gallery.passkeys == nil {
 		return ""
@@ -163,7 +162,6 @@ func (gallery *Gallery) finishPasskeySignIn(writer http.ResponseWriter, request 
 	return nil
 }
 
-// startNewPasskey serves a person with an invite and a signed-in user.
 func (gallery *Gallery) startNewPasskey(writer http.ResponseWriter, request *http.Request) error {
 	if err := request.ParseForm(); err != nil {
 		return err

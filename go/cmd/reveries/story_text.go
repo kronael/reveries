@@ -8,7 +8,6 @@ import (
 	"github.com/kronael/reveries/go/internal/query"
 )
 
-// storySearch is the search text asks for, without its order.
 func storySearch(text string) string {
 	if _, _, order := listName(text); order != nil {
 		text = string(utf16.Decode(utf16.Encode([]rune(text))[:*order]))
