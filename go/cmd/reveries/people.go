@@ -15,21 +15,6 @@ type faceGroup struct {
 	members   map[*query.Entry]int
 }
 
-func faceCrop(x, y, w, h, width, height float64) (size, position string) {
-	side := min(1.5*max(w*width, h*height), min(width, height))
-	left := max(0, min((x+w/2)*width-side/2, width-side))
-	top := max(0, min((y+h/2)*height-side/2, height-side))
-	positionX, positionY := 0.0, 0.0
-	if width > side {
-		positionX = left / (width - side) * 100
-	}
-	if height > side {
-		positionY = top / (height - side) * 100
-	}
-	return fmt.Sprintf("%.1f%% %.1f%%", width/side*100, height/side*100),
-		fmt.Sprintf("%.1f%% %.1f%%", positionX, positionY)
-}
-
 func personNames(groups []*faceGroup, entries []*query.Entry) []string {
 	if len(groups) == 0 {
 		return nil
@@ -201,12 +186,4 @@ func setBestPersonFace(row *browseGroup, template *suggestion, entry *query.Entr
 			row.face, row.faceIndex, row.faceArea = metadata, face.index, area
 		}
 	}
-}
-
-func personBrowseFace(row *browseGroup, generation *galleryGeneration) *browseFace {
-	item := row.face.item
-	entry := generation.byID[item.ID]
-	box := entry.Faces()[row.faceIndex]
-	size, position := faceCrop(box.X, box.Y, box.Width, box.Height, item.Width, item.Height)
-	return &browseFace{Size: size, Position: position}
 }

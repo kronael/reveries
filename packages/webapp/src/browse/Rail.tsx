@@ -187,7 +187,6 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       onScroll={event => scroll(event.currentTarget)}>
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map((group, index) => {
-        const cover = group.covers[0]
         const size = group.covers.length > 1 ? 320 : 512
         const selectable = selected !== undefined && group.kind === 'person'
         const marked = !!selected?.some(row => row.key === group.key)
@@ -207,8 +206,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
             else go(to)
           }}>
           {group.face ? <div className="group-cover face" style={{
-            backgroundImage: cover ? `url(${toAbsoluteUrl(`files/${cover.previews.at(-1)}`)})` : undefined,
-            backgroundSize: group.face.size, backgroundPosition: group.face.position,
+            backgroundImage: `url(${toAbsoluteUrl(`files/faces/${group.face}`)})`, backgroundSize: 'cover',
           }} /> : <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}

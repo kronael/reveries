@@ -279,20 +279,18 @@ func TestPeopleListsUnnamedGroupsWhoseQueryMatchesTheirCount(t *testing.T) {
 				t.Fatalf("card = %+v; photos = %+v", group, photos)
 			}
 			coverID, count := 2, 2
-			size := "222.2% 222.2%"
 			if strings.Contains(group.Key, fmt.Sprintf("%040x", 7)) {
-				coverID, size = 7, "266.7% 266.7%"
+				coverID = 7
 			}
 			if year == "2025" {
-				coverID, count, size = 3, 3, "666.7% 666.7%"
+				coverID, count = 3, 3
 				if strings.Contains(group.Key, fmt.Sprintf("%040x", 7)) {
 					coverID, count = 6, 1
 				}
 			}
 			if group.Count != count || group.Covers[0].ID != fmt.Sprintf("%040x", coverID) ||
-				group.Face == nil || group.Face.Size != size ||
-				group.Face.Position != "50.0% 50.0%" {
-				t.Fatalf("face cover %s = %+v, crop = %+v", year, group, group.Face)
+				group.Face != fmt.Sprintf("%040x.0", coverID) {
+				t.Fatalf("face cover %s = %+v", year, group)
 			}
 		}
 	}
@@ -323,9 +321,8 @@ func TestPeopleNamedCoverUsesVisibleFacesAcrossFoldedGroups(t *testing.T) {
 	}
 	group := page.Groups[0]
 	if len(group.Covers) != 1 || group.Covers[0].ID != fmt.Sprintf("%040x", 7) ||
-		group.Face == nil || group.Face.Size != "266.7% 266.7%" ||
-		group.Face.Position != "50.0% 50.0%" {
-		t.Fatalf("visible folded cover = %+v, crop = %+v", group, group.Face)
+		group.Face != fmt.Sprintf("%040x.0", 7) {
+		t.Fatalf("visible folded cover = %+v", group)
 	}
 	var photos searchPage
 	searchResponse(t, gallery, "/api/search.json?q="+
@@ -356,8 +353,7 @@ func TestANamedGroupHasOneCardWithAFaceCover(t *testing.T) {
 		t.Fatalf("named cards = %+v", page.Groups)
 	}
 	group := page.Groups[anna]
-	if group.Face == nil || group.Face.Size != "222.2% 222.2%" ||
-		group.Face.Position != "50.0% 50.0%" ||
+	if group.Face != fmt.Sprintf("%040x.0", 2) ||
 		len(group.Covers) != 1 || group.Covers[0].ID != fmt.Sprintf("%040x", 2) {
 		t.Fatalf("named face cover = %+v", group)
 	}
@@ -382,7 +378,7 @@ func TestAHiddenSeedHidesTheUnnamedCard(t *testing.T) {
 	}
 	if len(page.Groups[0].Covers) != 1 ||
 		page.Groups[0].Covers[0].ID != fmt.Sprintf("%040x", 7) ||
-		page.Groups[0].Face == nil {
+		page.Groups[0].Face == "" {
 		t.Fatalf("visible face cover = %+v", page.Groups[0])
 	}
 }

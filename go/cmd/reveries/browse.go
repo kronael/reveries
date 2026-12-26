@@ -204,7 +204,7 @@ func (gallery *Gallery) validateBrowseSection(request *http.Request,
 			return errors.New("invalid browse section")
 		}
 	}
-	if section == "all" || category == "years" && section == "undated" {
+	if section == "all" && category != "people" || category == "years" && section == "undated" {
 		return errors.New("invalid browse section for category")
 	}
 	return nil
@@ -264,7 +264,9 @@ func (gallery *Gallery) browse(request *http.Request, generation *galleryGenerat
 			return browsePage{}, 500, err
 		}
 	}
-	if category == "people" && page.Level == "sections" && user.Username != "" && user.Share == "" {
+	// People is one grid over all dates, so its undo buttons come with section "all".
+	isPeopleStart := page.Level == "sections" || browse.section == "all"
+	if category == "people" && isPeopleStart && user.Username != "" && user.Share == "" {
 		page.Merges = merges.history
 	}
 

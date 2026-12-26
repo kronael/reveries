@@ -25,7 +25,7 @@ type browseGroup struct {
 	browseRow
 	Kind      string        `json:"kind"`
 	Covers    []browseCover `json:"covers"`
-	Face      *browseFace   `json:"face,omitempty"`
+	Face      string        `json:"face,omitempty"` // <photo>.<face>, pictured at files/faces/
 	identity  string
 	newest    string
 	points    float64
@@ -34,11 +34,6 @@ type browseGroup struct {
 	face      *entryMetadata
 	faceIndex int
 	faceArea  float64
-}
-
-type browseFace struct {
-	Size     string `json:"size"`
-	Position string `json:"position"`
 }
 
 func browseTag(name string) (kind, title string) {
@@ -342,7 +337,7 @@ func setBrowseGroupPage(page *browsePage, params url.Values,
 		row := &page.Groups[index]
 		if row.face != nil {
 			row.Covers = browseCoverOf(row.face.item)
-			row.Face = personBrowseFace(row, generation)
+			row.Face = faceName(row.face.item.ID, row.faceIndex)
 			continue
 		}
 		for _, still := range row.stills {

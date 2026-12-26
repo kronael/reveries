@@ -15,6 +15,11 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		return
 	}
 
+	if face, isFace := strings.CutPrefix(name, "faces/"); isFace {
+		gallery.handleFace(writer, request, face)
+		return
+	}
+
 	id := storageEntryID(name)
 	shown, err := gallery.visibility(request, gallery.withTrash(request, gallery.snapshot(), id), []string{id})
 	if err != nil {

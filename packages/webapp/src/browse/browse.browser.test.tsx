@@ -205,7 +205,7 @@ describe('basic browse', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
-  /** Person cards crop the largest preview; tag cards keep their image cover. */
+  /** Person cards show the server's face picture; tag cards keep their image cover. */
   it('shows a face cover for a person card', async () => {
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
@@ -218,7 +218,7 @@ describe('basic browse', () => {
       return HttpResponse.json({offset: 0, total: 2, groups: [
         {key: 'face:abc.0', kind: 'person', title: 'Unnamed person', count: 1,
           query: 'face:abc.0', covers,
-          face: {size: '300% 300%', position: '40% 20%'}},
+          face: 'abc.0'},
         {key: 'tag:summer', kind: 'tag', title: 'Summer', count: 1,
           query: 'tag:summer', covers},
       ]})
@@ -226,9 +226,8 @@ describe('basic browse', () => {
     renderGallery('/browse/people')
     const card = await screen.findByRole('link', {name: /Unnamed person/})
     const cover = card.querySelector<HTMLElement>('.group-cover')!
-    expect(cover.style.backgroundSize).toBe('300% 300%')
-    expect(cover.style.backgroundPosition).toBe('40% 20%')
-    expect(cover.style.backgroundImage).toContain('/files/image-preview-1920.jpg')
+    expect(cover.style.backgroundSize).toBe('cover')
+    expect(cover.style.backgroundImage).toContain('/files/faces/abc.0')
     expect(getComputedStyle(cover).aspectRatio).toBe('1 / 1')
     expect(getComputedStyle(cover).backgroundRepeat).toBe('no-repeat')
     expect(cover.querySelector('img')).toBeNull()

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -21,29 +22,22 @@ import (
 
 const peopleModel = "opencv/face_recognition_sface@test"
 
-func TestFaceCrop(t *testing.T) {
+func TestFaceSquare(t *testing.T) {
 	for _, test := range []struct {
 		name                      string
 		x, y, w, h, width, height float64
-		size, position            string
+		want                      image.Rectangle
 	}{
-		{"center", 0.4, 0.4, 0.2, 0.2, 1000, 1000,
-			"333.3% 333.3%", "50.0% 50.0%"},
-		{"corner", 0, 0, 0.2, 0.2, 1000, 1000,
-			"333.3% 333.3%", "0.0% 0.0%"},
-		{"portrait", 0.25, 0.25, 0.5, 0.5, 600, 1000,
-			"100.0% 166.7%", "0.0% 50.0%"},
-		{"bottom right", 0.8, 0.8, 0.2, 0.2, 1000, 1000,
-			"333.3% 333.3%", "100.0% 100.0%"},
-		{"whole image", 0, 0, 1, 1, 1000, 1000,
-			"100.0% 100.0%", "0.0% 0.0%"},
+		{"center", 0.4, 0.4, 0.2, 0.2, 1000, 1000, image.Rect(350, 350, 650, 650)},
+		{"corner", 0, 0, 0.2, 0.2, 1000, 1000, image.Rect(0, 0, 300, 300)},
+		{"portrait", 0.25, 0.25, 0.5, 0.5, 600, 1000, image.Rect(0, 200, 600, 800)},
+		{"bottom right", 0.8, 0.8, 0.2, 0.2, 1000, 1000, image.Rect(700, 700, 1000, 1000)},
+		{"whole image", 0, 0, 1, 1, 1000, 1000, image.Rect(0, 0, 1000, 1000)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			size, position := faceCrop(test.x, test.y, test.w, test.h,
-				test.width, test.height)
-			if size != test.size || position != test.position {
-				t.Fatalf("crop = %q %q, want %q %q",
-					size, position, test.size, test.position)
+			face := query.Face{X: test.x, Y: test.y, Width: test.w, Height: test.h}
+			if got := faceSquare(face, test.width, test.height); got != test.want {
+				t.Fatalf("square = %v, want %v", got, test.want)
 			}
 		})
 	}

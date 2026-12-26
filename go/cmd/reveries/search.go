@@ -60,6 +60,7 @@ type searchPage struct {
 	Items     []searchItem   `json:"items"`
 	Title     string         `json:"title"`
 	Nameable  bool           `json:"nameable"`
+	Face      string         `json:"face,omitempty"` // of the one person the list is of
 	Notice    string         `json:"notice,omitempty"`
 	OrderBy   *searchOrder   `json:"orderBy,omitempty"`
 	Story     *storyPlace    `json:"story,omitempty"`
@@ -130,6 +131,11 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	}
 	entries := result.Entries
 	page.Total = len(entries)
+	if !page.InTrash {
+		if err := gallery.setListPerson(request, generation, entries, text, &page); err != nil {
+			return page, http.StatusInternalServerError, err
+		}
+	}
 	if values, found := params["around"]; found {
 		if len(values) != 1 || !server.IsShareID(values[0]) {
 			return page, http.StatusBadRequest, errors.New("invalid around id")

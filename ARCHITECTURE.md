@@ -167,8 +167,9 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
   Invalid values return 400.
 - [Search](go/cmd/reveries/search.go) `GET /api/search.json` returns items,
   total, offset, limit, `title` and month offsets in date order. Face searches
-  can set `nameable`. If `around` names a hidden or missing entry, paging uses
-  `offset`. See [Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
+  can set `nameable`. A list of one person has that person's `face`, and the
+  name as `title` once they have one. If `around` names a hidden or missing
+  entry, paging uses `offset`. See [Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
   and [slideshow timing](#the-slideshow-plays-any-list-the-stream-can-show).
 - [Suggestions](go/cmd/reveries/suggest.go) `GET /api/suggest.json` lists tags,
   directories, years, places, videos and recent tags. See [browse](#query-paths)
@@ -178,6 +179,11 @@ them and exits 0. A range of `bytes=-0` returns 416 with `Content-Range: bytes *
   Use the full ID or a unique prefix of at least five characters. Trash requires the full ID.
 - [Files](go/cmd/reveries/files.go) `GET /files/<artifact>` serves [regular files](go/internal/server/serve_file.go)
   under storage. [Originals](go/cmd/reveries/sources.go) use `GET /api/sources/<index>/<file>`.
+  `GET /files/faces/<photo id>.<n>` [cuts face `n`](go/cmd/reveries/faces.go)
+  out of the smallest still preview that shows it at 240 px, or else the
+  largest: a square half as large again as the face, at most 320 px, JPEG. Two
+  are cut at a time. A hidden or trashed photo has no face. The answer is cached
+  as a preview is.
   See [ZIP](#album-downloads-stream-originals-under-the-users-filter) and [Move](#move-renames-originals-inside-one-source).
 - [Events](go/cmd/reveries/events.go) `GET /api/events.json` lists visible events.
   `GET /api/events/stream` sends edits and database reloads. [Write an event](#events-and-tags)
@@ -300,6 +306,7 @@ Hiding one blocks its link and prevents new links.
 | `/api/search.json`, `/api/database.json`, `/api/suggest.json` | Absent from items, totals and counts |
 | `/api/entry/{id}`, MCP `get_entry` | 404, MCP error |
 | `/files/<name>` | 404 for a hidden ID or unrecognised storage name |
+| `/files/faces/<id>.<n>` | 404 |
 | `/api/sources/<index>/<file>` | 404 |
 | `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
@@ -777,8 +784,8 @@ People shows the cards of the largest faces.
 A group with three or more photos and a face at least 5% of the image wide is
 listed. Its seed is its largest such face and stays the seed while it is in the
 group, also when a larger group without a seed absorbs it. Narrower faces can
-still join a group. A seed search opens the group. The card counts visible
-members.
+still join a group. The face search of any face of a group opens that group. The
+card counts visible members.
 
 #### How long grouping takes
 
@@ -843,28 +850,26 @@ every member. The author can undo after members leave if the remaining ones
 are visible. Share and anonymous sessions cannot merge. Event downloads omit
 merges and the event stream signals a reload.
 
-Photos with people opens the section’s `object:person` matches.
+People is one list over all years, `browse=people&section=all`, with the undo
+rows of merges. Photos with people opens its `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
 People cards come in order of importance, after Photos with people: each photo
-the viewer sees in the section gives a person one point divided by its detected
+the viewer sees gives a person one point divided by its detected
 faces. Ties go by photo count, then card key.
 The card appears only if the viewer can see the seed photo. A named group uses
-its `person/<name>` card. The cover uses the largest matching face among visible
-members in scope. A named card without a face uses its best member that
-leads no earlier card.
-The optional `browseGroup.face` supplies CSS background size and position for
-a square crop, 1.5 times the larger face side, capped at the shorter image side
-and clamped inside the image.
-The browser uses an existing preview and needs no crop endpoint.
+its `person/<name>` card. The card's `face` names, as `<photo>.<n>`, the
+largest matching face among visible members, and the browser shows it from
+[`/files/faces/`](#gallery-data). A named card without a face has its covers only.
 
 Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
 If two people look alike and share a group, remove the name from the
-wrong photos. A copied link to an Unnamed person card names a seed face that a
-restart or a merge can replace, and the face search then matches by distance
-alone.
+wrong photos. A copied link to an Unnamed person card names a seed face, and
+the link finds whichever group holds that face now. A face in no group matches
+by distance. A face the face service has since dropped answers with the photo's
+only grouped face, and otherwise with nothing, which the browser explains.
 
 ### Own places are tags derived from coordinates
 
@@ -1064,8 +1069,9 @@ Each group has a complete `query` with the scope, section and group. The
 browser sends it unchanged.
 
 Supply `browse`, `section`, `around` and `day` at most once each. Ordinary
-sections take a year from 1000 to 9999 or `undated` outside Years. Users
-takes a listed username. Stories uses a [story key](QUERIES.md#stories).
+sections take a year from 1000 to 9999 or `undated` outside Years. People
+also takes `all`, one list over all dates. Users takes a listed username.
+Stories uses a [story key](QUERIES.md#stories).
 Paged browse takes `offset` from zero and `limit` from 1 to 48, default 12.
 `total` counts rows. `around` aligns the page to a row key. A missing key
 gives 404.
