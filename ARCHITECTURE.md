@@ -22,7 +22,7 @@ and [application state](packages/webapp/src/AppContext.tsx).
 Python keeps model libraries and weights in a separate [HTTP service](inference-api/README.md).
 Keep it on a private address. Gallery sign-in does not protect it.
 
-Use `reveries run init` for setup and `run import` for a batch.
+Use [`reveries run init`](INSTALL.md#configuration) for setup and `run import` for a batch.
 `serve`, `server` and `run server` start the same server. Other commands are
 `plugin list`, `export meta` and `storage purge`. Use `-h` or `--help` for usage,
 `--version` for the version and `--full-version` for build details.
@@ -77,7 +77,9 @@ request an immediate import.
 
 A damaged file enters the catalogue without a preview. Import logs the file,
 continues and retries it when it changes. The CLI reports counts and exits 1
-if any files were unreadable. A missing tool, timeout or full disk stops the batch.
+if any files were unreadable. A missing tool, timeout or full disk stops the
+batch. Interrupting import with Ctrl-C exits 130. The next import retries
+the interrupted file.
 
 After new files, import fills in missing results from stored previews, 100
 photos at a time. A failure here goes to the log and leaves the import successful.
@@ -529,8 +531,9 @@ expiry, held in memory for 30 days. A restart ends these sessions.
 The cookie `reveries_session` is `HttpOnly` and `SameSite=Lax`, with `Path` the path of
 `server.publicUrl`, or the browser base path without one. Cookies use `Secure`
 by default. An explicit HTTP `server.publicUrl` permits sending the session
-over cleartext HTTP. The server generates a fresh value for every session. `POST /auth/logout` works for album visitors too. It deletes the session, clears the cookie and
-redirects to the base path.
+over cleartext HTTP. The server generates a fresh value for every session.
+`POST /auth/logout` works for album visitors too. It deletes the session,
+clears the cookie and redirects to the base path.
 
 ### Google and any OIDC issuer share one sign-in path
 

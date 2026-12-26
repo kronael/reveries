@@ -106,6 +106,11 @@ Before accepting a deployment with inference, run the [read-only smoke test](tes
 
 ## Configuration
 
+With the native CLI, `reveries run init --source ./photos --config gallery.yml`
+writes a YAML configuration from the example. Supply `--source` at least once.
+Repeat it for more directories. **`--force` overwrites an existing file.**
+Use `.yml` or `.yaml` for the new file.
+
 The CLI looks for `reveries.config.yml` or `reveries.config.json` in
 `REVERIES_CONFIG_DIR`, the working directory and `~/.config/reveries`, in that order.
 Use `--config` or `REVERIES_CONFIG` to name a file. An explicit file may
@@ -121,6 +126,10 @@ Without the example's explicit settings, [defaults](go/internal/cli/config.go)
 listen on all interfaces (`0.0.0.0`) on port 3000 and look for the model
 service at `http://127.0.0.1:3001`. Use the mounted service URLs above for
 Compose. `REVERIES_HOST` and `REVERIES_PORT` override the configured listener.
+`--host` and `--port` take precedence over both. Ports run from 0 to 65535.
+Use `--prefix` for the URL path. The server also accepts `--import-sources`
+and `--watch-sources`. Their negative forms `--no-import-sources` and
+`--no-watch-sources` take precedence when set.
 Set `REVERIES_READY_URL_FILE` to a file name to have the server write its
 readiness URL there when the listener opens. Check that URL before assuming the catalogue has loaded.
 
@@ -189,7 +198,7 @@ node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');sal
 
 Paste the hash into the file as shown. A quoted password such as
 `"{PLAIN}secret"` also works until the user changes it in Account.
-Start the server, sign in and open Settings, then [Admin](FLOWS.md#user-flows).
+Start the server, sign in and open Settings, then [Admin](FLOWS.md#manage-access).
 
 With users and a public filter, the default rules let loopback clients see the
 public view anonymously. **Behind a local proxy this can include every visitor.**
