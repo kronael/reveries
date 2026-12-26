@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -565,6 +566,11 @@ func TestVideoFFmpegArgumentsUseDefaultsAndRotatePortrait(t *testing.T) {
 	want := []string{"-map_metadata", "-1", "-c:v", "libx264", "-c:a", "aac", "-r", "30", "-vf", "scale='min(720,iw)':-2,format=yuv420p", "-preset", "slow", "-tune", "film", "-profile:v", "baseline", "-level:v", "3.0", "-maxrate", "4000k", "-bufsize", "8000k", "-movflags", "+faststart", "-b:a", "128k", "-f", "mp4"}
 	if strings.Join(actual, "|") != strings.Join(want, "|") {
 		t.Fatalf("args=%q\nwant=%q", actual, want)
+	}
+	landscape := videoFFmpegArguments(&storage.Entry{Meta: storage.NewMetadata()}, PipelineOptions{VideoPreviewSize: 720})
+	want[slices.Index(want, "-vf")+1] = "scale=-2:'min(720,ih)',format=yuv420p"
+	if strings.Join(landscape, "|") != strings.Join(want, "|") {
+		t.Fatalf("landscape args=%q\nwant=%q", landscape, want)
 	}
 }
 
