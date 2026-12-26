@@ -4,6 +4,7 @@ import type { BrowseRow } from '../api/models'
 import { Rail } from './Rail'
 import { SiteFooter } from './SiteFooter'
 import { useBrowse } from './useBrowse'
+import { photoNotFound } from '../api/useFullEntry'
 
 export function useBrowseSections(category: string) {
   const {position, refresh, route} = useAppContext()
@@ -106,7 +107,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {offset > 0 && <button onClick={() => turn(Math.max(0, offset - 48))}>Previous {name}</button>}
     {error && <p role="alert">{error}
-      <button onClick={retry}>Retry</button></p>}
+      {error !== photoNotFound && <button onClick={retry}>Retry</button>}</p>}
     {rows?.map(section => <section key={`${category}:${route.query}:${section.key}`}
       data-section={section.key} className="year-section" tabIndex={-1}>
       <Rail category={category} section={section} active={active.includes(section.key)}

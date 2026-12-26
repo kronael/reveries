@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { browse } from '../api/api'
+import { photoNotFound } from '../api/useFullEntry'
 import type { BrowsePage } from '../api/models'
 
 let running = 0
@@ -39,7 +40,10 @@ export function useBrowse(category: string, section = '', offset = 0, enabled = 
           .then(data => data.total && !(section ? data.groups : data.sections)?.length
             ? load(category, section, Math.max(0, data.total - 48), '', controller.signal, query) : data)
       }).then(data => { if (!controller.signal.aborted) setResult({target, data}) })
-      .catch(reason => { if (reason.name !== 'AbortError') setError(reason.message) })
+      .catch(reason => {
+        if (reason.name === 'AbortError') return
+        setError(reason.status === 404 && category.startsWith('similar:') ? photoNotFound : reason.message)
+      })
     return () => controller.abort()
   }, [category, section, offset, enabled, retry, refresh, around, query])
   return {data, error, retry: () => setRetry(value => value + 1)}

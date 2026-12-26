@@ -1067,6 +1067,16 @@ describe('similar lanes', () => {
       .toBe('Open photo 1 from 1 June 2024'))
   })
 
+  it('says that a gone photo is not found, without Retry', async () => {
+    lanes()
+    worker.use(http.get('*/api/suggest.json', ({request}) =>
+      new URL(request.url).searchParams.get('browse') === 'home' ? HttpResponse.json({categories: []})
+        : HttpResponse.json({error: {code: 404, message: 'entry not found'}}, {status: 404})))
+    renderGallery('/similar/gone')
+    expect((await screen.findByText('Photo not found.')).getAttribute('role')).toBe('alert')
+    expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull()
+  })
+
   it('opens the similar photos as a flat list', async () => {
     lanes()
     renderGallery('/similar/seed?q=tag%3Aold')
