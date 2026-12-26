@@ -120,3 +120,18 @@ func TestSearchWordsKeepAnAddedOrder(t *testing.T) {
 		t.Errorf("reversed = %v", ids)
 	}
 }
+
+func TestSearchWordsShorterThanThreeLettersMatchWholeWords(t *testing.T) {
+	for _, test := range []struct {
+		search, have string
+		want         bool
+	}{
+		{"al", " al ", true},
+		{"al", " album ", false},
+		{"alb", " album ", true},
+	} {
+		if got := hasWords(needles(test.search), test.have, ""); got != test.want {
+			t.Errorf("%q in %q = %v", test.search, test.have, got)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"os"
 	"path/filepath"
@@ -349,5 +350,39 @@ func TestCLIStartsWithEmptySections(t *testing.T) {
 		"sources:\nserver:\nextractor: {apiServer: }\npluginManager: {plugins: }\nlogger:\n")
 	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCLIConfigFlagComesBeforeTheVariable(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	flagged := filepath.Join(runtime.workingDir, "flagged.yml")
+	named := filepath.Join(runtime.workingDir, "named.yml")
+	writeContractFile(t, flagged, "server: {port: 1}\n")
+	writeContractFile(t, named, "server: {port: 2}\n")
+	runtime.env["REVERIES_CONFIG"] = named
+	var port float64
+	runtime.serve = func(launch serverLaunch) error { port = *launch.Config.Server.Port; return nil }
+	if err := runCLI(context.Background(), []string{"serve", "--config", flagged}, runtime); err != nil || port != 1 {
+		t.Fatalf("port = %v, error = %v", port, err)
+	}
+}
+
+func TestCLIDefaultsAreDownloadsAndAConsoleLog(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"), "sources: [.]\n")
+	var config *galleryConfig
+	runtime.serve = func(launch serverLaunch) error { config = launch.Config; return nil }
+	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if !config.Sources[0].Downloadable {
+		t.Error("a source without downloadable serves no originals")
+	}
+	var console bytes.Buffer
+	gallery := newGallery(t, "")
+	configureServerLogger(gallery, config.Logger, &console)
+	gallery.logf("started")
+	if !strings.Contains(console.String(), "started") {
+		t.Errorf("console log = %q", console.String())
 	}
 }
