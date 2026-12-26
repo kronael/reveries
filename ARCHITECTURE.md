@@ -906,6 +906,9 @@ photos with neither `GPSDateTime` nor an explicit offset, the stored instant
 differs from HomeGallery's by the offset HomeGallery infers from coordinates.
 The tag is `journey/trip/<title>`, so Trips lists it as a card
 titled by the place and the months. Two trips with one title share one card.
+A later import can change a title, for example when another city leads, and a
+`removeTag` of the old title then no longer matches. With few located photos the
+home can be inferred at the longest trip.
 
 ```text
 database ──► base entries ──► journeys ──► journey events

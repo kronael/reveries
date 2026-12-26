@@ -1,9 +1,3 @@
-## Places, journeys and people
-
-| Spec | Status | Summary |
-|------|--------|---------|
-| [3/2-journeys.md](3/2-journeys.md) | shipped | Trips derived from dates and coordinates as journey tags, once per database generation |
-
 ## Graphics
 
 | Spec | Status | Summary |
