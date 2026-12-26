@@ -52,7 +52,7 @@ describe('gallery routes', () => {
     const {router} = renderGallery('/photos')
     const sort = screen.getByRole<HTMLSelectElement>('combobox', {name: 'Sort by'})
     expect(sort.value).toBe('')
-    expect(within(sort).getByRole('option', {name: 'Recently added · Newest first'})).toHaveProperty('value', 'ctime desc')
+    expect(within(sort).getByRole('option', {name: 'Date added · Newest first'})).toHaveProperty('value', 'ctime desc')
     await userEvent.selectOptions(sort, 'filename desc')
     expect(sort.disabled).toBe(true)
     await waitFor(() => expect(sort.disabled).toBe(false))

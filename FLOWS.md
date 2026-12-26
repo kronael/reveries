@@ -34,7 +34,7 @@ Use Home to reach categories from results. Browser Back or viewer Escape restore
 prior query, draft and photo position. Browser Back from Home restores the photo and its query.
 
 Sort and move through photos. Choose the Sort by icon on [Photos or search results](SCREENS.md#screens).
-Pick a direction for Photo date, File name, File modified or Recently added. Recently added is the time the file arrived on the server or was last moved.
+Pick a direction for Photo date, File name, File modified or Date added. Date added is the time the file arrived on the server or was last moved.
 The URL keeps the order with the current filter. Automatic clears the explicit order.
 On a phone, drag the right-edge slider after scrolling to reach a distant part of the list.
 Tap a burst count to open its shots in the grid.

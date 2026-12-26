@@ -29,7 +29,7 @@
 
 - Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
 - Settings offers Shortcuts only where the pointer is not a finger.
-- Sort by calls the time a file arrived or was moved `Recently added`, not `File status changed`.
+- Sort by calls the time a file arrived or was moved `Date added`, not `File status changed`.
 - A link to a photo that is gone or hidden, its Similar link too, says `Photo not found.` once, without Retry.
 - Dates and months are written one way, in English: `12 February 2024`, `March 2022`. A list of one day, month or year is titled that way, such as `11 February 2024` and `2024`, and a range of days, such as the one a map opens, `1 September 2024 to 6 September 2024`.
 - A tag has one name: a trip or a person shows without its `journey/trip/` or `person/` part, and `@babi/Zahrada` as `Zahrada · babi`. In Edit tags a listed tag typed as it reads, such as a trip's or a person's name, adds that tag; anything else is stored as typed.
