@@ -415,9 +415,9 @@ required service cannot run.
 
 **Story:** An operator wants semantic search over an existing library.
 
-Follow [MIGRATION.md](docs/MIGRATION.md). Preserve legacy
-`similarity-embeddings.json` and face descriptors. Run import or extraction,
-then rebuild the catalogue.
+Set `extractor.apiServer.url` to the inference service and run
+`reveries run import`; it adds the missing vectors. Preserve legacy
+`similarity-embeddings.json` and face descriptors.
 
 **Success:** Entries contain valid `semanticEmbedding` objects. Search-route bare
 text and database-route explicit `semantic:` queries use compatible vectors.

@@ -61,7 +61,7 @@
 - `reveries database remove` — move photos to Trash or exclude them in config and rebuild with `reveries database create`.
 - `reveries interactive` — running `reveries` without a command now prints `--help`.
 - `reveries index stats` — `reveries index update` and `reveries run import` print entry counts directly.
-- `scripts/migrate-to-siglip.sh` — run `reveries extract` and `reveries database create` directly as documented in `docs/MIGRATION.md`.
+- `scripts/migrate-to-siglip.sh` — `reveries run import` adds the missing vectors itself.
 - `POST /text-embed` — semantic search embeds queries on the server.
 - `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.
 - `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.

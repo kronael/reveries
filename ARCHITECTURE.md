@@ -4,9 +4,8 @@ Reveries stores a gallery as files. One native Go executable owns the CLI,
 pipeline, server, and in-process MCP endpoint. A React application provides the
 browser interface. Python provides local model inference through HTTP.
 
-The [diagram](docs/architecture.html), [screens](SCREENS.md),
-[flows](FLOWS.md), [visual design](DESIGN.md), and [query language](QUERIES.md)
-complement this reference.
+The [screens](SCREENS.md), [flows](FLOWS.md), [visual design](DESIGN.md), and
+[query language](QUERIES.md) complement this reference.
 
 ## Runtime ownership
 
@@ -134,7 +133,8 @@ Database entries contain identity, type, date, dimensions, previews, source
 files, and mapped metadata. Optional fields stay absent when no source value
 exists. The native mapper preserves the legacy `similarityHash`, maps SigLIP
 data to `semanticEmbedding`, and keeps legacy face descriptors. A missing face
-model means `face-api` to the query executor. See the
+model means `face-api` to the query executor. The mapper reads old
+`*-similarity-embeddings.json` files for that hash. See the
 [database mapper](go/internal/database/build.go) and the
 [face omission test](go/internal/database/faces_test.go).
 

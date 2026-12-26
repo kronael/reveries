@@ -378,8 +378,6 @@ the workflow.
 - The `specs` directory holds the design records of planned work.
 - [BUGS.md](BUGS.md) is the open defect queue.
 - [INSTALL.md](INSTALL.md) covers installation.
-- [docs/MIGRATION.md](docs/MIGRATION.md) covers migration from MobileNet
-  similarity data to SigLIP embeddings.
 
 ## License and attribution
 

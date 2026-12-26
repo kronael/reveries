@@ -8,12 +8,6 @@ Built on:
     https://github.com/xemle
     The complete retained notice is in licenses/homegallery-MIT.txt.
 
-Architecture diagram conventions:
-  Cocoon AI <hello@cocoon-ai.com> (MIT)
-    https://github.com/Cocoon-AI/architecture-diagram-generator
-    Adapted from the architecture diagram guide, ported via Hermes Agent.
-    The bundled guide does not state a copyright year.
-
 Place names:
   GeoNames geographical database (CC BY 4.0)
     https://www.geonames.org/
