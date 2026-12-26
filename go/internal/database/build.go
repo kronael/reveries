@@ -27,13 +27,8 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-// DatabaseFileType reports the file type the current code writes.
-func DatabaseFileType() *common.GalleryFileType {
-	minVersion := "1.0.0"
-	return common.NewGalleryFileType(
-		"home-gallery/database@1.3.0", &minVersion,
-	)
-}
+// databaseType is the file type this code writes. It reads every version 1.
+const databaseType = "home-gallery/database@1.3.0"
 
 // BuildOptions identifies the indices, storage, output, and remote mappings.
 type BuildOptions struct {
@@ -162,7 +157,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		Type    string             `json:"type"`
 		Created string             `json:"created"`
 		Data    []*common.JSObject `json:"data"`
-	}{Type: DatabaseFileType().String(), Created: updated, Data: entries}
+	}{Type: databaseType, Created: updated, Data: entries}
 	data, err := json.Marshal(document)
 	if err != nil {
 		return BuildResult{}, err
@@ -226,7 +221,7 @@ func sameDatabaseEntries(previous []byte, entries []*common.JSObject) (bool, err
 	if err := json.Unmarshal(previous, &document); err != nil {
 		return false, err
 	}
-	if !DatabaseFileType().IsCompatibleType(document.Type) {
+	if !strings.HasPrefix(document.Type, "home-gallery/database@1.") {
 		return false, fmt.Errorf("incompatible database type %q", document.Type)
 	}
 	want, err := json.Marshal(entries)

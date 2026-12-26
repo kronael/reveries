@@ -82,10 +82,6 @@ func isJSSpace(r rune) bool {
 	}
 }
 
-func jsNumberTruthy(value float64) bool {
-	return value != 0 && !math.IsNaN(value)
-}
-
 func jsNumberToString(value float64) string {
 	switch {
 	case math.IsNaN(value):

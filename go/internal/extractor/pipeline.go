@@ -910,8 +910,10 @@ func isFaces(status plugins.ServiceStatus, capability plugins.RemoteCapability) 
 // isOldFaces reports a stored result that the faces service now does better.
 // Results without a runtime version come from another detector and stay.
 func isOldFaces(data []byte, serviceVersion string) bool {
-	version := common.NewSemVer(serviceVersion)
-	if version.Major < 1 || version.Major == 1 && version.Minor < 3 {
+	var major, minor int
+	// A version that does not read keeps zeros, and the results stay.
+	_, _ = fmt.Sscanf(serviceVersion, "%d.%d", &major, &minor)
+	if major < 1 || major == 1 && minor < 3 {
 		return false
 	}
 	var artifact struct {
