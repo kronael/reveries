@@ -206,7 +206,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
 | `GET /api/suggest.json?browse=stories`, `browse=after` | [Story rows](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for), and the related stories at the end of one; `section` pages the pictures of a row | [Stories browse](go/cmd/reveries/browse_stories.go) |
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
-| `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/entry.go) |
+| `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date. `{id}` is the ID or its first 4 characters or more, when they fit one entry; a photo in Trash needs the full ID | [entry handler](go/cmd/reveries/entry.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/files.go), [secure file helper](go/internal/server/serve_file.go) |
 | `GET /api/sources/<index>/<file>` | Serves an allowed original of a downloadable source | [source handler](go/cmd/reveries/sources.go) |
 | `POST /api/zip` | Streams the visible query results or selected photos as a password-protected zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
@@ -1299,7 +1299,7 @@ release has final acceptance.
 
 | Command | Source-defined scope |
 | --- | --- |
-| `make test` | Race-enabled Go units, browser utility units, model-free Python units, and migration tests |
+| `make test` | Race-enabled Go units, browser utility units, and model-free Python units |
 | `make test-components` | Mounted React component tests |
 | `make e2e-local` | Three disposable whole flows with fresh imports, auth, prefix, source watch, tags, MCP, restart, and browser checks |
 | `make test-all` | Build, fast tests, server latency, component tests, disposable whole flows, real-model tests, and the model pipeline |
@@ -1343,8 +1343,7 @@ runtime.
 ### Model work stays behind HTTP
 
 Python owns the model libraries and weights. The HTTP boundary keeps those
-dependencies out of the gallery process. A deployment mounts only the
-sub-apps it names, so it loads only their models.
+dependencies out of the gallery process.
 
 ### Extensions stay explicit
 

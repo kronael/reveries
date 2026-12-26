@@ -77,20 +77,20 @@ entries. The latency gate measures cached answers and does not show it.
 ### RV170 — Inference runs on a custom service where a stock model server may do (2026-10-17)
 
 `inference-api` serves SigLIP (`siglip.py`), object detection (`objects.py`)
-and YuNet with SFace (`faces.py`) through about 500 lines of FastAPI adapters,
-and spec 2/3 adds Whisper. Stock model servers (Triton, TorchServe, BentoML,
+and YuNet with SFace (`faces.py`) through about 500 lines of FastAPI adapters.
+Stock model servers (Triton, TorchServe, BentoML,
 Infinity) serve several models from one configured server. Whether one of them
-runs all four models, on CPU, inside the 3 GiB limit, with less to maintain
+runs these models, on CPU, inside the 3 GiB limit, with less to maintain
 than the adapters, is not checked.
 
 - **Status:** deferred, long-term technical debt. The owner keeps
   the custom service for now and makes it one app with mounted sub-apps.
 - **Options:** (a) keep the custom service; (b) move the models to one stock
-  server and keep only thin Go-side clients; (c) mix, stock server for SigLIP
-  and Whisper, custom code for faces.
+  server and keep only thin Go-side clients; (c) mix, stock server for SigLIP,
+  custom code for faces.
 - **Default if nothing is decided:** (a).
 - **Fix:** Keep the mounted FastAPI app. Test one CPU server with the pinned
-  gallery models and proposed Whisper adapter against the current HTTP fixtures
+  gallery models against the current HTTP fixtures
   and 3 GiB RSS budget before proposing any migration.
 
 ### RV259 — A very large library needs more than 512 MiB (2026-12-26)

@@ -25,8 +25,9 @@ See [architecture](ARCHITECTURE.md), [operator and user flows](FLOWS.md),
 
 Go runs queries against one immutable gallery generation and returns thin
 search pages, suggestions, and individual entries. React renders those results
-and refreshes its loaded window after server events. There is no page or
-query-result cache. RV169 in [BUGS.md](BUGS.md) records the measured latency
+and refreshes its loaded window after server events. A bounded answer map keeps
+search pages until the next database
+([ARCHITECTURE.md](ARCHITECTURE.md#serving-generations)). RV169 in [BUGS.md](BUGS.md) records the measured latency
 gap at 100,000 entries.
 
 Node is required to build and test the browser. It is not part of the product
@@ -62,7 +63,7 @@ make right
 ```
 
 `make test` runs race-enabled Go, browser utility,
-model-free inference, and migration tests. The root targets also cover strict
+and model-free inference tests. The root targets also cover strict
 Go, Python, and React checks, component tests, and disposable whole flows.
 `make test-all` adds the build, server latency, component, whole-flow,
 real-model, and pipeline checks. The measured RV169 latency gap remains open.
