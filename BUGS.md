@@ -1,4 +1,13 @@
-No open defects.
+## Open
+
+### RV261 — A source disk that is not mounted drops its photos from the database (2026-12-26)
+
+A source folder that is an empty mount point reads as a folder without photos,
+so all of them leave the database until the disk is back. Previews, events and
+names stay.
+
+- **Severity:** low
+- **Status:** open, no fix yet: a person may also empty a folder on purpose.
 
 ## Long-term technical debt
 
