@@ -68,7 +68,6 @@ def demo_config(root: Path) -> dict:
     return {
         "baseDir": str(root),
         "configDir": str(root),
-        "configPrefix": "",
         "cacheDir": str(checked_path(root, "cache")),
         "sources": [
             {

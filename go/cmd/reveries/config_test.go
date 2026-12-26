@@ -234,6 +234,7 @@ func TestReadGalleryConfigRejectsRemovedKeys(t *testing.T) {
 		{"extractor.stream.printEntry", "extractor: {stream: {printEntry: false}}\n", "printEntry"},
 		{"server.openBrowser", "server: {openBrowser: false}\n", "openBrowser"},
 		{"server.api", "server: {api: {}}\n", "api"},
+		{"configPrefix", "configPrefix: x-\n", "configPrefix"},
 		{"webapp.disabled", "webapp: {disabled: [edit]}\n", "disabled"},
 		{"webapp.pages", "webapp: {pages: {disabled: [map]}}\n", "pages"},
 	}

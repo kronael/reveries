@@ -22,69 +22,22 @@ const NoConfigMessage = "No configuration could be found. " +
 
 var configFilenames = []string{"reveries.config.yml", "reveries.config.json"}
 
-var unreadVariables = map[string]string{
-	"REVERIES_ADD_LIMITS":            "",
-	"REVERIES_API_SERVER":            "write extractor.apiServer.url",
-	"REVERIES_API_SERVER_CONCURRENT": "",
-	"REVERIES_API_SERVER_TIMEOUT":    "write extractor.apiServer.timeout",
-	"REVERIES_AUTO_CONFIG":           "name the file with --config or REVERIES_CONFIG",
-	"REVERIES_CERT":                  "serve HTTPS with a reverse proxy",
-	"REVERIES_CHANGES_AFTER":         "pass --changes-after",
-	"REVERIES_CHECKSUM":              "",
-	"REVERIES_CHECKSUM_FROM":         "",
-	"REVERIES_CONCURRENT":            "write extractor.stream.concurrent",
-	"REVERIES_DATABASE":              "write database.file",
-	"REVERIES_DIRECTORY":             "write sources[].dir",
-	"REVERIES_DRY_RUN":               "pass --dry-run",
-	"REVERIES_EVENTS":                "write events.file",
-	"REVERIES_EXCLUDE":               "write sources[].excludes",
-	"REVERIES_EXCLUDE_FROM_FILE":     "write sources[].excludeFromFile",
-	"REVERIES_EXCLUDE_IF_PRESENT":    "write sources[].excludeIfPresent",
-	"REVERIES_FORCE":                 "pass --force",
-	"REVERIES_FULL_VERSION":          "pass --full-version",
-	"REVERIES_IMPORT_ON_START":       "",
-	"REVERIES_IMPORT_SOURCES":        "write server.importSources",
-	"REVERIES_INDEX":                 "write sources[].index",
-	"REVERIES_INITIAL":               "",
-	"REVERIES_IP_WHITELIST_RULE":     "write the rule in server.auth.rules",
-	"REVERIES_JOURNAL":               "",
-	"REVERIES_JSON":                  "",
-	"REVERIES_KEEP":                  "",
-	"REVERIES_KEEP_KNOWN":            "",
-	"REVERIES_KEY":                   "serve HTTPS with a reverse proxy",
-	"REVERIES_LIMIT":                 "",
-	"REVERIES_LOG_FILE":              "read the log from the console",
-	"REVERIES_LOG_FILE_LEVEL":        "read the log from the console",
-	"REVERIES_LOG_JSON_FORMAT":       "write logger[].format",
-	"REVERIES_LOG_LEVEL":             "write logger[].level",
-	"REVERIES_LONG":                  "pass --long",
-	"REVERIES_MAX_FILESIZE":          "write sources[].maxFileSize",
-	"REVERIES_PREFIX":                "write server.prefix or pass --prefix",
-	"REVERIES_PRINT_PORT":            "",
-	"REVERIES_REMOVE":                "",
-	"REVERIES_SKIP":                  "",
-	"REVERIES_SMALL_FILES":           "",
-	"REVERIES_SOURCE":                "pass --source",
-	"REVERIES_STORAGE":               "write storage.dir",
-	"REVERIES_UPDATE":                "",
-	"REVERIES_USER":                  "list the users in server.auth.usersFile",
-	"REVERIES_WATCH":                 "run reveries serve, which watches the sources",
-	"REVERIES_WATCH_DELAY":           "",
-	"REVERIES_WATCH_MAX_DELAY":       "",
-	"REVERIES_WATCH_POLL_INTERVAL":   "",
-	"REVERIES_WATCH_SOURCES":         "write server.watchSources",
+// readVariables are the REVERIES_ names the program or another part of the
+// project reads.
+var readVariables = []string{
+	"REVERIES_CACHE_DIR", "REVERIES_CONFIG", "REVERIES_CONFIG_DIR", "REVERIES_HOST",
+	"REVERIES_PORT", "REVERIES_READY_URL_FILE", "REVERIES_WEBAPP_DIR",
+	// compose, the image, the dev server and the tests
+	"REVERIES_BIN", "REVERIES_DATA", "REVERIES_GID", "REVERIES_IMAGE", "REVERIES_LATENCY",
+	"REVERIES_PASSWORD", "REVERIES_SERVER_URL", "REVERIES_TOKEN", "REVERIES_UID", "REVERIES_URL",
 }
 
-// CheckEnvironment refuses a set variable that nothing reads.
+// CheckEnvironment refuses a set REVERIES_ variable that nothing reads.
 func CheckEnvironment(env map[string]string) error {
-	for _, name := range slices.Sorted(maps.Keys(unreadVariables)) {
-		if env[name] == "" {
-			continue
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		if env[name] != "" && strings.HasPrefix(name, "REVERIES_") && !slices.Contains(readVariables, name) {
+			return fmt.Errorf("%s is not read: unset it and write the setting in the configuration file", name)
 		}
-		if instead := unreadVariables[name]; instead != "" {
-			return fmt.Errorf("%s is not read: unset it and %s", name, instead)
-		}
-		return fmt.Errorf("%s is not read: unset it", name)
 	}
 	return nil
 }
@@ -252,7 +205,7 @@ func checkTypes(config map[string]any) error {
 			return fmt.Errorf("%s is not a section: write its keys indented below it, or remove it", section.name)
 		}
 	}
-	for _, name := range []string{"baseDir", "configDir", "configPrefix", "cacheDir"} {
+	for _, name := range []string{"baseDir", "configDir", "cacheDir"} {
 		if _, ok := config[name].(string); config[name] != nil && !ok {
 			return fmt.Errorf("%s is not text: write it in quotes, or remove it", name)
 		}
@@ -325,9 +278,8 @@ func normalizeYAML(value any) any {
 }
 
 func expandDefaults(config map[string]any, env map[string]string) {
-	config["baseDir"] = cmp.Or(env["REVERIES_BASE_DIR"], strOf(config["baseDir"]), "~")
+	config["baseDir"] = cmp.Or(strOf(config["baseDir"]), "~")
 	config["configDir"] = cmp.Or(env["REVERIES_CONFIG_DIR"], strOf(config["configDir"]), "{baseDir}/.config/reveries")
-	config["configPrefix"] = cmp.Or(env["REVERIES_CONFIG_PREFIX"], strOf(config["configPrefix"]))
 	config["cacheDir"] = cmp.Or(env["REVERIES_CACHE_DIR"], strOf(config["cacheDir"]), "{baseDir}/.cache/reveries")
 
 	sources, _ := config["sources"].([]any)
@@ -342,7 +294,7 @@ func expandDefaults(config map[string]any, env map[string]string) {
 			}
 		}
 		expandedSources = append(expandedSources, withDefaults(source, map[string]any{
-			"index":            "{configDir}/{configPrefix}{basename(dir)}.idx",
+			"index":            "{configDir}/{basename(dir)}.idx",
 			"downloadable":     true,
 			"excludeIfPresent": ".galleryignore",
 		}))
@@ -353,10 +305,10 @@ func expandDefaults(config map[string]any, env map[string]string) {
 		"dir": "{cacheDir}/storage",
 	})
 	config["database"] = withDefaults(config["database"], map[string]any{
-		"file": "{configDir}/{configPrefix}database.db",
+		"file": "{configDir}/database.db",
 	})
 	config["events"] = withDefaults(config["events"], map[string]any{
-		"file": "{configDir}/{configPrefix}events.db",
+		"file": "{configDir}/events.db",
 	})
 
 	extractor, _ := config["extractor"].(map[string]any)
@@ -423,14 +375,12 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 	}
 
 	baseDir := inConfigDir(expandTilde(strOf(config["baseDir"])))
-	configPrefix := strOf(config["configPrefix"])
 
 	replaceVars := func(value string, configDir, cacheDir string) string {
 		replacer := strings.NewReplacer(
 			"{baseDir}", baseDir,
 			"{configDir}", configDir,
 			"{cacheDir}", cacheDir,
-			"{configPrefix}", configPrefix,
 		)
 		return expandTilde(replacer.Replace(value))
 	}
@@ -450,7 +400,7 @@ func resolvePaths(config map[string]any, configFileDir string, env map[string]st
 		resolved := resolveOne(value)
 		if strings.Contains(resolved, "{") {
 			return "", fmt.Errorf("%s %q has an unknown placeholder: write {baseDir}, {configDir}, "+
-				"{cacheDir}, {configPrefix} or the path itself", key, resolved)
+				"{cacheDir} or the path itself", key, resolved)
 		}
 		return resolved, nil
 	}

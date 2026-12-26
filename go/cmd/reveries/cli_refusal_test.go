@@ -83,7 +83,6 @@ func TestCLIRefusesAValueOfTheWrongType(t *testing.T) {
 		"pluginManager":        "pluginManager: text\n",
 		"baseDir":              "baseDir: 5\n",
 		"configDir":            "configDir: [a]\n",
-		"configPrefix":         "configPrefix: {a: b}\n",
 		"cacheDir":             "cacheDir: false\n",
 	}
 	for key, body := range tests {
@@ -226,24 +225,27 @@ func TestCLIRefusesAnExtraArgument(t *testing.T) {
 
 func TestCLIRefusesAVariableThatNothingReads(t *testing.T) {
 	tests := []struct {
-		name, instead string
-		args          []string
+		name string
+		args []string
 	}{
-		{"REVERIES_USER", "server.auth.usersFile", []string{"serve"}},
-		{"REVERIES_IP_WHITELIST_RULE", "server.auth.rules", []string{"run", "server"}},
-		{"REVERIES_DRY_RUN", "--dry-run", []string{"storage", "purge"}},
-		{"REVERIES_DRY_RUN", "--dry-run", []string{"export", "meta"}},
-		{"REVERIES_STORAGE", "storage.dir", []string{"run", "import"}},
-		{"REVERIES_DATABASE", "database.file", []string{"serve"}},
-		{"REVERIES_EVENTS", "events.file", []string{"serve"}},
-		{"REVERIES_PREFIX", "server.prefix", []string{"serve"}},
-		{"REVERIES_IMPORT_SOURCES", "server.importSources", []string{"serve"}},
-		{"REVERIES_WATCH_SOURCES", "server.watchSources", []string{"serve"}},
-		{"REVERIES_API_SERVER", "extractor.apiServer.url", []string{"serve"}},
-		{"REVERIES_LOG_LEVEL", "logger[].level", []string{"serve"}},
-		{"REVERIES_AUTO_CONFIG", "REVERIES_CONFIG", []string{"plugin", "list"}},
-		{"REVERIES_SOURCE", "--source", []string{"run", "init"}},
-		{"REVERIES_SKIP", "unset it", []string{"run", "import"}},
+		{"REVERIES_USER", []string{"serve"}},
+		{"REVERIES_IP_WHITELIST_RULE", []string{"run", "server"}},
+		{"REVERIES_DRY_RUN", []string{"storage", "purge"}},
+		{"REVERIES_DRY_RUN", []string{"export", "meta"}},
+		{"REVERIES_STORAGE", []string{"run", "import"}},
+		{"REVERIES_DATABASE", []string{"serve"}},
+		{"REVERIES_EVENTS", []string{"serve"}},
+		{"REVERIES_PREFIX", []string{"serve"}},
+		{"REVERIES_IMPORT_SOURCES", []string{"serve"}},
+		{"REVERIES_WATCH_SOURCES", []string{"serve"}},
+		{"REVERIES_API_SERVER", []string{"serve"}},
+		{"REVERIES_LOG_LEVEL", []string{"serve"}},
+		{"REVERIES_AUTO_CONFIG", []string{"plugin", "list"}},
+		{"REVERIES_SOURCE", []string{"run", "init"}},
+		{"REVERIES_SKIP", []string{"run", "import"}},
+		{"REVERIES_BASE_DIR", []string{"serve"}},
+		{"REVERIES_CONFIG_PREFIX", []string{"serve"}},
+		{"REVERIES_MISSPELLED", []string{"serve"}},
 	}
 	for _, test := range tests {
 		runtime := testCLIRuntime(t)
@@ -251,13 +253,15 @@ func TestCLIRefusesAVariableThatNothingReads(t *testing.T) {
 		runtime.env[test.name] = "1"
 		err := runCLI(context.Background(), test.args, runtime)
 		if err == nil || !strings.Contains(err.Error(), test.name+" is not read") ||
-			!strings.Contains(err.Error(), test.instead) {
+			!strings.Contains(err.Error(), "configuration file") {
 			t.Errorf("%s %v: %v", test.name, test.args, err)
 		}
 	}
 	runtime := testCLIRuntime(t)
 	writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"), "sources: []\n")
-	runtime.env["REVERIES_TOKEN"] = "1"
+	for _, name := range []string{"REVERIES_DATA", "REVERIES_IMAGE", "REVERIES_UID", "REVERIES_TOKEN"} {
+		runtime.env[name] = "1"
+	}
 	runtime.serve = func(serverLaunch) error { return nil }
 	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil {
 		t.Errorf("a variable of another program: %v", err)
