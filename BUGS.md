@@ -6,11 +6,19 @@ The web shows a photo's time in the zone of the browser
 (`packages/webapp/src/utils/format.ts`), while the server groups days in UTC
 (`dayQuery` in `go/cmd/reveries/list_name.go`). A photo of
 `2024-02-12T23:30Z` reads 13 February in Prague, and its date in Details opens
-`12 February 2024`. Read from the code, not reproduced.
+`12 February 2024`. `dayQuery` answers day 12 and `en-GB` in `Europe/Prague`
+prints 13 February.
+
+A link that asks for the hours of the displayed day has to join two UTC days:
+`(year:2024 month:02 day:12 hour>=23) or (year:2024 month:02 day:13 hour<23)`.
+`listName` gives that list its query text as the title. Titling it needs a new
+server rule that reads a local day out of such hour ranges, with `minute`
+terms in half-hour zones and 23 or 25 hours at a clock change. The day lists of
+Browse and Similar group by the UTC day too.
 
 - **Severity:** low
-- **Status:** open: showing UTC would shift the hour of every phone photo, so a
-  fix has to group by the local day of the photo.
+- **Status:** open: showing UTC would shift the hour of every phone photo, and
+  the hour-range link needs the new title rule.
 
 ### RV264 — Ctrl-C during the last photo of an import exits 1, not 130 (2026-12-26)
 
