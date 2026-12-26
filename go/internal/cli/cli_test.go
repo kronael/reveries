@@ -1235,7 +1235,7 @@ func TestGeoReverseDefaultsResolveOffline(t *testing.T) {
 		return config["extractor"].(map[string]any)["geoReverse"].(map[string]any)
 	}
 	defaults := geoReverse(`{}`)
-	if defaults["url"] != "" || defaults["geonames"] != "/home/tester/.config/reveries/geonames" {
+	if defaults["geonames"] != "/home/tester/.config/reveries/geonames" {
 		t.Errorf("defaults = %v", defaults)
 	}
 	if got := geoReverse(`{"extractor":{"geoReverse":{"geonames":"./geo"}}}`)["geonames"]; got != "/base/geo" {

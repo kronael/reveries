@@ -51,9 +51,7 @@ func ExpandConfigDefaults(
 		"ext":         "mp4",
 	})
 	expanded["geoReverse"] = withDefaults(extractor["geoReverse"], map[string]any{
-		"url":             "",
-		"geonames":        "{configDir}/geonames",
-		"addressLanguage": "en",
+		"geonames": "{configDir}/geonames",
 	})
 	expanded["apiServer"] = withDefaults(extractor["apiServer"], map[string]any{
 		"url":        "http://127.0.0.1:3001",

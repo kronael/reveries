@@ -181,15 +181,6 @@ func AllCommands() []Command {
 					Describe: "Limit amount of entry processing. 0 for no limit",
 				},
 				{
-					Name:     "geo-server",
-					Describe: "Geo address server url",
-				},
-				{
-					Name:     "geo-address-language",
-					Array:    true,
-					Describe: "Preferred address languages for geo code reverse lookups",
-				},
-				{
 					Name:     "journal",
 					String:   true,
 					Describe: "File index journal suffix",

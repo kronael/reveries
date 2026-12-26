@@ -61,11 +61,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 			Arg: "useNative", Path: "extractor.useNative",
 			Transform: ArgTransformSplitList,
 		},
-		{Arg: "geoServer", Path: "extractor.geoReverse.url"},
-		{
-			Arg: "geoAddressLanguage", Path: "extractor.geoReverse.addressLanguage",
-			Transform: ArgTransformSplitList,
-		},
 	},
 	"storage": {
 		{Arg: "index", Path: "fileIndex.files"},

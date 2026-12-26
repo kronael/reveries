@@ -343,7 +343,7 @@ func TestExtractorOptionsMapGeoNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if options.GeoNames != "/data/geonames" || options.GeoURL != "" {
-		t.Fatalf("GeoNames=%q GeoURL=%q", options.GeoNames, options.GeoURL)
+	if options.GeoNames != "/data/geonames" {
+		t.Fatalf("GeoNames=%q", options.GeoNames)
 	}
 }

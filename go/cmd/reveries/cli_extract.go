@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/extractor"
@@ -115,9 +114,7 @@ type configuredExtractor struct {
 		CustomFFmpegArgs []string `json:"customFfmpegArgs"`
 	} `json:"video"`
 	GeoReverse struct {
-		URL             string `json:"url"`
-		GeoNames        string `json:"geonames"`
-		AddressLanguage any    `json:"addressLanguage"`
+		GeoNames string `json:"geonames"`
 	} `json:"geoReverse"`
 	APIServer struct {
 		URL        string   `json:"url"`
@@ -140,23 +137,6 @@ func extractorOptionsFromConfig(
 	for _, size := range configured.Image.PreviewSizes {
 		sizes = append(sizes, int(size))
 	}
-	languages := []string{}
-	configuredLanguages := []string{}
-	switch value := configured.GeoReverse.AddressLanguage.(type) {
-	case string:
-		configuredLanguages = strings.Split(value, ",")
-	case []any:
-		for _, item := range value {
-			if language, ok := item.(string); ok {
-				configuredLanguages = append(configuredLanguages, language)
-			}
-		}
-	}
-	for _, language := range configuredLanguages {
-		if language = strings.TrimSpace(language); language != "" {
-			languages = append(languages, language)
-		}
-	}
 	return extractor.PipelineOptions{
 		ChecksumFrom: minimumChecksumDate,
 		Excludes:     configured.Excludes, ExcludeFromFile: configured.ExcludeFromFile,
@@ -168,7 +148,7 @@ func extractorOptionsFromConfig(
 		VideoEncoder: configured.Video.VideoEncoder, VideoPreset: configured.Video.Preset,
 		VideoProfile: configured.Video.Profile, VideoLevel: configured.Video.Level,
 		AddFFmpegArgs: configured.Video.AddFFmpegArgs, CustomFFmpegArgs: configured.Video.CustomFFmpegArgs,
-		GeoURL: configured.GeoReverse.URL, GeoNames: configured.GeoReverse.GeoNames, GeoLanguages: languages,
+		GeoNames:         configured.GeoReverse.GeoNames,
 		RemoteConcurrent: int(configured.APIServer.Concurrent), DisabledCapabilities: configured.APIServer.Disable,
 	}, nil
 }

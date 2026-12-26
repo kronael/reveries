@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,8 +81,6 @@ type PipelineOptions struct {
 	VideoLevel           string
 	AddFFmpegArgs        []string
 	CustomFFmpegArgs     []string
-	GeoURL               string
-	GeoLanguages         []string
 	GeoNames             string
 	ExifTool             string
 	FFProbe              string
@@ -100,7 +96,6 @@ type PipelineOptions struct {
 	LateRemote           bool
 	Now                  func() time.Time
 	remoteSlots          chan struct{}
-	geo                  *geoCoordinator
 	places               geoPlaces
 	extractors           []plugins.Extractor
 }
@@ -132,19 +127,13 @@ type extractionResult struct {
 	failures []Failure
 }
 
-type geoCoordinator struct {
-	mutex   sync.Mutex
-	last    time.Time
-	limited bool
-}
-
 // RunPipeline performs deterministic phased extraction and only publishes successful caches.
 func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, error) {
 	if options.StorageDir == "" {
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
 	setPipelineDefaults(&options)
-	if options.GeoURL == "" && options.GeoNames != "" && !options.MissingRemote {
+	if options.GeoNames != "" && !options.MissingRemote {
 		if err := ensureGeoNames(ctx, options.GeoNames); err != nil {
 			return PipelineResult{}, err
 		}
@@ -165,7 +154,6 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		}
 	}
 	options.remoteSlots = make(chan struct{}, options.RemoteConcurrent)
-	options.geo = &geoCoordinator{}
 	excludes, err := extractionExcludes(options.Excludes, options.ExcludeFromFile)
 	if err != nil {
 		return PipelineResult{}, err
@@ -270,9 +258,6 @@ func setPipelineDefaults(options *PipelineOptions) {
 	}
 	if options.VideoLevel == "" {
 		options.VideoLevel = "3.0"
-	}
-	if len(options.GeoLanguages) == 0 {
-		options.GeoLanguages = []string{"en"}
 	}
 	if options.RemoteConcurrent <= 0 {
 		options.RemoteConcurrent = 5
@@ -926,8 +911,8 @@ func extractVibrant(ctx context.Context, options PipelineOptions, entry *storage
 	return writeArtifact(entry, options.StorageDir, VibrantSuffix, value)
 }
 
-func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Entry) error {
-	if options.GeoURL == "" && options.places == nil || hasSuffix(entry.Files, entry.SHA1Sum, GeoReverseSuffix) {
+func extractGeo(_ context.Context, options PipelineOptions, entry *storage.Entry) error {
+	if options.places == nil || hasSuffix(entry.Files, entry.SHA1Sum, GeoReverseSuffix) {
 		return nil
 	}
 	raw, ok := entry.Meta.Get("exif")
@@ -943,65 +928,17 @@ func extractGeo(ctx context.Context, options PipelineOptions, entry *storage.Ent
 	if !ok {
 		return nil
 	}
-	if options.GeoURL == "" {
-		// ParseGeoPosition validated both numbers
-		latitude, _ := strconv.ParseFloat(parsed.Latitude, 64)
-		longitude, _ := strconv.ParseFloat(parsed.Longitude, 64)
-		place, found := options.places.best(latitude, longitude)
-		if !found {
-			return nil
-		}
-		return writeArtifact(entry, options.StorageDir, GeoReverseSuffix, geoArtifact{
-			AddressType: "city",
-			Address:     geoAddress{Country: place.country, State: place.state, City: place.city},
-		})
+	// ParseGeoPosition validated both numbers
+	latitude, _ := strconv.ParseFloat(parsed.Latitude, 64)
+	longitude, _ := strconv.ParseFloat(parsed.Longitude, 64)
+	place, found := options.places.best(latitude, longitude)
+	if !found {
+		return nil
 	}
-	coordinator := options.geo
-	if coordinator == nil {
-		coordinator = &geoCoordinator{}
-	}
-	coordinator.mutex.Lock()
-	defer coordinator.mutex.Unlock()
-	if coordinator.limited {
-		return errors.New("geo reverse unavailable after HTTP 429")
-	}
-	if wait := time.Until(coordinator.last.Add(time.Second)); wait > 0 {
-		timer := time.NewTimer(wait)
-		defer timer.Stop()
-		select {
-		case <-timer.C:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	coordinator.last = time.Now()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, GeoURL(options.GeoURL, parsed), nil)
-	if err != nil {
-		return err
-	}
-	request.Header.Set("User-Agent", "home-gallery/1.0.0")
-	request.Header.Set("Accept-Language", AcceptLanguage(options.GeoLanguages))
-	client := &http.Client{Timeout: min(options.ToolTimeout, 4*time.Second)}
-	response, err := client.Do(request)
-	if err != nil {
-		return err
-	}
-	defer response.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(response.Body, 4<<20))
-	if err != nil {
-		return err
-	}
-	if !IsGeoResponseSuccessful(response.StatusCode) {
-		if response.StatusCode == GeoBandwidthLimit {
-			coordinator.limited = true
-		}
-		return fmt.Errorf("geo reverse status %d: %s", response.StatusCode, strings.TrimSpace(string(body)))
-	}
-	var value any
-	if err := json.Unmarshal(body, &value); err != nil {
-		return err
-	}
-	return writeArtifact(entry, options.StorageDir, GeoReverseSuffix, value)
+	return writeArtifact(entry, options.StorageDir, GeoReverseSuffix, geoArtifact{
+		AddressType: "city",
+		Address:     geoAddress{Country: place.country, State: place.state, City: place.city},
+	})
 }
 
 func normalizeExifGPS(tags map[string]any) {

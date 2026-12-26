@@ -11,24 +11,6 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-func TestAcceptLanguageBuildsQualityValues(t *testing.T) {
-	tests := []struct {
-		languages []string
-		want      string
-	}{
-		{languages: []string{"en"}, want: "en,*;q=0.5"},
-		{languages: []string{"en", "de"}, want: "en,de;q=0.8,*;q=0.5"},
-		{languages: []string{"de", "en", "fr"}, want: "de,en;q=0.8,fr;q=0.7,*;q=0.5"},
-		{languages: nil, want: "*;q=0.5"},
-	}
-
-	for _, test := range tests {
-		if got := AcceptLanguage(test.languages); got != test.want {
-			t.Errorf("AcceptLanguage(%v) = %q, want %q", test.languages, got, test.want)
-		}
-	}
-}
-
 func TestParseGeoPositionFormatsAndValidates(t *testing.T) {
 	tests := []struct {
 		position  string
@@ -61,28 +43,6 @@ func TestParseGeoPositionFormatsAndValidates(t *testing.T) {
 		if test.longitude != "" && parsed.Longitude != test.longitude {
 			t.Errorf("ParseGeoPosition(%q) lon = %q, want %q",
 				test.position, parsed.Longitude, test.longitude)
-		}
-	}
-}
-
-func TestGeoURLCarriesTheFixedCoordinates(t *testing.T) {
-	position := GeoPosition{Latitude: "48.1000000", Longitude: "11.5000000"}
-	want := "http://geo.test/reverse?format=jsonv2&lat=48.1000000" +
-		"&lon=11.5000000&polygon_geojson=1"
-	if got := GeoURL("http://geo.test", position); got != want {
-		t.Errorf("GeoURL = %q, want %q", got, want)
-	}
-}
-
-func TestIsGeoResponseSuccessfulAcceptsInformational(t *testing.T) {
-	for _, status := range []int{100, 200, 204, 299} {
-		if !IsGeoResponseSuccessful(status) {
-			t.Errorf("%d rejected", status)
-		}
-	}
-	for _, status := range []int{99, 300, 404, 429, 500} {
-		if IsGeoResponseSuccessful(status) {
-			t.Errorf("%d accepted", status)
 		}
 	}
 }

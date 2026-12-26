@@ -146,35 +146,10 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "url": {
-              "type": "string",
-              "default": "",
-              "description": "Nominatim-compatible reverse geocoding server. Empty resolves place names offline from geonames"
-            },
             "geonames": {
               "type": "string",
               "default": "{configDir}/geonames",
-              "description": "Directory with the GeoNames cities500.txt, admin1CodesASCII.txt and countryInfo.txt. Empty turns place names off when url is empty"
-            },
-            "addressLanguage": {
-              "description": "Preffered address language of geo code reverse lookups",
-              "default": "en",
-              "anyOf": [
-                {
-                  "description": "Comma separated list of languages",
-                  "type": "string",
-                  "examples": [
-                    "en",
-                    "en,de"
-                  ]
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              ]
+              "description": "Directory with the GeoNames cities500.txt, admin1CodesASCII.txt and countryInfo.txt. Empty turns place names off"
             }
           }
         },
