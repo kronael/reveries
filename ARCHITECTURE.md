@@ -285,7 +285,8 @@ and log the error. See [reload logic](go/cmd/reveries/reload.go) and
 ## Authentication and access scope
 
 A gallery without users has no gate and allows every request. The development
-example is therefore an open instance. With users, from `server.auth.users` or
+example is therefore an open instance. A `server.auth` section without users stops
+the start, unless it only sets the view of `server.auth.public.filter`. With users, from `server.auth.users` or
 the users file, the gate covers the browser, APIs, files, source downloads,
 text embedding, MCP, and the account and admin pages. Static assets, health and
 readiness checks, the policies and the sign-in routes stay open. Password and

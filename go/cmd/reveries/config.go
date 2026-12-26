@@ -411,9 +411,10 @@ func (config *galleryConfig) validateAuth() error {
 		)
 	}
 	if len(auth.Users) == 0 && auth.UsersFile == "" {
-		if len(auth.Rules) > 0 || auth.Google != nil || auth.Facebook != nil || auth.OIDC != nil {
-			return errors.New("server.auth has rules or a sign-in provider but no users," +
-				" so the gallery would be open to everyone: set server.auth.usersFile")
+		if config.publicFilter() == nil || len(auth.Rules) > 0 ||
+			auth.Google != nil || auth.Facebook != nil || auth.OIDC != nil {
+			return errors.New("server.auth has no users, so the gallery would be open to everyone:" +
+				" set server.auth.usersFile, or remove server.auth")
 		}
 		return nil
 	}

@@ -115,6 +115,26 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"no users", "open to everyone", "server.auth.usersFile"},
 		},
 		{
+			"empty users file name",
+			"server: {auth: {usersFile: ''}}\n",
+			[]string{"no users", "open to everyone", "server.auth.usersFile"},
+		},
+		{
+			"trusted proxies without users",
+			"server: {auth: {trustedProxies: [127.0.0.1]}}\n",
+			[]string{"no users", "open to everyone", "server.auth.usersFile"},
+		},
+		{
+			"empty user list",
+			"server: {auth: {users: []}}\n",
+			[]string{"no users", "open to everyone", "server.auth.usersFile"},
+		},
+		{
+			"public without a filter or users",
+			"server: {auth: {public: {}}}\n",
+			[]string{"no users", "open to everyone", "server.auth.usersFile"},
+		},
+		{
 			"rule value",
 			"server: {auth: {users: [{username: a, password: b}], rules: [{type: allow, value: lan}]}}\n",
 			[]string{"server.auth.rules[0].value", `"lan"`},
@@ -177,6 +197,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
     users: [{username: a, password: b, filter: 'year > 2020'}]
     public: {filter: 'tag:x'}
 `},
+		{"public view without users", "server: {auth: {public: {filter: 'tag:x'}}}\n"},
 		{"every webapp key", `webapp:
   title: T
 `},
