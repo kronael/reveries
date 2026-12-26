@@ -155,9 +155,8 @@ func (executor *QueryExecutor) Preparers() []QueryPreparer {
 
 // QueryResult is what a query selected, and how it read the query.
 type QueryResult struct {
-	Entries     []*query.Entry
-	QueryAST    *query.Node
-	Stringified string
+	Entries  []*query.Entry
+	QueryAST *query.Node
 	// Notice says what a query could not do, for the person who asked.
 	Notice string
 }
@@ -251,7 +250,6 @@ func (executor *QueryExecutor) Execute(
 	}
 
 	ast = query.TransformAST(ast, proxy, executor.TransformRules(), query.SimplifyRules)
-	stringified, _ := query.StringifyAST(ast).(string)
 
 	for _, preparer := range executor.Preparers() {
 		if err := preparer.PrepareQuery(ctx, ast, proxy); err != nil {
@@ -293,5 +291,5 @@ func (executor *QueryExecutor) Execute(
 		}
 	}
 	notice, _ := queryContext.Plugin["notice"].(string)
-	return &QueryResult{Entries: sorted, QueryAST: ast, Stringified: stringified, Notice: notice}, nil
+	return &QueryResult{Entries: sorted, QueryAST: ast, Notice: notice}, nil
 }

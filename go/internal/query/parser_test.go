@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestParseAndStringifyCorpus(t *testing.T) {
+func TestParseCorpus(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -47,9 +47,6 @@ func TestParseAndStringifyCorpus(t *testing.T) {
 			}
 			if string(raw) != test.raw {
 				t.Fatalf("raw AST mismatch\n got: %s\nwant: %s", raw, test.raw)
-			}
-			if got := StringifyAST(ast); got != test.text {
-				t.Fatalf("string mismatch\n got: %q\nwant: %q", got, test.text)
 			}
 		})
 	}
@@ -209,9 +206,9 @@ func TestEmptyParseReturnsSharedMutableSingleton(t *testing.T) {
 	if first != second {
 		t.Fatal("empty queries did not return the shared singleton")
 	}
-	StringifyAST(first)
-	if !second.HasData || !second.Value.(*Node).HasData {
-		t.Fatal("shared singleton did not retain stringify mutation")
+	first.Col = 99
+	if second.Col != 99 {
+		t.Fatal("shared singleton did not retain mutation")
 	}
 }
 

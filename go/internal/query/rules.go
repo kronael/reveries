@@ -1,6 +1,7 @@
 package query
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -268,7 +269,7 @@ func createID(node *Node) string {
 	}
 	if node.HasDirection {
 		if _, undefined := node.Direction.(Undefined); !undefined {
-			properties["direction"] = javascriptString(node.Direction)
+			properties["direction"] = fmt.Sprint(node.Direction)
 		}
 	}
 
@@ -290,7 +291,7 @@ func createID(node *Node) string {
 		properties["value"] = strings.Join(ids, ",")
 	default:
 		if node.HasValue && common.JSTruthy(value) {
-			properties["value"] = "'" + javascriptString(value) + "'"
+			properties["value"] = "'" + fmt.Sprint(value) + "'"
 		}
 	}
 

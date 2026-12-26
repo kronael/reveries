@@ -146,7 +146,7 @@ func TestSemanticTransformsATermIntoAComparison(t *testing.T) {
 		`dog`:                          `dog`,
 	}
 	for text, want := range cases {
-		got, _ := query.StringifyAST(transformed(t, text)).(string)
+		got := formatAST(transformed(t, text))
 		if !strings.HasPrefix(got, want) {
 			t.Errorf("%s transforms to %q, want %q", text, got, want)
 		}

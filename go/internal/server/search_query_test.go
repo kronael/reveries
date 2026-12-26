@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +10,60 @@ import (
 
 	"github.com/kronael/reveries/go/internal/query"
 )
+
+func formatAST(node *query.Node) string {
+	if node == nil {
+		return ""
+	}
+	join := func(sep string) string {
+		children, _ := node.Value.([]*query.Node)
+		parts := make([]string, len(children))
+		for i, child := range children {
+			parts[i] = formatAST(child)
+		}
+		return strings.Join(parts, sep)
+	}
+	child := func() string {
+		c, _ := node.Value.(*query.Node)
+		return formatAST(c)
+	}
+	switch node.Type {
+	case "query":
+		out := ""
+		if node.HasValue {
+			out = child()
+		}
+		if node.HasOrderBy && node.OrderBy != nil {
+			if out != "" {
+				out += " "
+			}
+			out += formatAST(node.OrderBy)
+		}
+		return out
+	case "and", "or", "terms":
+		return node.Type + "(" + join(", ") + ")"
+	case "not":
+		return "not(" + child() + ")"
+	case "keyValue":
+		return node.Key + ":" + child()
+	case "cmp":
+		return node.Key + " " + node.Operation + " " + child()
+	case "text":
+		return fmt.Sprintf(`"%v"`, node.Value)
+	case "value", "orderKey":
+		return fmt.Sprint(node.Value)
+	case "orderBy":
+		out := "orderBy(" + child() + ")"
+		if dir, ok := node.Direction.(string); ok && dir != "" {
+			out += " " + dir
+		}
+		return out
+	case "noop":
+		return ""
+	default:
+		return node.Type
+	}
+}
 
 func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 	stub := newEmbeddingStub(t, map[string]stubAnswer{
@@ -44,8 +99,8 @@ func TestSearchTransformsBareTextWithoutChangingDatabaseQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(plain.Stringified, "words") || len(stub.calls()) != 1 {
-		t.Fatalf("database query changed: %s", plain.Stringified)
+	if strings.Contains(formatAST(plain.QueryAST), "words") || len(stub.calls()) != 1 {
+		t.Fatalf("database query changed: %s", formatAST(plain.QueryAST))
 	}
 }
 
@@ -65,7 +120,7 @@ func TestSearchTransformsKeepBooleanStructure(t *testing.T) {
 		queryContext.Plugin["search"] = true
 		executor := newSemanticExecutor(t, "", time.Second)
 		got := query.TransformAST(query.CloneAST(node), queryContext, executor.TransformRules(), query.SimplifyRules)
-		if value := query.StringifyAST(got); value != want {
+		if value := formatAST(got); value != want {
 			t.Errorf("%q = %s, want %s", text, value, want)
 		}
 	}

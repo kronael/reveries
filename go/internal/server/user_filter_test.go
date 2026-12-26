@@ -39,14 +39,14 @@ func TestUsersWithoutAPublicFilterLeaveAnonymousNothing(t *testing.T) {
 	anonymous, err := executor.Execute(
 		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "anonymous"}, silent),
 	)
-	if err != nil || anonymous.Stringified != "and(id = 0, not(id = 0), not(tag = hidden))" {
-		t.Errorf("anonymous: %q, %v", anonymous.Stringified, err)
+	if err != nil || formatAST(anonymous.QueryAST) != "and(id = 0, not(id = 0), not(tag = hidden))" {
+		t.Errorf("anonymous: %q, %v", formatAST(anonymous.QueryAST), err)
 	}
 	named, err := executor.Execute(
 		t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: "a"}, silent),
 	)
-	if err != nil || named.Stringified != "not(tag = hidden)" {
-		t.Errorf("a: %q, %v", named.Stringified, err)
+	if err != nil || formatAST(named.QueryAST) != "not(tag = hidden)" {
+		t.Errorf("a: %q, %v", formatAST(named.QueryAST), err)
 	}
 }
 
@@ -118,15 +118,15 @@ func TestUserFilterLeavesAQueryWithoutARequestAlone(t *testing.T) {
 		result, err := executor.Execute(
 			t.Context(), nil, "", NewQueryContext(request, silent),
 		)
-		if err != nil || result.Stringified != "" {
-			t.Errorf("%v: %q, %v", request, result.Stringified, err)
+		if err != nil || formatAST(result.QueryAST) != "" {
+			t.Errorf("%v: %q, %v", request, formatAST(result.QueryAST), err)
 		}
 	}
 	result, err := executor.Execute(
 		t.Context(), nil, "dog", NewQueryContext(&PluginRequest{Username: "agent"}, silent),
 	)
-	if err != nil || result.Stringified != "and(not(object = boat), not(tag = hidden), dog)" {
-		t.Errorf("agent: %q, %v", result.Stringified, err)
+	if err != nil || formatAST(result.QueryAST) != "and(not(object = boat), not(tag = hidden), dog)" {
+		t.Errorf("agent: %q, %v", formatAST(result.QueryAST), err)
 	}
 }
 

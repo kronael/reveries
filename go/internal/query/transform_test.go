@@ -1,9 +1,65 @@
 package query
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
+
+func formatAST(node *Node) string {
+	if node == nil {
+		return ""
+	}
+	join := func(sep string) string {
+		children, _ := node.Value.([]*Node)
+		parts := make([]string, len(children))
+		for i, child := range children {
+			parts[i] = formatAST(child)
+		}
+		return strings.Join(parts, sep)
+	}
+	child := func() string {
+		c, _ := node.Value.(*Node)
+		return formatAST(c)
+	}
+	switch node.Type {
+	case "query":
+		out := ""
+		if node.HasValue {
+			out = child()
+		}
+		if node.HasOrderBy && node.OrderBy != nil {
+			if out != "" {
+				out += " "
+			}
+			out += formatAST(node.OrderBy)
+		}
+		return out
+	case "and", "or", "terms":
+		return node.Type + "(" + join(", ") + ")"
+	case "not":
+		return "not(" + child() + ")"
+	case "keyValue":
+		return node.Key + ":" + child()
+	case "cmp":
+		return node.Key + " " + node.Operation + " " + child()
+	case "text":
+		return fmt.Sprintf(`"%v"`, node.Value)
+	case "value", "orderKey":
+		return fmt.Sprint(node.Value)
+	case "orderBy":
+		out := "orderBy(" + child() + ")"
+		if dir, ok := node.Direction.(string); ok && dir != "" {
+			out += " " + dir
+		}
+		return out
+	case "noop":
+		return ""
+	default:
+		return node.Type
+	}
+}
 
 func transformed(t *testing.T, text string) *Node {
 	t.Helper()
@@ -43,7 +99,7 @@ func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 		"":                       "",
 	}
 	for text, want := range tests {
-		got, _ := StringifyAST(transformed(t, text)).(string)
+		got := formatAST(transformed(t, text))
 		if got != want {
 			t.Errorf("%q: got %q, want %q", text, got, want)
 		}
@@ -52,7 +108,7 @@ func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 
 func TestTransformASTDoesNotTouchTheParsedEmptyQuery(t *testing.T) {
 	before, _ := marshalJSON(emptyQuery)
-	StringifyAST(transformed(t, ""))
+	formatAST(transformed(t, ""))
 	if after, _ := marshalJSON(emptyQuery); string(after) != string(before) {
 		t.Errorf("the shared empty query was rewritten: %s, was %s", after, before)
 	}
@@ -135,8 +191,8 @@ func TestCloneASTCopiesTheWholeTree(t *testing.T) {
 	clone := CloneAST(original)
 	clone.Value.(*Node).Value.([]*Node)[0].Value = "changed"
 	clone.OrderBy.Direction = "asc"
-	got, _ := StringifyAST(original).(string)
-	want, _ := StringifyAST(parseClone(t, "a and (b or c) order by width")).(string)
+	got := formatAST(original)
+	want := formatAST(parseClone(t, "a and (b or c) order by width"))
 	if got != want {
 		t.Errorf("the original was changed: %q, want %q", got, want)
 	}

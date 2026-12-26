@@ -29,9 +29,6 @@ type Node struct {
 	Col    int
 	Offset int `json:"-"`
 
-	Data    string
-	HasData bool
-
 	// Filter, Score and Sort are what Assemble derives from the node; they
 	// are not part of its JSON form.
 	Filter func(entry *Entry) (bool, error)
@@ -195,11 +192,6 @@ func (node *Node) MarshalJSON() ([]byte, error) {
 	}
 	if err := write("col", node.Col); err != nil {
 		return nil, err
-	}
-	if node.HasData {
-		if err := write("data", node.Data); err != nil {
-			return nil, err
-		}
 	}
 	buffer.WriteByte('}')
 	return buffer.Bytes(), nil

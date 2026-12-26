@@ -2,6 +2,7 @@ package query
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -137,7 +138,7 @@ func displayValue(node *Node) string {
 	if value == nil {
 		return "undefined"
 	}
-	return javascriptString(value.Value)
+	return fmt.Sprint(value.Value)
 }
 
 func assembleCompare(node *Node, context *Context) error {

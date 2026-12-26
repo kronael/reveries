@@ -201,9 +201,6 @@ func TestQueryExecutorRunsEveryPhase(t *testing.T) {
 	if got := idsOf(result.Entries); !slices.Equal(got, []string{"b", "c"}) {
 		t.Errorf("ids = %v", got)
 	}
-	if result.Stringified != "width > 10 orderBy(width) asc" {
-		t.Errorf("stringified = %q", result.Stringified)
-	}
 	if got := idsOf(entries); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("the caller's entries were reordered: %v", got)
 	}
@@ -237,7 +234,9 @@ func TestQueryExecutorAppliesPluginRulesAndPreparers(t *testing.T) {
 			},
 		}}},
 		preparerPlugin{basePlugin{"prepare", 20}, func(ast *query.Node, _ *query.Context) error {
-			prepared, _ = query.StringifyAST(ast).(string)
+			if value, ok := ast.Value.(*query.Node); ok {
+				prepared, _ = value.Value.(string)
+			}
 			return nil
 		}},
 	})
