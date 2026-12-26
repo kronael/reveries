@@ -26,7 +26,7 @@ export function Details() {
     {dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
-    {route.query && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
+    {route.query && !entry.inTrash && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
     {place && <p>{place}</p>}
     {hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({
       lat: String(entry.latitude), lng: String(entry.longitude), zoom: '14', q: route.query,
@@ -39,8 +39,8 @@ export function Details() {
         : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>
     {showAnnotations && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
-      {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} <button
-        onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button></p>)}
+      {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} {!entry.inTrash && <button
+        onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button>}</p>)}
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     {text && <section><h3>Text in the photo</h3><p className="photo-text">{text}</p></section>}
@@ -51,7 +51,7 @@ export function Details() {
         <p key={`${file.index}:${file.filename}`} title={file.filename}>
           {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
       <p>{entry.id} · {entry.type}</p></details>
-    {window.__homeGallery?.user?.editable && entry.type === 'image' &&
+    {window.__homeGallery?.user?.editable && !entry.inTrash && entry.type === 'image' &&
       entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}
   </div>

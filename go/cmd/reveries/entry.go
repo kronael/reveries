@@ -20,7 +20,8 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusServiceUnavailable, server.DatabaseNotLoadedMessage)
 		return
 	}
-	generation = gallery.withTrash(request, generation, id)
+	live := generation
+	generation = gallery.withTrash(request, live, id)
 	entries, err := gallery.query(request, generation.entries, "id:"+id)
 	if err != nil {
 		writeError(writer, http.StatusBadRequest, server.ErrorChain(err))
@@ -39,6 +40,9 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 	if err := json.Unmarshal(entry, &fields); err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render entry")
 		return
+	}
+	if generation != live {
+		fields["inTrash"] = json.RawMessage("true")
 	}
 	user, _ := gallery.requestUser(request)
 	tags := []tagQuery{}

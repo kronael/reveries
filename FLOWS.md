@@ -63,7 +63,7 @@ seeing them, album links and public photo links included. Remove the tag to show
 too, but only an admin can take it off, because the photo is then gone for the member.
 
 Delete. Choose Trash in the same list. The photos leave the gallery for everyone. An admin
-finds them in Settings, Trash, and moves them to a folder to keep them. The server deletes
+finds them in Settings, Trash, and moves them to a folder to keep them. A photo there has no Share, Edit tags, Similar or new comments. The server deletes
 them after 180 days.
 
 Follow a user's tags. Open Settings, choose Users and tick Show tags on that user's row.

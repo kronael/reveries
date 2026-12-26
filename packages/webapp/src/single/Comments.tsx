@@ -8,7 +8,8 @@ import { formatDay } from '../utils/format'
 const drafts = new Map<string, string>()
 
 export function Comments({entry}: {entry: Entry}) {
-  const {editable} = useAppContext()
+  const app = useAppContext()
+  const editable = app.editable && !entry.inTrash
   const [text, setText] = useState(drafts.get(entry.id) ?? '')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)

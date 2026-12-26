@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
 import { sameMoment } from '../list/moments'
 import { findTile, menuAction, renderGallery } from '../test/gallery'
-import { item, searchPage } from '../test/fixtures'
+import { imageEntry, item, searchPage } from '../test/fixtures'
 import { worker } from '../test/server'
 
 const at = (id: string, date: string) => item({id, date: `2026-05-${date}:00.000Z`})
@@ -93,6 +93,32 @@ describe('moving a selection', () => {
     await userEvent.click(screen.getByRole('button', {name: 'Done'}))
     await userEvent.click(screen.getByRole('button', {name: 'Settings'}))
     expect(screen.queryByRole('button', {name: 'Trash'})).toBeNull()
+  })
+
+  it('offers Details and Download, and nothing the server refuses, for a photo in Trash', async () => {
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([]), user: {username: 'ana', admin: true, editable: true},
+      sources: [{indexName: 'Camera roll', downloadable: true}]}
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true,
+      comments: [{id: 'c1', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]}))))
+    renderGallery('/view/gone')
+    const tools = within(await screen.findByRole('toolbar', {name: 'Tools'}))
+    expect(await tools.findByRole('link', {name: 'Download'})).toBeTruthy()
+    expect(tools.getByRole('button', {name: 'Details, 1 comment'})).toBeTruthy()
+    expect(screen.getByText('the cake')).toBeTruthy()
+    for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show in all photos', 'Use as my picture'])
+      expect(screen.queryByRole('button', {name})).toBeNull()
+    expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
+  })
+
+  it('offers Move for a selection in Trash, not Edit tags or Download', async () => {
+    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([item({id: 'gone'})]),
+      user: {username: 'ana', admin: true, move: true}, sources: [{indexName: 'Camera roll', downloadable: true}]}
+    renderGallery('/photos?q=path%3A%22Trash%22')
+    await menuAction('Select photos')
+    await userEvent.click(await findTile('gone'))
+    expect(screen.getByRole('button', {name: 'Move'})).toBeTruthy()
+    for (const name of ['Edit tags', 'Download'])
+      expect(screen.queryByRole('button', {name})).toBeNull()
   })
 
   it('opens Trash from Settings', async () => {

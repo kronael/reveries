@@ -358,6 +358,9 @@ func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
 	}
 	server.waitForTotal(filingAdmin, trashQuery, 1)
 	preview := "/files/" + before["previews"].([]any)[0].(string)
+	if trashed := entry(filingAdmin); before["inTrash"] != nil || trashed["inTrash"] != true {
+		t.Errorf("inTrash = %v before, %v in Trash", before["inTrash"], trashed["inTrash"])
+	}
 	for _, user := range []string{filingAdmin, filingMember, filingGuest} {
 		isAdmin := user == filingAdmin
 		for _, query := range []string{"", "tag:sunny", "id:" + id, trashQuery + " or id:" + id} {
