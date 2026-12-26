@@ -11,12 +11,13 @@ function sourceUrl(index: string, filename: string) {
 
 export function Tools({onDetails}: {onDetails: () => void}) {
   const {route, editable, fullEntry, config, openPanel, go, toolLabels} = useAppContext()
-  const files = fullEntry?.files?.filter(file => config.sources?.some(source =>
-    source.downloadable && source.indexName === file.index)) || []
   const comments = fullEntry?.comments ? plural(fullEntry.comments.length, 'comment') : ''
   const tool = (icon: IconName, label: string) => <><Icon name={icon} />
     <span className={toolLabels ? '' : 'sr-only'}>{label}</span></>
   const trashed = isTrashQuery(route.query) || !!fullEntry?.inTrash
+  // The server serves no original of a photo in Trash.
+  const files = !trashed && fullEntry?.files?.filter(file => config.sources?.some(source =>
+    source.downloadable && source.indexName === file.index)) || []
   return <div className="toolbox" role="toolbar" aria-label="Tools">
     {!window.__homeGallery?.shareSession && !trashed && <button onClick={() => openPanel('share')}>{tool('share', 'Share')}</button>}
     <button aria-label={comments ? `Details, ${comments}` : 'Details'} onClick={onDetails}>
