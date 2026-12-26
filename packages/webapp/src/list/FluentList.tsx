@@ -2,14 +2,14 @@ import { useEffect, useRef } from 'react'
 import { useAppContext } from '../AppContext'
 import type { Item } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { formatDay, humanizeDuration, tagNames } from '../utils/format'
+import { formatDay, humanizeDuration, tagName } from '../utils/format'
 import { VirtualScroll } from './VirtualScroll'
 
 function tileName(item: Item) {
   const date = formatDay(item.date)
   const tag = item.tags?.[0]
   return `Open ${item.type === 'video' ? 'video' : 'photo'}${date ? ` from ${date}` : ''}` +
-    (tag ? `, tagged ${tagNames()(tag)}` : '')
+    (tag ? `, tagged ${tagName(tag)}` : '')
 }
 
 type StackCell = {item: Item, members: Item[], index: number, width: number, height: number}

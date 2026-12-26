@@ -1102,7 +1102,7 @@ describe('on this day', () => {
   })
 })
 
-/** An album of one's own tag reads by its name; two names that would read alike keep the stored text. */
+/** An album of a user's own tag reads by its name and the user's. */
 it('names the album cards of tags as people say them', async () => {
   const card = (tag: string) => ({key: `tag:${tag}`, kind: 'tag', title: tag, count: 1, query: `tag:"${tag}"`, covers: []})
   worker.use(http.get('*/api/suggest.json', ({request}) => {
@@ -1115,6 +1115,6 @@ it('names the album cards of tags as people say them', async () => {
     return HttpResponse.json({offset: 0, total: 3, groups: ['@babi/Zahrada', 'Jaro', '@babi/Jaro'].map(card)})
   }))
   renderGallery('/browse/albums')
-  for (const name of [/^Zahrada Tag/, /^Jaro Tag/, /^@babi\/Jaro Tag/])
+  for (const name of [/^Zahrada · babi Tag/, /^Jaro Tag/, /^Jaro · babi Tag/])
     expect(await screen.findByRole('link', {name})).toBeTruthy()
 })

@@ -6,7 +6,7 @@ import type { BrowseRow } from '../api/models'
 import { photosPath, viewerPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
-import { plural, tagNames } from '../utils/format'
+import { plural, tagName } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 import { useBrowse } from './useBrowse'
 
@@ -64,8 +64,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
     if (!active) restored.current = false
   }, [active])
   if (data) total.current = data.total
-  const title = section.key.startsWith('tag:') ? tagNames()(section.title) : section.title
-  const tagName = tagNames(data?.groups?.filter(group => group.kind === 'tag').map(group => group.title))
+  const title = section.key.startsWith('tag:') ? tagName(section.title) : section.title
   const unit = data?.groups?.[0]?.kind === 'photo' ? 'photos' : 'groups'
 
   function measure(node: HTMLDivElement) {

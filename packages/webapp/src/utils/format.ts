@@ -46,15 +46,10 @@ export function countLabel(page: Page) {
   return plural(page.total, !page.total || kind('image') ? 'photo' : kind('video') ? 'video' : 'item')
 }
 
-/** How people read a tag. Two of `tags` that would read the same keep their stored text. */
-export function tagNames(tags: string[] = []) {
-  const short = (tag: string) => tag.replace(/^(@[^/]+\/|person\/|journey\/[^/]+\/)/i, '') || tag
-  const first = new Map<string, string>(), shared = new Set<string>()
-  for (const tag of tags) {
-    if (!first.has(short(tag))) first.set(short(tag), tag)
-    else if (first.get(short(tag)) !== tag) shared.add(short(tag))
-  }
-  return (tag: string) => shared.has(short(tag)) ? tag : short(tag)
+/** How people read a tag: a trip or a person by its name, a user's own tag with the user. */
+export function tagName(tag: string) {
+  const own = /^@([^/]+)\/(.+)$/.exec(tag)
+  return own ? `${own[2]} · ${own[1]}` : tag.replace(/^(journey\/trip|person)\/(?=.)/i, '')
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-GB',

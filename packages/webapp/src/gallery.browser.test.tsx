@@ -318,7 +318,7 @@ describe('gallery routes', () => {
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
   })
 
-  /** A tag reads the same everywhere; two that would read alike keep their stored text. */
+  /** A tag reads the same everywhere; a user's own tag names the user. */
   it('shows a tag by its name, and picks the stored tag behind it', async () => {
     seed()
     const tag = (name: string) => ({name, query: `tag:"${name}"`, count: 1})
@@ -333,9 +333,9 @@ describe('gallery routes', () => {
     )
     renderGallery('/')
     await userEvent.click(screen.getByRole('button', {name: 'Search'}))
-    for (const name of ['Paris January 2023', 'Zahrada', 'Anna', 'sea', '@babi/sea'])
+    for (const name of ['Paris January 2023', 'Zahrada · babi', 'Anna', 'sea', 'sea · babi'])
       expect(await screen.findByRole('button', {name})).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', {name: 'Zahrada'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Zahrada · babi'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe(`/search/${encodeURIComponent('tag:"@babi/Zahrada"')}`))
     await userEvent.click(await screen.findByRole('button', {name: 'Select photos'}))
@@ -346,7 +346,7 @@ describe('gallery routes', () => {
     await waitFor(() => expect(events.map(event => event.actions[0].value)).toEqual(['journey/trip/Paris January 2023']))
     expect(await screen.findByText('Paris January 2023 added to 1 photo.')).toBeTruthy()
     expect([...document.querySelectorAll('#tag-suggestions option')].map(option => option.getAttribute('value')))
-      .toEqual(['Paris January 2023', 'Zahrada', 'Anna', 'sea', '@babi/sea'])
+      .toEqual(['Paris January 2023', 'Zahrada · babi', 'Anna', 'sea', 'sea · babi'])
   })
 
   /** Personal additions gain the user's prefix; existing tag names stay unchanged across a remount. */
@@ -373,7 +373,7 @@ describe('gallery routes', () => {
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')
     await userEvent.click(screen.getByRole('button', {name: 'Add'}))
     await waitFor(() => expect(events).toHaveLength(1))
-    await userEvent.click(await screen.findByRole('button', {name: 'beach'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'beach · alice'}))
     await waitFor(() => expect(events).toHaveLength(2))
     await userEvent.click(screen.getByRole('button', {name: 'summer'}))
     await waitFor(() => expect(events).toHaveLength(3))

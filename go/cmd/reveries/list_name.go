@@ -97,12 +97,12 @@ func termLabel(term *query.Node) string {
 	case "path":
 		return "Folder " + value
 	case "tag":
-		kind, title := browseTag(value)
-		if kind == "person" || kind == "journey" {
-			return title
-		}
 		if owner := tagOwner(value); owner != "" {
-			value = strings.TrimPrefix(value, "@"+owner+"/")
+			return "Tag " + strings.TrimPrefix(value, "@"+owner+"/") + " · " + owner
+		}
+		kind, title := browseTag(value)
+		if kind == "person" || kind == "journey" && strings.HasPrefix(query.ToLower(value), "journey/trip/") {
+			return title
 		}
 		return "Tag " + value
 	case "city":

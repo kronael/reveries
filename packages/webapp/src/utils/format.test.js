@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
-  countLabel, formatDay, formatDayTime, formatMonth, humanizeBytes, humanizeDuration, plural,
+  countLabel, formatDay, formatDayTime, formatMonth, humanizeBytes, humanizeDuration, plural, tagName,
 } from './format.ts'
 
 /** A date that does not parse shows as written. */
@@ -67,4 +67,19 @@ test('a mixed page counts items', () => {
   assert.equal(countLabel(page(5, 'image')), '5 items')
   assert.equal(countLabel(page(2, 'image', 'image')), '2 photos')
   assert.equal(countLabel(page(0)), '0 photos')
+})
+
+/** A trip and a person read by their name, an own tag names its user, anything else stays. */
+test('a tag reads from itself alone', () => {
+  for (const [tag, expected] of [
+    ['journey/trip/Alps 2024', 'Alps 2024'],
+    ['person/Anna', 'Anna'],
+    ['@babi/Zahrada', 'Zahrada · babi'],
+    ['@babi/person/Anna', 'person/Anna · babi'],
+    ['journey/hike/Alps', 'journey/hike/Alps'],
+    ['person/', 'person/'],
+    ['sea', 'sea'],
+  ]) {
+    assert.equal(tagName(tag), expected)
+  }
 })

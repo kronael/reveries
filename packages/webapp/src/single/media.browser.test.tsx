@@ -161,7 +161,7 @@ describe('media elements', () => {
     renderGallery('/view/one')
     const details = within(await screen.findByRole('region', {name: 'Details'}))
     expect(await details.findByRole('button', {name: 'Paris January 2023'})).toBeTruthy()
-    expect(details.getByRole('button', {name: 'Zahrada'})).toBeTruthy()
+    expect(details.getByRole('button', {name: 'Zahrada · babi'})).toBeTruthy()
   })
 
   it('offers Retry when the photo details fail to load', async () => {

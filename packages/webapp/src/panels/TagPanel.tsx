@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { plural, tagNames } from '../utils/format'
+import { plural, tagName } from '../utils/format'
 import { useSuggestions } from './useSuggestions'
 import { createUuid } from './useTagWrites'
 
@@ -14,7 +14,6 @@ export function TagPanel() {
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
   const names = new Set(targets.flatMap(item => item.tags || []))
   const listed = data?.tags.map(row => row.name!) || []
-  const tagName = tagNames([...names, ...listed, ...data?.recent || []])
   const savedHere = saved && saved.targetIds.every(id =>
     targets.some(item => item.id === id))
 

@@ -1,6 +1,6 @@
 import { href } from '../history'
 import { useAppContext } from '../AppContext'
-import { formatDay, formatDayTime, humanizeBytes, humanizeDuration, tagNames } from '../utils/format'
+import { formatDay, formatDayTime, humanizeBytes, humanizeDuration, tagName } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Comments } from './Comments'
 import { faceLabel } from './face-label'
@@ -13,7 +13,6 @@ export function Details() {
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
   const date = formatDayTime(entry.date)
-  const tagName = tagNames(entry.tagQueries?.map(tag => tag.name))
   const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
   const text = entry.plugin?.inferenceVision?.text?.data

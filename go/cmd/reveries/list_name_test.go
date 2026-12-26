@@ -20,7 +20,7 @@ func TestListNameTitles(t *testing.T) {
 	for _, row := range [][2]string{
 		{`(year:2026) (path:"cars")`, "Year 2026 · Folder cars"},
 		{"tag:holiday", "Tag holiday"},
-		{`tag:"@babi/Zahrada"`, "Tag Zahrada"},
+		{`tag:"@babi/Zahrada"`, "Tag Zahrada · babi"},
 		{"path = 'Trips/Summer'", "Folder Trips/Summer"},
 		{"year:2024", "Year 2024"},
 		{"dog and cat", "dog and cat"},
@@ -39,7 +39,8 @@ func TestListNameTitles(t *testing.T) {
 		{"type:video", "Videos"},
 		{`(year:2024) (tag:"person/Anna")`, "Year 2024 · Anna"},
 		{`tag:"person/Anna"`, "Anna"},
-		{`(tag:"journey/2024/Alps")`, "Alps"},
+		{`(tag:"journey/trip/Alps")`, "Alps"},
+		{`tag:"journey/2024/Alps"`, "Tag journey/2024/Alps"},
 		{`(year:2024) (city:"Rome")`, "Year 2024 · Rome"},
 		{"(year:2024)", "Year 2024"},
 		{"", "All photos"},

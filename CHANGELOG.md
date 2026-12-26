@@ -32,7 +32,7 @@
 - Sort by calls the time a file arrived or was moved `Recently added`, not `File status changed`.
 - A link to a photo that is gone or hidden says `Photo not found.` once, without Retry.
 - Dates and months are written one way, in English: `12 February 2024`, `March 2022`.
-- A tag has one name: a trip, a person or your own tag shows without its `journey/`, `person/` or `@user/` part.
+- A tag has one name: a trip or a person shows without its `journey/trip/` or `person/` part, and `@babi/Zahrada` as `Zahrada · babi`.
 - A photo in Trash offers Details and Move only: the tools the server refuses there, Download among them, are gone. Move it out of Trash to download it.
 - Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).
 - Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.

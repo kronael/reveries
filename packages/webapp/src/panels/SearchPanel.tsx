@@ -2,7 +2,7 @@ import { href } from '../history'
 import { useAppContext } from '../AppContext'
 import { useSuggestions } from './useSuggestions'
 import { searchPath } from '../routes'
-import { plural, tagNames } from '../utils/format'
+import { plural, tagName } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import type { Suggestion } from '../api/models'
 
@@ -13,7 +13,6 @@ export function SearchPanel() {
     return <button key={row.query} aria-label={label} onClick={() => submit(row.query)}>
       {label} <small>{row.count}</small></button>
   }
-  const tagName = tagNames(data?.tags.map(row => row.name!))
   function rows(label: string, items: Suggestion[], name = (row: Suggestion) => row.name || String(row.year)) {
     const shown = items.filter(row => row.count > 0)
     if (!shown.length) return null
