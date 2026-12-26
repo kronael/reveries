@@ -2,7 +2,6 @@
 
 | Spec | Status | Summary |
 |------|--------|---------|
-| [3/1-places.md](3/1-places.md) | shipped | Offline city names, and configured own places as tags |
 | [3/2-journeys.md](3/2-journeys.md) | shipped | Trips derived from dates and coordinates as journey tags, once per database generation |
 
 ## Graphics

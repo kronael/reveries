@@ -871,12 +871,16 @@ stored spelling. Derived names respect stored removals across case spellings.
 ### Own places are tags derived from coordinates
 
 [Places](go/cmd/reveries/places.go) turns each `places` entry of the
-configuration into one derived `addTag` event, with ID `place/<name>` and no
+configuration, with `name`, `latitude`, `longitude` and `radius` in metres,
+default 500, into one derived `addTag` event, with ID `place/<name>` and no
 date, targeting every entry whose coordinates are within the place's radius.
 A database reload projects these events over the base entries once, and every
 later projection starts from the result, so a tag write does not reapply
-them. A stored `removeTag` of the name wins. The tags reach neither the events
-file, `GET /api/events.json` nor XMP sidecars; `GET /api/database.json` carries
+them. A stored `removeTag` of the name wins. A missing name or a coordinate out of
+range stops the load, and a change applies at the next start. A place named
+`Home` is the home of
+[Trips](#trips-derive-from-dates-and-coordinates-once-per-database-generation).
+The tags reach neither the events file, `GET /api/events.json` nor XMP sidecars; `GET /api/database.json` carries
 them.
 
 ### Trips derive from dates and coordinates once per database generation

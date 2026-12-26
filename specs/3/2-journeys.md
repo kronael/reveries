@@ -57,7 +57,7 @@ the journey events of their generation; database reloads derive them again.
 
 | Rule | Why |
 | --- | --- |
-| Home is the [configured place](1-places.md) named `Home`, else the 0.05° cell with the most distinct shooting days among located, dated photos; distance is measured to its centre | Distinct days, not photo counts: a two-week trip has many photos but few days, home has years of days |
+| Home is the configured place named `Home`, else the 0.05° cell with the most distinct shooting days among located, dated photos; distance is measured to its centre | Distinct days, not photo counts: a two-week trip has many photos but few days, home has years of days |
 | Away means more than 30 km from home; no coordinates means unknown; an unparsable date takes no part | Daily life stays within 30 km |
 | In date order, then ID order, a run of away photos ends at a home photo or a gap over 72 h; at least 3 away photos make a journey | A user can predict a plain gap rule and fix a rare miss with one tag edit |
 | Members are every dated photo from the first to the last away photo | A camera without GPS still took part in the trip |
