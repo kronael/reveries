@@ -377,19 +377,9 @@ func TestLoadGalleryUsesSharedResolvedPaths(t *testing.T) {
 	}
 }
 
-func TestReadGalleryConfigRejectsRetiredTreeSettings(t *testing.T) {
-	for name, config := range map[string]string{
-		"valid retired settings": "server: {api: {tree: {monthGroupSize: 4, ignoreRecentYears: 4}}}\n",
-		"empty retired settings": "server: {api: {tree: {}}}\n",
-		"month group zero":       "server: {api: {tree: {monthGroupSize: 0}}}\n",
-		"month group over 12":    "server: {api: {tree: {monthGroupSize: 13}}}\n",
-		"month group fraction":   "server: {api: {tree: {monthGroupSize: 2.5}}}\n",
-		"negative recent":        "server: {api: {tree: {ignoreRecentYears: -1}}}\n",
-	} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := readGalleryConfig(writeConfig(t, config), nil); err == nil || !strings.Contains(err.Error(), "tree") {
-				t.Fatalf("read error = %v, want a tree setting error", err)
-			}
-		})
+func TestReadGalleryConfigNamesAnUnknownSetting(t *testing.T) {
+	config := "server: {api: {tree: {monthGroupSize: 4}}}\n"
+	if _, err := readGalleryConfig(writeConfig(t, config), nil); err == nil || !strings.Contains(err.Error(), "'api' not allowed") {
+		t.Fatalf("read error = %v, want the unknown setting named", err)
 	}
 }
