@@ -3,6 +3,7 @@ package extractor
 import (
 	"bytes"
 	"image/jpeg"
+	"math"
 	"os"
 )
 
@@ -43,19 +44,41 @@ func decodeVibrantJPEG(data []byte) (vibrantPixels, error) {
 		return vibrantPixels{}, err
 	}
 	bounds := img.Bounds()
-	width := max(1, (bounds.Dx()+2)/5)
-	height := max(1, (bounds.Dy()+2)/5)
+	dx, dy := bounds.Dx(), bounds.Dy()
+	width := max(1, int(math.Floor(float64(dx)/5+0.5)))
+	height := max(1, int(math.Floor(float64(dy)/5+0.5)))
 	rgba := make([]uint8, width*height*4)
+	rx := float64(dx) / float64(width)
+	ry := float64(dy) / float64(height)
 	for y := range height {
-		sy := bounds.Min.Y + min(bounds.Dy()-1, y*5+bounds.Dy()/(height*2))
+		fy0 := float64(y) * ry
+		fy1 := float64(y+1) * ry
+		iy0 := int(math.Floor(fy0))
+		iy1 := min(dy, int(math.Ceil(fy1)))
 		for x := range width {
-			sx := bounds.Min.X + min(bounds.Dx()-1, x*5+bounds.Dx()/(width*2))
-			r, g, b, a := img.At(sx, sy).RGBA()
+			fx0 := float64(x) * rx
+			fx1 := float64(x+1) * rx
+			ix0 := int(math.Floor(fx0))
+			ix1 := min(dx, int(math.Ceil(fx1)))
+			var rSum, gSum, bSum, aSum, wSum float64
+			for sy := iy0; sy < iy1; sy++ {
+				wy := math.Min(float64(sy+1), fy1) - math.Max(float64(sy), fy0)
+				for sx := ix0; sx < ix1; sx++ {
+					wx := math.Min(float64(sx+1), fx1) - math.Max(float64(sx), fx0)
+					w := wx * wy
+					r, g, b, a := img.At(bounds.Min.X+sx, bounds.Min.Y+sy).RGBA()
+					rSum += float64(r>>8) * w
+					gSum += float64(g>>8) * w
+					bSum += float64(b>>8) * w
+					aSum += float64(a>>8) * w
+					wSum += w
+				}
+			}
 			offset := (y*width + x) * 4
-			rgba[offset] = uint8(r >> 8)
-			rgba[offset+1] = uint8(g >> 8)
-			rgba[offset+2] = uint8(b >> 8)
-			rgba[offset+3] = uint8(a >> 8)
+			rgba[offset] = uint8(math.Round(rSum / wSum))
+			rgba[offset+1] = uint8(math.Round(gSum / wSum))
+			rgba[offset+2] = uint8(math.Round(bSum / wSum))
+			rgba[offset+3] = uint8(math.Round(aSum / wSum))
 		}
 	}
 	return vibrantPixels{data: rgba, width: width, height: height}, nil
