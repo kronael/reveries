@@ -455,7 +455,8 @@ such as the RAW, the XMP and the video of a live photo, and every copy of the
 photo. The whole selection is checked first. The move is refused, and changes
 nothing, when a file is gone, a source is not writable, the selection spans two
 sources, or a file would share its name in the target with a file of another
-folder. A rename that fails midway is undone.
+folder. A rename that fails midway is undone. A move into Trash of photos that
+all lie there already is refused too.
 
 After a move the server asks the import to start at once; until it ends the
 gallery shows the old folder. IDs, tags, comments and previews are keyed by

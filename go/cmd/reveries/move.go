@@ -142,6 +142,9 @@ func moveFiles(dir string, photos []string, folder string) error {
 			folders[path.Dir(photo)] = append(folders[path.Dir(photo)], photo)
 		}
 	}
+	if len(folders) == 0 {
+		return fmt.Errorf("the photos are in %s already", trashFolder)
+	}
 	until := path.Join(trashFolder, trashUntil+time.Now().AddDate(0, 0, trashDays).Format(time.DateOnly))
 	for _, from := range slices.Sorted(maps.Keys(folders)) {
 		if err := moveTogether(root, folders[from], path.Join(until, from)); err != nil {

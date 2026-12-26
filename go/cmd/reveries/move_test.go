@@ -417,6 +417,10 @@ func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
 		t.Fatalf("trash = %d %s", status, body)
 	}
 	server.waitForTotal(filingAdmin, trashQuery, 1)
+	if status, body := server.move(filingAdmin, "Trash", id); status != http.StatusConflict ||
+		!strings.Contains(body, "the photos are in Trash already") {
+		t.Errorf("trash again = %d %s", status, body)
+	}
 	preview := "/files/" + before["previews"].([]any)[0].(string)
 	if trashed := entry(filingAdmin); before["inTrash"] != nil || trashed["inTrash"] != true {
 		t.Errorf("inTrash = %v before, %v in Trash", before["inTrash"], trashed["inTrash"])
