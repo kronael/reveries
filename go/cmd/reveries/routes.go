@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"net/url"
 
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
@@ -81,6 +82,11 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
+	for pattern, up := range map[string]string{"GET /share/{id}": "../", "GET /share/{id}/{$}": "../../"} {
+		outer.Handle(pattern, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			redirect(writer, up+"view/"+url.PathEscape(request.PathValue("id")))
+		}))
+	}
 	outer.Handle("GET /s/{name}", http.HandlerFunc(gallery.handlePhotoLink))
 	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(sharedPhoto))
 	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(sharedVideo))

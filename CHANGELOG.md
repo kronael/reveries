@@ -60,7 +60,7 @@
 - `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.
 - `server.basePath` and `--base-path` — use `server.prefix`, `server.publicUrl`, or let the server emit a relative `<base href>` automatically.
 - `sources[].matcher`, `--matcher`, and `database.supportedTypes` — indexing always matches by size, ctime, and inode, and the database always includes images, raw images, and videos.
-- `/view/files/`, `/plugins/`, `/share/{id}`, and bare `GET /api/sources` — use `/files/`, `/s/<name>`, `/auth/share/<token>`, and `/api/sources/<index>/<file>`.
+- `/view/files/`, `/plugins/`, and bare `GET /api/sources` — use `/files/` and `/api/sources/<index>/<file>`.
 - `webapp.format` — dates always use the browser's locale format via `Intl.DateTimeFormat`.
 - `extractor.geoReverse.url`, `extractor.geoReverse.addressLanguage`, `--geo-server`, and `--geo-address-language` — place names are resolved offline from GeoNames.
 - `sources[].offline` — every configured source is treated as a mounted directory.
