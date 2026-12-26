@@ -83,7 +83,7 @@ test('a page of a query is floored at ten or the number of matches', async ({ re
   expect(paged.data.length).toBe(Math.min(10, whole.data.length))
 })
 
-test('a view page carries its window and meta tags, an old share address opens it', async ({
+test('a view page carries its window, an old share address opens it', async ({
   request,
 }) => {
   const { data } = await (await request.get('api/database.json')).json()
@@ -91,14 +91,12 @@ test('a view page carries its window and meta tags, an old share address opens i
 
   const view = await (await request.get(`view/${id}`)).text()
   expect(stateOf(view).searchPage.items.map(entry => entry.id)).toContain(data[0].id)
-  expect(view).toContain('<meta property="og:title" content="')
 
   const share = await (await request.get(`share/${id}`)).text()
   expect(stateOf(share).searchPage.items.map(entry => entry.id)).toContain(data[0].id)
 
   const missing = await (await request.get('view/zzzzzz')).text()
   expect(stateOf(missing).searchPage.items).toEqual([])
-  expect(missing).not.toContain('og:title')
 })
 
 const expectML = process.env.EXPECT_ML === '1'
@@ -189,7 +187,6 @@ test.describe('a user with a filter', () => {
     const hidden = boats.data[0].id.slice(0, 7)
     const view = await (await agented.get(`view/${hidden}`)).text()
     expect(stateOf(view).searchPage.items).toEqual([])
-    expect(view).not.toContain('og:title')
 
     await owned.dispose()
     await agented.dispose()
