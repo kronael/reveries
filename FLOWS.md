@@ -12,6 +12,13 @@ and pick a group card. Open a photo in the group's grid. All photos or the phone
 tab opens `/photos?q=` directly. On this day opens photos from today's date in an earlier
 year. People groups faces automatically. Trips uses journey tags.
 
+Stories. Choose Stories on Home. Each lane is one trip or month; swipe along it and
+open a picture. Step through the story; after its last photo the end card offers the
+next story and related ones. Back returns to the last photo, and again to the lanes, on
+the picture of the photo seen last. To see a search as stories, choose Stories on its
+results or on a filtered list. The lanes and the viewer keep to the matches; the button
+with the search and an × drops it.
+
 Find. Open Search on Home or use the phone's Search tab. Type in the inline input or
 choose a suggestion. The results appear below the input. If none match, the input
 keeps your query and Edit search opens suggestions. An empty submission opens All photos.
@@ -94,8 +101,9 @@ the viewer's Tag panel.
 
 Watch on a TV: with a keyboard or remote alone, Tab to All photos or a group and
 press Enter, press `p`, step with the arrow keys, pause with Space or the play
-key, and leave with Escape. `?` lists the keys of the current screen, and Escape
-closes the list.
+key, and leave with Escape. For Stories, Tab to Stories and press Enter, move with the
+arrow keys, open with Enter and step with Right; Escape goes back. `?` lists the keys of
+the current screen, and Escape closes the list.
 
 Sign in. When address rules require credentials, choose Sign in with a passkey, choose a
 configured provider, or open Sign in with a password and submit your credentials. The
@@ -145,8 +153,8 @@ Browser tests exercise [categories, search and Debug](packages/webapp/src/browse
 [Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx),
 [moving photos](packages/webapp/src/panels/move.browser.test.tsx) and
 [photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
-[password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js)
-and [moving photos](tests/e2e/specs/move.spec.js).
+[password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js),
+[moving photos](tests/e2e/specs/move.spec.js) and [Stories](tests/e2e/specs/stories.spec.js).
 
 ## Later advanced user flows
 
