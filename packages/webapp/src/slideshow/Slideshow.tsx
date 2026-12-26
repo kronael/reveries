@@ -134,10 +134,10 @@ export function Slideshow() {
   return <>
     <NavBar>
       <button className="icon" aria-label="Previous" title="Previous"
-        disabled={index <= page.offset} onClick={previous}><Icon name="back" /></button>
+        disabled={index <= page.offset} onClick={previous}><Icon name="previous" /></button>
       <button className="icon primary" aria-label={label} title={label} disabled={!item} onClick={toggle}>
         <Icon name={playing ? 'pause' : 'play'} /></button>
-      <button className="icon" aria-label="Next" title="Next" disabled={!item} onClick={next}><Icon name="next" /></button>
+      <button className="icon" aria-label="Next" title="Next" disabled={!item} onClick={next}><Icon name="skip" /></button>
       <button disabled={!item} onClick={open}>Open</button>
     </NavBar>
     <main className="slideshow" aria-label="Slideshow">

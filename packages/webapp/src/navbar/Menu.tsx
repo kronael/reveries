@@ -3,11 +3,10 @@ import { useAppContext } from '../AppContext'
 import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
-import { createUuid } from '../panels/useTagWrites'
 
 export function Menu({place}: {place: 'tab' | 'bar'}) {
   const {route, config, page, panel, editable, openPanel, go, startSelection,
-    tagWrites, sendTag, menu, setMenu, showAnnotations, setShowAnnotations,
+    tagWrites, menu, setMenu, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const shareSession = window.__homeGallery?.shareSession
@@ -16,14 +15,6 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
   const settings = tab || route.home && !route.query
   const label = settings ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
-  function name() {
-    setMenu('')
-    const name = window.prompt('Name this person')?.trim()
-    if (!name) return
-    void sendTag({type: 'userAction', id: createUuid(),
-      targetIds: page.items.map(item => item.id),
-      actions: [{action: 'addTag', value: `person/${name}`}]})
-  }
   useEffect(() => {
     if (!open) return
     const close = (event: PointerEvent) => {
@@ -65,7 +56,6 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         </details></> : <>
         {editable && route.name !== 'map' && !route.home && !route.category && page.total > 0 &&
           <button onClick={startSelection}>Select photos</button>}
-        {editable && page.nameable && <button onClick={name}>Name this person</button>}
         {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}

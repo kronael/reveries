@@ -14,16 +14,20 @@ Recent photos. All photos sits in the desktop strip.
 
 Below 768 px, Home, Photos, Search and Settings sit at the bottom. The viewer,
 slideshow and selection have their own controls. Settings and Actions open
-from the bottom as sheets.
+from the bottom as sheets. Home in that bar is current on Home, its categories
+and every group, Photos only on all photos.
 
 Each category (`/browse/:category`) has a strip above horizontal rows of
 cards. Each card shows a cover, name and count. A failed row offers Retry
 and leaves the others usable. Empty groups stay out of sight.
 
 - Years, Albums, Trips and Places open [groups of photos](FLOWS.md#browse).
-- People starts each year with Photos with people, then favours people
-  who appear often with few others. A `person/` tag names a group.
-  Editors with permission can choose Merge people.
+- People (`/browse/people`) is one grid of square faces over all years, three
+  in a row on a phone, each with its count and, when named, its name. People
+  who appear often with few others come first. A Photos with people line sits
+  on top. After a search, the grid holds the people it matches. Previous people
+  and Next people page past 48. A `person/` tag names a group. Editors with
+  permission can choose Merge people.
 - Users (`/browse/users`) shows each user's picture, name, count and tag
   cards. Other users have a Show tags checkbox. Admins get Manage users.
 - Stories (`/browse/stories`) shows a title, count and sample photos in date
@@ -51,8 +55,10 @@ unavailable. No photos found offers Edit search.
 
 Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
-is there except during selection and on album links. The filter chip uses that
-title too. A copied link keeps the grid and date range. Paging reaches beyond
+is there except during selection and on album links. A group (a person, album,
+trip, place, story or year) begins its bar with Back, and a person's with their
+round face. Without a name the title is the button Name this person. A copied
+link keeps the grid and date range. Paging reaches beyond
 1,000 photos.
 
 Every photo list has one quick slider at its right edge. It appears while the
@@ -67,8 +73,7 @@ Down, Page Up and Down, Home and End move it.
 
 A numbered badge opens a burst of similar shots in place. Filtered lists
 outside Trash offer Stories. Depending on access, the bar offers Play and
-Actions. Look there for Select photos, Name this person, Download as ZIP
-and Open map. Map (`/map`) shows photo markers and a status message above
+Actions. Look there for Select photos, Download as ZIP and Open map. Map (`/map`) shows photo markers and a status message above
 the attribution links. Actions offers View photos.
 
 ### Settings and shortcuts
@@ -103,19 +108,23 @@ saved position stands in. History holds no pages or images.
 
 Scrolling, closing a panel, editing a draft and choosing Home on Home add
 no history. Reload keeps the URL and loses drafts and positions. Back from
-a direct viewer link opens its list. From a direct slideshow link it opens Home.
+a direct viewer or slideshow link opens its list, from a slideshow of all
+photos, Home. Back from a directly opened group opens its category: People for
+a person, Albums for a folder or tag, Trips, Places, Stories, and Home for a
+date or Trash. A person link whose face was sorted anew says so and offers Back
+to People. The Back button and Escape do the same.
 
 ### Slideshow
 
 `/play?q=` shows the largest preview against black, a large description
 when available and one line for date, place and position. The bar stays
-visible with Home, Previous, Pause or Play, Next, Open and Shortcuts on
+visible with Back, Home, Previous, Pause or Play, Next, Open and Shortcuts on
 non-touch screens. Most photos fade into the next. See [timing and playback](ARCHITECTURE.md#the-slideshow-plays-any-list-the-stream-can-show).
 
 ## Viewer
 
 `/view/:id` fits the photo or native video to the screen. A missing or
-inaccessible photo says Photo not found. The bar shows Home, the date
+inaccessible photo says Photo not found. The bar shows Back, Home, the date
 and a position such as “12 of 340”. Hiding it leaves the photo in place.
 
 The toolbox sits at the bottom of the photo. It offers Share, Details,

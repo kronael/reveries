@@ -16,14 +16,19 @@ range from 20 to 24 px. Leave 12 px below each section. Desktop cards are
 260 px wide with 16 px gaps. Phone cards take 82% of a row with 12 px gaps,
 leaving part of the next card in sight. User tag cards are 192 px wide.
 
-A cover and caption form one link with one accessible name. Face crops are
-square. Other covers use a 3:2 frame with 2 px gaps. One photo fills it,
+A cover and caption form one link with one accessible name. A face is a small
+square picture the server cuts, and a 32 px circle in a list's bar. Other covers use a 3:2 frame with 2 px gaps. One photo fills it,
 two share it side by side, three split the right half again and four take
 a quarter each. Keep empty cells in place with a neutral background.
 
 Put the name and muted count below the cover. Folder and tag cards say
 Folder or Tag before the count. Hover underlines the name without enlarging
 the photo. A 6 px accent outline makes keyboard focus visible across a room.
+
+People is a grid with 8 px column gaps, three columns below 768 px and columns
+of at least 144 px above. The name is bold and only there when the person has
+one. The count is 14 px `--ink-2`. On a phone a list's count sits under its
+title.
 
 Year sections and cards use native mandatory snap with normal stops. A
 fling can skip cards. Tall sections allow reading between stops. On a fine

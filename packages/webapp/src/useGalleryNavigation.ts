@@ -1,5 +1,5 @@
 import { navigate, type Location } from './history'
-import { afterPath, photosPath, viewerPath, type routeOf } from './routes'
+import { afterPath, groupHome, photosPath, viewerPath, type routeOf } from './routes'
 import type { usePage } from './api/usePage'
 import type { useSavedPosition } from './useSavedPosition'
 
@@ -31,7 +31,8 @@ export function useGalleryNavigation(
     save(true)
     if (location.state?.previous) navigate(-1)
     else {
-      const fallback = route.viewer ? photosPath(route.query) : '/'
+      const fallback = route.viewer || route.name === 'play' && route.query ? photosPath(route.query)
+        : route.name === 'photos' && route.query ? groupHome(route.query) : '/'
       navigate(location.state?.returnTo || fallback, {replace: true})
     }
   }

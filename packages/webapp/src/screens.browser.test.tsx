@@ -136,19 +136,73 @@ describe('responsive screens', () => {
     expect(new Set(tools.map(tool => Math.round(tool.getBoundingClientRect().top))).size).toBe(1)
   })
 
-  /** A phone list shows its filter chip only for a year, similar or face context, as on desktop. */
-  it('shows the phone filter chip only for a context list', async () => {
+  /** A group's bar begins with Back on a phone too, and the bottom bar stays on Home. */
+  it('begins a group bar with Back and keeps Home current', async () => {
     await page.viewport(390, 844)
     seed()
     window.__homeGallery!.searchQuery = 'tag:summer'
-    const list = renderGallery('/photos?q=tag%3Asummer')
+    window.__homeGallery!.searchPage!.title = 'Tag summer'
+    renderGallery('/photos?q=tag%3Asummer')
     await findTile('photo-0')
-    expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
-    list.unmount()
+    const bar = document.querySelector('.gallery-bar')!
+    expect(bar.querySelector('button')!.getAttribute('aria-label')).toBe('Back')
+    expect(bar.querySelector('.page-title')!.textContent).toBe('Tag summer · 2 photos')
+    const tabs = screen.getByRole('navigation', {name: 'Main'})
+    expect(within(tabs).getByRole('button', {name: 'Home'}).getAttribute('aria-current')).toBe('page')
+    expect(within(tabs).getByRole('button', {name: 'Photos'}).getAttribute('aria-current')).toBeNull()
+  })
+
+  /** Back from a group opened by its link goes to the group's category, by button or Escape. */
+  it.each([
+    ['face:seed.1', '/browse/people'], ['(tag:"person/Anna")', '/browse/people'], ['person:m1', '/browse/people'],
+    ['path:"Trips/Summer"', '/browse/albums'], ['(year:2024) (tag:summer)', '/browse/albums'],
+    ['tag:"journey/2024/Rome"', '/browse/trips'], ['city:Paris', '/browse/places'], ['story:x', '/browse/stories'],
+    ['year:2024', '/'], ['path:"Trash"', '/'],
+  ])('leads back from a linked %s list to %s', async (query, target) => {
+    seed()
+    // A category the gallery does not have leads on to Home.
+    worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({offset: 0, total: 0, sections: [], groups: [],
+      categories: ['years', 'people', 'stories', 'trips', 'albums', 'places'].map(key => ({key, title: key, count: 1, query: ''}))})))
+    window.__homeGallery!.searchQuery = query
+    for (const leave of [() => userEvent.click(screen.getByRole('button', {name: 'Back'})),
+      () => userEvent.keyboard('{Escape}')]) {
+      const view = renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+      await findTile('photo-0')
+      await leave()
+      await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe(target))
+      view.unmount()
+    }
+  })
+
+  /** A face box's old link is the same page, and a face that is gone says so instead of an empty query. */
+  it('says that a person was sorted anew, with a way back to People', async () => {
+    window.__homeGallery = {}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))
+    renderGallery('/faces/seed/1')
+    expect(await screen.findByText('This person was sorted anew.')).toBeTruthy()
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=face%3Aseed.1')
+    expect(screen.queryByText(/No photos match/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Back to People'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/people'))
+  })
+
+  /** A person's bar shows their face, and without a name the title names them. */
+  it('shows the face of a person and offers the name as the title', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:seed.1'
-    renderGallery('/faces/seed/1')
-    expect(await screen.findByRole('button', {name: 'Clear search'})).toBeTruthy()
+    Object.assign(window.__homeGallery!.searchPage!, {title: 'Unnamed person', nameable: true, face: 'seed.1'})
+    const view = renderGallery('/photos?q=face%3Aseed.1')
+    await findTile('photo-0')
+    expect(document.querySelector('.gallery-bar img.avatar')!.getAttribute('src')).toMatch(/\/files\/faces\/seed\.1$/)
+    expect(document.querySelector('.page-title button')!.textContent).toBe('Name this person')
+    expect(screen.queryByText('Unnamed person')).toBeNull()
+    view.unmount()
+    window.__homeGallery!.searchQuery = '(tag:"person/Anna")'
+    Object.assign(window.__homeGallery!.searchPage!, {title: 'Anna', nameable: false})
+    renderGallery(`/photos?${new URLSearchParams({q: '(tag:"person/Anna")'})}`)
+    await findTile('photo-0')
+    expect(document.querySelector('.page-title')!.textContent).toBe('Anna · 2 photos')
+    expect(document.querySelector('.page-title button')).toBeNull()
   })
 
   /** Touch screens hide the Shortcuts button; keyboards and remotes keep it. */
@@ -867,19 +921,6 @@ describe('responsive screens', () => {
     await at('Home', '1 / 1,000, 1 of 1,000')
     await waitFor(() => expect(atTop('photo-0')).toBeLessThanOrEqual(4), {timeout: 3000})
     expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=')
-  })
-
-  it('uses position for unordered results and shows a named context with its seed thumbnail', async () => {
-    seed()
-    window.__homeGallery!.searchQuery = 'face:seed.1'
-    delete window.__homeGallery!.searchPage!.months
-    window.__homeGallery!.searchPage!.title = 'Unnamed person'
-    renderGallery('/faces/seed/1')
-    expect(await screen.findByRole('img', {name: 'Search reference'})).toBeTruthy()
-    expect(screen.getByTitle('face:seed.1').textContent).toBe('Unnamed person')
-    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('1 / 2, 1 of 2')
-    await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
   })
 })
 

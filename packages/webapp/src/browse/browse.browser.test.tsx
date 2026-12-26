@@ -205,35 +205,78 @@ describe('basic browse', () => {
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
 
-  /** Person cards show the server's face picture; tag cards keep their image cover. */
-  it('shows a face cover for a person card', async () => {
+  /** People is one grid of small face pictures over all years; a name shows only when there is one. */
+  it('shows everyone in one grid of faces, three in a row on a phone', async () => {
+    await page.viewport(390, 844)
+    const requests: URLSearchParams[] = []
+    const person = (index: number) => ({key: `face:p${index}.0`, kind: 'person', count: index ? 1 : 3,
+      title: index === 1 ? 'Anna' : 'Unnamed person', query: `(face:p${index}.0)`, covers: [], face: `p${index}.0`})
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      requests.push(params)
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'people', title: 'People', count: 60, query: ''}]})
+      const all = [{key: 'object:person', kind: 'object', title: 'Photos with people', count: 70,
+        query: '(object:person)', covers: []}, ...Array.from({length: 60}, (_, index) => person(index))]
+      const offset = Number(params.get('offset'))
+      return HttpResponse.json({offset, total: all.length, groups: all.slice(offset, offset + 48)})
+    }))
+    renderGallery('/browse/people')
+    const cards = await screen.findAllByRole('link', {name: /person|Anna/})
+    expect(requests.filter(params => params.get('browse') === 'people').map(params => params.get('section'))).toEqual(['all'])
+    expect(document.querySelector('.group-rail')).toBeNull()
+    const grid = [...document.querySelectorAll<HTMLElement>('.people-grid .group-card')]
+    expect(grid).toHaveLength(47)
+    expect(grid.filter(card => card.offsetTop === grid[0].offsetTop)).toHaveLength(3)
+    const [unnamed, anna] = grid
+    const face = unnamed.querySelector('img')!
+    expect(face.getAttribute('src')).toMatch(/\/files\/faces\/p0\.0$/)
+    expect(face.getAttribute('loading')).toBe('lazy')
+    const box = unnamed.querySelector('.group-cover')!.getBoundingClientRect()
+    expect(Math.round(box.width)).toBe(Math.round(box.height))
+    expect(screen.getByRole('link', {name: 'Unnamed person 3 items'})).toBe(unnamed)
+    expect(unnamed.querySelector('strong')!.getBoundingClientRect().width).toBe(1)
+    expect(anna.querySelector('strong')!.getBoundingClientRect().width).toBeGreaterThan(20)
+    expect(screen.getByRole('link', {name: 'Photos with people 70'}).getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(unnamed.getBoundingClientRect().top)
+    expect(cards.length).toBeGreaterThan(3)
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowDown}')
+    expect(document.activeElement).toBe(grid[4])
+    await userEvent.click(screen.getByRole('button', {name: 'Next people'}))
+    await screen.findByRole('button', {name: 'Previous people'})
+    await waitFor(() => expect(document.querySelectorAll('.people-grid .group-card')).toHaveLength(13))
+  })
+
+  /** Back from a person returns to the same People page, at the same place and card. */
+  it('returns from a person to the card and the scroll position', async () => {
+    await page.viewport(390, 844)
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
       if (params.get('browse') === 'home') return HttpResponse.json({
-        categories: [{key: 'people', title: 'People', count: 2, query: ''}]})
-      if (!params.has('section')) return HttpResponse.json({offset: 0, total: 1,
-        sections: [{key: '2024', title: '2024', count: 2, query: 'year:2024'}]})
-      const covers = [item({previews: ['image-preview-128.jpg',
-        'image-preview-1024.jpg', 'image-preview-1920.jpg']})]
-      return HttpResponse.json({offset: 0, total: 2, groups: [
-        {key: 'face:abc.0', kind: 'person', title: 'Unnamed person', count: 1,
-          query: 'face:abc.0', covers,
-          face: 'abc.0'},
-        {key: 'tag:summer', kind: 'tag', title: 'Summer', count: 1,
-          query: 'tag:summer', covers},
-      ]})
+        categories: [{key: 'people', title: 'People', count: 60, query: ''}]})
+      const offset = Number(params.get('offset'))
+      return HttpResponse.json({offset, total: 100, groups: Array.from({length: 48}, (_, index) => ({
+        key: `face:p${offset + index}.0`, kind: 'person', title: 'Unnamed person', count: 3,
+        query: `(face:p${offset + index}.0)`, covers: [], face: `p${offset + index}.0`}))})
     }))
     renderGallery('/browse/people')
-    const card = await screen.findByRole('link', {name: /Unnamed person/})
-    const cover = card.querySelector<HTMLElement>('.group-cover')!
-    expect(cover.style.backgroundSize).toBe('cover')
-    expect(cover.style.backgroundImage).toContain('/files/faces/abc.0')
-    expect(getComputedStyle(cover).aspectRatio).toBe('1 / 1')
-    expect(getComputedStyle(cover).backgroundRepeat).toBe('no-repeat')
-    expect(cover.querySelector('img')).toBeNull()
-    const tag = screen.getByRole('link', {name: /Summer/})
-    expect(tag.querySelector('img')?.getAttribute('src'))
-      .toContain('/files/image-preview-1024.jpg')
+    await userEvent.click(await screen.findByRole('button', {name: 'Next people'}))
+    await screen.findByRole('button', {name: 'Previous people'})
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-group="face:p75.0"]')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    card.scrollIntoView({block: 'center'})
+    const top = card.getBoundingClientRect().top
+    await userEvent.click(card)
+    await userEvent.click(await screen.findByRole('button', {name: 'Back'}))
+    await waitFor(() => {
+      const restored = document.querySelector<HTMLElement>('[data-group="face:p75.0"]')!
+      expect(document.activeElement).toBe(restored)
+      expect(Math.abs(restored.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1)
+    })
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/browse/people')
   })
 
   /** Ordinary covers place one to four photos in fixed cells that keep their size while images load. */
@@ -543,8 +586,8 @@ describe('basic browse', () => {
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})]),
         title: '2024 · Folder Trips/Summer'}}
     renderGallery(`/photos?${new URLSearchParams({q: query})}`)
-    const chip = await screen.findByText('2024 · Folder Trips/Summer')
-    expect(chip.getAttribute('title')).toBe(query)
+    await findTile('one')
+    expect(document.querySelector('.page-title')!.textContent).toBe('2024 · Folder Trips/Summer · 2 items')
     expect(tile('one')!.getAttribute('aria-label')).toBe('Open photo from 1 June 2024, tagged summer')
     expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 June 2024')
   })
@@ -985,11 +1028,11 @@ it('merges two selected people and undoes the saved merge', async () => {
       if (params.get('browse') === 'home') return HttpResponse.json({
         categories: [{key: 'people', title: 'People', count: 6, query: ''}]})
       if (params.get('browse') !== 'people') return HttpResponse.json(suggested)
-      if (!params.has('section')) return HttpResponse.json({total: 1, offset: 0,
-        sections: [{key: '2024', title: '2024', count: 6, query: ''}],
-        merges: writes.length === 1 ? [{id: 'stored-id', title: 'Anna + Unnamed person'}] : []})
+      expect(params.get('section')).toBe('all')
       const names = writes.length === 1 ? ['Anna'] : ['Anna', 'Unnamed person']
-      return HttpResponse.json({offset: 0, total: names.length, groups: names.map((title, i) => ({
+      return HttpResponse.json({offset: 0, total: names.length,
+        merges: writes.length === 1 ? [{id: 'stored-id', title: 'Anna + Unnamed person'}] : [],
+        groups: names.map((title, i) => ({
         key: i ? 'face:seed.0' : 'person:person/anna', title, kind: 'person',
         count: 3, query: 'year:2024', covers: [],
       }))})

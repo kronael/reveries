@@ -3,6 +3,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import type { Entry, Face } from '../api/models'
 import { useClientRect } from '../utils/useClientRect'
 import { faceLabel } from './face-label'
+import { photosPath } from '../routes'
 
 export function MediaAnnotations({media, imgRef, src}: {
   media: Entry, imgRef: RefObject<HTMLImageElement | null>, src?: string,
@@ -32,7 +33,7 @@ export function MediaAnnotations({media, imgRef, src}: {
   })
   return <div className="annotations">
     {media.faces?.map((face, index) => <button key={index} className="annotation"
-      style={style(face)} onClick={() => go(`/faces/${media.id}/${index}`)}>
+      style={style(face)} onClick={() => go(photosPath(`face:${media.id}.${index}`))}>
       {faceLabel(face)}
     </button>)}
     {media.objects?.map((object, index) => <span key={index} className="annotation object"

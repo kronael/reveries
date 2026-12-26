@@ -16,8 +16,8 @@ export function useSearchDraft(
   showSearch: () => void,
   closePanel: () => void,
 ) {
-  const [searchText, setSearchText] = useState(route.text)
-  const saved = useRef({draft: route.text, submitted: route.name === 'search' ? route.query : ''})
+  const [searchText, setSearchText] = useState(route.query)
+  const saved = useRef({draft: route.query, submitted: route.name === 'search' ? route.query : ''})
 
   function setDraft(draft: string) {
     saved.current.draft = draft

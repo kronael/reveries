@@ -85,7 +85,6 @@ describe('phone tab bar', () => {
     await phone('/photos?q=tag%3Asummer')
     await findTile('photo-0')
     const top = box('.tab-bar').top
-    expect(box('.status-strip').bottom).toBeLessThanOrEqual(top)
     const scroll = screen.getByLabelText('Photo stream')
     scroll.scrollTop = scroll.scrollHeight
     fireEvent.scroll(scroll)

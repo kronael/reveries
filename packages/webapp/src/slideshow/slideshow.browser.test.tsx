@@ -220,13 +220,15 @@ describe('slideshow', () => {
     await userEvent.keyboard(' ')
     expect(screen.getByRole('button', {name: 'Pause'})).toBeTruthy()
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    // A linked show returns to its list, as the viewer does.
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
   })
 
   it('returns on Escape', async () => {
     play([item({id: 'one', play: 10})])
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
+    // A linked show returns to its list, as the viewer does.
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=tag%3Asummer'))
   })
 
   /** Play asks for slideshow pages and never reuses an ordinary page for the same query. */

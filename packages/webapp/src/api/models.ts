@@ -33,6 +33,7 @@ export interface Page {
   items: Item[]
   title: string
   nameable: boolean
+  face?: string
   notice?: string
   inTrash?: boolean
   story?: {search: string, query: string}

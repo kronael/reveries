@@ -41,7 +41,7 @@ export function Details() {
     {showAnnotations && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} {!entry.inTrash && <button
-        onClick={() => go(`/faces/${entry.id}/${index}`)}>Find similar face {index + 1}</button>}</p>)}
+        onClick={() => go(photosPath(`face:${entry.id}.${index}`))}>Find similar face {index + 1}</button>}</p>)}
       {entry.objects?.map((object, index) => <p key={index}>{object.class} ({object.score})</p>)}
     </section>}
     {text && <section><h3>Text in the photo</h3><p className="photo-text">{text}</p></section>}

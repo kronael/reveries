@@ -68,6 +68,14 @@ To move an existing gallery to this version, follow the
   total points. Comparing all faces in a group reduces duplicate cards and
   mixed identities. Cards fill in batches after startup and can change.
   New photos join existing groups.
+- People is one grid of faces over all years, three in a row on a phone,
+  instead of rows per year. The server cuts small face pictures, about 10 KB
+  each, so the page loads far less.
+- A person, album, trip, place, story or year opens one kind of page with Back
+  first in its bar, a person's with their face and a Name this person title.
+  The viewer and slideshow bars have Back too.
+- A person's link works from any face of that person, and says so when they
+  were sorted anew.
 - Imports continue during inference outages. Missing fields follow when
   the service answers. Plugin extraction uses full JSON Schema validation
   without loading files or URLs.

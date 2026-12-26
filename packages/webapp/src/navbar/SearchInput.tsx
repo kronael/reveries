@@ -21,7 +21,7 @@ function plainWords(text: string) {
 }
 
 export function SearchInput() {
-  const {submit, openPanel, panel, route, searchText: text, setSearchText: setText, home,
+  const {submit, openPanel, panel, searchText: text, setSearchText: setText, home,
     locationKey} = useAppContext()
   const ref = useRef<HTMLInputElement>(null)
   const lookup = useRef(0)
@@ -40,7 +40,7 @@ export function SearchInput() {
       placeholder="Search" onFocus={() => { if (panel !== 'search') openPanel('search', true) }}
       onChange={event => setText(event.target.value)} />
     <button type="submit">Search</button>
-    {!route.context && <button type="button" aria-label="Clear search"
-      onClick={() => { lookup.current++; openPanel(null); home() }}>×</button>}
+    <button type="button" aria-label="Clear search"
+      onClick={() => { lookup.current++; openPanel(null); home() }}>×</button>
   </form>
 }

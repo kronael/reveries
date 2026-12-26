@@ -14,12 +14,10 @@ interface RailProps {
   category: string
   section: BrowseRow
   active: boolean
-  selected?: BrowseRow[]
-  selectPerson: (person: BrowseRow) => void
   restoreFocus: boolean
 }
 
-export function Rail({category, section, active, restoreFocus, selected, selectPerson}: RailProps) {
+export function Rail({category, section, active, restoreFocus}: RailProps) {
   const {go, position, finishRestore, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const similar = category.startsWith('similar:')
@@ -188,32 +186,20 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map((group, index) => {
         const size = group.covers.length > 1 ? 320 : 512
-        const selectable = selected !== undefined && group.kind === 'person'
-        const marked = !!selected?.some(row => row.key === group.key)
-        const Card = selectable ? 'button' : 'a'
         const photo = group.kind === 'photo'
         const name = section.key.startsWith('tag:') ? title : group.kind === 'tag' ? tagName(group.title) : group.title
         const to = photo ? viewerPath(group.key, group.query) : photosPath(group.query)
-        return <Card className="group-card" key={group.key} data-group={group.key}
-          data-offset={data.offset + index}
-          href={selectable ? undefined : href(to)}
+        return <a className="group-card" key={group.key} data-group={group.key}
+          data-offset={data.offset + index} href={href(to)}
           aria-label={photo ? `Open photo ${data.offset + index + 1} from ${name}` : undefined}
-          aria-pressed={selectable ? marked : undefined}
-          disabled={selectable && !marked && selected.length === 2}
-          onClick={event => {
-            event.preventDefault()
-            if (selectable) selectPerson(group)
-            else go(to)
-          }}>
-          {group.face ? <div className="group-cover face" style={{
-            backgroundImage: `url(${toAbsoluteUrl(`files/faces/${group.face}`)})`, backgroundSize: 'cover',
-          }} /> : <div className="group-cover" data-count={group.covers.length}>
+          onClick={event => { event.preventDefault(); go(to) }}>
+          <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
-              src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
+              src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>
           {!photo && <><strong>{name}</strong>{' '}
             <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
               {plural(group.count, 'item')}</small></>}
-        </Card>
+        </a>
       })}
       {!data && !error && <div className="group-card"><div className="group-cover" />
         <span role="status" className={similar ? 'sr-only' : undefined}>Loading groups…</span></div>}

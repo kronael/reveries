@@ -28,7 +28,7 @@ function search(app: App) {
   else app.searchHome()
 }
 
-function leaveViewer(app: App) {
+export function leaveViewer(app: App) {
   const viewer = document.querySelector<HTMLElement>('.viewer[data-details]')
   if (viewer) viewer.scrollTo({top: 0})
   else app.back()
@@ -39,7 +39,8 @@ function focusCard(card: HTMLElement) {
   card.scrollIntoView({block: 'nearest', inline: 'nearest'})
 }
 
-const stop = '.categories button, .group-card:is(a, button:enabled)'
+const card = '.group-card:is(a, button:enabled)'
+const stop = `.categories button, .people-bar :is(a, button), ${card}`
 
 // A row has no pictures until it is in view; the focus stays where it was while they load.
 function enterLine(lines: Element[], index: number, by: number, left: number, from: Element) {
@@ -55,13 +56,23 @@ function enterLine(lines: Element[], index: number, by: number, left: number, fr
   else enterLine(lines, index + by, by, left, from)
 }
 
+function moveRow(line: Element, from: Element, by: number) { // the people grid: same column, next row
+  if (!line.matches('.people-grid')) return false
+  const cards = [...line.querySelectorAll<HTMLElement>(card)]
+  const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length
+  const next = cards[cards.indexOf(from as HTMLElement) + by * columns]
+  if (next) focusCard(next)
+  return !!next
+}
+
 function moveCard(key: string) {
   const from = document.activeElement!
-  const lines = [...document.querySelectorAll('.categories, .year-sections > :is(section, button)')]
+  const lines = [...document.querySelectorAll(
+    '.categories, .year-sections > :is(section, button, .people-bar, .people-grid)')]
   const line = lines.findIndex(line => line.contains(from))
   const by = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1
   if (line < 0 || from.matches('section')) {
-    const shown = [...document.querySelectorAll<HTMLElement>(`.year-sections :is(${stop})`)].find(card => {
+    const shown = [...document.querySelectorAll<HTMLElement>(`.year-sections ${card}`)].find(card => {
       const box = card.getBoundingClientRect()
       return box.left >= 0 && box.top >= card.closest('.year-sections')!.getBoundingClientRect().top
     })
@@ -70,7 +81,8 @@ function moveCard(key: string) {
     const cards = [...lines[line].querySelectorAll<HTMLElement>(stop)]
     const next = cards[cards.indexOf(from as HTMLElement) + by]
     if (next) focusCard(next)
-  } else enterLine(lines, line + by, by, from.getBoundingClientRect().left, from)
+  } else if (!moveRow(lines[line], from, by))
+    enterLine(lines, line + by, by, from.getBoundingClientRect().left, from)
 }
 
 function showMap(app: App) {

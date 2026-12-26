@@ -28,6 +28,7 @@ export function AppRoutes() {
   if (!route.valid || route.category === 'users' && !window.__homeGallery?.user)
     return <Redirect to="/" />
   if (route.name === 'years') return <Redirect to={route.query ? photosPath(route.query) : '/browse/years'} />
+  if (route.name === 'faces') return <Redirect to={photosPath(route.query)} />
   if (route.name === 'tags') return <Redirect to="/browse/albums" />
   const dark = route.viewer || route.name === 'play'
   const tabbed = !dark && !selectMode

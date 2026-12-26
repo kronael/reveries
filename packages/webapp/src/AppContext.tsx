@@ -42,7 +42,7 @@ function useGallery() {
     (): void => panels.openPanel(null, true),
   )
   const panels = usePanels(location, route.viewer, canSearch, editable, selection.selectMode, clearSelection)
-  const fullEntry = useFullEntry(route.id, route.seed)
+  const fullEntry = useFullEntry(route.id)
   const refreshAll = useGalleryRefresh(config, route, windowPage, save, fullEntry.retryEntry)
 
   return {

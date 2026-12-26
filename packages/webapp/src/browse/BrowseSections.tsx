@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useAppContext } from '../AppContext'
-import type { BrowseRow } from '../api/models'
 import { Rail } from './Rail'
 import { SiteFooter } from './SiteFooter'
 import { useBrowse } from './useBrowse'
@@ -86,11 +85,9 @@ export function useBrowseSections(category: string) {
 interface BrowseSectionsProps {
   category: string
   sections: ReturnType<typeof useBrowseSections>
-  selected: BrowseRow[] | undefined
-  selectPerson: (person: BrowseRow) => void
 }
 
-export function BrowseSections({category, sections, selected, selectPerson}: BrowseSectionsProps) {
+export function BrowseSections({category, sections}: BrowseSectionsProps) {
   const {route, position, go} = useAppContext()
   const {data, error, retry, ref, offset, turn, active} = sections
   const rows = data?.sections
@@ -111,7 +108,6 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
     {rows?.map(section => <section key={`${category}:${route.query}:${section.key}`}
       data-section={section.key} className="year-section" tabIndex={-1}>
       <Rail category={category} section={section} active={active.includes(section.key)}
-        selected={selected} selectPerson={selectPerson}
         restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
     </section>)}
     {data?.note && <p>{data.note}</p>}

@@ -5,7 +5,9 @@
 ### Browse
 
 On [Home](SCREENS.md#screens), choose a category, scroll to a year and open
-a card. Use All photos or the phone's Photos tab to skip the groups.
+a card. People is one grid of faces over all years. Back in the bar, or
+Escape, returns to the card you came from. Use All photos or the phone's Photos
+tab to skip the groups.
 
 Years puts All of that year beside its folders and tags. A folder excludes
 child folders. Places uses the city at the photo's GPS position. Trips
@@ -67,8 +69,8 @@ remove tags. Choose Done to leave. Check the [target count and save status](SCRE
 before leaving the page. In Settings, choose Users and tick Show tags to
 see someone's tags in Albums, Details and Edit tags.
 
-On an Unnamed person list, Name this person adds `person/<name>` to every
-loaded photo. Other photos can inherit the name through the group.
+Name this person, the title of an unnamed person's list, adds `person/<name>`
+to every loaded photo. Other photos can inherit the name through the group.
 See [how names and merges work](ARCHITECTURE.md#names-and-merges).
 
 Open Details, write in Add a comment and choose Post. The newest comment

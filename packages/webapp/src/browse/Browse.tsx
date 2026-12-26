@@ -8,7 +8,8 @@ import { countLabel } from '../utils/format'
 import { SiteFooter } from './SiteFooter'
 import { Categories } from './Categories'
 import { BrowseSections, useBrowseSections } from './BrowseSections'
-import { PersonMerge, usePersonMerge } from './PersonMerge'
+import { usePersonMerge } from './PersonMerge'
+import { People } from './People'
 import { useBrowse } from './useBrowse'
 
 export function Browse() {
@@ -19,7 +20,7 @@ export function Browse() {
   const defaultYears = route.home && !route.query && categories.some(row => row.key === 'years')
   const category = route.category || (defaultYears ? 'years' : '')
   const merge = usePersonMerge(category)
-  const sections = useBrowseSections(category)
+  const sections = useBrowseSections(category === 'people' ? '' : category)
 
   if (home.error) return <main className="empty-state" role="alert">{home.error}
     <button onClick={home.retry}>Retry</button></main>
@@ -39,9 +40,8 @@ export function Browse() {
     </header> : showCategories && <Categories rows={categories} category={category} />}
     {(route.query || suggestions) && route.home &&
       <div className="inline-search"><SearchInput />{suggestions}</div>}
-    <PersonMerge merge={merge} merges={sections.data?.merges} />
-    {category ? <BrowseSections category={category} sections={sections}
-      selected={merge.canMerge ? merge.selected : undefined} selectPerson={merge.selectPerson} />
+    {category === 'people' ? <People key={route.query} merge={merge} />
+    : category ? <BrowseSections category={category} sections={sections} />
     : (home.data || route.query) && <>
       <div className="search-caption" data-draft={searchText !== route.query || undefined}>
         <h2>{route.query ? page.title : 'Recent photos'}</h2>

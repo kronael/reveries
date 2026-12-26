@@ -5,6 +5,8 @@ const paths = {
   photos: 'M4 5h16v14H4zm0 11 5-5 4 4 3-3 4 4',
   play: 'M7 4v16l13-8z',
   pause: 'M8 5v14M16 5v14',
+  previous: 'M18 6v12l-9-6zM6 6v12', // a slideshow's, not the chevron of Back
+  skip: 'M6 6v12l9-6zM18 6v12',
   tag: 'M3 3h8l10 10-8 8L3 11zm4.5 4.5h.01',
   details: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 8v5m0-8v.01',
   similar: 'M8 8h12v12H8zM4 16V4h12',
