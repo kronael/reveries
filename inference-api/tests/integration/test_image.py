@@ -231,7 +231,7 @@ def verify_embeddings(corpus: Path, manifest: dict[str, Any]) -> dict[str, objec
 def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
     descriptor = get_json("/vision/plugin.json")
     assert descriptor["name"] == "inferenceVision"
-    assert descriptor["version"] == "1.2.0"
+    assert descriptor["version"] == "1.3.0"
     assert descriptor["apiVersion"] == "1.0"
     capabilities = descriptor["capabilities"]
     assert isinstance(capabilities, list)
@@ -271,7 +271,7 @@ def verify_vision(corpus: Path, manifest: dict[str, Any]) -> dict[str, object]:
     faces = get_json("/vision/extract?capability=faces", face, "image/jpeg")
     assert faces["srcSha1sum"] == hashlib.sha1(face).hexdigest()
     runtime_model = f"{FACE_DETECTOR_MODEL}+{FACE_RECOGNIZER_MODEL}"
-    runtime_version = f"detector/2:{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}"
+    runtime_version = f"detector/3:{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}"
     descriptor_model = f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
     assert faces["model"] == "face-api"
     assert "version" not in faces

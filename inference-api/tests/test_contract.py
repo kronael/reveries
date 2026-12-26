@@ -65,7 +65,7 @@ def test_vision_declares_three_capabilities() -> None:
         descriptor = client.get("/plugin.json").json()
 
     assert descriptor["name"] == "inferenceVision"
-    assert descriptor["version"] == "1.2.0"
+    assert descriptor["version"] == "1.3.0"
     assert [c["name"] for c in descriptor["capabilities"]] == [
         "objects",
         "faces",
@@ -76,7 +76,7 @@ def test_vision_declares_three_capabilities() -> None:
         "faces.json",
         "text.json",
     ]
-    assert [c["previewSize"] for c in descriptor["capabilities"]] == [800, 800, 1920]
+    assert [c["previewSize"] for c in descriptor["capabilities"]] == [800, 1280, 1920]
 
 
 def test_vision_without_text_models_declares_what_it_declared_before(

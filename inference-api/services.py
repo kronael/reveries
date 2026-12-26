@@ -82,7 +82,7 @@ FACE_DETECTION = Capability(
     ),
     schema=FACES_SCHEMA,
     extract=faces,
-    preview_size=800,
+    preview_size=1280,
 )
 
 TEXT_RECOGNITION = Capability(
@@ -109,7 +109,7 @@ EMBEDDINGS_SERVICE = Service(
 
 VISION_SERVICE = Service(
     name="inferenceVision",
-    version="1.2.0",
+    version="1.3.0",
     adapters=(Adapter.OBJECTS, Adapter.FACES, Adapter.TEXT),
     capabilities=(OBJECT_DETECTION, FACE_DETECTION, TEXT_RECOGNITION),
 )

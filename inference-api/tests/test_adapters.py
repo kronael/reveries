@@ -155,8 +155,8 @@ def test_face_adapter_returns_an_empty_result_when_none_are_detected() -> None:
 
     result = adapter.detect(Image.new("RGB", (20, 10)))
 
-    detector.setInputSize.assert_called_once_with((20, 10))
-    detector.detect.assert_called_once()
+    assert detector.setInputSize.call_args_list == [call((1600, 800)), call((20, 10))]
+    assert detector.detect.call_count == 2
     recognizer.alignCrop.assert_not_called()
     assert result == []
 
@@ -167,7 +167,7 @@ def test_face_adapter_normalizes_the_sface_descriptor() -> None:
         dtype=np.float32,
     )
     detector = Mock()
-    detector.detect.return_value = (1, face)
+    detector.detect.side_effect = [(1, None), (1, face)]
     recognizer = Mock()
     recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
     recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
@@ -201,7 +201,7 @@ def test_face_adapter_describes_only_faces_the_database_keeps() -> None:
         dtype=np.float32,
     )
     detector = Mock()
-    detector.detect.return_value = (1, faces)
+    detector.detect.side_effect = [(1, None), (1, faces)]
     recognizer = Mock()
     recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
     recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
@@ -243,7 +243,7 @@ def test_face_load_keeps_every_yunet_candidate_for_nms(
     settings = replace(get_settings(), model_dir=tmp_path)
     model = Faces.load(settings)
     assert model.runtime_version == (
-        f"detector/2:{settings.face_detector_revision}+{settings.face_recognizer_revision}"
+        f"detector/3:{settings.face_detector_revision}+{settings.face_recognizer_revision}"
     )
     assert model.descriptor_model == (
         f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
@@ -277,7 +277,7 @@ def test_face_detection_scales_a_large_image_result_back_to_its_pixels() -> None
         dtype=np.float32,
     )
     detector = Mock()
-    detector.detect.return_value = (1, face)
+    detector.detect.side_effect = [(1, face), (1, None)]
     recognizer = Mock()
     recognizer.alignCrop.return_value = np.zeros((2, 2, 3), dtype=np.uint8)
     recognizer.feature.return_value = np.array([[3.0, 4.0]], dtype=np.float32)
@@ -290,11 +290,14 @@ def test_face_detection_scales_a_large_image_result_back_to_its_pixels() -> None
         "recognizer@revision",
     )
 
-    result = adapter.detect(Image.new("RGB", (2560, 1280)))
+    result = adapter.detect(Image.new("RGB", (3200, 1600)))
 
-    detector.setInputSize.assert_called_once_with((1280, 640))
-    assert detector.detect.call_args.args[0].shape == (640, 1280, 3)
-    assert recognizer.alignCrop.call_args.args[0].shape == (1280, 2560, 3)
+    assert detector.setInputSize.call_args_list == [
+        call((1600, 800)),
+        call((600, 300)),
+    ]
+    assert detector.detect.call_args_list[0].args[0].shape == (800, 1600, 3)
+    assert recognizer.alignCrop.call_args.args[0].shape == (1600, 3200, 3)
     assert result[0]["alignedRect"] == {
         "box": {"x": 20.0, "y": 40.0, "width": 60.0, "height": 80.0},
         "score": pytest.approx(0.9),
@@ -304,7 +307,7 @@ def test_face_detection_scales_a_large_image_result_back_to_its_pixels() -> None
     assert landmarks["positions"][4] == {"x": 18.0, "y": 20.0}
 
 
-def test_empty_preview_retries_a_smaller_portrait_scale() -> None:
+def test_face_found_only_on_the_small_picture_is_kept() -> None:
     low = np.zeros((1, 15), dtype=np.float32)
     portrait = np.array(
         [[30, 60, 90, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.9]], dtype=np.float32
@@ -318,7 +321,7 @@ def test_empty_preview_retries_a_smaller_portrait_scale() -> None:
     result = adapter.detect(Image.new("RGB", (800, 400)))
 
     assert [call.args[0] for call in detector.setInputSize.call_args_list] == [
-        (800, 400),
+        (1600, 800),
         (600, 300),
     ]
     assert result[0]["alignedRect"] == {
@@ -326,3 +329,50 @@ def test_empty_preview_retries_a_smaller_portrait_scale() -> None:
         "score": pytest.approx(0.9),
     }
     recognizer.feature.assert_called_once()
+
+
+def get_yunet_face(x: float, y: float, side: float, score: float) -> list[float]:
+    return [x, y, side, side, *[0.0] * 10, score]
+
+
+def detect_passes(
+    size: tuple[int, int], *passes: list[list[float]]
+) -> tuple[Mock, list[dict[str, object]]]:
+    detector = Mock()
+    detector.detect.side_effect = [
+        (1, np.array(faces, dtype=np.float32) if faces else None) for faces in passes
+    ]
+    recognizer = Mock()
+    recognizer.feature.return_value = np.array([[1.0, 0.0]], dtype=np.float32)
+    adapter = Faces(detector, recognizer, "", "", "", "")
+    return detector, adapter.detect(Image.new("RGB", size))
+
+
+def get_boxes(result: list[dict[str, object]]) -> list[object]:
+    return [cast(dict[str, object], face["alignedRect"])["box"] for face in result]
+
+
+def test_face_found_only_on_the_large_picture_is_kept() -> None:
+    _, result = detect_passes((800, 400), [get_yunet_face(20, 40, 30, 0.9)], [])
+
+    assert get_boxes(result) == [{"x": 10.0, "y": 20.0, "width": 15.0, "height": 15.0}]
+
+
+def test_face_found_on_both_pictures_counts_once_with_its_best_score() -> None:
+    _, result = detect_passes(
+        (800, 400),
+        [get_yunet_face(200, 200, 100, 0.8), get_yunet_face(800, 200, 100, 0.8)],
+        [get_yunet_face(76, 76, 36, 0.95)],
+    )
+
+    assert [box["x"] for box in cast(list[dict[str, float]], get_boxes(result))] == [
+        pytest.approx(76 / 0.75),
+        400.0,
+    ]
+
+
+def test_face_detection_never_scales_up_the_small_picture() -> None:
+    detector, result = detect_passes((400, 200), [], [get_yunet_face(1, 2, 30, 0.9)])
+
+    assert detector.setInputSize.call_args_list == [call((1600, 800)), call((400, 200))]
+    assert get_boxes(result) == [{"x": 1.0, "y": 2.0, "width": 30.0, "height": 30.0}]

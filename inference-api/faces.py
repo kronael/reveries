@@ -12,12 +12,15 @@ from config import Settings
 type ImageArray = npt.NDArray[np.uint8]
 type FaceArray = npt.NDArray[np.float32]
 
-# YuNet memory grows with the input area; 1280 px keeps a request near 0.5 GB.
-MAX_DETECT_SIDE = 1280
-PORTRAIT_DETECT_SIDE = 600
+# With a 1280 px preview a faces request takes the vision app to 0.85 GB; its
+# object and text requests peak higher, at 1.3 GB.
 
-# Match the face score cutoff in go/internal/database/build.go.
-MIN_FACE_SCORE = 0.7
+# YuNet misses small faces on a small picture and large faces on a large one.
+LARGE_DETECT_SIDE = 1600
+SMALL_DETECT_SIDE = 600
+
+MIN_FACE_SCORE = 0.75
+MAX_FACE_OVERLAP = 0.3
 
 
 class Faces:
@@ -57,7 +60,7 @@ class Faces:
             recognizer,
             "yunet-sface",
             f"{settings.face_detector_model}+{settings.face_recognizer_model}",
-            f"detector/2:{settings.face_detector_revision}+{settings.face_recognizer_revision}",
+            f"detector/3:{settings.face_detector_revision}+{settings.face_recognizer_revision}",
             f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}",
         )
 
@@ -72,31 +75,41 @@ class Faces:
         with self._lock:
             rgb = np.asarray(image, dtype=np.uint8)
             bgr = cast(ImageArray, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
-            faces = self._detect_at_size(bgr, MAX_DETECT_SIDE)
-            if not faces and max(image.size) > PORTRAIT_DETECT_SIDE:
-                faces = self._detect_at_size(bgr, PORTRAIT_DETECT_SIDE)
-            return faces
+            faces = self._join_faces(
+                np.concatenate(
+                    [
+                        self._detect_at_size(bgr, LARGE_DETECT_SIDE),
+                        self._detect_at_size(
+                            bgr, min(SMALL_DETECT_SIDE, max(image.size))
+                        ),
+                    ]
+                )
+            )
+            return [self._map_face(bgr, face) for face in faces]
 
-    def _detect_at_size(
-        self, image: ImageArray, max_side: int
-    ) -> list[dict[str, object]]:
+    def _detect_at_size(self, image: ImageArray, side: int) -> FaceArray:
         height, width = image.shape[:2]
-        scale = min(1.0, max_side / max(height, width))
-        small = image
-        if scale < 1.0:
+        scale = side / max(height, width)
+        resized = image
+        if scale != 1.0:
             size = (max(1, round(width * scale)), max(1, round(height * scale)))
-            small = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
-        self.detector.setInputSize((small.shape[1], small.shape[0]))
-        _, detected = self.detector.detect(small)
+            method = cv2.INTER_AREA if scale < 1.0 else cv2.INTER_LINEAR
+            resized = cv2.resize(image, size, interpolation=method)
+        self.detector.setInputSize((resized.shape[1], resized.shape[0]))
+        _, detected = self.detector.detect(resized)
         faces = cast(FaceArray | None, detected)
         if faces is None:
-            return []
+            return np.empty((0, 15), dtype=np.float32)
         faces[:, :-1] /= scale
-        return [
-            self._map_face(image, face)
-            for face in faces
-            if float(face[-1]) >= MIN_FACE_SCORE
-        ]
+        return faces[faces[:, -1] >= MIN_FACE_SCORE]
+
+    def _join_faces(self, faces: FaceArray) -> FaceArray:
+        if not len(faces):
+            return faces
+        kept = cv2.dnn.NMSBoxes(
+            faces[:, :4].tolist(), faces[:, -1].tolist(), 0.0, MAX_FACE_OVERLAP
+        )
+        return faces[np.asarray(kept).ravel()]
 
     def _map_face(
         self,
