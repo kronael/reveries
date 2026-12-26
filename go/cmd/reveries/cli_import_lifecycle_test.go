@@ -61,7 +61,7 @@ func TestCLIImportPublishesFirstBatch(t *testing.T) {
 		filename := filepath.Join(layout.sourceDir, fmt.Sprintf("%02d.jpg", i))
 		writeImportLifecycleImage(t, filename, fmt.Sprintf("#%06x", i*0x110b09))
 	}
-	setNativeToolPath(t, "convert", "exiftool")
+	setNativeToolPath(t, "ffmpeg", "exiftool")
 	probe := &importBatchProbe{database: layout.database}
 	plugin := &plugins.Plugin{Name: "test", Version: "1.0.0"}
 	if err := runtime.plugins.RegisterExtractor(plugin, probe); err != nil {
@@ -90,7 +90,7 @@ func TestCLIImportInitialUpdateAndFullPublishDurableState(t *testing.T) {
 	writeImportLifecycleImage(
 		t, filepath.Join(layout.sourceDir, "one.jpg"), "#cc3311",
 	)
-	setNativeToolPath(t, "convert", "exiftool")
+	setNativeToolPath(t, "ffmpeg", "exiftool")
 
 	var output bytes.Buffer
 	runtime.out = &output
@@ -147,7 +147,7 @@ func TestCLIImportWatchPublishesAddedXMPSidecar(t *testing.T) {
 	layout := newImportLifecycleLayout(t, runtime)
 	imageFile := filepath.Join(layout.sourceDir, "photo.jpg")
 	writeImportLifecycleImage(t, imageFile, "#228844")
-	setNativeToolPath(t, "convert", "exiftool")
+	setNativeToolPath(t, "ffmpeg", "exiftool")
 	reports := &importReportWriter{lines: make(chan string, 8)}
 	runtime.out = reports
 	ctx, cancel := context.WithCancel(context.Background())
