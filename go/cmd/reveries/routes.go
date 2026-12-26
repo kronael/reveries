@@ -9,12 +9,7 @@ import (
 )
 
 func (gallery *Gallery) routes() http.Handler {
-	apiServerURL, apiServerTimeout := gallery.config.apiServer()
 	protected := http.NewServeMux()
-	protected.Handle("/text-embed", methods(server.TextEmbedHandler(
-		apiServerURL, apiServerTimeout, gallery.errorf,
-	), http.MethodPost))
-	protected.Handle("/text-embed/", http.HandlerFunc(handleUnknownAPI))
 	protected.Handle("/api/search.json", methods(
 		http.HandlerFunc(gallery.handleSearch), http.MethodGet, http.MethodHead,
 	))

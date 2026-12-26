@@ -196,7 +196,6 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
 | `POST /api/zip` | Streams the visible query results or selected photos as a password-protected zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
-| `POST /text-embed` | Validates JSON and proxies the request to the configured embeddings service | [text proxy](go/internal/server/text_embed.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
 | `GET /api/events.json` | Returns the events whose targets the user sees | [event handler](go/cmd/reveries/events.go) |
 | `POST /api/events` | Validates and accepts one idempotent `application/json` event; 403 for a share user, another user's personal tag, another user's comment removal, or a target the user cannot see | [event handler](go/cmd/reveries/events.go), [acceptance](go/internal/events/accept.go) |

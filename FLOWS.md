@@ -467,7 +467,7 @@ output and backups before a destructive run.
 | `/ready` returns 503 | Database or event reload failed | Repair the named file and wait for reload |
 | A tag chip shows Retry | The event request failed | Read the alert, check the event API, and retry |
 | Another browser misses an edit | SSE disconnected or mutation failed | Check the stream, event log, and fresh API entry |
-| Semantic search errors | Missing URL, unavailable models, or invalid response | Check `/text-embed`, service `/ready`, and entry vectors |
+| Semantic search errors | Missing URL, unavailable models, or invalid response | Check the embeddings service `/ready` and entry vectors |
 | Semantic search returns nothing | Missing, incompatible, or below-threshold vectors | Inspect artifacts and `semanticEmbedding` identity |
 | An API returns HTML | A proxy or prefix sent the request to the browser route | Check the base URL, prefix, content type, and route |
 | The gallery looks incomplete | Active query, user filter, failed page refresh, or partial import | Compare the raw API, logs, filters, and site data |

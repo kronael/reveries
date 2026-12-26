@@ -54,6 +54,7 @@
 - `reveries interactive` — running `reveries` without a command now prints `--help`.
 - `reveries index stats` — `reveries index update` and `reveries run import` print entry counts directly.
 - `scripts/migrate-to-siglip.sh` — run `reveries extract` and `reveries database create` directly as documented in `docs/MIGRATION.md`.
+- `POST /text-embed` — semantic search embeds queries on the server.
 
 ## [v0.1.8] — 20261207
 

@@ -86,11 +86,4 @@ test.describe('a gallery served below a path prefix', () => {
     expect(first.url).toBe(`${baseURL}api/events/stream`)
     expect(first.text).toContain('event: hello')
   })
-
-  test('text-embed is routed through the prefix', async ({ request }) => {
-    const response = await request.post('text-embed', { data: { text: 'dog' } })
-
-    expect(response.url()).toBe(`${baseURL}text-embed`)
-    expect(response.status()).not.toBe(404)
-  })
 })

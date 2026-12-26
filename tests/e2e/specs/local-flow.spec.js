@@ -30,7 +30,7 @@ const watchPage = page => {
   })
   page.on('response', response => {
     const url = new URL(response.url())
-    const api = url.pathname.includes('/api/') || url.pathname.endsWith('/text-embed')
+    const api = url.pathname.includes('/api/')
     const contentType = response.headers()['content-type'] || ''
     if (api && contentType.includes('text/html')) {
       problems.push(`api html: ${response.url()}`)

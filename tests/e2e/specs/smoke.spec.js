@@ -17,7 +17,7 @@ test('the deployed gallery serves searchable media through its configured path',
   page.on('request', sent => requests.push(sent.url()))
   page.on('response', response => {
     const url = new URL(response.url())
-    const api = url.pathname.includes('/api/') || url.pathname.endsWith('/text-embed')
+    const api = url.pathname.includes('/api/')
     if (api && (response.headers()['content-type'] || '').includes('text/html')) {
       problems.push(`api html: ${response.url()}`)
     }
