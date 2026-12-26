@@ -15,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -36,11 +35,6 @@ type nativeConcurrencyRunner struct {
 	mutex   sync.Mutex
 	active  int
 	maximum int
-}
-
-type nativeRecordingRunner struct {
-	mutex    sync.Mutex
-	commands []string
 }
 
 func (runner *nativeConcurrencyRunner) Run(
@@ -65,23 +59,6 @@ func (runner *nativeConcurrencyRunner) Maximum() int {
 	runner.mutex.Lock()
 	defer runner.mutex.Unlock()
 	return runner.maximum
-}
-
-func (runner *nativeRecordingRunner) Run(
-	ctx context.Context,
-	name string,
-	arguments ...string,
-) ([]byte, error) {
-	runner.mutex.Lock()
-	runner.commands = append(runner.commands, name)
-	runner.mutex.Unlock()
-	return (OSCommandRunner{}).Run(ctx, name, arguments...)
-}
-
-func (runner *nativeRecordingRunner) Used(name string) bool {
-	runner.mutex.Lock()
-	defer runner.mutex.Unlock()
-	return slices.Contains(runner.commands, name)
 }
 
 func TestNativeCodecFixturesHaveExactFormatsAndDimensions(t *testing.T) {
@@ -671,27 +648,4 @@ func createNativeVideo(t *testing.T, filename, size string) {
 		t, "ffmpeg", "-v", "error", "-f", "lavfi", "-i",
 		"color=c=#3050b0:s="+size+":d=1:r=30", "-pix_fmt", "yuv420p", "-y", filename,
 	)
-}
-
-func nativeVideoProbe(t *testing.T, filename string) (image.Point, string) {
-	t.Helper()
-	output := nativeCommand(
-		t, "ffprobe", "-v", "error", "-select_streams", "v:0",
-		"-show_entries", "stream=width,height,r_frame_rate", "-of", "json", filename,
-	)
-	var document struct {
-		Streams []struct {
-			Width     int    `json:"width"`
-			Height    int    `json:"height"`
-			FrameRate string `json:"r_frame_rate"`
-		} `json:"streams"`
-	}
-	if err := json.Unmarshal(output, &document); err != nil {
-		t.Fatal(err)
-	}
-	if len(document.Streams) != 1 {
-		t.Fatalf("video streams = %d", len(document.Streams))
-	}
-	stream := document.Streams[0]
-	return image.Pt(stream.Width, stream.Height), stream.FrameRate
 }
