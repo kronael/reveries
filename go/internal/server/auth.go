@@ -257,26 +257,16 @@ func parseForwarded(header string) []string {
 
 type requestKey int
 
-const (
-	usernameKey requestKey = iota
-	ignoreAuthKey
-)
+const usernameKey requestKey = 0
 
-// RequestUser reports the user a request names and whether the auth gate let
-// it through on its address alone. The second value is common.Undefined when
-// no gate ran.
-func RequestUser(ctx context.Context) (username string, ignoreAuth any) {
-	username, _ = ctx.Value(usernameKey).(string)
-	ignoreAuth, known := ctx.Value(ignoreAuthKey).(bool)
-	if !known {
-		return username, common.Undefined{}
-	}
-	return username, ignoreAuth
+// RequestUser reports the user a request names, "" for none.
+func RequestUser(ctx context.Context) string {
+	username, _ := ctx.Value(usernameKey).(string)
+	return username
 }
 
-func admitted(request *http.Request, username string, ignoreAuth bool) *http.Request {
-	ctx := context.WithValue(request.Context(), usernameKey, username)
-	return request.WithContext(context.WithValue(ctx, ignoreAuthKey, ignoreAuth))
+func admitted(request *http.Request, username string) *http.Request {
+	return request.WithContext(context.WithValue(request.Context(), usernameKey, username))
 }
 
 // Allow decides one request. It names a user only when the session is a known
@@ -296,7 +286,7 @@ func (auth *Auth) Allow(
 		return request, true
 	}
 	if _, known := auth.users[session]; known && session != "" {
-		return admitted(request, session, false), true
+		return admitted(request, session), true
 	}
 	username, secret, err := Credentials(request.Header.Get("Authorization"))
 	if err != nil {
@@ -310,10 +300,10 @@ func (auth *Auth) Allow(
 		http.Error(writer, "Too Many Requests", http.StatusTooManyRequests)
 		return nil, false
 	case http.StatusOK:
-		return admitted(request, username, false), true
+		return admitted(request, username), true
 	}
 	if auth.public && IsWhitelistIP(auth.rules, clientIP) {
-		return admitted(request, "", true), true
+		return admitted(request, ""), true
 	}
 	if username != "" {
 		auth.errorLogger.Printf(

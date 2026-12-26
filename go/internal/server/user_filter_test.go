@@ -130,6 +130,24 @@ func TestUserFilterLeavesAQueryWithoutARequestAlone(t *testing.T) {
 	}
 }
 
+func TestARequestWithoutAUserAsksAsAnonymous(t *testing.T) {
+	executor, err := NewQueryExecutor(QuerySettings{PublicFilter: text("not object:boat")}, silent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for username, want := range map[string]string{
+		"":      "and(not(object = boat), not(tag = hidden))",
+		"alice": "",
+	} {
+		result, err := executor.Execute(
+			t.Context(), nil, "", NewQueryContext(&PluginRequest{Username: username}, silent),
+		)
+		if err != nil || formatAST(result.QueryAST) != want {
+			t.Errorf("%q: %q, %v", username, formatAST(result.QueryAST), err)
+		}
+	}
+}
+
 func TestNewQueryExecutorRefusesAFilterNothingServes(t *testing.T) {
 	_, err := NewQueryExecutor(QuerySettings{
 		Users: []User{{Username: "agent", Filter: text("bogus:x")}},

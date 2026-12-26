@@ -145,11 +145,7 @@ func (gallery *Gallery) adminVisibleEntries(request *http.Request, current *acce
 			username = ""
 		}
 		result, err := gallery.queryAs(
-			request.Context(), current,
-			server.RequestInfo{
-				Method: http.MethodGet, IgnoreAuth: username == "", Username: username,
-			},
-			entries, "", true,
+			request.Context(), current, username, entries, "", true,
 		)
 		if err != nil {
 			return nil, nil, fmt.Errorf("count what %s sees: %w", name, err)

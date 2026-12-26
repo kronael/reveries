@@ -78,7 +78,7 @@ func (gallery *Gallery) admin(next http.Handler) http.Handler {
 }
 
 func (gallery *Gallery) isAdmin(request *http.Request) bool {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	if username == "" {
 		return false
 	}
@@ -280,7 +280,7 @@ func (gallery *Gallery) editAdminInvites(
 	writer http.ResponseWriter, request *http.Request, view, page string,
 	edit func([]inviteConfig) []inviteConfig,
 ) {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	demoted := false
 	err := gallery.editUsersFile(func(snapshot *usersFile) error {
 		index := userIndex(snapshot.Users, username)

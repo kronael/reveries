@@ -54,7 +54,7 @@ func (cache *answerCache) put(key answerKey, body []byte) {
 }
 
 func (gallery *Gallery) answerKey(request *http.Request) answerKey {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	return answerKey{
 		access:   gallery.accessFor(request),
 		username: username,

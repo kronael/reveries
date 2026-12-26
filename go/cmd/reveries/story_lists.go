@@ -55,7 +55,7 @@ func (kept *storyLists) put(key storyListKey, list foundStories) {
 func (gallery *Gallery) storyList(
 	request *http.Request, generation *galleryGeneration, search string,
 ) ([]stories.Story, string, error) {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	key := storyListKey{access: gallery.accessFor(request), username: username, search: search}
 	isRow := request.URL.Query().Has("section")
 	if list, found := generation.stories.get(key); found && (list.notice == "" || isRow) {
@@ -64,7 +64,7 @@ func (gallery *Gallery) storyList(
 	var list []stories.Story
 	var notice string
 	if search == "" {
-		visible, err := gallery.queryAs(request.Context(), key.access, gallery.requestInfo(request),
+		visible, err := gallery.queryAs(request.Context(), key.access, username,
 			generation.entries, "order by date asc", false)
 		if err != nil {
 			return nil, "", err

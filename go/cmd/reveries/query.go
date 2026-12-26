@@ -25,34 +25,21 @@ func (gallery *Gallery) query(
 func (gallery *Gallery) executeQuery(
 	request *http.Request, entries []*query.Entry, text string, search bool,
 ) (*plugins.QueryResult, error) {
-	queryContext := gallery.queryContext(gallery.requestInfo(request), search)
+	username := server.RequestUser(request.Context())
+	queryContext := gallery.queryContext(username, search)
 	queryContext.Plugin["story"] = requestStories{gallery, request}
 	return gallery.accessFor(request).queries.Execute(request.Context(), entries, text, queryContext)
 }
 
-func (gallery *Gallery) requestInfo(request *http.Request) server.RequestInfo {
-	username, ignoreAuth := server.RequestUser(request.Context())
-	clientIP := server.ClientIP(
-		request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted,
-	)
-	return server.RequestInfo{
-		Method:        request.Method,
-		RemoteAddress: clientIP,
-		IgnoreAuth:    ignoreAuth,
-		Username:      username,
-	}
-}
-
 func (gallery *Gallery) queryAs(
-	ctx context.Context, current *access, info server.RequestInfo,
+	ctx context.Context, current *access, username string,
 	entries []*query.Entry, text string, search bool,
 ) (*plugins.QueryResult, error) {
-	return current.queries.Execute(ctx, entries, text, gallery.queryContext(info, search))
+	return current.queries.Execute(ctx, entries, text, gallery.queryContext(username, search))
 }
 
-func (gallery *Gallery) queryContext(info server.RequestInfo, search bool) *query.Context {
-	pluginRequest, _ := server.QueryContextRequest(info)
-	queryContext := server.NewQueryContext(&pluginRequest, gallery.logf)
+func (gallery *Gallery) queryContext(username string, search bool) *query.Context {
+	queryContext := server.NewQueryContext(&server.PluginRequest{Username: username}, gallery.logf)
 	queryContext.Plugin["search"] = search
 	return queryContext
 }

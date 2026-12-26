@@ -278,7 +278,7 @@ func (gallery *Gallery) isStreamStale(
 	if current.gated != admitted.gated {
 		return true
 	}
-	name, _ := server.RequestUser(request.Context())
+	name := server.RequestUser(request.Context())
 	return !reflect.DeepEqual(
 		userNamed(admitted.users, name), userNamed(current.users, name),
 	)

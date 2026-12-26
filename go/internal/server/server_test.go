@@ -527,53 +527,6 @@ func TestServeOpenFileAnswersRanges(t *testing.T) {
 	}
 }
 
-func TestQueryContextRequestNamesTheClient(t *testing.T) {
-	tests := []struct {
-		label   string
-		request RequestInfo
-		want    PluginRequest
-		present bool
-	}{
-		{
-			// A query without a request behind it reports none.
-			label:   "no request",
-			request: RequestInfo{},
-		},
-		{
-			label:   "a plain request",
-			request: RequestInfo{Method: "GET", RemoteAddress: "10.0.0.1"},
-			want:    PluginRequest{RemoteAddress: "10.0.0.1", Username: "anonymous"},
-			present: true,
-		},
-		{
-			label:   "a named user",
-			request: RequestInfo{Method: "GET", RemoteAddress: "10.0.0.1", Username: "alice"},
-			want:    PluginRequest{RemoteAddress: "10.0.0.1", Username: "alice"},
-			present: true,
-		},
-		{
-			label:   "no address at all",
-			request: RequestInfo{Method: "GET"},
-			want:    PluginRequest{Username: "anonymous"},
-			present: true,
-		},
-	}
-
-	for _, test := range tests {
-		got, present := QueryContextRequest(test.request)
-		if present != test.present {
-			t.Errorf("%s: present = %v, want %v", test.label, present, test.present)
-			continue
-		}
-		if !present {
-			continue
-		}
-		if got.RemoteAddress != test.want.RemoteAddress || got.Username != test.want.Username {
-			t.Errorf("%s: request = %+v, want %+v", test.label, got, test.want)
-		}
-	}
-}
-
 func TestDatabasePaginatedNeedsAParameter(t *testing.T) {
 	if DatabasePaginated(common.Undefined{}, common.Undefined{}) {
 		t.Error("a request without parameters asked for a page")

@@ -57,7 +57,7 @@ func (gallery *Gallery) isShareUser(request *http.Request) bool {
 }
 
 func (gallery *Gallery) requestUser(request *http.Request) (userConfig, bool) {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	users := gallery.accessFor(request).users
 	index := userIndex(users, username)
 	if username == "" || index < 0 {

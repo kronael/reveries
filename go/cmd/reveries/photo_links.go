@@ -82,7 +82,7 @@ func (gallery *Gallery) ownPhotoLink(request *http.Request, photo, username stri
 }
 
 func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, request *http.Request) {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	writer.Header().Set("Cache-Control", "no-store")
 	if err := parseForm(writer, request); err != nil {
 		writeError(writer, http.StatusBadRequest, err.Error())
@@ -163,7 +163,7 @@ func (gallery *Gallery) stopPhotoLink(name string, allowed func(photoLinkConfig)
 }
 
 func (gallery *Gallery) handlePhotoLinkStop(writer http.ResponseWriter, request *http.Request) {
-	username, _ := server.RequestUser(request.Context())
+	username := server.RequestUser(request.Context())
 	err := gallery.stopPhotoLink(request.PathValue("name"), func(link photoLinkConfig) bool {
 		return link.User == username
 	})
@@ -190,7 +190,7 @@ func (gallery *Gallery) linkedPhoto(request *http.Request) (*query.Entry, error)
 		return nil, nil
 	}
 	seen, err := gallery.queryAs(request.Context(), current,
-		server.RequestInfo{Method: http.MethodGet, Username: link.User}, []*query.Entry{entry}, server.NotHidden, false)
+		link.User, []*query.Entry{entry}, server.NotHidden, false)
 	if err != nil || len(seen.Entries) == 0 {
 		return nil, err
 	}

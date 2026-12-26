@@ -191,8 +191,7 @@ func TestCredentialsSplitAtTheFirstColon(t *testing.T) {
 
 func serveAuth(auth *Auth, header http.Header, peer string) *httptest.ResponseRecorder {
 	echo := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		username, ignoreAuth := RequestUser(request.Context())
-		_, _ = writer.Write([]byte(username + "|" + toText(ignoreAuth)))
+		_, _ = writer.Write([]byte(RequestUser(request.Context())))
 	})
 	request := httptest.NewRequest(http.MethodGet, "/", nil)
 	request.RemoteAddr = peer
@@ -214,18 +213,6 @@ func refuseWithSignInPage(writer http.ResponseWriter, _ *http.Request) {
 	http.Error(writer, signInPage, http.StatusUnauthorized)
 }
 
-func toText(value any) string {
-	switch value := value.(type) {
-	case bool:
-		if value {
-			return "true"
-		}
-		return "false"
-	default:
-		return "undefined"
-	}
-}
-
 func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
 	public := "id:x"
 	auth := NewAuth(
@@ -245,18 +232,18 @@ func TestAllowGatesByCredentialsThenAddress(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"loopback needs nothing", loopback, nil, 200, "|true"},
+		{"loopback needs nothing", loopback, nil, 200, ""},
 		{"remote without credentials", remote, nil, 401, signInPage},
-		{"remote with credentials", remote, withAuth("alice:secret"), 200, "alice|false"},
-		{"loopback with credentials", loopback, withAuth("alice:secret"), 200, "alice|false"},
+		{"remote with credentials", remote, withAuth("alice:secret"), 200, "alice"},
+		{"loopback with credentials", loopback, withAuth("alice:secret"), 200, "alice"},
 		{"wrong password", remote, withAuth("alice:wrong"), 401, signInPage},
 		{"no password", remote, withAuth("alice"), 401, signInPage},
 		{"a colon in the password", remote, withAuth("alice:secret:more"), 401, signInPage},
 		{"unknown user", remote, withAuth("mallory:secret"), 401, signInPage},
 		{"prototype name", remote, withAuth("constructor:x"), 401, signInPage},
 		{"a spoofed forwarded address", remote, spoofed, 401, signInPage},
-		{"loopback with a wrong password is anonymous", loopback, withAuth("alice:wrong"), 200, "|true"},
-		{"loopback with an unknown user is anonymous", loopback, withAuth("mallory:x"), 200, "|true"},
+		{"loopback with a wrong password is anonymous", loopback, withAuth("alice:wrong"), 200, ""},
+		{"loopback with an unknown user is anonymous", loopback, withAuth("mallory:x"), 200, ""},
 	}
 	for _, test := range cases {
 		recorder := serveAuth(auth, test.header, test.peer)
@@ -337,7 +324,7 @@ func TestASessionNamesAKnownUserBeforeAnyHeaderIsRead(t *testing.T) {
 			t.Errorf("%s: admitted %v, status %d, want 401", test.label, ok, recorder.Code)
 		}
 		if test.status == 200 {
-			username, _ := RequestUser(allowed.Context())
+			username := RequestUser(allowed.Context())
 			if !ok || username != test.user {
 				t.Errorf("%s: admitted %v as %q, want %q", test.label, ok, username, test.user)
 			}
@@ -410,7 +397,7 @@ func TestWithoutUsersThereIsNoGateAndNoName(t *testing.T) {
 
 	header := http.Header{"Authorization": {basic("alice:wrong")}}
 	recorder := serveAuth(auth, header, "10.0.0.5:1")
-	if recorder.Code != 200 || recorder.Body.String() != "|undefined" {
+	if recorder.Code != 200 || recorder.Body.String() != "" {
 		t.Errorf("%d %q", recorder.Code, recorder.Body.String())
 	}
 }
