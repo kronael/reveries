@@ -726,7 +726,9 @@ tag and never names a People group. `GET /api/database.json`,
 `GET /api/events.json`, the event stream and MCP `search` carry every tag.
 Following controls display, not query matching or access to tag data. Sidecar
 export preserves personal tag prefixes. A deleted user's tags keep their
-prefix and remain visible to followers.
+prefix and remain visible to followers, and the user may stay in a `follows`
+list. A tag that already starts with `@<word>/` reads as that user's; the query
+`tag ~ "@"` lists such tags.
 
 The Tag panel's Add to my tags prefixes unowned names with `@<username>/`.
 The checkbox defaults to off and persists with browser preferences. Current
