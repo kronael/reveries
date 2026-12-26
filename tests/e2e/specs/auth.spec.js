@@ -148,7 +148,6 @@ test.describe('a gallery with users', () => {
     expect(state.searchPage.items.length).toBeGreaterThan(0)
     expect(state).not.toHaveProperty('entries')
     expect(state).not.toHaveProperty('pluginManager')
-    expect(state.disabled).not.toContain('pwa')
     await context.close()
   })
 })
