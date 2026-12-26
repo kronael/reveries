@@ -24,7 +24,6 @@ type Source struct {
 	ExcludeFromFile  string
 	ExcludeIfPresent string
 	MaxFileSize      string
-	Offline          bool
 }
 
 // ImportOptions configures an import.
@@ -150,14 +149,6 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	updatedIndices := []string{}
 	for _, source := range options.Sources {
 		allIndices = append(allIndices, source.IndexFile)
-		if source.Offline {
-			if _, exists, err := galleryindex.Read(source.IndexFile); err != nil {
-				return result, fmt.Errorf("offline index %s: %w", source.IndexFile, err)
-			} else if !exists {
-				return result, fmt.Errorf("offline index %s does not exist", source.IndexFile)
-			}
-			continue
-		}
 		updated, err := galleryindex.Update(ctx, source.Directory, source.IndexFile, galleryindex.Options{
 			Checksum: true, Journal: journal,
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
@@ -196,9 +187,6 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	}
 	result.Entries, result.Changed = built.Entries, built.Changed
 	for _, source := range options.Sources {
-		if source.Offline {
-			continue
-		}
 		if _, err := galleryindex.ApplyJournal(source.IndexFile, journal, false, false); err != nil {
 			return result, fmt.Errorf("commit index %s: %w", source.IndexFile, err)
 		}

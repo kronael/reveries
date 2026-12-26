@@ -284,7 +284,7 @@ the established contracts.
 An admin moves photos into folders and into Trash from the browser.
 
 - The gallery renames the original files. It offers Move where its user may write
-  to the source. A source that is mounted read-only or `offline` is never changed.
+  to the source. A source that is mounted read-only is never changed.
 - Trash is the folder `Trash` at the top of the source. The gallery makes it
   and puts the marker file `.reveries-trash` inside. A photo keeps its folder
   below its last day, 180 days ahead: `Trash/until 2027-06-22/Prague/a.jpg`.

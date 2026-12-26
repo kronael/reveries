@@ -11,7 +11,6 @@ var lastExtensionPattern = regexp.MustCompile(`\.[^.]+$`)
 type Source struct {
 	Index        string
 	Dir          string
-	Offline      bool
 	Downloadable bool
 }
 
@@ -27,7 +26,7 @@ type DownloadableSource struct {
 func DownloadableSources(sources []Source) []DownloadableSource {
 	downloadable := []DownloadableSource{}
 	for _, source := range sources {
-		if !source.Downloadable || source.Offline {
+		if !source.Downloadable {
 			continue
 		}
 		basename := path.Base(source.Index)

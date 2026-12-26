@@ -2,20 +2,18 @@ package cli
 
 // SetDatabaseDefaults fills in what the database command needs before it runs.
 //
-// The indices come from the configured sources. An offline source is included
-// only when the build is not journalled, because a journal describes a change
-// to sources that are online. A configured value wins over each default.
+// The indices come from the configured sources. A configured value wins over
+// each default.
 func SetDatabaseDefaults(
 	config map[string]any,
 	updated string,
 ) {
 	fileIndex, _ := config["fileIndex"].(map[string]any)
-	withOfflineSources := !truthyConfigValue(mapValue(fileIndex, "journal"))
 
 	merged := map[string]any{}
 	// Without a source list the index list is undefined, which is a property
 	// that exists but does not serialise, so it is left out here.
-	if files, ok := sourceIndices(config["sources"], withOfflineSources); ok {
+	if files, ok := sourceIndices(config["sources"]); ok {
 		merged["files"] = files
 	}
 	for key, value := range fileIndex {
@@ -37,7 +35,7 @@ func SetDatabaseDefaults(
 
 // sourceIndices reports the index of every source the build reads. A source
 // list that is absent yields no list at all, which the caller keeps.
-func sourceIndices(value any, withOfflineSources bool) ([]any, bool) {
+func sourceIndices(value any) ([]any, bool) {
 	sources, ok := value.([]any)
 	if !ok {
 		return nil, false
@@ -47,9 +45,6 @@ func sourceIndices(value any, withOfflineSources bool) ([]any, bool) {
 	for _, entry := range sources {
 		source, ok := entry.(map[string]any)
 		if !ok {
-			continue
-		}
-		if !withOfflineSources && truthyConfigValue(source["offline"]) {
 			continue
 		}
 		indices = append(indices, mapValue(source, "index"))
@@ -96,14 +91,13 @@ func mapValue(object map[string]any, name string) any {
 // SetExtractorDefaults fills in what the extractor command needs before it
 // runs.
 //
-// An offline source is always left out, because extraction reads the files
-// themselves. The extractor object is created even when nothing configured it,
-// so the command line only options have somewhere to live.
+// The extractor object is created even when nothing configured it, so the
+// command line only options have somewhere to live.
 func SetExtractorDefaults(config map[string]any) {
 	fileIndex, _ := config["fileIndex"].(map[string]any)
 
 	merged := map[string]any{}
-	if files, ok := sourceIndices(config["sources"], false); ok {
+	if files, ok := sourceIndices(config["sources"]); ok {
 		merged["files"] = files
 	}
 	for key, value := range fileIndex {

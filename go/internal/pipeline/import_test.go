@@ -104,32 +104,22 @@ func TestImportFailureLeavesJournalForRecovery(t *testing.T) {
 	}
 }
 
-func TestImportAddChangeDeleteNoChangeOfflineAndRestart(t *testing.T) {
+func TestImportAddChangeDeleteNoChangeAndRestart(t *testing.T) {
 	root := t.TempDir()
 	onlineDir := filepath.Join(root, "online")
-	offlineDir := filepath.Join(root, "offline")
-	for _, directory := range []string{onlineDir, offlineDir} {
-		if err := os.Mkdir(directory, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Mkdir(onlineDir, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(onlineDir, "one.jpg"), []byte("one"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(offlineDir, "kept.jpg"), []byte("offline"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	onlineIndex := filepath.Join(root, "online.idx")
-	offlineIndex := filepath.Join(root, "offline.idx")
-	if _, err := galleryindex.Update(context.Background(), offlineDir, offlineIndex, galleryindex.Options{Checksum: true}); err != nil {
-		t.Fatal(err)
-	}
 	options := ImportOptions{
-		Sources:    []Source{{Directory: onlineDir, IndexFile: onlineIndex}, {Directory: filepath.Join(root, "unmounted"), IndexFile: offlineIndex, Offline: true}},
+		Sources:    []Source{{Directory: onlineDir, IndexFile: onlineIndex}},
 		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"), Runner: importRunner{},
 	}
 	first, err := Import(context.Background(), options)
-	if err != nil || first.Indexed != 1 || first.Entries != 2 {
+	if err != nil || first.Indexed != 1 || first.Entries != 1 {
 		t.Fatalf("first=%+v err=%v", first, err)
 	}
 	unchanged, err := Import(context.Background(), options)
@@ -143,14 +133,14 @@ func TestImportAddChangeDeleteNoChangeOfflineAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed, err := Import(context.Background(), options)
-	if err != nil || changed.Indexed != 2 || changed.Entries != 3 {
+	if err != nil || changed.Indexed != 2 || changed.Entries != 2 {
 		t.Fatalf("changed=%+v err=%v", changed, err)
 	}
 	if err := os.Remove(filepath.Join(onlineDir, "one.jpg")); err != nil {
 		t.Fatal(err)
 	}
 	deleted, err := Import(context.Background(), options)
-	if err != nil || deleted.Indexed != 1 || deleted.Entries != 2 {
+	if err != nil || deleted.Indexed != 1 || deleted.Entries != 1 {
 		t.Fatalf("deleted=%+v err=%v", deleted, err)
 	}
 

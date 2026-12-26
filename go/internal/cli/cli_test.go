@@ -261,8 +261,8 @@ func TestValidateConfigChecksEverySource(t *testing.T) {
 		dirs:  map[string]bool{"/photos": true, "/other": true},
 		files: map[string]bool{"/photos.idx": true, "/other.idx": true},
 	}
-	source := func(dir, index string, offline bool) map[string]any {
-		return map[string]any{"dir": dir, "index": index, "offline": offline}
+	source := func(dir, index string) map[string]any {
+		return map[string]any{"dir": dir, "index": index}
 	}
 
 	tests := []struct {
@@ -272,48 +272,32 @@ func TestValidateConfigChecksEverySource(t *testing.T) {
 	}{
 		{
 			label:   "a valid online source",
-			sources: []any{source("/photos", "/photos.idx", false)},
+			sources: []any{source("/photos", "/photos.idx")},
 		},
 		{
 			label:   "a missing directory",
-			sources: []any{source("/missing", "/photos.idx", false)},
+			sources: []any{source("/missing", "/photos.idx")},
 			want: "Source directory '/missing' does not exists and is required " +
 				"for an online source.",
 		},
 		{
 			label:   "a directory that is a file",
-			sources: []any{source("/photos.idx", "/photos.idx", false)},
+			sources: []any{source("/photos.idx", "/photos.idx")},
 			want:    "Source directory '/photos.idx' is not a directory",
-		},
-		{
-			label:   "a valid offline source",
-			sources: []any{source("/photos", "/photos.idx", true)},
-		},
-		{
-			label:   "an offline source without an index",
-			sources: []any{source("/photos", "/missing.idx", true)},
-			want: "Index file /missing.idx of offline source directory '/photos' " +
-				"does not exists. Offline sources require an index file and you " +
-				"should process a source first before it can be marked offline",
-		},
-		{
-			label:   "an offline index that is a directory",
-			sources: []any{source("/photos", "/photos", true)},
-			want:    "Index file /photos of offline source directory '/photos' is not a file",
 		},
 		{
 			label: "duplicate index files",
 			sources: []any{
-				source("/photos", "/photos.idx", false),
-				source("/other", "/photos.idx", false),
+				source("/photos", "/photos.idx"),
+				source("/other", "/photos.idx"),
 			},
 			want: "Source index files are not unique",
 		},
 		{
 			label: "distinct index files",
 			sources: []any{
-				source("/photos", "/photos.idx", false),
-				source("/other", "/other.idx", false),
+				source("/photos", "/photos.idx"),
+				source("/other", "/other.idx"),
 			},
 		},
 	}
@@ -516,7 +500,7 @@ func TestExpandConfigDefaultsKeepsConfiguredValues(t *testing.T) {
 	if source["dir"] != "/photos" {
 		t.Errorf("source dir = %v", source["dir"])
 	}
-	if source["offline"] != false || source["excludeIfPresent"] != ".galleryignore" {
+	if source["excludeIfPresent"] != ".galleryignore" {
 		t.Errorf("source defaults = %v", source)
 	}
 	if source["index"] != "{configDir}/{configPrefix}{basename(dir)}.idx" {
@@ -1047,17 +1031,16 @@ func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
 }
 
 func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
-	source := func(name string, offline bool) any {
-		return map[string]any{"index": "/cfg/" + name + ".idx", "offline": offline}
+	source := func(name string) any {
+		return map[string]any{"index": "/cfg/" + name + ".idx"}
 	}
 
 	config := map[string]any{
-		"sources": []any{source("a", false), source("b", true)},
+		"sources": []any{source("a"), source("b")},
 	}
 	SetDatabaseDefaults(config, "2026-01-02T03:04:05.000Z")
 
 	fileIndex := config["fileIndex"].(map[string]any)
-	// Without a journal an offline source is still read.
 	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx", "/cfg/b.idx"}) {
 		t.Errorf("files = %v", fileIndex["files"])
 	}
@@ -1079,26 +1062,6 @@ func TestExpandConfigDefaultsTurnsSourceImportAndWatchOn(t *testing.T) {
 	server = ExpandConfigDefaults(off, map[string]string{})["server"].(map[string]any)
 	if server["importSources"] != false || server["watchSources"] != false {
 		t.Errorf("server = %v, want both false", server)
-	}
-}
-
-// A journal describes a change to sources that are online.
-func TestSetDatabaseDefaultsSkipsOfflineSourcesForAJournal(t *testing.T) {
-	config := map[string]any{
-		"sources": []any{
-			map[string]any{"index": "/cfg/a.idx", "offline": false},
-			map[string]any{"index": "/cfg/b.idx", "offline": true},
-		},
-		"fileIndex": map[string]any{"journal": "j1"},
-	}
-	SetDatabaseDefaults(config, "now")
-
-	fileIndex := config["fileIndex"].(map[string]any)
-	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx"}) {
-		t.Errorf("files = %v", fileIndex["files"])
-	}
-	if fileIndex["journal"] != "j1" {
-		t.Errorf("journal = %v", fileIndex["journal"])
 	}
 }
 

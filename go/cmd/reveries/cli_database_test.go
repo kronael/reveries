@@ -16,50 +16,6 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-func TestCLIDatabaseJournalPreservesOfflineIndices(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	onlineDir := filepath.Join(runtime.workingDir, "online")
-	offlineDir := filepath.Join(runtime.workingDir, "offline")
-	for _, directory := range []string{onlineDir, offlineDir} {
-		if err := os.Mkdir(directory, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(onlineDir, "one.jpg"), []byte("one"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(offlineDir, "kept.jpg"), []byte("offline"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	onlineIndex := filepath.Join(runtime.workingDir, "online.idx")
-	offlineIndex := filepath.Join(runtime.workingDir, "offline.idx")
-	for directory, indexFile := range map[string]string{onlineDir: onlineIndex, offlineDir: offlineIndex} {
-		if _, err := galleryindex.Update(context.Background(), directory, indexFile, galleryindex.Options{Checksum: true}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(onlineDir, "two.jpg"), []byte("two"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := galleryindex.Update(context.Background(), onlineDir, onlineIndex, galleryindex.Options{Checksum: true, Journal: "next"}); err != nil {
-		t.Fatal(err)
-	}
-	storageDir := filepath.Join(runtime.workingDir, "storage")
-	databaseFile := filepath.Join(runtime.workingDir, "database.db")
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	config := fmt.Sprintf("sources:\n  - dir: %q\n    index: %q\n  - dir: %q\n    index: %q\n    offline: true\nstorage:\n  dir: %q\ndatabase:\n  file: %q\n", onlineDir, onlineIndex, offlineDir, offlineIndex, storageDir, databaseFile)
-	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := runCLI(context.Background(), []string{"database", "create", "--config", configFile, "--journal", "next"}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	_, entries, err := readDatabase(databaseFile)
-	if err != nil || len(entries) != 3 {
-		t.Fatalf("entries=%d err=%v", len(entries), err)
-	}
-}
-
 func TestCLIDatabaseUsesCachedDescriptorWhileServiceIsDown(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	sourceDir := filepath.Join(runtime.workingDir, "photos")

@@ -83,7 +83,6 @@ func configuredPipelineSources(
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent,
 			MaxFileSize:      maximum,
-			Offline:          source.Offline,
 		})
 	}
 	return sources

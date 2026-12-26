@@ -170,10 +170,9 @@ func TestOnlyATrashSeenWithoutAMarkerIsShown(t *testing.T) {
 	writeFiles(t, marked, map[string]string{"Trash/a.jpg": "photo-a", trashMarker: trashNote})
 	config := galleryConfig{Sources: []sourceConfig{
 		{Dir: own, Index: "own.idx"}, {Dir: marked, Index: "marked.idx"},
-		{Dir: filepath.Join(own, "unmounted"), Index: "away.idx", Offline: true},
 	}}
 	hidden := config.hiddenTrash()
-	if hidden["own"] || !hidden["marked"] || !hidden["away"] {
+	if hidden["own"] || !hidden["marked"] {
 		t.Errorf("hidden = %v", hidden)
 	}
 }
@@ -297,7 +296,7 @@ func TestOnlyAnAdminOfAWritableSourceMoves(t *testing.T) {
 	}
 }
 
-func TestAnAdminCannotMoveFromAReadOnlyOrOfflineSource(t *testing.T) {
+func TestAnAdminCannotMoveFromAReadOnlySource(t *testing.T) {
 	gallery := newSourcedGallery(t)
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"2024/holiday/a.jpg": "photo"})
@@ -310,17 +309,12 @@ func TestAnAdminCannotMoveFromAReadOnlyOrOfflineSource(t *testing.T) {
 	if err := os.Chmod(readOnly, 0o555); err != nil {
 		t.Fatal(err)
 	}
-	for _, source := range []sourceConfig{
-		{Dir: readOnly, Index: "photos.idx"},
-		{Dir: dir, Index: "photos.idx", Offline: true},
-	} {
-		gallery.config.Sources = []sourceConfig{source}
-		if gallery.config.writableSource("photos") != nil {
-			t.Error("the source is writable")
-		}
-		if response := request.serve(routes); response.Code != http.StatusForbidden {
-			t.Errorf("move with offline=%t = %d %s", source.Offline, response.Code, response.Body)
-		}
+	gallery.config.Sources = []sourceConfig{{Dir: readOnly, Index: "photos.idx"}}
+	if gallery.config.writableSource("photos") != nil {
+		t.Error("the source is writable")
+	}
+	if response := request.serve(routes); response.Code != http.StatusForbidden {
+		t.Errorf("move from read-only source = %d %s", response.Code, response.Body)
 	}
 	if after := readTree(t, dir); after != before {
 		t.Errorf("tree =\n%s\nwant\n%s", after, before)

@@ -62,6 +62,7 @@
 - `/view/files/`, `/plugins/`, `/share/{id}`, and bare `GET /api/sources` — use `/files/`, `/s/<name>`, `/auth/share/<token>`, and `/api/sources/<index>/<file>`.
 - `webapp.format` — dates always use the browser's locale format via `Intl.DateTimeFormat`.
 - `extractor.geoReverse.url`, `extractor.geoReverse.addressLanguage`, `--geo-server`, and `--geo-address-language` — place names are resolved offline from GeoNames.
+- `sources[].offline` — every configured source is treated as a mounted directory.
 
 ## [v0.1.8] — 20261207
 

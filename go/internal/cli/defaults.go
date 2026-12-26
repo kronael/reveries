@@ -114,7 +114,6 @@ func expandSources(value any) []any {
 		}
 		expanded[index] = withDefaults(source, map[string]any{
 			"index":            "{configDir}/{configPrefix}{basename(dir)}.idx",
-			"offline":          false,
 			"downloadable":     true,
 			"excludeIfPresent": ".galleryignore",
 		})

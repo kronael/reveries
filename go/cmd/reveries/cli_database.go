@@ -34,11 +34,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 			continue
 		}
 		configuredIndices = append(configuredIndices, source.Index)
-		if !source.Offline {
-			configuredJournalIndices = append(
-				configuredJournalIndices, source.Index,
-			)
-		}
+		configuredJournalIndices = append(configuredJournalIndices, source.Index)
 	}
 	configuredFileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
 	_, hasConfiguredIndices := configuredFileIndex["files"]

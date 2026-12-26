@@ -193,7 +193,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
     excludeIfPresent: .x
     maxFileSize: 20M
     excludes: [a]
-    offline: false
     downloadable: true
   - plain
 `},

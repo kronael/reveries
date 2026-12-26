@@ -128,9 +128,6 @@ func runAndReport(ctx context.Context, options ImportOptions, report func(Import
 func sourceFingerprint(sources []Source) (string, error) {
 	hash := sha1.New()
 	for _, source := range sources {
-		if source.Offline {
-			continue
-		}
 		root, err := filepath.EvalSymlinks(source.Directory)
 		if err != nil {
 			return "", fmt.Errorf("scan source %s: %w", source.Directory, err)

@@ -143,7 +143,6 @@ type sourceConfig struct {
 	ExcludeIfPresent string   `json:"excludeIfPresent"`
 	MaxFileSize      string   `json:"maxFileSize"`
 	Excludes         []string `json:"excludes"`
-	Offline          bool     `json:"offline"`
 	Downloadable     bool     `json:"downloadable"`
 }
 
@@ -525,9 +524,7 @@ func (config *galleryConfig) trustedProxies() []string {
 func (config *galleryConfig) indexFiles() []string {
 	var files []string
 	for _, source := range config.Sources {
-		if !source.Offline {
-			files = append(files, source.Index)
-		}
+		files = append(files, source.Index)
 	}
 	return files
 }
@@ -538,7 +535,7 @@ func (config *galleryConfig) writableSources() []*sourceConfig {
 	var sources []*sourceConfig
 	for index := range config.Sources {
 		source := &config.Sources[index]
-		if !source.Offline && syscall.Access(source.Dir, canWrite) == nil {
+		if syscall.Access(source.Dir, canWrite) == nil {
 			sources = append(sources, source)
 		}
 	}
@@ -560,7 +557,6 @@ func (config *galleryConfig) downloadableSources() []server.DownloadableSource {
 		sources[index] = server.Source{
 			Index:        source.Index,
 			Dir:          source.Dir,
-			Offline:      source.Offline,
 			Downloadable: source.Downloadable,
 		}
 	}

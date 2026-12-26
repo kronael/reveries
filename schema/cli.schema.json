@@ -69,15 +69,8 @@
                   "1G"
                 ]
               },
-              "offline": {
-                "description": "If source directory/disk is offline/unmounted set it to true.\nOffline sources require an index file. Previews and meta data\nshould be extracted first before marking a source offline",
-                "type": "boolean",
-                "examples": [
-                  true
-                ]
-              },
               "downloadable": {
-                "description": "Everyone who sees a photo can download its original file, alone or in a ZIP.\nSet it to false to serve previews only.\nSources set as `offline` won't be made available",
+                "description": "Everyone who sees a photo can download its original file, alone or in a ZIP.\nSet it to false to serve previews only",
                 "type": "boolean",
                 "default": true
               }

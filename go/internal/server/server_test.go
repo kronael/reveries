@@ -331,7 +331,6 @@ func TestInjectWebappReplacesOnlyTheFirstOccurrence(t *testing.T) {
 func TestDownloadableSourcesStripTheIndexExtension(t *testing.T) {
 	sources := []Source{
 		{Index: "/cfg/photos.idx", Dir: "/data/photos", Downloadable: true},
-		{Index: "/cfg/offline.idx", Dir: "/data/offline", Downloadable: true, Offline: true},
 		{Index: "/cfg/private.idx", Dir: "/data/private"},
 		{Index: "/cfg/archive.tar.idx", Dir: "/data/archive", Downloadable: true},
 		{Index: "noext", Dir: "/data/plain", Downloadable: true},
