@@ -396,7 +396,8 @@ gallery unlocked. The gallery stores no password.
 Any signed-in user can use it, including a share user.
 The complete result supplies members in query order. Each member is a file
 from a downloadable source, named `<index>/<filename>`, with its original bytes
-and modification time. Characters that Windows refuses in a name become `_`.
+and modification time. Characters that Windows refuses in a name become `_`,
+and a folder or file name loses its trailing dots and spaces.
 Sources without downloads contribute no members. There is no preview fallback.
 
 The [zip handler](go/cmd/reveries/zip.go) opens and closes every member through
@@ -420,7 +421,9 @@ connection, so the browser reports a failed download.
 On a photo list or search with results and a downloadable source, Actions offers
 Download as ZIP, and the selection bar offers Download. Both open the
 [Download panel](packages/webapp/src/panels/ZipPanel.tsx), which makes a new
-password such as `tokavi-47`, shows it and posts the form. Home, category pages, the map,
+password at each opening, shows it and posts the form. The password is three
+syllables, one of `-+!?` and two digits, such as `tokavi-47`, without l, y, z, 0
+or 1, which people mix up. Home, category pages, the map,
 and the viewer do not offer this action.
 
 ### Users live in one file the server owns
