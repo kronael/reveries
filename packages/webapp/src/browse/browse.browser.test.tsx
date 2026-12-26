@@ -1068,13 +1068,13 @@ describe('similar lanes', () => {
     expect(screen.getByRole('link', {name: 'Open all 30 from Trips'}).getAttribute('href'))
       .toMatch(/\/photos\?q=path%3A%22Trips%22$/)
     expect(requests[0].get('q')).toBe('tag:old')
-    const photo = await screen.findByRole('link', {name: 'Open photo from 1 June 2024'})
+    const photo = await screen.findByRole('link', {name: 'Open photo 1 from 1 June 2024'})
     await userEvent.click(photo)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe('/view/other?q=year%3A2024+month%3A06+day%3A01'))
     await act(() => router.navigate(-1))
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label'))
-      .toBe('Open photo from 1 June 2024'))
+      .toBe('Open photo 1 from 1 June 2024'))
   })
 
   it('opens the similar photos as a flat list', async () => {

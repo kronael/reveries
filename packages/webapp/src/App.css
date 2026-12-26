@@ -355,7 +355,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   .status-strip { position: static; height: auto; width: 100%; order: 2; }
   .status-strip button { min-height: 48px; min-width: 48px; }
   .gallery-bar:has(.status-strip) { flex-wrap: wrap; }
-  .page-title:not(.viewer-caption) { white-space: normal; overflow-wrap: anywhere; }
+  .page-title:not(.viewer-caption, .search-results-bar *) { white-space: normal; overflow-wrap: anywhere; }
   .group-rail { gap: 12px; }
   .group-card { width: 82%; flex-basis: 82%; }
   .rail-space:empty { margin-right: -12px; }

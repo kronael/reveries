@@ -21,14 +21,15 @@ function load(category: string, section: string, offset: number,
 }
 
 export function useBrowse(category: string, section = '', offset = 0, enabled = true, around = '') {
-  const [data, setData] = useState<BrowsePage | null>(null)
+  const [result, setResult] = useState<{target: string, data: BrowsePage} | null>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const {refresh, route} = useAppContext()
   const query = category === 'home' ? '' : route.query
-  useEffect(() => setData(null), [category, section, enabled, query])
+  const target = JSON.stringify([category, section, query])
+  const data = result?.target === target ? result.data : null
   useEffect(() => {
-    if (!enabled) { setData(null); return }
+    if (!enabled) { setResult(null); return }
     const controller = new AbortController()
     setError('')
     load(category, section, offset, around, controller.signal, query)
@@ -37,7 +38,7 @@ export function useBrowse(category: string, section = '', offset = 0, enabled = 
         return load(category, section, offset, '', controller.signal, query)
           .then(data => data.total && !(section ? data.groups : data.sections)?.length
             ? load(category, section, Math.max(0, data.total - 48), '', controller.signal, query) : data)
-      }).then(data => { if (!controller.signal.aborted) setData(data) })
+      }).then(data => { if (!controller.signal.aborted) setResult({target, data}) })
       .catch(reason => { if (reason.name !== 'AbortError') setError(reason.message) })
     return () => controller.abort()
   }, [category, section, offset, enabled, retry, refresh, around, query])

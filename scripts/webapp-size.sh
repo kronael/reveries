@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-line_limit=4402
+line_limit=4404
 byte_limit=463000
 mapfile -d '' sources < <(find packages/webapp/src -type f \( -name '*.ts' -o -name '*.tsx' \) \
   ! -name '*.test.*' ! -path '*/src/test/*' -print0 | sort -z)

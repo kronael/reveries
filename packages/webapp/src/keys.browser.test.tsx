@@ -239,7 +239,7 @@ describe('arrows on Stories', () => {
         covers: [item({id: letter})]}))})
     }))
     renderGallery('/browse/stories')
-    return waitFor(() => expect(screen.getAllByRole('link', {name: 'Open photo from Month 1'})).toHaveLength(3))
+    return waitFor(() => expect(screen.getAllByRole('link', {name: /^Open photo \d+ from Month 1$/})).toHaveLength(3))
   }
   const focused = () => document.activeElement?.getAttribute('data-group')
   async function arrow(key: string, card: string) {

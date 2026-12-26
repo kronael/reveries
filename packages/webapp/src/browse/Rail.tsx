@@ -23,6 +23,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
   const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const similar = category.startsWith('similar:')
+  const unit = similar || category === 'stories' || category === 'after' ? 'photos' : 'groups'
   const [followError, setFollowError] = useState('')
   const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
   function follow(username: string, checked: boolean) {
@@ -172,10 +173,10 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       </>}
       {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
-        aria-label={`Previous groups in ${section.title}`}
-        title={`Previous groups in ${section.title}`} onClick={() => shift(-1)}>
+        aria-label={`Previous ${unit} in ${section.title}`}
+        title={`Previous ${unit} in ${section.title}`} onClick={() => shift(-1)}>
         <Icon name="back" /></button>
-      <button className="icon" aria-label={`Next groups in ${section.title}`} title={`Next groups in ${section.title}`}
+      <button className="icon" aria-label={`Next ${unit} in ${section.title}`} title={`Next ${unit} in ${section.title}`}
         onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
@@ -193,7 +194,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
         return <Card className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + index}
           href={selectable ? undefined : href(to)}
-          aria-label={photo ? `Open photo from ${group.title}` : undefined}
+          aria-label={photo ? `Open photo ${data.offset + index + 1} from ${group.title}` : undefined}
           aria-pressed={selectable ? marked : undefined}
           disabled={selectable && !marked && selected.length === 2}
           onClick={event => {

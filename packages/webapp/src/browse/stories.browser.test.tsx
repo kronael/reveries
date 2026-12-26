@@ -37,8 +37,8 @@ describe('stories', () => {
     expect(screen.getAllByRole('heading', {level: 2}).map(node => node.textContent))
       .toEqual(['June 2025', 'May 2025'])
     expect((await screen.findByRole('button', {name: 'Stories'})).getAttribute('aria-current')).toBe('page')
-    await waitFor(() => expect(screen.getAllByRole('link', {name: 'Open photo from June 2025'})).toHaveLength(2))
-    await userEvent.click(screen.getAllByRole('link', {name: 'Open photo from June 2025'})[1]!)
+    await waitFor(() => expect(screen.getAllByRole('link', {name: /^Open photo \d+ from June 2025$/})).toHaveLength(2))
+    await userEvent.click(screen.getAllByRole('link', {name: /^Open photo \d+ from June 2025$/})[1]!)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
       .toBe(`/view/second?${new URLSearchParams({q: june})}`))
     await act(() => router.navigate(-1))
@@ -97,7 +97,7 @@ describe('the end of a story', () => {
     await userEvent.click(next())
     await screen.findByRole('heading', {name: 'Next · May 2025'})
     expect(url()).toBe(card)
-    await userEvent.click(await screen.findByRole('link', {name: 'Open photo from May 2025'}))
+    await userEvent.click(await screen.findByRole('link', {name: /^Open photo \d+ from May 2025$/}))
     await waitFor(() => expect(url()).toBe(viewer('third', may)))
     await act(() => router.navigate(-1))
     await screen.findByRole('heading', {name: 'Next · May 2025'})
@@ -286,7 +286,7 @@ describe('stories in view', () => {
       ? HttpResponse.json({offset: 0, total: 40, groups: photos.map(photo => ({key: photo.id,
         kind: 'photo', title: 'A month', count: 1, query: june, covers: [photo]}))}) : undefined))
     renderGallery('/browse/stories')
-    await userEvent.click((await screen.findAllByRole('link', {name: 'Open photo from A month'}))[0]!)
+    await userEvent.click((await screen.findAllByRole('link', {name: /^Open photo \d+ from A month$/}))[0]!)
     const next = await screen.findByRole('button', {name: 'Next photo'}) as HTMLButtonElement
     await waitFor(() => expect(next.disabled).toBe(false))
     await userEvent.keyboard('{End}')
@@ -294,6 +294,29 @@ describe('stories in view', () => {
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(document.activeElement?.getAttribute('data-group')).toBe('p39'))
     await waitFor(() => expect(inside(document.activeElement!, screen.getByLabelText('Month 0 groups'))).toBe(true))
+  })
+
+  it('asks for no row of the category before it', async () => {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    const asked: string[] = []
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      const browse = params.get('browse')!
+      if (browse === 'home') return HttpResponse.json({categories: [
+        {key: 'albums', title: 'Albums', count: 1, query: ''}, {key: 'stories', title: 'Stories', count: 1, query: ''}]})
+      if (params.get('section')) {
+        asked.push(`${browse} ${params.get('section')}`)
+        return HttpResponse.json({offset: 0, total: 0, groups: []})
+      }
+      const key = browse === 'stories' ? '2025-06' : '2025'
+      return HttpResponse.json({offset: 0, total: 1, sections: [{key, title: `Row ${key}`, count: 1, query: june}]})
+    }))
+    renderGallery('/browse/albums')
+    await screen.findByRole('heading', {name: 'Row 2025'})
+    await waitFor(() => expect(asked).toEqual(['albums 2025']))
+    await userEvent.click(screen.getByRole('button', {name: 'Stories'}))
+    await screen.findByRole('heading', {name: 'Row 2025-06'})
+    await waitFor(() => expect(asked).toEqual(['albums 2025', 'stories 2025-06']))
   })
 
   it('offers no stories button for a search without photos', async () => {

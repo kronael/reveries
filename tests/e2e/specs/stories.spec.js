@@ -68,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
 
 const rows = page => page.locator('.year-sections section')
 const row = (page, title) => rows(page).filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-const pictures = (page, title) => page.getByRole('link', { name: `Open photo from ${title}`, exact: true })
+const pictures = (page, title) => page.getByRole('link', { name: new RegExp(`^Open photo \\d+ from ${title}$`) })
 const picture = (page, title, name) => row(page, title).locator(`[data-group="${ids[name]}"]`)
 const showing = (page, name, query) => expect(page).toHaveURL(url =>
   url.pathname.endsWith(`/view/${ids[name]}`) && (!query || url.searchParams.get('q') === query))
