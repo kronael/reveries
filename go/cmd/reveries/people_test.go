@@ -473,10 +473,17 @@ func TestOnePersonWithAChainOfFacesHasOneCard(t *testing.T) {
 
 // The two nearest faces would merge first if a face did not join on arrival.
 func TestAFaceJoinsItsNearestCardBeforeCardsMerge(t *testing.T) {
-	gallery := stateTestGallery(t, slices.Concat(
-		peoplePhotos(t, 1, 0.3, 0), peoplePhotos(t, 2, 0.2, 1), peoplePhotos(t, 3, 0.1, 1.85, 1.85)))
-	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{3}) {
-		t.Fatalf("cards = %v, want one of 3", counts)
+	for model, threshold := range map[string]float64{peopleModel: 1.128, "face-api@revision": 0.55} {
+		var entries []*query.Entry
+		for index, value := range []float64{0, 1, 1.85, 1.85} {
+			width := []float64{0.3, 0.2, 0.1, 0.1}[index]
+			entries = append(entries, peopleEntry(t, index+1,
+				peopleFace(model, value/1.128*threshold, width, width)))
+		}
+		groups := new(faceMemory).group(entries)
+		if len(groups) != 1 || len(groups[0].members) != 3 {
+			t.Errorf("%s: cards = %v, want one of 3 faces", model, groups)
+		}
 	}
 }
 
