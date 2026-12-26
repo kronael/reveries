@@ -4,12 +4,8 @@ import signal
 import socket
 import sys
 import tempfile
-import threading
 import time
-import urllib.parse
 import urllib.request
-from http.server import BaseHTTPRequestHandler
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from config import get_settings
@@ -19,32 +15,23 @@ from tests.pipeline_harness import run_process
 from tests.pipeline_harness import running_service
 
 
-class Geocoder(BaseHTTPRequestHandler):
-    def do_GET(self):
-        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
-        latitude = float(query["lat"][0])
-        city = "Melbourne" if latitude < 0 else "Wenduine" if latitude > 50 else "Paris"
-        country = {"Paris": "France", "Melbourne": "Australia", "Wenduine": "Belgium"}[
-            city
-        ]
-        body = json.dumps(
-            {
-                "addresstype": "road",
-                "address": {
-                    "city": city,
-                    "country": country,
-                    "road": "Demo road",
-                },
-            }
-        ).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, *_args):
-        pass
+def write_geonames(directory):
+    """The import downloads only the GeoNames files that are absent."""
+    directory.mkdir()
+    places = [
+        ("Paris", 48.857, 2.352, "FR", "France"),
+        ("Melbourne", -37.864, 144.974, "AU", "Australia"),
+        ("Wenduine", 51.3, 3.084, "BE", "Belgium"),
+    ]
+    cities, countries = [], []
+    for city, latitude, longitude, code, country in places:
+        row = [""] * 15
+        row[1], row[4], row[5], row[8] = city, str(latitude), str(longitude), code
+        cities.append("\t".join(row))
+        countries.append("\t".join([code, "", "", "", country]))
+    (directory / "cities500.txt").write_text("\n".join(cities) + "\n")
+    (directory / "countryInfo.txt").write_text("\n".join(countries) + "\n")
+    (directory / "admin1CodesASCII.txt").write_text("")
 
 
 def free_port():
@@ -124,109 +111,101 @@ def main():
             "FORBID_SKIPS": "1",
         }
     )
-    geocoder = ThreadingHTTPServer(("127.0.0.1", 0), Geocoder)
-    thread = threading.Thread(target=geocoder.serve_forever, daemon=True)
-    thread.start()
-    env["DEMO_GEO_URL"] = f"http://127.0.0.1:{geocoder.server_port}"
+    write_geonames(work / "geonames")
     env["DEMO_PORT"] = str(free_port())
     env["REVERIES_URL"] = f"http://127.0.0.1:{env['DEMO_PORT']}/"
     env["DEMO_URL"] = env["REVERIES_URL"]
     inference = UvicornService("inference", "main:app", Path(sys.executable), env, work)
-    try:
-        with running_service(inference, 45):
-            inference.wait_ready(300)
-            env["DEMO_INFERENCE_URL"] = inference.url
-            generated = run_process(
-                [sys.executable, "scripts/create-demo.py", "--offline"],
+    with running_service(inference, 45):
+        inference.wait_ready(300)
+        env["DEMO_INFERENCE_URL"] = inference.url
+        generated = run_process(
+            [sys.executable, "scripts/create-demo.py", "--offline"],
+            env,
+            work,
+            "generate",
+            600,
+            watched=(inference.process,),
+        )
+        print(generated.stdout, flush=True)
+        config = work / "reveries.config.json"
+        command = [str(gallery), "run", "import", "--config", str(config)]
+        for number in 1, 2:
+            result = run_process(
+                command,
                 env,
                 work,
-                "generate",
-                600,
+                f"import-{number}",
+                2400,
                 watched=(inference.process,),
             )
-            print(generated.stdout, flush=True)
-            config = work / "reveries.config.json"
-            command = [str(gallery), "run", "import", "--config", str(config)]
-            for number in 1, 2:
-                result = run_process(
-                    command,
-                    env,
-                    work,
-                    f"import-{number}",
-                    2400,
-                    watched=(inference.process,),
-                )
-                assert result.peak_rss_kib < 512 * 1024, result
-                print(
-                    f"import {number}: {result.stdout.strip()}; peak RSS "
-                    f"{result.peak_rss_kib} KiB",
-                    flush=True,
-                )
-                assert f"database {count} entries" in result.stdout, result.stdout
-                if number == 2:
-                    assert "extracted 0," in result.stdout, result.stdout
-            failures = work / "storage/extraction-failures.ndjson"
-            assert not failures.exists() or not failures.read_text().strip(), failures
-            for phase in "fresh", "restart":
-                process = OwnedProcess(
-                    [
-                        str(gallery),
-                        "serve",
-                        "--config",
-                        str(config),
-                        "--no-import-sources",
-                        "--no-watch-sources",
-                    ],
-                    env,
-                    work / f"gallery-{phase}.stdout.log",
-                    work / f"gallery-{phase}.stderr.log",
-                ).start()
-                try:
-                    wait_gallery(process, env["DEMO_URL"].rstrip("/"))
-                    env["DEMO_PHASE"] = phase
-                    if phase == "fresh":
-                        checked = run_process(
-                            [
-                                sys.executable,
-                                "-X",
-                                "dev",
-                                "-W",
-                                "error",
-                                "-m",
-                                "pytest",
-                                "-s",
-                                "inference-api/tests/models/test_demo.py",
-                            ],
-                            env,
-                            work,
-                            "models",
-                            600,
-                            watched=(inference.process, process),
-                        )
-                        print(checked.stdout, flush=True)
+            assert result.peak_rss_kib < 512 * 1024, result
+            print(
+                f"import {number}: {result.stdout.strip()}; peak RSS "
+                f"{result.peak_rss_kib} KiB",
+                flush=True,
+            )
+            assert f"database {count} entries" in result.stdout, result.stdout
+            if number == 2:
+                assert "extracted 0," in result.stdout, result.stdout
+        failures = work / "storage/extraction-failures.ndjson"
+        assert not failures.exists() or not failures.read_text().strip(), failures
+        for phase in "fresh", "restart":
+            process = OwnedProcess(
+                [
+                    str(gallery),
+                    "serve",
+                    "--config",
+                    str(config),
+                    "--no-import-sources",
+                    "--no-watch-sources",
+                ],
+                env,
+                work / f"gallery-{phase}.stdout.log",
+                work / f"gallery-{phase}.stderr.log",
+            ).start()
+            try:
+                wait_gallery(process, env["DEMO_URL"].rstrip("/"))
+                env["DEMO_PHASE"] = phase
+                if phase == "fresh":
                     checked = run_process(
                         [
-                            str(playwright),
-                            "test",
-                            "specs/demo.spec.js",
-                            "--config",
-                            str(root / "tests/e2e/playwright.config.js"),
-                            "--output",
-                            str(work / f"browser-{phase}"),
+                            sys.executable,
+                            "-X",
+                            "dev",
+                            "-W",
+                            "error",
+                            "-m",
+                            "pytest",
+                            "-s",
+                            "inference-api/tests/models/test_demo.py",
                         ],
                         env,
                         work,
-                        f"browser-{phase}",
-                        260,
+                        "models",
+                        600,
                         watched=(inference.process, process),
                     )
                     print(checked.stdout, flush=True)
-                finally:
-                    stop_gallery(process)
-    finally:
-        geocoder.shutdown()
-        geocoder.server_close()
-        thread.join(5)
+                checked = run_process(
+                    [
+                        str(playwright),
+                        "test",
+                        "specs/demo.spec.js",
+                        "--config",
+                        str(root / "tests/e2e/playwright.config.js"),
+                        "--output",
+                        str(work / f"browser-{phase}"),
+                    ],
+                    env,
+                    work,
+                    f"browser-{phase}",
+                    260,
+                    watched=(inference.process, process),
+                )
+                print(checked.stdout, flush=True)
+            finally:
+                stop_gallery(process)
     result = inference.stop_result
     assert result is not None
     assert result.peak_rss_kib < 3 * 1024 * 1024, result

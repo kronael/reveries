@@ -159,9 +159,7 @@ class ConfigTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        environment = patch.dict(
-            os.environ, {"DEMO_GEO_URL": "http://127.0.0.1:49181"}, clear=True
-        )
+        environment = patch.dict(os.environ, clear=True)
         environment.start()
         self.addCleanup(environment.stop)
 
@@ -199,7 +197,6 @@ class ConfigTest(unittest.TestCase):
             os.environ,
             DEMO_PORT="49200",
             DEMO_INFERENCE_URL="http://127.0.0.1:49201/inference/",
-            DEMO_GEO_URL="https://geo.example.test/service/",
         ):
             config = BUILDER["demo_config"](self.root)
         self.assertEqual(config["server"]["port"], 49200)
@@ -207,7 +204,6 @@ class ConfigTest(unittest.TestCase):
             config["extractor"],
             {
                 "apiServer": {"url": "http://127.0.0.1:49201/inference/embeddings"},
-                "geoReverse": {"url": "https://geo.example.test/service"},
                 "stream": {"concurrent": 1},
             },
         )
@@ -225,9 +221,8 @@ class ConfigTest(unittest.TestCase):
             [{"url": "http://127.0.0.1:49180/vision"}],
         )
 
-    def test_missing_geo_invalid_urls_and_ports_fail(self):
+    def test_invalid_urls_and_ports_fail(self):
         for name, values in [
-            ("DEMO_GEO_URL", ["", "geo.example.test", "file:///tmp/geo"]),
             (
                 "DEMO_INFERENCE_URL",
                 [
@@ -249,11 +244,6 @@ class ConfigTest(unittest.TestCase):
                     self.assertRaises(ValueError),
                 ):
                     BUILDER["demo_config"](self.root)
-        with (
-            patch.dict(os.environ, {}, clear=True),
-            self.assertRaisesRegex(ValueError, "DEMO_GEO_URL"),
-        ):
-            BUILDER["demo_config"](self.root)
 
     def test_rerun_preserves_config_and_refuses_operator_edits(self):
         config = BUILDER["demo_config"](self.root)

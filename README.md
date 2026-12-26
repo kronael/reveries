@@ -82,11 +82,11 @@ pnpm build:config
 `make demo-set` creates a gallery from [licensed Wikimedia Commons media](tests/fixtures/demo/manifest.json).
 Run from the repository root with standard-library Python, ExifTool, FFmpeg,
 and libvips with a HEIC encoder. Full coverage needs real embedding, face, and object models.
-Start inference and your own compatible geocoder or caching proxy.
-Set `DEMO_GEO_URL` to its base URL. Places needs city names. No public geocoder is configured.
+Start inference first. Places needs city names: the first import downloads the GeoNames
+files into `geonames/` in the demo directory.
 
 ```sh
-DEMO_GEO_URL=http://127.0.0.1:49181 DEMO_DIR=/path/to/demo make demo-set
+DEMO_DIR=/path/to/demo make demo-set
 reveries run import --config /path/to/demo/reveries.config.json
 reveries serve --config /path/to/demo/reveries.config.json
 ```
@@ -130,8 +130,8 @@ MODEL_DIR=/path/to/models DEMO_CACHE=/path/to/source-cache make test-demo
 The gate requires `go/dist/reveries`, `packages/webapp/dist`, the inference
 virtual environment, and Playwright Chromium. `REVERIES_BIN`,
 `REVERIES_WEBAPP_DIR`, and `PLAYWRIGHT_BIN` can select existing builds.
-It creates a fresh temporary gallery and starts real inference plus a local
-geocoder with fixed city responses. It downloads no media or model weights.
+It creates a fresh temporary gallery with fixed GeoNames files for its three cities
+and starts real inference. It downloads no media, model weights or place names.
 The browser uses blank local map tiles and real photo markers.
 Import, model queries, desktop and phone flows, and restart persistence must pass.
 Gallery memory stays below 512 MiB; inference memory stays below 3 GiB.

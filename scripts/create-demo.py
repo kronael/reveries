@@ -41,7 +41,7 @@ def write_json(path: Path, value: dict) -> None:
     part.replace(path)
 
 
-def demo_url(name: str, default: str = "") -> str:
+def demo_url(name: str, default: str) -> str:
     value = os.environ.get(name, default).strip().rstrip("/")
     url = urlsplit(value)
     if (
@@ -65,7 +65,6 @@ def demo_config(root: Path) -> dict:
     if not 1 <= port <= 65535:
         raise ValueError("DEMO_PORT must be from 1 to 65535")
     inference = demo_url("DEMO_INFERENCE_URL", "http://127.0.0.1:49180")
-    geo = demo_url("DEMO_GEO_URL")
     return {
         "baseDir": str(root),
         "configDir": str(root),
@@ -83,7 +82,6 @@ def demo_config(root: Path) -> dict:
         "events": {"file": str(checked_path(root, "events.db"))},
         "extractor": {
             "apiServer": {"url": inference + "/embeddings"},
-            "geoReverse": {"url": geo},
             "stream": {"concurrent": 1},
         },
         "pluginManager": {"plugins": [{"url": inference + "/vision"}]},
