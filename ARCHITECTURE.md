@@ -37,7 +37,8 @@ keeps faces that score 0.75 or more and joins the two runs by non-maximum
 suppression at overlap 0.3. The faces capability asks for the 1280 px preview.
 On 500 event pictures of the public WIDER FACE validation set this finds 68.4%
 of the faces, against 55.2% for the 800 px detector `detector/2`, at the same
-precision of 95.6%.
+precision of 95.6%. On 359 pictures of animals, statues and other scenes from
+Open Images both raise 84 false alarms.
 
 ## Serving generations
 
@@ -830,6 +831,17 @@ after a start takes 0.2 seconds, the longest 3 seconds and all 300 together 7
 minutes, without the projection after each step. One core compares every new
 face with every group. A new tag waits for the running step.
 
+Grouping quality, measured with SFace on a public set of 45 people and 239
+strangers, 1,411 faces: one pass makes 55 cards, 1.22 per person, 3 with two
+people, leaves 4.3% of the faces in no card and puts 0.8% on another person's
+card. A merge limit of 0.95 makes 1.11 cards per person and puts 2.1% on
+another's card. Two people in one card are worse than one person in two, so the
+limit is 0.92. Comparing with one seed face alone makes 81 cards, 47 with two
+people. Adding in steps of 200 makes 52 cards, 1.16 per person, 4 with two
+people, and puts 2.1% on another's card. No data measures the `face-api`
+limits. Children and photos decades apart are the hard case: on FG-NET, 998
+faces of 82 people, 19 of 129 cards hold two people.
+
 A listed face group takes its name from the
 `person/<name>` tag carried by the most members. Names match without case;
 a tie leaves the group unnamed. The spelling carried by the most members
@@ -846,9 +858,13 @@ Event reloads reuse automatic groups. Database reloads update them.
 A signed-in user can merge two cards across the library. The events file
 records their photo IDs and face anchors. A new detection still matches an anchor
 by its photo and the place of its box. The merged card keeps those photos
-and adds matches from the current groups. Undo removes the merge from the
-projection. The [People contract](specs/4/3-people.md) defines how anchors
-resolve against the current groups.
+and adds matches from the current groups: a face group follows the one group
+with the most matching anchors, and a tie keeps only the stored photos. The
+merged card takes the first chosen name, or the second when the first card has
+none. A merge needs sight of every member of both cards, and a merge of a merged
+card refers to the earlier one. Undo removes the merge from the projection, for
+a user who sees every member; its author may undo it after members left the
+library. Share and anonymous sessions cannot merge. Event downloads omit merges.
 
 Photos with people opens the section’s `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
@@ -867,6 +883,10 @@ Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines
 their tag cards. Removing a name from one photo uses `removeTag` with that
 stored spelling. Derived names respect stored removals across case spellings.
+Two people who look alike can share a group; removing the name from the wrong
+photos holds. A copied link to an Unnamed person card names a seed face that a
+restart or a merge can replace, and the face search then matches by distance
+alone.
 
 ### Own places are tags derived from coordinates
 
