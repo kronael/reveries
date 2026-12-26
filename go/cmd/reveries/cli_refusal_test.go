@@ -111,7 +111,10 @@ func TestCLIReadsAJSONFileAsJSON(t *testing.T) {
 	if err := runCLI(context.Background(), []string{"serve"}, runtime); err != nil || title != "a/b 😀" {
 		t.Fatalf("title = %q, error = %v", title, err)
 	}
-	for _, body := range []string{`{"sources":[],}`, "sources: []\n", `{} x`} {
+	for _, body := range []string{
+		`{"sources":[],}`, "sources: []\n", `{} x`,
+		`{"sources":[],"sources":[]}`, `{"sources":[{"dir":".","dir":"."}]}`,
+	} {
 		writeContractFile(t, file, body)
 		if err := runCLI(context.Background(), []string{"serve"}, runtime); err == nil {
 			t.Errorf("%q was accepted", body)

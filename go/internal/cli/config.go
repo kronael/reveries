@@ -159,7 +159,7 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	}
 	unmarshal := unmarshalYAML
 	if ext == ".json" {
-		unmarshal = json.Unmarshal
+		unmarshal = unmarshalJSON
 	}
 	var raw any
 	if err := unmarshal(data, &raw); err != nil {
@@ -196,6 +196,39 @@ func unmarshalYAML(data []byte, value any) error {
 		return err
 	}
 	return errors.New("a second document follows ---: keep one")
+}
+
+func unmarshalJSON(data []byte, value any) error {
+	if err := json.Unmarshal(data, value); err != nil {
+		return err
+	}
+	return checkKeys(json.NewDecoder(bytes.NewReader(data)))
+}
+
+// checkKeys walks the next value of valid JSON.
+func checkKeys(decoder *json.Decoder) error {
+	opening, err := decoder.Token()
+	if _, ok := opening.(json.Delim); err != nil || !ok {
+		return err
+	}
+	seen := map[any]bool{}
+	for decoder.More() {
+		if opening == json.Delim('{') {
+			key, err := decoder.Token()
+			if err != nil {
+				return err
+			}
+			if seen[key] {
+				return fmt.Errorf("the key %q is written twice: keep one", key)
+			}
+			seen[key] = true
+		}
+		if err := checkKeys(decoder); err != nil {
+			return err
+		}
+	}
+	_, err = decoder.Token()
+	return err
 }
 
 func checkTypes(config map[string]any) error {
