@@ -41,6 +41,7 @@
 - People compares a face with all faces of a person, not with one. One person gets fewer cards and two people share one far less often. New photos join the existing cards. After a start the cards fill up in small steps while the gallery is in use, and they can differ from before.
 - The phone has a bottom tab bar and bottom sheets. The photo grid fills the width, and comments come first in Details.
 - Photos import while the inference service is down; its fields follow when it answers.
+- A plugin's extraction schema is now checked by the full JSON Schema rules and may not load a file or a URL.
 - `reveries --version` prints the version of a tagged build.
 - A configuration with `server.auth` rules or a sign-in provider but no users stops the server, because it would be open to everyone.
 - The logo is the ringed fern aura of the author's picture, in black and green.
