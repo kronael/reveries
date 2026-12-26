@@ -5,12 +5,6 @@ import "github.com/kronael/reveries/go/internal/common"
 // DatabaseNotLoadedMessage is sent while the database is still being read.
 const DatabaseNotLoadedMessage = "Database file is not loaded yet."
 
-// DatabasePaginated reports whether a request asks for a page. An absent or
-// empty parameter is not a request for one, so a whole database is sent.
-func DatabasePaginated(offset, limit any) bool {
-	return common.JSTruthy(offset) || common.JSTruthy(limit)
-}
-
 // DatabaseResponseBody builds the body a database request answers with.
 //
 // The paged response names its limit and offset before spreading the database
@@ -19,7 +13,8 @@ func DatabasePaginated(offset, limit any) bool {
 func DatabaseResponseBody(
 	database *common.JSObject,
 	entries []any,
-	page DatabasePage,
+	offset int,
+	limit int,
 	paginated bool,
 ) *common.JSObject {
 	if !paginated {
@@ -29,30 +24,13 @@ func DatabaseResponseBody(
 	body := &common.JSObject{}
 	body.Properties = append(body.Properties,
 		common.Property{Name: "type", Value: propertyValue(database, "type")},
-		common.Property{Name: "limit", Value: page.Limit},
-		common.Property{Name: "offset", Value: page.Offset},
+		common.Property{Name: "limit", Value: limit},
+		common.Property{Name: "offset", Value: offset},
 	)
 	for _, property := range database.Properties {
 		body = withProperty(body, property.Name, property.Value)
 	}
 	return withProperty(body, "data", entries)
-}
-
-// SliceEntries reports the page of entries a request asked for.
-func SliceEntries(entries []any, page DatabasePage) []any {
-	length := float64(len(entries))
-	start := page.Offset
-	if start > length {
-		start = length
-	}
-	end := start + page.Limit
-	if end > length {
-		end = length
-	}
-	if end < start {
-		end = start
-	}
-	return entries[int(start):int(end)]
 }
 
 // withProperty sets a property, keeping its position when it already exists.

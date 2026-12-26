@@ -192,11 +192,11 @@ func TestPagingFollowsTheQuery(t *testing.T) {
 		t.Fatalf("q=boat selects %d entries, the test needs one to nine", len(whole.Data))
 	}
 	paged := readDatabaseBody(t, databaseCall("q=boat&limit=1", nil).serve(routes))
-	if paged.Limit == nil || *paged.Limit != len(whole.Data) {
-		t.Errorf("limit = %v, want the floor %d", paged.Limit, len(whole.Data))
+	if paged.Limit == nil || *paged.Limit != 1 {
+		t.Errorf("limit = %v, want 1", paged.Limit)
 	}
-	if len(paged.Data) != len(whole.Data) {
-		t.Errorf("page holds %d entries, want %d", len(paged.Data), len(whole.Data))
+	if len(paged.Data) != 1 {
+		t.Errorf("page holds %d entries, want 1", len(paged.Data))
 	}
 
 	second := readDatabaseBody(t, databaseCall("limit=12&offset=10", nil).serve(routes))

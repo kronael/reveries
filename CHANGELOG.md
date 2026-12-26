@@ -44,6 +44,7 @@
 - A plugin's extraction schema is now checked by the full JSON Schema rules and may not load a file or a URL.
 - `reveries --version` prints the version of a tagged build.
 - A configuration with `server.auth` rules or a sign-in provider but no users stops the server, because it would be open to everyone.
+- `/api/database.json` answers 400 to an `offset` or `limit` that is not a number, to an `offset` below 0 and to a `limit` below 1. A `limit` from 1 to 9 gives that many entries.
 - The logo is the ringed fern aura of the author's picture, in black and green.
 
 ### Fixed

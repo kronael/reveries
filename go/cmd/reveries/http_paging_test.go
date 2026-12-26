@@ -35,11 +35,11 @@ func TestDatabaseWireAndPaginationPreserveFixtureOrder(t *testing.T) {
 		offset      *int
 	}{
 		{"full database", "", ids, nil, nil},
-		{"minimum limit", "limit=5", ids[:10], new(10), new(0)},
-		{"offset page", "limit=5&offset=2", ids[2:12], new(10), new(2)},
+		{"small limit", "limit=5", ids[:5], new(5), new(0)},
+		{"offset page", "limit=5&offset=2", ids[2:7], new(5), new(2)},
 		{"explicit zero offset", "offset=0", ids, new(16), new(0)},
-		{"maximum available limit", "limit=100", ids, new(16), new(0)},
-		{"invalid limit", "limit=abc", ids, new(16), new(0)},
+		{"limit past length", "limit=100", ids, new(100), new(0)},
+		{"the largest limit", "offset=1&limit=9223372036854775807", ids[1:], new(9223372036854775807), new(1)},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -78,6 +78,12 @@ func TestDatabaseWireAndPaginationPreserveFixtureOrder(t *testing.T) {
 			}
 		})
 	}
+	t.Run("invalid limit", func(t *testing.T) {
+		response := databaseCall("limit=abc", nil).serve(routes)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("invalid limit status = %d %s, want 400", response.Code, response.Body)
+		}
+	})
 }
 
 func TestDeclaredFixturePreviewReturnsAnImage(t *testing.T) {

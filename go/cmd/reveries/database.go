@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 
 	"github.com/kronael/reveries/go/internal/common"
@@ -106,17 +105,25 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	entries := rawEntries(selected)
 
 	params := request.URL.Query()
-	offset := queryParam(params, "offset")
-	limit := queryParam(params, "limit")
-
-	paginated := server.DatabasePaginated(offset, limit)
-	page := server.DatabasePage{}
+	_, hasOffset := params["offset"]
+	_, hasLimit := params["limit"]
+	paginated := hasOffset || hasLimit
+	offset, limit := 0, len(entries)
 	if paginated {
-		page = server.DatabasePageOf(offset, limit, float64(len(entries)))
-		entries = server.SliceEntries(entries, page)
+		if offset, err = pageParameter(params, "offset", 0, 0, 0); err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		if limit, err = pageParameter(params, "limit", len(entries), 1, 0); err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+		start := min(offset, len(entries))
+		end := start + min(limit, len(entries)-start)
+		entries = entries[start:end]
 	}
 
-	body := server.DatabaseResponseBody(generation.header, entries, page, paginated)
+	body := server.DatabaseResponseBody(generation.header, entries, offset, limit, paginated)
 	rendered, err := json.Marshal(body)
 	if err != nil {
 		writeError(writer, http.StatusInternalServerError, "Could not render the database")
@@ -126,11 +133,4 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	writer.Header().Set("Cache-Control", "no-store, no-cache")
 	writer.WriteHeader(http.StatusOK)
 	_, _ = writer.Write(rendered)
-}
-
-func queryParam(query url.Values, name string) any {
-	if !query.Has(name) {
-		return nil
-	}
-	return query.Get(name)
 }

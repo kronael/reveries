@@ -394,54 +394,6 @@ func TestErrorBodyKeepsFieldOrderAndRawCharacters(t *testing.T) {
 	}
 }
 
-func TestSanitizeIntClampsIntoRange(t *testing.T) {
-	tests := []struct {
-		value    any
-		min      float64
-		max      float64
-		fallback float64
-		want     float64
-	}{
-		{value: "50", max: 10, want: 10},
-		{value: "-50", min: 5, max: 10, want: 5},
-		{value: "x", min: 5, max: 10, fallback: 7, want: 7},
-		{value: "5", max: 100, want: 5},
-		// A range with the minimum above the maximum still applies the
-		// minimum last.
-		{value: "5", min: 10, max: 0, want: 10},
-	}
-
-	for _, test := range tests {
-		got := SanitizeInt(test.value, test.min, test.max, test.fallback)
-		if got != test.want {
-			t.Errorf("SanitizeInt(%v, %v, %v, %v) = %v, want %v",
-				test.value, test.min, test.max, test.fallback, got, test.want)
-		}
-	}
-}
-
-func TestDatabasePageOfDefaultsToTheWholeDatabase(t *testing.T) {
-	page := DatabasePageOf(nil, nil, 100)
-	if page.Offset != 0 || page.Limit != 100 {
-		t.Errorf("default page = %+v, want the whole database", page)
-	}
-
-	clamped := DatabasePageOf("200", "500", 100)
-	if clamped.Offset != 100 || clamped.Limit != 100 {
-		t.Errorf("clamped page = %+v", clamped)
-	}
-
-	// An unparsable limit falls back to the whole database, not to ten.
-	fallback := DatabasePageOf("x", "x", 100)
-	if fallback.Offset != 0 || fallback.Limit != 100 {
-		t.Errorf("fallback page = %+v", fallback)
-	}
-
-	small := DatabasePageOf("0", "-1", 5)
-	if small.Limit != 5 {
-		t.Errorf("small page limit = %v, want the minimum of ten and the length", small.Limit)
-	}
-}
 
 func TestIsByteRangeSpecAcceptsOnlyWellFormedRanges(t *testing.T) {
 	valid := []string{
@@ -527,44 +479,6 @@ func TestServeOpenFileAnswersRanges(t *testing.T) {
 	}
 }
 
-func TestDatabasePaginatedNeedsAParameter(t *testing.T) {
-	if DatabasePaginated(common.Undefined{}, common.Undefined{}) {
-		t.Error("a request without parameters asked for a page")
-	}
-	if DatabasePaginated("", "") {
-		t.Error("empty parameters asked for a page")
-	}
-	if !DatabasePaginated("0", common.Undefined{}) {
-		t.Error("an offset did not ask for a page")
-	}
-	if !DatabasePaginated(common.Undefined{}, "5") {
-		t.Error("a limit did not ask for a page")
-	}
-}
-
-func TestSliceEntriesStaysInsideTheDatabase(t *testing.T) {
-	entries := []any{"a", "b", "c", "d", "e"}
-
-	tests := []struct {
-		label string
-		page  DatabasePage
-		want  []any
-	}{
-		{label: "the first page", page: DatabasePage{Offset: 0, Limit: 2}, want: []any{"a", "b"}},
-		{label: "a later page", page: DatabasePage{Offset: 2, Limit: 2}, want: []any{"c", "d"}},
-		{label: "past the end", page: DatabasePage{Offset: 10, Limit: 2}, want: []any{}},
-		{label: "over the end", page: DatabasePage{Offset: 4, Limit: 5}, want: []any{"e"}},
-		{label: "everything", page: DatabasePage{Offset: 0, Limit: 5}, want: entries},
-	}
-
-	for _, test := range tests {
-		got := SliceEntries(entries, test.page)
-		if !reflect.DeepEqual(got, test.want) {
-			t.Errorf("%s: entries = %v, want %v", test.label, got, test.want)
-		}
-	}
-}
-
 func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
 	database := &common.JSObject{Properties: []common.Property{
 		{Name: "type", Value: "home-gallery/database@1.3.0"},
@@ -572,7 +486,7 @@ func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
 	}}
 	entries := []any{"a", "b"}
 
-	whole := DatabaseResponseBody(database, entries, DatabasePage{}, false)
+	whole := DatabaseResponseBody(database, entries, 0, 0, false)
 	names := []string{}
 	for _, property := range whole.Properties {
 		names = append(names, property.Name)
@@ -583,7 +497,7 @@ func TestDatabaseResponseBodyOrdersItsProperties(t *testing.T) {
 
 	// A page names its limit and offset before spreading the database over
 	// them, and the entries are written last.
-	paged := DatabaseResponseBody(database, entries, DatabasePage{Offset: 1, Limit: 2}, true)
+	paged := DatabaseResponseBody(database, entries, 1, 2, true)
 	names = names[:0]
 	for _, property := range paged.Properties {
 		names = append(names, property.Name)
