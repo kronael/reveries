@@ -66,7 +66,7 @@ func TestCLIImportSkipsAFolderWithGalleryignore(t *testing.T) {
 	layout := newImportLifecycleLayout(t, runtime)
 	writeNativeImage(t, filepath.Join(layout.sourceDir, "public.jpg"))
 	writeContractFile(t, filepath.Join(layout.sourceDir, "private", ".galleryignore"), "")
-	writeNativeImage(t, filepath.Join(layout.sourceDir, "private", "hidden.jpg"))
+	writeImportLifecycleImage(t, filepath.Join(layout.sourceDir, "private", "hidden.jpg"), "#1166cc")
 	if err := runCLI(context.Background(), []string{"run", "import", "--config", layout.configFile}, runtime); err != nil {
 		t.Fatal(err)
 	}
