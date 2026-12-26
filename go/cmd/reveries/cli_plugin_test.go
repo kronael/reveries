@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -48,16 +49,13 @@ func TestCLIPluginListUsesServiceDescriptor(t *testing.T) {
 	var output bytes.Buffer
 	runtime.out = &output
 	if err := runCLI(context.Background(), []string{
-		"plugin", "list", "--json", "--config", configFile,
+		"plugin", "list", "--long", "--config", configFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	var status []map[string]any
-	if err := json.Unmarshal(output.Bytes(), &status); err != nil {
-		t.Fatal(err)
-	}
-	if len(status) != 1 || status[0]["name"] != "vision" || status[0]["ready"] != true {
-		t.Fatalf("status = %+v", status)
+	if !strings.HasPrefix(output.String(), "service vision v1.0.0 READY "+service.URL+"\n") ||
+		strings.Count(output.String(), " READY ") != 1 {
+		t.Fatalf("catalog = %q", output.String())
 	}
 }
 
@@ -194,17 +192,13 @@ func TestCLIPluginListIncludesTheConfiguredAPIServer(t *testing.T) {
 	var output bytes.Buffer
 	runtime.out = &output
 	if err := runCLI(context.Background(), []string{
-		"plugin", "list", "--json", "--config", configFile,
+		"plugin", "list", "--long", "--config", configFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	var status []map[string]any
-	if err := json.Unmarshal(output.Bytes(), &status); err != nil {
-		t.Fatal(err)
-	}
-	if len(status) != 1 || status[0]["name"] != "embeddings" ||
-		status[0]["url"] != embeddings.URL || status[0]["ready"] != true {
-		t.Fatalf("status = %+v", status)
+	if !strings.HasPrefix(output.String(), "service embeddings v1.0.0 READY "+embeddings.URL+"\n") ||
+		strings.Count(output.String(), " READY ") != 1 {
+		t.Fatalf("catalog = %q", output.String())
 	}
 }
 
@@ -240,14 +234,14 @@ func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	defer service.Close()
 	runtime := testCLIRuntime(t)
 	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	config := "pluginManager:\n  plugins:\n    - url: '" + service.URL + "'\n"
+	config := "extractor: {apiServer: {url: ''}}\npluginManager:\n  plugins:\n    - url: '" + service.URL + "'\n"
 	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var output bytes.Buffer
 	runtime.out = &output
 	if err := runCLI(context.Background(), []string{
-		"plugin", "list", "--json", "--config", configFile,
+		"plugin", "list", "--config", configFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
@@ -257,27 +251,25 @@ func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("API status = %d", recorder.Code)
 	}
-	var cliCatalog []map[string]any
 	var apiResponse struct {
 		Data []map[string]any `json:"data"`
-	}
-	if err := json.Unmarshal(output.Bytes(), &cliCatalog); err != nil {
-		t.Fatal(err)
 	}
 	if err := json.Unmarshal(recorder.Body.Bytes(), &apiResponse); err != nil {
 		t.Fatal(err)
 	}
-	if len(cliCatalog) != len(apiResponse.Data) || cliCatalog[0]["name"] != apiResponse.Data[0]["name"] || cliCatalog[0]["kind"] != apiResponse.Data[0]["kind"] {
-		t.Fatalf("CLI catalog %#v differs from API %#v", cliCatalog, apiResponse.Data)
+	if len(apiResponse.Data) != 1 || output.String() != fmt.Sprintf(
+		"READY %s %s\n", apiResponse.Data[0]["kind"], apiResponse.Data[0]["name"],
+	) {
+		t.Fatalf("CLI catalog %q differs from API %#v", output.String(), apiResponse.Data)
 	}
 }
 
-func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
+func TestCLIPluginListShowsDuplicateRegistration(t *testing.T) {
 	first := cliPluginService(t, "duplicate")
 	defer first.Close()
 	second := cliPluginService(t, "duplicate")
 	defer second.Close()
-	for _, jsonOutput := range []bool{false, true} {
+	for _, long := range []bool{false, true} {
 		runtime := testCLIRuntime(t)
 		configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
 		config := "storage: {dir: '" + t.TempDir() + "'}\npluginManager:\n  plugins:\n" +
@@ -286,8 +278,8 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 			t.Fatal(err)
 		}
 		args := []string{"plugin", "list", "--config", configFile}
-		if jsonOutput {
-			args = append(args, "--json")
+		if long {
+			args = append(args, "--long")
 		}
 		var output bytes.Buffer
 		runtime.out = &output
@@ -295,7 +287,7 @@ func TestCLIPluginListShowsDuplicateRegistrationInHumanAndJSON(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !strings.Contains(output.String(), "duplicate plugin name duplicate") {
-			t.Fatalf("json=%v output = %q", jsonOutput, output.String())
+			t.Fatalf("long=%v output = %q", long, output.String())
 		}
 	}
 }

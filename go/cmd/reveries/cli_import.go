@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"time"
 
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/extractor"
@@ -59,28 +58,18 @@ func stringValue(value any, fallback string) string {
 	return fallback
 }
 
-func boolValue(value any, fallback bool) bool {
-	if boolean, ok := value.(bool); ok {
-		return boolean
+func runImportCLI(ctx context.Context, args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries run import", runtime.out)
+	var configFile string
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	if err := parseFlags(flags, args); err != nil {
+		return err
 	}
-	return fallback
-}
-
-func numberValue(value any, fallback float64) float64 {
-	if number, ok := value.(float64); ok {
-		return number
-	}
-	return fallback
-}
-
-func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	prepared, err := commandConfig(invocation, runtime, true)
+	prepared, err := loadCommandConfig(configFile, runtime)
 	if err != nil {
 		return err
 	}
-	if err := gallerycli.ValidateConfig(
-		prepared.Config, gallerycli.OSPaths(), nil,
-	); err != nil {
+	if err := gallerycli.ValidateConfig(prepared.Config); err != nil {
 		return err
 	}
 	config, err := decodeGalleryConfig(prepared.Config)
@@ -91,9 +80,7 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 	if err != nil {
 		return err
 	}
-	sources := configuredPipelineSources(
-		config, boolValue(invocation.values["smallFiles"], false),
-	)
+	sources := configuredPipelineSources(config)
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		return err
@@ -103,48 +90,22 @@ func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 		// a closed stderr has nowhere left to report to
 		_, _ = fmt.Fprintf(runtime.err, format+"\n", values...)
 	}
-	report := func(result gallerypipeline.ImportResult, runErr error) error {
-		if runErr == nil {
-			_, err := fmt.Fprintf(runtime.out, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)
-			return err
-		}
-		_, err := fmt.Fprintf(runtime.err, "import failed: %v\n", runErr)
-		return err
-	}
-	if boolValue(invocation.values["watch"], false) {
-		interval := time.Duration(numberValue(invocation.values["watchPollInterval"], 1) * float64(time.Second))
-		if interval <= 0 {
-			interval = time.Second
-		}
-		delay := time.Duration(numberValue(invocation.values["watchDelay"], 10) * float64(time.Second))
-		maximum := time.Duration(numberValue(invocation.values["watchMaxDelay"], 600) * float64(time.Second))
-		return gallerypipeline.Watch(ctx, options, gallerypipeline.WatchOptions{
-			PollInterval: interval, Delay: min(delay, maximum), MaxDelay: maximum,
-			ImportOnStart: boolValue(invocation.values["importOnStart"], true),
-		}, report)
-	}
 	result, err := gallerypipeline.Import(ctx, options)
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}
 	}
-	return report(result, nil)
+	_, err = fmt.Fprintf(runtime.out, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)
+	return err
 }
 
-func configuredPipelineSources(
-	config *galleryConfig,
-	smallFiles bool,
-) []gallerypipeline.Source {
+func configuredPipelineSources(config *galleryConfig) []gallerypipeline.Source {
 	sources := make([]gallerypipeline.Source, 0, len(config.Sources))
 	for _, source := range config.Sources {
-		maximum := source.MaxFileSize
-		if smallFiles {
-			maximum = "20M"
-		}
 		sources = append(sources, gallerypipeline.Source{
 			Directory: source.Dir, IndexFile: source.Index,
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent,
-			MaxFileSize:      maximum,
+			MaxFileSize:      source.MaxFileSize,
 		})
 	}
 	return sources

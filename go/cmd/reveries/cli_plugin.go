@@ -3,15 +3,22 @@ package main
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"fmt"
 	"path/filepath"
 
 	"github.com/kronael/reveries/go/internal/plugins"
 )
 
-func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	prepared, err := commandConfig(invocation, runtime, true)
+func runPluginListCLI(ctx context.Context, args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries plugin list", runtime.out)
+	var configFile string
+	var long bool
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	flags.BoolVar(&long, "long", false, "Print full plugin details")
+	if err := parseFlags(flags, args); err != nil {
+		return err
+	}
+	prepared, err := loadCommandConfig(configFile, runtime)
 	if err != nil {
 		return err
 	}
@@ -28,11 +35,7 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 		return loadErr
 	}
 	registry.RefreshHealth(ctx)
-	status := registry.Catalog()
-	if boolValue(invocation.values["json"], false) {
-		return json.NewEncoder(runtime.out).Encode(status)
-	}
-	return writePluginCatalog(runtime, status, boolValue(invocation.values["long"], false))
+	return writePluginCatalog(runtime, registry.Catalog(), long)
 }
 
 // loadConfiguredPluginServices registers the extractor.apiServer service and

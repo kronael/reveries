@@ -17,6 +17,7 @@ import (
 	"time"
 
 	galleryindex "github.com/kronael/reveries/go/internal/index"
+	gallerypipeline "github.com/kronael/reveries/go/internal/pipeline"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/storage"
 )
@@ -113,7 +114,7 @@ func TestCLIImportInitialUpdateAndFullPublishDurableState(t *testing.T) {
 	var output bytes.Buffer
 	runtime.out = &output
 	if err := runCLI(context.Background(), []string{
-		"run", "import", "--config", layout.configFile, "--initial",
+		"run", "import", "--config", layout.configFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +129,7 @@ func TestCLIImportInitialUpdateAndFullPublishDurableState(t *testing.T) {
 	)
 	output.Reset()
 	if err := runCLI(context.Background(), []string{
-		"run", "import", "--config", layout.configFile, "--update",
+		"run", "import", "--config", layout.configFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}
@@ -172,11 +173,22 @@ func TestCLIImportWatchPublishesAddedXMPSidecar(t *testing.T) {
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
 	go func() {
-		done <- runCLI(ctx, []string{
-			"run", "import", "--config", layout.configFile,
-			"--update", "--watch", "--watch-poll-interval", "0.01",
-			"--watch-delay", "0", "--watch-max-delay", "0",
-		}, runtime)
+		done <- gallerypipeline.Watch(ctx, gallerypipeline.ImportOptions{
+			Sources: []gallerypipeline.Source{{
+				Directory: layout.sourceDir, IndexFile: layout.indexFile,
+			}},
+			StorageDir: layout.storageDir, DatabaseFile: layout.database,
+		}, gallerypipeline.WatchOptions{
+			PollInterval: 10 * time.Millisecond, Delay: 0, MaxDelay: 0,
+			ImportOnStart: true,
+		}, func(result gallerypipeline.ImportResult, runErr error) error {
+			if runErr != nil {
+				_, err := fmt.Fprintf(reports, "import failed: %v\n", runErr)
+				return err
+			}
+			_, err := fmt.Fprintf(reports, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)
+			return err
+		})
 	}()
 	first := waitImportReport(t, reports.lines)
 	if first != "imported 1 files, extracted 1, database 1 entries\n" {
@@ -209,9 +221,7 @@ func TestCLIImportWatchPublishesAddedXMPSidecar(t *testing.T) {
 	}
 	cancel()
 	err = <-done
-	var exit *cliExitError
-	if !errors.As(err, &exit) || exit.Code != 130 ||
-		!errors.Is(err, context.Canceled) {
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("watch stop error = %T %v", err, err)
 	}
 	index, exists, err := galleryindex.Read(layout.indexFile)

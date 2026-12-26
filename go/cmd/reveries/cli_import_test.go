@@ -130,7 +130,7 @@ func TestCLIImportRejectsSourcesSharingAnIndexAndKeepsTheDatabase(t *testing.T) 
 	}
 	writeConfig("a/photos", "b/photos")
 	err = runCLI(context.Background(), args, runtime)
-	if err == nil || !strings.Contains(err.Error(), "Source index files are not unique") {
+	if err == nil || !strings.Contains(err.Error(), "source index files are not unique") {
 		t.Fatalf("err = %v", err)
 	}
 	after, err := os.ReadFile(databaseFile)

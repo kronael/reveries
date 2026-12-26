@@ -1,12 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -53,15 +54,6 @@ type serverLaunch struct {
 	Sources    sourceLaunch
 }
 
-type cliInvocation struct {
-	command string
-	path    []string
-	values  map[string]any
-	help    bool
-	version bool
-	full    bool
-}
-
 func defaultCLIRuntime() (cliRuntime, error) {
 	workingDir, err := os.Getwd()
 	if err != nil {
@@ -100,15 +92,17 @@ func serveGallery(launch serverLaunch) error {
 func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	invocation, err := parseCLIEnv(args, runtime.env)
-	if err != nil {
-		return err
+
+	if len(args) == 0 {
+		return writeCLIHelp(runtime.out)
 	}
-	if invocation.version {
+	switch args[0] {
+	case "-h", "--help":
+		return writeCLIHelp(runtime.out)
+	case "--version":
 		_, err := fmt.Fprintln(runtime.out, runtime.build.Version)
 		return err
-	}
-	if invocation.full {
+	case "--full-version":
 		_, err := fmt.Fprintf(
 			runtime.out,
 			"Build version: %s (commit %s) created by %s at %s\n",
@@ -117,29 +111,54 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		)
 		return err
 	}
-	if invocation.help {
-		return writeCLIHelp(runtime.out, invocation.path)
-	}
 	if err := ctx.Err(); err != nil {
 		return &cliExitError{Code: 130, Err: err}
 	}
+	if err := gallerycli.CheckEnvironment(runtime.env); err != nil {
+		return err
+	}
 
 	var runErr error
-	switch strings.Join(invocation.path, " ") {
-	case "plugin list plugins":
-		runErr = runPluginListCLI(ctx, invocation, runtime)
-	case "storage purge":
-		runErr = runStoragePurgeCLI(invocation, runtime)
-	case "export meta":
-		runErr = runExportMetaCLI(invocation, runtime)
-	case "run init":
-		runErr = runInit(invocation, runtime)
-	case "run import":
-		runErr = runImportCLI(ctx, invocation, runtime)
-	case "server", "run server":
-		runErr = runServerCLI(ctx, invocation, runtime)
+	switch args[0] {
+	case "server", "serve":
+		runErr = runServerCLI(ctx, args[1:], runtime)
+	case "storage":
+		if len(args) < 2 || args[1] != "purge" {
+			return subcommandError("storage", "purge", args[1:], runtime.out)
+		}
+		runErr = runStoragePurgeCLI(args[2:], runtime)
+	case "export":
+		if len(args) < 2 || args[1] != "meta" {
+			return subcommandError("export", "meta", args[1:], runtime.out)
+		}
+		runErr = runExportMetaCLI(args[2:], runtime)
+	case "plugin":
+		if len(args) < 2 || args[1] != "list" {
+			return subcommandError("plugin", "list", args[1:], runtime.out)
+		}
+		runErr = runPluginListCLI(ctx, args[2:], runtime)
+	case "run":
+		if len(args) < 2 {
+			return fmt.Errorf("command %q needs a subcommand: init, import, server", "run")
+		}
+		switch args[1] {
+		case "-h", "--help":
+			_, err := fmt.Fprintln(runtime.out, "Usage: reveries run <init|import|server> [options]")
+			return err
+		case "init":
+			runErr = runInit(args[2:], runtime)
+		case "import":
+			runErr = runImportCLI(ctx, args[2:], runtime)
+		case "server":
+			runErr = runServerCLI(ctx, args[2:], runtime)
+		default:
+			return fmt.Errorf("command %q is not available", "run "+args[1])
+		}
 	default:
-		return unavailableCommandError(invocation.path)
+		return fmt.Errorf("unknown command %q", args[0])
+	}
+	if errors.Is(runErr, flag.ErrHelp) {
+		return nil
 	}
 	if errors.Is(runErr, context.Canceled) && ctx.Err() != nil {
 		return &cliExitError{Code: 130, Err: runErr}
@@ -147,441 +166,134 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 	return runErr
 }
 
-func parseCLI(args []string) (cliInvocation, error) {
-	return parseCLIEnv(args, nil)
+func subcommandError(group, sub string, rest []string, out io.Writer) error {
+	if len(rest) > 0 && (rest[0] == "-h" || rest[0] == "--help") {
+		_, err := fmt.Fprintf(out, "Usage: reveries %s %s [options]\n", group, sub)
+		return err
+	}
+	if len(rest) == 0 {
+		return fmt.Errorf("command %q needs a subcommand: %s", group, sub)
+	}
+	return fmt.Errorf("command %q is not available", group+" "+rest[0])
 }
 
-func parseCLIEnv(args []string, env map[string]string) (cliInvocation, error) {
-	invocation := cliInvocation{values: map[string]any{}}
-	if err := applyOptionEnv(gallerycli.GlobalOptions(), env, &invocation); err != nil {
-		return cliInvocation{}, err
-	}
-	invocation.full = boolValue(invocation.values["fullVersion"], false)
-	if len(args) == 0 {
-		invocation.help = true
-		return invocation, nil
-	}
-
-	index := 0
-	for index < len(args) && strings.HasPrefix(args[index], "-") {
-		name, value, consumed, err := parseGlobal(args[index:])
-		if err != nil {
-			return cliInvocation{}, err
-		}
-		index += consumed
-		switch name {
-		case "help":
-			invocation.help = true
-		case "version":
-			invocation.version = true
-		case "full-version":
-			invocation.full = boolValue(value, false)
-		default:
-			invocation.values[name] = value
-		}
-	}
-	if invocation.version || invocation.full {
-		return invocation, nil
-	}
-	if index == len(args) {
-		if invocation.help {
-			return invocation, nil
-		}
-		return cliInvocation{}, errors.New("a command is required")
-	}
-
-	command, ok := findCommand(gallerycli.AllCommands(), args[index])
-	if !ok && args[index] == "serve" {
-		command, ok = findCommand(gallerycli.AllCommands(), "server")
-	}
-	if !ok {
-		return cliInvocation{}, fmt.Errorf("unknown command %q", args[index])
-	}
-	invocation.command = command.Names[0]
-	invocation.path = append(invocation.path, invocation.command)
-	index++
-
-	commands := []gallerycli.Command{command}
-	for len(command.Subcommands) > 0 {
-		var next gallerycli.Command
-		var found bool
-		if index < len(args) && !strings.HasPrefix(args[index], "-") {
-			next, found = findCommand(command.Subcommands, args[index])
-		}
-		if found {
-			index++
-		} else {
-			next, found = defaultCommand(command.Subcommands)
-		}
-		if !found {
-			break
-		}
-		invocation.path = append(invocation.path, commandName(next))
-		commands = append(commands, next)
-		command = next
-	}
-
-	options := append([]gallerycli.Option{}, gallerycli.GlobalOptions()...)
-	for _, item := range commands {
-		options = append(options, item.Options...)
-	}
-	if err := applyOptionEnv(options, env, &invocation); err != nil {
-		return cliInvocation{}, err
-	}
-	applyOptionDefaults(options, invocation.values)
-	if err := parseCommandOptions(args[index:], options, &invocation); err != nil {
-		return cliInvocation{}, err
-	}
-	invocation.full = invocation.full || boolValue(invocation.values["fullVersion"], false)
-	return invocation, nil
+func newFlagSet(name string, out io.Writer) *flag.FlagSet {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(out)
+	return flags
 }
 
-func parseGlobal(args []string) (string, any, int, error) {
-	token := args[0]
-	if token == "-h" || token == "--help" {
-		return "help", true, 1, nil
+// parseFlags refuses a word that is not a flag: the flag package stops there and
+// drops the flags after it, --dry-run included.
+func parseFlags(flags *flag.FlagSet, args []string) error {
+	if err := flags.Parse(args); err != nil {
+		return err
 	}
-	if token == "-v" || token == "--version" {
-		return "version", true, 1, nil
-	}
-	if token == "--full-version" {
-		return "full-version", true, 1, nil
-	}
-	nameValue := strings.TrimLeft(token, "-")
-	name, text, assigned := strings.Cut(nameValue, "=")
-	option, found := findOption(gallerycli.GlobalOptions(), name)
-	if !found {
-		return "", nil, 0, fmt.Errorf("unknown option %q", token)
-	}
-	if option.Boolean {
-		value := true
-		if assigned {
-			parsed, err := strconv.ParseBool(text)
-			if err != nil {
-				return "", nil, 0, fmt.Errorf("option --%s: %w", name, err)
-			}
-			value = parsed
-		}
-		return optionKey(option.Name), value, 1, nil
-	}
-	if !assigned {
-		if len(args) < 2 {
-			return "", nil, 0, fmt.Errorf("option --%s needs a value", name)
-		}
-		text = args[1]
-	}
-	consumed := 1
-	if !assigned {
-		consumed = 2
-	}
-	value, err := parseOptionValue(option, text)
-	if err != nil {
-		return "", nil, 0, err
-	}
-	return optionKey(option.Name), value, consumed, nil
-}
-
-func parseCommandOptions(
-	args []string,
-	options []gallerycli.Option,
-	invocation *cliInvocation,
-) error {
-	byName := map[string]gallerycli.Option{}
-	for _, option := range options {
-		byName[option.Name] = option
-		for _, alias := range option.Aliases {
-			byName[alias] = option
-		}
-	}
-	for index := 0; index < len(args); index++ {
-		token := args[index]
-		if token == "-h" || token == "--help" {
-			invocation.help = true
-			continue
-		}
-		if token == "-v" || token == "--version" {
-			invocation.version = true
-			continue
-		}
-		if token == "--full-version" {
-			invocation.full = true
-			continue
-		}
-		if !strings.HasPrefix(token, "-") {
-			return fmt.Errorf("unexpected argument %q", token)
-		}
-		nameValue := strings.TrimLeft(token, "-")
-		name, text, assigned := strings.Cut(nameValue, "=")
-		negated := strings.HasPrefix(name, "no-")
-		if negated {
-			name = strings.TrimPrefix(name, "no-")
-		}
-		option, ok := byName[name]
-		if !ok {
-			return fmt.Errorf("unknown option %q", token)
-		}
-		boolean := isBooleanOption(option)
-		if negated && !boolean {
-			return fmt.Errorf("option --%s cannot be negated", name)
-		}
-
-		var value any
-		if boolean {
-			value = !negated
-			if assigned {
-				parsed, err := strconv.ParseBool(text)
-				if err != nil {
-					return fmt.Errorf("option --%s: %w", name, err)
-				}
-				value = parsed
-			}
-		} else {
-			if !assigned {
-				if index+1 == len(args) {
-					return fmt.Errorf("option --%s needs a value", name)
-				}
-				index++
-				text = args[index]
-			}
-			var err error
-			value, err = parseOptionValue(option, text)
-			if err != nil {
-				return err
-			}
-		}
-		key := optionKey(option.Name)
-		if option.Array {
-			values, _ := invocation.values[key].([]any)
-			invocation.values[key] = append(values, value)
-		} else {
-			invocation.values[key] = value
-		}
+	if flags.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q: write every setting as a flag, "+
+			"such as --import-sources=false", flags.Arg(0))
 	}
 	return nil
 }
 
-func isBooleanOption(option gallerycli.Option) bool {
-	if option.Boolean {
-		return true
-	}
-	if _, ok := option.Default.(bool); ok {
-		return true
-	}
-	switch option.Name {
-	case "dry-run", "keep", "edit":
-		return true
-	default:
-		return false
-	}
+type stringSliceFlag []string
+
+func (list *stringSliceFlag) String() string {
+	return strings.Join(*list, ",")
 }
 
-func parseOptionValue(option gallerycli.Option, value string) (any, error) {
-	if _, numeric := option.Default.(float64); numeric || isNumericOption(option.Name) {
-		parsed, err := strconv.ParseFloat(value, 64)
-		if err != nil || math.IsInf(parsed, 0) || math.IsNaN(parsed) {
-			return nil, fmt.Errorf("option --%s needs a finite number, got %q", option.Name, value)
-		}
-		return parsed, nil
-	}
-	if len(option.Choices) > 0 {
-		for _, choice := range option.Choices {
-			if value == choice {
-				return value, nil
-			}
-		}
-		return nil, fmt.Errorf(
-			"option --%s must be one of %s, got %q",
-			option.Name, strings.Join(option.Choices, ", "), value,
-		)
-	}
-	return value, nil
-}
-
-func applyOptionEnv(
-	options []gallerycli.Option,
-	env map[string]string,
-	invocation *cliInvocation,
-) error {
-	for _, option := range options {
-		key := optionKey(option.Name)
-		if _, set := invocation.values[key]; set {
-			continue
-		}
-		text, present := env[gallerycli.EnvName(key)]
-		if !present || text == "" {
-			continue
-		}
-		var value any
-		if isBooleanOption(option) {
-			parsed, err := strconv.ParseBool(text)
-			if err != nil {
-				return fmt.Errorf("environment %s: %w", gallerycli.EnvName(key), err)
-			}
-			value = parsed
-		} else if option.Array {
-			items := strings.Split(text, ",")
-			values := make([]any, 0, len(items))
-			for _, item := range items {
-				parsed, err := parseOptionValue(option, item)
-				if err != nil {
-					return fmt.Errorf("environment %s: %w", gallerycli.EnvName(key), err)
-				}
-				values = append(values, parsed)
-			}
-			invocation.values[key] = values
-			continue
-		} else {
-			parsed, err := parseOptionValue(option, text)
-			if err != nil {
-				return fmt.Errorf("environment %s: %w", gallerycli.EnvName(key), err)
-			}
-			value = parsed
-		}
-		invocation.values[key] = value
-	}
+func (list *stringSliceFlag) Set(value string) error {
+	*list = append(*list, value)
 	return nil
 }
 
-func currentBuildMetadata() buildMetadata {
-	metadata := buildMetadata{
-		Version: buildVersion, Commit: buildCommit,
-		Created: buildCreated, CreatedBy: buildCreatedBy,
+func runServerCLI(ctx context.Context, args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries server", runtime.out)
+	var configFile, host, prefix, port string
+	var importSources, noImportSources, watchSources, noWatchSources bool
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	flags.StringVar(&host, "host", "", "HTTP listen host")
+	flags.StringVar(&port, "port", "", "HTTP listen port")
+	flags.StringVar(&prefix, "prefix", "", "URL path prefix")
+	flags.BoolVar(&importSources, "import-sources", true, "Import sources on startup")
+	flags.BoolVar(&noImportSources, "no-import-sources", false, "Do not import sources on startup")
+	flags.BoolVar(&watchSources, "watch-sources", true, "Watch sources for changes")
+	flags.BoolVar(&noWatchSources, "no-watch-sources", false, "Do not watch sources for changes")
+	if err := parseFlags(flags, args); err != nil {
+		return err
 	}
-	if info, ok := debug.ReadBuildInfo(); ok {
-		if metadata.CreatedBy == "" {
-			metadata.CreatedBy = info.GoVersion
-		}
-		for _, setting := range info.Settings {
-			switch setting.Key {
-			case "vcs.revision":
-				if metadata.Commit == "" {
-					metadata.Commit = setting.Value
-				}
-			case "vcs.time":
-				if metadata.Created == "" {
-					metadata.Created = setting.Value
-				}
-			}
-		}
-	}
-	if metadata.Commit == "" {
-		metadata.Commit = "unknown"
-	}
-	if metadata.Created == "" {
-		metadata.Created = "unknown"
-	}
-	if metadata.CreatedBy == "" {
-		metadata.CreatedBy = "unknown"
-	}
-	return metadata
-}
+	setFlags := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) {
+		setFlags[f.Name] = true
+	})
 
-func isNumericOption(name string) bool {
-	switch name {
-	case "port", "delay", "max-preview-size", "watch-delay",
-		"watch-max-delay", "watch-poll-interval", "api-server-timeout",
-		"concurrent":
-		return true
-	default:
-		return false
-	}
-}
-
-func optionKey(name string) string {
-	parts := strings.Split(name, "-")
-	for index := 1; index < len(parts); index++ {
-		if parts[index] != "" {
-			parts[index] = strings.ToUpper(parts[index][:1]) + parts[index][1:]
-		}
-	}
-	return strings.Join(parts, "")
-}
-
-func findCommand(commands []gallerycli.Command, name string) (gallerycli.Command, bool) {
-	for _, command := range commands {
-		for _, candidate := range command.Names {
-			if candidate == name {
-				return command, true
-			}
-		}
-	}
-	return gallerycli.Command{}, false
-}
-
-func commandName(command gallerycli.Command) string {
-	for _, name := range command.Names {
-		if name != "$0" {
-			return name
-		}
-	}
-	return "$0"
-}
-
-func findOption(options []gallerycli.Option, name string) (gallerycli.Option, bool) {
-	for _, option := range options {
-		if option.Name == name {
-			return option, true
-		}
-		for _, alias := range option.Aliases {
-			if alias == name {
-				return option, true
-			}
-		}
-	}
-	return gallerycli.Option{}, false
-}
-
-func defaultCommand(commands []gallerycli.Command) (gallerycli.Command, bool) {
-	for _, command := range commands {
-		for _, name := range command.Names {
-			if name == "$0" {
-				return command, true
-			}
-		}
-	}
-	return gallerycli.Command{}, false
-}
-
-func applyOptionDefaults(options []gallerycli.Option, values map[string]any) {
-	for _, option := range options {
-		key := optionKey(option.Name)
-		if _, present := values[key]; !present && option.Default != nil {
-			values[key] = option.Default
-		}
-	}
-}
-
-func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
-	serverCommand, found := findCommand(gallerycli.AllCommands(), "server")
-	if !found {
-		return errors.New("server command is not registered")
-	}
-	applyOptionDefaults(serverCommand.Options, invocation.values)
-	prepared, err := commandConfig(invocation, runtime, false)
+	prepared, err := loadCommandConfig(configFile, runtime)
 	if err != nil {
 		return err
 	}
-	if err := gallerycli.PrepareCommand(
-		"server", prepared, invocation.values, gallerycli.CommandPreparation{},
-	); err != nil {
+	if err := gallerycli.ValidateConfig(prepared.Config); err != nil {
 		return err
 	}
-	if err := gallerycli.ValidateConfig(
-		prepared.Config, gallerycli.OSPaths(), nil,
-	); err != nil {
-		return err
-	}
-	applyLoggerOptions(prepared.Config, invocation.values)
 	config, err := decodeGalleryConfig(prepared.Config)
 	if err != nil {
 		return err
 	}
-	if boolValue(invocation.values["printPort"], false) {
-		_, err := fmt.Fprintln(runtime.out, *config.Server.Port)
+
+	// Order: flag > environment variable > config file > default.
+	if setFlags["host"] {
+		config.Server.Host = host
+	} else if envHost := runtime.env["REVERIES_HOST"]; envHost != "" {
+		config.Server.Host = envHost
+	}
+
+	portName := "--port"
+	if !setFlags["port"] {
+		portName, port = "REVERIES_PORT", runtime.env["REVERIES_PORT"]
+	}
+	if setFlags["port"] || port != "" {
+		parsed, err := strconv.ParseUint(port, 10, 16)
+		if err != nil {
+			return fmt.Errorf("%s %q is not a port: write a number from 0 to 65535", portName, port)
+		}
+		value := float64(parsed)
+		config.Server.Port = &value
+	}
+
+	if setFlags["prefix"] {
+		config.Server.Prefix = prefix
+	}
+
+	if setFlags["no-import-sources"] && noImportSources {
+		value := false
+		config.Server.ImportSources = &value
+	} else if setFlags["import-sources"] {
+		value := importSources
+		config.Server.ImportSources = &value
+	}
+
+	if setFlags["no-watch-sources"] && noWatchSources {
+		value := false
+		config.Server.WatchSources = &value
+	} else if setFlags["watch-sources"] {
+		value := watchSources
+		config.Server.WatchSources = &value
+	}
+
+	// the flags and variables above are not checked yet
+	if err := config.validate(); err != nil {
 		return err
 	}
-	importSources := config.Server.ImportSources != nil &&
-		*config.Server.ImportSources
+
+	if config.Database.File == "" {
+		return fmt.Errorf("missing required configuration path database.file")
+	}
+	if config.Events.File == "" {
+		return fmt.Errorf("missing required configuration path events.file")
+	}
+	if config.Storage.Dir == "" {
+		return fmt.Errorf("missing required configuration path storage.dir")
+	}
+
 	services, err := loadConfiguredPluginServices(ctx, config, runtime.plugins)
 	if err != nil {
 		if errors.Is(err, context.Canceled) && ctx.Err() != nil {
@@ -599,58 +311,15 @@ func runServerCLI(ctx context.Context, invocation cliInvocation, runtime cliRunt
 		Config:     config,
 		Plugins:    runtime.plugins,
 		Sources: sourceLaunch{
-			Import: importSources,
-			Watch: config.Server.WatchSources != nil &&
-				*config.Server.WatchSources,
+			Import: *config.Server.ImportSources,
+			Watch:  *config.Server.WatchSources,
 			Options: configuredImportOptions(
-				config, configuredPipelineSources(config, false),
+				config, configuredPipelineSources(config),
 				extractorOptions, services,
 			),
 			WatchOptions: serverWatchOptions(),
 		},
 	})
-}
-
-func applyLoggerOptions(config map[string]any, values map[string]any) {
-	configured, _ := config["logger"].([]any)
-	loggers := make([]any, 0, len(configured)+1)
-	consoleFound := false
-	for _, value := range configured {
-		logger, ok := value.(map[string]any)
-		if !ok {
-			loggers = append(loggers, value)
-			continue
-		}
-		copy := make(map[string]any, len(logger))
-		for key, entry := range logger {
-			copy[key] = entry
-		}
-		if copy["type"] == "console" {
-			consoleFound = true
-			if level, ok := values["logLevel"].(string); ok && level != "" {
-				copy["level"] = level
-			}
-			if jsonFormat, ok := values["logJsonFormat"].(bool); ok {
-				if jsonFormat {
-					copy["format"] = "json"
-				} else {
-					delete(copy, "format")
-				}
-			}
-		}
-		loggers = append(loggers, copy)
-	}
-	if !consoleFound {
-		console := map[string]any{"type": "console", "level": "info"}
-		if level, ok := values["logLevel"].(string); ok && level != "" {
-			console["level"] = level
-		}
-		if boolValue(values["logJsonFormat"], false) {
-			console["format"] = "json"
-		}
-		loggers = append(loggers, console)
-	}
-	config["logger"] = loggers
 }
 
 func configureServerLogger(
@@ -715,128 +384,71 @@ func (writer *jsonLineWriter) Write(data []byte) (int, error) {
 	return len(data), nil
 }
 
-func commandConfigFile(
-	invocation cliInvocation,
-	runtime cliRuntime,
-	required bool,
-) (string, error) {
-	prepared, err := commandConfig(invocation, runtime, required)
-	if err != nil {
-		return "", err
-	}
-	return prepared.ConfigFile, nil
-}
-
-func commandConfig(
-	invocation cliInvocation,
-	runtime cliRuntime,
-	required bool,
-) (gallerycli.PreparedCommand, error) {
-	configFile, _ := invocation.values["config"].(string)
-	autoConfig := true
-	if value, ok := invocation.values["autoConfig"].(bool); ok {
-		autoConfig = value
-	}
-	prepared, err := gallerycli.LoadConfig(
-		configFile,
-		required,
-		autoConfig,
+func loadCommandConfig(configFile string, runtime cliRuntime) (gallerycli.PreparedCommand, error) {
+	return gallerycli.LoadConfig(
+		cmp.Or(configFile, runtime.env["REVERIES_CONFIG"]),
 		gallerycli.ConfigLookup{
-			ConfigFile: runtime.env["REVERIES_CONFIG"],
 			ConfigDir:  runtime.env["REVERIES_CONFIG_DIR"],
 			WorkingDir: runtime.workingDir,
-			GalleryDir: runtime.galleryDir,
 			HomeDir:    runtime.homeDir,
-		},
-		func(file string) bool {
-			info, err := os.Stat(file)
-			return err == nil && !info.IsDir()
 		},
 		runtime.env,
 	)
-	if err != nil {
-		return gallerycli.PreparedCommand{}, err
-	}
-	return prepared, nil
 }
 
-func writeCLIHelp(writer io.Writer, path []string) error {
-	if len(path) == 0 {
-		_, err := fmt.Fprintln(writer, `Usage: reveries [global options] <command> [options]
+func writeCLIHelp(writer io.Writer) error {
+	_, err := fmt.Fprintln(writer, `Usage: reveries <command> [options]
 
 Commands:
-  server      Start the web server
-  storage     Purge unreferenced storage files
-  export      Export metadata sidecars
-  run         Initialize, import, or serve a gallery
-  plugin      List plugins`)
-		return err
-	}
-	var help strings.Builder
-	fmt.Fprintf(&help, "Usage: reveries %s [options]\n", strings.Join(path, " "))
-	chain := commandChain(path)
-	var options []gallerycli.Option
-	for _, command := range chain {
-		options = append(options, command.Options...)
-	}
-	if len(options) > 0 {
-		help.WriteString("\nOptions:\n")
-		for _, option := range options {
-			fmt.Fprintf(&help, "  %-28s %s\n", optionFlags(option), option.Describe)
-		}
-	}
-	if len(chain) > 0 {
-		subcommands := chain[len(chain)-1].Subcommands
-		if len(subcommands) > 0 {
-			help.WriteString("\nCommands:\n")
-		}
-		for _, subcommand := range subcommands {
-			fmt.Fprintf(&help, "  %-12s %s\n", commandName(subcommand), subcommand.Describe)
-		}
-	}
-	_, err := io.WriteString(writer, help.String())
+  server      Start the web server (alias: serve)
+  storage     Purge unreferenced storage files (storage purge)
+  export      Export metadata sidecars (export meta)
+  run         Initialize, import, or serve a gallery (run init, run import, run server)
+  plugin      List plugins (plugin list)
+
+Options:
+  --version   Print the version
+  --help      Show this help`)
 	return err
 }
 
-func commandChain(path []string) []gallerycli.Command {
-	var chain []gallerycli.Command
-	commands := gallerycli.AllCommands()
-	for _, name := range path {
-		command, found := findCommand(commands, name)
-		if !found {
-			break
-		}
-		chain = append(chain, command)
-		commands = command.Subcommands
+func currentBuildMetadata() buildMetadata {
+	metadata := buildMetadata{
+		Version:   buildVersion,
+		Commit:    buildCommit,
+		Created:   buildCreated,
+		CreatedBy: buildCreatedBy,
 	}
-	return chain
-}
-
-func optionFlags(option gallerycli.Option) string {
-	flags := []string{"--" + option.Name}
-	for _, alias := range option.Aliases {
-		if len(alias) == 1 {
-			flags = append(flags, "-"+alias)
-		} else {
-			flags = append(flags, "--"+alias)
-		}
-	}
-	return strings.Join(flags, ", ")
-}
-
-func unavailableCommandError(path []string) error {
-	name := strings.Join(path, " ")
-	chain := commandChain(path)
-	if len(chain) > 0 {
-		if subcommands := chain[len(chain)-1].Subcommands; len(subcommands) > 0 {
-			names := make([]string, len(subcommands))
-			for index, subcommand := range subcommands {
-				names[index] = commandName(subcommand)
+	if metadata.Commit == "" || metadata.Created == "" || metadata.CreatedBy == "" {
+		if info, ok := debug.ReadBuildInfo(); ok {
+			if metadata.CreatedBy == "" {
+				metadata.CreatedBy = info.GoVersion
 			}
-			return fmt.Errorf(
-				"command %q needs a subcommand: %s", name, strings.Join(names, ", "),
-			)
+			for _, setting := range info.Settings {
+				switch setting.Key {
+				case "vcs.revision":
+					if metadata.Commit == "" {
+						metadata.Commit = setting.Value
+					}
+				case "vcs.time":
+					if metadata.Created == "" {
+						metadata.Created = setting.Value
+					}
+				}
+			}
 		}
 	}
-	return fmt.Errorf("command %q is not available", name)
+	if metadata.Version == "" {
+		metadata.Version = "1.20.0"
+	}
+	if metadata.Commit == "" {
+		metadata.Commit = "unknown"
+	}
+	if metadata.Created == "" {
+		metadata.Created = "unknown"
+	}
+	if metadata.CreatedBy == "" {
+		metadata.CreatedBy = "unknown"
+	}
+	return metadata
 }

@@ -12,7 +12,7 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-func TestCLIStoragePurgeExplicitPathsKeepConfiguredIndex(t *testing.T) {
+func TestCLIStoragePurgeKeepsConfiguredIndex(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	sourceDir := filepath.Join(runtime.workingDir, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
@@ -59,8 +59,16 @@ func TestCLIStoragePurgeExplicitPathsKeepConfiguredIndex(t *testing.T) {
 	var output bytes.Buffer
 	runtime.out = &output
 	if err := runCLI(context.Background(), []string{
+		"storage", "purge", "--config", configFile, "--dry-run",
+	}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(orphan); err != nil {
+		t.Fatalf("--dry-run removed the orphan: %v", err)
+	}
+	output.Reset()
+	if err := runCLI(context.Background(), []string{
 		"storage", "purge", "--config", configFile,
-		"--storage", storageDir, "--database", databaseFile,
 	}, runtime); err != nil {
 		t.Fatal(err)
 	}

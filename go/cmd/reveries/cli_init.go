@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,12 +10,21 @@ import (
 	"github.com/kronael/reveries/go/internal/atomicfile"
 )
 
-func runInit(invocation cliInvocation, runtime cliRuntime) error {
-	sources := stringValues(invocation.values["source"])
+func runInit(args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries run init", runtime.out)
+	var configFile string
+	var force bool
+	var sources stringSliceFlag
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	flags.Var(&sources, "source", "Source directory")
+	flags.BoolVar(&force, "force", false, "Overwrite an existing configuration file")
+	if err := parseFlags(flags, args); err != nil {
+		return err
+	}
 	if len(sources) == 0 {
 		return fmt.Errorf("run init needs at least one --source")
 	}
-	configFile, _ := invocation.values["config"].(string)
+	configFile = cmp.Or(configFile, runtime.env["REVERIES_CONFIG"])
 	if configFile == "" {
 		configFile = filepath.Join(
 			galleryConfigDir(runtime), "reveries.config.yml",
@@ -27,7 +37,6 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 		)
 	}
 	if _, err := os.Stat(configFile); err == nil {
-		force, _ := invocation.values["force"].(bool)
 		if !force {
 			return fmt.Errorf(
 				"configuration file %s exists; use --force to overwrite",

@@ -1,43 +1,40 @@
 package main
 
 import (
-	"cmp"
 	"fmt"
 
 	galleryexport "github.com/kronael/reveries/go/internal/export"
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {
-	storageDir := stringValue(invocation.values["storage"], "")
-	databaseFile := stringValue(invocation.values["database"], "")
-	var indices []string
-	if storageDir == "" || databaseFile == "" || stringValue(invocation.values["config"], "") != "" {
-		configFile, err := commandConfigFile(invocation, runtime, storageDir == "" || databaseFile == "")
-		if err != nil {
-			return err
-		}
-		if configFile != "" {
-			config, err := readGalleryConfig(configFile, runtime.env)
-			if err != nil {
-				return err
-			}
-			storageDir = cmp.Or(storageDir, config.Storage.Dir)
-			databaseFile = cmp.Or(databaseFile, config.Database.File)
-			indices = config.indexFiles()
-		}
+func runStoragePurgeCLI(args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries storage purge", runtime.out)
+	var configFile string
+	var dryRun bool
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	flags.BoolVar(&dryRun, "dry-run", false, "Do not remove any files")
+	if err := parseFlags(flags, args); err != nil {
+		return err
 	}
-	if storageDir == "" {
+	prepared, err := loadCommandConfig(configFile, runtime)
+	if err != nil {
+		return err
+	}
+	config, err := decodeGalleryConfig(prepared.Config)
+	if err != nil {
+		return err
+	}
+	if config.Storage.Dir == "" {
 		return fmt.Errorf("missing required configuration path storage.dir")
 	}
-	if databaseFile == "" {
+	if config.Database.File == "" {
 		return fmt.Errorf("missing required configuration path database.file")
 	}
 	stats, err := storage.PurgeOrphanFiles(storage.PurgeOptions{
-		StorageDir:     storageDir,
-		DatabaseFile:   databaseFile,
-		FileIndexFiles: indices,
-		DryRun:         boolValue(invocation.values["dryRun"], false),
+		StorageDir:     config.Storage.Dir,
+		DatabaseFile:   config.Database.File,
+		FileIndexFiles: config.indexFiles(),
+		DryRun:         dryRun,
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}
@@ -46,29 +43,27 @@ func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {
 	return err
 }
 
-func runExportMetaCLI(invocation cliInvocation, runtime cliRuntime) error {
-	databaseFile := stringValue(invocation.values["database"], "")
-	eventsFile := stringValue(invocation.values["events"], "")
-	indices := stringValues(invocation.values["index"])
-	if databaseFile == "" || eventsFile == "" || len(indices) == 0 {
-		configFile, err := commandConfigFile(invocation, runtime, true)
-		if err != nil {
-			return err
-		}
-		config, err := readGalleryConfig(configFile, runtime.env)
-		if err != nil {
-			return err
-		}
-		databaseFile = cmp.Or(databaseFile, config.Database.File)
-		eventsFile = cmp.Or(eventsFile, config.Events.File)
-		if len(indices) == 0 {
-			indices = config.indexFiles()
-		}
+func runExportMetaCLI(args []string, runtime cliRuntime) error {
+	flags := newFlagSet("reveries export meta", runtime.out)
+	var configFile, changesAfter string
+	var dryRun bool
+	flags.StringVar(&configFile, "config", "", "Configuration file")
+	flags.StringVar(&changesAfter, "changes-after", "", "Only events after this time (RFC 3339)")
+	flags.BoolVar(&dryRun, "dry-run", false, "Do not write any files")
+	if err := parseFlags(flags, args); err != nil {
+		return err
+	}
+	prepared, err := loadCommandConfig(configFile, runtime)
+	if err != nil {
+		return err
+	}
+	config, err := decodeGalleryConfig(prepared.Config)
+	if err != nil {
+		return err
 	}
 	result, err := galleryexport.ExportMeta(galleryexport.MetaOptions{
-		DatabaseFile: databaseFile, EventsFile: eventsFile, IndexFiles: indices,
-		ChangesAfter: stringValue(invocation.values["changesAfter"], ""),
-		DryRun:       boolValue(invocation.values["dryRun"], false),
+		DatabaseFile: config.Database.File, EventsFile: config.Events.File,
+		IndexFiles: config.indexFiles(), ChangesAfter: changesAfter, DryRun: dryRun,
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

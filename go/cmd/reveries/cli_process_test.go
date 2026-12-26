@@ -32,7 +32,7 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 	}
 	binary := filepath.Join(distDir, ".gallery-process-test-"+strconv.Itoa(os.Getpid()))
 	t.Cleanup(func() { _ = os.Remove(binary) })
-	build := exec.Command("go", "build", "-o", binary, ".")
+	build := exec.Command("go", "build", "-ldflags=-X main.buildCreated=2026-01-01T00:00:00Z", "-o", binary, ".")
 	build.Dir = packageDir
 	build.Env = withoutEnvironment(os.Environ(), "GOROOT")
 	if output, err := build.CombinedOutput(); err != nil {
@@ -394,6 +394,7 @@ server:
 logger:
   - type: console
     level: info
+    format: json
 `, filepath.Join(projectRoot, "tests", "fixtures", "gallery", "database.db"),
 		filepath.Join(t.TempDir(), "events.db"), t.TempDir(), configuredPort)
 	if err := os.WriteFile(configFile, []byte(config), 0o600); err != nil {
@@ -402,7 +403,7 @@ logger:
 
 	var output bytes.Buffer
 	command := exec.Command(
-		binary, "--log-json-format", "server", "--config", configFile,
+		binary, "server", "--config", configFile,
 		"--host", "127.0.0.1", "--port", strconv.Itoa(port),
 		"--prefix", "/gallery", "--no-import-sources",
 		"--no-watch-sources",
@@ -520,4 +521,13 @@ func writeContractGzip(t *testing.T, path, value string) {
 	if err := errors.Join(writeErr, writer.Close(), file.Close()); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func mustReadFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }

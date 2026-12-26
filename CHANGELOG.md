@@ -57,6 +57,8 @@
 
 ### Removed
 
+- Arbitrary `{key.path}`, `{ENV_VAR}`, and `{basename(...)}` config interpolation, plus searching hidden dotfiles in `$HOME` and `/etc` — config files expand `~`, `./`, `{baseDir}`, `{configDir}`, `{cacheDir}`, and `{configPrefix}` in known paths and are searched via `--config`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, the working directory, and `~/.config/reveries`.
+- Command-line flags moved to the config file (`--log-level`, `--log-json-format`, `--print-port`, `--user`, `--ip-whitelist-rule`, and `run import` flags `--watch`, `--initial`, `--update`, `--small-files`) and per-option environment variables — set them in the config file; `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`, `REVERIES_CACHE_DIR`, and `REVERIES_WEBAPP_DIR` stay.
 - `reveries index`, `reveries extract`, and `reveries database` — `reveries run import` runs all three stages.
 - `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes`, and `database.excludeFromFile` — set exclusion patterns on `sources[]` (or place `.galleryignore` in a folder).
 - `extractor.image.{previewSizes,previewQuality}`, `extractor.video.previewSize`, `extractor.stream.{skip,limit}`, `extractor.apiServer.concurrent`, the disable aliases `similarDetection`, `objectDetection`, and `faceDetection`, `server.{key,cert}`, `webapp.sources`, string entries in `pluginManager.plugins`, and the `file` logger (`--log-file`, `--log-file-level`) — remove these settings from config files; use a reverse proxy for HTTPS, HTTP plugin URLs, and container/console logs.

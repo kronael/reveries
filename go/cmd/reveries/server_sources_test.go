@@ -262,7 +262,7 @@ server: {importSources: true, watchSources: true}
 		Import: true,
 		Watch:  true,
 		Options: configuredImportOptions(
-			gallery.config, configuredPipelineSources(gallery.config, false),
+			gallery.config, configuredPipelineSources(gallery.config),
 			extractorOptions, services,
 		),
 		WatchOptions: gallerypipeline.WatchOptions{

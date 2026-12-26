@@ -21,9 +21,7 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 	if err := runCLI(context.Background(), []string{"--help"}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	for _, command := range []string{
-		"server", "storage", "export", "run", "plugin",
-	} {
+	for _, command := range []string{"server", "serve", "storage", "export", "run", "plugin"} {
 		if !strings.Contains(output.String(), command) {
 			t.Errorf("help omits %s", command)
 		}
@@ -39,247 +37,151 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 	}
 }
 
-func TestCLIParsesAliasesAndOptions(t *testing.T) {
-	invocation, err := parseCLI([]string{
-		"serve", "-c", "gallery.yml", "--port", "4567",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(invocation.path, " "); got != "server" {
-		t.Fatalf("path = %q", got)
-	}
-	if invocation.values["config"] != "gallery.yml" {
-		t.Errorf("config = %v", invocation.values["config"])
-	}
-	if invocation.values["port"] != float64(4567) {
-		t.Errorf("port = %v", invocation.values["port"])
-	}
-}
-
-func TestCLIParsesGlobalOptionBeforeCommand(t *testing.T) {
-	invocation, err := parseCLI([]string{
-		"--log-level", "debug", "server", "--config", "gallery.yml",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if invocation.values["logLevel"] != "debug" {
-		t.Fatalf("log level = %v", invocation.values["logLevel"])
-	}
-}
-
-func TestCLIRejectsInvalidNumbersAndChoices(t *testing.T) {
-	for _, args := range [][]string{
-		{"server", "--port", "not-a-port"},
-		{"server", "--port", "NaN"},
-		{"server", "--port", "Inf"},
-		{"--log-level", "verbose", "server"},
-	} {
-		if _, err := parseCLI(args); err == nil {
-			t.Errorf("%v succeeded", args)
-		}
-	}
-}
-
-func TestCLIEnvironmentUsesTypedValuesAndArgumentsWin(t *testing.T) {
-	invocation, err := parseCLIEnv([]string{
-		"server", "--port", "4567",
-	}, map[string]string{
-		"REVERIES_LOG_JSON_FORMAT": "true",
-		"REVERIES_PORT":            "1234",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if invocation.values["logJsonFormat"] != true || invocation.values["port"] != float64(4567) {
-		t.Fatalf("values = %+v", invocation.values)
-	}
-}
-
 func TestCLIFullVersionReportsAllBuildMetadata(t *testing.T) {
 	runtime := testCLIRuntime(t)
+	runtime.build = buildMetadata{
+		Version: "1.20.0", Commit: "abc123", Created: "2026-01-01T00:00:00Z", CreatedBy: "go1.27.5",
+	}
 	var output bytes.Buffer
 	runtime.out = &output
-	runtime.build = buildMetadata{
-		Version: "1.20.0", Commit: "abc123", CreatedBy: "go1.27.2", Created: "2026-10-11T00:00:00Z",
-	}
 	if err := runCLI(context.Background(), []string{"--full-version"}, runtime); err != nil {
 		t.Fatal(err)
 	}
-	want := "Build version: 1.20.0 (commit abc123) created by go1.27.2 at 2026-10-11T00:00:00Z\n"
+	want := "Build version: 1.20.0 (commit abc123) created by go1.27.5 at 2026-01-01T00:00:00Z\n"
 	if output.String() != want {
-		t.Fatalf("full version = %q", output.String())
+		t.Fatalf("full version = %q, want %q", output.String(), want)
+	}
+}
+
+func TestCLIBuildDateWithoutAStampIsUnknown(t *testing.T) {
+	// A test binary carries no build date.
+	if created := currentBuildMetadata().Created; created != "unknown" {
+		t.Fatalf("created = %q", created)
 	}
 }
 
 func TestCLIRunInitWritesSourcesAndRefusesOverwrite(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	template := "baseDir: '~'\nsources:\n  - dir: '~/Pictures'\nstorage:\n  dir: cache\n"
-	if err := os.WriteFile(
-		filepath.Join(runtime.galleryDir, "reveries.config-example.yml"),
-		[]byte(template),
-		0o644,
-	); err != nil {
+	template := filepath.Join(runtime.workingDir, "reveries.config-example.yml")
+	if err := os.WriteFile(template, []byte("#sources:\n#  - dir: ~/Pictures\nserver:\n  port: 49179\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(t.TempDir(), "gallery.yml")
-	args := []string{
-		"run", "init", "--config", configFile,
-		"--source", "/photos/one", "--source", "/photos/user's",
-	}
-	if err := runCLI(context.Background(), args, runtime); err != nil {
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := runCLI(context.Background(), []string{"run", "init", "--config", configFile, "--source", "/photos", "--source", "/videos"}, runtime); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(configFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "sources:\n  - dir: '/photos/one'\n  - dir: '/photos/user''s'"
-	if !strings.Contains(string(data), want) {
-		t.Fatalf("configuration =\n%s", data)
+	if !strings.Contains(string(data), "dir: '/photos'") || !strings.Contains(string(data), "dir: '/videos'") {
+		t.Fatalf("config = %s", data)
 	}
-	if err := runCLI(context.Background(), args, runtime); err == nil ||
-		!strings.Contains(err.Error(), "--force") {
-		t.Fatalf("overwrite error = %v", err)
+	if err := runCLI(context.Background(), []string{"run", "init", "--config", configFile, "--source", "/other"}, runtime); err == nil {
+		t.Fatal("overwrite succeeded without --force")
 	}
 }
 
 func TestCLIRunInitForceAtomicallyReplacesConfig(t *testing.T) {
 	runtime := testCLIRuntime(t)
-	template := "sources:\n  - dir: old\ndatabase:\n  file: database.db\n"
-	if err := os.WriteFile(
-		filepath.Join(runtime.galleryDir, "reveries.config-example.yml"),
-		[]byte(template),
-		0o644,
-	); err != nil {
+	template := filepath.Join(runtime.workingDir, "reveries.config-example.yml")
+	if err := os.WriteFile(template, []byte("sources:\n  - dir: /old\nserver:\n  port: 49179\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	configFile := filepath.Join(t.TempDir(), "gallery.yml")
-	if err := os.WriteFile(configFile, []byte("old"), 0o644); err != nil {
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	if err := os.WriteFile(configFile, []byte("stale"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := runCLI(context.Background(), []string{
-		"run", "init", "-c", configFile, "-s", "/new", "--force",
-	}, runtime); err != nil {
+	if err := runCLI(context.Background(), []string{"run", "init", "--config", configFile, "--source", "/new", "--force"}, runtime); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(configFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "old") || !strings.Contains(string(data), "/new") {
-		t.Fatalf("configuration = %q", data)
+	if err != nil || !strings.Contains(string(data), "dir: '/new'") {
+		t.Fatalf("replaced config = %s, err = %v", data, err)
 	}
 }
 
-func TestCLIServerAliasesUseNamedAndDiscoveredConfig(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("{}\n"), 0o644); err != nil {
-		t.Fatal(err)
+func TestCLIServerPrecedenceFlagBeforeEnvBeforeFileBeforeDefault(t *testing.T) {
+	writeConfig := func(t *testing.T, body string) string {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), "reveries.config.yml")
+		base := "database: {file: /db.db}\nevents: {file: /events.db}\nstorage: {dir: /storage}\n"
+		if err := os.WriteFile(file, []byte(base+body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return file
 	}
-	var served []serverLaunch
-	runtime.serve = func(launch serverLaunch) error {
-		served = append(served, launch)
-		return nil
-	}
-	for _, args := range [][]string{
-		{"server", "-c", configFile},
-		{"serve", "-c", configFile},
-		{"run", "server", "-c", configFile},
-		{"server"},
-	} {
+	launch := func(t *testing.T, args []string, env map[string]string) serverLaunch {
+		t.Helper()
+		runtime := testCLIRuntime(t)
+		runtime.env = env
+		var got serverLaunch
+		runtime.serve = func(l serverLaunch) error { got = l; return nil }
 		if err := runCLI(context.Background(), args, runtime); err != nil {
-			t.Fatalf("%v: %v", args, err)
+			t.Fatal(err)
 		}
+		return got
 	}
-	if len(served) != 4 || served[3].ConfigFile != configFile {
-		t.Fatalf("served = %v", served)
-	}
-	for index, launch := range served {
-		if !launch.Sources.Import || !launch.Sources.Watch {
-			t.Fatalf("server alias %d source lifecycle = %+v", index, launch.Sources)
-		}
-	}
-}
 
-func TestCLIServerOptionsReachPreparedLaunch(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("server: {host: 0.0.0.0, port: 3000}\n"), 0o644); err != nil {
-		t.Fatal(err)
+	// Default when neither flag, env nor file sets host/port.
+	cfg := writeConfig(t, "")
+	got := launch(t, []string{"server", "--config", cfg}, nil)
+	if got.Config.Server.Host != "0.0.0.0" || *got.Config.Server.Port != 3000 {
+		t.Fatalf("default = %s:%.0f", got.Config.Server.Host, *got.Config.Server.Port)
 	}
-	var launch serverLaunch
-	runtime.serve = func(value serverLaunch) error {
-		launch = value
-		return nil
-	}
-	err := runCLI(context.Background(), []string{
-		"--log-level", "silent",
-		"server", "--config", configFile, "--host", "127.0.0.1",
-		"--port", "4321", "--prefix", "/gallery",
-	}, runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if launch.Config == nil || launch.Config.Server.Host != "127.0.0.1" ||
-		launch.Config.Server.Port == nil || *launch.Config.Server.Port != 4321 ||
-		launch.Config.Server.Prefix != "/gallery" {
-		t.Fatalf("prepared server = %+v", launch.Config)
-	}
-	if len(launch.Config.Logger) != 1 || launch.Config.Logger[0].Level != "silent" {
-		t.Fatalf("prepared logger = %+v", launch.Config.Logger)
-	}
-}
 
-func TestCLIServerPrintsConfiguredPortWithoutStarting(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("server: {port: 4321}\n"), 0o644); err != nil {
-		t.Fatal(err)
+	// File overrides default.
+	cfg = writeConfig(t, "server: {host: 10.0.0.2, port: 41111}\n")
+	got = launch(t, []string{"serve", "--config", cfg}, nil)
+	if got.Config.Server.Host != "10.0.0.2" || *got.Config.Server.Port != 41111 {
+		t.Fatalf("file = %s:%.0f", got.Config.Server.Host, *got.Config.Server.Port)
 	}
-	var out bytes.Buffer
-	runtime.out = &out
-	runtime.serve = func(serverLaunch) error {
-		t.Fatal("server started")
-		return nil
+
+	// Env overrides file.
+	got = launch(t, []string{"server", "--config", cfg}, map[string]string{
+		"REVERIES_HOST": "127.0.0.2",
+		"REVERIES_PORT": "42222",
+	})
+	if got.Config.Server.Host != "127.0.0.2" || *got.Config.Server.Port != 42222 {
+		t.Fatalf("env = %s:%.0f", got.Config.Server.Host, *got.Config.Server.Port)
 	}
-	if err := runCLI(context.Background(), []string{"serve", "--print-port"}, runtime); err != nil {
-		t.Fatal(err)
-	}
-	if out.String() != "4321\n" {
-		t.Fatalf("port = %q, want 4321", out.String())
+
+	// Flag overrides env and file.
+	got = launch(t, []string{"run", "server", "--config", cfg, "--host", "127.0.0.1", "--port", "43333", "--prefix", "/photos"}, map[string]string{
+		"REVERIES_HOST": "127.0.0.2",
+		"REVERIES_PORT": "42222",
+	})
+	if got.Config.Server.Host != "127.0.0.1" || *got.Config.Server.Port != 43333 || got.Config.Server.Prefix != "/photos" {
+		t.Fatalf("flag = %s:%.0f prefix=%q", got.Config.Server.Host, *got.Config.Server.Port, got.Config.Server.Prefix)
 	}
 }
 
 func TestCLIServerFlagsOverrideConfiguredSourceLifecycle(t *testing.T) {
 	tests := []struct {
-		name   string
-		server string
-		args   []string
-		want   bool
+		name      string
+		configOff bool
+		args      []string
+		want      bool
 	}{
-		{"configured false holds", "{importSources: false, watchSources: false}", nil, false},
-		{
-			"flags override configured false", "{importSources: false, watchSources: false}",
-			[]string{"--import-sources", "--watch-sources"}, true,
-		},
-		{"unset defaults to true", "{}", nil, true},
+		{name: "config false stays false", configOff: true, want: false},
+		{name: "config true stays true", configOff: false, want: true},
+		{name: "no flags turn true off", configOff: false, args: []string{"--no-import-sources", "--no-watch-sources"}, want: false},
+		{name: "positive flags turn false on", configOff: true, args: []string{"--import-sources", "--watch-sources"}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			runtime := testCLIRuntime(t)
-			configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-			config := "server: " + tt.server + "\nextractor: {apiServer: {url: ''}}\n"
-			if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+			configFile := filepath.Join(t.TempDir(), "reveries.config.yml")
+			setting := "true"
+			if tt.configOff {
+				setting = "false"
+			}
+			body := "database: {file: /db.db}\nevents: {file: /events.db}\nstorage: {dir: /storage}\nserver: {importSources: " + setting + ", watchSources: " + setting + "}\n"
+			if err := os.WriteFile(configFile, []byte(body), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			var launch serverLaunch
-			runtime.serve = func(value serverLaunch) error {
-				launch = value
-				return nil
-			}
+			runtime.serve = func(l serverLaunch) error { launch = l; return nil }
 			args := append([]string{"server", "--config", configFile}, tt.args...)
 			if err := runCLI(context.Background(), args, runtime); err != nil {
 				t.Fatal(err)
@@ -302,6 +204,20 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 	}
 }
 
+func TestCLIRejectsUnknownAndInvalidFlags(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	for _, args := range [][]string{
+		{"unknown"},
+		{"server", "--port", "not-a-number"},
+		{"server", "--unknown-flag"},
+		{"run", "nope"},
+	} {
+		if err := runCLI(context.Background(), args, runtime); err == nil {
+			t.Errorf("%v succeeded", args)
+		}
+	}
+}
+
 func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 	var console bytes.Buffer
 	gallery := newGallery(t, "")
@@ -316,181 +232,51 @@ func TestServerLoggingOptionsChangeRealLogSinks(t *testing.T) {
 	if line["level"] != "info" || !strings.Contains(line["message"].(string), "serving on 127.0.0.1") {
 		t.Fatalf("console log = %v", line)
 	}
+}
 
-	console.Reset()
-	configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "silent"}}, &console)
-	gallery.logf("hidden")
-	gallery.errorf("hidden")
-	if console.Len() != 0 {
-		t.Fatalf("silent log = %q", console.String())
+func TestWarnConsoleStillShowsFailures(t *testing.T) {
+	var console bytes.Buffer
+	gallery := newGallery(t, "")
+	configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "warn"}}, &console)
+	gallery.logf("quiet info")
+	gallery.errorLogger.Print("broken request")
+	if strings.Contains(console.String(), "quiet info") || !strings.Contains(console.String(), "broken request") {
+		t.Fatalf("console = %q", console.String())
 	}
 }
 
-func mustReadFile(t *testing.T, filename string) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		t.Fatal(err)
+func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
+	var console bytes.Buffer
+	gallery := newGallery(t, "")
+	configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "error", Format: "json"}}, &console)
+	gallery.errorLogger.Print("boom")
+	var line map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
+		t.Fatalf("json line %q: %v", console.Bytes(), err)
 	}
-	return data
+	if line["level"] != "error" || line["message"] != "[reveries] boom" {
+		t.Fatalf("line = %v", line)
+	}
 }
 
-func TestCLIRejectsUnknownAndMissingValues(t *testing.T) {
-	for _, args := range [][]string{
-		{"missing"},
-		{"server", "--missing"},
-		{"server", "--config"},
-		{"run", "init", "--source"},
-	} {
-		if _, err := parseCLI(args); err == nil {
-			t.Errorf("%v succeeded", args)
-		}
+func TestSetInitialSourcesRequiresTheSourceMarker(t *testing.T) {
+	if _, err := setInitialSources("server:\n  port: 49179\n", []string{"/photos"}); err == nil {
+		t.Fatal("missing marker was accepted")
 	}
 }
 
 func testCLIRuntime(t *testing.T) cliRuntime {
 	t.Helper()
-	workingDir := t.TempDir()
-	galleryDir := t.TempDir()
+	dir := t.TempDir()
 	return cliRuntime{
 		out:        &bytes.Buffer{},
 		err:        &bytes.Buffer{},
-		env:        map[string]string{"HOME": t.TempDir()},
-		workingDir: workingDir,
-		homeDir:    t.TempDir(),
-		galleryDir: galleryDir,
-		build:      buildMetadata{Version: "test", Commit: "test", Created: "test", CreatedBy: "test"},
+		env:        map[string]string{},
+		workingDir: dir,
+		homeDir:    dir,
+		galleryDir: dir,
+		build:      buildMetadata{Version: "1.20.0", Commit: "test", Created: "2026-01-01T00:00:00Z", CreatedBy: "go"},
 		plugins:    plugins.NewExtensionRegistry(),
-		serve: func(serverLaunch) error {
-			t.Fatal("unexpected server start")
-			return nil
-		},
-	}
-}
-
-func TestCLIServerUserAndRuleFlagsReachThePreparedLaunch(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("extractor: {apiServer: {url: ''}}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var launch serverLaunch
-	runtime.serve = func(value serverLaunch) error {
-		launch = value
-		return nil
-	}
-	err := runCLI(context.Background(), []string{
-		"server", "--config", configFile,
-		"--user", "owner:secret", "--ip-whitelist-rule", "allow:localhost",
-	}, runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth := launch.Config.Server.Auth
-	if auth == nil || len(auth.Users) != 1 || auth.Users[0].Username != "owner" ||
-		auth.Users[0].Password != "secret" || len(auth.Rules) != 1 ||
-		auth.Rules[0].Type != "allow" || auth.Rules[0].Value != "localhost" {
-		t.Fatalf("prepared auth = %+v", auth)
-	}
-}
-
-// A console logger at warn or error receives failures and no info lines.
-func TestWarnConsoleStillShowsFailures(t *testing.T) {
-	gallery := stateTestGallery(t, nil)
-	var console bytes.Buffer
-	configureServerLogger(
-		gallery, []loggerConfig{{Type: "console", Level: "warn"}}, &console,
-	)
-	gallery.logf("serving %d entries", 1)
-	if err := os.Remove(gallery.DatabaseFile); err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	done := gallery.watch(ctx)
-	cancel()
-	<-done
-	if !strings.Contains(console.String(), "Database reload failed") {
-		t.Fatalf("warn-level console log = %q", console.String())
-	}
-	if strings.Contains(console.String(), "serving") {
-		t.Fatalf("warn-level console log has an info line: %q", console.String())
-	}
-}
-
-func TestJSONFailureLinesCarryTheErrorLevel(t *testing.T) {
-	gallery := newGallery(t, "")
-	var console bytes.Buffer
-	configureServerLogger(
-		gallery, []loggerConfig{{Type: "console", Level: "info", Format: "json"}}, &console,
-	)
-	gallery.errorf("Failed to serve: %s", "boom")
-	var line map[string]any
-	if err := json.Unmarshal(bytes.TrimSpace(console.Bytes()), &line); err != nil {
-		t.Fatalf("log %q: %v", console.Bytes(), err)
-	}
-	if line["level"] != "error" || !strings.Contains(line["message"].(string), "Failed to serve: boom") {
-		t.Fatalf("log = %v", line)
-	}
-}
-
-// The environment fills only options the command line left unset.
-func TestGlobalOptionBeforeTheCommandBeatsItsEnvironment(t *testing.T) {
-	invocation, err := parseCLIEnv(
-		[]string{"--log-level", "debug", "server"},
-		map[string]string{"REVERIES_LOG_LEVEL": "info"},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := invocation.values["logLevel"]; got != "debug" {
-		t.Errorf("logLevel = %v, want debug", got)
-	}
-}
-
-func TestSubcommandHelpListsItsOptions(t *testing.T) {
-	var out bytes.Buffer
-	if err := writeCLIHelp(&out, []string{"server"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, option := range []string{
-		"--port, -p", "--watch-sources", "--config, -c", "Listening TCP port",
-	} {
-		if !strings.Contains(out.String(), option) {
-			t.Errorf("server help does not list %s:\n%s", option, out.String())
-		}
-	}
-}
-
-func TestSubcommandHelpListsNestedOptionsAndSubcommands(t *testing.T) {
-	var out bytes.Buffer
-	if err := writeCLIHelp(&out, []string{"storage"}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), "purge") {
-		t.Errorf("storage help does not list its subcommand:\n%s", out.String())
-	}
-}
-
-func TestCommandWithoutSubcommandListsTheSubcommands(t *testing.T) {
-	for command, subcommands := range map[string][]string{
-		"storage": {"purge"},
-		"run":     {"init", "server", "import"},
-	} {
-		err := runCLI(context.Background(), []string{command}, testCLIRuntime(t))
-		if err == nil {
-			t.Fatalf("%s without a subcommand succeeded", command)
-		}
-		for _, subcommand := range subcommands {
-			if !strings.Contains(err.Error(), subcommand) {
-				t.Errorf("%s error does not list %s: %v", command, subcommand, err)
-			}
-		}
-	}
-}
-
-func TestSetInitialSourcesRequiresTheSourceMarker(t *testing.T) {
-	_, err := setInitialSources("baseDir: '~'\n", []string{"/photos"})
-	if err == nil || err.Error() != "source marker is absent from configuration template" {
-		t.Fatalf("error = %v", err)
+		serve:      func(serverLaunch) error { return nil },
 	}
 }

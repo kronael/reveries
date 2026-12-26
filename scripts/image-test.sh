@@ -304,6 +304,9 @@ run_container "${name_prefix}-init" run init \
   --config /work/data/config/reveries.config.yml \
   --source /work/source
 
+sed -i "s/^  apiServer:$/  geoReverse:\n    geonames: ''\n  apiServer:/" \
+  "$tmp/data/config/reveries.config.yml"
+
 cat >>"$tmp/data/config/reveries.config.yml" <<'EOF'
 baseDir: '/work/data'
 configDir: '/work/data/config'
@@ -314,11 +317,6 @@ database:
   file: '/work/data/database.db'
 events:
   file: '/work/data/events.ndjson'
-extractor:
-  apiServer:
-    url: ''
-  geoReverse:
-    geonames: ''
 server:
   host: '0.0.0.0'
   port: 49179
