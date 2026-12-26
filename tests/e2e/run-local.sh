@@ -224,10 +224,12 @@ control_port=$(free_port)
 inference_port=$(free_port)
 prefix_port=$(free_port)
 passkey_port=$(free_port)
+stories_port=$(free_port)
 
 bounded "$short_timeout" mkdir "$work/source" "$work/storage" "$work/auth"
 bounded "$short_timeout" mkdir "$work/watch" "$work/watch/source"
 bounded "$short_timeout" mkdir -p "$work/move/auth" "$work/move/source/Camera"
+bounded "$short_timeout" mkdir -p "$work/stories/auth" "$work/stories/source"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.config.yml" "$work/watch/reveries.config.yml"
 bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/auth/reveries.config.yml"
@@ -265,6 +267,14 @@ bounded "$short_timeout" sed -i \
   -e "s/__INFERENCE_PORT__/$inference_port/g" \
   -e 's/importSources: false/importSources: true/' \
   -e 's/watchSources: false/watchSources: true/' "$work/move/auth/reveries.config.yml"
+
+bounded "$short_timeout" cp "$fixture/reveries.auth.config.yml" "$work/stories/auth/reveries.config.yml"
+bounded "$short_timeout" cp "$fixture/reveries.auth.users.yml" "$work/stories/auth/users.yml"
+bounded "$short_timeout" sed -i \
+  -e "s/__AUTH_PORT__/$stories_port/" \
+  -e "s/__PASSKEY_PORT__/$passkey_port/" \
+  -e "s/__INFERENCE_PORT__/$inference_port/g" \
+  -e 's/concurrent: 1/&\n    disable: [similarDetection]/' "$work/stories/auth/reveries.config.yml"
 
 start inference node tests/e2e/local-inference.mjs "$inference_port"
 wait_for inference "http://127.0.0.1:$inference_port/ready"
@@ -335,9 +345,40 @@ seed_move_photo "$LOCAL_MOUNTAIN_FIXTURE" mountain.jpg 2026-05-18T16:00Z
 start move "$REVERIES_BIN" serve --config "$work/move/auth/reveries.config.yml"
 wait_for move "${MOVE_REVERIES_URL}ready"
 
+# Six months of photos for Stories; the secret ones are for stories.spec.js to hide.
+seed_story_photo() {
+  bounded "$short_timeout" cp "tests/fixtures/gallery/storage/$1"/*-image-preview-800.jpg \
+    "$work/stories/source/$2.jpg"
+  bounded "$short_timeout" touch -d "$3" "$work/stories/source/$2.jpg"
+}
+seed_story_photo cc/c9 june-1 2026-06-10T10:00Z
+seed_story_photo e2/68 june-2 2026-06-10T10:20Z
+seed_story_photo a9/b8 june-3 2026-06-20T10:00Z
+seed_story_photo df/73 june-4 2026-06-20T10:20Z
+seed_story_photo a1/0c secret-june 2026-06-20T10:40Z
+seed_story_photo e0/d3 may-1 2026-05-05T12:00Z
+seed_story_photo ed/97 may-2 2026-05-12T12:00Z
+seed_story_photo e5/5e may-3 2026-05-19T12:00Z
+seed_story_photo 67/84 april-1 2026-04-08T12:00Z
+seed_story_photo 1e/ff april-2 2026-04-18T12:00Z
+seed_story_photo 4f/e2 secret-march 2026-03-15T12:00Z
+seed_story_photo 39/64 february 2026-02-14T12:00Z
+seed_story_photo 40/3e january 2026-01-10T12:00Z
+seed_story_photo c0/2a december 2025-12-12T12:00Z
+if ! bounded 2m "$REVERIES_BIN" run import --config "$work/stories/auth/reveries.config.yml" \
+  >"$work/stories-import.log" 2>&1
+then
+  echo "Failed: stories import failed"
+  exit 1
+fi
+export STORIES_REVERIES_URL="http://127.0.0.1:$stories_port/"
+start stories "$REVERIES_BIN" serve --config "$work/stories/auth/reveries.config.yml" \
+  --no-import-sources --no-watch-sources
+wait_for stories "${STORIES_REVERIES_URL}ready"
+
 export LOCAL_MUTATIONS=1
 export FORBID_SKIPS=1
 
 bounded 15m make e2e REVERIES_URL="$gallery_url" PLAYWRIGHT_BIN="$PLAYWRIGHT_BIN" \
-  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js specs/move.spec.js specs/passkey.spec.js"
+  E2E_SPECS="specs/slideshow-effects.spec.js specs/local-flow.spec.js specs/auth.spec.js specs/admin.spec.js specs/phone.spec.js specs/users.spec.js specs/move.spec.js specs/passkey.spec.js specs/stories.spec.js"
 check_children

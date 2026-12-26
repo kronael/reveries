@@ -9,6 +9,7 @@ E2E_SPECS ?= $(patsubst tests/e2e/%,%,$(filter-out \
 	tests/e2e/specs/local-flow.spec.js tests/e2e/specs/smoke.spec.js \
 	tests/e2e/specs/demo.spec.js tests/e2e/specs/users.spec.js \
 	tests/e2e/specs/move.spec.js tests/e2e/specs/passkey.spec.js \
+	tests/e2e/specs/stories.spec.js \
 	tests/e2e/specs/slideshow-effects.spec.js,\
 	$(wildcard tests/e2e/specs/*.spec.js)))
 REVERIES_BIN ?=
