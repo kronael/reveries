@@ -1,9 +1,3 @@
-## Sharing and data
-
-| Spec | Status | Summary |
-|------|--------|---------|
-| [2/5-server-owned-search.md](2/5-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
-
 ## Places, journeys and people
 
 | Spec | Status | Summary |

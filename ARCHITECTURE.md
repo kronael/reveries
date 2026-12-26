@@ -65,6 +65,9 @@ typed request computes in full. There is no query-result cache or SQLite
 store beside it. The semantic service client caches text embeddings. RV169 in
 [BUGS.md](BUGS.md) records the cold-request latency at 100,000 entries.
 
+Two page requests can see two generations, so offset pages can shift until SSE
+refreshes the browser's window.
+
 ## Native data pipeline
 
 The pipeline is index → extract → database → server.
@@ -231,6 +234,20 @@ gate and every other route behind it. A gallery without users has no gate.
 | `/health`, `/ready` | Reports process health and loaded-state readiness | [health handlers](go/cmd/reveries/serve.go) |
 
 [about]: go/cmd/reveries/about.go
+
+A search page holds 200 items unless `limit` names 1 to 1,000. A thin item
+carries the ID, type, date, dimensions and previews sorted by size, and when
+known a placeholder colour, the tags, the coordinates and a video's `seconds`,
+which is 0 for a duration that cannot be read. A zero coordinate is left out.
+
+Suggestions count the visible matching entries. `text` narrows tags, folders and
+places by the start of the name in any case, a folder also by its last segment
+and a personal, person or trip tag also by its name.
+Each list holds 12 rows unless `limit` names 1 to 1,000. Years come newest first.
+Recent tags are the last ten distinct added tags with a target the user sees. A
+name the query language cannot express fails the suggestions, while the entry
+route reports it for that tag alone in `tagQueries`. A user filter cannot hold
+`similar:` or `face:`, because it would then depend on the visibility of a seed.
 
 Search sorts the visible filtered result before paging. The photo order keys
 are `date` (stored photo date), `filename` (case-insensitive primary basename),
@@ -1204,6 +1221,12 @@ from reviewed fixtures or product rules, never from Node or the function under
 test. Acceptance requires a fresh frontend build, fresh and incremental imports,
 clean images, a complete real-model data cycle, and browser flows with no
 required skip.
+
+`make -C go test-latency` bounds the p95 of fifty requests at 100,000 entries:
+50 ms for search and suggestions, 200 ms for browse, similar, semantic and
+slideshow requests. It also checks peak memory. The gallery image sets
+`GOMEMLIMIT` to 400 MiB, under its 512 MiB limit. `make smoke` bounds search and
+suggestions of the deployed gallery at 250 ms p95 over twenty requests.
 
 See the [root Makefile](Makefile), [whole-flow runner](tests/e2e/run-local.sh),
 [end-to-end fixtures and flows](tests/e2e/README.md), and
