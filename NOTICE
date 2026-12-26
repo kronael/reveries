@@ -14,11 +14,6 @@ Architecture diagram conventions:
     Adapted from the architecture diagram guide, ported via Hermes Agent.
     The bundled guide does not state a copyright year.
 
-Screen capture media:
-  The photographs retain their individual source credits and licenses.
-  See docs/images/credits.json for author, source, and license links.
-  The photographs retain their source licenses independently of the software license.
-
 Place names:
   GeoNames geographical database (CC BY 4.0)
     https://www.geonames.org/

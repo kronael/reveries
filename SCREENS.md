@@ -221,5 +221,4 @@ keyboard paths, paging, visibility and bounded state checks. Browser tests cover
 Physical phone keyboard behavior remains an explicit unverified limit, not
 a separate approval gate. Real intermediate
 WebGL frames and context-loss tests distinguish graphics behavior from a CSS
-transition. Reference captures under [docs/images](docs/images) are not acceptance evidence
-for this target. Their credits remain in [credits.json](docs/images/credits.json).
+transition.

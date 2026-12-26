@@ -388,6 +388,4 @@ the workflow.
 
 Reveries is GPL-3.0-only. It retains HomeGallery's MIT-licensed work and
 attribution to Sebastian Felis. See [LICENSE](LICENSE), [NOTICE](NOTICE), and
-[licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt). Reference screen
-captures keep per-image credits and licenses in
-[docs/images/credits.json](docs/images/credits.json).
+[licenses/homegallery-MIT.txt](licenses/homegallery-MIT.txt).
