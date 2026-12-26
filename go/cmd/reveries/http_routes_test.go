@@ -196,14 +196,6 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	server := startHTTPTestGallery(t, gallery)
 	client := server.Client()
 
-	status, _, body := httpCall(
-		t, client, http.MethodGet, server.URL+"/api/sources", "", nil,
-	)
-	if status != http.StatusOK ||
-		string(body) != "{\"data\":[{\"indexName\":\"photos\",\"downloadable\":true}]}\n" {
-		t.Fatalf("source listing = %d %s", status, body)
-	}
-
 	status, header, body := httpCall(
 		t, client, http.MethodGet,
 		server.URL+"/api/sources/photos/photo.jpg", "", nil,
@@ -256,13 +248,6 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	if status != http.StatusOK || len(body) != 0 || header.Get("Content-Length") != "10" {
 		t.Fatalf("storage HEAD = %d %q length %q", status, body, header.Get("Content-Length"))
 	}
-
-	status, _, body = httpCall(
-		t, client, http.MethodGet, server.URL+"/view/files/file.txt", "", nil,
-	)
-	if status != http.StatusOK || string(body) != "0123456789" {
-		t.Fatalf("client-side view file = %d %q", status, body)
-	}
 }
 
 func TestStorageFilesRevalidate(t *testing.T) {
@@ -270,7 +255,7 @@ func TestStorageFilesRevalidate(t *testing.T) {
 	server := startHTTPTestGallery(t, gallery)
 	client := server.Client()
 	file := filepath.Join(gallery.storage, "file.txt")
-	for _, route := range []string{"/files/file.txt", "/view/files/file.txt"} {
+	for _, route := range []string{"/files/file.txt"} {
 		status, header, body := httpCall(t, client, http.MethodGet, server.URL+route, "", nil)
 		etag := header.Get("ETag")
 		if status != http.StatusOK || string(body) != "0123456789" || etag == "" ||
@@ -471,14 +456,6 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 		return http.ErrUseLastResponse
 	}
 	for _, prefix := range []string{"", "/gallery"} {
-		status, _, body := httpCall(
-			t, &client, http.MethodGet,
-			server.URL+prefix+"/api/sources", "", nil,
-		)
-		if status != http.StatusOK ||
-			string(body) != "{\"data\":[{\"indexName\":\"photos\",\"downloadable\":true}]}\n" {
-			t.Errorf("source listing at %q = %d %s", prefix, status, body)
-		}
 		status, header, body := httpCall(
 			t, &client, http.MethodGet,
 			server.URL+prefix+"/api/sources/photos/photo.jpg", "", nil,

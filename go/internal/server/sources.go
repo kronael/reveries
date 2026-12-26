@@ -38,21 +38,3 @@ func DownloadableSources(sources []Source) []DownloadableSource {
 	}
 	return downloadable
 }
-
-// SourcesListing is the body of the sources index route.
-type SourcesListing struct {
-	IndexName    string `json:"indexName"`
-	Downloadable bool   `json:"downloadable"`
-}
-
-// ListSources renders the sources listing body.
-func ListSources(sources []DownloadableSource) []SourcesListing {
-	listing := []SourcesListing{}
-	for _, source := range sources {
-		listing = append(listing, SourcesListing{
-			IndexName:    source.IndexName,
-			Downloadable: true,
-		})
-	}
-	return listing
-}

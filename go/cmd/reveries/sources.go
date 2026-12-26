@@ -12,14 +12,8 @@ func (gallery *Gallery) handleSources(
 	writer http.ResponseWriter,
 	request *http.Request,
 ) {
-	requested := strings.TrimPrefix(request.URL.Path, "/api/sources")
-	if requested == "" || requested == "/" {
-		writeJSON(writer, http.StatusOK, map[string]any{
-			"data": server.ListSources(gallery.sources),
-		})
-		return
-	}
-	indexName, filename, found := strings.Cut(strings.TrimPrefix(requested, "/"), "/")
+	requested := strings.TrimPrefix(request.URL.Path, "/api/sources/")
+	indexName, filename, found := strings.Cut(requested, "/")
 	if !found || filename == "" {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return

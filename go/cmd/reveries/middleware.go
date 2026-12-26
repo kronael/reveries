@@ -56,7 +56,7 @@ func mountPrefix(prefix string, next http.Handler) http.Handler {
 
 func reservedHTTPPath(path string) bool {
 	for _, prefix := range []string{
-		"/mcp", "/api", "/files", "/view/files", "/plugins", "/health", "/ready",
+		"/mcp", "/api", "/files", "/health", "/ready",
 		"/admin", "/auth",
 	} {
 		if path == prefix || strings.HasPrefix(path, prefix+"/") {
@@ -68,8 +68,4 @@ func reservedHTTPPath(path string) bool {
 
 func handleUnknownAPI(writer http.ResponseWriter, _ *http.Request) {
 	writeError(writer, http.StatusNotFound, "Unknown API route")
-}
-
-func handleUnknownPluginAsset(writer http.ResponseWriter, _ *http.Request) {
-	writeError(writer, http.StatusNotFound, "Plugin asset not found")
 }

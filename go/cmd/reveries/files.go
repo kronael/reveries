@@ -10,9 +10,6 @@ import (
 
 func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Request) {
 	name, found := strings.CutPrefix(request.URL.Path, "/files/")
-	if !found {
-		name, found = strings.CutPrefix(request.URL.Path, "/view/files/")
-	}
 	if !found || name == "" {
 		writeError(writer, http.StatusNotFound, "File not found")
 		return

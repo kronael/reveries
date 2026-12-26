@@ -117,9 +117,7 @@ func TestUsersReachOnlyTheirOwnFiles(t *testing.T) {
 		path, owner, other, body string
 	}{
 		{"/files/" + previewName(aliceEntry), alicePass, bobPass, "preview-alice"},
-		{"/view/files/" + previewName(aliceEntry), alicePass, bobPass, "preview-alice"},
 		{"/files/" + previewName(bobEntry), bobPass, alicePass, "preview-bob"},
-		{"/view/files/" + previewName(bobEntry), bobPass, alicePass, "preview-bob"},
 		{"/api/sources/photos/a.jpg", alicePass, bobPass, "source-alice"},
 		{"/api/sources/photos/b.jpg", bobPass, alicePass, "source-bob"},
 	} {
@@ -226,7 +224,7 @@ func TestAClimbingPathDoesNotReachAnotherUsersFile(t *testing.T) {
 
 func TestStorageFilesAreRevalidatedPrivately(t *testing.T) {
 	server := newAccessServer(t)
-	for _, path := range []string{"/files/", "/view/files/"} {
+	for _, path := range []string{"/files/"} {
 		status, header, _ := accessGet(t, server, path+previewName(aliceEntry), alicePass)
 		if status != http.StatusOK || header.Get("ETag") == "" ||
 			header.Get("Cache-Control") != "private, no-cache" {

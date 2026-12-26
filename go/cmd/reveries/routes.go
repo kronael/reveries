@@ -2,7 +2,6 @@ package main
 
 import (
 	"net/http"
-	"net/url"
 
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
@@ -32,9 +31,6 @@ func (gallery *Gallery) routes() http.Handler {
 	protected.Handle("/api/events/stream", methods(
 		http.HandlerFunc(gallery.handleEventStream), http.MethodGet,
 	))
-	protected.Handle("/api/sources", methods(
-		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
-	))
 	protected.Handle("/api/sources/", methods(
 		http.HandlerFunc(gallery.handleSources), http.MethodGet, http.MethodHead,
 	))
@@ -56,18 +52,6 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 	protected.Handle("/files/", methods(
 		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
-	))
-	protected.Handle("/view/files", methods(
-		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
-	))
-	protected.Handle("/view/files/", methods(
-		http.HandlerFunc(gallery.handleFiles), http.MethodGet, http.MethodHead,
-	))
-	protected.Handle("/plugins", methods(
-		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
-	))
-	protected.Handle("/plugins/", methods(
-		http.HandlerFunc(handleUnknownPluginAsset), http.MethodGet, http.MethodHead,
 	))
 	for pattern, handler := range gallery.adminRoutes() {
 		protected.Handle(pattern, gallery.admin(handler))
@@ -97,11 +81,6 @@ func (gallery *Gallery) routes() http.Handler {
 		http.HandlerFunc(gallery.handleReady), http.MethodGet, http.MethodHead,
 	))
 	outer.Handle("GET /auth/share/{token}", http.HandlerFunc(gallery.handleShareSignIn))
-	for pattern, up := range map[string]string{"GET /share/{id}": "../", "GET /share/{id}/{$}": "../../"} {
-		outer.Handle(pattern, http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			redirect(writer, up+"view/"+url.PathEscape(request.PathValue("id")))
-		}))
-	}
 	outer.Handle("GET /s/{name}", http.HandlerFunc(gallery.handlePhotoLink))
 	outer.Handle("GET /s/{name}/photo", gallery.handlePhotoLinkFile(sharedPhoto))
 	outer.Handle("GET /s/{name}/video", gallery.handlePhotoLinkFile(sharedVideo))

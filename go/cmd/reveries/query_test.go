@@ -167,7 +167,7 @@ func TestAShareIDWithABadEscapeIsA400(t *testing.T) {
 	server := httptest.NewServer(newRoutes(t, ""))
 	defer server.Close()
 
-	for _, path := range []string{"/view/%zz", "/share/%zz"} {
+	for _, path := range []string{"/view/%zz"} {
 		connection, err := net.Dial("tcp", server.Listener.Addr().String())
 		if err != nil {
 			t.Fatal(err)
@@ -368,16 +368,6 @@ func TestAFileNameSearchReloads(t *testing.T) {
 	}
 	if response := (call{path: "/missing.jpg", peer: loopback}).serve(routes); response.Code != http.StatusNotFound {
 		t.Errorf("a missing asset: status %d", response.Code)
-	}
-}
-
-func TestAnOldShareAddressOpensThePhoto(t *testing.T) {
-	routes := newRoutes(t, "")
-	for _, path := range []string{"/share/0123456", "/share/0123456/"} {
-		response := call{path: path + "?q=x", peer: remote}.serve(routes)
-		if response.Code != http.StatusSeeOther || landing(t, path, response) != "/view/0123456" {
-			t.Errorf("%s: status %d to %q, want 303 to the photo", path, response.Code, response.Header().Get("Location"))
-		}
 	}
 }
 
