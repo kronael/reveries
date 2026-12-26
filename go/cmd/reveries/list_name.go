@@ -101,6 +101,9 @@ func termLabel(term *query.Node) string {
 		if kind == "person" || kind == "journey" {
 			return title
 		}
+		if owner := tagOwner(value); owner != "" {
+			value = strings.TrimPrefix(value, "@"+owner+"/")
+		}
 		return "Tag " + value
 	case "city":
 		return value

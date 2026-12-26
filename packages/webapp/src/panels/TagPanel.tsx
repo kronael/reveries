@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppContext } from '../AppContext'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { plural } from '../utils/format'
+import { plural, tagNames } from '../utils/format'
 import { useSuggestions } from './useSuggestions'
 import { createUuid } from './useTagWrites'
 
@@ -13,6 +13,8 @@ export function TagPanel() {
   const [text, setText] = useState('')
   const targets = route.viewer ? fullEntry ? [fullEntry] : [] : page.items.filter(item => selected.has(item.id))
   const names = new Set(targets.flatMap(item => item.tags || []))
+  const listed = data?.tags.map(row => row.name!) || []
+  const tagName = tagNames([...names, ...listed, ...data?.recent || []])
   const savedHere = saved && saved.targetIds.every(id =>
     targets.some(item => item.id === id))
 
@@ -27,7 +29,10 @@ export function TagPanel() {
   }
 
   function commitText(value: string) {
-    [...new Set(value.split(',').map(name => name.trim()).filter(Boolean))].forEach(name => commit(name))
+    for (const typed of new Set(value.split(',').map(name => name.trim()).filter(Boolean))) {
+      const picked = !(user && personalTags) && listed.find(name => tagName(name) === typed)
+      commit(picked || typed)
+    }
     setText('')
   }
 
@@ -43,19 +48,19 @@ export function TagPanel() {
           else setText(value)
         }} />
       <button className="primary" type="submit" disabled={!targets.length || !text.trim()}>Add</button>
-      <datalist id="tag-suggestions">{data?.tags.map(row => <option key={row.name} value={row.name} />)}</datalist>
+      <datalist id="tag-suggestions">{listed.map(name => <option key={name} value={tagName(name)} />)}</datalist>
     </form>
     {user && <><label className="personal-tags"><input type="checkbox" checked={personalTags}
       onChange={event => setPersonalTags(event.target.checked)} /> Add to my tags</label>
     <small>Other gallery users can browse these tags in Settings → Users.</small></>}
-    {savedHere && <p role="status">{saved.actions[0].value} {saved.actions[0].action === 'addTag'
+    {savedHere && <p role="status">{tagName(saved.actions[0].value)} {saved.actions[0].action === 'addTag'
       ? 'added to' : 'removed from'} {plural(saved.targetIds.length, 'photo')}.</p>}
     {!!chips.length && <section><h3>Not saved yet</h3><div className="chips">{chips.map(chip => {
       const {action, value} = chip.event.actions[0]
       return <div key={chip.event.id}>
         <button disabled={chip.sending} className={chip.error ? 'failed' : ''}
           onClick={() => void sendTag(chip.event)}>
-          {chip.error ? 'Retry ' : ''}{action === 'addTag' ? 'adding' : 'removing'} {value}{' '}
+          {chip.error ? 'Retry ' : ''}{action === 'addTag' ? 'adding' : 'removing'} {tagName(value)}{' '}
           {action === 'addTag' ? 'to' : 'from'} {plural(chip.event.targetIds.length, 'photo')}
         </button>
         {chip.error && <p role="alert">{chip.error}</p>}</div>
@@ -64,15 +69,15 @@ export function TagPanel() {
       <p>No tags on {targets.length === 1 ? 'this photo' : 'these photos'} yet.</p>}
     {!!names.size && <section><h3>Current tags</h3><div className="chips">{[...names].map(name => {
       const count = targets.filter(item => item.tags?.includes(name)).length
-      return <span key={name}>{name} {count < targets.length && `${count}/${targets.length}`}
-        <button aria-label={`Remove tag ${name}`} onClick={() => commit(name, true)}>×</button>
+      return <span key={name}>{tagName(name)} {count < targets.length && `${count}/${targets.length}`}
+        <button aria-label={`Remove tag ${tagName(name)}`} onClick={() => commit(name, true)}>×</button>
       </span>
     })}</div></section>}
     {error && <p role="alert">{error}</p>}
     {!!data?.recent.length && <section><h3>Recent tags</h3>
       <div className="chips">{data.recent.map(name =>
         <button key={name} disabled={!targets.length}
-          onClick={() => commit(name)}>{name}</button>
+          onClick={() => commit(name)}>{tagName(name)}</button>
       )}</div></section>}
   </>
 }

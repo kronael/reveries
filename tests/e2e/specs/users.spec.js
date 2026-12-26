@@ -85,7 +85,7 @@ test.describe('personal tags in a gallery with users', () => {
       await expect.poll(tags).toContain('@agent/fishing')
 
       await page.goto('browse/albums')
-      await expect(page.getByRole('link', { name: /^@agent\/fishing\b/ }))
+      await expect(page.getByRole('link', { name: /^fishing\b/ }))
         .toBeVisible()
 
       const agentPage = await agentContext.newPage()

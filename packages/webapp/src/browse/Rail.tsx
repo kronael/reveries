@@ -6,7 +6,7 @@ import type { BrowseRow } from '../api/models'
 import { photosPath, viewerPath } from '../routes'
 import { getHigherPreviewUrl } from '../utils/preview'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
-import { plural } from '../utils/format'
+import { plural, tagNames } from '../utils/format'
 import { Icon } from '../navbar/Icon'
 import { useBrowse } from './useBrowse'
 
@@ -64,6 +64,8 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
     if (!active) restored.current = false
   }, [active])
   if (data) total.current = data.total
+  const title = section.key.startsWith('tag:') ? tagNames()(section.title) : section.title
+  const tagName = tagNames(data?.groups?.filter(group => group.kind === 'tag').map(group => group.title))
   const unit = data?.groups?.[0]?.kind === 'photo' ? 'photos' : 'groups'
 
   function measure(node: HTMLDivElement) {
@@ -167,22 +169,22 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
             onChange={event => follow(section.key, event.target.checked)} /> Show tags
         </label>}
       </> : <>
-        <h2>{section.title}</h2>
+        <h2>{title}</h2>
         <span>{plural(section.count, 'item')}</span>
         {(similar || category === 'stories') && <a href={href(photosPath(section.query))}
-          aria-label={`Open all ${section.count} from ${section.title}`}
+          aria-label={`Open all ${section.count} from ${title}`}
           onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
       </>}
       {followError && <span role="alert">{followError}</span>}
       {layout.overflow && <div className="rail-buttons"><button className="icon"
-        aria-label={`Previous ${unit} in ${section.title}`}
-        title={`Previous ${unit} in ${section.title}`} onClick={() => shift(-1)}>
+        aria-label={`Previous ${unit} in ${title}`}
+        title={`Previous ${unit} in ${title}`} onClick={() => shift(-1)}>
         <Icon name="back" /></button>
-      <button className="icon" aria-label={`Next ${unit} in ${section.title}`} title={`Next ${unit} in ${section.title}`}
+      <button className="icon" aria-label={`Next ${unit} in ${title}`} title={`Next ${unit} in ${title}`}
         onClick={() => shift(1)}><Icon name="next" /></button></div>}
     </div>
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}
-    <div ref={ref} className="group-rail" data-position={key} aria-label={`${section.title} groups`}
+    <div ref={ref} className="group-rail" data-position={key} aria-label={`${title} groups`}
       onScroll={event => scroll(event.currentTarget)}>
       <div className="rail-space" style={{width: (data?.offset ?? offset) * layout.step}} />
       {data?.groups?.map((group, index) => {
@@ -192,11 +194,12 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
         const marked = !!selected?.some(row => row.key === group.key)
         const Card = selectable ? 'button' : 'a'
         const photo = group.kind === 'photo'
+        const name = section.key.startsWith('tag:') ? title : group.kind === 'tag' ? tagName(group.title) : group.title
         const to = photo ? viewerPath(group.key, group.query) : photosPath(group.query)
         return <Card className="group-card" key={group.key} data-group={group.key}
           data-offset={data.offset + index}
           href={selectable ? undefined : href(to)}
-          aria-label={photo ? `Open photo ${data.offset + index + 1} from ${group.title}` : undefined}
+          aria-label={photo ? `Open photo ${data.offset + index + 1} from ${name}` : undefined}
           aria-pressed={selectable ? marked : undefined}
           disabled={selectable && !marked && selected.length === 2}
           onClick={event => {
@@ -210,7 +213,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
           }} /> : <div className="group-cover" data-count={group.covers.length}>
             {group.covers.map(cell => <img key={cell.id} data-id={cell.id} alt="" loading="lazy"
               src={getHigherPreviewUrl(cell.previews, size) || undefined} />)}</div>}
-          {!photo && <><strong>{group.title}</strong>{' '}
+          {!photo && <><strong>{name}</strong>{' '}
             <small>{group.kind === 'folder' ? 'Folder · ' : group.kind === 'tag' ? 'Tag · ' : ''}
               {plural(group.count, 'item')}</small></>}
         </Card>

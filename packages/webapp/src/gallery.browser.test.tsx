@@ -317,6 +317,37 @@ describe('gallery routes', () => {
     expect(screen.getByRole('button', {name: 'Remove tag summer'})).toBeTruthy()
   })
 
+  /** A tag reads the same everywhere; two that would read alike keep their stored text. */
+  it('shows a tag by its name, and picks the stored tag behind it', async () => {
+    seed()
+    const tag = (name: string) => ({name, query: `tag:"${name}"`, count: 1})
+    const tags = ['journey/trip/Paris January 2023', '@babi/Zahrada', 'person/Anna', 'sea', '@babi/sea']
+    const events: TagEvent[] = []
+    worker.use(
+      http.get('*/api/suggest.json', () => HttpResponse.json({...suggested, tags: tags.map(tag), recent: []})),
+      http.post('*/api/events', async ({request}) => {
+        events.push(await request.json() as TagEvent)
+        return new HttpResponse(null, {status: 204})
+      }),
+    )
+    renderGallery('/')
+    await userEvent.click(screen.getByRole('button', {name: 'Search'}))
+    for (const name of ['Paris January 2023', 'Zahrada', 'Anna', 'sea', '@babi/sea'])
+      expect(await screen.findByRole('button', {name})).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', {name: 'Zahrada'}))
+    await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
+      .toBe(`/search/${encodeURIComponent('tag:"@babi/Zahrada"')}`))
+    await userEvent.click(await screen.findByRole('button', {name: 'Select photos'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Select all loaded'}))
+    await userEvent.click(screen.getByRole('button', {name: 'Edit tags'}))
+    await userEvent.fill(await screen.findByRole('combobox', {name: 'Add tag'}), 'Paris January 2023')
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(events.map(event => event.actions[0].value)).toEqual(['journey/trip/Paris January 2023']))
+    expect(await screen.findByText('Paris January 2023 added to 1 photo.')).toBeTruthy()
+    expect([...document.querySelectorAll('#tag-suggestions option')].map(option => option.getAttribute('value')))
+      .toEqual(['Paris January 2023', 'Zahrada', 'Anna', 'sea', '@babi/sea'])
+  })
+
   /** Personal additions gain the user's prefix; existing tag names stay unchanged across a remount. */
   it('adds a tag only for me', async () => {
     seed()
@@ -341,7 +372,7 @@ describe('gallery routes', () => {
     await userEvent.fill(screen.getByRole('combobox', {name: 'Add tag'}), ' summer ')
     await userEvent.click(screen.getByRole('button', {name: 'Add'}))
     await waitFor(() => expect(events).toHaveLength(1))
-    await userEvent.click(await screen.findByRole('button', {name: '@alice/beach'}))
+    await userEvent.click(await screen.findByRole('button', {name: 'beach'}))
     await waitFor(() => expect(events).toHaveLength(2))
     await userEvent.click(screen.getByRole('button', {name: 'summer'}))
     await waitFor(() => expect(events).toHaveLength(3))

@@ -1,6 +1,6 @@
 import { href } from '../history'
 import { useAppContext } from '../AppContext'
-import { formatDay, formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
+import { formatDay, formatDayTime, humanizeBytes, humanizeDuration, tagNames } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Comments } from './Comments'
 import { faceLabel } from './face-label'
@@ -13,6 +13,7 @@ export function Details() {
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
   const date = formatDayTime(entry.date)
+  const tagName = tagNames(entry.tagQueries?.map(tag => tag.name))
   const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
   const text = entry.plugin?.inferenceVision?.text?.data
@@ -36,8 +37,8 @@ export function Details() {
     </button>}
     {entry.type === 'video' && <p>Duration {humanizeDuration(entry.seconds ?? entry.duration ?? 0)}</p>}
     <div className="chips">{entry.tagQueries?.map(tag =>
-      tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tag.name}</button>
-        : <span key={tag.name}>{tag.name}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>
+      tag.query ? <button key={tag.name} onClick={() => go(photosPath(tag.query!))}>{tagName(tag.name)}</button>
+        : <span key={tag.name}>{tagName(tag.name)}{tag.error && <span role="alert">{tag.error}</span>}</span>)}</div>
     {showAnnotations && (!!entry.faces?.length || !!entry.objects?.length) && <section>
       <h3>Debug annotations</h3>
       {entry.faces?.map((face, index) => <p key={index}>{faceLabel(face)} {!entry.inTrash && <button

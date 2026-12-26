@@ -1101,3 +1101,20 @@ describe('on this day', () => {
     vi.useRealTimers()
   })
 })
+
+/** An album of one's own tag reads by its name; two names that would read alike keep the stored text. */
+it('names the album cards of tags as people say them', async () => {
+  const card = (tag: string) => ({key: `tag:${tag}`, kind: 'tag', title: tag, count: 1, query: `tag:"${tag}"`, covers: []})
+  worker.use(http.get('*/api/suggest.json', ({request}) => {
+    const params = new URL(request.url).searchParams
+    if (params.get('browse') === 'home') return HttpResponse.json({
+      categories: [{key: 'albums', title: 'Albums', count: 3, query: ''}]})
+    if (params.get('browse') !== 'albums') return HttpResponse.json(suggested)
+    if (!params.has('section')) return HttpResponse.json({offset: 0, total: 1,
+      sections: [{key: '2024', title: '2024', count: 3, query: ''}]})
+    return HttpResponse.json({offset: 0, total: 3, groups: ['@babi/Zahrada', 'Jaro', '@babi/Jaro'].map(card)})
+  }))
+  renderGallery('/browse/albums')
+  for (const name of [/^Zahrada Tag/, /^Jaro Tag/, /^@babi\/Jaro Tag/])
+    expect(await screen.findByRole('link', {name})).toBeTruthy()
+})

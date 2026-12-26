@@ -20,6 +20,7 @@ func TestListNameTitles(t *testing.T) {
 	for _, row := range [][2]string{
 		{`(year:2026) (path:"cars")`, "Year 2026 · Folder cars"},
 		{"tag:holiday", "Tag holiday"},
+		{`tag:"@babi/Zahrada"`, "Tag Zahrada"},
 		{"path = 'Trips/Summer'", "Folder Trips/Summer"},
 		{"year:2024", "Year 2024"},
 		{"dog and cat", "dog and cat"},

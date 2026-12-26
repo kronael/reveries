@@ -152,6 +152,16 @@ describe('media elements', () => {
     await waitFor(() => expect(saved).toMatchObject({targetIds: ['one'], actions: [{action: 'removeTag', value: 'summer'}]}))
   })
 
+  it('names the tags of a photo as people say them', async () => {
+    seedViewer()
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
+      tagQueries: [{name: 'journey/trip/Paris January 2023', query: 'x'}, {name: '@babi/Zahrada', query: 'y'}]}))))
+    renderGallery('/view/one')
+    const details = within(await screen.findByRole('region', {name: 'Details'}))
+    expect(await details.findByRole('button', {name: 'Paris January 2023'})).toBeTruthy()
+    expect(details.getByRole('button', {name: 'Zahrada'})).toBeTruthy()
+  })
+
   it('offers Retry when the photo details fail to load', async () => {
     seedViewer()
     let calls = 0
