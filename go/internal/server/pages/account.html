@@ -18,7 +18,6 @@
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
   {{end}}
 </section>
-{{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to change your account here.</p>{{else}}
 {{if .PasskeyHost}}<form method="post" hidden data-host="{{.PasskeyHost}}" action="new-passkey" data-next="./">
   <h2>Passkey</h2>
   <p class="note">Sign in with your fingerprint, face or screen lock. Add one on each device that does not share them.</p>
@@ -74,5 +73,4 @@
     <button type="submit">Change password</button>
   </form>
 </details>
-{{end}}
 {{end}}

@@ -140,8 +140,6 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 	switch {
 	case errors.Is(err, errPhotoAlreadyShared):
 		writeError(writer, http.StatusConflict, "You already share this photo")
-	case errors.Is(err, errUsersInline):
-		writeError(writer, http.StatusConflict, err.Error())
 	case err != nil:
 		gallery.errorf("Failed to save a photo link: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError, "Failed to save the photo link")

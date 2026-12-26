@@ -222,7 +222,7 @@ func TestOnlyTheGallerysTrashIsListedAsTrash(t *testing.T) {
 				`{"id":"` + aliceEntry + `","type":"image","files":[{"index":"first","filename":"Trash/a.jpg"}],"previews":[]}`)})
 			config := writeConfig(t, "database: {file: "+database+"}\nstorage: {dir: "+t.TempDir()+"}\n"+
 				"sources: [{index: first.idx, dir: "+first+"}, {index: second.idx, dir: "+second+"}]\n"+
-				"server:\n  auth:\n    users:\n    - {username: admin, password: '{PLAIN}pw', admin: true}\n")
+				usersSettings(t, "- {username: admin, password: '{PLAIN}pw', admin: true}\n"))
 			t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 			gallery, err := loadGallery(config)
 			if err != nil {

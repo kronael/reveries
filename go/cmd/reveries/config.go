@@ -49,7 +49,6 @@ type serverConfig struct {
 
 type authConfig struct {
 	Public *publicAuthConfig `json:"public"`
-	Users  []userConfig      `json:"users"`
 	Rules  []ruleConfig      `json:"rules"`
 
 	UsersFile string `json:"usersFile"`
@@ -325,23 +324,13 @@ func (config *galleryConfig) validateAuth() error {
 			return fmt.Errorf("server.auth.oidc.issuer %q is not an https URL", auth.OIDC.Issuer)
 		}
 	}
-	if len(auth.Users) > 0 && auth.UsersFile != "" {
-		return errors.New(
-			"server.auth.users and server.auth.usersFile are both set: use one",
-		)
-	}
-	if len(auth.Users) == 0 && auth.UsersFile == "" {
+	if auth.UsersFile == "" {
 		if config.publicFilter() == nil || len(auth.Rules) > 0 ||
 			auth.Google != nil || auth.Facebook != nil || auth.OIDC != nil {
 			return errors.New("server.auth has no users, so the gallery would be open to everyone:" +
 				" set server.auth.usersFile, or remove server.auth")
 		}
 		return nil
-	}
-	for index, user := range auth.Users {
-		if user.Username == "" {
-			return fmt.Errorf("server.auth.users[%d] needs a username", index)
-		}
 	}
 	for index, rule := range auth.Rules {
 		if !server.IsRuleValue(rule.Value) {
@@ -375,13 +364,6 @@ func serverUsers(configured []userConfig) []server.User {
 		}
 	}
 	return users
-}
-
-func (config *galleryConfig) inlineUsers() []userConfig {
-	if config.Server.Auth == nil {
-		return nil
-	}
-	return config.Server.Auth.Users
 }
 
 func (config *galleryConfig) usersFile() string {

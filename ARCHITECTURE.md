@@ -286,8 +286,8 @@ and log the error. See [reload logic](go/cmd/reveries/reload.go) and
 
 A gallery without users has no gate and allows every request. The development
 example is therefore an open instance. A `server.auth` section without users stops
-the start, unless it only sets the view of `server.auth.public.filter`. With users, from `server.auth.users` or
-the users file, the gate covers the browser, APIs, files, source downloads,
+the start, unless it only sets the view of `server.auth.public.filter`. With users, from the users
+file, the gate covers the browser, APIs, files, source downloads,
 text embedding, MCP, and the account and admin pages. Static assets, health and
 readiness checks, the policies and the sign-in routes stay open. Password and
 provider sign-in start sessions. API clients can also send Basic credentials. See [the gate](go/internal/server/auth.go),
@@ -337,9 +337,8 @@ Account routes also return 403. Its browser page state omits `user` and sets
   and an address that no rule names is allowed. The default is `allow 127/8`
   then `deny all`. `deny: all` challenges every client.
 - A request from an allowed address without credentials is anonymous only when
-  the gallery has a public view: `server.auth.public.filter`, or an inline user
-  `anonymous` with a filter. Without one it is challenged like any other
-  client.
+  the gallery has a public view: `server.auth.public.filter`. Without one it is
+  challenged like any other client.
 - On a private gallery the anonymous home page answers 200 with the app name,
   the password form, links to configured providers, and links to the policies.
   An unauthorized browser navigation shows sign-in without a Basic challenge.
@@ -479,21 +478,19 @@ never deleted. The previews of a deleted photo stay until
 
 ### Users live in one file the server owns
 
-`server.auth.usersFile` names the YAML users file. It excludes
-`server.auth.users`, and setting both is a startup error. Each user has
+`server.auth.usersFile` names the YAML users file, the one place for users. A
+configuration with `server.auth.users` stops the start. Each user has
 `username`, `password`, `filter`, `admin`, `name`, `picture`, `google`,
 `oidc`, `passkeys`, `facebook`, `share` and `follows`. Each name in `follows`
 matches the username pattern. A user with `share` is a share user:
 it needs a filter, is never an admin, and is read-only. A username matches
 `^[A-Za-z0-9._-]{1,64}$` and is not `anonymous`. Usernames are unique ignoring
-case in inline configuration and the users file. Startup and saves reject
-collisions such as `alice` and `Alice`, because tag queries compare names
+case. Startup and saves reject collisions such as `alice` and `Alice`, because tag queries compare names
 ignoring case. Stored usernames keep their spelling. A password is
 `{SHA256-salted}`, `{SHA}`, `{PLAIN}` or plain text; the server writes
 `{SHA256-salted}`. A user
 with no password, no provider id and no share token cannot sign in, and the admin
-page says so. Inline `server.auth.users` stay for a static setup: their admin
-and account pages are read-only.
+page says so.
 
 At startup the file has to exist, list at least one user and one admin, and
 name each provider id once. A save by the admin page or the account page runs
@@ -537,7 +534,7 @@ Users row ──► POST /auth/follow ──► users file: follows
 `POST /auth/follow` takes form fields `user` and `show`. A nonempty `show`
 adds the username; an empty value removes it. The route returns 204 on success
 and 400 for an unknown user, a share target or oneself. The account gate
-refuses anonymous and share callers with 403. Inline users cannot save follows.
+refuses anonymous and share callers with 403.
 The initial page state includes the signed-in user's `follows` list.
 The browser refreshes loaded pages after a change; another tab sees the change
 on its next request. See [Users browse](go/cmd/reveries/browse_users.go) and
@@ -553,7 +550,6 @@ For a filtered user without admin access, Create share link posts to
 `/admin/users/{name}/share` and saves a `rand.Text()` token in `share`.
 The page then shows `<publicUrl>/auth/share/<token>` and Remove share link.
 Remove share link posts to `/admin/users/{name}/cancel-share` and clears the token.
-The routes require `server.auth.usersFile`. Inline users cannot be edited.
 Validation rejects an admin or unfiltered share user with 400 before writing the file.
 An empty `share` is omitted from YAML. The album query stays live, so photos
 added to its folder or tag join the link. Revocation cannot remove downloaded files.

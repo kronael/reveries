@@ -52,7 +52,7 @@ export function Details() {
         <p key={`${file.index}:${file.filename}`} title={file.filename}>
           {file.filename.split(/[\\/]/).pop()} · {humanizeBytes(file.size)}</p>)}</section>}
       <p>{entry.id} · {entry.type}</p></details>
-    {window.__homeGallery?.user?.editable && !entry.inTrash && entry.type === 'image' &&
+    {window.__homeGallery?.user && !entry.inTrash && entry.type === 'image' &&
       entry.previews.some(preview => preview.endsWith('image-preview-128.jpg')) &&
       <a href={toAbsoluteUrl(`auth/?${new URLSearchParams({picture: entry.id})}`)}>Use as my picture</a>}
   </div>

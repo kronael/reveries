@@ -378,8 +378,8 @@ func (response *streamResponse) body() string {
 }
 
 func TestAFilteredUserCannotTagAHiddenEntry(t *testing.T) {
-	routes := newRoutes(t, "server:\n  auth:\n    users: "+
-		"[{username: alice, password: '{PLAIN}secret', filter: 'id:e268dbb03b'}]\n")
+	routes := newRoutes(t, usersSettings(t,
+		"- {username: alice, password: '{PLAIN}secret', filter: 'id:e268dbb03b'}\n"))
 	hidden := "403eb372e8727ba9a6b3509f54721a20a900dea6"
 	event := `{"type":"userAction","id":"hidden-1","targetIds":["` + hidden + `"],` +
 		`"actions":[{"action":"addTag","value":"x"}]}`

@@ -11,9 +11,9 @@ const link = {name: 'summer-lake', url: 'https://g.example/s/summer-lake', expir
 
 afterEach(async () => { vi.restoreAllMocks(); await page.viewport(1000, 700) })
 
-async function openShare(share?: typeof link, type: 'image' | 'video' = 'image', editable = true) {
+async function openShare(share?: typeof link, type: 'image' | 'video' = 'image', signedIn = true) {
   window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one', type})]),
-    user: {username: 'anna', editable}}
+    user: signedIn ? {username: 'anna'} : undefined}
   let current = share
   const requests: string[] = []
   worker.use(
@@ -95,7 +95,7 @@ it('stops sharing after a question and returns to the form', async () => {
   expect(requests).toEqual(['stop summer-lake'])
 })
 
-it('gives an account the gallery cannot save the photo address', async () => {
+it('gives a visitor without an account the photo address', async () => {
   const {panel} = await openShare(undefined, 'image', false)
   expect((await panel.findByRole<HTMLInputElement>('textbox', {name: 'Link'})).value).toMatch(/\/view\/one$/)
   expect(panel.getByRole('button', {name: 'Copy link'})).toBeTruthy()

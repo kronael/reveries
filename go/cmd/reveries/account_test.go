@@ -330,27 +330,6 @@ func TestAccountNameWithMarkupIsEscapedEverywhere(t *testing.T) {
 	}
 }
 
-func TestAccountOfInlineUsersIsReadOnly(t *testing.T) {
-	routes := newRoutes(t, "server:\n  auth:\n    users:\n"+
-		"      - {username: root, password: '{PLAIN}rootpw', admin: true}\n")
-
-	page := adminCall{path: "/auth/", login: "root:rootpw"}.serve(routes)
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "server.auth.usersFile") ||
-		strings.Contains(page.Body.String(), "<form") {
-		t.Errorf("want the sentence and no form: status %d: %.400s", page.Code, page.Body)
-	}
-	for _, path := range []string{"/auth/account", "/auth/password"} {
-		saved := postAs("root:rootpw", path,
-			url.Values{"name": {"x"}, "current": {"rootpw"}, "password": {"x"}}).serve(routes)
-		if saved.Code != http.StatusBadRequest || !strings.Contains(saved.Body.String(), "server.auth.usersFile") {
-			t.Errorf("POST %s: status %d: %.300s", path, saved.Code, saved.Body)
-		}
-	}
-	if status, _ := visibleCount(routes, "root:rootpw"); status != http.StatusOK {
-		t.Errorf("root after the refused saves: status %d", status)
-	}
-}
-
 const carolUsers = "- username: carol\n  google: g-9\n  filter: id:e268dbb03b\n"
 
 func TestAUserWhoSignedInWithAProviderSetsTheFirstPasswordWithoutACurrentOne(t *testing.T) {

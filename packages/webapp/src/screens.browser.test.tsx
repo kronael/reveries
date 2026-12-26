@@ -610,7 +610,7 @@ describe('responsive screens', () => {
   /** A signed-in user gets account links and their picture on Settings. */
   it('links a signed-in user to the account page and shows their picture on Settings', async () => {
     seed()
-    window.__homeGallery!.user = {username: 'anna', editable: true, picture: 'ab/cd/abcd-image-preview-128.jpg'}
+    window.__homeGallery!.user = {username: 'anna', picture: 'ab/cd/abcd-image-preview-128.jpg'}
     const home = renderGallery('/')
     const settings = await screen.findByRole('button', {name: 'Settings'})
     expect(settings.querySelector('img')!.getAttribute('src')).toMatch(/\/files\/ab\/cd\/abcd-image-preview-128\.jpg$/)
@@ -683,7 +683,7 @@ describe('responsive screens', () => {
     ['an image without a 128 px preview', {previews: ['image-preview-1024.jpg']}, 'Summer image.jpg'],
   ])('offers no picture link for %s', async (_, entry, detail) => {
     seed()
-    window.__homeGallery!.user = {username: 'anna', editable: true}
+    window.__homeGallery!.user = {username: 'anna'}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'photo-0', ...entry}))))
     renderGallery('/view/photo-0')
     await menuAction('Details')

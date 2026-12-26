@@ -12,12 +12,11 @@
 {{if .Parent}}<p class="crumbs"><a href="{{.Base}}{{.ParentPath}}">{{.Parent}}</a></p>{{end}}
 <header class="page-heading">
   <h1>{{.Title}}{{if .Count}} <small>({{.Count}})</small>{{end}}</h1>
-  {{if and .Editable (eq .View "users")}}<a class="button primary" href="{{.Base}}create-user">Create user</a>{{end}}
+  {{if eq .View "users"}}<a class="button primary" href="{{.Base}}create-user">Create user</a>{{end}}
   {{if and .CanCreateInvite (eq .View "invites")}}<a class="button primary" href="{{.Base}}create-invite">Create invite</a>{{end}}
 </header>
 {{if .Notice}}<p role="status">{{.Notice}}</p>{{end}}
 {{if .Error}}<p role="alert">{{.Error}}</p>{{end}}
-{{if not .Editable}}<p class="note">Users live in the configuration file. Set <code>server.auth.usersFile</code> to manage them here.</p>{{end}}
 {{if eq .View "users"}}{{template "users" .}}
 {{else if eq .View "user"}}{{template "user" .}}
 {{else if eq .View "create-user"}}{{template "create-user" .}}
@@ -57,7 +56,6 @@
     <div><dt>Photo filter</dt><dd>{{if .Filter}}<code>{{.Filter}}</code>{{else}}All photos{{end}}</dd></div>
   </dl>
 </section>
-{{if $.Editable}}
 <section class="box">
   <h2>Access and password</h2>
   <form method="post" action="{{$.Base}}users">
@@ -70,12 +68,11 @@
     <button class="primary" type="submit">Save {{.Username}}</button>
   </form>
 </section>
-{{end}}
 {{if .Links}}
 <section class="box">
   <h2>Linked accounts</h2>
   {{range .Links}}<p>{{.Label}}: {{if .Linked}}linked{{else}}not linked{{end}}</p>
-  {{if and .Linked $.Editable}}<form method="post" action="{{$.Base}}users/{{$.User.Path}}/unlink/{{.Name}}">
+  {{if .Linked}}<form method="post" action="{{$.Base}}users/{{$.User.Path}}/unlink/{{.Name}}">
     <button type="submit">Unlink {{.Label}} from {{$.User.Username}}</button>
   </form>{{end}}
   {{end}}
@@ -94,17 +91,14 @@
 <section class="box">
   <h2>Album share link</h2>
   {{if .ShareLink}}<label>Share link<input readonly value="{{.ShareLink}}"></label>{{end}}
-  {{if $.Editable}}
   {{if .ShareLink}}<form method="post" action="{{$.Base}}users/{{.Path}}/cancel-share">
     <button type="submit">Remove share link for {{.Username}}</button>
   </form>{{else}}<form method="post" action="{{$.Base}}users/{{.Path}}/share">
     <p class="note">Read-only access for anyone with the link, including guests.</p>
     <button type="submit">Create share link for {{.Username}}</button>
   </form>{{end}}
-  {{end}}
 </section>
 {{end}}
-{{if $.Editable}}
 <section class="box">
   <h2>Delete user</h2>
   <form method="post" action="{{$.Base}}users/{{.Path}}/delete">
@@ -114,10 +108,8 @@
 </section>
 {{end}}
 {{end}}
-{{end}}
 
 {{define "create-user"}}
-{{if .Editable}}
 <section class="box">
   <form method="post" action="{{.Base}}users">
     <input type="hidden" name="new" value="1">
@@ -130,10 +122,9 @@
   </form>
 </section>
 {{end}}
-{{end}}
 
 {{define "invites"}}
-{{if and .Editable (not .CanCreateInvite)}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
+{{if not .CanCreateInvite}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
 <div class="list">
   {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Access</span><span>Expires</span></div>{{end}}
   {{range .Invites}}
@@ -190,7 +181,7 @@
     <button class="primary" type="submit">Create invite link</button>
   </form>
 </section>
-{{else if .Editable}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
+{{else}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
 {{end}}
 
 {{define "links"}}

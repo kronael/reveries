@@ -127,7 +127,7 @@ func TestCLIParseErrorDoesNotPrintAPassword(t *testing.T) {
 	for _, password := range []string{"*s3cret", "!!int s3cret"} {
 		runtime := testCLIRuntime(t)
 		writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"),
-			"server:\n  auth:\n    users:\n      - anna: "+password+"\n")
+			"server:\n  auth:\n    google:\n      clientSecret: "+password+"\n")
 		err := runCLI(context.Background(), []string{"serve"}, runtime)
 		if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), "in quotes") {
 			t.Errorf("%q: error = %v", password, err)

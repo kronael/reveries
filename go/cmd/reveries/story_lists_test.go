@@ -149,8 +149,9 @@ func TestStoryQueryRefusedInUserFilter(t *testing.T) {
 			t.Errorf("invite filter %s was accepted", filter)
 		}
 		config := stateTestConfig(t, filepath.Join(t.TempDir(), "database.db"), filepath.Join(t.TempDir(), "events.db"))
-		settings := string(readBytes(t, config)) + "server:\n  auth:\n    public: {filter: '" + filter +
-			"'}\n    users: [{username: alice, password: '{PLAIN}alicepw'}]\n"
+		settings := string(readBytes(t, config)) +
+			usersSettings(t, "- {username: alice, password: '{PLAIN}alicepw'}\n") +
+			"    public: {filter: '" + filter + "'}\n"
 		if err := os.WriteFile(config, []byte(settings), 0o600); err != nil {
 			t.Fatal(err)
 		}

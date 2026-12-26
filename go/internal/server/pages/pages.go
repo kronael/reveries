@@ -104,7 +104,6 @@ type Link struct {
 type AdminData struct {
 	AssetBase       string
 	Notice          string
-	Editable        bool
 	Error           string
 	Base            string
 	Users           []AdminUser
@@ -228,7 +227,6 @@ type AccountPicture struct {
 
 type AccountData struct {
 	AssetBase   string
-	Editable    bool
 	Error       string
 	Username    string
 	Name        string

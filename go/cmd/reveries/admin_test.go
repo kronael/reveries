@@ -263,32 +263,6 @@ func TestAdminRefusesASaveThatBreaksTheUsersAndNamesWhy(t *testing.T) {
 	}
 }
 
-func TestAdminPageOfInlineUsersIsReadOnly(t *testing.T) {
-	routes := newRoutes(t, "server:\n  auth:\n    users:\n"+
-		"      - {username: root, password: '{PLAIN}rootpw', admin: true}\n"+
-		"      - {username: '<script>x</script>', password: '{PLAIN}pw'}\n")
-
-	page := adminCall{path: "/admin/", login: "root:rootpw"}.serve(routes)
-	body := page.Body.String()
-	if page.Code != http.StatusOK {
-		t.Fatalf("status %d: %s", page.Code, body)
-	}
-	if !strings.Contains(body, "server.auth.usersFile") || strings.Contains(body, "<form") {
-		t.Errorf("want the sentence and no form: %.400s", body)
-	}
-	if strings.Contains(body, "<script>x") || !strings.Contains(body, "&lt;script&gt;x&lt;/script&gt;") {
-		t.Error("a user name with markup is not escaped")
-	}
-
-	saved := adminCall{
-		method: http.MethodPost, path: "/admin/users", login: "root:rootpw",
-		form: url.Values{"username": {"mallory"}, "admin": {"1"}},
-	}.serve(routes)
-	if saved.Code != http.StatusBadRequest || !strings.Contains(saved.Body.String(), "server.auth.usersFile") {
-		t.Errorf("a save: status %d: %.300s", saved.Code, saved.Body)
-	}
-}
-
 func TestAdminCreatesAndRemovesAlbumShareLinks(t *testing.T) {
 	gallery, file := newUsersGallery(t, rootUsers+
 		"- username: anna\n  filter: tag:wedding\n")

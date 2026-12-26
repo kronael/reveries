@@ -12,10 +12,9 @@ func TestPolicyPagesArePublic(t *testing.T) {
 		{"", "/family/"},
 		{"/family", "/family/"},
 	} {
-		config := "server:\n  publicUrl: https://photos.example" + mount.base +
-			"\n  prefix: '" + mount.prefix + "'\n  auth:\n" +
-			"    users: [{username: alice, password: '{PLAIN}secret'}]\n" +
-			"    google: {clientId: gid, clientSecret: gsecret}\n"
+		config := usersSettings(t, alice) +
+			"    google: {clientId: gid, clientSecret: gsecret}\n" +
+			"  publicUrl: https://photos.example" + mount.base + "\n  prefix: '" + mount.prefix + "'\n"
 		routes := newRoutes(t, config)
 		pages := []struct {
 			path string

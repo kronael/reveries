@@ -96,7 +96,7 @@ describe('moving a selection', () => {
   })
 
   it('offers Details, and nothing the server refuses, for a photo in Trash', async () => {
-    window.__homeGallery = {searchQuery: '', searchPage: searchPage([]), user: {username: 'ana', admin: true, editable: true},
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([]), user: {username: 'ana', admin: true},
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true, deletedAfter: '2027-06-22',
       comments: [{id: 'c1', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]}))))
@@ -129,7 +129,7 @@ describe('moving a selection', () => {
 
   it('keeps every tool for a folder that somebody else named Trash', async () => {
     window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([item({id: 'mine'})]),
-      user: {username: 'ana', admin: true, editable: true, move: true, trashDays: 180},
+      user: {username: 'ana', admin: true, move: true, trashDays: 180},
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')

@@ -68,11 +68,6 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 	}{
 		{"database typo", "database: {filee: x}\n", []string{"database", "filee"}},
 		{
-			"user typo",
-			"server: {auth: {users: [{username: a, pasword: b}]}}\n",
-			[]string{"pasword"},
-		},
-		{
 			"source typo",
 			"sources: [{dir: p, downloadble: true}]\n",
 			[]string{"sources", "downloadble"},
@@ -131,16 +126,6 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"/server/auth/rules/1/type"},
 		},
 		{
-			"user without a name",
-			"server: {auth: {users: [{username: '', password: b}]}}\n",
-			[]string{"server.auth.users[0]", "needs a username"},
-		},
-		{
-			"users and a users file",
-			"server: {auth: {users: [{username: a, password: b}], usersFile: users.yml}}\n",
-			[]string{"server.auth.users", "server.auth.usersFile", "both set"},
-		},
-		{
 			"rules without users",
 			"server: {auth: {rules: [{deny: all}]}}\n",
 			[]string{"no users", "open to everyone", "server.auth.usersFile"},
@@ -156,18 +141,13 @@ func TestReadGalleryConfigRejectsWhatItCannotRun(t *testing.T) {
 			[]string{"no users", "open to everyone", "server.auth.usersFile"},
 		},
 		{
-			"empty user list",
-			"server: {auth: {users: []}}\n",
-			[]string{"no users", "open to everyone", "server.auth.usersFile"},
-		},
-		{
 			"public without a filter or users",
 			"server: {auth: {public: {}}}\n",
 			[]string{"no users", "open to everyone", "server.auth.usersFile"},
 		},
 		{
 			"rule value",
-			"server: {auth: {users: [{username: a, password: b}], rules: [{type: allow, value: lan}]}}\n",
+			"server: {auth: {usersFile: users.yml, rules: [{type: allow, value: lan}]}}\n",
 			[]string{"server.auth.rules[0].value", `"lan"`},
 		},
 		{"fractional port", "server: {port: 3000.5}\n", []string{"server.port"}},
@@ -220,12 +200,12 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   importSources: false
   watchSources: false
   auth:
-    users: [{username: a, password: b}]
+    usersFile: users.yml
     rules: [{type: allow, value: all}]
 `},
 		{"user filters", `server:
   auth:
-    users: [{username: a, password: b, filter: 'year > 2020'}]
+    usersFile: users.yml
     public: {filter: 'tag:x'}
 `},
 		{"public view without users", "server: {auth: {public: {filter: 'tag:x'}}}\n"},
@@ -291,21 +271,16 @@ func TestReadGalleryConfigDecodesPlugins(t *testing.T) {
 	}
 }
 
-func TestReadGalleryConfigRewritesUserPairs(t *testing.T) {
+func TestReadGalleryConfigDecodesRules(t *testing.T) {
 	config, err := readGalleryConfig(writeConfig(t,
-		"server: {auth: {users: [{alice: s3cret}], rules: [{allow: 127/8}]}}\n",
+		"server: {auth: {usersFile: users.yml, rules: [{allow: 127/8}]}}\n",
 	), nil)
 	if err != nil {
 		t.Fatalf("read failed: %v", err)
 	}
-	auth := config.Server.Auth
-	if len(auth.Users) != 1 ||
-		auth.Users[0].Username != "alice" || auth.Users[0].Password != "s3cret" {
-		t.Errorf("users = %+v", auth.Users)
-	}
-	if len(auth.Rules) != 1 ||
-		auth.Rules[0].Type != "allow" || auth.Rules[0].Value != "127/8" {
-		t.Errorf("rules = %+v", auth.Rules)
+	rules := config.Server.Auth.Rules
+	if len(rules) != 1 || rules[0].Type != "allow" || rules[0].Value != "127/8" {
+		t.Errorf("rules = %+v", rules)
 	}
 }
 

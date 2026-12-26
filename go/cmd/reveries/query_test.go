@@ -13,13 +13,12 @@ import (
 	"testing"
 )
 
-const filteredUsers = `server:
-  auth:
-    users:
-      - {username: owner, password: '{PLAIN}owner'}
-      - {username: agent, password: '{PLAIN}agent', filter: 'not object:boat'}
-    rules: [{type: deny, value: all}]
-`
+func filteredUsers(t *testing.T) string {
+	t.Helper()
+	return usersSettings(t, "- {username: owner, password: '{PLAIN}owner'}\n"+
+		"- {username: agent, password: '{PLAIN}agent', filter: 'not object:boat'}\n") +
+		"    rules: [{type: deny, value: all}]\n"
+}
 
 func databaseCall(query string, headers map[string]string) call {
 	path := "/api/database.json"
@@ -209,7 +208,7 @@ func TestPagingFollowsTheQuery(t *testing.T) {
 }
 
 func TestAUserFilterHidesWhatItNamesFromThatUserOnly(t *testing.T) {
-	routes := newRoutes(t, filteredUsers)
+	routes := newRoutes(t, filteredUsers(t))
 	agent := basicHeader("agent:agent")
 	owner := basicHeader("owner:owner")
 
@@ -262,7 +261,7 @@ func indexEntryIDs(t *testing.T, page string) []string {
 }
 
 func TestAUserFilterHoldsOnTheIndexPage(t *testing.T) {
-	routes := newRoutes(t, filteredUsers)
+	routes := newRoutes(t, filteredUsers(t))
 
 	hidden := readDatabaseBody(t, databaseCall("q=object:boat", basicHeader("owner:owner")).serve(routes))
 	hiddenIDs := map[string]bool{}
@@ -316,7 +315,7 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 		t.Setenv("REVERIES_WEBAPP_DIR", webappDir(t))
 		config := writeConfig(t, "database: {file: "+filepath.Join(fixture, "database.db")+"}\n"+
 			"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+
-			"server:\n  auth:\n    users:\n      - {username: agent, password: x, filter: '"+test.filter+"'}\n")
+			usersSettings(t, "- {username: agent, password: x, filter: '"+test.filter+"'}\n"))
 		_, err = loadGallery(config)
 		if err == nil {
 			t.Errorf("%q: loadGallery succeeded", test.filter)
@@ -388,7 +387,7 @@ func contains(values []string, want string) bool {
 }
 
 func TestAShareNeverRevealsAHiddenEntry(t *testing.T) {
-	routes := newRoutes(t, filteredUsers)
+	routes := newRoutes(t, filteredUsers(t))
 	boats := readDatabaseBody(t, databaseCall("q=object:boat", basicHeader("owner:owner")).serve(routes))
 	if len(boats.Data) == 0 {
 		t.Fatal("the fixture has no boat")

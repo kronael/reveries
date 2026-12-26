@@ -238,7 +238,7 @@ func TestSearchRejectsInvalidRequests(t *testing.T) {
 }
 
 func TestNewSearchRoutesRequireAuthentication(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withUsers(t))
 	for _, path := range []string{"/api/search.json", "/api/suggest.json", "/api/entry/" + searchFirstID} {
 		if response := (call{path: path, peer: remote}).serve(routes); response.Code != http.StatusUnauthorized {
 			t.Fatalf("%s = %d", path, response.Code)

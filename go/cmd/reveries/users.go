@@ -36,10 +36,6 @@ func (user *userConfig) canShowTag(name string) bool {
 		(owner == user.Username || slices.Contains(user.Follows, owner))
 }
 
-var errUsersInline = errors.New(
-	"users live in the configuration file: set server.auth.usersFile to edit them",
-)
-
 type usersFile struct {
 	Users   []userConfig   `json:"users" yaml:"users"`
 	Invites []inviteConfig `json:"invites" yaml:"invites"`
@@ -113,8 +109,7 @@ func (gallery *Gallery) gate(next http.Handler) http.Handler {
 func loadUsers(config *galleryConfig) (usersFile, error) {
 	file := config.usersFile()
 	if file == "" {
-		users := config.inlineUsers()
-		return usersFile{Users: users}, validateUniqueUsernames(users)
+		return usersFile{}, nil
 	}
 	snapshot, err := readUsersFile(file)
 	if err != nil {
@@ -250,9 +245,6 @@ func (gallery *Gallery) editUsers(
 
 func (gallery *Gallery) editUsersFile(edit func(*usersFile) error) error {
 	file := gallery.config.usersFile()
-	if file == "" {
-		return errUsersInline
-	}
 	gallery.usersMutex.Lock()
 	defer gallery.usersMutex.Unlock()
 	before := gallery.access()

@@ -113,13 +113,12 @@ func (gallery *Gallery) adminData(request *http.Request) (pages.AdminData, error
 		AssetBase: gallery.publicBase(),
 		Base:      adminBase(request),
 		Notice:    result,
-		Editable:  gallery.config.usersFile() != "",
 		Columns:   columns,
 		Span:      len(columns) + 1,
 		Groups:    whoSeesWhat(generation, seen),
 	}
 	now := time.Now().UTC()
-	data.CanCreateInvite = data.Editable && gallery.canJoin()
+	data.CanCreateInvite = gallery.canJoin()
 	data.JoinURL = gallery.joinURL()
 	data.InviteExpiry = now.AddDate(0, 0, 7).Format(inviteExpiryLayout)
 	data.Invites = gallery.adminInvites(current.invites, now)

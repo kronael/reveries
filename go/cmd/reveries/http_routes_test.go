@@ -343,7 +343,7 @@ func TestHTTPRejectsTraversalSymlinksMethodsAndUnknownAPIs(t *testing.T) {
 
 func TestHTTPSourceFilesAreNotSharedCacheableWithUsers(t *testing.T) {
 	gallery := newHTTPTestGallery(t,
-		"server:\n  auth:\n    users: [{username: a, password: '{PLAIN}b'}]\n")
+		usersSettings(t, "- {username: a, password: '{PLAIN}b'}\n"))
 	server := startHTTPTestGallery(t, gallery)
 	status, header, _ := httpCall(
 		t, server.Client(), http.MethodGet, server.URL+"/api/sources/photos/photo.jpg", "",
@@ -356,7 +356,7 @@ func TestHTTPSourceFilesAreNotSharedCacheableWithUsers(t *testing.T) {
 
 func TestHTTPPreflightIsGatedAndCompressionFollowsAccept(t *testing.T) {
 	gallery := newHTTPTestGallery(t,
-		"server:\n  auth:\n    users: [{username: a, password: '{PLAIN}b'}]\n"+
+		usersSettings(t, "- {username: a, password: '{PLAIN}b'}\n")+
 			"    rules: [{type: deny, value: all}]\n",
 	)
 	server := startHTTPTestGallery(t, gallery)
@@ -551,7 +551,7 @@ func TestReadyDoesNotRevealPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	gallery, err := loadGallery(writeConfig(t, "database: {file: "+database+"}\n"+
-		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+withUsers))
+		"storage: {dir: "+filepath.Join(fixture, "storage")+"}\n"+withUsers(t)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -569,7 +569,7 @@ func TestReadyDoesNotRevealPaths(t *testing.T) {
 // An unclean path is a 404: the ServeMux cleaning 307 would be built after the
 // prefix was stripped, so its Location would leave the prefix.
 func TestACleaningRedirectKeepsThePrefix(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  prefix: /reveries\n")
+	routes := newRoutes(t, withUsers(t)+"  prefix: /reveries\n")
 	recorder := call{path: "/reveries/files//x.jpg", peer: remote}.serve(routes)
 	location := recorder.Header().Get("Location")
 	if recorder.Code != http.StatusNotFound || location != "" {

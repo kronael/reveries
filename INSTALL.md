@@ -63,8 +63,7 @@ webapp:
 People needs no separate configuration. It groups the face descriptors supplied
 by the faces plugin during extraction. Users uses the existing
 `server.auth.usersFile`; following saves a `follows` list in that file.
-The file must be writable to change follows. Inline users can browse tags,
-but their follow settings are read-only.
+The file must be writable to change follows.
 
 Places fill on their own. During extraction, a photo with GPS coordinates is
 named after a place within 25 km in a local GeoNames extract, read

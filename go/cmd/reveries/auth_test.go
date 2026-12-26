@@ -59,6 +59,15 @@ func newGalleryConfig(t *testing.T, serverYAML string) string {
 		serverYAML)
 }
 
+// usersSettings writes the users file, with the admin every file needs, and
+// returns the settings that name it; lines of server.auth may follow.
+func usersSettings(t *testing.T, users string) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "users.yml")
+	writeContractFile(t, file, users+"- {username: keeper, admin: true}\n")
+	return "server:\n  auth:\n    usersFile: " + file + "\n"
+}
+
 type call struct {
 	path    string
 	peer    string
@@ -88,14 +97,22 @@ const (
 	remote   = "10.0.0.5:40000"
 )
 
-const withUsers = "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}secret'}]\n"
+const alice = "- {username: alice, password: '{PLAIN}secret'}\n"
 
-const withPublicView = withUsers + "    public: {filter: 'id:0 and not id:0'}\n"
+func withUsers(t *testing.T) string {
+	t.Helper()
+	return usersSettings(t, alice)
+}
+
+func withPublicView(t *testing.T) string {
+	t.Helper()
+	return withUsers(t) + "    public: {filter: 'id:0 and not id:0'}\n"
+}
 
 func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
 	for _, level := range []string{"error", "info"} {
 		t.Run(level, func(t *testing.T) {
-			gallery := newGallery(t, withUsers)
+			gallery := newGallery(t, withUsers(t))
 			var console bytes.Buffer
 			configureServerLogger(gallery, []loggerConfig{
 				{Type: "console", Level: level, Format: "json"},
@@ -129,7 +146,7 @@ func TestRefusedCredentialsUseConfiguredErrorLogger(t *testing.T) {
 }
 
 func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
-	routes := newRoutes(t, withPublicView)
+	routes := newRoutes(t, withPublicView(t))
 
 	cases := []struct {
 		label string
@@ -173,7 +190,7 @@ func TestAuthGatesEverythingButAssetsAndProbes(t *testing.T) {
 }
 
 func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
-	recorder := call{path: "/api/database.json", peer: remote}.serve(newRoutes(t, withUsers))
+	recorder := call{path: "/api/database.json", peer: remote}.serve(newRoutes(t, withUsers(t)))
 	if got := recorder.Header().Get("WWW-Authenticate"); got != `Basic realm="HomeGallery"` {
 		t.Errorf("WWW-Authenticate = %q", got)
 	}
@@ -186,7 +203,7 @@ func TestAuthChallengeMatchesTheTypeScriptServer(t *testing.T) {
 }
 
 func TestDenyAllRefusesALoopbackClientToo(t *testing.T) {
-	routes := newRoutes(t, withUsers+"    rules: [{type: deny, value: all}]\n")
+	routes := newRoutes(t, withUsers(t)+"    rules: [{type: deny, value: all}]\n")
 
 	for _, test := range []call{
 		{path: "/api/database.json", peer: loopback},
@@ -236,7 +253,7 @@ func TestIndexPageResolvesEveryUrlAgainstThePage(t *testing.T) {
 // A remote client that names the loopback address in X-Forwarded-For must not
 // pass the default allow rule.
 func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withUsers(t))
 	for _, forwarded := range []string{"127.0.0.1", "127.0.0.1, 203.0.113.9"} {
 		got := call{
 			path: "/api/database.json", peer: "203.0.113.9:5555",
@@ -277,7 +294,7 @@ var crossSite = map[string]string{
 }
 
 func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
-	routes := newRoutes(t, withPublicView)
+	routes := newRoutes(t, withPublicView(t))
 
 	got := serveBrowser(routes, http.MethodPost, "/api/events", "text/plain;charset=UTF-8",
 		tagEvent, crossSite).Code
@@ -307,7 +324,7 @@ func TestACrossSiteRequestCannotReadOrMutate(t *testing.T) {
 }
 
 func TestASameOriginEventMustBeJSON(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withUsers(t))
 	sameOrigin := map[string]string{
 		"Origin": "http://localhost:3000", "Sec-Fetch-Site": "same-origin",
 		"Authorization": basicHeader("alice:secret")["Authorization"],
@@ -325,7 +342,7 @@ func TestASameOriginEventMustBeJSON(t *testing.T) {
 }
 
 func TestThePublicOriginMayWrite(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
+	routes := newRoutes(t, withUsers(t)+"  publicUrl: https://example.com/reveries/\n")
 	headers := map[string]string{
 		"Origin":        "https://example.com",
 		"Authorization": basicHeader("alice:secret")["Authorization"],
@@ -335,7 +352,7 @@ func TestThePublicOriginMayWrite(t *testing.T) {
 	if got != http.StatusCreated {
 		t.Errorf("POST with the public origin: status %d, want 201", got)
 	}
-	got = serveBrowser(newRoutes(t, withUsers), http.MethodPost, "/api/events",
+	got = serveBrowser(newRoutes(t, withUsers(t)), http.MethodPost, "/api/events",
 		"application/json", tagEvent, headers).Code
 	if got != http.StatusForbidden {
 		t.Errorf("POST with an origin no publicUrl names: status %d, want 403", got)
@@ -352,8 +369,7 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 		},
 		{
 			"users, whitelisted peer",
-			"server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}secret'}]\n" +
-				"    public: {filter: 'id:e268dbb03b'}\n", loopback,
+			withUsers(t) + "    public: {filter: 'id:e268dbb03b'}\n", loopback,
 		},
 	} {
 		recorder := call{
@@ -371,7 +387,7 @@ func TestAnUnverifiedUserNameDoesNotEscapeThePublicFilter(t *testing.T) {
 }
 
 func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
-	routes := newRoutes(t, withUsers+"  publicUrl: https://example.com/reveries/\n")
+	routes := newRoutes(t, withUsers(t)+"  publicUrl: https://example.com/reveries/\n")
 	for path, want := range map[string]int{
 		"/":                  http.StatusOK,
 		"/api/database.json": http.StatusOK,
@@ -391,7 +407,7 @@ func TestAForeignHostAcceptsValidCredentials(t *testing.T) {
 }
 
 func TestTheGalleryAnswersItsOwnHosts(t *testing.T) {
-	routes := newRoutes(t, withPublicView+"  publicUrl: https://example.com/reveries/\n")
+	routes := newRoutes(t, withPublicView(t)+"  publicUrl: https://example.com/reveries/\n")
 	for _, host := range []string{"example.com", "127.0.0.1:49179", "[::1]:3000", "localhost:3000"} {
 		for _, path := range []string{"/", "/api/database.json", "/health"} {
 			request := httptest.NewRequest(http.MethodGet, path, nil)
@@ -419,7 +435,7 @@ func TestTheBaseFollowsTheEscapedPath(t *testing.T) {
 func TestAuthenticatedMediaIsNotPubliclyCacheable(t *testing.T) {
 	recorder := call{
 		path: "/files/" + previewPath, peer: remote, headers: basicHeader("alice:secret"),
-	}.serve(newRoutes(t, withUsers))
+	}.serve(newRoutes(t, withUsers(t)))
 	if cache := recorder.Header().Get("Cache-Control"); !strings.HasPrefix(cache, "private,") {
 		t.Errorf("Cache-Control %q lets a shared cache store an authenticated photo", cache)
 	}
@@ -431,7 +447,7 @@ func TestAuthenticatedMediaIsNotPubliclyCacheable(t *testing.T) {
 
 // RFC 7617 allows a colon in the password.
 func TestAPasswordMayContainAColon(t *testing.T) {
-	routes := newRoutes(t, "server:\n  auth:\n    users: [{username: alice, password: '{PLAIN}pa:ss'}]\n")
+	routes := newRoutes(t, usersSettings(t, "- {username: alice, password: '{PLAIN}pa:ss'}\n"))
 	got := call{path: "/api/database.json", peer: remote, headers: basicHeader("alice:pa:ss")}.serve(routes).Code
 	if got != http.StatusOK {
 		t.Errorf("status %d, want 200", got)
@@ -471,7 +487,7 @@ func visibleCounts(t *testing.T, routes http.Handler, c call) (database, search,
 }
 
 func TestUsersWithoutAPublicFilterChallengeAnonymous(t *testing.T) {
-	routes := newRoutes(t, withUsers)
+	routes := newRoutes(t, withUsers(t))
 
 	for _, path := range []string{"/api/database.json", "/api/search.json", "/api/suggest.json"} {
 		recorder := call{path: path, peer: loopback}.serve(routes)
@@ -491,7 +507,7 @@ func TestUsersWithoutAPublicFilterChallengeAnonymous(t *testing.T) {
 }
 
 func TestAPublicFilterIsExactlyWhatAnonymousSees(t *testing.T) {
-	routes := newRoutes(t, withUsers+"    public: {filter: 'id:e268dbb03b'}\n")
+	routes := newRoutes(t, withUsers(t)+"    public: {filter: 'id:e268dbb03b'}\n")
 
 	database, search, suggest := visibleCounts(t, routes, call{peer: loopback})
 	if database != 1 || search != 1 || suggest == 0 {
@@ -507,7 +523,7 @@ func TestAPublicFilterIsExactlyWhatAnonymousSees(t *testing.T) {
 }
 
 func TestATrustedProxyNamesTheClientBehindIt(t *testing.T) {
-	routes := newRoutes(t, withPublicView+"    trustedProxies: ['10/8']\n")
+	routes := newRoutes(t, withPublicView(t)+"    trustedProxies: ['10/8']\n")
 	for _, test := range []struct {
 		forwarded string
 		want      int

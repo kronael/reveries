@@ -97,7 +97,7 @@ func LoadConfig(file string, lookup ConfigLookup, env map[string]string) (Prepar
 }
 
 // ReadConfig parses a YAML or JSON configuration file, applies defaults,
-// expands shorthand auth rules/users, and resolves path variables.
+// expands shorthand auth rules, and resolves path variables.
 func ReadConfig(configFile string, env map[string]string) (map[string]any, error) {
 	ext := strings.ToLower(filepath.Ext(configFile))
 	if ext != ".yml" && ext != ".yaml" && ext != ".json" {
@@ -126,6 +126,9 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	}
 	dropEmptySections(config)
 	if err := checkEmptyAuth(config); err != nil {
+		return nil, err
+	}
+	if err := checkRemovedForms(config); err != nil {
 		return nil, err
 	}
 	if err := ValidateSchema(config); err != nil {
@@ -198,6 +201,16 @@ func checkEmptyAuth(config map[string]any) error {
 	if section, ok := auth.(map[string]any); present && (auth == nil || ok && len(section) == 0) {
 		return errors.New("server.auth is empty, so the gallery would be open to everyone:" +
 			" set server.auth.usersFile, or remove server.auth")
+	}
+	return nil
+}
+
+func checkRemovedForms(config map[string]any) error {
+	server, _ := config["server"].(map[string]any)
+	auth, _ := server["auth"].(map[string]any)
+	if _, present := auth["users"]; present {
+		return errors.New("server.auth.users is not read: put the users into the file named by" +
+			" server.auth.usersFile, each with username and password")
 	}
 	return nil
 }
@@ -316,7 +329,6 @@ func expandDefaults(config map[string]any, env map[string]string) {
 		"plugins": []any{},
 	})
 
-	expandPairList(config, "server", "auth", "users", "username", "password")
 	expandPairList(config, "server", "auth", "rules", "type", "value")
 }
 

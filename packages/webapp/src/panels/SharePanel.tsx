@@ -11,7 +11,7 @@ export function SharePanel() {
   useEffect(() => setMessage(''), [entry?.id, entry?.share?.url])
   if (!entry) return <p role="status">Loading photo…</p>
   const {id, share} = entry
-  const canLink = !!window.__homeGallery?.user?.editable
+  const canLink = !!window.__homeGallery?.user
   const url = share?.url ?? (canLink ? '' : toAbsoluteUrl(`view/${id}`))
   const link = encodeURIComponent(url)
 

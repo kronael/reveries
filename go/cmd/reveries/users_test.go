@@ -128,13 +128,24 @@ func TestUsersRejectCaseCollisionsAtStartupAndOnSave(t *testing.T) {
 			if _, err := loadUsers(gallery.config); err == nil {
 				t.Fatal("users file accepted a colliding username")
 			}
-			config := newGalleryConfig(t, "server:\n  auth:\n    users:\n"+
-				"      - {username: alice, password: x}\n"+
-				"      - {username: "+name+", password: x}\n")
+			config := newGalleryConfig(t, usersSettings(t,
+				"- {username: alice, password: x}\n- {username: "+name+", password: x}\n"))
 			if _, err := loadGallery(config); err == nil {
-				t.Fatal("inline users accepted a colliding username")
+				t.Fatal("the start accepted a colliding username")
 			}
 		})
+	}
+}
+
+func TestTheStartRefusesAMisspelledUserKeyAndAPair(t *testing.T) {
+	for users, word := range map[string]string{
+		"- {username: a, pasword: s3cret}\n": "pasword",
+		"- {anna: s3cret}\n":                 "anna",
+	} {
+		_, err := loadGallery(newGalleryConfig(t, usersSettings(t, users)))
+		if err == nil || !strings.Contains(err.Error(), word) || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("%q: err = %v, want one naming %s without the password", users, err, word)
+		}
 	}
 }
 
@@ -400,17 +411,6 @@ func TestARefusedSaveChangesNeitherTheFileNorTheState(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Dir(file))
 	if err != nil || len(entries) != 1 {
 		t.Errorf("directory holds %v, %v: a temporary file stayed", entries, err)
-	}
-}
-
-func TestInlineUsersCannotBeSaved(t *testing.T) {
-	gallery := newGallery(t, withUsers)
-	err := gallery.editUsers(addUser(userConfig{Username: "x", Admin: true}))
-	if err == nil || !strings.Contains(err.Error(), "server.auth.usersFile") {
-		t.Errorf("err = %v, want one naming server.auth.usersFile", err)
-	}
-	if status, _ := visibleCount(gallery.routes(), "alice:secret"); status != 200 {
-		t.Errorf("inline user: status %d, want 200", status)
 	}
 }
 

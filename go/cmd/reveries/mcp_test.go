@@ -70,7 +70,10 @@ func mcpTool(t *testing.T, server *httptest.Server, prefix, user, name string, a
 func TestMCPProtocolUsesRESTIdentityAtRootAndPrefix(t *testing.T) {
 	for _, prefix := range []string{"", "/gallery"} {
 		t.Run(prefix, func(t *testing.T) {
-			gallery := newHTTPTestGallery(t, "server:\n  prefix: '"+prefix+"'\n  auth:\n    users: [{username: owner, password: '{PLAIN}secret'}, {username: agent, password: '{PLAIN}secret', filter: 'not object:boat'}]\n    rules: [{type: deny, value: all}]\n")
+			gallery := newHTTPTestGallery(t, usersSettings(t,
+				"- {username: owner, password: '{PLAIN}secret'}\n"+
+					"- {username: agent, password: '{PLAIN}secret', filter: 'not object:boat'}\n")+
+				"    rules: [{type: deny, value: all}]\n  prefix: '"+prefix+"'\n")
 			server := startHTTPTestGallery(t, gallery)
 			status, _, _ := httpCall(t, server.Client(), http.MethodPost, server.URL+prefix+"/mcp", `{}`, nil)
 			if status != http.StatusUnauthorized {

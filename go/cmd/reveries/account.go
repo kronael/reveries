@@ -96,7 +96,6 @@ type webappUser struct {
 	Picture   string   `json:"picture,omitempty"`
 	Follows   []string `json:"follows,omitempty"`
 	Admin     bool     `json:"admin,omitempty"`
-	Editable  bool     `json:"editable,omitempty"`
 	Move      bool     `json:"move,omitempty"`
 	TrashDays int      `json:"trashDays,omitempty"`
 }
@@ -112,7 +111,7 @@ func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
 	}
 	account := &webappUser{
 		Username: user.Username, Name: user.Name, Picture: picture,
-		Follows: user.Follows, Admin: user.Admin, Editable: gallery.config.usersFile() != "",
+		Follows: user.Follows, Admin: user.Admin,
 		Move: gallery.canMove(request),
 	}
 	if account.Move {
@@ -275,7 +274,6 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 	user, _ := gallery.requestUser(request)
 	data := pages.AccountData{
 		AssetBase:   gallery.publicBase(),
-		Editable:    gallery.config.usersFile() != "",
 		Username:    user.Username,
 		Name:        user.Name,
 		HasPicture:  user.Picture != "",
@@ -294,7 +292,7 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 	if preview != "" {
 		data.Preview = "../files/" + preview
 	}
-	if data.Editable && picture != "" {
+	if picture != "" {
 		preview, err := gallery.pictureName(request, picture)
 		if err != nil {
 			return data, err
@@ -303,7 +301,7 @@ func (gallery *Gallery) accountData(request *http.Request, picture string) (page
 			data.Proposed = pages.AccountPicture{ID: picture, Preview: "../files/" + preview}
 		}
 	}
-	data.Picking = data.Editable && request.URL.Query().Get("pick") == "1"
+	data.Picking = request.URL.Query().Get("pick") == "1"
 	if !data.Picking {
 		return data, nil
 	}

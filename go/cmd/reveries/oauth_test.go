@@ -785,7 +785,7 @@ func TestTwoUsersCannotHoldOneProviderId(t *testing.T) {
 
 func TestAProviderNeedsAPublicURL(t *testing.T) {
 	for _, name := range []string{"google", "facebook"} {
-		config := newGalleryConfig(t, "server:\n  auth:\n    users:\n      - username: a\n        password: b\n"+
+		config := newGalleryConfig(t, usersSettings(t, "- {username: a, password: b}\n")+
 			"    "+name+": {clientId: i, clientSecret: s}\n")
 		_, err := loadGallery(config)
 		if err == nil || !strings.Contains(err.Error(), "server.publicUrl") ||
@@ -797,9 +797,8 @@ func TestAProviderNeedsAPublicURL(t *testing.T) {
 
 func TestAProviderNeedsAnHTTPSPublicURL(t *testing.T) {
 	for _, name := range []string{"google", "facebook"} {
-		config := newGalleryConfig(t, "server:\n  publicUrl: http://gallery.example/\n  auth:\n"+
-			"    users:\n      - username: a\n        password: b\n"+
-			"    "+name+": {clientId: i, clientSecret: s}\n")
+		config := newGalleryConfig(t, usersSettings(t, "- {username: a, password: b}\n")+
+			"    "+name+": {clientId: i, clientSecret: s}\n  publicUrl: http://gallery.example/\n")
 		_, err := loadGallery(config)
 		if err == nil || !strings.Contains(err.Error(), "https") ||
 			!strings.Contains(err.Error(), "server.auth."+name) {
