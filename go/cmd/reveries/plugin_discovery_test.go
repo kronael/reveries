@@ -14,8 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/kronael/reveries/go/internal/plugins"
 )
 
 // A service that is down does not hold the photos back: they import without it,
@@ -116,40 +114,5 @@ server: {port: %d, importSources: true, watchSources: false, openBrowser: false}
 	cancel()
 	if err := waitForServeResult(t, result); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// A late service whose dependency is missing ends discovery with the error
-// that a start with the service up returns.
-func TestPluginDiscoveryFailsOnALateServiceWithAMissingDependency(t *testing.T) {
-	previous := pluginRetryInterval
-	pluginRetryInterval = 20 * time.Millisecond
-	t.Cleanup(func() { pluginRetryInterval = previous })
-	address := fmt.Sprintf("127.0.0.1:%d", availablePort(t))
-	services, err := plugins.LoadServicesInto(t.Context(), plugins.NewExtensionRegistry(),
-		[]string{"http://" + address}, plugins.ServiceOptions{})
-	if err != nil || len(services.Pending()) != 1 {
-		t.Fatalf("services = %v, err = %v", services.Pending(), err)
-	}
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		t.Fatal(err)
-	}
-	plugin := httptest.NewUnstartedServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		switch request.URL.Path {
-		case "/plugin.json":
-			_, _ = writer.Write([]byte(`{"name":"vision","version":"1.0.0","apiVersion":"1.0","requires":["missing"],"capabilities":[{"name":"objects","hooks":["extractor","database"],"entrySuffix":"objects.json","mediaTypes":["image"],"fields":[{"from":"score","to":"plugin.score"}]}]}`))
-		case "/extract.schema.json":
-			_, _ = writer.Write([]byte(`{"type":"object"}`))
-		default:
-			http.NotFound(writer, request)
-		}
-	}))
-	plugin.Listener = listener
-	plugin.Start()
-	defer plugin.Close()
-	err = discoverPlugins(t.Context(), &Gallery{}, services)
-	if err == nil || !strings.Contains(err.Error(), "missing") {
-		t.Fatalf("discovery error = %v, want the missing dependency", err)
 	}
 }

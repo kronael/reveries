@@ -197,9 +197,6 @@ func LoadServicesInto(
 		}
 		registry.mu.Unlock()
 	}
-	if err := registry.resolveDependencies(); err != nil {
-		return nil, err
-	}
 	if options.CacheFile != "" {
 		if err := services.writeCache(rebuild); err != nil {
 			return nil, err
@@ -503,21 +500,11 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 	if len(descriptor.Capabilities) == 0 {
 		return fmt.Errorf("invalid plugin descriptor from %s: capabilities are required", address)
 	}
-	if !NewSemVer(RemoteAPIVersion).Matches(NewSemVer(descriptor.APIVersion)) {
+	if !compatibleAPIVersion(descriptor.APIVersion) {
 		return fmt.Errorf(
 			"plugin %s from %s speaks apiVersion %s, gallery speaks %s",
 			descriptor.Name, address, descriptor.APIVersion, RemoteAPIVersion,
 		)
-	}
-	requires := map[string]bool{}
-	for _, dependency := range descriptor.Requires {
-		if dependency == "" {
-			return fmt.Errorf("plugin %s has an empty dependency", descriptor.Name)
-		}
-		if requires[dependency] {
-			return fmt.Errorf("plugin %s requires %s twice", descriptor.Name, dependency)
-		}
-		requires[dependency] = true
 	}
 	names := map[string]bool{}
 	suffixes := map[string]string{}
@@ -957,26 +944,12 @@ func writeRemotePath(target map[string]any, path string, value any) error {
 	return nil
 }
 
-func (registry *ExtensionRegistry) resolveDependencies() error {
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-	ordered, err := Resolve(registry.plugins)
-	if err != nil {
-		return err
+func compatibleAPIVersion(version string) bool {
+	parts := strings.Split(version, ".")
+	if len(parts) == 0 || parts[0] != "1" {
+		return false
 	}
-	registry.plugins = ordered
-	byName := map[string]*RemoteService{}
-	for _, service := range registry.services {
-		byName[service.Descriptor.Name] = service
-	}
-	services := make([]*RemoteService, 0, len(registry.services))
-	for _, item := range ordered {
-		if service := byName[item.Plugin.Name]; service != nil {
-			services = append(services, service)
-		}
-	}
-	registry.services = services
-	return nil
+	return len(parts) == 1 || parts[1] == "0"
 }
 
 func (registry *Services) writeCache(rebuild bool) error {

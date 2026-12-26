@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"path/filepath"
 
@@ -24,26 +23,15 @@ func runPluginListCLI(ctx context.Context, invocation cliInvocation, runtime cli
 		return fmt.Errorf("plugin registry is not initialized")
 	}
 	_, loadErr := loadConfiguredPluginServices(ctx, config, registry)
-	dependency, isDependencyError := errors.AsType[*plugins.ResolveError](loadErr)
-	if loadErr != nil && !isDependencyError {
+	if loadErr != nil {
 		return loadErr
 	}
 	registry.RefreshHealth(ctx)
 	status := registry.Catalog()
-	if isDependencyError {
-		for index := range status {
-			item := &status[index]
-			missing, blocked := dependency.Blocked[item.Name]
-			if blocked && !item.RegistrationFailed {
-				item.Ready = false
-				item.Error = (&plugins.ResolveError{Name: item.Name, MissingDep: missing}).Error()
-			}
-		}
-	}
 	if boolValue(invocation.values["json"], false) {
-		return errors.Join(loadErr, json.NewEncoder(runtime.out).Encode(status))
+		return json.NewEncoder(runtime.out).Encode(status)
 	}
-	return errors.Join(loadErr, writePluginCatalog(runtime, status, boolValue(invocation.values["long"], false)))
+	return writePluginCatalog(runtime, status, boolValue(invocation.values["long"], false))
 }
 
 // loadConfiguredPluginServices registers the extractor.apiServer service and

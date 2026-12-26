@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -103,26 +104,17 @@ func (registry *ExtensionRegistry) compiled(kind string) []compiledExtension {
 }
 
 func serverEnvironment(plugin *Plugin) bool {
-	return len(plugin.Environments) == 0 || contains(plugin.Environments, "server")
+	return len(plugin.Environments) == 0 || slices.Contains(plugin.Environments, "server")
 }
 
 func (registry *ExtensionRegistry) activeOrder() (map[string]int, error) {
 	registry.mu.RLock()
-	serverPlugins := make([]*PluginContext, 0, len(registry.plugins))
+	defer registry.mu.RUnlock()
+	order := make(map[string]int, len(registry.plugins))
 	for _, plugin := range registry.plugins {
 		if serverEnvironment(plugin.Plugin) {
-			context := *plugin
-			serverPlugins = append(serverPlugins, &context)
+			order[plugin.Plugin.Name] = len(order)
 		}
-	}
-	registry.mu.RUnlock()
-	ordered, err := Resolve(serverPlugins)
-	if err != nil {
-		return nil, err
-	}
-	order := make(map[string]int, len(ordered))
-	for index, plugin := range ordered {
-		order[plugin.Plugin.Name] = index
 	}
 	return order, nil
 }

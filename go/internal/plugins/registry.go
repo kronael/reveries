@@ -12,6 +12,22 @@ type ExtensionStatus struct {
 	Name string `json:"name"`
 }
 
+// Plugin is the registered plugin metadata.
+type Plugin struct {
+	Name         string
+	Version      string
+	Requires     []string
+	Environments []string
+}
+
+// PluginContext holds a registered plugin and its optional file metadata.
+type PluginContext struct {
+	Plugin      *Plugin
+	File        string
+	PublicDir   string
+	Initialized bool
+}
+
 type compiledExtension struct {
 	plugin    *Plugin
 	kind      string

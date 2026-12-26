@@ -422,7 +422,7 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 	}
 	catalog := services.registry.Catalog()
 	if len(catalog) != 3 || catalog[0].Kind != "compiled" || catalog[0].Name != "core" ||
-		catalog[1].Name != "media" || catalog[2].Name != "app" {
+		catalog[1].Name != "app" || catalog[2].Name != "media" {
 		t.Fatalf("catalog = %+v", catalog)
 	}
 	if len(catalog[0].Extensions) != 1 || catalog[0].Extensions[0].Name != "metadata" {
@@ -459,20 +459,6 @@ func TestOneRegistryExposesCompiledAndServiceRegistrationFailures(t *testing.T) 
 	}
 	if !compiledFailure || !serviceFailure {
 		t.Fatalf("catalog does not expose both failures: %+v", catalog)
-	}
-}
-
-func TestRegistryFailsWhenARequiredPluginIsAbsent(t *testing.T) {
-	registry := NewExtensionRegistry()
-	broken := &Plugin{Name: "broken", Version: "1.0.0", Requires: []string{"absent"}}
-	if err := registry.RegisterExtractor(
-		broken, compiledTestExtractor{name: "valid"},
-	); err != nil {
-		t.Fatal(err)
-	}
-	_, err := LoadServicesInto(context.Background(), registry, nil, ServiceOptions{})
-	if err == nil || !strings.Contains(err.Error(), "Missing required dependency absent") {
-		t.Fatalf("expected a missing dependency error, got %v", err)
 	}
 }
 

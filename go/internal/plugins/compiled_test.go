@@ -125,13 +125,20 @@ func TestCompiledQueryExecutesThroughRegistry(t *testing.T) {
 	}
 }
 
-func TestCompiledRegistryHonorsDependencyAndEnvironment(t *testing.T) {
+func TestCompiledRegistryHonorsRegistrationOrderAndEnvironment(t *testing.T) {
 	registry := NewExtensionRegistry()
-	dependent := &Plugin{Name: "dependent", Version: "1.0.0", Requires: []string{"core"}}
 	core := &Plugin{Name: "core", Version: "1.0.0"}
+	dependent := &Plugin{Name: "dependent", Version: "1.0.0"}
 	browser := &Plugin{Name: "browser", Version: "1.0.0", Environments: []string{"browser"}}
-	for plugin, name := range map[*Plugin]string{dependent: "second", core: "first", browser: "browser"} {
-		if err := registry.RegisterExtractor(plugin, compiledTestExtractor{name: name}); err != nil {
+	for _, item := range []struct {
+		plugin *Plugin
+		name   string
+	}{
+		{core, "first"},
+		{dependent, "second"},
+		{browser, "browser"},
+	} {
+		if err := registry.RegisterExtractor(item.plugin, compiledTestExtractor{name: item.name}); err != nil {
 			t.Fatal(err)
 		}
 	}

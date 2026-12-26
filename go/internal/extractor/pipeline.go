@@ -1114,7 +1114,7 @@ func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool 
 }
 
 func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
-	version := plugins.NewSemVer(serviceVersion)
+	version := common.NewSemVer(serviceVersion)
 	if version.Major < 1 || version.Major == 1 && version.Minor < 1 {
 		return false
 	}
