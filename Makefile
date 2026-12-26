@@ -7,6 +7,7 @@ REVERIES_URL ?= http://127.0.0.1:49179
 PLAYWRIGHT_BIN ?= ./node_modules/.bin/playwright
 REVERIES_BIN ?=
 REVERIES_WEBAPP_DIR ?= packages/webapp/dist
+E2E_SPECS ?= specs/smoke.spec.js
 
 prepare:
 	$(MAKE) -C go prepare
@@ -89,7 +90,7 @@ e2e-local:
 	REVERIES_BIN="$(REVERIES_BIN)" REVERIES_WEBAPP_DIR="$(REVERIES_WEBAPP_DIR)" PLAYWRIGHT_BIN="$(PLAYWRIGHT_BIN)" ./tests/e2e/run-local.sh
 
 smoke:
-	EXPECT_ML=1 FORBID_SKIPS=1 $(MAKE) e2e E2E_SPECS=specs/smoke.spec.js
+	EXPECT_ML=1 FORBID_SKIPS=1 $(MAKE) e2e
 
 include scripts/image.mk
 

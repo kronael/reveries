@@ -9,7 +9,7 @@ Run every target from the repository root.
 
 | Target | Runs | Against |
 |---|---|---|
-| `make e2e` | the specs named in `E2E_SPECS` | the server at `REVERIES_URL` |
+| `make e2e` | the specs named in `E2E_SPECS`, by default `smoke.spec.js`, which needs `EXPECT_ML=1` | the server at `REVERIES_URL` |
 | `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js`, `phone.spec.js`, `users.spec.js`, `move.spec.js`, `passkey.spec.js` and `stories.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
@@ -54,7 +54,7 @@ from the table below. Missing prerequisites fail test collection.
 | `REVERIES_BIN` | Existing Go gallery executable for the local gate. Empty builds `go/dist/reveries`. |
 | `REVERIES_WEBAPP_DIR` | Webapp build served by `make e2e-local`. Default `packages/webapp/dist`. |
 | `PLAYWRIGHT_BIN` | Playwright executable. Default `tests/e2e/node_modules/.bin/playwright` after the target changes directory. |
-| `E2E_SPECS` | Explicit specs passed to Playwright by `make e2e`. |
+| `E2E_SPECS` | Specs passed to Playwright by `make e2e`. Default `specs/smoke.spec.js`. |
 
 ## Paths are relative
 
