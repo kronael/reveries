@@ -19,8 +19,17 @@ export function useBrowseSections(category: string) {
   const ref = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<string[]>([])
 
-  // Another page of stories starts at its first row.
-  useLayoutEffect(() => { if (category === 'stories') ref.current?.scrollTo(0, 0) }, [data?.offset])
+  const paged = useRef(false)
+
+  useLayoutEffect(() => {
+    ref.current?.scrollTo(0, 0)
+    if (paged.current) ref.current?.querySelector<HTMLElement>('[data-section]')?.focus({preventScroll: true})
+    paged.current = false
+  }, [data?.offset])
+  function turn(offset: number) {
+    paged.current = true
+    setOffset(offset)
+  }
   useLayoutEffect(() => {
     const node = ref.current
     if (!node || !data) return
@@ -70,7 +79,7 @@ export function useBrowseSections(category: string) {
     return () => observer.disconnect()
   }, [data])
 
-  return {data, error, retry, ref, offset, setOffset, active}
+  return {data, error, retry, ref, offset, turn, active}
 }
 
 interface BrowseSectionsProps {
@@ -82,26 +91,24 @@ interface BrowseSectionsProps {
 
 export function BrowseSections({category, sections, selected, selectPerson}: BrowseSectionsProps) {
   const {route, position, go} = useAppContext()
-  const {data, error, retry, ref, offset, setOffset, active} = sections
+  const {data, error, retry, ref, offset, turn, active} = sections
   const rows = data?.sections
   const focusIndex = Math.max(0, Math.min((rows?.length ?? 0) - 1,
     (position?.sectionOffset || 0) - (data?.offset ?? 0)))
   const focusSection = rows?.find(section => section.key === position?.section) || rows?.[focusIndex]
   const users = category === 'users'
   const name = users ? 'users' : category === 'stories' ? 'stories' : 'years'
-  const walks = category === 'stories' || category === 'after'
   const hasNext = data && data.offset + (rows?.length ?? 0) < data.total
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}
-    ref={ref} data-position="sections" data-offset={offset}
-    data-walk={walks || undefined}>
+    ref={ref} data-position="sections" data-offset={offset}>
     {data?.search && <button title="Show all stories" onClick={() => go('/browse/stories')}>{data.search} ×</button>}
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
-    {offset > 0 && <button onClick={() => setOffset(Math.max(0, offset - 48))}>Previous {name}</button>}
+    {offset > 0 && <button onClick={() => turn(Math.max(0, offset - 48))}>Previous {name}</button>}
     {error && <p role="alert">{error}
       <button onClick={retry}>Retry</button></p>}
     {rows?.map(section => <section key={`${category}:${route.query}:${section.key}`}
-      data-section={section.key} className="year-section">
+      data-section={section.key} className="year-section" tabIndex={-1}>
       <Rail category={category} section={section} active={active.includes(section.key)}
         selected={selected} selectPerson={selectPerson}
         restoreFocus={!!position?.focusRail && section.key === focusSection?.key} />
@@ -109,10 +116,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
     {data?.note && <p>{data.note}</p>}
     {data && !data.total && !data.note && <p>{users ? 'No users to show' : 'No photos in this category'}</p>}
     {data && (hasNext
-      ? <button onClick={event => {
-        setOffset(offset + 48)
-        if (walks) event.currentTarget.blur()
-      }}>Next {name}</button>
+      ? <button onClick={() => turn(offset + 48)}>Next {name}</button>
       : <SiteFooter />)}
   </div>
 }

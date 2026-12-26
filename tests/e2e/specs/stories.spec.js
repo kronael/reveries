@@ -164,13 +164,16 @@ test('a member walks through stories on a TV with keys only', async ({ browser }
   await page.goto('./')
   const stories = page.getByRole('button', { name: 'Stories', exact: true })
   await expect(stories).toBeVisible()
-  for (let tabs = 0; tabs < 20 && !await stories.evaluate(node => node === document.activeElement); tabs++) {
-    await press('Tab')
-  }
+  await expect(page.locator('a.group-card').first()).toBeVisible()
+  await press('ArrowDown')
+  await press('ArrowUp')
+  await expect(page.getByRole('button', { name: 'Years', exact: true })).toBeFocused()
+  await press('ArrowRight')
+  await expect(stories).toBeFocused()
   await press('Enter')
   await expect(pictures(page, 'December 2025')).toHaveCount(1)
 
-  await press('ArrowRight')
+  await press('ArrowDown')
   await expect(row(page, 'December 2025').locator('a.group-card:focus')).toHaveCount(1)
   const walk = async (key, passed) => {
     for (const month of passed) {

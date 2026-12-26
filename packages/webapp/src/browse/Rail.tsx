@@ -23,7 +23,6 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
   const {go, position, finishRestore, disabled, refresh, refreshAll} = useAppContext()
   const user = window.__homeGallery?.user
   const similar = category.startsWith('similar:')
-  const unit = similar || category === 'stories' || category === 'after' ? 'photos' : 'groups'
   const [followError, setFollowError] = useState('')
   const [followed, setFollowed] = useState(() => !!user?.follows?.includes(section.key))
   function follow(username: string, checked: boolean) {
@@ -65,6 +64,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
     if (!active) restored.current = false
   }, [active])
   if (data) total.current = data.total
+  const unit = data?.groups?.[0]?.kind === 'photo' ? 'photos' : 'groups'
 
   function measure(node: HTMLDivElement) {
     const card = node.querySelector<HTMLElement>('.group-card')

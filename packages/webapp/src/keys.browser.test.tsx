@@ -30,8 +30,8 @@ const ready = {any: () => findTile('one'), list: () => findTile('one'),
 
 const common = ['Close', 'Show or hide shortcuts', 'Play slideshow']
 const labels = {
-  home: [...common, 'Search'],
-  list: common,
+  home: [...common, 'Search', 'Move between pictures'],
+  list: ['Close, then back', ...common.slice(1)],
   viewer: ['Close, then back to the photo, then back', 'Show or hide shortcuts', 'Play slideshow',
     'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift', 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',
     'First photo', 'Last photo', 'Details', 'Similar', 'Map', 'Show in all photos', 'Show or hide controls'],
@@ -174,7 +174,7 @@ describe('keys', () => {
     worker.use(http.get('*/api/plugins.json', () => HttpResponse.json({data: []})))
     renderGallery('/plugin-status')
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts']))
   })
 
   it.each(rows.flatMap(row => 'button' in row ? [[row.button, row.screen] as const] : []))(
@@ -221,28 +221,37 @@ describe('keys', () => {
   })
 })
 
-describe('arrows on Stories', () => {
+describe('arrows on lists of rows', () => {
   afterEach(async () => { await page.viewport(1000, 700) })
   const months = Array.from({length: 8}, (_, index) => `Month ${index + 1}`)
 
-  function stories(total = months.length) {
+  function library(total = months.length, empty = '') {
     window.__homeGallery = {disabled: ['serverEvents']}
     worker.use(http.get('*/api/suggest.json', ({request}) => {
       const params = new URL(request.url).searchParams
-      if (params.get('browse') !== 'stories') return HttpResponse.json({categories:
-        [{key: 'stories', title: 'Stories', count: total, query: ''}]})
+      if (params.get('browse') === 'home') return HttpResponse.json({categories:
+        ['years', 'stories'].map(key => ({key, title: key, count: total, query: ''}))})
       const section = params.get('section')
-      if (!section) return HttpResponse.json({offset: 0, total,
-        sections: months.map(title => ({key: title, title, count: 3, query: ''}))})
-      return HttpResponse.json({offset: 0, total: 3, groups: ['a', 'b', 'c'].map(letter => ({
+      const offset = Number(params.get('offset'))
+      if (!section) return HttpResponse.json({offset, total, sections: months.map((_, index) => {
+        const title = `Month ${offset + index + 1}`
+        return {key: title, title, count: 3, query: ''}
+      })})
+      const letters = section === empty ? [] : ['a', 'b', 'c']
+      return HttpResponse.json({offset: 0, total: letters.length, groups: letters.map(letter => ({
         key: `${section} ${letter}`, kind: 'photo', title: section, count: 1, query: '',
         covers: [item({id: letter})]}))})
     }))
-    renderGallery('/browse/stories')
-    return waitFor(() => expect(screen.getAllByRole('link', {name: /^Open photo \d+ from Month 1$/})).toHaveLength(3))
   }
+  async function stories(total = months.length, empty = '') {
+    library(total, empty)
+    const rendered = renderGallery('/browse/stories')
+    await waitFor(() => expect(screen.getAllByRole('link', {name: /^Open photo \d+ from Month 1$/})).toHaveLength(3))
+    return rendered
+  }
+  const category = () => document.activeElement?.getAttribute('data-focus')
   const focused = () => document.activeElement?.getAttribute('data-group')
-  async function arrow(key: string, card: string) {
+  async function arrow(key: string, card: string | null) {
     await userEvent.keyboard(`{Arrow${key}}`)
     await waitFor(() => expect(focused()).toBe(card))
   }
@@ -253,7 +262,6 @@ describe('arrows on Stories', () => {
     await arrow('Right', 'Month 1 a')
     await arrow('Left', 'Month 1 a')
     await arrow('Right', 'Month 1 b')
-    await arrow('Up', 'Month 1 b')
     for (const month of months.slice(1)) await arrow('Down', `${month} b`)
     await arrow('Down', 'Month 8 b')
     await arrow('Up', 'Month 7 b')
@@ -270,11 +278,57 @@ describe('arrows on Stories', () => {
     await arrow('Up', 'Month 8 a')
   })
 
+  it('walks from Home into the category strip and back', async () => {
+    library()
+    renderGallery('/')
+    await screen.findAllByRole('link', {name: /^Open photo \d+ from Month 1$/})
+    blur()
+    await arrow('Right', 'Month 1 a')
+    await arrow('Up', null)
+    expect(category()).toBe('category:years')
+    await userEvent.keyboard('{ArrowUp}{ArrowRight}')
+    expect(category()).toBe('category:stories')
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(category()).toBe('category:years')
+    await arrow('Down', 'Month 1 a')
+    await userEvent.keyboard('{Escape}')
+    expect(url()).toBe('/')
+  })
+
+  it('goes back from a list with Escape', async () => {
+    library()
+    renderGallery('/')
+    await userEvent.click(await screen.findByRole('button', {name: 'stories'}))
+    await waitFor(() => expect(url()).toBe('/browse/stories'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(url()).toBe('/'))
+  })
+
+  it('passes a row without pictures', async () => {
+    await stories(months.length, 'Month 2')
+    blur()
+    await arrow('Down', 'Month 1 a')
+    await arrow('Down', 'Month 3 a')
+    await arrow('Up', 'Month 1 a')
+  })
+
+  it.each(['{ArrowDown}', '{Tab}'])('starts the next page at its first row, then %s', async key => {
+    await stories(months.length + 48)
+    const next = screen.getByRole('button', {name: 'Next stories'})
+    next.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-section')).toBe('Month 49'))
+    await screen.findAllByRole('link', {name: /^Open photo \d+ from Month 49$/})
+    await userEvent.keyboard(key)
+    expect(document.activeElement?.closest('[data-section]')?.getAttribute('data-section')).toBe('Month 49')
+    expect(document.activeElement?.matches(key === '{Tab}' ? 'a, button' : '.group-card')).toBe(true)
+  })
+
   it('lists the arrows on Stories and leaves them to an open menu', async () => {
     await stories()
     blur()
     await userEvent.keyboard('?')
-    await waitFor(() => expect(listed()).toEqual(['Close', 'Show or hide shortcuts', 'Move between pictures']))
+    await waitFor(() => expect(listed()).toEqual(['Close, then back', 'Show or hide shortcuts', 'Move between pictures']))
     await userEvent.keyboard('{Escape}')
     await page.viewport(390, 844)
     await userEvent.click(await screen.findByRole('button', {name: 'Settings'}))
