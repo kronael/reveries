@@ -197,10 +197,7 @@ func TestSearchAsStories(t *testing.T) {
 		}
 		row := page.Sections[0] // the oldest, which has a next story
 		viewed := search(row.Query)
-		full, err := storyQuery(row.Key, "")
-		if err != nil {
-			t.Fatal(err)
-		}
+		full := storyQuery(row.Key, "")
 		want := storyPlace{Search: test.label, Query: full}
 		if viewed.Story == nil || *viewed.Story != want || viewed.Total != row.Count ||
 			viewed.Title != row.Title+" · "+test.label {
@@ -223,9 +220,9 @@ func TestSearchAsStories(t *testing.T) {
 
 	var card browsePage
 	alone := `(story:"2025-07") (a,b) order by date asc`
-	quoted, err := storyQuery("2025-07", "a,b")
-	if err != nil || quoted != `(story:"2025-07") ("a,b") order by date asc` {
-		t.Errorf("story of a,b = %q, %v", quoted, err)
+	quoted := storyQuery("2025-07", writtenSearch("a,b"))
+	if quoted != `(story:"2025-07") ("a,b") order by date asc` {
+		t.Errorf("story of a,b = %q", quoted)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?browse=after&q="+url.QueryEscape(quoted), &card)
 	if len(card.Sections) != 0 || card.Note != "No more matching stories." {
@@ -290,10 +287,7 @@ func TestAStoryKeepsTheSearchAsTyped(t *testing.T) {
 		"", "dog", "a,b", `"tag:dog"`, `"red boat"`, `a,"b'`, "red boat", "tag:dog or tag:cat",
 	} {
 		for _, story := range []string{"2025-05", `journey/trip/Anna's "big" day`} {
-			text, err := storyQuery(story, search)
-			if err != nil {
-				t.Fatal(err)
-			}
+			text := storyQuery(story, writtenSearch(search))
 			if key, got := splitStory(text); key != story || got != search {
 				t.Errorf("%s gives story %q and search %q, want %q and %q", text, key, got, story, search)
 			}

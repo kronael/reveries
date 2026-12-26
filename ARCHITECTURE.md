@@ -943,9 +943,9 @@ is enough. A trip or person name on a visible photo can have been derived with
 the help of a photo the viewer does not see; Stories shows the name as Trips and
 People do.
 
-At 100,000 photos on a desktop the rows take 67 ms, one row 3 ms, a story in the
-viewer 45 ms, the end card 79 ms and the rows of a tag search 84 ms, after a
-first build of about 1 s. A kept list holds 11.3 bytes per photo. The
+At 100,000 photos on four cores of a desktop the rows and one row take 1 ms, the
+rows of a tag search 2 ms, a story in the viewer 105 ms and the end card 81 ms,
+after a first build of about 1 s. A kept list holds 11.3 bytes per photo. The
 [latency cases](go/cmd/reveries/search_latency_linux_test.go) and the
 [memory test](go/cmd/reveries/story_lists_test.go) keep these within bounds.
 

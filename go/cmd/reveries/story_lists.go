@@ -147,17 +147,19 @@ func storySearch(text string) string {
 }
 
 // storyQuery is what the viewer steps through for the story of key, narrowed by
-// search. Plain words that only Search can read are quoted; a backslash in them
-// only separates words.
-func storyQuery(key, search string) (string, error) {
-	term, err := suggestionQuery("story:", key)
-	if err != nil {
-		return "", err
+// a written search.
+func storyQuery(key, search string) string {
+	term := `story:"` + strings.ReplaceAll(key, `"`, `\"`) + `"`
+	return browseQuery("", "order by date asc", term, search)
+}
+
+// writtenSearch is search as a part of a longer query: plain words that only
+// Search can read are quoted. A backslash in them only separates words.
+func writtenSearch(search string) string {
+	if _, err := query.Parse(search); err != nil {
+		return `"` + strings.NewReplacer(`"`, `\"`, `\`, " ").Replace(search) + `"`
 	}
-	if _, err := query.Parse(search); search != "" && err != nil {
-		search = `"` + strings.NewReplacer(`"`, `\"`, `\`, " ").Replace(search) + `"`
-	}
-	return browseQuery("", "order by date asc", term, search), nil
+	return search
 }
 
 // searchLabel names a search on a story: a tag, person or the like by its
@@ -200,7 +202,7 @@ func splitStory(text string) (key, search string) {
 		search = string(utf16.Decode(utf16.Encode([]rune(scope))[terms[1].Col-1:]))
 		if len(terms) == 2 && terms[1].Type == "paren" {
 			search = search[1 : len(search)-1]
-			// storyQuery quotes the words that only Search can read.
+			// writtenSearch quotes the words that only Search can read.
 			if inner, _ := terms[1].Value.(*query.Node); inner != nil && inner.Type == "text" {
 				words, _ := inner.Value.(string)
 				if _, err := query.Parse(words); err != nil {

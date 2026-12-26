@@ -121,12 +121,10 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	page.OrderBy = searchOrderOf(orderOffset, order)
 	page.Notice = result.Notice
 	if key, search := splitStory(text); key != "" && !gallery.isBrowseDisabled(request, "stories") {
-		if story, err := storyQuery(key, ""); err == nil {
-			page.Story = &storyPlace{Query: story}
-			if search != "" {
-				page.Story.Search = searchLabel(search)
-				page.Title = stories.Title(key) + " · " + page.Story.Search
-			}
+		page.Story = &storyPlace{Query: storyQuery(key, "")}
+		if search != "" {
+			page.Story.Search = searchLabel(search)
+			page.Title = stories.Title(key) + " · " + page.Story.Search
 		}
 	}
 	entries := result.Entries

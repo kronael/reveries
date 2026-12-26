@@ -81,12 +81,9 @@ func (gallery *Gallery) browseStories(request *http.Request,
 		return browsePage{}, 404, err
 	}
 	page.Sections = rows[from:to]
-	// Only the rows sent get a query: writing one costs a parse.
+	search = writtenSearch(search)
 	for index := range page.Sections {
-		page.Sections[index].Query, err = storyQuery(page.Sections[index].Key, search)
-		if err != nil {
-			return browsePage{}, 500, err
-		}
+		page.Sections[index].Query = storyQuery(page.Sections[index].Key, search)
 	}
 	return page, 200, nil
 }
@@ -104,10 +101,7 @@ func storyRow(story stories.Story) browseRow {
 func storyPictures(page browsePage, params url.Values,
 	generation *galleryGeneration, story stories.Story, search string,
 ) (browsePage, int, error) {
-	text, err := storyQuery(story.Key, search)
-	if err != nil {
-		return browsePage{}, 500, err
-	}
+	text := storyQuery(story.Key, writtenSearch(search))
 	rows := []browseRow{}
 	cards := []browseGroup{}
 	for _, photo := range story.Pictures {

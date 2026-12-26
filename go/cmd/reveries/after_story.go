@@ -24,7 +24,7 @@ func (gallery *Gallery) relatedStories(request *http.Request, generation *galler
 		}
 		story := list[index]
 		offered := func(other relatedStory) bool { return other.Story.Key == story.Key }
-		if _, err := storyQuery(story.Key, ""); err == nil && !slices.ContainsFunc(related, offered) {
+		if !slices.ContainsFunc(related, offered) {
 			related = append(related, relatedStory{reason, story})
 		}
 	}
