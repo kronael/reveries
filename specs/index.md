@@ -1,7 +1,3 @@
-| Spec | Status | Summary |
-|------|--------|---------|
-| [0/1-gallery-prior-art.md](0/1-gallery-prior-art.md) | reference | Fork comparison and base choice |
-
 ## Sharing and data
 
 | Spec | Status | Summary |
