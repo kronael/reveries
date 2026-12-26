@@ -37,8 +37,8 @@ export function SharePanel() {
     void change('api/links', {method: 'POST', body})
   }}>
     <p>Anyone with the link can see this {entry.type === 'video' ? 'video' : 'photo'}, without an account.</p>
-    <label>Link name, optional<input name="name" placeholder="summer-lake" autoCapitalize="none" autoComplete="off" /></label>
-    <small>Eight random characters follow the name, so nobody can guess the link.</small>
+    <label>Link name, optional<input name="name" placeholder="random" autoCapitalize="none" autoComplete="off" /></label>
+    <small>Leave it empty for a random link. A name such as summer-lake gets random characters too, so nobody can guess it.</small>
     <label>Link works for<select name="days" defaultValue="30">
       <option value="7">7 days</option><option value="30">30 days</option>
       <option value="365">1 year</option></select></label>

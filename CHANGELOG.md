@@ -13,7 +13,7 @@
 - The tag `hidden` shows a photo to admins only: it leaves search, albums, counts, downloads, invited accounts, album links and public photo links.
 - `server.auth.oidc` adds a sign-in button for any OpenID Connect issuer. Google sign-in now checks Google's signed ID token; linked Google accounts stay linked.
 - Admin is a console: Users, Invites, Links and Access, each with a list and a page per item.
-- Invites have a chosen name, an end, a number of uses and an email text. Eight random characters end the link.
+- Invites have an end, a number of uses and an email text. Their link is random; a name you choose gets eight random characters.
 - A member shares one photo by its own link, with a chosen name and end, through the phone's share menu, WhatsApp, Facebook, X or email.
 - Similar shows lanes built from one photo: each similar photo with the rest of its album or moment. Home starts with On this day.
 - Near-identical shots of one moment show as one tile.

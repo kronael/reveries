@@ -883,6 +883,12 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 			t.Errorf("create %q: got %d, want 400 and an intact file", name, response.Code)
 		}
 	}
+	if response := create(""); response.Code != http.StatusSeeOther {
+		t.Fatalf("create without a name: got %d", response.Code)
+	}
+	if name := rig.gallery.access().invites[1].Token; !regexp.MustCompile(`^[A-Z2-7]{26}$`).MatchString(name) {
+		t.Errorf("name of an invite without one = %q, want 26 random characters", name)
+	}
 }
 
 func TestAdminEmailsAnInvite(t *testing.T) {
