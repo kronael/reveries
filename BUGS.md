@@ -9,6 +9,16 @@ names stay.
 - **Severity:** low
 - **Status:** open, no fix yet: a person may also empty a folder on purpose.
 
+### RV262 — Zoom on a photo in Trash asks for an original the server refuses (2026-12-26)
+
+The viewer loads the original of a downloadable source when zoomed
+(`packages/webapp/src/single/MediaViewImage.tsx`, `getMediaPreviews`), and
+`/api/sources` answers 404 for a photo in Trash, so the zoomed photo stays at
+preview size. Read from the code, not reproduced.
+
+- **Severity:** low
+- **Status:** open, no fix yet.
+
 ## Long-term technical debt
 
 Accepted costs. Pay one down when its trigger fires.
