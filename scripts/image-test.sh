@@ -283,7 +283,6 @@ docker_timed run --rm --name "$runtime_name" --init --memory 512m --entrypoint /
     command -v ffmpeg >/dev/null
     command -v ffprobe >/dev/null
     command -v convert >/dev/null
-    command -v vipsthumbnail >/dev/null
     ! command -v node >/dev/null
     ! command -v pnpm >/dev/null
   '
@@ -319,7 +318,6 @@ extractor:
   apiServer:
     url: ''
   geoReverse:
-    url: ''
     geonames: ''
 server:
   host: '0.0.0.0'
@@ -360,32 +358,16 @@ grep --fixed-strings '"Make":"TestCam"' "$exif_file" >/dev/null
 
 probe_name="${name_prefix}-probe"
 containers+=("$probe_name")
-docker_timed run --rm --name "$probe_name" --init --memory 512m --entrypoint ffprobe \
-  --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" --volume "$tmp:/work:ro" \
-  "$REVERIES_IMAGE" -v error /work/data/storage/18/91/\
-6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg
-
-for backend in convert vipsthumbnail
-do
-  run_container "${name_prefix}-${backend}" extract \
-    --config /work/data/config/reveries.config.yml \
-    --index /work/data/config/source.idx \
-    --storage "/work/native-${backend}" --use-native "$backend"
-  probe_name="${name_prefix}-${backend}-probe"
-  containers+=("$probe_name")
-  dimensions=$(docker_timed run --rm --name "$probe_name" --init --memory 512m \
-    --entrypoint ffprobe --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
-    --volume "$tmp:/work:ro" "$REVERIES_IMAGE" \
-    -v error -select_streams v:0 -show_entries stream=width,height \
-    -of csv=p=0 \
-    "/work/native-${backend}/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg")
-  if [[ "$dimensions" != '800,600' ]]
-  then
-    printf 'Failed: %s preview dimensions are %s\n' \
-      "$backend" "$dimensions" >&2
-    exit 1
-  fi
-done
+dimensions=$(docker_timed run --rm --name "$probe_name" --init --memory 512m \
+  --entrypoint ffprobe --user "$IMAGE_TEST_UID:$IMAGE_TEST_GID" \
+  --volume "$tmp:/work:ro" "$REVERIES_IMAGE" \
+  -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 \
+  /work/data/storage/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg)
+if [[ "$dimensions" != '800,600' ]]
+then
+  printf 'Failed: preview dimensions are %s\n' "$dimensions" >&2
+  exit 1
+fi
 
 root_name="${name_prefix}-root"
 start_server "$root_name" ""

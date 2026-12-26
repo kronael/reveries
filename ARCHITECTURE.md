@@ -95,8 +95,8 @@ The same batches repeat old face results once `inferenceVision` reports version
 result whose version does not start with `detector/`. A result without a
 `runtimeVersion`, as HomeGallery writes it, stays.
 
-The extractor uses ExifTool, FFmpeg, FFprobe, ImageMagick, libvips, and native
-Go image operations. It can also call registered HTTP services. The
+The extractor uses ExifTool, FFmpeg, FFprobe, ImageMagick, and native Go
+image operations. It can also call registered HTTP services. The
 [pipeline](go/internal/extractor/pipeline.go) publishes cache updates only for
 successful entries and returns a nonzero command result when a stage fails.
 

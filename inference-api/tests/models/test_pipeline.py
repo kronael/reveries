@@ -90,14 +90,13 @@ def _write_config(
             {
                 "dir": str(photos),
                 "index": str(index),
-                "matcher": "size-ctime",
             }
         ],
         "storage": {"dir": str(storage)},
-        "database": {"file": str(database), "supportedTypes": ["image"]},
+        "database": {"file": str(database)},
         "extractor": {
             "apiServer": {"url": "", "timeout": 30, "concurrent": 1},
-            "geoReverse": {"url": "", "geonames": ""},
+            "geoReverse": {"geonames": ""},
             "stream": {"concurrent": 1, "skip": 0, "limit": 0},
         },
         "pluginManager": {"plugins": [{"url": url} for url in services]},

@@ -40,7 +40,6 @@ RUN apt-get update -yy \
        ffmpeg \
        imagemagick \
        libimage-exiftool-perl \
-       libvips-tools \
   && rm -rf /var/lib/apt/lists/* \
   && groupadd --gid 10001 reveries \
   && useradd --uid 10001 --gid reveries --home-dir /srv/data/reveries \
