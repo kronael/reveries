@@ -406,7 +406,6 @@ func TestOneRegistryOrdersCompiledAndServicePlugins(t *testing.T) {
 		t.Fatal(err)
 	}
 	appDescriptor := descriptor("app")
-	appDescriptor.Requires = []string{"core@1.2", "media"}
 	mediaDescriptor := descriptor("media")
 	mediaDescriptor.Capabilities[0].Name = "media"
 	mediaDescriptor.Capabilities[0].EntrySuffix = "media.json"

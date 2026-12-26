@@ -43,7 +43,6 @@ type RemoteDescriptor struct {
 	Name         string             `json:"name"`
 	Version      string             `json:"version"`
 	APIVersion   string             `json:"apiVersion"`
-	Requires     []string           `json:"requires,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities"`
 }
 
@@ -61,7 +60,6 @@ type ServiceStatus struct {
 	HealthError  string             `json:"healthError,omitempty"`
 	Warning      string             `json:"warning,omitempty"`
 	Capabilities []RemoteCapability `json:"capabilities,omitempty"`
-	Requires     []string           `json:"requires,omitempty"`
 	Extensions   []ExtensionStatus  `json:"extensions,omitempty"`
 }
 
@@ -184,7 +182,6 @@ func LoadServicesInto(
 		}
 		plugin := &Plugin{
 			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-			Requires:     append([]string{}, service.Descriptor.Requires...),
 			Environments: []string{"server"},
 		}
 		registry.mu.Lock()
@@ -286,7 +283,6 @@ func statusForService(service *RemoteService) ServiceStatus {
 		Name: service.Descriptor.Name, Version: service.Descriptor.Version,
 		URL: service.URL, APIVersion: service.Descriptor.APIVersion,
 		Ready: service.Ready, Cached: service.Cached,
-		Requires:    append([]string{}, service.Descriptor.Requires...),
 		HealthError: service.Error, Warning: service.discoveryError,
 		Capabilities: append([]RemoteCapability{}, service.Descriptor.Capabilities...),
 	}

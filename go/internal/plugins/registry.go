@@ -16,15 +16,12 @@ type ExtensionStatus struct {
 type Plugin struct {
 	Name         string
 	Version      string
-	Requires     []string
 	Environments []string
 }
 
-// PluginContext holds a registered plugin and its optional file metadata.
+// PluginContext holds a registered plugin and its initialization state.
 type PluginContext struct {
 	Plugin      *Plugin
-	File        string
-	PublicDir   string
 	Initialized bool
 }
 
@@ -156,7 +153,6 @@ func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 		status := ServiceStatus{
 			Kind: "compiled", Name: plugin.Name,
 			Version: plugin.Version, Ready: true,
-			Requires: append([]string{}, plugin.Requires...),
 		}
 		for _, extension := range extensions {
 			if extension.plugin.Name != plugin.Name {

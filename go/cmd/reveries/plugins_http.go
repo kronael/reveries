@@ -24,7 +24,6 @@ type pluginAPIDescriptor struct {
 	Cached       bool                      `json:"cached,omitempty"`
 	Warning      string                    `json:"warning,omitempty"`
 	HealthError  string                    `json:"healthError,omitempty"`
-	Requires     []string                  `json:"requires"`
 	Capabilities []pluginAPICapability     `json:"capabilities"`
 	Extensions   []plugins.ExtensionStatus `json:"extensions"`
 }
@@ -63,7 +62,6 @@ func (gallery *Gallery) handlePlugins(
 			if status.APIVersion != "" {
 				apiVersion = &status.APIVersion
 			}
-			requires := append([]string{}, status.Requires...)
 			capabilities := make(
 				[]pluginAPICapability, len(status.Capabilities),
 			)
@@ -87,7 +85,7 @@ func (gallery *Gallery) handlePlugins(
 				Name: name, Version: version, Kind: status.Kind, State: state,
 				URL: address, APIVersion: apiVersion, Error: registrationError,
 				Ready: status.Ready, Cached: status.Cached, HealthError: healthError, Warning: warning,
-				Requires: requires, Capabilities: capabilities,
+				Capabilities: capabilities,
 				Extensions: append([]plugins.ExtensionStatus{}, status.Extensions...),
 			})
 		}
