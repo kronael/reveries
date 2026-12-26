@@ -32,7 +32,6 @@ func runIndexCLI(ctx context.Context, invocation cliInvocation, runtime cliRunti
 			Checksum:         boolValue(invocation.values["checksum"], true),
 			DryRun:           boolValue(invocation.values["dryRun"], false),
 			Journal:          stringValue(invocation.values["journal"], ""),
-			Matcher:          stringValue(invocation.values["matcher"], "size-ctime-inode"),
 			Excludes:         stringValues(invocation.values["exclude"]),
 			ExcludeFromFile:  stringValue(invocation.values["excludeFromFile"], ""),
 			ExcludeIfPresent: stringValue(invocation.values["excludeIfPresent"], ""),

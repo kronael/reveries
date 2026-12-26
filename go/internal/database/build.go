@@ -44,7 +44,6 @@ type BuildOptions struct {
 	DatabaseFile      string
 	Excludes          []string
 	ExcludeFromFile   string
-	SupportedTypes    []string
 	Services          *plugins.Services
 	Registry          *plugins.ExtensionRegistry
 	Now               func() time.Time
@@ -80,10 +79,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	excludes, err := databaseExcludes(options.Excludes, options.ExcludeFromFile)
 	if err != nil {
 		return BuildResult{}, err
-	}
-	supported := options.SupportedTypes
-	if len(supported) == 0 {
-		supported = []string{"image", "rawImage", "video"}
 	}
 	byID := map[string]*common.JSObject{}
 	order := []string{}
@@ -126,7 +121,7 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 				continue
 			}
 			mediaType := mediaTypeByName(item.Filename)
-			if mediaType == "" || !stringIncluded(supported, mediaType) {
+			if mediaType == "" {
 				continue
 			}
 			fileValue := orderedFile(item, indexName, mediaType)
@@ -205,15 +200,6 @@ func databaseExcludes(configured []string, filename string) (*galleryindex.Ignor
 		patterns = append(patterns, strings.Split(string(data), "\n")...)
 	}
 	return galleryindex.NewIgnoreMatcher(patterns)
-}
-
-func stringIncluded(values []string, expected string) bool {
-	for _, value := range values {
-		if value == expected {
-			return true
-		}
-	}
-	return false
 }
 
 func usesJournal(indexFile string, selected []string) bool {

@@ -82,8 +82,8 @@ func configuredPipelineSources(
 			Directory: source.Dir, IndexFile: source.Index,
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent,
-			MaxFileSize:      maximum, Matcher: source.Matcher,
-			Offline: source.Offline,
+			MaxFileSize:      maximum,
+			Offline:          source.Offline,
 		})
 	}
 	return sources
@@ -100,7 +100,6 @@ func configuredImportOptions(
 		DatabaseFile: config.Database.File, Services: services,
 		Extractor: extractorOptions, DatabaseExcludes: config.Database.Excludes,
 		DatabaseExcludeFromFile: config.Database.ExcludeFromFile,
-		DatabaseSupportedTypes:  config.Database.SupportedTypes,
 	}
 	return options
 }

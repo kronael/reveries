@@ -89,7 +89,6 @@ type Options struct {
 	Checksum         bool
 	DryRun           bool
 	Journal          string
-	Matcher          string
 	Excludes         []string
 	ExcludeFromFile  string
 	ExcludeIfPresent string
@@ -148,7 +147,7 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 			fmt.Fprintln(os.Stderr, message)
 		}
 	}
-	entries, changes := merge(current.Data, entries, options.Matcher)
+	entries, changes := merge(current.Data, entries)
 	if options.Checksum {
 		if err := checksumEntries(ctx, base, entries, now(options)); err != nil {
 			return Result{}, err
@@ -512,7 +511,7 @@ func checksumEntries(ctx context.Context, base string, entries []Entry, stamp ti
 	return nil
 }
 
-func merge(oldEntries, newEntries []Entry, matcher string) ([]Entry, Changes) {
+func merge(oldEntries, newEntries []Entry) ([]Entry, Changes) {
 	oldByName := make(map[string]Entry, len(oldEntries))
 	newByName := make(map[string]Entry, len(newEntries))
 	for _, entry := range oldEntries {
@@ -530,7 +529,7 @@ func merge(oldEntries, newEntries []Entry, matcher string) ([]Entry, Changes) {
 			changes.Adds = append(changes.Adds, entry)
 			continue
 		}
-		if matches(old, entry, matcher) {
+		if matches(old, entry) {
 			result = append(result, old)
 			continue
 		}
@@ -645,23 +644,11 @@ func addAffectedSidecars(entries []Entry, changes Changes) (Changes, error) {
 	return changes, nil
 }
 
-func matches(one, other Entry, matcher string) bool {
-	if matcher == "" {
-		matcher = "size-ctime-inode"
-	}
-	if one.Size != other.Size || one.FileType != other.FileType {
-		return false
-	}
-	if matcher == "size" {
-		return true
-	}
-	if one.CtimeMs != other.CtimeMs {
-		return false
-	}
-	if matcher == "size-ctime" {
-		return true
-	}
-	return one.Ino == other.Ino
+func matches(one, other Entry) bool {
+	return one.Size == other.Size &&
+		one.FileType == other.FileType &&
+		one.CtimeMs == other.CtimeMs &&
+		one.Ino == other.Ino
 }
 
 func applyChanges(index File, journal Journal) []Entry {

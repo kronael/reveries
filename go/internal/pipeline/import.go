@@ -24,7 +24,6 @@ type Source struct {
 	ExcludeFromFile  string
 	ExcludeIfPresent string
 	MaxFileSize      string
-	Matcher          string
 	Offline          bool
 }
 
@@ -39,7 +38,6 @@ type ImportOptions struct {
 	Extractor               extractor.PipelineOptions
 	DatabaseExcludes        []string
 	DatabaseExcludeFromFile string
-	DatabaseSupportedTypes  []string
 	Now                     func() time.Time
 	Logf                    func(string, ...any)
 }
@@ -161,7 +159,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 			continue
 		}
 		updated, err := galleryindex.Update(ctx, source.Directory, source.IndexFile, galleryindex.Options{
-			Checksum: true, Journal: journal, Matcher: source.Matcher,
+			Checksum: true, Journal: journal,
 			Excludes: source.Excludes, ExcludeFromFile: source.ExcludeFromFile,
 			ExcludeIfPresent: source.ExcludeIfPresent, MaxFileSize: source.MaxFileSize,
 			AddLimits: "10,20,1.2,200", KeepKnown: true, Now: options.Now,
@@ -191,7 +189,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 		IndexFiles: allIndices, Journal: journal, JournalIndexFiles: updatedIndices,
 		StorageDir: options.StorageDir, DatabaseFile: options.DatabaseFile,
 		Services: options.Services, Now: options.Now, Excludes: options.DatabaseExcludes,
-		ExcludeFromFile: options.DatabaseExcludeFromFile, SupportedTypes: options.DatabaseSupportedTypes,
+		ExcludeFromFile: options.DatabaseExcludeFromFile,
 	})
 	if err != nil {
 		return result, fmt.Errorf("database: %w", err)

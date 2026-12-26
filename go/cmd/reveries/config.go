@@ -126,7 +126,6 @@ type databaseConfig struct {
 	File            string   `json:"file"`
 	ExcludeFromFile string   `json:"excludeFromFile"`
 	Excludes        []string `json:"excludes"`
-	SupportedTypes  []string `json:"supportedTypes"`
 }
 
 type eventsConfig struct {
@@ -143,7 +142,6 @@ type sourceConfig struct {
 	ExcludeFromFile  string   `json:"excludeFromFile"`
 	ExcludeIfPresent string   `json:"excludeIfPresent"`
 	MaxFileSize      string   `json:"maxFileSize"`
-	Matcher          string   `json:"matcher"`
 	Excludes         []string `json:"excludes"`
 	Offline          bool     `json:"offline"`
 	Downloadable     bool     `json:"downloadable"`

@@ -377,7 +377,7 @@ func TestBuildReportsCorruptExtractionWithIdentity(t *testing.T) {
 	}
 }
 
-func TestBuildAppliesConfiguredFiltersAndSupportedTypes(t *testing.T) {
+func TestBuildAppliesConfiguredFilters(t *testing.T) {
 	root := t.TempDir()
 	sourceDir := filepath.Join(root, "photos")
 	if err := os.Mkdir(sourceDir, 0o755); err != nil {
@@ -398,33 +398,23 @@ func TestBuildAppliesConfiguredFiltersAndSupportedTypes(t *testing.T) {
 	if err := os.WriteFile(excludeFile, []byte("# fixture\nskip.jpg\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	tests := []struct {
-		name            string
-		supported       string
-		excludeFromFile string
-		wantFilename    string
-	}{
-		{name: "image", supported: "image", excludeFromFile: excludeFile, wantFilename: "keep.jpg"},
-		{name: "raw image", supported: "rawImage", wantFilename: "raw.dng"},
-		{name: "video", supported: "video", wantFilename: "clip.mp4"},
+	databaseFile := filepath.Join(root, "filtered.db")
+	result, err := Build(context.Background(), BuildOptions{
+		IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
+		DatabaseFile: databaseFile, ExcludeFromFile: excludeFile,
+	})
+	if err != nil || result.Entries != 3 {
+		t.Fatalf("result=%+v err=%v", result, err)
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			databaseFile := filepath.Join(root, test.name+".db")
-			result, err := Build(context.Background(), BuildOptions{
-				IndexFiles: []string{indexFile}, StorageDir: filepath.Join(root, "storage"),
-				DatabaseFile: databaseFile, ExcludeFromFile: test.excludeFromFile,
-				SupportedTypes: []string{test.supported},
-			})
-			if err != nil || result.Entries != 1 {
-				t.Fatalf("result=%+v err=%v", result, err)
-			}
-			entries := readBuildMaps(t, databaseFile)
-			filename := entries[0]["files"].([]any)[0].(map[string]any)["filename"]
-			if filename != test.wantFilename {
-				t.Fatalf("filename=%v, want %s", filename, test.wantFilename)
-			}
-		})
+	entries := readBuildMaps(t, databaseFile)
+	got := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		got = append(got, entry["files"].([]any)[0].(map[string]any)["filename"].(string))
+	}
+	slices.Sort(got)
+	want := []string{"clip.mp4", "keep.jpg", "raw.dng"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("filenames=%v, want %v", got, want)
 	}
 }
 
@@ -655,7 +645,7 @@ func TestBuildJournalAppliesSidecarGroupTransitions(t *testing.T) {
 			}
 			updated, err := galleryindex.Update(
 				context.Background(), sourceDir, indexFile,
-				galleryindex.Options{Checksum: true, Matcher: "size", Journal: "next"},
+				galleryindex.Options{Checksum: true, Journal: "next"},
 			)
 			if err != nil {
 				t.Fatal(err)
@@ -749,7 +739,7 @@ func createIndexedFiles(
 	indexFile := filepath.Join(root, "photos.idx")
 	if _, err := galleryindex.Update(
 		context.Background(), sourceDir, indexFile,
-		galleryindex.Options{Checksum: true, Matcher: "size"},
+		galleryindex.Options{Checksum: true},
 	); err != nil {
 		t.Fatal(err)
 	}

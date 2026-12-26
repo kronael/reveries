@@ -86,7 +86,7 @@ func TestChangedXMPSidecarKeepsOldArtifactAndPublishesNewDurableState(
 	databaseFile := filepath.Join(root, "database.db")
 	options := gallerypipeline.ImportOptions{
 		Sources: []gallerypipeline.Source{{
-			Directory: sourceDir, IndexFile: indexFile, Matcher: "size",
+			Directory: sourceDir, IndexFile: indexFile,
 		}},
 		StorageDir: storageDir, DatabaseFile: databaseFile,
 		Runner:    sidecarLifecycleRunner{},

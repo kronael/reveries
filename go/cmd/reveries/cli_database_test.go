@@ -245,7 +245,7 @@ func TestCLIDatabaseExplicitPathsKeepConfiguredPolicy(t *testing.T) {
 		"sources:\n  - dir: %q\n    index: %q\n"+
 			"storage: {dir: %q}\n"+
 			"database:\n  file: %q\n  excludes: [configured.jpg]\n"+
-			"  excludeFromFile: %q\n  supportedTypes: [image]\n"+
+			"  excludeFromFile: %q\n"+
 			"extractor: {apiServer: {url: ''}}\n"+
 			"pluginManager:\n  plugins:\n    - url: %q\n",
 		sourceDir, indexFile, configuredStorage, configuredDatabase,
@@ -259,13 +259,19 @@ func TestCLIDatabaseExplicitPathsKeepConfiguredPolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, entries, err := readDatabase(databaseFile)
-	if err != nil || len(entries) != 1 {
+	if err != nil || len(entries) != 2 {
 		t.Fatalf("entries = %d, error = %v", len(entries), err)
 	}
-	if entries[0].Fields["id"] != keep.SHA1Sum {
-		t.Fatalf("entry = %#v", entries[0].Fields)
+	kept := -1
+	for i, entry := range entries {
+		if entry.Fields["id"] == keep.SHA1Sum {
+			kept = i
+		}
 	}
-	plugin, _ := entries[0].Fields["plugin"].(map[string]any)
+	if kept < 0 {
+		t.Fatalf("missing kept entry %s", keep.SHA1Sum)
+	}
+	plugin, _ := entries[kept].Fields["plugin"].(map[string]any)
 	if plugin["score"] != 0.75 {
 		t.Fatalf("plugin = %#v", plugin)
 	}

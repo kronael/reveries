@@ -1063,9 +1063,6 @@ func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
 	}
 
 	database := config["database"].(map[string]any)
-	if _, ok := database["supportedTypes"]; ok {
-		t.Errorf("supported types = %v, want no default", database["supportedTypes"])
-	}
 	if database["updated"] != "2026-01-02T03:04:05.000Z" {
 		t.Errorf("updated = %v", database["updated"])
 	}

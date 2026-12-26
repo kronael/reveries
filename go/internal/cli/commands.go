@@ -54,12 +54,6 @@ func AllCommands() []Command {
 							Describe: "Exclude files and directories if file is present",
 						},
 						{
-							Name:     "matcher",
-							Aliases:  []string{"m"},
-							Default:  "size-ctime-inode",
-							Describe: "File matcher for index merge by: size, size-ctime, size-ctime-inode",
-						},
-						{
 							Name:     "max-filesize",
 							String:   true,
 							Describe: "Limit files up to given filesize. Example values are 2096, 5M or 0.2G. See also option --keep-known",

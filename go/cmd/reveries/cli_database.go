@@ -81,7 +81,7 @@ func runDatabaseCreateCLI(ctx context.Context, invocation cliInvocation, runtime
 		IndexFiles: indices, Journal: journal,
 		JournalIndexFiles: journalIndexFiles,
 		StorageDir:        storageDir, DatabaseFile: databaseFile, Excludes: excludes,
-		ExcludeFromFile: excludeFromFile, SupportedTypes: config.Database.SupportedTypes, Services: services,
+		ExcludeFromFile: excludeFromFile, Services: services,
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

@@ -58,6 +58,7 @@
 - `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.
 - `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.
 - `server.basePath` and `--base-path` — use `server.prefix`, `server.publicUrl`, or let the server emit a relative `<base href>` automatically.
+- `sources[].matcher`, `--matcher`, and `database.supportedTypes` — indexing always matches by size, ctime, and inode, and the database always includes images, raw images, and videos.
 
 ## [v0.1.8] — 20261207
 

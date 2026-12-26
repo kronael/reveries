@@ -86,7 +86,7 @@ func TestUpdateCreatesStableChecksumsAndIncrementalChanges(t *testing.T) {
 		return time.Date(2026, 10, 11, 12, 13, 14, 0, time.UTC)
 	}
 	result, err := Update(context.Background(), dir, indexFile, Options{
-		Checksum: true, Matcher: "size", Now: clock,
+		Checksum: true, Now: clock,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestUpdateCreatesStableChecksumsAndIncrementalChanges(t *testing.T) {
 	created := result.Index.Created
 
 	unchanged, err := Update(context.Background(), dir, indexFile, Options{
-		Checksum: true, Matcher: "size", Now: clock,
+		Checksum: true, Now: clock,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -132,7 +132,7 @@ func TestUpdateCreatesStableChecksumsAndIncrementalChanges(t *testing.T) {
 	}
 	writeFixture(t, filepath.Join(dir, "2024", "c.jpg"), "new")
 	updated, err := Update(context.Background(), dir, indexFile, Options{
-		Checksum: true, Matcher: "size", Now: clock,
+		Checksum: true, Now: clock,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestUpdateAddsChecksumsToANoChecksumIndexThroughJournal(t *testing.T) {
 	writeFixture(t, filepath.Join(directory, "beta.jpg"), "beta")
 	stamp := time.Date(2026, 10, 11, 12, 13, 14, 0, time.UTC)
 	initial, err := Update(context.Background(), directory, indexFilename, Options{
-		Matcher: "size", Now: func() time.Time { return stamp },
+		Now: func() time.Time { return stamp },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -168,7 +168,7 @@ func TestUpdateAddsChecksumsToANoChecksumIndexThroughJournal(t *testing.T) {
 	}
 
 	result, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size", Journal: "checksums",
+		Checksum: true, Journal: "checksums",
 		Now: func() time.Time { return stamp },
 	})
 	if err != nil {
@@ -221,7 +221,7 @@ func TestJournalDiffOrderAndReplayMatchLegacyContract(t *testing.T) {
 		writeFixture(t, filepath.Join(directory, filename), contents)
 	}
 	if _, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size", Excludes: []string{"d1/.galleryignore"},
+		Checksum: true, Excludes: []string{"d1/.galleryignore"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestJournalDiffOrderAndReplayMatchLegacyContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size", Journal: "abc",
+		Checksum: true, Journal: "abc",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +276,7 @@ func TestJournalApplyRejectsAnotherIndexAndPreservesInputs(t *testing.T) {
 	first := filepath.Join(t.TempDir(), "first.idx")
 	second := filepath.Join(t.TempDir(), "second.idx")
 	writeFixture(t, filepath.Join(dir, "one.jpg"), "one")
-	options := Options{Checksum: true, Matcher: "size", Journal: "batch"}
+	options := Options{Checksum: true, Journal: "batch"}
 	result, err := Update(context.Background(), dir, first, options)
 	if err != nil {
 		t.Fatal(err)
@@ -337,13 +337,13 @@ func TestJournalPublishesAndReplaysAffectedSidecars(t *testing.T) {
 	writeFixture(t, filepath.Join(directory, "photo.jpg"), "primary image")
 	writeFixture(t, filepath.Join(directory, "photo.jpg.xmp"), "xmp")
 	if _, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size",
+		Checksum: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
 	writeFixture(t, filepath.Join(directory, "photo.jpg.xmp"), "changed xmp")
 	if _, err := Update(context.Background(), directory, indexFilename, Options{
-		Checksum: true, Matcher: "size", Journal: "sidecar",
+		Checksum: true, Journal: "sidecar",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +379,7 @@ func TestUpdateHonorsExcludesMarkerLimitsAndCancellation(t *testing.T) {
 	writeFixture(t, filepath.Join(dir, "private", "hidden.jpg"), "hidden")
 	result, err := Update(context.Background(), dir, filepath.Join(t.TempDir(), "index.idx"), Options{
 		Excludes: []string{"*.tmp"}, ExcludeIfPresent: ".galleryignore",
-		AddLimits: "1,1,1,1", Matcher: "size",
+		AddLimits: "1,1,1,1",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -420,14 +420,14 @@ func TestUpdateHandlesNonmatchingAndNewExcludeMarkers(t *testing.T) {
 			writeFixture(t, filepath.Join(directory, "d2", ".galleryignore"), "")
 			if test.addMarker {
 				if _, err := Update(context.Background(), directory, indexFilename, Options{
-					ExcludeIfPresent: test.marker, Matcher: "size",
+					ExcludeIfPresent: test.marker,
 				}); err != nil {
 					t.Fatal(err)
 				}
 				writeFixture(t, filepath.Join(directory, "d1", ".galleryignore"), "")
 			}
 			result, err := Update(context.Background(), directory, indexFilename, Options{
-				ExcludeIfPresent: test.marker, Matcher: "size",
+				ExcludeIfPresent: test.marker,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -478,13 +478,13 @@ func TestUpdateMaximumFileSizeKeepsOnlyConfiguredKnownFiles(t *testing.T) {
 			writeFixture(t, filepath.Join(directory, "large.jpg"), "large-data")
 			if test.preindex {
 				if _, err := Update(context.Background(), directory, indexFilename, Options{
-					Checksum: true, Matcher: "size",
+					Checksum: true,
 				}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			result, err := Update(context.Background(), directory, indexFilename, Options{
-				Checksum: true, Matcher: "size", MaxFileSize: "5",
+				Checksum: true, MaxFileSize: "5",
 				KeepKnown: test.keepKnown,
 			})
 			if err != nil {

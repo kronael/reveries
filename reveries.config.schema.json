@@ -136,24 +136,6 @@
                 "description": "Everyone who sees a photo can download its original file, alone or in a ZIP.\nSet it to false to serve previews only.\nSources set as `offline` won't be made available",
                 "type": "boolean",
                 "default": true
-              },
-              "matcher": {
-                "description": "File matcher for checksum recalculation and detecting file changes",
-                "default": "size-ctime-inode",
-                "oneOf": [
-                  {
-                    "description": "size-ctime-inode matcher should be used if possible,\nmight not work on windows",
-                    "const": "size-ctime-inode"
-                  },
-                  {
-                    "description": "size-ctime matcher should be used if stable fs inodes are\nnot available and might not work for fuse shares",
-                    "const": "size-ctime"
-                  },
-                  {
-                    "description": "size matcher should be used if you know what you are doing",
-                    "const": "size"
-                  }
-                ]
               }
             }
           }
@@ -193,21 +175,6 @@
           "type": "string",
           "examples": [
             "{configDir}/excludes"
-          ]
-        },
-        "supportedTypes": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "image",
-              "rawImage",
-              "video"
-            ]
-          },
-          "default": [
-            "image",
-            "rawImage",
-            "video"
           ]
         }
       }
