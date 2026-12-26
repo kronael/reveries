@@ -56,7 +56,7 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         onChange={event => setReduceMotion(!event.target.checked)} /> Animations</label>
         <label><input type="checkbox" checked={toolLabels}
           onChange={event => setToolLabels(event.target.checked)} /> Tool labels</label>
-        <button onClick={() => openPanel('help')}>Shortcuts</button>
+        <button className="help-button" onClick={() => openPanel('help')}>Shortcuts</button>
         {!shareSession && <button onClick={() => go('/plugin-status')}>Plugins</button>}
         <a href={toAbsoluteUrl('about')}>About</a>
         <details><summary>Debug</summary>

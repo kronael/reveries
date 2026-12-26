@@ -28,6 +28,7 @@
 ### Changed
 
 - Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
+- Settings offers Shortcuts only where the pointer is not a finger.
 - Sort by calls the time a file arrived or was moved `Recently added`, not `File status changed`.
 - A link to a photo that is gone or hidden says `Photo not found.` once, without Retry.
 - Dates and months are written one way, in English: `12 February 2024`, `March 2022`.

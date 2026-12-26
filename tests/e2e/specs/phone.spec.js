@@ -143,6 +143,10 @@ test.describe('sign-in, admin, account and slideshow', () => {
 
       test('the slideshow keeps its bar and answers Pause, Next and Escape', async ({ page }) => {
         await page.goto('./')
+        await press(page.getByRole('button', { name: 'Settings' }), device)
+        await expect(page.getByRole('group', { name: 'Settings' }).getByRole('link', { name: 'About' })).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Shortcuts' })).toBeVisible({ visible: !device.hasTouch })
+        await page.keyboard.press('Escape')
         await press(page.getByRole('button', { name: 'Play slideshow' }), device)
 
         const bar = page.locator('.gallery-bar')
