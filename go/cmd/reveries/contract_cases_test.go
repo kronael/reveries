@@ -117,14 +117,6 @@ func prepareCommandContract(
 		writeContractIndex(t, source, values["{{INDEX}}"], "contract")
 	case "extract", "database-default", "database-create":
 		writeContractIndex(t, source, values["{{INDEX}}"], "")
-	case "database-remove":
-		writeContractGzip(
-			t,
-			values["{{DATABASE}}"],
-			`{"type":"home-gallery/database@1.3.0","created":"old",`+
-				`"data":[{"id":"image","type":"image"},`+
-				`{"id":"video","type":"video"}]}`,
-		)
 	case "storage-purge":
 		writeContractGzip(t, values["{{DATABASE}}"], `{"type":"home-gallery/database@1.3.0","created":"old","data":[]}`)
 		orphanID := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

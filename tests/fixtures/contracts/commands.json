@@ -9,7 +9,7 @@
       "contract": "product",
       "expected": {
         "exit": 0,
-        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create or remove database entries\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
+        "stdout": "Usage: reveries [global options] <command> [options]\n\nCommands:\n  index       Create, update, inspect, or journal a file index\n  extract     Extract media metadata and previews\n  database    Create the gallery database\n  server      Start the web server\n  storage     Purge unreferenced storage files\n  export      Export metadata sidecars\n  interactive Open the command menu\n  run         Initialize, import, or serve a gallery\n  plugin      List plugins\n",
         "stderr": ""
       }
     },
@@ -212,15 +212,6 @@
       "source": "go/cmd/reveries/cli_database.go",
       "contract": "product",
       "expected": {"exit": 0, "stdout": "created database {{DATABASE}} with 0 entries\n", "stderr": ""},
-      "effects": [{"path": "{{DATABASE}}", "state": "file", "minBytes": 1}]
-    },
-    {
-      "id": "database-remove",
-      "argv": ["database", "remove", "--database", "{{DATABASE}}", "--query", "type:image"],
-      "owner": "S13",
-      "source": "go/cmd/reveries/cli_database.go",
-      "contract": "product",
-      "expected": {"exit": 0, "stdout": "database entries 2 -> 1\n", "stderr": ""},
       "effects": [{"path": "{{DATABASE}}", "state": "file", "minBytes": 1}]
     },
     {

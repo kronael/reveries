@@ -147,8 +147,6 @@ func runCLI(ctx context.Context, args []string, runtime cliRuntime) error {
 		runErr = runExtractCLI(ctx, invocation, runtime)
 	case "database create":
 		runErr = runDatabaseCreateCLI(ctx, invocation, runtime)
-	case "database remove":
-		runErr = runDatabaseRemoveCLI(ctx, invocation, runtime)
 	case "storage purge":
 		runErr = runStoragePurgeCLI(invocation, runtime)
 	case "export meta":
@@ -847,7 +845,7 @@ func writeCLIHelp(writer io.Writer, path []string) error {
 Commands:
   index       Create, update, inspect, or journal a file index
   extract     Extract media metadata and previews
-  database    Create or remove database entries
+  database    Create the gallery database
   server      Start the web server
   storage     Purge unreferenced storage files
   export      Export metadata sidecars

@@ -17,7 +17,6 @@ func TestContractS13ToS17CommandInventory(t *testing.T) {
 		path string
 		want map[string]any
 	}{
-		{name: "database remove", args: []string{"database", "remove", "--query", "tag:keep", "--dry-run"}, path: "database remove", want: map[string]any{"query": "tag:keep", "dryRun": true}},
 		{name: "storage purge", args: []string{"storage", "purge", "--dry-run"}, path: "storage purge", want: map[string]any{"dryRun": true}},
 		{name: "export metadata", args: []string{"export", "meta", "--dry-run", "--changes-after", "2026-01-02T03:04:05Z"}, path: "export meta", want: map[string]any{"dryRun": true, "changesAfter": "2026-01-02T03:04:05Z"}},
 		{name: "interactive", args: []string{"interactive", "--config", "gallery.yml"}, path: "interactive", want: map[string]any{"config": "gallery.yml"}},

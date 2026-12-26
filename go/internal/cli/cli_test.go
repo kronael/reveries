@@ -609,13 +609,13 @@ func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
 	}
 }
 
-func TestDatabaseCommandDeclaresBothSubcommands(t *testing.T) {
+func TestDatabaseCommandDeclaresCreateSubcommand(t *testing.T) {
 	command, ok := commandByName("database")
 	if !ok {
 		t.Fatal("database command is missing")
 	}
-	if len(command.Subcommands) != 2 {
-		t.Fatalf("subcommands = %d, want two", len(command.Subcommands))
+	if len(command.Subcommands) != 1 {
+		t.Fatalf("subcommands = %d, want one", len(command.Subcommands))
 	}
 
 	// The create subcommand also answers as the default.
@@ -633,20 +633,6 @@ func TestDatabaseCommandDeclaresBothSubcommands(t *testing.T) {
 	}
 	if !byName["journal"].String {
 		t.Errorf("journal option = %+v", byName["journal"])
-	}
-
-	remove := command.Subcommands[1]
-	if !reflect.DeepEqual(remove.Names, []string{"remove"}) {
-		t.Errorf("remove names = %v", remove.Names)
-	}
-	for _, option := range remove.Options {
-		if option.Name != "keep" {
-			continue
-		}
-		// A flag may declare several aliases at once.
-		if !reflect.DeepEqual(option.Aliases, []string{"k", "inverse"}) {
-			t.Errorf("keep aliases = %v", option.Aliases)
-		}
 	}
 }
 
@@ -672,7 +658,7 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 		{command: "index", subcommands: [][]string{
 			{"$0", "create", "update"}, {"journal"}, {"stats"},
 		}},
-		{command: "database", subcommands: [][]string{{"create", "$0"}, {"remove"}}},
+		{command: "database", subcommands: [][]string{{"create", "$0"}}},
 		{command: "storage", subcommands: [][]string{{"purge"}}},
 		{command: "export", subcommands: [][]string{{"meta"}}},
 		{command: "run", subcommands: [][]string{{"init"}, {"server"}, {"import"}}},

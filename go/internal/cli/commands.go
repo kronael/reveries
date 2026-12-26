@@ -292,40 +292,6 @@ func AllCommands() []Command {
 						},
 					},
 				},
-				{
-					Names:    []string{"remove"},
-					Describe: "Remove entries by given query",
-					Options: []Option{
-						{
-							Name:     "events",
-							Aliases:  []string{"e"},
-							Describe: "Events filename",
-						},
-						{
-							Name:     "query",
-							Aliases:  []string{"q"},
-							String:   true,
-							Describe: "Query to remove from the database",
-						},
-						{
-							Name:      "keep",
-							Aliases:   []string{"k", "inverse"},
-							AliasList: true,
-							Boolean:   true,
-							Describe:  "Keep matching entries instead of removing it",
-						},
-						{
-							Name:     "dry-run",
-							Aliases:  []string{"n"},
-							Describe: "Do not perform any writes",
-						},
-						{
-							Name:     "config",
-							Aliases:  []string{"c"},
-							Describe: "Configuration file",
-						},
-					},
-				},
 			},
 		},
 		{

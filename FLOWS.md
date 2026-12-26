@@ -453,13 +453,11 @@ actions, or gallery responses do not mutate state.
 **Story:** An operator wants XMP sidecars or less storage.
 
 `reveries export meta` writes sidecars and supports `--dry-run`.
-`reveries database remove --query ... --dry-run` previews a catalogue rewrite.
 `reveries storage purge --dry-run` reports orphaned storage.
-Sources: [metadata export](go/internal/export/meta.go),
-[database removal](go/internal/database/filter.go), and
+Sources: [metadata export](go/internal/export/meta.go) and
 [storage purge](go/internal/storage/purge_orphan_files.go).
 
-Removing a database entry does not delete the source media. Review dry-run
+Purging storage does not delete the source media. Review dry-run
 output and backups before a destructive run.
 
 ### Recover from a failed write or stale gallery
