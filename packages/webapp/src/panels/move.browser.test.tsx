@@ -111,15 +111,18 @@ describe('moving a selection', () => {
     expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
   })
 
-  it('offers Move for a selection in Trash, not Edit tags or Download', async () => {
+  it('offers Move out of Trash for a selection in Trash, not Edit tags, Download or Trash again', async () => {
     window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([item({id: 'gone'})]),
       user: {username: 'ana', admin: true, move: true}, sources: [{indexName: 'Camera roll', downloadable: true}]}
     renderGallery('/photos?q=path%3A%22Trash%22')
     await menuAction('Select photos')
     await userEvent.click(await findTile('gone'))
-    expect(screen.getByRole('button', {name: 'Move'})).toBeTruthy()
     for (const name of ['Edit tags', 'Download'])
       expect(screen.queryByRole('button', {name})).toBeNull()
+    await userEvent.click(screen.getByRole('button', {name: 'Move'}))
+    const panel = within(await screen.findByRole('complementary', {name: 'Move panel'}))
+    expect(panel.getByRole('button', {name: 'New folder'})).toBeTruthy()
+    expect(panel.queryByRole('button', {name: 'Trash'})).toBeNull()
   })
 
   it('says on the Trash screen that photos are deleted, and that an empty one is empty', async () => {

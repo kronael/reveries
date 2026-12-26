@@ -33,7 +33,7 @@
 - A link to a photo that is gone or hidden says `Photo not found.` once, without Retry.
 - Dates and months are written one way, in English: `12 February 2024`, `March 2022`.
 - A tag has one name: a trip or a person shows without its `journey/trip/` or `person/` part, and `@babi/Zahrada` as `Zahrada · babi`. Edit tags stores what you type; typing a listed trip's name adds that trip.
-- A photo in Trash offers Details and Move only: the tools the server refuses there, Download among them, are gone. Move it out of Trash to download it.
+- A photo in Trash offers Details and Move only: the tools the server refuses there, Download among them, are gone. Move it out of Trash to download it; Move does not offer Trash again.
 - Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).
 - Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.
 - Lists run from the oldest photo to the newest.
