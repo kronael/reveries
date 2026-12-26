@@ -49,7 +49,7 @@ export function countLabel(page: Page) {
 /** How people read a tag: a trip or a person by its name, a user's own tag with the user. */
 export function tagName(tag: string) {
   const own = /^@([^/]+)\/(.+)$/.exec(tag)
-  return own ? `${own[2]} · ${own[1]}` : tag.replace(/^(journey\/trip|person)\/(?=.)/i, '')
+  return own ? `${own[2]} · ${own[1]}` : tag.replace(/^(journey\/[^/]+|person)\/(?=.)/i, '')
 }
 
 const dayFormat = new Intl.DateTimeFormat('en-GB',

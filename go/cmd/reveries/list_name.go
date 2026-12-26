@@ -98,7 +98,7 @@ func termLabel(term *query.Node) string {
 			return "Tag " + strings.TrimPrefix(value, "@"+owner+"/") + " · " + owner
 		}
 		kind, title := browseTag(value)
-		if kind == "person" || kind == "journey" && strings.HasPrefix(query.ToLower(value), "journey/trip/") {
+		if kind == "person" || kind == "journey" {
 			return title
 		}
 		return "Tag " + value

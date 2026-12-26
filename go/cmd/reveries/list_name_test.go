@@ -47,7 +47,7 @@ func TestListNameTitles(t *testing.T) {
 		{`(year:2024) (tag:"person/Anna")`, "2024 · Anna"},
 		{`tag:"person/Anna"`, "Anna"},
 		{`(tag:"journey/trip/Alps")`, "Alps"},
-		{`tag:"journey/2024/Alps"`, "Tag journey/2024/Alps"},
+		{`tag:"journey/2024/Alps"`, "Alps"},
 		{`(year:2024) (city:"Rome")`, "2024 · Rome"},
 		{"(year:2024)", "2024"},
 		{"", "All photos"},

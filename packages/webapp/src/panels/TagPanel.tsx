@@ -31,7 +31,7 @@ export function TagPanel() {
     for (const typed of new Set(value.split(',').map(name => name.trim()).filter(Boolean))) {
       // Only a trip is picked by its name; any other text is stored as typed.
       const trip = !(user && personalTags) &&
-        listed.find(name => /^journey\/trip\//i.test(name) && tagName(name) === typed)
+        listed.find(name => /^journey\//i.test(name) && tagName(name) === typed)
       commit(trip || typed)
     }
     setText('')

@@ -76,7 +76,7 @@ test('a tag reads from itself alone', () => {
     ['person/Anna', 'Anna'],
     ['@babi/Zahrada', 'Zahrada · babi'],
     ['@babi/person/Anna', 'person/Anna · babi'],
-    ['journey/hike/Alps', 'journey/hike/Alps'],
+    ['journey/hike/Alps', 'Alps'],
     ['person/', 'person/'],
     ['sea', 'sea'],
   ]) {
