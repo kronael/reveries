@@ -1,0 +1,155 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/kronael/reveries/go/internal/plugins"
+)
+
+// visit asks for something as a person does, through the routes and their gate.
+func visit(t *testing.T, gallery *Gallery) {
+	t.Helper()
+	response := httptest.NewRecorder()
+	gallery.routes().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/plugins.json", nil))
+	if response.Code != http.StatusOK {
+		t.Fatalf("visit = %d %s", response.Code, response.Body)
+	}
+}
+
+func TestOnlyASignedInPersonCounts(t *testing.T) {
+	gallery := newGallery(t, usersSettings(t, "- {username: alice, password: secret}\n"))
+	for _, request := range []struct {
+		name, path, user, password string
+		person                     bool
+	}{
+		{name: "health", path: "/health"},
+		{name: "ready", path: "/ready"},
+		{name: "stranger", path: "/api/events.json"},
+		{name: "static file", path: "/logo.svg", user: "alice", password: "secret"},
+		{name: "wrong password", path: "/api/events.json", user: "alice", password: "wrong"},
+		{name: "event stream", path: "/api/events/stream", user: "alice", password: "secret"},
+		{name: "account", path: "/api/events.json", user: "alice", password: "secret", person: true},
+	} {
+		t.Run(request.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			defer cancel()
+			asked := httptest.NewRequestWithContext(ctx, http.MethodGet, request.path, nil)
+			asked.RemoteAddr = "203.0.113.5:1234"
+			if request.user != "" {
+				asked.SetBasicAuth(request.user, request.password)
+			}
+			gallery.routes().ServeHTTP(httptest.NewRecorder(), asked)
+			if here := gallery.presence.Here(); here != request.person {
+				t.Fatalf("somebody is there = %t, want %t", here, request.person)
+			}
+		})
+	}
+}
+
+func TestEveryRequestOfAGalleryWithoutAccountsCounts(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{})
+	visit(t, gallery)
+	if !gallery.presence.Here() {
+		t.Fatal("nobody is there after a request")
+	}
+}
+
+func TestOldTrashIsDeletedOnlyWhileSomebodyIsThere(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := t.TempDir()
+		gallery := stateTestGallery(t, []json.RawMessage{})
+		gallery.config.Sources = []sourceConfig{{Dir: source, Index: filepath.Join(t.TempDir(), "photos.idx")}}
+		old := filepath.Join(source, trashFolder, trashUntil+"1999-01-01")
+		writeFiles(t, source, map[string]string{trashMarker: trashNote})
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			gallery.emptyTrashLoop(ctx)
+		}()
+		defer func() {
+			cancel()
+			<-done
+		}()
+		gone := func() bool {
+			synctest.Wait()
+			_, err := os.Stat(old)
+			return os.IsNotExist(err)
+		}
+		synctest.Wait()
+		writeFiles(t, old, map[string]string{"a.jpg": "a"})
+		time.Sleep(72 * time.Hour)
+		if gone() {
+			t.Fatal("Trash was deleted while nobody was there")
+		}
+		visit(t, gallery)
+		if !gone() {
+			t.Fatal("old Trash stays at the visit after days away")
+		}
+		writeFiles(t, old, map[string]string{"a.jpg": "a"})
+		for range 23 {
+			time.Sleep(time.Hour)
+			visit(t, gallery)
+		}
+		if gone() {
+			t.Fatal("Trash was deleted twice within a day")
+		}
+		time.Sleep(2 * time.Hour)
+		visit(t, gallery)
+		time.Sleep(time.Hour)
+		if !gone() {
+			t.Fatal("Trash stays although somebody was there for a day")
+		}
+	})
+}
+
+// A plugin service that is down is asked for again only while somebody is there.
+func TestPluginServicesAreAskedOnlyWhileSomebodyIsThere(t *testing.T) {
+	previous := pluginRetryInterval
+	pluginRetryInterval = 10 * time.Millisecond
+	t.Cleanup(func() { pluginRetryInterval = previous })
+	var asked atomic.Int32
+	plugin := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		writer.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer plugin.Close()
+	gallery := stateTestGallery(t, []json.RawMessage{})
+	services, err := plugins.LoadServicesInto(t.Context(), gallery.plugins,
+		[]string{plugin.URL}, plugins.ServiceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- discoverPlugins(ctx, gallery, services) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	time.Sleep(100 * time.Millisecond)
+	atStart := asked.Load()
+	time.Sleep(100 * time.Millisecond)
+	if after := asked.Load(); after != atStart {
+		t.Fatalf("asked %d more times with nobody there", after-atStart)
+	}
+	visit(t, gallery)
+	deadline := time.Now().Add(5 * time.Second)
+	for asked.Load() == atStart {
+		if time.Now().After(deadline) {
+			t.Fatal("not asked while somebody is there")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}

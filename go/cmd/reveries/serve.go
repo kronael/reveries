@@ -144,19 +144,24 @@ func serveWithContext(
 	return errors.Join(runErr, shutdownErr)
 }
 
-// discoverPlugins asks the services every pluginRetryInterval and requests an
-// import each time one starts to answer. A registration error ends the server,
+// discoverPlugins asks the services every pluginRetryInterval while somebody is
+// there and requests an import each time one starts to answer. A registration error ends the server,
 // as it does at start.
 func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
 	if services == nil {
 		return nil
 	}
 	answering := services.Answering(ctx)
+	arrivals := gallery.presence.Arrivals()
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-arrivals:
 		case <-time.After(pluginRetryInterval):
+		}
+		if !gallery.presence.Here() {
+			continue
 		}
 		if err := services.Retry(ctx); err != nil {
 			if ctx.Err() != nil {

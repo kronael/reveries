@@ -102,6 +102,12 @@ func (gallery *Gallery) gate(next http.Handler) http.Handler {
 		if !ok {
 			return
 		}
+		// Without accounts every request is a person's. An open tab reconnects
+		// its event stream by itself, so that says nothing.
+		person := current.auth == nil || server.RequestUser(allowed.Context()) != ""
+		if person && request.URL.Path != "/api/events/stream" {
+			gallery.presence.Seen()
+		}
 		ctx := context.WithValue(allowed.Context(), accessKey{}, current)
 		next.ServeHTTP(writer, allowed.WithContext(ctx))
 	})

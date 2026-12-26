@@ -17,8 +17,12 @@ import (
 
 	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/plugins"
+	"github.com/kronael/reveries/go/internal/presence"
 	"github.com/kronael/reveries/go/internal/server"
 )
+
+// idleAfter is how long a request of a person keeps regular work running.
+var idleAfter = 10 * time.Minute
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -66,6 +70,7 @@ type Gallery struct {
 	guesses  *server.Guesses
 
 	importAgain chan struct{}
+	presence    *presence.Presence
 
 	faces         faceMemory
 	refreshMutex  sync.Mutex
@@ -143,6 +148,7 @@ func loadConfiguredGallery(
 		passkeys:    passkeys,
 		guesses:     server.NewGuesses(),
 		importAgain: make(chan struct{}, 1),
+		presence:    presence.New(idleAfter),
 	}
 	gallery.accessState, err = gallery.newAccess(snapshot.Users)
 	if err != nil {

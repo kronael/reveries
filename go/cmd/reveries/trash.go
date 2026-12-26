@@ -52,15 +52,23 @@ func hasTrash(root *os.Root) bool {
 	return err == nil && marker.Mode().IsRegular()
 }
 
+// emptyTrashLoop empties at start and then once a day while somebody is there.
 func (gallery *Gallery) emptyTrashLoop(ctx context.Context) {
-	ticker := time.NewTicker(24 * time.Hour)
+	arrivals := gallery.presence.Arrivals()
+	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
+	emptied := time.Now()
+	gallery.emptyTrash(emptied)
 	for {
-		gallery.emptyTrash(time.Now())
 		select {
 		case <-ctx.Done():
 			return
+		case <-arrivals:
 		case <-ticker.C:
+		}
+		if gallery.presence.Here() && time.Since(emptied) >= 24*time.Hour {
+			emptied = time.Now()
+			gallery.emptyTrash(emptied)
 		}
 	}
 }
