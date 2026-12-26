@@ -74,7 +74,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(len(files), len(set(files)))
 
     def test_paths_are_safe_unique_and_all_sources_are_used(self):
-        self.assertEqual(len(self.placements), 51)
+        self.assertEqual(len(self.placements), 52)
         self.assertEqual(len(self.placements), len(self.manifest["placements"]))
         paths = [row["file"] for row in self.sources.values()]
         paths.extend(self.placements)
@@ -271,6 +271,11 @@ class ManifestTest(unittest.TestCase):
             cases["strangers"],
             ["People/stranger-1.jpg", "People/stranger-2.jpg"],
         )
+        copy = self.placements[cases["close_copy"]]
+        self.assertIn(
+            self.placements["People/michael-collins/1.jpg"]["source"], copy["source"]
+        )
+        self.assertEqual(copy["metadata"]["tags"], [])
         paths = [cases["together"], *cases["strangers"]]
         for name, photos in identities.items():
             self.assertGreaterEqual(len(photos), 4)

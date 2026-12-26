@@ -244,6 +244,7 @@ def test_demo_import_models_queries_and_artifacts(settings):
         assert search(f"id:{ids[name]}")["items"][0]["play"] == 6
     cases = manifest["people_cases"]
     identities = {slug: set(names) for slug, names in cases["identities"].items()}
+    identities["michael-collins"].add(cases["close_copy"])
     paths = {entry_id: name for name, entry_id in ids.items()}
     cards = {slug: [] for slug in identities}
     for group in people_groups():

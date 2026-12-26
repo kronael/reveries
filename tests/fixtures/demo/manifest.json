@@ -1883,6 +1883,30 @@
       "status": "ready"
     },
     {
+      "destination": "People/michael-collins/1-bright.jpg",
+      "source": "people/michael-collins/1",
+      "transform": {
+        "kind": "crop",
+        "left": 96,
+        "top": 48,
+        "width": 1728,
+        "height": 2160,
+        "brightness": 0.06
+      },
+      "metadata": {
+        "date": "2022-06-09T12:00:00Z",
+        "tags": [],
+        "gps": null,
+        "caption": "Michael Collins in an Apollo spacesuit portrait; cropped with increased exposure."
+      },
+      "modifications": [
+        "Synthetic demo capture date, tags and caption; GPS replaced or removed.",
+        "Cropped from the source photograph.",
+        "Exposure increased by 6 percent."
+      ],
+      "status": "ready"
+    },
+    {
       "destination": "People/michael-collins/2.jpg",
       "source": "people/michael-collins/2",
       "transform": {
@@ -2052,6 +2076,7 @@
         "People/michael-collins/4.jpg"
       ]
     },
+    "close_copy": "People/michael-collins/1-bright.jpg",
     "together": "People/together-2.jpg",
     "together_identities": [
       "neil-armstrong",
