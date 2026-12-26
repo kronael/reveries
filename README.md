@@ -247,13 +247,12 @@ server:
   `<publicUrl>auth/oidc/callback`. An account belongs to its
   issuer: after a change of `issuer`, each of its users needs a sign-in link.
 
-To create the first admin, make a password hash with one of these commands,
-write the users file with mode 0600, set `usersFile`, and start the server.
-Each prints the hash of the word `password`; the first one differs on every run:
+To create the first admin, make a password hash with this command, write the
+users file with mode 0600, set `usersFile`, and start the server. The command
+hashes its last word, here `password`, and prints a different hash on every run:
 
 ```sh
 node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" 'password'
-node -e "pw=process.argv[1]||'';sha1=require('crypto').createHash('sha1').update(pw).digest('base64');console.log('{SHA}'+sha1)" password
 ```
 
 ```yaml
