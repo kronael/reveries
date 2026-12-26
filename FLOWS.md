@@ -33,7 +33,12 @@ results. Back restores your earlier search and position, even from Home.
 Use Sort by to pick a direction for Photo date, File name, File modified
 or Date added. Date added uses the file's status change time, which can
 reflect a move. Copy the URL to keep the order and filter. Automatic
-clears the order. On phones, scroll and drag the right edge to jump ahead.
+clears the order. Custom order means the query sorts by another key.
+
+Sort by waits for results from the current query. It replaces only the
+final ordering clause and starts at the top. Removing the last clause of
+an otherwise empty search opens All photos. The viewer and slideshow keep
+the new order. On phones, scroll and drag the right edge to jump ahead.
 
 Choose Similar in the viewer to look through other moments. Scroll down
 between moments and across within one. For nearby photos choose Show on map
@@ -46,7 +51,7 @@ when it asks. View photos returns to the list.
 On Home, Tab to All photos or a group and press Enter. Press `p` or the
 remote's play key wherever Play appears. From a list the slideshow starts
 with that list. From the viewer it starts at the current photo. Category
-screens, empty lists, single-result viewers and shared pages lack Play.
+screens, empty lists, single-result viewers and public photo pages lack Play.
 
 Use Left and Right to step. Space or the play key pauses and resumes when
 no button or link has focus. Open takes you to the viewer in the same list.
@@ -124,19 +129,20 @@ opens Account with that photo selected.
 
 Open Settings, then Admin. In Users choose Create user and set a filter.
 Open a user to edit access, set a password, unlink a provider or delete
-the account. Changes apply on the next request. Deletion or removal or
-replacement of a sign-in method can [end sessions](ARCHITECTURE.md#sessions-live-in-memory).
+the account. Changes apply on the next request. See [which changes end
+sessions](ARCHITECTURE.md#users-live-in-one-file-the-server-owns).
 Use Access to compare visible photos. Under Links you can open a shared
 photo or stop sharing it.
 
 **Invite a new member.** In Invites choose Create invite. Set access,
 expiry in UTC and the number of uses. An optional name such as `summer-2026`
 starts the link. Copy the full address, including its random ending, or
-choose Email this link. The recipient can enter a name and create a passkey
-or choose a provider. Check uses on the invite page. Revoke invite stops
+choose Email this link. The message includes the sign-in options and expiry.
+The recipient enters a name and creates a passkey or chooses a provider,
+then can set a display name and picture in Account. Check uses on the invite page. Revoke invite stops
 further joins.
 
-**Replace a lost phone.** If stolen, unlink its passkey first. Open the user
+**Replace a lost phone.** If someone stole it, unlink its passkey first. Open the user
 and choose Create sign-in link. Send it to the account holder. They can add
 a passkey or sign in with a provider and keep their account, access and tags.
 See [link lifetimes](ARCHITECTURE.md#invites-and-sign-in-links).

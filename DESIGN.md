@@ -141,7 +141,7 @@ Use locally bundled Source Sans 3 at 16 px for body text and 14 px for
 counts. Write “1 photo” or “203 photos”. Keep the same colour and photo
 size regardless of count.
 
-Dates use English in every locale. The viewer, slideshow and tile names
+`Intl.DateTimeFormat` uses `en-GB` in every locale. The viewer, slideshow and tile names
 show “12 February 2024”, the grid shows “March 2022”, and Details links
 the weekday, day and time to that day's photos. Separate file sizes from
 units with a space as in “457.8 KB”. Show the file name and keep its full
@@ -173,7 +173,8 @@ antialiasing.
 
 The atlas and staging canvas take 4 MiB each, two drawing surfaces take
 16,000,000 bytes and geometry takes under 1 KiB. Together these stay below
-24 MiB. After each effect the renderer deletes textures and buffers and
+24 MiB. This count excludes image decoding and driver allocations.
+After each effect the renderer deletes textures and buffers and
 removes the canvas.
 
 ## Layout checks

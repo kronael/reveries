@@ -50,7 +50,7 @@ start in best match order. A notice explains when description search is
 unavailable. No photos found offers Edit search.
 
 Photos (`/photos?q=`) fills the width with a grid. Its bar shows the count,
-Sort by outside album sessions and the server's title, such as “2024 · Tag
+Sort by outside selection and album sessions and the server's title, such as “2024 · Tag
 summer” or “11 February 2024”. The filter chip uses that title too. A copied
 link keeps the grid and date range. Paging reaches beyond 1,000 photos.
 Scroll or focus the slider on the right to see it. Dated lists show the month.
@@ -72,7 +72,7 @@ preference. Turning it off immediately hides boxes and raw model data and
 saves that choice. Ordinary names, trip labels and Text in the photo stay
 visible. See [visual design](DESIGN.md) for motion and device limits.
 
-Press `?` for this screen's shortcuts. A fine pointer also gives you a
+Press `?` for this screen's [shortcuts](packages/webapp/src/keys.ts). A fine pointer also gives you a
 Shortcuts button. On Home, `/` opens Search. The first arrow key focuses
 the first visible picture. Left and Right move along a row or the strip.
 Up and Down reach other rows, paging buttons and the strip. Enter opens.
@@ -165,7 +165,7 @@ returns to the selection.
 
 ## Sign-in and administration
 
-The server renders these pages. See [account and sharing tasks](FLOWS.md#sign-in-and-account).
+The server renders these [pages](go/internal/server/pages). See [account and sharing tasks](FLOWS.md#sign-in-and-account).
 
 - A private Home and `/auth/sign-in` offer a passkey on the public address
   and configured providers. Sign in with a password expands the form. It
