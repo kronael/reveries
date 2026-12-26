@@ -183,8 +183,8 @@ Paste the hash into the file as shown. A quoted password such as
 `"{PLAIN}secret"` also works until the user changes it in Account.
 Start the server, sign in and open Settings, then [Admin](FLOWS.md#user-flows).
 
-Without explicit rules, loopback clients can enter anonymously. **Behind a local
-proxy this can include every visitor.** Use `deny: all` or list the proxy's
+With users and a public filter, the default rules let loopback clients see the
+public view anonymously. **Behind a local proxy this can include every visitor.** Use `deny: all` or list the proxy's
 IPv4 networks in `server.auth.trustedProxies`. See [access rules](ARCHITECTURE.md#authentication-and-access-scope)
 for public filters, cookies and which routes stay open.
 
