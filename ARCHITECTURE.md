@@ -729,7 +729,9 @@ A comment is one `userAction` event with one target and one `comment` action
 whose value is 1 to 2,000 characters after trimming. The server sets `date`
 when the body has none and `user` from the verified request, and writes the
 fields in the order `type`, `id`, `date`, `targetIds`, `actions`, `user`; a
-request without a username stores no `user`. `removeComment` carries the
+request without a username stores no `user`. The date is UTC with milliseconds.
+`user` is the one key outside HomeGallery's event shape: HomeGallery applies only
+`addTag` and `removeTag`, so it reads past a comment line. `removeComment` carries the
 comment's event id, 403 unless the request's username equals that comment's
 `user`, 404 for an id the target does not have; the file keeps both lines. A
 comment event with a second action or target is 400. `events.Comments`
