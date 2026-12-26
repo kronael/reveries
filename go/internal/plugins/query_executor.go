@@ -19,11 +19,6 @@ type QueryPlugin interface {
 	Order() float64
 }
 
-// QueryTexter adds text to what a bare word in a query is matched against.
-type QueryTexter interface {
-	QueryText(entry *query.Entry) string
-}
-
 // QueryTransformer adds rewrite rules that run after the built in ones.
 type QueryTransformer interface {
 	QueryTransformRules() []query.TransformRule
@@ -82,21 +77,6 @@ func (executor *QueryExecutor) TransformRules() []query.TransformRule {
 		}
 	}
 	return rules
-}
-
-// ComposeText renders the searchable text of an entry: the base text followed
-// by every plugin's contribution, separated by spaces.
-//
-// The separator is added even when no plugin contributes, so the result of a
-// bare executor ends with a space.
-func (executor *QueryExecutor) ComposeText(base string, entry *query.Entry) string {
-	texts := []string{}
-	for _, plugin := range executor.plugins {
-		if texter, ok := plugin.(QueryTexter); ok {
-			texts = append(texts, texter.QueryText(entry))
-		}
-	}
-	return base + " " + strings.Join(texts, " ")
 }
 
 func (executor *QueryExecutor) claim(
@@ -229,7 +209,8 @@ func (executor *QueryExecutor) Execute(
 				if err != nil {
 					return "", err
 				}
-				read, readText = entry, executor.ComposeText(base, entry)
+				// A word that ends in a space matches the last word of the text.
+				read, readText = entry, base+" "
 			}
 			return readText, nil
 		},

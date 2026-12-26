@@ -102,10 +102,9 @@ func TestRegistryReadsWhileReplacingServices(t *testing.T) {
 				URL:        "https://gallery.test/plugin",
 				Descriptor: RemoteDescriptor{Name: "remote", Version: version},
 			}
-			plugin := &Plugin{Name: "remote", Version: version}
 			registry.mu.Lock()
 			defer registry.mu.Unlock()
-			return registry.registerPluginLocked(plugin, service)
+			return registry.registerServiceLocked(service)
 		}
 		if err := replace("0"); err != nil {
 			t.Fatal(err)
@@ -154,10 +153,7 @@ func TestConcurrentCacheWritesKeepTheLatestRegistry(t *testing.T) {
 				Schemas: map[string]map[string]any{"objects": {"type": "object"}},
 			}
 			registry.mu.Lock()
-			err := registry.registerPluginLocked(
-				&Plugin{Name: "remote", Version: fmt.Sprint(version)},
-				service,
-			)
+			err := registry.registerServiceLocked(service)
 			registry.mu.Unlock()
 			if err != nil {
 				t.Fatal(err)

@@ -20,13 +20,6 @@ type basePlugin struct {
 func (plugin basePlugin) Name() string   { return plugin.name }
 func (plugin basePlugin) Order() float64 { return plugin.order }
 
-type texterPlugin struct {
-	basePlugin
-	text string
-}
-
-func (plugin texterPlugin) QueryText(*query.Entry) string { return plugin.text }
-
 type transformerPlugin struct {
 	basePlugin
 	rules []query.TransformRule
@@ -112,21 +105,6 @@ func TestQueryExecutorPreservesRegistrationOrderOnTies(t *testing.T) {
 	})
 	if got := pluginNamesOf(executor); !reflect.DeepEqual(got, []string{"a", "b", "c"}) {
 		t.Errorf("order = %v, want registration order", got)
-	}
-}
-
-func TestQueryExecutorComposesText(t *testing.T) {
-	executor := NewQueryExecutor()
-	executor.AddQueryPlugins([]QueryPlugin{
-		texterPlugin{basePlugin{"late", 20}, "late"},
-		texterPlugin{basePlugin{"early", 10}, "early"},
-		basePlugin{"quiet", 15},
-	})
-	if got := executor.ComposeText("base", nil); got != "base early late" {
-		t.Errorf("text = %q", got)
-	}
-	if got := NewQueryExecutor().ComposeText("base", nil); got != "base " {
-		t.Errorf("bare text = %q, want the separator kept", got)
 	}
 }
 
@@ -225,20 +203,6 @@ func TestQueryExecutorRunsEveryPhase(t *testing.T) {
 	}
 	if got := idsOf(entries); !slices.Equal(got, []string{"a", "b", "c"}) {
 		t.Errorf("the caller's entries were reordered: %v", got)
-	}
-}
-
-func TestQueryExecutorSeesPluginText(t *testing.T) {
-	executor := NewQueryExecutor()
-	executor.AddQueryPlugins([]QueryPlugin{
-		texterPlugin{basePlugin{"extra", 0}, "zebra"},
-	})
-	result, err := executor.Execute(
-		context.Background(), decodeEntries(t, executorEntries...), "zebra",
-		queryContextOf(func(*query.Node, string) (bool, error) { return false, nil }),
-	)
-	if err != nil || len(result.Entries) != 3 {
-		t.Errorf("entries = %v, err = %v", result, err)
 	}
 }
 

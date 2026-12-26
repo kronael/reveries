@@ -6,18 +6,13 @@ import (
 	"unicode/utf8"
 )
 
-type Token struct {
-	Type       string `json:"type"`
-	Value      string `json:"value"`
-	Text       string `json:"text"`
-	Offset     int    `json:"offset"`
-	LineBreaks int    `json:"lineBreaks"`
-	Line       int    `json:"line"`
-	Col        int    `json:"col"`
-}
-
-func (token *Token) String() string {
-	return token.Value
+type token struct {
+	kind   string
+	value  string
+	text   string
+	offset int
+	line   int
+	col    int
 }
 
 type lexer struct {
@@ -49,7 +44,7 @@ func newLexer(text string) *lexer {
 // next reads a token, or nil at the end of the text. Text that is no token
 // comes as one "bad" token of its first rune, which no rule of the grammar
 // takes, so the parser reports it only when nothing before it is wrong.
-func (lexer *lexer) next() *Token {
+func (lexer *lexer) next() *token {
 	if lexer.index == len(lexer.buffer) {
 		return nil
 	}
@@ -58,14 +53,14 @@ func (lexer *lexer) next() *Token {
 	if tokenType == "" {
 		_, size := firstRune(lexer.buffer[start:])
 		text := lexer.buffer[start : start+size]
-		token := lexer.makeToken("bad", text, text, start)
+		bad := lexer.makeToken("bad", text, text)
 		lexer.index = len(lexer.buffer)
-		return token
+		return bad
 	}
 	text := lexer.buffer[start:end]
-	token := lexer.makeToken(tokenType, value, text, start)
+	read := lexer.makeToken(tokenType, value, text)
 	lexer.advance(text)
-	return token
+	return read
 }
 
 func (lexer *lexer) match() (string, int, string) {
@@ -186,16 +181,9 @@ func isValueDelimiter(value rune) bool {
 	return strings.ContainsRune(" \t\n\r:=<>!()[],", value)
 }
 
-func (lexer *lexer) makeToken(tokenType, value, text string, _ int) *Token {
-	return &Token{
-		Type:       tokenType,
-		Value:      value,
-		Text:       text,
-		Offset:     lexer.offset,
-		LineBreaks: strings.Count(text, "\n"),
-		Line:       lexer.line,
-		Col:        lexer.col,
-	}
+func (lexer *lexer) makeToken(kind, value, text string) *token {
+	return &token{kind: kind, value: value, text: text,
+		offset: lexer.offset, line: lexer.line, col: lexer.col}
 }
 
 func (lexer *lexer) advance(text string) {

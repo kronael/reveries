@@ -160,16 +160,13 @@ func LoadServicesInto(
 				continue
 			}
 		}
-		plugin := &Plugin{
-			Name: service.Descriptor.Name, Version: service.Descriptor.Version,
-		}
 		registry.mu.Lock()
 		registerErr := registry.validateCapabilitiesLocked(service)
 		if registerErr == nil {
-			registerErr = registry.registerPluginLocked(plugin, service)
+			registerErr = registry.registerServiceLocked(service)
 		}
 		if registerErr != nil {
-			registry.recordFailureLocked("service", plugin, address, registerErr)
+			registry.recordFailureLocked("service", service, address, registerErr)
 		}
 		registry.mu.Unlock()
 	}
@@ -536,18 +533,9 @@ func validateDescriptor(descriptor RemoteDescriptor, address string) error {
 }
 
 func (registry *ExtensionRegistry) validateCapabilitiesLocked(service *RemoteService) error {
-	for _, registered := range registry.plugins {
-		if registered.Plugin.Name == service.Descriptor.Name {
-			replacing := false
-			for _, current := range registry.services {
-				if current.Descriptor.Name == service.Descriptor.Name && current.URL == service.URL {
-					replacing = true
-					break
-				}
-			}
-			if replacing {
-				break
-			}
+	for _, registered := range registry.services {
+		if registered.Descriptor.Name == service.Descriptor.Name && registered.URL != service.URL {
+			// registerServiceLocked refuses the name.
 			return nil
 		}
 	}

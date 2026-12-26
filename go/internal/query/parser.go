@@ -34,7 +34,7 @@ var emptyQuery = &Node{
 }
 
 type parser struct {
-	tokens     []*Token
+	tokens     []*token
 	at         int
 	conditions int
 	// line and col are the end of the query.
@@ -55,8 +55,8 @@ func Parse(text string) (node *Node, err error) {
 	}
 	p := &parser{}
 	lexer := newLexer(text)
-	for token := lexer.next(); token != nil; token = lexer.next() {
-		p.tokens = append(p.tokens, token)
+	for next := lexer.next(); next != nil; next = lexer.next() {
+		p.tokens = append(p.tokens, next)
 	}
 	p.line, p.col = lexer.line, lexer.col
 	defer func() {
@@ -71,17 +71,17 @@ func Parse(text string) (node *Node, err error) {
 	return p.query(), nil
 }
 
-// fail stops the parse at token, or at the end of the query when it is nil.
-func (p *parser) fail(token *Token, what string) {
+// fail stops the parse at a token, or at the end of the query when it is nil.
+func (p *parser) fail(at *token, what string) {
 	line, col := p.line, p.col
-	if token != nil {
-		line, col = token.Line, token.Col
+	if at != nil {
+		line, col = at.line, at.col
 	}
 	panic(syntaxError(fmt.Sprintf("%s at line %d, column %d", what, line, col)))
 }
 
-func (p *parser) unexpected(token *Token) {
-	p.fail(token, fmt.Sprintf("unexpected %q", Excerpt(token.Text, 40)))
+func (p *parser) unexpected(at *token) {
+	p.fail(at, fmt.Sprintf("unexpected %q", Excerpt(at.text, 40)))
 }
 
 // Excerpt is text, or its first most runes and "..." when it is longer.
@@ -98,12 +98,12 @@ func Excerpt(text string, most int) string {
 
 func (p *parser) peek(ahead int) string {
 	if p.at+ahead < len(p.tokens) {
-		return strings.ToLower(p.tokens[p.at+ahead].Type)
+		return strings.ToLower(p.tokens[p.at+ahead].kind)
 	}
 	return ""
 }
 
-func (p *parser) take(kinds ...string) *Token {
+func (p *parser) take(kinds ...string) *token {
 	kind := p.peek(0)
 	for _, want := range kinds {
 		if kind != "" && kind == strings.ToLower(want) {
@@ -160,28 +160,28 @@ func (p *parser) order() *Node {
 	p.space()
 	p.sameCase(order, p.take("by"))
 	p.take("ws")
-	node := &Node{Type: "orderBy", HasValue: true, Direction: false, HasDirection: true, Col: order.Col, Offset: order.Offset}
+	node := &Node{Type: "orderBy", HasValue: true, Direction: false, HasDirection: true, Col: order.col, Offset: order.offset}
 	if count := p.peek(0); count == "count" {
 		function := p.take("count")
-		node.Value = &Node{Type: "orderFn", Function: function.Value, HasFunction: true, Value: p.argument().Value, HasValue: true, Col: function.Col}
+		node.Value = &Node{Type: "orderFn", Function: function.value, HasFunction: true, Value: p.argument().value, HasValue: true, Col: function.col}
 	} else {
 		key := p.take("identifier")
-		node.Value = valueText("orderKey", key.Value, key.Col)
+		node.Value = valueText("orderKey", key.value, key.col)
 	}
 	if direction := p.after(); direction == "asc" || direction == "desc" {
 		p.take("ws")
-		node.Direction = strings.ToLower(p.take("asc", "desc").Value)
+		node.Direction = strings.ToLower(p.take("asc", "desc").value)
 	}
 	return node
 }
 
-func (p *parser) sameCase(left, right *Token) {
-	if (strings.ToUpper(left.Value) == left.Value) != (strings.ToUpper(right.Value) == right.Value) {
+func (p *parser) sameCase(left, right *token) {
+	if (strings.ToUpper(left.value) == left.value) != (strings.ToUpper(right.value) == right.value) {
 		p.unexpected(right)
 	}
 }
 
-func (p *parser) argument() *Token {
+func (p *parser) argument() *token {
 	p.space()
 	p.take("lparen")
 	p.space()
@@ -224,10 +224,10 @@ func (p *parser) not() *Node {
 	not := p.take("not")
 	if p.after() == "lparen" {
 		p.space()
-		return valueNode("not", p.group().Value.(*Node), not.Col)
+		return valueNode("not", p.group().Value.(*Node), not.col)
 	}
 	p.take("ws")
-	return valueNode("not", p.not(), not.Col)
+	return valueNode("not", p.not(), not.col)
 }
 
 func (p *parser) group() *Node {
@@ -236,14 +236,14 @@ func (p *parser) group() *Node {
 	inner := p.terms()
 	p.space()
 	p.take("rparen")
-	return valueNode("paren", inner, open.Col)
+	return valueNode("paren", inner, open.col)
 }
 
 var comparisonKinds = []string{"le", "ge", "ne", "eq", "lt", "gt", "tilde"}
 
 func (p *parser) compare(node *Node) *Node {
 	p.space()
-	node.Operation, node.HasOperation = p.take(comparisonKinds...).Value, true
+	node.Operation, node.HasOperation = p.take(comparisonKinds...).value, true
 	p.space()
 	node.Value, node.HasValue = p.value(true), true
 	return node
@@ -260,22 +260,22 @@ func (p *parser) expression() *Node {
 	switch first {
 	case "count":
 		function := p.take("count")
-		return p.compare(&Node{Type: "cmpFn", Function: "count", HasFunction: true, Key: p.argument().Value, HasKey: true, Col: function.Col})
+		return p.compare(&Node{Type: "cmpFn", Function: "count", HasFunction: true, Key: p.argument().value, HasKey: true, Col: function.col})
 	case "exists":
 		function := p.take("exists")
-		return &Node{Type: "existsFn", Key: p.argument().Value, HasKey: true, Col: function.Col}
+		return &Node{Type: "existsFn", Key: p.argument().value, HasKey: true, Col: function.col}
 	case "identifier":
 		if p.peek(1) == "colon" {
 			key := p.take("identifier")
 			p.at++
-			return &Node{Type: "keyValue", Key: key.Value, HasKey: true, Value: p.value(true), HasValue: true, Col: key.Col}
+			return &Node{Type: "keyValue", Key: key.value, HasKey: true, Value: p.value(true), HasValue: true, Col: key.col}
 		}
 		at := p.at
 		key := p.take("identifier")
 		next := p.after()
 		for _, kind := range comparisonKinds {
 			if next == kind {
-				return p.compare(&Node{Type: "cmp", Key: key.Value, HasKey: true, Col: key.Col})
+				return p.compare(&Node{Type: "cmp", Key: key.value, HasKey: true, Col: key.col})
 			}
 		}
 		if p.peek(0) == "ws" && (next == "in" || next == "inop" || next == "all") {
@@ -287,8 +287,8 @@ func (p *parser) expression() *Node {
 	return p.value(false)
 }
 
-func (p *parser) membership(key *Token) *Node {
-	node := &Node{Type: "inList", Key: key.Value, HasKey: true, HasValue: true, Col: key.Col}
+func (p *parser) membership(key *token) *Node {
+	node := &Node{Type: "inList", Key: key.value, HasKey: true, HasValue: true, Col: key.col}
 	if p.peek(0) == "all" {
 		all := p.take("all")
 		p.take("ws")
@@ -334,12 +334,12 @@ func (p *parser) membership(key *Token) *Node {
 func (p *parser) value(colons bool) *Node {
 	if p.peek(0) == "text" {
 		text := p.take("text")
-		return valueText("text", text.Value, text.Col)
+		return valueText("text", text.value, text.col)
 	}
 	first := p.at
 	for p.peek(0) == "slash" || p.peek(0) == "identifier" && (p.peek(1) == "identifier" || p.peek(1) == "value" || p.peek(1) == "slash") ||
 		colons && p.peek(0) == "identifier" && p.peek(1) == "colon" {
-		if p.take("slash", "identifier").Type == "slash" {
+		if p.take("slash", "identifier").kind == "slash" {
 			continue
 		}
 		if colons = colons && p.peek(0) == "colon"; colons {
@@ -349,7 +349,7 @@ func (p *parser) value(colons bool) *Node {
 	p.take("identifier", "value")
 	var text strings.Builder
 	for _, token := range p.tokens[first:p.at] {
-		text.WriteString(token.Value)
+		text.WriteString(token.value)
 	}
-	return valueText("value", text.String(), p.tokens[first].Col)
+	return valueText("value", text.String(), p.tokens[first].col)
 }

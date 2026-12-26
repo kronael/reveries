@@ -1,210 +1,79 @@
 package query
 
 import (
-	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
-	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
 
-func marshalNode(node *Node) ([]byte, error) {
-	var buffer bytes.Buffer
-	buffer.WriteByte('{')
-	first := true
-	write := func(name string, value any) error {
-		var nameBuf, valueBuf bytes.Buffer
-		nameEnc := json.NewEncoder(&nameBuf)
-		nameEnc.SetEscapeHTML(false)
-		if err := nameEnc.Encode(name); err != nil {
-			return err
-		}
-		var err error
-		if child, ok := value.(*Node); ok {
-			encoded, encodeErr := marshalNode(child)
-			err = encodeErr
-			valueBuf.Write(encoded)
-		} else if children, ok := value.([]*Node); ok {
-			valueBuf.WriteByte('[')
+// dump writes a parsed tree with what each node holds: its type, then its key,
+// operator, function, direction and value, its order, and its column.
+func dump(value any) string {
+	node, isNode := value.(*Node)
+	if !isNode {
+		if children, ok := value.([]*Node); ok {
+			texts := make([]string, len(children))
 			for index, child := range children {
-				if index > 0 {
-					valueBuf.WriteByte(',')
-				}
-				encoded, encodeErr := marshalNode(child)
-				if encodeErr != nil {
-					return encodeErr
-				}
-				valueBuf.Write(encoded)
+				texts[index] = dump(child)
 			}
-			valueBuf.WriteByte(']')
-		} else {
-			valueEnc := json.NewEncoder(&valueBuf)
-			valueEnc.SetEscapeHTML(false)
-			err = valueEnc.Encode(value)
+			return "[" + strings.Join(texts, " ") + "]"
 		}
-		if err != nil {
-			return err
-		}
-		if !first {
-			buffer.WriteByte(',')
-		}
-		first = false
-		buffer.Write(bytes.TrimSuffix(nameBuf.Bytes(), []byte{'\n'}))
-		buffer.WriteByte(':')
-		buffer.Write(bytes.TrimSuffix(valueBuf.Bytes(), []byte{'\n'}))
-		return nil
+		return fmt.Sprintf("%#v", value)
 	}
-	if err := write("type", node.Type); err != nil {
-		return nil, err
-	}
-	switch node.Type {
-	case "query":
-		if node.HasValue {
-			if err := write("value", node.Value); err != nil {
-				return nil, err
-			}
-		}
-		if node.HasOrderBy {
-			if err := write("orderBy", node.OrderBy); err != nil {
-				return nil, err
-			}
-		}
-	case "keyValue", "inList", "inRange", "allIn":
-		if err := write("key", node.Key); err != nil {
-			return nil, err
-		}
-		if err := write("value", node.Value); err != nil {
-			return nil, err
-		}
-	case "cmp":
-		if err := write("key", node.Key); err != nil {
-			return nil, err
-		}
-		if err := write("op", node.Operation); err != nil {
-			return nil, err
-		}
-		if err := write("value", node.Value); err != nil {
-			return nil, err
-		}
-	case "cmpFn":
-		if err := write("fn", node.Function); err != nil {
-			return nil, err
-		}
-		if err := write("key", node.Key); err != nil {
-			return nil, err
-		}
-		if err := write("op", node.Operation); err != nil {
-			return nil, err
-		}
-		if err := write("value", node.Value); err != nil {
-			return nil, err
-		}
-	case "existsFn":
-		if err := write("key", node.Key); err != nil {
-			return nil, err
-		}
-	case "orderBy":
-		if err := write("value", node.Value); err != nil {
-			return nil, err
-		}
-		if err := write("direction", node.Direction); err != nil {
-			return nil, err
-		}
-	case "orderFn":
-		if err := write("fn", node.Function); err != nil {
-			return nil, err
-		}
-		if err := write("value", node.Value); err != nil {
-			return nil, err
-		}
-	default:
-		if node.HasFunction {
-			if err := write("fn", node.Function); err != nil {
-				return nil, err
-			}
-		}
-		if node.HasKey {
-			if err := write("key", node.Key); err != nil {
-				return nil, err
-			}
-		}
-		if node.HasOperation {
-			if err := write("op", node.Operation); err != nil {
-				return nil, err
-			}
-		}
-		if node.HasValue {
-			if err := write("value", node.Value); err != nil {
-				return nil, err
-			}
+	text := node.Type
+	for _, part := range []struct {
+		has   bool
+		value string
+	}{{node.HasFunction, node.Function}, {node.HasKey, node.Key}, {node.HasOperation, node.Operation}} {
+		if part.has {
+			text += " " + part.value
 		}
 	}
-	if err := write("col", node.Col); err != nil {
-		return nil, err
+	if node.HasDirection {
+		text += fmt.Sprintf(" %v", node.Direction)
 	}
-	buffer.WriteByte('}')
-	return buffer.Bytes(), nil
+	if node.HasValue {
+		text += " " + dump(node.Value)
+	}
+	if node.HasOrderBy {
+		text += " order " + dump(node.OrderBy)
+	}
+	return fmt.Sprintf("(%s @%d)", text, node.Col)
 }
 
 func TestParseCorpus(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		input string
-		raw   string
-		text  string
-	}{
-		{"foo", `{"type":"query","value":{"type":"value","value":"foo","col":1},"col":1}`, "foo"},
-		{"foo or bar baz", `{"type":"query","value":{"type":"terms","value":[{"type":"or","value":[{"type":"value","value":"foo","col":1},{"type":"value","value":"bar","col":8}],"col":1},{"type":"value","value":"baz","col":12}],"col":1},"col":1}`, "terms(or(foo, bar), baz)"},
-		{"foo bar or baz", `{"type":"query","value":{"type":"terms","value":[{"type":"value","value":"foo","col":1},{"type":"or","value":[{"type":"value","value":"bar","col":5},{"type":"value","value":"baz","col":12}],"col":5}],"col":1},"col":1}`, "terms(foo, or(bar, baz))"},
-		{"not(foo bar)", `{"type":"query","value":{"type":"not","value":{"type":"terms","value":[{"type":"value","value":"foo","col":5},{"type":"value","value":"bar","col":9}],"col":5},"col":1},"col":1}`, "not(terms(foo, bar))"},
-		{"order by date", `{"type":"query","orderBy":{"type":"orderBy","value":{"type":"orderKey","value":"date","col":10},"direction":false,"col":1},"col":1}`, "orderBy(date)"},
-		{"foo order by COUNT(date) DESC", `{"type":"query","value":{"type":"value","value":"foo","col":1},"orderBy":{"type":"orderBy","value":{"type":"orderFn","fn":"COUNT","value":"date","col":14},"direction":"desc","col":5},"col":1}`, "foo orderBy(COUNT(date)) desc"},
-		{"tag all in (\"a b\", c)", `{"type":"query","value":{"type":"allIn","key":"tag","value":[{"type":"text","value":"a b","col":13},{"type":"value","value":"c","col":20}],"col":1},"col":1}`, `tag all in ("a b", c)`},
-		{"size>=10", `{"type":"query","value":{"type":"cmp","key":"size","op":">=","value":{"type":"value","value":"10","col":7},"col":1},"col":1}`, "size >= 10"},
-		{"COUNT(face) != 2", `{"type":"query","value":{"type":"cmpFn","fn":"count","key":"face","op":"!=","value":{"type":"value","value":"2","col":16},"col":1},"col":1}`, "count(face) != 2"},
-		{"exists(tag)", `{"type":"query","value":{"type":"existsFn","key":"tag","col":1},"col":1}`, "exists(tag)"},
-		{"x in [a : z]", `{"type":"query","value":{"type":"inRange","key":"x","value":[{"type":"value","value":"a","col":7},{"type":"value","value":"z","col":11}],"col":1},"col":1}`, "x in [a : z]"},
-		{"🌌 foo", `{"type":"query","value":{"type":"terms","value":[{"type":"value","value":"🌌","col":1},{"type":"value","value":"foo","col":4}],"col":1},"col":1}`, "terms(🌌, foo)"},
-		{"\"a\nb\" c", "{\"type\":\"query\",\"value\":{\"type\":\"terms\",\"value\":[{\"type\":\"text\",\"value\":\"a\\nb\",\"col\":1},{\"type\":\"value\",\"value\":\"c\",\"col\":4}],\"col\":1},\"col\":1}", "terms(\"a\nb\", c)"},
-		{"a1", `{"type":"query","value":{"type":"value","value":"a1","col":1},"col":1}`, "a1"},
-		{"tag:a1", `{"type":"query","value":{"type":"keyValue","key":"tag","value":{"type":"value","value":"a1","col":5},"col":1},"col":1}`, "tag:a1"},
-		{"e\u0301", `{"type":"query","value":{"type":"value","value":"é","col":1},"col":1}`, "é"},
+	tests := map[string]string{
+		"foo":                           `(query (value "foo" @1) @1)`,
+		"foo or bar baz":                `(query (terms [(or [(value "foo" @1) (value "bar" @8)] @1) (value "baz" @12)] @1) @1)`,
+		"foo bar or baz":                `(query (terms [(value "foo" @1) (or [(value "bar" @5) (value "baz" @12)] @5)] @1) @1)`,
+		"not(foo bar)":                  `(query (not (terms [(value "foo" @5) (value "bar" @9)] @5) @1) @1)`,
+		"order by date":                 `(query order (orderBy false (orderKey "date" @10) @1) @1)`,
+		"foo order by COUNT(date) DESC": `(query (value "foo" @1) order (orderBy desc (orderFn COUNT "date" @14) @5) @1)`,
+		`tag all in ("a b", c)`:         `(query (allIn tag [(text "a b" @13) (value "c" @20)] @1) @1)`,
+		"size>=10":                      `(query (cmp size >= (value "10" @7) @1) @1)`,
+		"COUNT(face) != 2":              `(query (cmpFn count face != (value "2" @16) @1) @1)`,
+		"exists(tag)":                   `(query (existsFn tag @1) @1)`,
+		"x in [a : z]":                  `(query (inRange x [(value "a" @7) (value "z" @11)] @1) @1)`,
+		"🌌 foo":                         `(query (terms [(value "🌌" @1) (value "foo" @4)] @1) @1)`,
+		"\"a\nb\" c":                    `(query (terms [(text "a\nb" @1) (value "c" @4)] @1) @1)`,
+		"a1":                            `(query (value "a1" @1) @1)`,
+		"tag:a1":                        `(query (keyValue tag (value "a1" @5) @1) @1)`,
+		"e\u0301":                       "(query (value \"e\u0301\" @1) @1)",
+		"key:/foo://baz":                `(query (keyValue key (value "/foo://baz" @5) @1) @1)`,
 	}
 
-	for _, test := range tests {
-		t.Run(test.input, func(t *testing.T) {
-			t.Parallel()
-			ast, err := Parse(test.input)
-			if err != nil {
-				t.Fatal(err)
-			}
-			raw, err := marshalNode(ast)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(raw) != test.raw {
-				t.Fatalf("raw AST mismatch\n got: %s\nwant: %s", raw, test.raw)
-			}
-		})
-	}
-}
-
-func TestAmbiguousSlashParsesAsOneValue(t *testing.T) {
-	t.Parallel()
-
-	selected, err := Parse("key:/foo://baz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := marshalNode(selected)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := `{"type":"query","value":{"type":"keyValue","key":"key","value":{"type":"value","value":"/foo://baz","col":5},"col":1},"col":1}`
-	if string(raw) != want {
-		t.Fatalf("result mismatch: got %s, want %s", raw, want)
+	for input, want := range tests {
+		ast, err := Parse(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := dump(ast); got != want {
+			t.Errorf("%q\n got: %s\nwant: %s", input, got, want)
+		}
 	}
 }
 

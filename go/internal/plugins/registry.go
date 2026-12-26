@@ -7,25 +7,12 @@ import (
 	"sync"
 )
 
-// Plugin is the registered plugin metadata.
-type Plugin struct {
-	Name    string
-	Version string
-}
-
-// PluginContext holds a registered plugin and its initialization state.
-type PluginContext struct {
-	Plugin      *Plugin
-	Initialized bool
-}
-
 // ExtensionRegistry validates and collects HTTP plugin services in
 // registration order.
 type ExtensionRegistry struct {
 	mu          sync.RWMutex
 	cacheMutex  sync.Mutex
 	healthMutex sync.Mutex
-	plugins     []*PluginContext
 	services    []*RemoteService
 	failed      []ServiceStatus
 }
@@ -52,52 +39,28 @@ func (registry *ExtensionRegistry) RefreshHealth(ctx context.Context) {
 // failed. Callers use this for both CLI and HTTP data.
 func (registry *ExtensionRegistry) Catalog() []ServiceStatus {
 	registry.mu.RLock()
-	plugins := make([]*Plugin, len(registry.plugins))
-	for index, context := range registry.plugins {
-		plugins[index] = context.Plugin
-	}
-	remote := append([]*RemoteService(nil), registry.services...)
-	failed := append([]ServiceStatus(nil), registry.failed...)
-	registry.mu.RUnlock()
+	defer registry.mu.RUnlock()
 	result := []ServiceStatus{}
-	services := map[string]*RemoteService{}
-	for _, service := range remote {
-		services[service.Descriptor.Name] = service
+	for _, service := range registry.services {
+		result = append(result, statusForService(service))
 	}
-	for _, plugin := range plugins {
-		if service := services[plugin.Name]; service != nil {
-			result = append(result, statusForService(service))
-		}
-	}
-	result = append(result, failed...)
-	return result
+	return append(result, registry.failed...)
 }
 
-func (registry *ExtensionRegistry) registerPluginLocked(
-	plugin *Plugin,
-	service *RemoteService,
-) error {
-	for _, registered := range registry.plugins {
-		if registered.Plugin.Name != plugin.Name {
+func (registry *ExtensionRegistry) registerServiceLocked(service *RemoteService) error {
+	for index, current := range registry.services {
+		if current.Descriptor.Name != service.Descriptor.Name {
 			continue
 		}
-		if service != nil {
-			for index, current := range registry.services {
-				if current.Descriptor.Name == plugin.Name && current.URL == service.URL {
-					registry.services[index] = service
-					registered.Plugin = plugin
-					registry.dropServiceFailuresLocked(service.URL)
-					return nil
-				}
-			}
+		if current.URL != service.URL {
+			return fmt.Errorf("duplicate plugin name %s", service.Descriptor.Name)
 		}
-		return fmt.Errorf("duplicate plugin name %s", plugin.Name)
-	}
-	registry.plugins = append(registry.plugins, &PluginContext{Plugin: plugin, Initialized: true})
-	if service != nil {
+		registry.services[index] = service
 		registry.dropServiceFailuresLocked(service.URL)
-		registry.services = append(registry.services, service)
+		return nil
 	}
+	registry.dropServiceFailuresLocked(service.URL)
+	registry.services = append(registry.services, service)
 	return nil
 }
 
@@ -123,7 +86,7 @@ func (registry *ExtensionRegistry) PendingServices() []string {
 
 func (registry *ExtensionRegistry) recordFailureLocked(
 	kind string,
-	plugin *Plugin,
+	service *RemoteService,
 	address string,
 	err error,
 ) {
@@ -131,9 +94,9 @@ func (registry *ExtensionRegistry) recordFailureLocked(
 		registry.dropServiceFailuresLocked(address)
 	}
 	status := ServiceStatus{Kind: kind, URL: address, Error: err.Error(), RegistrationFailed: true}
-	if plugin != nil {
-		status.Name = plugin.Name
-		status.Version = plugin.Version
+	if service != nil {
+		status.Name = service.Descriptor.Name
+		status.Version = service.Descriptor.Version
 	}
 	registry.failed = append(registry.failed, status)
 }
