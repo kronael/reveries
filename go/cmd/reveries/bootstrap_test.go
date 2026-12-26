@@ -76,7 +76,7 @@ func TestBootstrapNamesTheListLikeTheSearchRoute(t *testing.T) {
 		if !reflect.DeepEqual(page, bootstrap.Page) {
 			t.Fatalf("%q: bootstrap = %+v, route = %+v", text, bootstrap.Page, page)
 		}
-		if text != "" && bootstrap.Page.Title != "Year 2025 · Tag beach" {
+		if text != "" && bootstrap.Page.Title != "2025 · Tag beach" {
 			t.Fatalf("title = %q", bootstrap.Page.Title)
 		}
 	}

@@ -48,6 +48,9 @@ func listTitle(text string, parsed *query.Node) string {
 	if root == nil {
 		return "All photos"
 	}
+	if date := dateTitle(root); date != "" {
+		return date
+	}
 	terms := []*query.Node{root}
 	if root.Type == "terms" {
 		terms = root.Value.([]*query.Node)
@@ -80,20 +83,14 @@ func termLabel(term *query.Node) string {
 		}
 		term = inner
 	}
-	if term.Type != "keyValue" && (term.Type != "cmp" || term.Operation != "=") {
-		return ""
+	if date := dateTitle(term); date != "" {
+		return date
 	}
-	node, _ := term.Value.(*query.Node)
-	if node == nil {
-		return ""
-	}
-	value, _ := node.Value.(string)
-	if node.Type != "value" && node.Type != "text" || value == "" {
+	value := termValue(term)
+	if value == "" {
 		return ""
 	}
 	switch term.Key {
-	case "year":
-		return "Year " + value
 	case "path":
 		return "Folder " + value
 	case "tag":
@@ -125,6 +122,44 @@ func termLabel(term *query.Node) string {
 		return stories.Title(value)
 	}
 	return ""
+}
+
+// termValue is the plain value a term asks its key to equal, or empty.
+func termValue(term *query.Node) string {
+	if term.Type != "keyValue" && (term.Type != "cmp" || term.Operation != "=") {
+		return ""
+	}
+	node, _ := term.Value.(*query.Node)
+	if node == nil || node.Type != "value" && node.Type != "text" {
+		return ""
+	}
+	value, _ := node.Value.(string)
+	return value
+}
+
+// dateTitle names the year, month or day that node asks for, or is empty.
+func dateTitle(node *query.Node) string {
+	terms := []*query.Node{node}
+	if node.Type == "terms" {
+		terms = node.Value.([]*query.Node)
+	}
+	keys := []string{"year", "month", "day"}
+	if len(terms) > len(keys) {
+		return ""
+	}
+	values := []string{}
+	for index, term := range terms {
+		if term.Key != keys[index] {
+			return ""
+		}
+		values = append(values, termValue(term))
+	}
+	last := len(values) - 1
+	date, err := time.Parse([]string{"2006", "2006-1", "2006-1-2"}[last], strings.Join(values, "-"))
+	if err != nil {
+		return ""
+	}
+	return date.Format([]string{"2006", "January 2006", "2 January 2006"}[last])
 }
 
 func dayQuery(date string) string {

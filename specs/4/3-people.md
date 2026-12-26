@@ -281,7 +281,7 @@ entry does (`go/internal/query/event_state.go:34-76`).
 - People `/browse/people`: year rows of person cards. A named card reads the
   name; an unnamed card reads Unnamed person. Both show a face.
 - Photos of an unnamed card: the bar reads the server's list title, such as
-  Year 2024 · Unnamed person, and the count.
+  2024 · Unnamed person, and the count.
   Actions hold Name this person when editing is enabled. The prompt asks for
   the name; Enter sends the event; the Tag panel's Tag changes show a failure
   and its Retry as for any tag write. The People rail then shows the name.

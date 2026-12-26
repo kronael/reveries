@@ -542,9 +542,9 @@ describe('basic browse', () => {
     const query = '(year:2024) (path:"Trips/Summer")'
     window.__homeGallery = {searchQuery: query,
       searchPage: {...searchPage([item({id: 'one'}), item({id: 'two', type: 'video', tags: []})]),
-        title: 'Year 2024 · Folder Trips/Summer'}}
+        title: '2024 · Folder Trips/Summer'}}
     renderGallery(`/photos?${new URLSearchParams({q: query})}`)
-    const chip = await screen.findByText('Year 2024 · Folder Trips/Summer')
+    const chip = await screen.findByText('2024 · Folder Trips/Summer')
     expect(chip.getAttribute('title')).toBe(query)
     expect(tile('one')!.getAttribute('aria-label')).toBe('Open photo from 1 June 2024, tagged summer')
     expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 June 2024')
