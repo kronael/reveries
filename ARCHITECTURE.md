@@ -843,7 +843,7 @@ A database reload projects these events over the base entries once, and every
 later projection starts from the result, so a tag write does not reapply
 them. A stored `removeTag` of the name wins. The tags reach neither the events
 file, `GET /api/events.json` nor XMP sidecars; `GET /api/database.json` carries
-them, so a fetched copy stores them.
+them.
 
 ### Trips derive from dates and coordinates once per database generation
 
@@ -885,10 +885,7 @@ date: projected entries list it in `appliedEventIds` and keep their
 database reloads and external events-file changes derive them again. Journey
 tags stay in memory and reach neither the events file, `GET /api/events.json`
 nor XMP sidecars; `GET /api/database.json` carries them like every projected
-tag. A fetched copy stores the projected person and journey tags in its local
-database. Local derivation uses the copied dates, coordinates and faces.
-A filtered copy can retain tags for groups or trips without enough entries to
-derive them locally. Projection decodes only the entries an event targets. At
+tag. Projection decodes only the entries an event targets. At
 100,000 synthetic entries with 250 trips, derivation takes 53.8 ms,
 projecting the journey events 596.5 ms and a full database reload 2.65 s on a
 host at load 3 (`TestJourneyReloadLatency`, gated on derivation under 1 s).
