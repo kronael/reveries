@@ -8,7 +8,6 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"github.com/kronael/reveries/go/internal/common"
 	"github.com/kronael/reveries/go/internal/query"
 )
 
@@ -222,7 +221,7 @@ func (executor *QueryExecutor) Execute(
 	parsed, err := parse(text)
 	if err != nil {
 		return nil, &QueryError{
-			Message: "Failed to parse query '" + text + "': " + common.JSError(err),
+			Message: "Failed to parse query '" + text + "': Error: " + err.Error(),
 			Cause:   err,
 		}
 	}

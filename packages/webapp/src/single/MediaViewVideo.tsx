@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import type { Entry } from '../api/models'
 import { getHigherPreviewUrl } from '../utils/preview'
-import { usePreviewSize } from './usePreviewSize'
+import useBodyDimensions from '../utils/useBodyDimensions'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 interface Props {
@@ -14,7 +14,8 @@ export function MediaViewVideo({media, dispatch}: Props) {
   const [error, setError] = useState('')
   const ref = useRef<HTMLVideoElement>(null)
   const start = useRef<{x: number, y: number} | null>(null)
-  const previewSize = usePreviewSize()
+  const {height, width} = useBodyDimensions()
+  const previewSize = Math.max(width, height) * (window.devicePixelRatio || 1)
   const preview = media.previews.find((value: string) => value.includes('video-preview'))
   const url = preview ? toAbsoluteUrl(`files/${preview}`) : ''
   async function play() {

@@ -100,7 +100,7 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 		gallery.logf("Failed to filter database with query %q: %s",
 			display, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest,
-			"Failed to filter database with query '"+display+"': "+common.JSError(err))
+			"Failed to filter database with query '"+display+"': Error: "+err.Error())
 		return
 	}
 	entries := rawEntries(selected)

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 
 import { getLowerPreviewUrl } from '../utils/preview'
-import { usePreviewSize } from "./usePreviewSize";
+import useBodyDimensions from '../utils/useBodyDimensions'
 import { useClientRect } from '../utils/useClientRect'
 import { MediaAnnotations } from "./MediaAnnotations";
 import { useAppConfig } from "../config/useAppConfig";
@@ -18,7 +18,8 @@ export const MediaViewImage = (props) => {
 
   const { media, prev, next, showAnnotations, zoomFactor = 1 } = props;
   const { previews } = props.media;
-  const previewSize = usePreviewSize()
+  const {height, width} = useBodyDimensions()
+  const previewSize = Math.max(width, height) * (window.devicePixelRatio || 1)
   const smallUrl = getLowerPreviewUrl(previews, previewSize / 4) || ''
 
   const downloadableIndices = useMemo(() => {

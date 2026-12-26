@@ -26,7 +26,13 @@ import (
 	"github.com/kronael/reveries/go/internal/storage"
 )
 
-const defaultToolTimeout = 30 * time.Second
+const (
+	defaultToolTimeout = 30 * time.Second
+	// ExifSuffix is the storage suffix of extracted exif data.
+	ExifSuffix = "exif.json"
+	// RawPreviewExifSuffix is the storage suffix of exif data read from a raw preview.
+	RawPreviewExifSuffix = "raw-preview-exif.json"
+)
 
 // CommandRunner executes an owned native media command and returns stdout.
 type CommandRunner interface {
