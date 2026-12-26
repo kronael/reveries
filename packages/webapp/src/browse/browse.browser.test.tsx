@@ -328,10 +328,10 @@ describe('basic browse', () => {
     expect(screen.queryByRole('button', {name: 'Years'})).toBeNull()
   })
 
-  /** Years opens Home unless a category carries a query. */
+  /** Years opens Home, without the search a category carries. */
   it.each([
     ['/browse/albums', '/'],
-    ['/browse/albums?q=tag%3Asummer', '/browse/years?q=tag%3Asummer'],
+    ['/browse/albums?q=tag%3Asummer', '/'],
     ['/browse/years', '/'],
   ])('opens Years from %s at %s', async (path, target) => {
     renderGallery(path)

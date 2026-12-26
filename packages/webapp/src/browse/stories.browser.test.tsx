@@ -186,7 +186,8 @@ describe('a search as stories', () => {
     await waitFor(() => expect(url()).toBe('/browse/stories'))
   })
 
-  it.each(['/photos', '/view/first?q=dog', '/photos?q=path%3A%22Trash%22+order+by+date+asc'])('offers no stories button on %s', async path => {
+  it.each(['/photos', '/view/first?q=dog', '/photos?q=path%3A%22Trash%22+order+by+date+asc',
+    `/photos?q=${encodeURIComponent(june)}`])('offers no stories button on %s', async path => {
     library()
     renderGallery(path)
     await screen.findByRole('button', {name: 'Play slideshow'})

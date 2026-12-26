@@ -47,8 +47,8 @@ export function NavBar({children}: {children?: ReactNode}) {
       <SortControl />
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
-      {route.query && page.total > 0 && ['', 'search', 'photos', 'faces'].includes(route.name) && canBrowse('stories') &&
-        !/^\(?path:"Trash"/.test(route.query) &&
+      {route.query && !page.story && page.total > 0 && ['', 'search', 'photos', 'faces'].includes(route.name) &&
+        canBrowse('stories') && !/^\(?path:"Trash"/.test(route.query) &&
         <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}

@@ -9,7 +9,7 @@ interface CategoriesProps {
 }
 
 export function Categories({rows, category}: CategoriesProps) {
-  const {route, go, position, locationKey, finishRestore} = useAppContext()
+  const {go, position, locationKey, finishRestore} = useAppContext()
   const ref = useRef<HTMLElement>(null)
   const focused = useRef('')
   useLayoutEffect(() => {
@@ -21,13 +21,8 @@ export function Categories({rows, category}: CategoriesProps) {
   return <nav ref={ref} className="categories" data-position="categories" aria-label="Photo categories">
     {rows.filter(row => row.key !== 'users').map(row =>
       <button key={row.key} data-focus={`category:${row.key}`}
-        aria-current={category === row.key ? 'page' : undefined} onClick={() => {
-          const scoped = route.category && route.query
-          const path = row.key === 'all' ? photosPath(route.category ? route.query : row.query)
-            : row.key === 'years' && !scoped ? '/'
-            : `/browse/${row.key}${scoped ? `?${new URLSearchParams({q: route.query})}` : ''}`
-          go(path)
-        }}>
+        aria-current={category === row.key ? 'page' : undefined} onClick={() => go(row.key === 'all'
+          ? photosPath(row.query) : row.key === 'years' ? '/' : `/browse/${row.key}`)}>
         {row.title}
       </button>)}
   </nav>
