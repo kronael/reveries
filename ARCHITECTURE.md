@@ -1186,7 +1186,7 @@ release has final acceptance.
 
 | Command | Source-defined scope |
 | --- | --- |
-| `make test` | Harness units, race-enabled Go units, browser utility units, model-free Python units, and migration tests |
+| `make test` | Race-enabled Go units, browser utility units, model-free Python units, and migration tests |
 | `make test-components` | Mounted React component tests |
 | `make e2e-local` | Three disposable whole flows with fresh imports, auth, prefix, source watch, tags, MCP, restart, and browser checks |
 | `make test-all` | Build, fast tests, server latency, component tests, disposable whole flows, real-model tests, and the model pipeline |

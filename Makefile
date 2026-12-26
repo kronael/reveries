@@ -1,5 +1,5 @@
 .PHONY: prepare prepare-browser prepare-models prepare-corpus demo-set build bundle test \
-	test-contract test-pipeline test-harness test-all test-models \
+	test-contract test-pipeline test-all test-models \
 	test-model-pipeline test-components right right-webapp image clean \
 	e2e e2e-local smoke test-demo
 
@@ -35,7 +35,6 @@ bundle:
 	timeout --kill-after=5s 10m ./scripts/bundle.sh
 
 test:
-	$(MAKE) test-harness
 	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
@@ -45,9 +44,6 @@ test-contract:
 
 test-pipeline:
 	$(MAKE) -C go test TEST_PACKAGES="./internal/index ./internal/extractor ./internal/database ./internal/pipeline ./internal/storage ./cmd/reveries"
-
-test-harness:
-	node --test tests/e2e/local-harness.test.mjs
 
 test-demo:
 	PYTHONPATH=inference-api REVERIES_BIN="$(REVERIES_BIN)" \

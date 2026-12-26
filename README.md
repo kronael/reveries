@@ -61,7 +61,7 @@ make test
 make right
 ```
 
-`make test` runs independent harness, race-enabled Go, browser utility,
+`make test` runs race-enabled Go, browser utility,
 model-free inference, and migration tests. The root targets also cover strict
 Go, Python, and React checks, component tests, and disposable whole flows.
 `make test-all` adds the build, server latency, component, whole-flow,
