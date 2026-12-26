@@ -36,14 +36,16 @@ describe('media elements', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  /** An unknown photo shows the server's message, not its JSON body. */
-  it('shows the api error message when the photo is missing', async () => {
+  /** A link to a photo that is gone or hidden says so once; loading it again cannot help. */
+  it('says once that a missing photo is not found, without Retry', async () => {
     window.__homeGallery = {searchQuery: '', searchPage: searchPage([])}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(
       {error: {code: 404, message: 'entry not found'}}, {status: 404})))
     renderGallery('/view/missing')
     const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('entry not foundRetry')
+    expect(alert.textContent).toBe('Photo not found.')
+    expect(screen.getAllByText('Photo not found.')).toHaveLength(1)
+    expect(screen.queryByRole('button', {name: 'Retry'})).toBeNull()
   })
 
   it('says when a photo cannot load and loads it on Retry', async () => {

@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { entry } from './api'
 import type { Entry } from './models'
 
+/** One answer for a photo that is unknown, moved away or hidden from this user. */
+export const photoNotFound = 'Photo not found.'
+
 export function useFullEntry(id: string, seed: string) {
   const [fullEntry, setFullEntry] = useState<Entry | null>(null)
   const [entryError, setEntryError] = useState('')
@@ -16,7 +19,7 @@ export function useFullEntry(id: string, seed: string) {
     entry(requested, controller.signal).then(setFullEntry).catch(error => {
       if (error.name === 'AbortError') return
       if ([401, 403, 404].includes(error.status)) setFullEntry(null)
-      setEntryError(error.message)
+      setEntryError(error.status === 404 ? photoNotFound : error.message)
     })
     return () => controller.abort()
   }, [id, seed, refresh])

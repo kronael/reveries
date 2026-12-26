@@ -7,6 +7,7 @@ import { MediaViewVideo } from './MediaViewVideo'
 import { Tools } from './Tools'
 import { Details } from './Details'
 import { Icon } from '../navbar/Icon'
+import { photoNotFound } from '../api/useFullEntry'
 
 export function MediaView() {
   const app = useAppContext()
@@ -86,13 +87,13 @@ export function MediaView() {
   return <main ref={viewer} className="viewer" data-details={details || undefined}
     data-zoomed={zoom > 1 || undefined} onScroll={event => setDetails(event.currentTarget.scrollTop > 64)}>
     {(error || entryError) && <p role="alert">{error || entryError}
-      {entryError && <button onClick={app.retryEntry}>Retry</button>}</p>}
+      {entryError && entryError !== photoNotFound && <button onClick={app.retryEntry}>Retry</button>}</p>}
     {media && failed === media.id && <p role="alert">Photo couldn't load.
       <button onClick={() => setFailed('')}>Retry</button></p>}
     <div className="viewer-media" onClick={event => {
       if (!app.panel && !menu && !(event.target as HTMLElement).closest('button, a, summary, video')) setChrome(!chrome)
     }}>
-      {!media && <p role="status">{loading ? 'Loading photo…' : 'Photo not found.'}</p>}
+      {!media && !entryError && <p role="status">{loading ? 'Loading photo…' : photoNotFound}</p>}
       {media && failed !== media.id && (media.type === 'video' ? <MediaViewVideo key={media.id} media={media} dispatch={dispatch} /> :
         <Zoomable key={media.id} childWidth={media.width} childHeight={media.height} onZoom={setZoom}
           onSwipe={swipe}>
