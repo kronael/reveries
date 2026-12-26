@@ -8,7 +8,7 @@ import torch
 from PIL import Image
 from transformers import AutoImageProcessor, AutoModelForObjectDetection
 
-from config import Settings
+from config import OBJECT_MODEL, OBJECT_REVISION, Settings
 from model_utils import LocalModelClass, LocalModelFactory, map_object_detections
 
 
@@ -119,8 +119,8 @@ class Objects:
         return cls(
             model,
             processor,
-            settings.object_model,
-            settings.object_revision,
+            OBJECT_MODEL,
+            OBJECT_REVISION,
         )
 
     def detect(self, image: Image.Image) -> list[dict[str, object]]:

@@ -11,7 +11,13 @@ import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
 import yaml
 from PIL import Image
 
-from config import Settings
+from config import (
+    TEXT_DETECTOR_MODEL,
+    TEXT_DETECTOR_REVISION,
+    TEXT_RECOGNIZER_MODEL,
+    TEXT_RECOGNIZER_REVISION,
+    Settings,
+)
 
 type ImageArray = npt.NDArray[np.uint8]
 type FloatArray = npt.NDArray[np.float32]
@@ -97,8 +103,8 @@ class Text:
             load_session(Path(settings.model_dir, "text-detector", "inference.onnx")),
             load_session(recognizer / "inference.onnx"),
             load_characters(recognizer / "inference.yml"),
-            f"{settings.text_detector_model}@{settings.text_detector_revision}"
-            f"+{settings.text_recognizer_model}@{settings.text_recognizer_revision}",
+            f"{TEXT_DETECTOR_MODEL}@{TEXT_DETECTOR_REVISION}"
+            f"+{TEXT_RECOGNIZER_MODEL}@{TEXT_RECOGNIZER_REVISION}",
         )
 
     def read(self, image: Image.Image) -> str:

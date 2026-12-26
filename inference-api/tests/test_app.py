@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from dataclasses import replace
 
 import pytest
 from fastapi import FastAPI
@@ -11,8 +10,7 @@ from test_contract import (
     get_vision_models,
 )
 
-from config import Settings, get_apps
-from config import get_settings as get_env_settings
+from config import Settings
 from contract import describe
 from main import build_app, create_app, create_inference_app
 from routes import Models
@@ -138,29 +136,6 @@ def test_a_sub_app_refuses_a_capability_it_has_no_model_for() -> None:
     assert response.json()["error"]["code"] == "capability_not_served"
 
 
-def test_build_app_rejects_unknown_names_and_an_empty_list() -> None:
-    with pytest.raises(ValueError, match="speech"):
-        build_app(replace(get_settings(), apps=("embeddings", "speech")))
-    with pytest.raises(ValueError, match="no sub-app"):
-        build_app(replace(get_settings(), apps=()))
-
-
-def test_build_app_mounts_in_service_order_whatever_the_setting_order() -> None:
-    both = build_app(replace(get_settings(), apps=("vision", "embeddings")))
-    one = build_app(replace(get_settings(), apps=("vision",)))
-
-    paths = [route.path for route in both.routes]
+def test_build_app_mounts_every_service_in_order() -> None:
+    paths = [route.path for route in build_app(get_settings()).routes]
     assert paths.index("/embeddings") < paths.index("/vision")
-    assert "/embeddings" not in [route.path for route in one.routes]
-    assert TestClient(one).get("/embeddings/plugin.json").status_code == 404
-
-
-def test_settings_read_the_app_names_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("INFERENCE_APPS", raising=False)
-    assert get_env_settings().apps == ("embeddings", "vision")
-
-    monkeypatch.setenv("INFERENCE_APPS", " vision, ,embeddings")
-    assert get_env_settings().apps == ("vision", "embeddings")
-    assert get_apps(" , ") == ()

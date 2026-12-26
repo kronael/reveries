@@ -7,7 +7,13 @@ import numpy as np
 import numpy.typing as npt
 from PIL import Image
 
-from config import Settings
+from config import (
+    FACE_DETECTOR_MODEL,
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    Settings,
+)
 
 type ImageArray = npt.NDArray[np.uint8]
 type FaceArray = npt.NDArray[np.float32]
@@ -59,9 +65,9 @@ class Faces:
             detector,
             recognizer,
             "yunet-sface",
-            f"{settings.face_detector_model}+{settings.face_recognizer_model}",
-            f"detector/3:{settings.face_detector_revision}+{settings.face_recognizer_revision}",
-            f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}",
+            f"{FACE_DETECTOR_MODEL}+{FACE_RECOGNIZER_MODEL}",
+            f"detector/3:{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}",
+            f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}",
         )
 
     @staticmethod

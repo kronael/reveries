@@ -12,7 +12,21 @@ from statistics import fmean
 from conftest import verify_model
 from metrics import measure
 
-from config import Settings
+from config import (
+    FACE_DETECTOR_MODEL,
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_MODEL,
+    OBJECT_REVISION,
+    SIGLIP_MODEL,
+    SIGLIP_REVISION,
+    TEXT_DETECTOR_MODEL,
+    TEXT_DETECTOR_REVISION,
+    TEXT_RECOGNIZER_MODEL,
+    TEXT_RECOGNIZER_REVISION,
+    Settings,
+)
 from tests.pipeline_harness import (
     OwnedProcess,
     ProcessResult,
@@ -230,7 +244,7 @@ def _verify_semantic_artifacts(
     sha1_by_name: dict[str, str],
     settings: Settings,
 ) -> None:
-    identity = f"{settings.siglip_model}@{settings.siglip_revision}"
+    identity = f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
     for name, document in documents.items():
         assert document["model"] == "siglip"
         assert document["version"] == identity
@@ -263,9 +277,7 @@ def _native_retrieval_metrics(
             assert response.status == 200
             document = json.load(response)
         assert document["model"] == "siglip"
-        assert (
-            document["version"] == f"{settings.siglip_model}@{settings.siglip_revision}"
-        )
+        assert document["version"] == f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
         vector = _finite_vector(document["data"], EMBEDDING_DIMENSIONS)
         scores = [
             sum(left * right for left, right in zip(image, vector, strict=True))
@@ -311,8 +323,8 @@ def _verify_object_artifacts(
     for name, document in documents.items():
         assert document["model"] == "cocossd"
         assert document["version"] == "mobilenet_v2"
-        assert document["runtimeModel"] == settings.object_model
-        assert document["runtimeVersion"] == settings.object_revision
+        assert document["runtimeModel"] == OBJECT_MODEL
+        assert document["runtimeVersion"] == OBJECT_REVISION
         assert document["width"] > 0 and document["height"] > 0
         data = document["data"]
         assert isinstance(data, list)
@@ -336,14 +348,9 @@ def _verify_face_artifacts(
     sha1_by_name: dict[str, str],
     settings: Settings,
 ) -> int:
-    runtime_model = f"{settings.face_detector_model}+{settings.face_recognizer_model}"
-    runtime_version = (
-        f"detector/3:{settings.face_detector_revision}+"
-        f"{settings.face_recognizer_revision}"
-    )
-    descriptor_model = (
-        f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
-    )
+    runtime_model = f"{FACE_DETECTOR_MODEL}+{FACE_RECOGNIZER_MODEL}"
+    runtime_version = f"detector/3:{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}"
+    descriptor_model = f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
     detections = 0
     omitted = {"age", "gender", "genderProbability", "expressions"}
     for name, document in documents.items():
@@ -366,8 +373,8 @@ def _verify_face_artifacts(
 
 def _verify_text_artifacts(documents: dict[str, dict], settings: Settings) -> None:
     version = (
-        f"{settings.text_detector_model}@{settings.text_detector_revision}"
-        f"+{settings.text_recognizer_model}@{settings.text_recognizer_revision}"
+        f"{TEXT_DETECTOR_MODEL}@{TEXT_DETECTOR_REVISION}"
+        f"+{TEXT_RECOGNIZER_MODEL}@{TEXT_RECOGNIZER_REVISION}"
     )
     for document in documents.values():
         assert document["model"] == "pp-ocr"
@@ -388,10 +395,8 @@ def _verify_database(
     entries = document["data"]
     assert len(entries) == 176
     assert {entry["id"] for entry in entries} == set(sha1_by_name.values())
-    siglip_identity = f"{settings.siglip_model}@{settings.siglip_revision}"
-    descriptor_model = (
-        f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
-    )
+    siglip_identity = f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
+    descriptor_model = f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
     object_detections = 0
     face_detections = 0
     omitted = {"age", "genderProbability", "expressions"}
@@ -467,22 +472,22 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
     )
     verify_model(
         settings.model_dir / "siglip",
-        settings.siglip_revision,
+        SIGLIP_REVISION,
         "model.safetensors",
     )
     verify_model(
         settings.model_dir / "objects",
-        settings.object_revision,
+        OBJECT_REVISION,
         "model.safetensors",
     )
     verify_model(
         settings.model_dir / "face-detector",
-        settings.face_detector_revision,
+        FACE_DETECTOR_REVISION,
         "face_detection_yunet_2023mar.onnx",
     )
     verify_model(
         settings.model_dir / "face-recognizer",
-        settings.face_recognizer_revision,
+        FACE_RECOGNIZER_REVISION,
         "face_recognition_sface_2021dec.onnx",
     )
 

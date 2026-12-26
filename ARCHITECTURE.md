@@ -25,9 +25,7 @@ The Python codebase builds one app (`main:app`) that mounts sub-apps by name.
 The `embeddings` sub-app, at `/embeddings`, loads SigLIP. The `vision`
 sub-app, at `/vision`, loads the object and face adapters. The
 [Compose file](docker-compose.yml) starts one `inference` service on port 49180.
-`INFERENCE_APPS` lists the sub-apps to mount (default `embeddings,vision`). A
-sub-app that is not listed is not mounted and its prefix answers 404, and its
-models are not loaded. The root serves `/health` and `/ready`. Each sub-app
+The root serves `/health` and `/ready`. Each sub-app
 also serves its own `/health`, `/ready`, and plugin routes below its prefix.
 Adapters load at application start. One lock per adapter protects model state
 while worker threads keep the event loop free, so `/health` stays responsive.

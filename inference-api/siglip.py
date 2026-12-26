@@ -11,7 +11,7 @@ from transformers import (
     SiglipProcessor,
 )
 
-from config import Settings
+from config import SIGLIP_MODEL, SIGLIP_REVISION, Settings
 from model_utils import LocalModelClass, LocalModelFactory, normalize_vector
 
 
@@ -84,7 +84,7 @@ class Siglip:
             local_files_only=True,
         )
         model.eval()
-        version = f"{settings.siglip_model}@{settings.siglip_revision}"
+        version = f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
         return cls(model, processor, version)
 
     def embed_image(self, image: Image.Image) -> list[float]:

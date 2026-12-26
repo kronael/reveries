@@ -10,6 +10,15 @@ import torch
 from PIL import Image
 from test_api import get_settings
 
+from config import (
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_MODEL,
+    OBJECT_REVISION,
+    SIGLIP_MODEL,
+    SIGLIP_REVISION,
+)
 from faces import Faces
 from objects import Objects
 from siglip import Siglip
@@ -76,7 +85,7 @@ def test_siglip_load_keeps_the_pinned_revision_in_its_identity() -> None:
     )
     model_factory.assert_called_once_with(path, local_files_only=True)
     model.eval.assert_called_once_with()
-    assert adapter.version == "test/siglip@revision"
+    assert adapter.version == f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
 
 
 def test_object_adapter_runs_the_auto_model_contract() -> None:
@@ -136,8 +145,8 @@ def test_object_load_uses_local_auto_model_factories() -> None:
         call(path, local_files_only=True, use_pretrained_backbone=False)
     ]
     model.eval.assert_called_once_with()
-    assert adapter.runtime_model == settings.object_model
-    assert adapter.runtime_version == settings.object_revision
+    assert adapter.runtime_model == OBJECT_MODEL
+    assert adapter.runtime_version == OBJECT_REVISION
 
 
 def test_face_adapter_returns_an_empty_result_when_none_are_detected() -> None:
@@ -243,10 +252,10 @@ def test_face_load_keeps_every_yunet_candidate_for_nms(
     settings = replace(get_settings(), model_dir=tmp_path)
     model = Faces.load(settings)
     assert model.runtime_version == (
-        f"detector/3:{settings.face_detector_revision}+{settings.face_recognizer_revision}"
+        f"detector/3:{FACE_DETECTOR_REVISION}+{FACE_RECOGNIZER_REVISION}"
     )
     assert model.descriptor_model == (
-        f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
+        f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
     )
 
     # OpenCV's default keeps the 5000 best candidates before NMS

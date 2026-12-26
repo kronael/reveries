@@ -1,29 +1,30 @@
 from pathlib import Path
 
-from config import Settings
+from config import (
+    FACE_DETECTOR_MODEL,
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_MODEL,
+    OBJECT_REVISION,
+    SIGLIP_MODEL,
+    SIGLIP_REVISION,
+    TEXT_DETECTOR_MODEL,
+    TEXT_DETECTOR_REVISION,
+    TEXT_RECOGNIZER_MODEL,
+    TEXT_RECOGNIZER_REVISION,
+    Settings,
+)
 from download_models import download_models
 
 
 def get_settings() -> Settings:
     return Settings(
         model_dir=Path("/models"),
-        siglip_model="google/siglip",
-        siglip_revision="siglip-revision",
-        object_model="facebook/detr",
-        object_revision="object-revision",
-        face_detector_model="opencv/yunet",
-        face_detector_revision="detector-revision",
-        face_recognizer_model="opencv/sface",
-        face_recognizer_revision="recognizer-revision",
-        text_detector_model="paddle/detector",
-        text_detector_revision="text-detector-revision",
-        text_recognizer_model="paddle/recognizer",
-        text_recognizer_revision="text-recognizer-revision",
         host="127.0.0.1",
         port=3001,
         max_bytes=1024,
         max_pixels=1024,
-        apps=("embeddings", "vision"),
     )
 
 
@@ -37,38 +38,38 @@ def test_downloads_pinned_models_and_only_runtime_assets() -> None:
 
     assert calls == [
         {
-            "repo_id": "google/siglip",
-            "revision": "siglip-revision",
+            "repo_id": SIGLIP_MODEL,
+            "revision": SIGLIP_REVISION,
             "local_dir": Path("/models/siglip"),
             "allow_patterns": None,
         },
         {
-            "repo_id": "facebook/detr",
-            "revision": "object-revision",
+            "repo_id": OBJECT_MODEL,
+            "revision": OBJECT_REVISION,
             "local_dir": Path("/models/objects"),
             "allow_patterns": None,
         },
         {
-            "repo_id": "opencv/yunet",
-            "revision": "detector-revision",
+            "repo_id": FACE_DETECTOR_MODEL,
+            "revision": FACE_DETECTOR_REVISION,
             "local_dir": Path("/models/face-detector"),
             "allow_patterns": ["face_detection_yunet_2023mar.onnx"],
         },
         {
-            "repo_id": "opencv/sface",
-            "revision": "recognizer-revision",
+            "repo_id": FACE_RECOGNIZER_MODEL,
+            "revision": FACE_RECOGNIZER_REVISION,
             "local_dir": Path("/models/face-recognizer"),
             "allow_patterns": ["face_recognition_sface_2021dec.onnx"],
         },
         {
-            "repo_id": "paddle/detector",
-            "revision": "text-detector-revision",
+            "repo_id": TEXT_DETECTOR_MODEL,
+            "revision": TEXT_DETECTOR_REVISION,
             "local_dir": Path("/models/text-detector"),
             "allow_patterns": ["inference.onnx"],
         },
         {
-            "repo_id": "paddle/recognizer",
-            "revision": "text-recognizer-revision",
+            "repo_id": TEXT_RECOGNIZER_MODEL,
+            "revision": TEXT_RECOGNIZER_REVISION,
             "local_dir": Path("/models/text-recognizer"),
             "allow_patterns": ["inference.onnx", "inference.yml"],
         },

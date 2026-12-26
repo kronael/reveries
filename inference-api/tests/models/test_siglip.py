@@ -9,7 +9,7 @@ from conftest import load_jpeg, verify_model
 from fastapi.testclient import TestClient
 from metrics import measure
 
-from config import Settings
+from config import SIGLIP_MODEL, SIGLIP_REVISION, Settings
 from main import create_app
 from services import EMBEDDINGS_SERVICE
 
@@ -17,16 +17,14 @@ from services import EMBEDDINGS_SERVICE
 def test_pinned_siglip_retrieval_beats_chance_on_frozen_heldout_labels(
     settings: Settings, corpus: tuple[Path, dict]
 ) -> None:
-    verify_model(
-        settings.model_dir / "siglip", settings.siglip_revision, "model.safetensors"
-    )
+    verify_model(settings.model_dir / "siglip", SIGLIP_REVISION, "model.safetensors")
     root, manifest = corpus
     photos = manifest["photos"]
     names = [photo["file"] for photo in photos]
     vectors: list[list[float]] = []
     results: list[dict] = []
     scores_by_query: list[list[float]] = []
-    identity = f"{settings.siglip_model}@{settings.siglip_revision}"
+    identity = f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
     with TestClient(create_app(settings, service=EMBEDDINGS_SERVICE)) as client:
         assert client.get("/ready").status_code == 200
         for index, photo in enumerate(photos):

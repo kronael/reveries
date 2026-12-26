@@ -3,8 +3,7 @@
 Python 3.13 FastAPI app provides SigLIP image/text embeddings, object
 detection, and face descriptors to the Go backend over HTTP. One process mounts
 the `embeddings` sub-app at `/embeddings` and the `vision` (objects plus faces)
-sub-app at `/vision`. `INFERENCE_APPS` (default `embeddings,vision`) selects the
-mounted sub-apps; a sub-app that is not named is not mounted and answers 404.
+sub-app at `/vision`.
 The Linux image uses glibc to reclaim unused CPU inference buffers between
 object requests. The image limits OpenMP and MKL to two CPU threads. OpenBLAS
 and NumExpr use one.

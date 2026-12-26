@@ -58,23 +58,10 @@ class FakeText:
 def get_settings() -> Settings:
     return Settings(
         model_dir=Path("/unused"),
-        siglip_model="test/siglip",
-        siglip_revision="revision",
-        object_model="test/objects",
-        object_revision="revision",
-        face_detector_model="test/detector",
-        face_detector_revision="revision",
-        face_recognizer_model="test/recognizer",
-        face_recognizer_revision="revision",
-        text_detector_model="test/text-detector",
-        text_detector_revision="revision",
-        text_recognizer_model="test/text-recognizer",
-        text_recognizer_revision="revision",
         host="127.0.0.1",
         port=3001,
         max_bytes=1024 * 1024,
         max_pixels=1024 * 1024,
-        apps=("embeddings", "vision"),
     )
 
 

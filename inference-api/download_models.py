@@ -2,7 +2,22 @@ from collections.abc import Callable
 
 from huggingface_hub import snapshot_download
 
-from config import Settings, get_settings
+from config import (
+    FACE_DETECTOR_MODEL,
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_MODEL,
+    OBJECT_REVISION,
+    SIGLIP_MODEL,
+    SIGLIP_REVISION,
+    TEXT_DETECTOR_MODEL,
+    TEXT_DETECTOR_REVISION,
+    TEXT_RECOGNIZER_MODEL,
+    TEXT_RECOGNIZER_REVISION,
+    Settings,
+    get_settings,
+)
 
 type Download = Callable[..., object]
 
@@ -14,38 +29,38 @@ def download_models(
     download_fn = download_fn or snapshot_download
     downloads = [
         (
-            settings.siglip_model,
-            settings.siglip_revision,
+            SIGLIP_MODEL,
+            SIGLIP_REVISION,
             settings.model_dir / "siglip",
             None,
         ),
         (
-            settings.object_model,
-            settings.object_revision,
+            OBJECT_MODEL,
+            OBJECT_REVISION,
             settings.model_dir / "objects",
             None,
         ),
         (
-            settings.face_detector_model,
-            settings.face_detector_revision,
+            FACE_DETECTOR_MODEL,
+            FACE_DETECTOR_REVISION,
             settings.model_dir / "face-detector",
             ["face_detection_yunet_2023mar.onnx"],
         ),
         (
-            settings.face_recognizer_model,
-            settings.face_recognizer_revision,
+            FACE_RECOGNIZER_MODEL,
+            FACE_RECOGNIZER_REVISION,
             settings.model_dir / "face-recognizer",
             ["face_recognition_sface_2021dec.onnx"],
         ),
         (
-            settings.text_detector_model,
-            settings.text_detector_revision,
+            TEXT_DETECTOR_MODEL,
+            TEXT_DETECTOR_REVISION,
             settings.model_dir / "text-detector",
             ["inference.onnx"],
         ),
         (
-            settings.text_recognizer_model,
-            settings.text_recognizer_revision,
+            TEXT_RECOGNIZER_MODEL,
+            TEXT_RECOGNIZER_REVISION,
             settings.model_dir / "text-recognizer",
             ["inference.onnx", "inference.yml"],
         ),

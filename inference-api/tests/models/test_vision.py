@@ -8,7 +8,15 @@ from conftest import load_jpeg, verify_model
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
-from config import Settings
+from config import (
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_REVISION,
+    TEXT_DETECTOR_REVISION,
+    TEXT_RECOGNIZER_REVISION,
+    Settings,
+)
 from main import create_app
 from services import VISION_SERVICE
 
@@ -16,27 +24,25 @@ from services import VISION_SERVICE
 def test_pinned_vision_routes_detect_real_subjects_and_preserve_empty_results(
     settings: Settings, corpus: tuple[Path, dict]
 ) -> None:
-    verify_model(
-        settings.model_dir / "objects", settings.object_revision, "model.safetensors"
-    )
+    verify_model(settings.model_dir / "objects", OBJECT_REVISION, "model.safetensors")
     verify_model(
         settings.model_dir / "face-detector",
-        settings.face_detector_revision,
+        FACE_DETECTOR_REVISION,
         "face_detection_yunet_2023mar.onnx",
     )
     verify_model(
         settings.model_dir / "face-recognizer",
-        settings.face_recognizer_revision,
+        FACE_RECOGNIZER_REVISION,
         "face_recognition_sface_2021dec.onnx",
     )
     verify_model(
         settings.model_dir / "text-detector",
-        settings.text_detector_revision,
+        TEXT_DETECTOR_REVISION,
         "inference.onnx",
     )
     verify_model(
         settings.model_dir / "text-recognizer",
-        settings.text_recognizer_revision,
+        TEXT_RECOGNIZER_REVISION,
         "inference.onnx",
     )
     root, manifest = corpus
@@ -52,7 +58,7 @@ def test_pinned_vision_routes_detect_real_subjects_and_preserve_empty_results(
         )
         assert objects.status_code == 200, objects.text
         detections = objects.json()
-        assert detections["runtimeVersion"] == settings.object_revision
+        assert detections["runtimeVersion"] == OBJECT_REVISION
         assert any(
             item["class"] == "cat" and item["score"] > 0.6
             for item in detections["data"]
@@ -72,7 +78,7 @@ def test_pinned_vision_routes_detect_real_subjects_and_preserve_empty_results(
         face_data = faces.json()
         assert (
             face_data["descriptorModel"]
-            == f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
+            == f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
         )
         assert any(item["alignedRect"]["score"] >= 0.7 for item in face_data["data"])
         for item in face_data["data"]:

@@ -1,8 +1,8 @@
 """The inference services and what each declares to the gallery.
 
 One process serves them all. Each service is a sub-app mounted under its name
-(`/embeddings`, `/vision`), `INFERENCE_APPS` chooses which are mounted, and a
-sub-app loads only its own weights. Each answers `/ready` for its own weights.
+(`/embeddings`, `/vision`), and a sub-app loads only its own weights. Each
+answers `/ready` for its own weights.
 
 Every capability writes the storage suffix the gallery already uses for that
 data, so a conforming service replaces the hard-coded extractor path without

@@ -12,6 +12,15 @@ from pathlib import Path
 
 from conftest import verify_model
 
+from config import (
+    FACE_DETECTOR_REVISION,
+    FACE_RECOGNIZER_MODEL,
+    FACE_RECOGNIZER_REVISION,
+    OBJECT_REVISION,
+    SIGLIP_MODEL,
+    SIGLIP_REVISION,
+)
+
 
 def get_json(path, **params):
     url = os.environ["DEMO_URL"] + path
@@ -66,23 +75,23 @@ def test_demo_import_models_queries_and_artifacts(settings):
         item["filename"]: item["sha1sum"] for item in indexed["data"] if item["isFile"]
     } == ids
     expected_models = [
-        ("siglip", settings.siglip_revision, "model.safetensors"),
-        ("objects", settings.object_revision, "model.safetensors"),
+        ("siglip", SIGLIP_REVISION, "model.safetensors"),
+        ("objects", OBJECT_REVISION, "model.safetensors"),
         (
             "face-detector",
-            settings.face_detector_revision,
+            FACE_DETECTOR_REVISION,
             "face_detection_yunet_2023mar.onnx",
         ),
         (
             "face-recognizer",
-            settings.face_recognizer_revision,
+            FACE_RECOGNIZER_REVISION,
             "face_recognition_sface_2021dec.onnx",
         ),
     ]
     for directory, revision, filename in expected_models:
         verify_model(settings.model_dir / directory, revision, filename)
-    identity = f"{settings.siglip_model}@{settings.siglip_revision}"
-    descriptor = f"{settings.face_recognizer_model}@{settings.face_recognizer_revision}"
+    identity = f"{SIGLIP_MODEL}@{SIGLIP_REVISION}"
+    descriptor = f"{FACE_RECOGNIZER_MODEL}@{FACE_RECOGNIZER_REVISION}"
     supported = set()
     for app in "embeddings", "vision":
         url = os.environ["DEMO_INFERENCE_URL"] + f"/{app}/plugin.json"

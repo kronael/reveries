@@ -152,18 +152,12 @@ def create_inference_app(sub_apps: dict[str, FastAPI]) -> FastAPI:
 
 def build_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    unknown = [name for name in settings.apps if name not in SERVICES]
-    if unknown:
-        raise ValueError(f"unknown INFERENCE_APPS names: {', '.join(unknown)}")
-    if not settings.apps:
-        raise ValueError("INFERENCE_APPS names no sub-app")
     return create_inference_app(
         {
             name: create_app(
                 settings, service=get_installed(service, settings.model_dir)
             )
             for name, service in SERVICES.items()
-            if name in settings.apps
         }
     )
 

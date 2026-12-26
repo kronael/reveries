@@ -88,8 +88,8 @@ the same slot.
 **Dictation is a third inference sub-app, reached through the gallery.**
 Python owns the models (ARCHITECTURE.md, Model work stays behind HTTP), so
 Whisper joins `inference-api` as the `speech` sub-app at `/speech`, beside
-`embeddings` and `vision`. It is off unless `INFERENCE_APPS` lists it; the
-default is `embeddings,vision`. The gallery is configured with its base URL
+`embeddings` and `vision`. It is off by default, and the switch that turns it
+on is part of this work. The gallery is configured with its base URL
 alone, `server.speech.url` (`http://127.0.0.1:49180/speech`), as the embeddings
 service is with `extractor.apiServer.url`. The browser never reaches the service: it posts the
 recording to `POST /api/speech` inside the gate, and the server forwards it
@@ -179,13 +179,13 @@ API call are about 2 KB minified, unverified until built; the size check
 
 | Item | Behavior |
 | --- | --- |
-| `speech` sub-app | A `"speech": SPEECH_SERVICE` entry in `SERVICES`, so `build_app` mounts it at `/speech` when `INFERENCE_APPS` lists it; `Adapter.SPEECH` and `SPEECH_SERVICE` with no capabilities in `inference-api/services.py:27-96` |
+| `speech` sub-app | A `"speech": SPEECH_SERVICE` entry in `SERVICES`, so `build_app` mounts it at `/speech` on a deployment that turns it on; `Adapter.SPEECH` and `SPEECH_SERVICE` with no capabilities in `inference-api/services.py:27-96` |
 | A new `speech.py` in `inference-api/` | `Speech.load(settings)` builds the transformers automatic-speech-recognition pipeline from the `speech` directory under `MODEL_DIR`, one lock, `model_name = "whisper"`, `version = "<model>@<revision>"`; `transcribe(audio, language)` |
 | `POST /speech/transcribe` | Content type `audio/*`, else 415; body at most `MAX_BYTES` (`inference-api/config.py:56`), else 413; answers `{"model","version","created","language","text"}`; on the other sub-apps, for example `/embeddings/transcribe`, 503 `capability_not_served` through `require_adapter` (`inference-api/routes.py:70`) |
 | `SPEECH_MODEL`, `SPEECH_REVISION`, `SPEECH_LANGUAGE` | `openai/whisper-small`, its pinned revision, and the language code the model is told; empty means the model detects it |
 | `ffmpeg` | Joins the runtime apt line (`inference-api/Dockerfile:27`): the pipeline decodes a browser recording, WebM/Opus or MP4/AAC, with the `ffmpeg` binary |
-| `docker-compose.yml` and the Ansible role | The one `inference` service on port 49180 keeps its default apps. A deployment that wants dictation adds `speech` to `INFERENCE_APPS` (`reveries_inference_apps` in the role) and raises `mem_limit` above 3g (`reveries_inference_memory`); the value is unverified. A gallery without `server.speech.url` never calls `/speech` |
-| Image test | `run_inference` (`scripts/image-test.sh:148-196`) with `INFERENCE_APPS=embeddings,vision,speech` and the raised memory limit, and one clip in `inference-api/tests/integration/test_image.py`; the `memory.peak` reading is the evidence for the raised limit |
+| `docker-compose.yml` and the Ansible role | The one `inference` service on port 49180 serves `embeddings` and `vision`. A deployment that wants dictation turns `speech` on and raises `mem_limit` above 3g (`reveries_inference_memory`); the value is unverified. A gallery without `server.speech.url` never calls `/speech` |
+| Image test | `run_inference` (`scripts/image-test.sh:148-196`) with `speech` on and the raised memory limit, and one clip in `inference-api/tests/integration/test_image.py`; the `memory.peak` reading is the evidence for the raised limit |
 
 Tests: `inference-api/tests/test_api.py` gains a fake speech adapter and the
 415, 413, 503 and 200 cases; a new `test_speech.py` under
@@ -231,8 +231,8 @@ long as it is mounted.
 ## What changes for an existing deployment
 
 Nothing without `server.speech.url`: comments work typed, the Dictate
-button is absent. A deployment that wants dictation adds `speech` to
-`INFERENCE_APPS`, raises the memory limit, and sets the URL. HomeGallery tools reading the same events
+button is absent. A deployment that wants dictation turns `speech` on, raises
+the memory limit, and sets the URL. HomeGallery tools reading the same events
 file apply its tags and skip the comment lines.
 
 ## Acceptance
