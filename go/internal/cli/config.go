@@ -113,11 +113,7 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 	}
 	var raw any
 	if err := unmarshal(data, &raw); err != nil {
-		// these two parser errors quote the value, which may be a password
-		if text := err.Error(); strings.Contains(text, "unknown anchor") || strings.Contains(text, "`") {
-			err = errors.New("write a value that starts with * or ! in quotes")
-		}
-		return nil, fmt.Errorf("parse configuration %s: %w", configFile, err)
+		return nil, fmt.Errorf("parse configuration %s: %w", configFile, HideValue(err))
 	}
 	normalized := normalizeYAML(raw)
 	config, ok := normalized.(map[string]any)
@@ -139,6 +135,15 @@ func ReadConfig(configFile string, env map[string]string) (map[string]any, error
 		return nil, err
 	}
 	return config, nil
+}
+
+// HideValue replaces the two parser errors that quote a value, which may be a
+// password, with what to write.
+func HideValue(err error) error {
+	if text := err.Error(); strings.Contains(text, "unknown anchor") || strings.Contains(text, "`") {
+		return errors.New("write a value that starts with * or ! in quotes")
+	}
+	return err
 }
 
 func unmarshalYAML(data []byte, value any) error {

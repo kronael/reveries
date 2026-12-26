@@ -52,6 +52,7 @@
 ### Fixed
 
 - Search finds names, tags, folders, dates and pictures, best matches first.
+- A password that starts with `*` or `!` without quotes in the users file is no longer printed by the start error.
 - A flood of sign-in attempts no longer blocks other people's sign-in.
 - An album link no longer ends a member's own session.
 - A photo, tag change or map that fails to load says so and offers Retry.

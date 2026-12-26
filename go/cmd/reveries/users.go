@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
+	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/server"
 	"gopkg.in/yaml.v3"
@@ -128,7 +129,7 @@ func readUsersFile(file string) (usersFile, error) {
 	}
 	var parsed any
 	if err := yaml.Unmarshal(data, &parsed); err != nil {
-		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
+		return usersFile{}, fmt.Errorf("parse %s: %w", file, gallerycli.HideValue(err))
 	}
 	asJSON, err := json.Marshal(parsed)
 	if err != nil {

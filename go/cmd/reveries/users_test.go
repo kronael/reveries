@@ -282,6 +282,25 @@ func TestAUsersFileWithNoAdminOrNoUserIsAStartupError(t *testing.T) {
 	}
 }
 
+func TestAUsersFileErrorHidesThePassword(t *testing.T) {
+	for _, written := range []string{"*s3cret", "!!int s3cret"} {
+		file := filepath.Join(t.TempDir(), "users.yml")
+		users := "- {username: anna, admin: true, password: " + written + "}\n"
+		if err := os.WriteFile(file, []byte(users), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := loadGallery(newGalleryConfig(t, "server:\n  auth:\n    usersFile: "+file+"\n"))
+		if err == nil {
+			t.Fatalf("%s: the gallery started", written)
+		}
+		message := err.Error()
+		if !strings.Contains(message, file) || !strings.Contains(message, "in quotes") ||
+			strings.Contains(message, "s3c") {
+			t.Errorf("%s: %q, want the file, what to write and no password", written, message)
+		}
+	}
+}
+
 func TestAUsersFileRefusesAKeyNobodyReads(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "users.yml")
 	unknown := rootUsers + "  nickname: r\n"
