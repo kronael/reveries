@@ -1,51 +1,27 @@
 import type { Item } from '../api/models'
 
 export type GeoItem = Item & {lat: number, lng: number}
-type Entry = GeoItem
 
-export class Cluster {
-  entries: Entry[] = []
+export interface Cluster {
+  entries: GeoItem[]
+  center: [number, number]
   west: number
   east: number
   south: number
   north: number
-  distance: number
-
-  constructor(entry: Entry, distance: number) {
-    this.distance = distance
-    this.entries.push(entry)
-    this.west = entry.lng - distance
-    this.east = entry.lng + distance
-    this.south = entry.lat - distance
-    this.north = entry.lat + distance
-  }
-
-  get center(): [number, number] {
-    const sum = this.entries
-      .reduce(([lat, lng], e) => ([lat + e.lat, lng + e.lng]), [0, 0])
-    return [sum[0] / this.entries.length, sum[1] / this.entries.length]
-  }
-
-  contains(entry: Entry) {
-    return this.west <= entry.lng && entry.lng < this.east &&
-      this.south <= entry.lat && entry.lat < this.north
-  }
-
-  get length() {
-    return this.entries.length
-  }
 }
 
-export const clusterEntries = (entries: Entry[], distance: number) => {
-  const clusters: Cluster[] = []
-  for (let entry of entries) {
-    const cluster = clusters.find(cluster => cluster.contains(entry))
-    if (cluster) {
-      cluster.entries.push(entry)
-    } else {
-      clusters.push(new Cluster(entry, distance))
-    }
-  }
+const mean = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0) / numbers.length
 
-  return clusters
+export function clusterEntries(entries: GeoItem[], distance: number): Cluster[] {
+  const boxes: Omit<Cluster, 'center'>[] = []
+  for (const entry of entries) {
+    const box = boxes.find(box => box.west <= entry.lng && entry.lng < box.east &&
+      box.south <= entry.lat && entry.lat < box.north)
+    if (box) box.entries.push(entry)
+    else boxes.push({entries: [entry], west: entry.lng - distance, east: entry.lng + distance,
+      south: entry.lat - distance, north: entry.lat + distance})
+  }
+  return boxes.map(box => ({...box,
+    center: [mean(box.entries.map(entry => entry.lat)), mean(box.entries.map(entry => entry.lng))]}))
 }

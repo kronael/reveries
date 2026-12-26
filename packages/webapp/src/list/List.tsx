@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useAppContext } from '../AppContext'
-import { fluent } from './fluent'
+import { rowsOf } from './rows'
 import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
 import { isTrashQuery } from '../routes'
@@ -22,8 +22,8 @@ export function List() {
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? 'all' : openStacks)
-    return fluent(stacks.map(stack => stack.item), {width: width || window.innerWidth,
-      padding: 2, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260, maxPotraitHeight: phone ? 200 : 320})
+    return rowsOf(stacks.map(stack => stack.item), {width: width || window.innerWidth,
+      padding: 2, minHeight: phone ? 90 : 150, maxHeight: phone ? 150 : 260, maxPortraitHeight: phone ? 200 : 320})
       .map(row => ({...row, columns: row.columns.map(cell =>
         ({...cell, index: stacks[cell.index].end, members: stacks[cell.index].members}))}))
   }, [page.items, width, phone, openStacks, selectMode])

@@ -10,29 +10,22 @@ import { formatDay } from '../utils/format'
 import type { GeoItem as Entry } from './cluster'
 import type { Cluster } from './cluster'
 
-const minFn = (a, b, fn) => fn(a) <= fn(b) ? a : b
-
-const maxFn = (a, b, fn) => fn(a) >= fn(b) ? a : b
-
 const ClusterDate = ({cluster, dispatch}) => {
-  const [minEntry, maxEntry] = useMemo(() => {
-    return cluster.entries.reduce(([min, max], entry) => {
-      return [min ? minFn(min, entry, e => e.date) : entry, max ? maxFn(max, entry, e => e.date) : entry]
-    }, [null, null])
+  const [first, last] = useMemo(() => {
+    const dates = cluster.entries.map(entry => entry.date).sort()
+    return [dates[0], dates[dates.length - 1]]
   }, [cluster])
 
   const [fromDate, toDate] = useMemo(() => {
-    const minDate = minEntry.date
-    const maxDate = maxEntry.date
-    const diffDays = (new Date(maxDate).getTime() - new Date(minDate).getTime()) / (24 * 3600 * 1000)
+    const diffDays = (new Date(last).getTime() - new Date(first).getTime()) / (24 * 3600 * 1000)
 
     if (diffDays > 365) {
-      return [String(new Date(minDate).getFullYear()), String(new Date(maxDate).getFullYear())]
+      return [String(new Date(first).getFullYear()), String(new Date(last).getFullYear())]
     }
-    return [formatDay(minDate), formatDay(maxDate)]
-  }, [minEntry, maxEntry])
+    return [formatDay(first), formatDay(last)]
+  }, [first, last])
 
-  return <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>
+  return <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: first, to: last})}>
     {fromDate == toDate ? `View all at ${fromDate}` : `View all from ${fromDate} to ${toDate}`}</button></p>
 }
 
@@ -40,7 +33,7 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
   const icon = useMemo(() => {
     return L.divIcon({
       iconSize: L.point(1, 1),
-      html: `<div class="cluster-pill">${cluster.length}</div>`
+      html: `<div class="cluster-pill">${cluster.entries.length}</div>`
     })
   }, [cluster])
 
@@ -54,9 +47,9 @@ export const ClusterMarker = ({cluster, dispatch}: {cluster: Cluster, dispatch: 
                 alt={`Photo ${entry.date} ${entry.id}`} />
             </button>)}
         </div>
-        {cluster.length > 16 &&
+        {cluster.entries.length > 16 &&
           <p><button className="hover:cursor-pointer" onClick={() => dispatch({type: 'clusterClick', cluster})}>
-            and view {cluster.length - 16} more...
+            and view {cluster.entries.length - 16} more...
           </button></p>
         }
         <ClusterDate cluster={cluster} dispatch={dispatch}/>
@@ -90,7 +83,7 @@ export const ClusterMarkers = ({entries, width, dispatch}: {entries: Entry[], wi
     const entriesInBound = entries.filter(entry => inBounds(entry, bounds))
     const clusters = clusterEntries(entriesInBound, distance)
     return clusters.reduce<[Cluster[], Entry[]]>(([clusters, entries], cluster) => {
-      if (cluster.length < 5) {
+      if (cluster.entries.length < 5) {
         entries.push(...cluster.entries)
       } else {
         clusters.push(cluster)
