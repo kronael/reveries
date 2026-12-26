@@ -17,9 +17,9 @@ type Entry struct {
 	metadata     *entryMetadata
 }
 
-// DecodeEntry decodes raw entry bytes. semanticEmbedding.data is decoded to
-// []float64 when every element is a number, which keeps a 768 dimension
-// embedding at 6KB instead of the 18KB a []any takes.
+// DecodeEntry decodes raw entry bytes. semanticEmbedding.data and each face
+// descriptor are decoded to []float64 when every element is a number, which
+// keeps a 768 dimension embedding at 6KB instead of the 18KB a []any takes.
 func DecodeEntry(raw json.RawMessage) (*Entry, error) {
 	var fields map[string]any
 	if err := json.Unmarshal(raw, &fields); err != nil {
@@ -30,6 +30,12 @@ func DecodeEntry(raw json.RawMessage) (*Entry, error) {
 	}
 	if embedding, ok := fields["semanticEmbedding"].(map[string]any); ok {
 		embedding["data"] = floatsOf(embedding["data"])
+	}
+	faces, _ := fields["faces"].([]any)
+	for _, value := range faces {
+		if face, _ := value.(map[string]any); face["descriptor"] != nil {
+			face["descriptor"] = floatsOf(face["descriptor"])
+		}
 	}
 	return &Entry{Raw: raw, Fields: fields}, nil
 }
