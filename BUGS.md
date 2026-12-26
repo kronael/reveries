@@ -19,6 +19,18 @@ preview size. Read from the code, not reproduced.
 - **Severity:** low
 - **Status:** open, no fix yet.
 
+### RV263 — A photo taken near midnight can open the list of the neighbouring day (2026-12-26)
+
+The web shows a photo's time in the zone of the browser
+(`packages/webapp/src/utils/format.ts`), while the server groups days in UTC
+(`dayQuery` in `go/cmd/reveries/list_name.go`). A photo of
+`2024-02-12T23:30Z` reads 13 February in Prague, and its date in Details opens
+`12 February 2024`. Read from the code, not reproduced.
+
+- **Severity:** low
+- **Status:** open: showing UTC would shift the hour of every phone photo, so a
+  fix has to group by the local day of the photo.
+
 ## Long-term technical debt
 
 Accepted costs. Pay one down when its trigger fires.
