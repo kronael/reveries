@@ -192,7 +192,7 @@ func TestStoryListMemory(t *testing.T) {
 		buildAs()
 	}
 	each := float64(heapBytes()-before) / (storyListLimit * photoCount)
-	if len(generation.stories.lists) != storyListLimit || each > 16 {
+	if len(generation.stories.lists) != storyListLimit || each > 24 {
 		t.Errorf("%d lists hold %.1f bytes per photo each", len(generation.stories.lists), each)
 	}
 	t.Logf("%.1f bytes per photo and list", each)

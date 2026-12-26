@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/kronael/reveries/go/internal/query"
+	"github.com/kronael/reveries/go/internal/stories"
 )
 
 const browseCoverCount = 4
@@ -49,12 +50,8 @@ func browseTag(name string) (kind, title string) {
 		}
 		return "tag", name
 	}
-	if strings.HasPrefix(lower, "journey/") {
-		parts := strings.SplitN(name, "/", 3)
-		if len(parts) == 3 && strings.TrimSpace(parts[1]) != "" && strings.TrimSpace(parts[2]) != "" {
-			return "journey", strings.TrimSpace(parts[2])
-		}
-		return "tag", name
+	if trip, found := stories.TripName(name); found {
+		return "journey", trip
 	}
 	if strings.HasPrefix(lower, "experience/") &&
 		strings.TrimSpace(name[len("experience/"):]) != "" {

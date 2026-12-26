@@ -17,7 +17,6 @@ const (
 	episodeGap    = 4 * time.Hour
 	pictureGap    = 2 * time.Minute
 	pictureSlices = 4
-	tripPrefix    = "journey/trip/"
 	folderPrefix  = "folder/"
 	eventSpan     = 31 * 24 * time.Hour
 )
@@ -38,7 +37,7 @@ func Build(photos []*query.Entry) []Story {
 	folders := map[string][]*query.Entry{}
 	var previous time.Time
 	for _, photo := range photos {
-		taken, dated := takenAt(photo)
+		taken, dated := TakenAt(photo)
 		if !dated {
 			folder := folderOf(photo)
 			folders[folder] = append(folders[folder], photo)
@@ -80,7 +79,7 @@ func eventFolders(episodes [][]*query.Entry) map[string]bool {
 	for _, episode := range episodes {
 		for _, photo := range episode {
 			folder := folderOf(photo)
-			taken, _ := takenAt(photo)
+			taken, _ := TakenAt(photo)
 			if _, found := first[folder]; !found {
 				first[folder] = taken
 				isEvent[folder] = strings.ContainsFunc(path.Base(folder), unicode.IsLetter)
@@ -100,12 +99,12 @@ func Pictures(episode []*query.Entry, score func(*query.Entry) float64) []*query
 		shown = episode
 	}
 
-	first, _ := takenAt(shown[0])
-	last, _ := takenAt(shown[len(shown)-1])
+	first, _ := TakenAt(shown[0])
+	last, _ := TakenAt(shown[len(shown)-1])
 	span := last.Sub(first)
 	var parts [pictureSlices][]*query.Entry
 	for _, photo := range shown {
-		taken, _ := takenAt(photo)
+		taken, _ := TakenAt(photo)
 		part := 0
 		if span > 0 {
 			part = int(max(0, min(pictureSlices-1, pictureSlices*taken.Sub(first)/span)))
@@ -120,7 +119,7 @@ func Pictures(episode []*query.Entry, score func(*query.Entry) float64) []*query
 			continue
 		}
 		picture := pictureOf(part, score)
-		taken, _ := takenAt(picture)
+		taken, _ := TakenAt(picture)
 		if len(pictures) > 0 && taken.Sub(previous) < pictureGap {
 			continue
 		}
@@ -136,7 +135,7 @@ func Title(key string) string {
 	if key == folderPrefix {
 		return "Without a date"
 	}
-	if trip, found := strings.CutPrefix(key, tripPrefix); found {
+	if trip, found := TripName(key); found {
 		return trip
 	}
 	if folder, found := strings.CutPrefix(key, folderPrefix); found {
@@ -149,7 +148,19 @@ func Title(key string) string {
 	return month.Format("January 2006")
 }
 
-func takenAt(photo *query.Entry) (time.Time, bool) {
+// TripName is the trip that a tag journey/<kind>/<name> names, in any letter
+// case.
+func TripName(tag string) (string, bool) {
+	parts := strings.SplitN(tag, "/", 3)
+	if len(parts) != 3 || !strings.EqualFold(parts[0], "journey") || strings.TrimSpace(parts[1]) == "" {
+		return "", false
+	}
+	name := strings.TrimSpace(parts[2])
+	return name, name != ""
+}
+
+// TakenAt is the date of photo; false without one in the year 1000 or later.
+func TakenAt(photo *query.Entry) (time.Time, bool) {
 	date, _ := photo.Fields["date"].(string)
 	taken, err := time.Parse(time.RFC3339, date)
 	if err != nil || taken.Year() < 1000 {
@@ -163,8 +174,7 @@ func keyOf(episode []*query.Entry, isEvent map[string]bool) string {
 	folders := map[string]int{}
 	for _, photo := range episode {
 		for _, tag := range tagsOf(photo) {
-			name, isTrip := strings.CutPrefix(tag, tripPrefix)
-			if !isTrip || strings.TrimSpace(name) == "" {
+			if _, isTrip := TripName(tag); !isTrip {
 				continue
 			}
 			trips[tag]++
@@ -180,7 +190,7 @@ func keyOf(episode []*query.Entry, isEvent map[string]bool) string {
 			return folderPrefix + folder
 		}
 	}
-	first, _ := takenAt(episode[0])
+	first, _ := TakenAt(episode[0])
 	return first.Format("2006-01")
 }
 

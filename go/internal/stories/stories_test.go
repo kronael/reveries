@@ -100,6 +100,13 @@ func TestBuild(t *testing.T) {
 			want: []string{"2025-06: a"},
 		},
 		{
+			name: "a journey of any kind and letter case is a trip",
+			photos: []*query.Entry{
+				photo("a", "2025-06-01T10:00:00.000Z", "Journey/holiday/Norway 2025"),
+			},
+			want: []string{"Journey/holiday/Norway 2025: a"},
+		},
+		{
 			name: "a trip on half of the photos leaves the outing in its month",
 			photos: []*query.Entry{
 				photo("a", "2025-06-01T10:00:00.000Z", lisbon),
@@ -327,6 +334,7 @@ func TestTitle(t *testing.T) {
 	tests := []struct{ name, key, want string }{
 		{"a month story is titled by month and year", "2025-05", "May 2025"},
 		{"a trip is titled by its name", "journey/trip/Lisbon June 2025", "Lisbon June 2025"},
+		{"a journey of any kind is titled by its name", "Journey/holiday/Norway 2025", "Norway 2025"},
 		{"a folder is titled by its path", "folder/old/film", "old/film"},
 		{"undated photos outside any folder have a title", "folder/", "Without a date"},
 		{"a key typed by hand is shown as typed", "holiday", "holiday"},

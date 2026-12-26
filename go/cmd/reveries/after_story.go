@@ -106,7 +106,7 @@ func nearestWith(list []stories.Story, current int,
 func sameWeek(list []stories.Story, current int) int {
 	years := map[int][]int{}
 	for _, episode := range list[current].Episodes {
-		if taken := startOf(episode); !taken.IsZero() {
+		if taken, dated := stories.TakenAt(episode[0]); dated {
 			year, week := taken.ISOWeek()
 			years[week] = append(years[week], year)
 		}
@@ -117,7 +117,7 @@ func sameWeek(list []stories.Story, current int) int {
 			continue
 		}
 		for _, episode := range story.Episodes {
-			taken := startOf(episode)
+			taken, _ := stories.TakenAt(episode[0])
 			year, week := taken.ISOWeek()
 			isOtherYear := func(own int) bool { return own != year }
 			if taken.After(latest) && slices.ContainsFunc(years[week], isOtherYear) {
@@ -126,12 +126,6 @@ func sameWeek(list []stories.Story, current int) int {
 		}
 	}
 	return found
-}
-
-func startOf(episode []*query.Entry) time.Time {
-	date, _ := episode[0].Fields["date"].(string)
-	taken, _ := time.Parse(time.RFC3339, date)
-	return taken
 }
 
 func (gallery *Gallery) lookingAlike(request *http.Request,

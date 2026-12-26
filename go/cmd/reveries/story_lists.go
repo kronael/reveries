@@ -66,7 +66,6 @@ func (gallery *Gallery) storyList(
 		return list.stories, list.notice, nil
 	}
 	var list []stories.Story
-	var photoCount int
 	var notice string
 	if search == "" {
 		visible, err := gallery.queryAs(request.Context(), key.access, gallery.requestInfo(request),
@@ -74,7 +73,7 @@ func (gallery *Gallery) storyList(
 		if err != nil {
 			return nil, "", err
 		}
-		list, photoCount = stories.Build(visible.Entries), len(visible.Entries)
+		list = stories.Build(visible.Entries)
 	} else {
 		all, _, err := gallery.storyList(request, generation, "")
 		if err != nil {
@@ -85,10 +84,8 @@ func (gallery *Gallery) storyList(
 			return nil, "", err
 		}
 		list, notice = matchingStories(all, matches.Entries), matches.Notice
-		photoCount = len(matches.Entries)
 	}
-	list = compactStories(list, photoCount,
-		func(photo *query.Entry) float64 { return generation.metadata[photo].score })
+	choosePictures(list, func(photo *query.Entry) float64 { return generation.metadata[photo].score })
 	if notice == "" || !isRow {
 		generation.stories.put(key, foundStories{list, notice})
 	}
@@ -111,31 +108,19 @@ func matchingStories(list []stories.Story, matches []*query.Entry) []stories.Sto
 			}
 		}
 		if len(episodes) > 0 {
-			story.Episodes = episodes
+			story.Episodes, story.Pictures = episodes, nil
 			kept = append(kept, story)
 		}
 	}
 	return kept
 }
 
-// compactStories drops the spare room that building left, so a kept list holds
-// each photo once in one array. It also chooses the pictures of each story.
-func compactStories(list []stories.Story, photoCount int,
-	score func(*query.Entry) float64,
-) []stories.Story {
-	photos := make([]*query.Entry, 0, photoCount)
+func choosePictures(list []stories.Story, score func(*query.Entry) float64) {
 	for position, story := range list {
-		episodes := make([][]*query.Entry, len(story.Episodes))
-		var pictures []*query.Entry
-		for index, episode := range story.Episodes {
-			start := len(photos)
-			photos = append(photos, episode...)
-			episodes[index] = photos[start:len(photos):len(photos)]
-			pictures = append(pictures, stories.Pictures(episode, score)...)
+		for _, episode := range story.Episodes {
+			list[position].Pictures = append(list[position].Pictures, stories.Pictures(episode, score)...)
 		}
-		list[position].Episodes, list[position].Pictures = episodes, slices.Clone(pictures)
 	}
-	return slices.Clone(list)
 }
 
 // storySearch is the search text asks for, without its order.
@@ -175,6 +160,8 @@ func searchLabel(search string) string {
 	return search
 }
 
+// splitStory returns the story key that a query opens with and the search that
+// narrows it, both empty for any other query.
 func splitStory(text string) (key, search string) {
 	scope, _, err := browseScope(text)
 	if err != nil {
@@ -202,13 +189,6 @@ func splitStory(text string) (key, search string) {
 		search = string(utf16.Decode(utf16.Encode([]rune(scope))[terms[1].Col-1:]))
 		if len(terms) == 2 && terms[1].Type == "paren" {
 			search = search[1 : len(search)-1]
-			// writtenSearch quotes the words that only Search can read.
-			if inner, _ := terms[1].Value.(*query.Node); inner != nil && inner.Type == "text" {
-				words, _ := inner.Value.(string)
-				if _, err := query.Parse(words); err != nil {
-					search = words
-				}
-			}
 		}
 	}
 	return key, search
