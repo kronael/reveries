@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+To move an existing gallery to this version, follow the
+[upgrade steps](INSTALL.md#upgrade).
+
 ### Added
 
 - Stories groups trips, event folders and months into rows, oldest first.
@@ -9,8 +12,9 @@
   Stories also works on search results.
 - TV remotes can navigate rows and the category strip with arrows.
   Escape goes back.
-- On this day opens Home with photos from earlier years. Similar groups
-  matches by album or moment. Near-identical shots share one tile.
+- Home starts with On this day: photos from today's date in earlier years.
+  Similar groups matches by album or moment. Near-identical shots share one
+  tile.
 - Search reads text in photos. Details shows the words it finds.
   A slider on the right scrolls long lists by month.
 - Configure `places` to tag photos within a radius. Trips uses `Home` as
@@ -53,8 +57,9 @@
 - Tags hide `journey/trip/` and `person/` in labels. `@user/garden` reads
   “garden · user”. Type an exact label in Edit tags to add the listed tag.
   Other input stays as typed.
-- Background detection revisits older photos. On 500 public WIDER FACE
-  pictures, detection rose from 55% to 68%.
+- With the `/vision` service configured, the next import looks for faces in
+  older photos again. On 500 public WIDER FACE pictures, detection rose from 55%
+  to 68%.
 - Album, trip, year and place covers favour higher scores and skip similar
   shots while other choices remain.
 - People divides one point per photo among its faces and ranks cards by
@@ -101,8 +106,8 @@ The gallery reports the problem and stops for any of the following.
   without Retry. Other photo, map and tag failures offer Retry.
 - Startup errors hide passwords even after a colon without a space or
   with an unquoted leading `*` or `!`.
-- Repeated sign-in failures have limits per name and address. Opening an
-  album link preserves an unfiltered member session.
+- A flood of sign-in attempts no longer blocks other people's sign-in. Opening
+  an album link preserves an unfiltered member session.
 - New video previews omit location. Zoom in Trash uses only the preview.
 - Import logs damaged photos and lists them without previews. Other photos
   still appear. `run import` exits 1 and retries damaged files when they
@@ -117,6 +122,11 @@ The gallery reports the problem and stops for any of the following.
 
 #### Configuration
 
+- The data path is `/srv/data/reveries`, not `/srv/data/reveries_dev`. Set
+  `REVERIES_DATA` to your existing data directory, even if it is still
+  `/srv/data/reveries_dev`. In `reveries.config.yml`, replace
+  `/srv/data/reveries_dev` with `/srv/data/reveries`, including
+  `server.auth.usersFile`. Remove `server.openBrowser`.
 - Move `server.auth.users` entries, including `name: password` pairs, to
   `server.auth.usersFile` with `username` and `password`. Give one user
   `admin: true`. Admin and Account can edit the file.
@@ -138,9 +148,9 @@ The gallery reports the problem and stops for any of the following.
 - Drop `server.key`, `server.cert`, `--key` and `--cert`. Use an HTTPS proxy.
   Replace `server.basePath` and `--base-path` with `server.prefix`,
   `server.publicUrl` or the automatic relative `<base href>`.
-- Drop `webapp.sources` and `webapp.format`. Dates use English.
-  `shareSession` enforces read-only albums without `webapp.disabled`,
-  `webapp.pages`, `webapp.pages.mediaView` or `?disabled=`.
+- Drop `webapp.sources` and `webapp.format`. Dates use English. Remove
+  `webapp.disabled`, `webapp.pages`, `webapp.pages.mediaView` and `?disabled=`.
+  Album links are read-only without them.
 - Remove `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`,
   `server.openBrowser`, `--open-browser` and `server.api`. Validation names
   rejected keys.
@@ -175,10 +185,10 @@ The gallery reports the problem and stops for any of the following.
 - The gallery handles semantic search internally. Its `POST /text-embed`
   route is gone. Replace `/view/files/`, `/plugins/` and bare `GET /api/sources`
   with `/files/` and `/api/sources/<index>/<file>`.
-- Use browser DevTools and server logs for `server.remoteConsoleToken`,
-  `--remote-console-token`, `POST /api/debug/console` and `remote-console.js`.
-  Console and container logs replace the `file` logger, `logger[].file`,
-  `--log-file` and `--log-file-level`.
+- Remove `server.remoteConsoleToken`, `--remote-console-token`,
+  `POST /api/debug/console` and `remote-console.js`; use browser DevTools and
+  server logs. Remove the `file` logger, `logger[].file`, `--log-file` and
+  `--log-file-level`; read the console or container log.
 
 #### Flags and environment
 

@@ -2,6 +2,7 @@
 
 Use Docker Compose v2 to run the gallery and its [inference service](inference-api/README.md)
 on one machine. For a gallery without models, follow the single-container instructions below.
+Compose limits inference to 3 GiB of memory and the gallery to 512 MiB.
 
 ## Build the images
 
@@ -81,8 +82,9 @@ Check for HTTP 200 before opening the gallery.
 curl --fail http://127.0.0.1:49179/ready
 ```
 
-Open `http://127.0.0.1:49179`. An entirely empty source looks like an unmounted
-disk. The gallery keeps its photos. If you emptied it on purpose, put any file in it.
+Open `http://127.0.0.1:49179`. If a source folder is completely empty, the
+gallery assumes its disk is not mounted and keeps the photos it already knows.
+If you emptied it on purpose, put any file in it.
 
 To run without models, set `extractor.apiServer.url` to `''`, omit `pluginManager`
 and start just the gallery in place of Compose.
@@ -95,12 +97,30 @@ docker run -d --name reveries --init --memory 512m --network host \
   reveries:local server
 ```
 
+## Back up
+
+Stop the gallery with `docker compose stop reveries`. Copy the configuration,
+users file, indexes, database, events and storage. In the example above, they are
+all in the data directory. Keep a separate copy of your originals.
+
+## Upgrade
+
+[Back up](#back-up) first. Apply the [removed settings](CHANGELOG.md#removed)
+to your configuration. For face detection and text reading, add the `/vision`
+entry under `pluginManager.plugins` from the [example above](#create-an-instance)
+if it is missing. Update the checkout and run `make image`. Then run
+`docker compose up -d reveries` with `REVERIES_DATA`, `REVERIES_UID` and
+`REVERIES_GID` set for your instance. With `/vision`, the next import looks for
+faces in older photos again and reads their text. This can take hours.
+
 ## System service
 
 For a system service, use a systemd unit whose working directory contains its
 Compose file and whose start/stop commands are `docker compose up` and
 `docker compose down`. Keep the durable instance directory outside the source
-checkout and do not delete it when removing the service.
+checkout and do not delete it when removing the service. Set `REVERIES_DATA`,
+`REVERIES_UID` and `REVERIES_GID` in the unit, because a unit does not see your
+shell's exports.
 
 Before accepting a deployment with inference, run the [read-only smoke test](tests/e2e/README.md).
 
@@ -122,16 +142,17 @@ A path starting with `./` starts beside the configuration file.
 For example, in `data/reveries.config.yml`, `./photos` means `data/photos`.
 You can also use absolute paths or `~`. Other relative paths start in the working directory.
 
-Without the example's explicit settings, [defaults](go/internal/cli/config.go)
-listen on all interfaces (`0.0.0.0`) on port 3000 and look for the model
-service at `http://127.0.0.1:3001`. Use the mounted service URLs above for
-Compose. `REVERIES_HOST` and `REVERIES_PORT` override the configured listener.
-`--host` and `--port` take precedence over both. Ports run from 0 to 65535.
-Use `--prefix` for the URL path. The server also accepts `--import-sources`
-and `--watch-sources`. Their negative forms `--no-import-sources` and
-`--no-watch-sources` take precedence when set.
-Set `REVERIES_READY_URL_FILE` to a file name to have the server write its
-readiness URL there when the listener opens. Check that URL before assuming the catalogue has loaded.
+A file made by `run init` sets no `server` section and no model service. It
+listens on all interfaces (`0.0.0.0`) on port 3000, without sign-in. A file that
+leaves out `extractor.apiServer.url` looks for the service at
+`http://127.0.0.1:3001`. See the [defaults](go/internal/cli/config.go).
+`REVERIES_HOST` and `REVERIES_PORT` override the configured listener. `--host`
+and `--port` take precedence over both. Ports run from 0 to 65535. Use
+`--prefix` for the URL path. The server also accepts `--import-sources` and
+`--watch-sources`. Their negative forms `--no-import-sources` and
+`--no-watch-sources` take precedence when set. Set `REVERIES_READY_URL_FILE` to
+a file name to have the server write its readiness URL there when the listener
+opens. Check that URL before assuming the catalogue has loaded.
 
 ## Places
 
@@ -198,14 +219,17 @@ node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');sal
 
 Paste the hash into the file as shown. A quoted password such as
 `"{PLAIN}secret"` also works until the user changes it in Account.
-Start the server, sign in and open Settings, then [Admin](FLOWS.md#manage-access).
+Restart the server with `docker compose restart reveries`, sign in and open
+Settings, then [Admin](FLOWS.md#manage-access).
 
 With users and a public filter, the default rules let loopback clients see the
 public view anonymously. **Behind a local proxy this can include every visitor.**
 Use `deny: all` or list the proxy's IPv4 networks in `server.auth.trustedProxies`. See [access rules](ARCHITECTURE.md#authentication-and-access-scope)
 for public filters, cookies and which routes stay open.
 
-Set `server.publicUrl` to the HTTPS address people use, including its path.
+The gallery serves HTTP only. Put an HTTPS reverse proxy in front of it and set
+`server.publicUrl` to the address people use, including its path. Invites,
+passkeys and provider sign-in need this.
 See [passkey host requirements](ARCHITECTURE.md#a-passkey-is-a-key-pair-and-the-server-keeps-the-public-half). For Google Branding,
 use the public URL as the home page and append `privacy` and `terms` for the policies.
 
