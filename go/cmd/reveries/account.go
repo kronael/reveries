@@ -91,13 +91,14 @@ func picturePreview(entry *query.Entry) string {
 }
 
 type webappUser struct {
-	Username string   `json:"username"`
-	Name     string   `json:"name,omitempty"`
-	Picture  string   `json:"picture,omitempty"`
-	Follows  []string `json:"follows,omitempty"`
-	Admin    bool     `json:"admin,omitempty"`
-	Editable bool     `json:"editable,omitempty"`
-	Move     bool     `json:"move,omitempty"`
+	Username  string   `json:"username"`
+	Name      string   `json:"name,omitempty"`
+	Picture   string   `json:"picture,omitempty"`
+	Follows   []string `json:"follows,omitempty"`
+	Admin     bool     `json:"admin,omitempty"`
+	Editable  bool     `json:"editable,omitempty"`
+	Move      bool     `json:"move,omitempty"`
+	TrashDays int      `json:"trashDays,omitempty"`
 }
 
 func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
@@ -109,11 +110,15 @@ func (gallery *Gallery) webappUser(request *http.Request) (*webappUser, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &webappUser{
+	account := &webappUser{
 		Username: user.Username, Name: user.Name, Picture: picture,
 		Follows: user.Follows, Admin: user.Admin, Editable: gallery.config.usersFile() != "",
 		Move: gallery.canMove(request),
-	}, nil
+	}
+	if account.Move {
+		account.TrashDays = trashDays
+	}
+	return account, nil
 }
 
 func (gallery *Gallery) handleAccount(writer http.ResponseWriter, request *http.Request) {

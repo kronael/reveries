@@ -34,7 +34,7 @@ describe('moving a selection', () => {
 
   async function select(move = true) {
     window.__homeGallery = {searchQuery: '', searchPage: searchPage(items),
-      user: {username: 'anna', admin: true, move}}
+      user: {username: 'anna', admin: true, move, trashDays: 180}}
     const moves: string[] = []
     worker.use(
       http.get('*/api/move', () => HttpResponse.json(['Camera', 'Trips/Prague'])),
@@ -83,7 +83,7 @@ describe('moving a selection', () => {
     expect((await panel.findByRole('alert')).textContent).toBe('Could not move: noon.jpg is no longer there')
     expect(panel.getByText('2 photos selected')).toBeTruthy()
     await userEvent.click(panel.getByRole('button', {name: 'Trash'}))
-    await waitFor(() => expect(status()).toBe('2 photos moved to Trash'))
+    await waitFor(() => expect(status()).toBe('2 photos moved to Trash, to be deleted after 180 days'))
     expect(moves[1]).toBe('folder=Trash&id=noon&id=morning')
   })
 
@@ -98,13 +98,14 @@ describe('moving a selection', () => {
   it('offers Details and Download, and nothing the server refuses, for a photo in Trash', async () => {
     window.__homeGallery = {searchQuery: '', searchPage: searchPage([]), user: {username: 'ana', admin: true, editable: true},
       sources: [{indexName: 'Camera roll', downloadable: true}]}
-    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true,
+    worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true, deletedAfter: '2027-06-22',
       comments: [{id: 'c1', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]}))))
     renderGallery('/view/gone')
     const tools = within(await screen.findByRole('toolbar', {name: 'Tools'}))
     expect(await tools.findByRole('link', {name: 'Download'})).toBeTruthy()
     expect(tools.getByRole('button', {name: 'Details, 1 comment'})).toBeTruthy()
     expect(screen.getByText('the cake')).toBeTruthy()
+    expect(screen.getByText(/^Will be deleted after 22 .*2027$/)).toBeTruthy()
     for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show in all photos', 'Use as my picture'])
       expect(screen.queryByRole('button', {name})).toBeNull()
     expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
@@ -119,6 +120,15 @@ describe('moving a selection', () => {
     expect(screen.getByRole('button', {name: 'Move'})).toBeTruthy()
     for (const name of ['Edit tags', 'Download'])
       expect(screen.queryByRole('button', {name})).toBeNull()
+  })
+
+  it('says on the Trash screen that photos are deleted, and that an empty one is empty', async () => {
+    window.__homeGallery = {searchQuery: 'path:"Trash"', searchPage: searchPage([]),
+      user: {username: 'anna', admin: true, move: true, trashDays: 180}}
+    renderGallery('/photos?q=path%3A%22Trash%22')
+    expect(await screen.findByText('Trash is empty.')).toBeTruthy()
+    expect(screen.getByText('Photos in Trash are deleted 180 days after they are moved here.')).toBeTruthy()
+    expect(screen.queryByRole('button', {name: 'Clear search'})).toBeNull()
   })
 
   it('opens Trash from Settings', async () => {

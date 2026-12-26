@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
@@ -147,6 +149,26 @@ func TestTrashIsMadeWithAMarkerAndEmptiedAfter180Days(t *testing.T) {
 	want := "Trash/ Trash/.reveries-trash=Reveries Trash/2020-05-18/ Trash/2020-05-18/old.jpg=photo-d Trash/until 2020-01-01= in/ in/c.jpg=photo-c other/"
 	if tree := readTree(t, dir); tree != want {
 		t.Errorf("tree =\n%s\nwant\n%s", tree, want)
+	}
+}
+
+func TestOnlyAPhotoThatIsDeletedHasALastDay(t *testing.T) {
+	config := galleryConfig{Sources: []sourceConfig{{Dir: t.TempDir(), Index: "photos.idx"}}}
+	for _, test := range []struct {
+		files []string
+		want  string
+	}{
+		{[]string{"Trash/until 2027-01-02/a.jpg", "Trash/until 2027-03-04/b/a.jpg"}, "2027-03-04"},
+		{[]string{"Trash/until 2027-01-02/a.jpg", "Trash/by hand/a.jpg"}, ""},
+		{[]string{"Trash/a.jpg"}, ""},
+	} {
+		files := []any{}
+		for _, name := range test.files {
+			files = append(files, map[string]any{"index": "photos", "filename": name})
+		}
+		if day := config.deletedAfter(&query.Entry{Fields: map[string]any{"files": files}}); day != test.want {
+			t.Errorf("%v is deleted after %q, want %q", test.files, day, test.want)
+		}
 	}
 }
 
@@ -360,6 +382,15 @@ func TestAMovedPhotoKeepsEverythingAndTrashHidesIt(t *testing.T) {
 	preview := "/files/" + before["previews"].([]any)[0].(string)
 	if trashed := entry(filingAdmin); before["inTrash"] != nil || trashed["inTrash"] != true {
 		t.Errorf("inTrash = %v before, %v in Trash", before["inTrash"], trashed["inTrash"])
+	}
+	if day, want := entry(filingAdmin)["deletedAfter"], time.Now().AddDate(0, 0, 180).Format(time.DateOnly); day != want {
+		t.Errorf("deletedAfter = %v, want %s", day, want)
+	}
+	writeFiles(t, server.gallery.WebappDir, map[string]string{"index.html": indexPage})
+	for user, told := range map[string]bool{filingAdmin: true, filingMember: false} {
+		if _, body := server.call(user, http.MethodGet, "/photos", ""); strings.Contains(body, `"trashDays":180`) != told {
+			t.Errorf("%s is told how long Trash keeps a photo: %v", user, !told)
+		}
 	}
 	for _, user := range []string{filingAdmin, filingMember, filingGuest} {
 		isAdmin := user == filingAdmin

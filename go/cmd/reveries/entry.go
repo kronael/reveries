@@ -43,6 +43,9 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 	}
 	if generation != live {
 		fields["inTrash"] = json.RawMessage("true")
+		if day := gallery.config.deletedAfter(entries[0]); day != "" {
+			fields["deletedAfter"] = json.RawMessage(strconv.Quote(day))
+		}
 	}
 	user, _ := gallery.requestUser(request)
 	tags := []tagQuery{}

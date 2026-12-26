@@ -1,6 +1,6 @@
 import { href } from '../history'
 import { useAppContext } from '../AppContext'
-import { formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
+import { formatDay, formatDayTime, humanizeBytes, humanizeDuration } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Comments } from './Comments'
 import { faceLabel } from './face-label'
@@ -26,6 +26,7 @@ export function Details() {
     {dayPath
       ? <a href={href(dayPath)} onClick={event => { event.preventDefault(); go(dayPath) }}>{date}</a>
       : <p>{date}</p>}
+    {entry.deletedAfter && <p>Will be deleted after {formatDay(`${entry.deletedAfter}T12:00`)}</p>}
     {route.query && !entry.inTrash && <button onClick={() => go(viewerPath(entry.id, ''))}>Show in all photos</button>}
     {place && <p>{place}</p>}
     {hasGeo && <button onClick={() => go(`/map?${new URLSearchParams({

@@ -77,6 +77,7 @@ export interface Entry extends Omit<Item, 'play'> {
   description?: string
   dayQuery?: string
   inTrash?: boolean
+  deletedAfter?: string
   make?: string
   model?: string
   iso?: number

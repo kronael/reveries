@@ -17,7 +17,8 @@ export function MovePanel() {
     try {
       await request('api/move', {method: 'POST',
         body: new URLSearchParams([['folder', folder], ...[...selected].map(id => ['id', id])])})
-      finishMove(`${plural(selected.size, 'photo')} moved to ${folder}`)
+      const fate = folder === 'Trash' ? `, to be deleted after ${window.__homeGallery?.user?.trashDays} days` : ''
+      finishMove(`${plural(selected.size, 'photo')} moved to ${folder}${fate}`)
     } catch (reason) {
       setError((reason as Error).message)
       setMoving(false)

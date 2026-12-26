@@ -3,6 +3,7 @@ import { useAppContext } from '../AppContext'
 import { fluent } from './fluent'
 import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
+import { isTrashQuery } from '../routes'
 
 export function List() {
   const {page, loading, error, reset, route, home, openPanel, panel,
@@ -15,6 +16,8 @@ export function List() {
   const [jumped, setJumped] = useState({id: '', count: 0})
   const [dragged, setDragged] = useState<number | null>(null)
   const phone = window.innerWidth < 768
+  const user = window.__homeGallery?.user
+  const trash = !!user?.admin && isTrashQuery(route.query)
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   const rows = useMemo(() => {
     const stacks = stackItems(page.items, selectMode ? 'all' : openStacks)
@@ -46,10 +49,12 @@ export function List() {
     {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
     {loading && <p role="status" className="loading">Loading photos…</p>}
+    {trash && !!user.trashDays && <p className="search-notice">
+      Photos in Trash are deleted {user.trashDays} days after they are moved here.</p>}
     {page.notice && <p role="status" className="search-notice">{page.notice}</p>}
     {!loading && !error && !page.total && <div className="empty-state">
-      <p>{route.query ? route.home ? 'No photos found.' : `No photos match ${route.query}.` : 'No photos yet.'}</p>
-      {!(route.home && panel === 'search') && <button className="primary" onClick={() => {
+      <p>{trash ? 'Trash is empty.' : route.query ? route.home ? 'No photos found.' : `No photos match ${route.query}.` : 'No photos yet.'}</p>
+      {!trash && !(route.home && panel === 'search') && <button className="primary" onClick={() => {
         if (!route.query) void reset()
         else if (route.home) openPanel('search')
         else { openPanel(null); home() }

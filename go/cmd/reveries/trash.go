@@ -97,9 +97,8 @@ func deleteOldTrash(dir string, now time.Time) (int, error) {
 	}
 	deleted := 0
 	for _, row := range rows {
-		until, found := strings.CutPrefix(row.Name(), trashUntil)
-		if _, err := time.Parse(time.DateOnly, until); err != nil || !found || !row.IsDir() ||
-			now.Format(time.DateOnly) <= until {
+		until, isDay := trashDay(row.Name())
+		if !isDay || !row.IsDir() || now.Format(time.DateOnly) <= until {
 			continue
 		}
 		if err := root.RemoveAll(path.Join(trashFolder, row.Name())); err != nil {
@@ -108,6 +107,27 @@ func deleteOldTrash(dir string, now time.Time) (int, error) {
 		deleted++
 	}
 	return deleted, nil
+}
+
+func trashDay(folder string) (string, bool) {
+	day, found := strings.CutPrefix(folder, trashUntil)
+	_, err := time.Parse(time.DateOnly, day)
+	return day, found && err == nil
+}
+
+// deletedAfter is the last day the gallery keeps a photo in Trash, or empty
+// when it keeps one of the files for good.
+func (config *galleryConfig) deletedAfter(entry *query.Entry) string {
+	last := ""
+	for index, name := range entryFiles(entry) {
+		folder, _, _ := strings.Cut(strings.TrimPrefix(name, trashFolder+"/"), "/")
+		day, isDay := trashDay(folder)
+		if !isDay || config.writableSource(index) == nil {
+			return ""
+		}
+		last = max(last, day)
+	}
+	return last
 }
 
 // hiddenTrash names the sources whose Trash the gallery hides. A disk that is

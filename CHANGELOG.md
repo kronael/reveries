@@ -27,6 +27,7 @@
 
 ### Changed
 
+- Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
 - A photo in Trash offers Details, Download and Move only: the tools the server refuses there are gone.
 - Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).
 - Album, trip, year and place cards show their best photos instead of their newest, and skip near-identical shots while there are others.
