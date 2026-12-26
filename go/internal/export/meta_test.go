@@ -296,7 +296,7 @@ func TestWriteEntryUpdatesAnExistingSidecarAndKeepsItsOtherFields(t *testing.T) 
 	}
 	data, err := os.ReadFile(sidecar)
 	text := string(data)
-	if err != nil || !strings.Contains(text, "fresh") || strings.Contains(text, "thing3") ||
+	if err != nil || !strings.Contains(text, "fresh") || !strings.Contains(text, "thing3") ||
 		!strings.Contains(text, "ana 2026-01-03: hello") || !strings.Contains(text, "GPSAltitude") {
 		t.Fatalf("xmp=%q err=%v", data, err)
 	}

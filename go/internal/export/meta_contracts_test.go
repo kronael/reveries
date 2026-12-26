@@ -120,7 +120,9 @@ func TestSidecarRewriteKeepsItsMode(t *testing.T) {
 	if err := os.Chmod(sidecar, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeMetadataSidecar(sidecar, sidecarContent{tags: []string{"hello"}}, true, "/usr/bin/exiftool"); err != nil {
+	if err := writeMetadataSidecar(sidecar, sidecarContent{
+		tagActions: []events.Action{{Action: "addTag", Value: "hello"}},
+	}, true, "/usr/bin/exiftool"); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(sidecar)
@@ -504,4 +506,59 @@ func readExifTags(exiftool, file string) (map[string]any, error) {
 		}
 	}
 	return tags, nil
+}
+
+func TestSidecarKeepsTheTextOfOtherPrograms(t *testing.T) {
+	indexFile, _, sourceDir := newCommentSource(t)
+	sidecar := filepath.Join(sourceDir, "one.jpg.xmp")
+	copyXMPFixture(t, sidecar)
+	write := func(args ...string) {
+		t.Helper()
+		args = append(args, "-overwrite_original", sidecar)
+		if output, err := exec.Command("/usr/bin/exiftool", args...).CombinedOutput(); err != nil {
+			t.Fatalf("exiftool: %v: %s", err, output)
+		}
+	}
+	write(
+		"-XMP-dc:Description-x-default=Babička u řeky, 1961\nvlevo teta",
+		"-XMP-dc:Description-cs-CZ=česky",
+		"-XMP-dc:Subject+=Foreign", "-XMP-digiKam:TagsList+=People/Babi",
+		"-XMP-lr:HierarchicalSubject+=People|Babi",
+	)
+	raw := []byte(`{"id":"x","files":[{"index":"photos","filename":"one.jpg"}]}`)
+	source := []events.Event{}
+	check := func(event events.Event, description string, tags ...string) {
+		t.Helper()
+		source = append(source, event)
+		if err := WriteEntry([]string{indexFile}, raw, source, "/usr/bin/exiftool"); err != nil {
+			t.Fatal(err)
+		}
+		found, err := readExifTags("/usr/bin/exiftool", sidecar)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found["Description"] != description || found["Description-cs-CZ"] != "česky" ||
+			found["GPSLatitude"] != -38.66418 || found["GPSLongitude"] != 143.10299 {
+			t.Fatalf("after %s: %#v", event.ID, found)
+		}
+		for name, foreign := range map[string]string{
+			"Subject": "Foreign", "TagsList": "People/Babi", "HierarchicalSubject": "People|Babi",
+		} {
+			want := append([]string{"thing3", foreign}, tags...)
+			if got := metadataStringList(found[name]); !reflect.DeepEqual(got, want) {
+				t.Fatalf("after %s: %s=%v, want %v", event.ID, name, got, want)
+			}
+		}
+	}
+	const foreign = "Babička u řeky, 1961\nvlevo teta"
+	const date = "2026-01-02T00:00:00.000Z"
+	check(commentEvent("t1", "", date, "addTag", "new"), foreign, "new")
+	check(commentEvent("c1", "ana", date, "comment", "hello"),
+		foreign+"\nana 2026-01-02: hello", "new")
+	check(commentEvent("c2", "bo", date, "comment", "again"),
+		foreign+"\nana 2026-01-02: hello\nbo 2026-01-02: again", "new")
+	check(commentEvent("r1", "ana", date, "removeComment", "c1"),
+		foreign+"\nbo 2026-01-02: again", "new")
+	check(commentEvent("r2", "bo", date, "removeComment", "c2"), foreign, "new")
+	check(commentEvent("t2", "", date, "removeTag", "new"), foreign)
 }

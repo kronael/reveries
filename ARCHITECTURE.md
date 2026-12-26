@@ -794,11 +794,13 @@ owns none. Details lists them below the description, newest first, with a field
 when editing is on. A new comment reaches open browsers on the event
 stream like a tag. `export meta` writes the live comments of every commented
 entry to `dc:description` (x-default) as one line each, oldest first, in the
-form `<user> <YYYY-MM-DD>: <text>`; an entry with no live comment has no
-element. After the server accepts an event, it releases the refresh lock and then
+form `<user> <YYYY-MM-DD>: <text>`. In a sidecar that exists it changes only what
+the gallery wrote: it adds or removes each tag a person added or removed, replaces
+the gallery's comment lines below the text of other programs, and leaves the
+description of a photo that never had a comment alone. After the server accepts an event, it releases the refresh lock and then
 writes the sidecar of each target with the same writer, through
-`export.WriteEntry`: tags to `dc:subject` and the other tag fields as `export
-meta` does, comments to `dc:description`, every other field kept. Unlike `export
+`export.WriteEntry`: tags to `dc:subject` and the other tag fields and comments
+to `dc:description` as `export meta` does. Unlike `export
 meta`, it writes over a sidecar the index does not list or whose checksum
 changed, because the gallery is the only writer of the source files. A failed
 write is logged and never fails the event; sources without an index file get

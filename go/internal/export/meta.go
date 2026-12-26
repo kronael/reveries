@@ -75,7 +75,8 @@ func ExportMeta(options MetaOptions) (MetaResult, error) {
 }
 
 // WriteEntry writes the sidecars of one database entry from the events: its
-// tags and its comments. It writes over a sidecar the index does not know or
+// tags and its comments. In a sidecar that exists it changes only the tags and
+// comment lines of the gallery and keeps all other text. It writes over a sidecar the index does not know or
 // whose checksum changed, so the caller must be the only writer of the files.
 // It reports every file it could not write.
 func WriteEntry(indexFiles []string, raw []byte, source []events.Event, exiftool string) error {
@@ -92,10 +93,10 @@ func WriteEntry(indexFiles []string, raw []byte, source []events.Event, exiftool
 		return err
 	}
 	events.Apply([]*events.Taggable{&taggable.Taggable}, source)
-	content := sidecarContent{
-		tags:        taggable.TagsValue(),
-		description: describeComments(events.Comments(source)[entry.ID]),
-	}
+	content := entryContent(
+		entry.ID, taggable.TagsValue(), source,
+		events.Comments(source), events.Comments(withoutRemovals(source)),
+	)
 	var failures []error
 	for _, primary := range entry.Files {
 		root := roots[primary.Index]
@@ -120,7 +121,9 @@ func exportSidecar(
 	if err != nil {
 		return false, err
 	}
-	if options.DryRun || !exists && len(content.tags) == 0 && content.description == "" {
+	unchanged := exists && len(content.tagActions) == 0 && len(content.posted) == 0
+	empty := !exists && len(content.tags) == 0 && len(content.comments) == 0
+	if options.DryRun || unchanged || empty {
 		return false, nil
 	}
 	err = writeMetadataSidecar(sidecar, content, exists, options.Exiftool)
@@ -128,11 +131,52 @@ func exportSidecar(
 }
 
 type sidecarContent struct {
-	tags        []string
-	description string
+	tags       []string
+	tagActions []events.Action
+	comments   []string
+	posted     []string
 }
 
-func describeComments(comments []events.Comment) string {
+func entryContent(
+	id string,
+	tags []string,
+	source []events.Event,
+	comments, posted map[string][]events.Comment,
+) sidecarContent {
+	return sidecarContent{
+		tags:       tags,
+		tagActions: lastTagActions(id, source),
+		comments:   describeComments(comments[id]),
+		posted:     describeComments(posted[id]),
+	}
+}
+
+func lastTagActions(id string, source []events.Event) []events.Action {
+	actions := []events.Action{}
+	for _, event := range source {
+		if event.Type != "userAction" || !slices.Contains(event.TargetIDs, id) {
+			continue
+		}
+		for _, action := range event.Actions {
+			if action.Action != "addTag" && action.Action != "removeTag" {
+				continue
+			}
+			actions = slices.DeleteFunc(actions, func(earlier events.Action) bool {
+				return earlier.Value == action.Value
+			})
+			actions = append(actions, action)
+		}
+	}
+	return actions
+}
+
+func withoutRemovals(source []events.Event) []events.Event {
+	return slices.DeleteFunc(slices.Clone(source), func(event events.Event) bool {
+		return len(event.Actions) == 1 && event.Actions[0].Action == "removeComment"
+	})
+}
+
+func describeComments(comments []events.Comment) []string {
 	lines := make([]string, len(comments))
 	for index, comment := range comments {
 		heading := []string{}
@@ -143,7 +187,7 @@ func describeComments(comments []events.Comment) string {
 		lines[index] = strings.Join(heading, " ") + ": " +
 			strings.Join(strings.Fields(comment.Text), " ")
 	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 type metadataDatabase struct {
@@ -243,6 +287,7 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 		changedTaggables[taggable] = true
 	}
 	comments := events.Comments(eventDatabase.Data)
+	posted := events.Comments(withoutRemovals(eventDatabase.Data))
 	commentedAt := lastCommentDates(eventDatabase.Data)
 	cutoff, err := parseChangesAfter(options.ChangesAfter)
 	if err != nil {
@@ -264,10 +309,9 @@ func changedMetadata(options MetaOptions) ([]metadataRecord, error) {
 		if cutoff != "" && updated < cutoff {
 			continue
 		}
-		record.content = sidecarContent{
-			tags:        record.taggable.TagsValue(),
-			description: describeComments(comments[record.entry.ID]),
-		}
+		record.content = entryContent(
+			record.entry.ID, record.taggable.TagsValue(), eventDatabase.Data, comments, posted,
+		)
 		selected = append(selected, record)
 	}
 	return selected, nil
@@ -436,19 +480,24 @@ func writeMetadataSidecar(
 			exiftool = "exiftool"
 		}
 		args := []string{"-overwrite_original"}
-		for _, field := range []string{
-			"XMP-dc:Subject", "XMP-digiKam:TagsList",
-			"XMP-lr:HierarchicalSubject",
-		} {
-			if len(content.tags) == 0 {
-				args = append(args, "-"+field+"=")
-				continue
-			}
-			for _, tag := range content.tags {
-				args = append(args, "-"+field+"="+tag)
+		for _, action := range content.tagActions {
+			for _, field := range []string{
+				"XMP-dc:Subject", "XMP-digiKam:TagsList",
+				"XMP-lr:HierarchicalSubject",
+			} {
+				args = append(args, "-"+field+"-="+action.Value)
+				if action.Action == "addTag" {
+					args = append(args, "-"+field+"+="+action.Value)
+				}
 			}
 		}
-		args = append(args, "-XMP-dc:Description="+content.description)
+		if len(content.posted) > 0 {
+			description, err := mergedDescription(exiftool, filename, content)
+			if err != nil {
+				return err
+			}
+			args = append(args, "-XMP-dc:Description-x-default="+description)
+		}
 		args = append(args, name)
 		output, err := exec.CommandContext(context.Background(), exiftool, args...).CombinedOutput()
 		if err != nil {
@@ -476,6 +525,23 @@ func writeMetadataSidecar(
 		return err
 	}
 	return nil
+}
+
+func mergedDescription(exiftool, filename string, content sidecarContent) (string, error) {
+	output, err := exec.CommandContext(
+		context.Background(), exiftool, "-b", "-XMP-dc:Description", filename,
+	).Output()
+	if err != nil {
+		return "", fmt.Errorf("read description of %s: %w", filename, err)
+	}
+	lines := []string{}
+	if len(output) > 0 {
+		lines = strings.Split(string(output), "\n")
+	}
+	lines = slices.DeleteFunc(lines, func(line string) bool {
+		return slices.Contains(content.posted, strings.TrimSuffix(line, "\r"))
+	})
+	return strings.Join(append(lines, content.comments...), "\n"), nil
 }
 
 func readDatabase(filename string) (metadataDatabase, error) {
@@ -532,9 +598,9 @@ func xmpDocument(content sidecarContent) ([]byte, error) {
 		output.WriteString(field.name)
 		output.WriteString(">")
 	}
-	if content.description != "" {
+	if len(content.comments) > 0 {
 		output.WriteString(`<dc:description><rdf:Alt><rdf:li xml:lang="x-default">`)
-		if err := xml.EscapeText(&output, []byte(content.description)); err != nil {
+		if err := xml.EscapeText(&output, []byte(strings.Join(content.comments, "\n"))); err != nil {
 			return nil, err
 		}
 		output.WriteString(`</rdf:li></rdf:Alt></dc:description>`)
