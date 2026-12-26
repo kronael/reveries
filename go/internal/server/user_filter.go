@@ -2,7 +2,6 @@ package server
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/kronael/reveries/go/internal/query"
 )
@@ -28,15 +27,14 @@ const (
 // there are no users and no filter.
 //
 // A filter that does not parse, or that is only an order, is an error naming
-// the user. A configured user named anonymous with a filter keeps the name,
-// and a configured public filter is dropped with a log line.
+// the user.
 func NewUserFilter(
 	users []User, publicFilter *string, logf func(string, ...any),
 ) (*UserFilter, error) {
 	filtered := []User{}
 	everything := NotHidden
 	for _, user := range users {
-		if user.Filter == nil && !user.Admin && user.Username != AnonymousUsername {
+		if user.Filter == nil && !user.Admin {
 			user.Filter = &everything
 		}
 		if user.Filter != nil {
@@ -49,15 +47,9 @@ func NewUserFilter(
 		anonymous = &nothing
 	}
 	if anonymous != nil {
-		named := func(user User) bool { return user.Username == AnonymousUsername }
-		if !slices.ContainsFunc(filtered, named) {
-			filtered = append(filtered, User{
-				Username: AnonymousUsername, Filter: anonymous,
-			})
-		} else if publicFilter != nil {
-			logf("Can not set public filter to existing user: anonymous. " +
-				"Public filter is skipped")
-		}
+		filtered = append(filtered, User{
+			Username: AnonymousUsername, Filter: anonymous,
+		})
 	}
 	if len(filtered) == 0 {
 		return nil, nil

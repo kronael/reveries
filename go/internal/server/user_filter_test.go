@@ -50,24 +50,6 @@ func TestUsersWithoutAPublicFilterLeaveAnonymousNothing(t *testing.T) {
 	}
 }
 
-func TestAConfiguredAnonymousFilterReplacesTheDefaultWithoutALog(t *testing.T) {
-	logged := []string{}
-	logf := func(format string, _ ...any) { logged = append(logged, format) }
-
-	users := []User{
-		{Username: "a", Password: "x", Admin: true},
-		{Username: "anonymous", Filter: text("type:image")},
-	}
-	filter, err := NewUserFilter(users, nil, logf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(filter.names) != 1 || len(logged) != 1 ||
-		strings.Contains(logged[0], "public filter") {
-		t.Errorf("names %v, logged %q", filter.names, logged)
-	}
-}
-
 func TestNewUserFilterRefusesAFilterItCannotUse(t *testing.T) {
 	cases := map[string]string{
 		"(":             "does not parse",
@@ -81,28 +63,6 @@ func TestNewUserFilterRefusesAFilterItCannotUse(t *testing.T) {
 			!strings.Contains(err.Error(), `"agent"`) {
 			t.Errorf("%q: err = %v, want %q naming agent", filter, err, want)
 		}
-	}
-}
-
-func TestPublicFilterYieldsToAConfiguredAnonymousUser(t *testing.T) {
-	logged := []string{}
-	logf := func(format string, _ ...any) { logged = append(logged, format) }
-
-	users := []User{{Username: "anonymous", Filter: text("type:image")}}
-	filter, err := NewUserFilter(users, text("year:2010"), logf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(filter.names) != 1 || len(logged) != 2 ||
-		!strings.Contains(logged[0], "Can not set public filter") {
-		t.Errorf("names %v, logged %q", filter.names, logged)
-	}
-
-	filter, err = NewUserFilter(
-		[]User{{Username: "anonymous"}}, text("year:2010"), silent,
-	)
-	if err != nil || len(filter.names) != 1 {
-		t.Errorf("an anonymous user without a filter: %v, %v", filter, err)
 	}
 }
 

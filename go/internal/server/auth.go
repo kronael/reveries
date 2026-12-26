@@ -63,10 +63,10 @@ type Auth struct {
 //
 // A nil rules slice selects the default rules. An empty one lets every client
 // without credentials see the public view, because an address no rule names is
-// allowed. A gallery has a public view when publicFilter is set or a user named
-// anonymous has a filter; without one a client without credentials is
-// challenged whatever the rules say. The guesses count wrong passwords and must
-// outlive the Auth, which is rebuilt when users change.
+// allowed. A gallery has a public view when publicFilter is set; without one a
+// client without credentials is challenged whatever the rules say. The guesses
+// count wrong passwords and must outlive the Auth, which is rebuilt when users
+// change.
 // The later of two users with one name wins. The trusted networks are the
 // proxies whose X-Forwarded-For header names the client (see ClientIP).
 func NewAuth(
@@ -83,11 +83,6 @@ func NewAuth(
 		rules = DefaultIPWhitelistRules()
 	}
 	public := publicFilter != nil
-	for _, user := range users {
-		if user.Username == AnonymousUsername && user.Filter != nil {
-			public = true
-		}
-	}
 	if len(rules) == 0 && public {
 		logger.Printf(
 			"server.auth.rules is empty: every client sees the public view without credentials",

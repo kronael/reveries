@@ -440,13 +440,6 @@ func TestAWhitelistedClientWithoutAPublicViewIsChallenged(t *testing.T) {
 		t.Errorf("no public view = %d %q, want 401 and the challenge",
 			recorder.Code, recorder.Header().Get("WWW-Authenticate"))
 	}
-
-	filter := "id:x"
-	users = append(users, User{Username: AnonymousUsername, Filter: &filter})
-	open := NewAuth(users, nil, nil, nil, NewGuesses(), discardLog(), discardLog())
-	if got := serveAuth(open, nil, loopback).Code; got != 200 {
-		t.Errorf("an anonymous user with a filter = %d, want 200", got)
-	}
 }
 
 func TestFiveWrongPasswordsAnswerTooManyRequests(t *testing.T) {
