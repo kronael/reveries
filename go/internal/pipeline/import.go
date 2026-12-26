@@ -45,6 +45,8 @@ type ImportResult struct {
 	Extracted int
 	Entries   int
 	Changed   bool
+	// Unreadable names the files that are in the database without a preview.
+	Unreadable []string
 }
 
 type importBatchResult struct {
@@ -53,7 +55,8 @@ type importBatchResult struct {
 }
 
 // Import publishes the database and commits online index journals after each
-// batch. With no new files left, it adds the artifacts that known entries lack,
+// batch. A damaged file is logged, named in the result and does not fail the
+// import; it is tried again when it changes. With no new files left, it adds the artifacts that known entries lack,
 // a batch at a time; a failure there is logged and does not fail the import.
 // Sources must not share an index file. If a batch fails, Import removes
 // its auto-named journals and keeps caller-named journals for recovery.
@@ -87,6 +90,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		result.Extracted += batch.Extracted
 		result.Entries = batch.Entries
 		result.Changed = result.Changed || batch.Changed
+		result.Unreadable = append(result.Unreadable, batch.Unreadable...)
 		if batch.hasMore {
 			continue
 		}
@@ -108,6 +112,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 			// A photo that failed may still have got some of its fields.
 			batch, err := importBatch(ctx, options)
 			result.Entries, result.Changed = batch.Entries, result.Changed || batch.Changed
+			result.Unreadable = append(result.Unreadable, batch.Unreadable...)
 			return result, err
 		}
 		result.Extracted += missing.Processed - failures
@@ -170,7 +175,7 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	extractOptions.Now = options.Now
 	extractOptions.LateRemote = true
 	extracted, err := extractor.RunPipeline(ctx, extractOptions)
-	if err != nil {
+	if err != nil && !errors.Is(err, extractor.ErrDamaged) {
 		return result, fmt.Errorf("extract: %w", err)
 	}
 	result.Extracted = extracted.Processed
@@ -186,6 +191,12 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 	for _, source := range options.Sources {
 		if _, err := galleryindex.ApplyJournal(source.IndexFile, journal, false, false); err != nil {
 			return result, fmt.Errorf("commit index %s: %w", source.IndexFile, err)
+		}
+	}
+	for _, failure := range extracted.Failures {
+		result.Unreadable = append(result.Unreadable, failure.Entry)
+		if options.Logf != nil {
+			options.Logf("Cannot read %s: %s", failure.Entry, failure.Error)
 		}
 	}
 	return result, nil

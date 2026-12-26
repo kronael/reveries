@@ -86,6 +86,9 @@ and `server.watchSources` settings default to true. The source watcher polls
 a stable source fingerprint, waits for a quiet period, keeps changes that
 occur during an import, and retries a failed import. A move in the gallery and a
 plugin service that answers late ask for an import without the quiet period.
+A damaged file, one that a tool rejects, does not fail the import: it enters the
+catalogue without a preview, the import logs it, and it is read again when it
+changes. A missing tool, a timeout or a full disk fails the import.
 
 When no new files are left, an import adds the artifacts that known photos lack, 100
 photos at a time, from stored previews. A library imported before a capability existed
@@ -129,7 +132,7 @@ read.
 | Gallery database | Gzipped JSON object with `type`, `created`, and `data[]` | [database builder](go/internal/database/build.go) |
 | Event log | NDJSON with a `home-gallery/events@1.0` header and one event per later line | [event file](go/internal/events/file.go), [event JSON](go/internal/events/json.go) |
 | Storage artifact | SHA-1 path split into two directory pairs, followed by the remaining ID and suffix | [storage path](go/internal/storage/storage_path.go) |
-| Extraction failures | `extraction-failures.ndjson` under storage | [extractor pipeline](go/internal/extractor/pipeline.go) |
+| Extraction failures | `extraction-failures.ndjson` under storage, of the last run that had files | [extractor pipeline](go/internal/extractor/pipeline.go) |
 
 Database entries contain identity, type, date, dimensions, previews, source
 files, and mapped metadata. Optional fields stay absent when no source value

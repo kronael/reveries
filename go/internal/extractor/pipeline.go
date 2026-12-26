@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
@@ -96,6 +97,23 @@ type Failure struct {
 	Capability string `json:"capability,omitempty"`
 	Stage      string `json:"stage"`
 	Error      string `json:"error"`
+	// Damaged marks a file the tools reject: trying again cannot help.
+	Damaged bool `json:"-"`
+}
+
+var (
+	// ErrDamaged is RunPipeline's error when every failure is a damaged file's.
+	ErrDamaged  = errors.New("damaged files")
+	errUnusable = errors.New("unusable file")
+)
+
+func isDamaged(err error) bool {
+	// A full disk makes the tools reject good files too.
+	if strings.Contains(strings.ToLower(err.Error()), syscall.ENOSPC.Error()) {
+		return false
+	}
+	var exit *exec.ExitError
+	return errors.Is(err, errUnusable) || errors.As(err, &exit) && exit.ExitCode() > 0
 }
 
 // PipelineResult summarizes a completed extraction attempt.
@@ -174,13 +192,20 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	for _, extracted := range results {
 		result.Failures = append(result.Failures, extracted.failures...)
 	}
-	if err := writeFailures(options.StorageDir, result.Failures); err != nil {
-		return result, err
+	// A run with nothing to do keeps what the last one could not extract.
+	if len(jobs) > 0 {
+		if err := writeFailures(options.StorageDir, result.Failures); err != nil {
+			return result, err
+		}
 	}
-	if len(result.Failures) != 0 {
-		return result, fmt.Errorf("extraction failed for %d stages", len(result.Failures))
+	if len(result.Failures) == 0 {
+		return result, nil
 	}
-	return result, nil
+	err = fmt.Errorf("extraction failed for %d stages", len(result.Failures))
+	if !slices.ContainsFunc(result.Failures, func(failure Failure) bool { return !failure.Damaged }) {
+		err = fmt.Errorf("%w: %w", ErrDamaged, err)
+	}
+	return result, err
 }
 
 func setPipelineDefaults(options *PipelineOptions) {
@@ -312,7 +337,7 @@ func processEntry(ctx context.Context, options PipelineOptions, job extractionJo
 	item := job.item
 	entry := storage.Entry{IndexName: job.indexName, Filename: item.Filename, SHA1Sum: item.SHA1Sum, Files: []string{}, Meta: storage.NewMetadata()}
 	fail := func(stage string, err error) (storage.Entry, []Failure) {
-		return entry, []Failure{{Entry: job.indexName + ":" + item.Filename, Stage: stage, Error: err.Error()}}
+		return entry, []Failure{{Entry: job.indexName + ":" + item.Filename, Stage: stage, Error: err.Error(), Damaged: isDamaged(err)}}
 	}
 	existing, err := storage.ReadEntryFiles(entry, options.StorageDir)
 	if err != nil {
@@ -383,7 +408,7 @@ func extractImage(ctx context.Context, options PipelineOptions, source, jpeg, me
 				} else {
 					data, err = runTool(ctx, options, options.ExifTool, "-b", "-PreviewImage", source)
 					if err == nil && len(data) == 0 {
-						err = errors.New("RAW file has no embedded PreviewImage")
+						err = fmt.Errorf("%w: RAW file has no embedded PreviewImage", errUnusable)
 					}
 				}
 				if err != nil {
@@ -650,7 +675,7 @@ func renderOutputFile(
 		return nil, err
 	}
 	if len(data) == 0 {
-		return nil, fmt.Errorf("%s produced an empty %s artifact", command, extension)
+		return nil, fmt.Errorf("%w: %s produced an empty %s artifact", errUnusable, command, extension)
 	}
 	return data, nil
 }
@@ -925,7 +950,7 @@ func renderTranscode(ctx context.Context, options PipelineOptions, entry *storag
 		return err
 	}
 	if info.Size() == 0 {
-		return fmt.Errorf("%s produced an empty %s artifact", command, suffix)
+		return fmt.Errorf("%w: %s produced an empty %s artifact", errUnusable, command, suffix)
 	}
 	if err := os.Rename(name, filename); err != nil {
 		return err

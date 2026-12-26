@@ -450,6 +450,91 @@ func TestCLIImportReturnsNonzeroForChildFailure(t *testing.T) {
 	}
 }
 
+func TestCLIImportKeepsGoingPastADamagedPhoto(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	damaged := filepath.Join(sourceDir, "a-damaged.jpg")
+	plasma := func() {
+		t.Helper()
+		output, err := exec.Command("/usr/bin/convert", "-size", "640x480", "-seed", "1",
+			"plasma:", damaged).CombinedOutput()
+		if err != nil {
+			t.Fatalf("create native image: %v: %s", err, output)
+		}
+	}
+	plasma()
+	if err := os.Truncate(damaged, 400); err != nil {
+		t.Fatal(err)
+	}
+	// more photos than the first index batch takes
+	for number := range 12 {
+		name := filepath.Join(sourceDir, fmt.Sprintf("good-%02d.jpg", number))
+		output, err := exec.Command("/usr/bin/convert", "-size", "160x120",
+			fmt.Sprintf("xc:#%02x6699", number*16), name).CombinedOutput()
+		if err != nil {
+			t.Fatalf("create native image: %v: %s", err, output)
+		}
+	}
+	databaseFile := filepath.Join(runtime.workingDir, "database.db")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := fmt.Sprintf(
+		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\n"+
+			"extractor: {geoReverse: {geonames: ''}, apiServer: {url: ''}}\n",
+		sourceDir, filepath.Join(runtime.workingDir, "photos.idx"),
+		filepath.Join(runtime.workingDir, "storage"), databaseFile,
+	)
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func() (string, error) {
+		t.Helper()
+		var log bytes.Buffer
+		runtime.err = &log
+		err := runCLI(context.Background(), []string{"run", "import", "--config", configFile}, runtime)
+		return log.String(), err
+	}
+	previews := func() (int, int) {
+		t.Helper()
+		_, entries, err := readDatabase(databaseFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		with := 0
+		for _, entry := range entries {
+			if strings.Contains(string(entry.Raw), "image-preview-") {
+				with++
+			}
+		}
+		return len(entries), with
+	}
+
+	log, err := run()
+	var exit *cliExitError
+	if !errors.As(err, &exit) || exit.Code != 1 ||
+		err.Error() != "cannot read 1 files: photos:a-damaged.jpg" {
+		t.Fatalf("error=%v", err)
+	}
+	if strings.Count(log, "Cannot read photos:a-damaged.jpg: run ffmpeg:") != 1 {
+		t.Fatalf("log=%s", log)
+	}
+	if entries, with := previews(); entries != 13 || with != 12 {
+		t.Fatalf("entries=%d with previews=%d", entries, with)
+	}
+	if log, err = run(); err != nil || strings.Contains(log, "Cannot read") {
+		t.Fatalf("unchanged file tried again: err=%v log=%s", err, log)
+	}
+	plasma()
+	if log, err = run(); err != nil {
+		t.Fatalf("err=%v log=%s", err, log)
+	}
+	if entries, with := previews(); entries != 13 || with != 13 {
+		t.Fatalf("after repair entries=%d with previews=%d", entries, with)
+	}
+}
+
 func writeNativeImage(t *testing.T, filename string) {
 	t.Helper()
 	command := exec.Command("/usr/bin/convert", "-size", "128x96", "gradient:#cc3311-#1166cc", filename)

@@ -57,6 +57,7 @@
 - A photo, tag change or map that fails to load says so and offers Retry.
 - New video previews carry no location.
 - A long or deeply nested search no longer takes tens of seconds. A query may be 65,536 bytes long and have 500 conditions, 32 of which may compare pictures (`semantic:`, `similar:`, `face:` and searched words), so a user filter that lists some 300 ids loads again.
+- A damaged photo no longer stops the import: the other photos appear, the damaged one appears without a preview, the log names it and `run import` exits with 1. It is read again when the file changes.
 - A tag or comment change keeps what other programs wrote into the photo's sidecar: their description, their description in other languages and their tags.
 - A query that cannot be read says what is wrong: the first mistake with its line and column, or the limit it passes. Browse and search show the same sentence.
 

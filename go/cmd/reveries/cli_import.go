@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	"github.com/kronael/reveries/go/internal/extractor"
@@ -95,6 +96,11 @@ func runImportCLI(ctx context.Context, args []string, runtime cliRuntime) error 
 		return &cliExitError{Code: 1, Err: err}
 	}
 	_, err = fmt.Fprintf(runtime.out, "imported %d files, extracted %d, database %d entries\n", result.Indexed, result.Extracted, result.Entries)
+	if err == nil && len(result.Unreadable) > 0 {
+		return &cliExitError{Code: 1, Err: fmt.Errorf(
+			"cannot read %d files: %s", len(result.Unreadable), strings.Join(result.Unreadable, ", "),
+		)}
+	}
 	return err
 }
 
