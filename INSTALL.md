@@ -75,7 +75,7 @@ export REVERIES_GID=$(id -g)
 docker compose up -d reveries
 ```
 
-The gallery is ready when this returns HTTP 200:
+Check for HTTP 200 before opening the gallery.
 
 ```sh
 curl --fail http://127.0.0.1:49179/ready
@@ -108,13 +108,21 @@ Before accepting a deployment with inference, run the [read-only smoke test](tes
 
 The CLI looks for `reveries.config.yml` or `reveries.config.json` in
 `REVERIES_CONFIG_DIR`, the working directory and `~/.config/reveries`, in that order.
-Use `--config` or `REVERIES_CONFIG` to name a file. Startup stops and names an
-unreadable explicit file, an unknown key or an unsupported `REVERIES_` variable.
+Use `--config` or `REVERIES_CONFIG` to name a file. An explicit file may
+also end in `.yaml`. Startup stops and names an
+unreadable explicit file, an unknown key or an unsupported nonempty `REVERIES_` variable.
 See the [example](reveries.config-example.yml) and [schema](reveries.config.schema.json).
 
 A path starting with `./` starts beside the configuration file.
 For example, in `data/reveries.config.yml`, `./photos` means `data/photos`.
 You can also use absolute paths or `~`. Other relative paths start in the working directory.
+
+Without the example's explicit settings, [defaults](go/internal/cli/config.go)
+listen on all interfaces (`0.0.0.0`) on port 3000 and look for the model
+service at `http://127.0.0.1:3001`. Use the mounted service URLs above for
+Compose. `REVERIES_HOST` and `REVERIES_PORT` override the configured listener.
+Set `REVERIES_READY_URL_FILE` to a file name to have the server write its
+readiness URL there when the listener opens. Check that URL before assuming the catalogue has loaded.
 
 ## Places
 
@@ -184,12 +192,12 @@ Paste the hash into the file as shown. A quoted password such as
 Start the server, sign in and open Settings, then [Admin](FLOWS.md#user-flows).
 
 With users and a public filter, the default rules let loopback clients see the
-public view anonymously. **Behind a local proxy this can include every visitor.** Use `deny: all` or list the proxy's
-IPv4 networks in `server.auth.trustedProxies`. See [access rules](ARCHITECTURE.md#authentication-and-access-scope)
+public view anonymously. **Behind a local proxy this can include every visitor.**
+Use `deny: all` or list the proxy's IPv4 networks in `server.auth.trustedProxies`. See [access rules](ARCHITECTURE.md#authentication-and-access-scope)
 for public filters, cookies and which routes stay open.
 
 Set `server.publicUrl` to the HTTPS address people use, including its path.
-Passkeys need a host name and work only at that address. For Google Branding,
+See [passkey host requirements](ARCHITECTURE.md#a-passkey-is-a-key-pair-and-the-server-keeps-the-public-half). For Google Branding,
 use the public URL as the home page and append `privacy` and `terms` for the policies.
 
 Both `server.auth.google` and `server.auth.facebook` need `clientId` and `clientSecret`.

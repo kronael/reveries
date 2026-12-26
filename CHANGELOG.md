@@ -193,8 +193,8 @@ as `-c`, `-H`, `-p`, `-f` and `-n`. Remove `plugin ls`, `plugin list --json`,
 `--watch-poll-interval` and `--import-on-start`.
 
 Keep `REVERIES_HOST`, `REVERIES_PORT`, `REVERIES_CONFIG`, `REVERIES_CONFIG_DIR`,
-`REVERIES_CACHE_DIR` and `REVERIES_WEBAPP_DIR`. Any unknown `REVERIES_` name
-prevents startup. Move settings from the following variables into the file.
+`REVERIES_CACHE_DIR`, `REVERIES_WEBAPP_DIR` and `REVERIES_READY_URL_FILE`.
+An unknown nonempty `REVERIES_` variable prevents startup. Move settings from the following variables into the file.
 
 `REVERIES_ADD_LIMITS`, `REVERIES_API_SERVER`,
 `REVERIES_API_SERVER_CONCURRENT`, `REVERIES_API_SERVER_TIMEOUT`,
