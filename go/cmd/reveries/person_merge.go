@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -22,6 +23,10 @@ type personCard struct {
 	faces   map[string]bool
 	parts   []string
 	author  string
+}
+
+type faceAnchor struct {
+	x, y, width, height float64
 }
 
 type personIndex struct {
@@ -121,6 +126,29 @@ func personCards(g *galleryGeneration) map[string]*personCard {
 	return cards
 }
 
+// A stored anchor reads "<photo>.<face index>:x,y,width,height".
+func toFaceAnchors(texts []string) map[string][]faceAnchor {
+	anchors := map[string][]faceAnchor{}
+	for _, text := range texts {
+		name, box, _ := strings.Cut(text, ":")
+		photo := name[:max(0, strings.LastIndex(name, "."))]
+		var anchor faceAnchor
+		if _, err := fmt.Sscanf(box, "%g,%g,%g,%g", &anchor.x, &anchor.y,
+			&anchor.width, &anchor.height); err == nil {
+			anchors[photo] = append(anchors[photo], anchor)
+		}
+	}
+	return anchors
+}
+
+// A new detection moves a box a little and renumbers the faces of a photo.
+func (anchor faceAnchor) isSameFace(other faceAnchor) bool {
+	return math.Abs(anchor.x+anchor.width/2-other.x-other.width/2) <=
+		max(anchor.width, other.width)/2 &&
+		math.Abs(anchor.y+anchor.height/2-other.y-other.height/2) <=
+			max(anchor.height, other.height)/2
+}
+
 // A replacement seed must have the unique largest overlap of individual faces.
 func resolvePerson(cards map[string]*personCard, action events.Action) *personCard {
 	if !strings.HasPrefix(action.Action, "face:") {
@@ -128,12 +156,15 @@ func resolvePerson(cards map[string]*personCard, action events.Action) *personCa
 	}
 	var best *personCard
 	maxHits := 0
-	anchors := strings.Fields(action.Value)
+	anchors := toFaceAnchors(strings.Fields(action.Value))
 	for _, card := range cards {
+		faces := toFaceAnchors(slices.Collect(maps.Keys(card.faces)))
 		hits := 0
-		for _, face := range anchors {
-			if card.faces[face] {
-				hits++
+		for photo, stored := range anchors {
+			for _, anchor := range stored {
+				if slices.ContainsFunc(faces[photo], anchor.isSameFace) {
+					hits++
+				}
 			}
 		}
 		if hits > maxHits {

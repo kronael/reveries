@@ -242,3 +242,15 @@ func TestWipedFaceSeedStillResolvesSurvivingAnchor(t *testing.T) {
 		t.Fatal("wiping the seed lost the surviving face")
 	}
 }
+
+func TestAnchorFollowsAFaceThatWasDetectedAgain(t *testing.T) {
+	anna := &personCard{faces: map[string]bool{"photo.1:0.102,0.2,0.11,0.19": true}}
+	other := &personCard{faces: map[string]bool{"photo.0:0.6,0.2,0.1,0.2": true}}
+	cards := map[string]*personCard{"face:anna": anna, "face:other": other}
+
+	got := resolvePerson(cards, events.Action{Action: "face:gone", Value: "photo.0:0.1,0.205,0.1,0.2"})
+
+	if got != anna {
+		t.Fatalf("card = %v, want the one with the face at the same place", got)
+	}
+}
