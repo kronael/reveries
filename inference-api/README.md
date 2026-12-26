@@ -74,15 +74,16 @@ and `error.message`.
 
 ## Results
 
-[Responses](routes.py) include `model`, `created` in UTC with milliseconds
-and `data`. Image results identify the submitted bytes by `srcSha1sum`.
-Text embedding returns the trimmed `text`. Embeddings and recognised text
-include `version`. Objects and faces include `width`, `height`,
-`runtimeModel` and `runtimeVersion`.
+[Responses](routes.py) include `model`, `created` in UTC with milliseconds and
+`data`. Image results identify the submitted bytes by `srcSha1sum`. Text
+embedding returns the trimmed `text`. All results except faces include
+`version`. Objects and faces include `width`, `height`, `runtimeModel` and
+`runtimeVersion`.
 
 [DETR](objects.py) keeps HomeGallery's `cocossd` and `mobilenet_v2` labels.
 It uses a 0.1 score threshold and returns up to 20 detections, highest score
 first. Each has `class`, `score` and `bbox` in pixels as `[x, y, width, height]`.
+The gallery keeps detections above 0.6 in its catalogue.
 
 [YuNet](faces.py) looks twice so it can find small and large faces. It scales
 the long side to 1600 px, then tries 600 px without enlarging. It keeps
