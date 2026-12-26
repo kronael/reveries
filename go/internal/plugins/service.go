@@ -7,11 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"net/url"
 	"os"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +17,7 @@ import (
 
 	"github.com/kronael/reveries/go/internal/atomicfile"
 	"github.com/kronael/reveries/go/internal/common"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 const RemoteAPIVersion = "1.0"
@@ -85,6 +84,7 @@ type RemoteService struct {
 	Error      string
 	Cached     bool
 
+	compiled       map[string]*jsonschema.Schema
 	discoveryError string
 	client         *http.Client
 	timeout        time.Duration
@@ -106,6 +106,8 @@ type cachedService struct {
 	URL        string                    `json:"url"`
 	Descriptor RemoteDescriptor          `json:"descriptor"`
 	Schemas    map[string]map[string]any `json:"schemas"`
+
+	compiled map[string]*jsonschema.Schema
 }
 
 type registryContextKey struct{}
@@ -356,7 +358,7 @@ func (service *RemoteService) Extract(
 	if err := service.Probe(ctx); err != nil {
 		return nil, err
 	}
-	schema, ok := service.Schemas[capability]
+	schema, ok := service.compiled[capability]
 	if !ok {
 		return nil, fmt.Errorf("plugin %s has no capability %s", service.Descriptor.Name, capability)
 	}
@@ -373,7 +375,7 @@ func (service *RemoteService) Extract(
 		service.mu.Unlock()
 		return nil, err
 	}
-	if err := ValidateJSONSchema(result, schema, "$"); err != nil {
+	if err := schema.Validate(result); err != nil {
 		return nil, fmt.Errorf("validate %s.%s response: %w", service.Descriptor.Name, capability, err)
 	}
 	return result, nil
@@ -401,7 +403,8 @@ func loadRemoteService(
 	defer cancel()
 	service := &RemoteService{
 		URL: address, Schemas: map[string]map[string]any{},
-		client: options.Client, maxBody: options.MaxBody,
+		compiled: map[string]*jsonschema.Schema{},
+		client:   options.Client, maxBody: options.MaxBody,
 		timeout: options.Timeout, readyTTL: options.ReadyTTL, now: options.Now,
 	}
 	if err := service.requestJSON(discoveryContext, http.MethodGet, "/plugin.json", nil, &service.Descriptor); err != nil {
@@ -419,10 +422,12 @@ func loadRemoteService(
 		if err := service.requestJSON(discoveryContext, http.MethodGet, path, nil, &schema); err != nil {
 			return nil, err
 		}
-		if err := AssertSupportedJSONSchema(schema, "$"); err != nil {
+		compiled, err := compileSchema(schema)
+		if err != nil {
 			return nil, fmt.Errorf("plugin %s capability %s: %w", service.Descriptor.Name, capability.Name, err)
 		}
 		service.Schemas[capability.Name] = schema
+		service.compiled[capability.Name] = compiled
 	}
 	// The descriptor remains registered when its health check fails.
 	_ = service.Probe(discoveryContext)
@@ -657,236 +662,24 @@ func checkFieldOwner(fields []fieldOwner, claim fieldOwner) error {
 	return nil
 }
 
-func AssertSupportedJSONSchema(schema map[string]any, path string) error {
+// noLoader keeps a plugin's schema from reading files and URLs.
+type noLoader struct{}
+
+func (noLoader) Load(address string) (any, error) {
+	return nil, fmt.Errorf("a plugin schema may not load %s", address)
+}
+
+func compileSchema(schema map[string]any) (*jsonschema.Schema, error) {
 	if schema == nil {
-		return fmt.Errorf("schema at %s is not an object", path)
+		return nil, errors.New("schema is not an object")
 	}
-	allowed := map[string]bool{
-		"type": true, "required": true, "properties": true, "items": true,
-		"minItems": true, "maxItems": true, "enum": true, "$schema": true,
-		"title": true, "description": true,
+	compiler := jsonschema.NewCompiler()
+	compiler.UseLoader(noLoader{})
+	const address = "mem:///extract.schema.json"
+	if err := compiler.AddResource(address, schema); err != nil {
+		return nil, err
 	}
-	for keyword := range schema {
-		if !allowed[keyword] {
-			return fmt.Errorf("schema at %s uses unsupported keyword %s", path, keyword)
-		}
-	}
-	if declared, present := schema["type"]; present {
-		value, ok := declared.(string)
-		if !ok {
-			return fmt.Errorf("schema at %s uses unsupported type %v", path, declared)
-		}
-		types := map[string]bool{
-			"object": true, "array": true, "string": true, "number": true,
-			"integer": true, "boolean": true, "null": true,
-		}
-		if !types[value] {
-			return fmt.Errorf("schema at %s uses unsupported type %s", path, value)
-		}
-	}
-	for _, keyword := range []string{"$schema", "title", "description"} {
-		if value, present := schema[keyword]; present {
-			if _, ok := value.(string); !ok {
-				return fmt.Errorf("schema at %s.%s is not a string", path, keyword)
-			}
-		}
-	}
-	if required, present := schema["required"]; present {
-		items, ok := required.([]any)
-		if !ok {
-			return fmt.Errorf("schema at %s.required is not an array", path)
-		}
-		seen := map[string]bool{}
-		for index, item := range items {
-			name, ok := item.(string)
-			if !ok || name == "" {
-				return fmt.Errorf("schema at %s.required[%d] is not a non-empty string", path, index)
-			}
-			if seen[name] {
-				return fmt.Errorf("schema at %s.required contains %s twice", path, name)
-			}
-			seen[name] = true
-		}
-	}
-	if values, present := schema["enum"]; present {
-		items, ok := values.([]any)
-		if !ok || len(items) == 0 {
-			return fmt.Errorf("schema at %s.enum is not a non-empty array", path)
-		}
-		for index, item := range items {
-			for previous := 0; previous < index; previous++ {
-				left, leftNumber := numberFloat(item)
-				right, rightNumber := numberFloat(items[previous])
-				if leftNumber && rightNumber && left == right || reflect.DeepEqual(item, items[previous]) {
-					return fmt.Errorf("schema at %s.enum contains a duplicate value", path)
-				}
-			}
-		}
-	}
-	minimum, hasMinimum, err := schemaItemLimit(schema, "minItems", path)
-	if err != nil {
-		return err
-	}
-	maximum, hasMaximum, err := schemaItemLimit(schema, "maxItems", path)
-	if err != nil {
-		return err
-	}
-	if hasMinimum && hasMaximum && minimum > maximum {
-		return fmt.Errorf("schema at %s has minItems %d greater than maxItems %d", path, minimum, maximum)
-	}
-	if properties, present := schema["properties"]; present {
-		object, ok := properties.(map[string]any)
-		if !ok {
-			return fmt.Errorf("schema at %s.properties is not an object", path)
-		}
-		for name, child := range object {
-			nested, ok := child.(map[string]any)
-			if !ok {
-				return fmt.Errorf("schema at %s.%s is not an object", path, name)
-			}
-			if err := AssertSupportedJSONSchema(nested, path+"."+name); err != nil {
-				return err
-			}
-		}
-	}
-	if child, present := schema["items"]; present {
-		nested, ok := child.(map[string]any)
-		if !ok {
-			return fmt.Errorf("schema at %s[] is not an object", path)
-		}
-		return AssertSupportedJSONSchema(nested, path+"[]")
-	}
-	return nil
-}
-
-func schemaItemLimit(schema map[string]any, keyword, path string) (int, bool, error) {
-	value, present := schema[keyword]
-	if !present {
-		return 0, false, nil
-	}
-	number, ok := numberFloat(value)
-	if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 || math.Trunc(number) != number {
-		return 0, false, fmt.Errorf("schema at %s.%s is not a non-negative integer", path, keyword)
-	}
-	return int(number), true, nil
-}
-
-func ValidateJSONSchema(value any, schema map[string]any, path string) error {
-	if err := validateJSONType(value, schema["type"], path); err != nil {
-		return err
-	}
-	if allowed, ok := schema["enum"].([]any); ok {
-		matched := false
-		for _, candidate := range allowed {
-			left, leftNumber := numberFloat(candidate)
-			right, rightNumber := numberFloat(value)
-			if leftNumber && rightNumber && left == right || reflect.DeepEqual(candidate, value) {
-				matched = true
-			}
-		}
-		if !matched {
-			return fmt.Errorf("%s is not one of the allowed values", path)
-		}
-	}
-	if array, ok := value.([]any); ok {
-		minimum, _ := numberInt(schema["minItems"])
-		maximum, hasMaximum := numberInt(schema["maxItems"])
-		if minimum > 0 && len(array) < minimum {
-			return fmt.Errorf("%s has %d items, at least %d required", path, len(array), minimum)
-		}
-		if hasMaximum && len(array) > maximum {
-			return fmt.Errorf("%s has %d items, at most %d allowed", path, len(array), maximum)
-		}
-		if itemSchema, ok := schema["items"].(map[string]any); ok {
-			for index, item := range array {
-				if err := ValidateJSONSchema(item, itemSchema, fmt.Sprintf("%s[%d]", path, index)); err != nil {
-					return err
-				}
-			}
-		}
-	}
-	if object, ok := value.(map[string]any); ok {
-		if required, ok := schema["required"].([]any); ok {
-			for _, item := range required {
-				name, _ := item.(string)
-				if _, present := object[name]; !present {
-					return fmt.Errorf("%s.%s is required", path, name)
-				}
-			}
-		}
-		if properties, ok := schema["properties"].(map[string]any); ok {
-			for name, child := range properties {
-				property, present := object[name]
-				if !present {
-					continue
-				}
-				if nested, ok := child.(map[string]any); ok {
-					if err := ValidateJSONSchema(property, nested, path+"."+name); err != nil {
-						return err
-					}
-				}
-			}
-		}
-	}
-	return nil
-}
-
-func validateJSONType(value, expected any, path string) error {
-	name, _ := expected.(string)
-	if name == "" {
-		return nil
-	}
-	valid := false
-	switch name {
-	case "object":
-		_, valid = value.(map[string]any)
-	case "array":
-		_, valid = value.([]any)
-	case "string":
-		_, valid = value.(string)
-	case "number":
-		valid = finiteNumber(value)
-	case "integer":
-		if number, ok := numberFloat(value); ok {
-			valid = math.Trunc(number) == number
-		}
-	case "boolean":
-		_, valid = value.(bool)
-	case "null":
-		valid = value == nil
-	}
-	if !valid {
-		return fmt.Errorf("%s is not a %s", path, name)
-	}
-	return nil
-}
-
-func finiteNumber(value any) bool {
-	number, ok := numberFloat(value)
-	return ok && !math.IsNaN(number) && !math.IsInf(number, 0)
-}
-
-func numberFloat(value any) (float64, bool) {
-	switch number := value.(type) {
-	case json.Number:
-		value, err := number.Float64()
-		return value, err == nil
-	case float64:
-		return number, true
-	case float32:
-		return float64(number), true
-	case int:
-		return float64(number), true
-	case int64:
-		return float64(number), true
-	default:
-		return 0, false
-	}
-}
-
-func numberInt(value any) (int, bool) {
-	number, ok := numberFloat(value)
-	return int(number), ok
+	return compiler.Compile(address)
 }
 
 func safeRemotePath(path string) bool {
@@ -997,16 +790,22 @@ func readServiceCache(filename string) (serviceCache, error) {
 	if err := json.Unmarshal(data, &cache); err != nil {
 		return serviceCache{}, errInvalidServiceCache
 	}
-	for _, entry := range cache.Services {
+	for index, entry := range cache.Services {
 		if validateDescriptor(entry.Descriptor, entry.URL) != nil {
 			return serviceCache{}, errInvalidServiceCache
 		}
+		compiled := map[string]*jsonschema.Schema{}
 		for _, capability := range entry.Descriptor.Capabilities {
-			if containsString(capability.Hooks, "extractor") &&
-				AssertSupportedJSONSchema(entry.Schemas[capability.Name], "$") != nil {
+			if !containsString(capability.Hooks, "extractor") {
+				continue
+			}
+			schema, err := compileSchema(entry.Schemas[capability.Name])
+			if err != nil {
 				return serviceCache{}, errInvalidServiceCache
 			}
+			compiled[capability.Name] = schema
 		}
+		cache.Services[index].compiled = compiled
 	}
 	return cache, nil
 }
@@ -1014,7 +813,7 @@ func readServiceCache(filename string) (serviceCache, error) {
 func cachedRemoteService(value cachedService, options ServiceOptions) *RemoteService {
 	return &RemoteService{
 		URL: value.URL, Descriptor: value.Descriptor, Schemas: value.Schemas,
-		Cached: true,
+		Cached: true, compiled: value.compiled,
 		client: options.Client, maxBody: options.MaxBody,
 		timeout: options.Timeout, readyTTL: options.ReadyTTL, now: options.Now,
 	}

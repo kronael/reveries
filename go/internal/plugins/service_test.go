@@ -235,7 +235,7 @@ func TestServiceRegistryRejectsUnsupportedSchemaAndMakesSameServiceIdempotent(t 
 		case "/plugin.json":
 			writePluginJSON(t, writer, descriptor("bad-schema"))
 		case "/extract.schema.json":
-			writePluginJSON(t, writer, map[string]any{"type": "object", "pattern": "x"})
+			writePluginJSON(t, writer, map[string]any{"$ref": "file:///etc/hostname"})
 		case "/ready":
 			writePluginJSON(t, writer, map[string]any{})
 		}
@@ -246,7 +246,7 @@ func TestServiceRegistryRejectsUnsupportedSchemaAndMakesSameServiceIdempotent(t 
 		t.Fatal(err)
 	}
 	status := registry.Status()
-	if len(status) != 1 || !strings.Contains(status[0].Error, "unsupported keyword") {
+	if len(status) != 1 || !strings.Contains(status[0].Error, "a plugin schema may not load") {
 		t.Fatalf("status = %+v", status)
 	}
 
@@ -503,9 +503,11 @@ func TestRemoteSchemaEnumKeepsJSONTypes(t *testing.T) {
 		{"boolean", true, true, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			err := ValidateJSONSchema(test.value, map[string]any{
-				"enum": []any{test.allowed},
-			}, "$")
+			schema, err := compileSchema(map[string]any{"enum": []any{test.allowed}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = schema.Validate(test.value)
 			if (err == nil) != test.valid {
 				t.Fatalf("enum validation = %v, valid=%v", err, test.valid)
 			}
@@ -513,16 +515,7 @@ func TestRemoteSchemaEnumKeepsJSONTypes(t *testing.T) {
 	}
 }
 
-func TestRemoteSchemaRejectsUnenforcedTypeDeclaration(t *testing.T) {
-	err := AssertSupportedJSONSchema(map[string]any{
-		"type": []any{"string", "number"},
-	}, "$")
-	if err == nil {
-		t.Fatal("unsupported union type registered without validation")
-	}
-}
-
-func TestRemoteSchemaRejectsMalformedSupportedKeywords(t *testing.T) {
+func TestRemoteSchemaRejectsMalformedKeywords(t *testing.T) {
 	tests := []struct {
 		name   string
 		schema map[string]any
@@ -530,25 +523,22 @@ func TestRemoteSchemaRejectsMalformedSupportedKeywords(t *testing.T) {
 		{"required string", map[string]any{"required": "name"}},
 		{"required item", map[string]any{"required": []any{float64(1)}}},
 		{"required duplicate", map[string]any{"required": []any{"name", "name"}}},
-		{"empty enum", map[string]any{"enum": []any{}}},
 		{"enum object", map[string]any{"enum": map[string]any{}}},
-		{"duplicate enum", map[string]any{"enum": []any{json.Number("1"), json.Number("1.0")}}},
 		{"fractional minimum", map[string]any{"minItems": 1.5}},
 		{"negative maximum", map[string]any{"maxItems": float64(-1)}},
-		{"reversed limits", map[string]any{"minItems": float64(2), "maxItems": float64(1)}},
 		{"numeric title", map[string]any{"title": float64(1)}},
 		{"numeric schema URI", map[string]any{"$schema": float64(1)}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if err := AssertSupportedJSONSchema(test.schema, "$"); err == nil {
+			if _, err := compileSchema(test.schema); err == nil {
 				t.Fatalf("schema registered: %#v", test.schema)
 			}
 		})
 	}
 }
 
-func TestServiceRegistrationRejectsMalformedSupportedSchemaValue(t *testing.T) {
+func TestServiceRegistrationRejectsMalformedSchemaValue(t *testing.T) {
 	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
@@ -567,7 +557,7 @@ func TestServiceRegistrationRejectsMalformedSupportedSchemaValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	status := registry.Status()
-	if len(status) != 1 || !strings.Contains(status[0].Error, ".required is not an array") {
+	if len(status) != 1 || !strings.Contains(status[0].Error, "'/required': got string, want array") {
 		t.Fatalf("status = %+v", status)
 	}
 }
