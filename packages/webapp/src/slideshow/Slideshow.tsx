@@ -12,7 +12,7 @@ import { cancel, isMotionAllowed } from '../graphics/transition'
 import { drift, run } from './effects'
 
 export function Slideshow() {
-  const {page, loading, error, firstVisible, more, reset, route, config, go, positions, position,
+  const {page, loading, error, firstVisible, more, reset, route, go, positions, position,
     reduceMotion} = useAppContext()
   const image = useRef<HTMLImageElement>(null)
   const outgoing = useRef<HTMLImageElement>(null)
@@ -128,7 +128,7 @@ export function Slideshow() {
 
   const label = playing ? 'Pause' : 'Play'
   const shown = fullEntry?.id === item?.id ? fullEntry : null
-  const details = [item && formatDay(item.date, config.format?.date),
+  const details = [item && formatDay(item.date),
     shown?.road, shown?.city, shown?.country,
     item && `${(index + 1).toLocaleString()} of ${page.total.toLocaleString()}`].filter(Boolean).join(' · ')
   return <>

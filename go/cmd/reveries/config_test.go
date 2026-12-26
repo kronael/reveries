@@ -185,7 +185,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   disabled: [edit]
   sources: [{downloadable: true, indexName: i}]
   pages: {disabled: [map], mediaView: {disabled: [nav]}}
-  format: {date: "%d", monthYear: "%b", year: "%Y", time: "%H", hourMinute: "%M"}
 `},
 		{"every source key", `sources:
   - dir: p

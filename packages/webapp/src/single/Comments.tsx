@@ -8,7 +8,7 @@ import { formatDay } from '../utils/format'
 const drafts = new Map<string, string>()
 
 export function Comments({entry}: {entry: Entry}) {
-  const {editable, config} = useAppContext()
+  const {editable} = useAppContext()
   const [text, setText] = useState(drafts.get(entry.id) ?? '')
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
@@ -41,7 +41,7 @@ export function Comments({entry}: {entry: Entry}) {
     {error && <p role="alert">{error}</p>}
     {comments.map(comment => <article key={comment.id}>
       <p>{comment.text}</p>
-      <small>{comment.name || 'Guest'} · {formatDay(comment.date, config.format?.date)}</small>
+      <small>{comment.name || 'Guest'} · {formatDay(comment.date)}</small>
       {editable && comment.own && <button disabled={sending} onClick={() => {
         if (window.confirm('Delete this comment?')) void send('removeComment', comment.id)
       }}>Delete</button>}</article>)}

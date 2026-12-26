@@ -471,17 +471,13 @@ describe('media elements', () => {
     expect(await screen.findByText('Brno')).toBeTruthy()
   })
 
-  it.each([
-    [undefined, 'Sat, 1 Jun 2024, 12:00'],
-    [{date: '%d.%m.%Y', time: '%H:%M'}, '01.06.2024 12:00'],
-  ])('Details links the date (format %o) and names the file with its size', async (format, date) => {
+  it('Details links the date and names the file with its size', async () => {
     seedViewer()
-    window.__homeGallery!.format = format
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
       files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 468787, type: 'image'}]}))))
     renderGallery('/view/one')
     await menuAction('Details')
-    const day = await screen.findByRole('link', {name: date})
+    const day = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
     expect(screen.getByText('Summer image.jpg · 457.8 KB').getAttribute('title')).toBe('Trips/Summer image.jpg')
     await userEvent.click(day)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)

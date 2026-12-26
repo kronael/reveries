@@ -156,7 +156,6 @@ type webappConfig struct {
 	Disabled []string       `json:"disabled"`
 	Sources  []webappSource `json:"sources"`
 	Pages    *pagesConfig   `json:"pages"`
-	Format   *formatConfig  `json:"format"`
 }
 
 type webappSource struct {
@@ -189,14 +188,6 @@ func (pages *pagesConfig) object() *common.JSObject {
 			common.Property{Name: "mediaView", Value: mediaView})
 	}
 	return object
-}
-
-type formatConfig struct {
-	Date       *string `json:"date,omitempty"`
-	MonthYear  *string `json:"monthYear,omitempty"`
-	Year       *string `json:"year,omitempty"`
-	Time       *string `json:"time,omitempty"`
-	HourMinute *string `json:"hourMinute,omitempty"`
 }
 
 type apiServerConfig struct {
@@ -597,9 +588,6 @@ func (webapp *webappConfig) object() *common.JSObject {
 	}
 	if webapp.Pages != nil {
 		add("pages", webapp.Pages.object())
-	}
-	if webapp.Format != nil {
-		add("format", webapp.Format)
 	}
 	return object
 }

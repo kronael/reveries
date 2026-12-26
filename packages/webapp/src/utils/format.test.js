@@ -2,16 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
-  countLabel, formatDate, formatDay, formatDayTime, humanizeBytes, humanizeDuration, plural,
+  countLabel, formatDay, formatDayTime, humanizeBytes, humanizeDuration, plural,
 } from './format.ts'
 
-/** A date that does not parse shows as written, with or without a format. */
+/** A date that does not parse shows as written. */
 test('a malformed date is returned as written', () => {
   assert.equal(formatDay('not-a-date'), 'not-a-date')
   assert.equal(formatDayTime('not-a-date'), 'not-a-date')
-  assert.equal(formatDay('not-a-date', '%d.%m.%Y'), 'not-a-date')
-  assert.equal(formatDayTime('not-a-date', {date: '%d.%m.%Y'}), 'not-a-date not-a-date')
-  assert.equal(formatDate('%d.%m.%Y', 'not-a-date'), 'not-a-date')
   assert.equal(formatDay(''), '')
 })
 

@@ -7,12 +7,12 @@ import { faceLabel } from './face-label'
 import { photosPath, viewerPath } from '../routes'
 
 export function Details() {
-  const {fullEntry: entry, entryError, config, disabled, go, route,
+  const {fullEntry: entry, entryError, disabled, go, route,
     showAnnotations} = useAppContext()
   if (entryError) return <p role="alert">{entryError}</p>
   if (!entry) return <p role="status">Loading details…</p>
   const hasGeo = Number.isFinite(entry.latitude) && Number.isFinite(entry.longitude)
-  const date = formatDayTime(entry.date, config.format)
+  const date = formatDayTime(entry.date)
   const dayPath = entry.dayQuery ? photosPath(entry.dayQuery) : ''
   const place = [entry.road, entry.city, entry.country].filter(Boolean).join(', ')
   const text = entry.plugin?.inferenceVision?.text?.data

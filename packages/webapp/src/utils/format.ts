@@ -1,5 +1,4 @@
 import type { Page } from '../api/models'
-import type { FormatUtils } from './FormatUtils'
 
 export const humanizeDuration = (duration: number | string) => {
   const clock = typeof duration === 'string' ? duration.replace(/^(\d+(?:\.\d+)?) s$/, '$1') : ''
@@ -23,42 +22,7 @@ export const humanizeDuration = (duration: number | string) => {
   return `${min.padStart(2, '0')}:${sec.padStart(2, '0')}`
 }
 
-const pad2 = (v : number | string) => ('' + v).padStart(2, '0')
-
-const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const shortWeekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
 const isValidDate = (date: string) => !Number.isNaN(Date.parse(date))
-
-export const formatDate = (format, date) => {
-  if (!date) {
-    return 'Unkown'
-  }
-  if (!isValidDate(date)) {
-    return date
-  }
-  const d = new Date(date)
-  return format.replace(/%([YymbdHIlPpMSaA])/g, (_, code) => {
-    switch (code) {
-      case 'Y': return '' + d.getFullYear()
-      case 'y': return ('' + d.getFullYear()).substring(2, 4)
-      case 'm': return pad2(d.getMonth() + 1)
-      case 'b': return shortMonths[d.getMonth()]
-      case 'd': return pad2(d.getDate())
-      case 'H': return pad2(d.getHours())
-      case 'I': return pad2(d.getHours() % 12 || 12)
-      case 'l': return '' + (d.getHours() % 12 || 12) 
-      case 'P': return d.getHours() >= 12 ? 'pm' : 'am'
-      case 'p': return d.getHours() >= 12 ? 'PM' : 'AM'
-      case 'M': return pad2(d.getMinutes())
-      case 'S': return pad2(d.getSeconds())
-      case 'a': return shortWeekDays[d.getDay()]
-      case 'A': return weekDays[d.getDay()]
-      default: return ''
-    }
-  })
-}
 
 export const humanizeBytes = (bytes: number) => {
   const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -87,13 +51,10 @@ const dayFormat = new Intl.DateTimeFormat(undefined,
 const dayTimeFormat = new Intl.DateTimeFormat(undefined, {weekday: 'short',
   day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})
 
-export function formatDay(date: string, format = '') {
-  if (format) return formatDate(format, date)
+export function formatDay(date: string) {
   return isValidDate(date) ? dayFormat.format(new Date(date)) : date
 }
 
-export function formatDayTime(date: string, format: FormatUtils = {}) {
-  if (format.date || format.time) return `${formatDate(format.date || '%d.%m.%Y', date)} ` +
-    formatDate(format.time || '%H:%M:%S', date)
+export function formatDayTime(date: string) {
   return isValidDate(date) ? dayTimeFormat.format(new Date(date)) : date
 }

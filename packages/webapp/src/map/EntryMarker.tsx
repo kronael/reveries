@@ -3,7 +3,7 @@ import { Marker, Popup } from 'react-leaflet'
 import * as L from 'leaflet'
 
 import { getHigherPreviewUrl } from '../utils/preview'
-import { formatDate } from '../utils/format'
+import { formatDayTime } from '../utils/format'
 
 const ICON_SIZE = 64
 
@@ -32,7 +32,7 @@ export const EntryMarker = ({entry, dispatch}) => {
           alt={`Photo ${entry.date} ${entry.id}`} width={width} height={height}
           onClick={() => dispatch({type: 'entryClick', entry})} />
         <button onClick={() => dispatch({type: 'entryClick', entry})}>Open photo</button>
-        <p>Date: {formatDate('%d.%m.%Y %H:%M', entry.date)}</p>
+        <p>Date: {formatDayTime(entry.date)}</p>
       </Popup>
     </Marker>
   )

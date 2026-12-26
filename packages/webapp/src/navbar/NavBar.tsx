@@ -15,7 +15,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     canSearch, selectMode, page,
     index, home, searchHome, go, loading} = app
   const caption = index < 0 ? '' :
-    (page.story?.search ? '' : `${formatDay(page.items[index].date, config.format?.date)} · `) +
+    (page.story?.search ? '' : `${formatDay(page.items[index].date)} · `) +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
   const count = route.name === 'photos' && !loading && page.total > 0 ? ` · ${countLabel(page)}` : ''
   const text = route.viewer ? caption

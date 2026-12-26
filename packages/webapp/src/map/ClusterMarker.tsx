@@ -6,7 +6,7 @@ import { clusterEntries } from './cluster'
 import { EntryMarker } from './EntryMarker'
 
 import { getHigherPreviewUrl } from '../utils/preview'
-import { formatDate } from '../utils/format'
+import { formatDay } from '../utils/format'
 import type { GeoItem as Entry } from './cluster'
 import type { Cluster } from './cluster'
 
@@ -26,8 +26,10 @@ const ClusterDate = ({cluster, dispatch}) => {
     const maxDate = maxEntry.date
     const diffDays = (new Date(maxDate).getTime() - new Date(minDate).getTime()) / (24 * 3600 * 1000)
 
-    let format = diffDays > 365 ? '%Y' : '%d.%m.%Y'
-    return [formatDate(format, minDate), formatDate(format, maxDate)]
+    if (diffDays > 365) {
+      return [String(new Date(minDate).getFullYear()), String(new Date(maxDate).getFullYear())]
+    }
+    return [formatDay(minDate), formatDay(maxDate)]
   }, [minEntry, maxEntry])
 
   return <p><button className="link" onClick={() => dispatch({type: 'viewDateRange', from: minEntry.date, to: maxEntry.date})}>

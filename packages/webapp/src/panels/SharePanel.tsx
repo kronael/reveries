@@ -5,7 +5,7 @@ import { formatDay } from '../utils/format'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 
 export function SharePanel() {
-  const {fullEntry: entry, retryEntry, config} = useAppContext()
+  const {fullEntry: entry, retryEntry} = useAppContext()
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   useEffect(() => setMessage(''), [entry?.id, entry?.share?.url])
@@ -55,7 +55,7 @@ export function SharePanel() {
     <a href={`mailto:?subject=A%20photo%20for%20you&body=${link}`}>Email</a>
     {message && <p role="status">{message}</p>}
     {share ? <>
-      <small>Works until {formatDay(share.expires, config.format?.date)}.</small>
+      <small>Works until {formatDay(share.expires)}.</small>
       <button className="failed" onClick={() => {
         if (window.confirm('Stop sharing? The link stops working for everyone.'))
           void change(`api/links/${encodeURIComponent(share.name)}`, {method: 'DELETE'})
