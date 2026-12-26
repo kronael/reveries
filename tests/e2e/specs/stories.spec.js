@@ -10,7 +10,7 @@ const member = { username: process.env.AUTH_AGENT_USER, password: process.env.AU
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 const tv = { viewport: { width: 1440, height: 900 } }
 
-const months = ['June 2026', 'May 2026', 'April 2026', 'February 2026', 'January 2026', 'December 2025']
+const months = ['December 2025', 'January 2026', 'February 2026', 'April 2026', 'May 2026', 'June 2026']
 const story = month => `(story:"${month}") order by date asc`
 // What a member must never receive: the hidden files, and the month that holds only one of them.
 const hiddenWords = ['secret', '2026-03', 'March 2026']
@@ -95,8 +95,8 @@ test('the owner sees the hidden photos that a member does not', async ({ browser
   const sections = async params => (await (await context.request.get(
     `api/suggest.json?${new URLSearchParams(params)}`)).json()).sections
   expect((await sections({ browse: 'stories' })).map(({ title, count }) => `${title} ${count}`))
-    .toEqual(['June 2026 5', 'May 2026 3', 'April 2026 2', 'March 2026 1', 'February 2026 1',
-      'January 2026 1', 'December 2025 1'])
+    .toEqual(['December 2025 1', 'January 2026 1', 'February 2026 1', 'March 2026 1',
+      'April 2026 2', 'May 2026 3', 'June 2026 5'])
   expect((await sections({ browse: 'after', q: story('2026-02') }))[0].title).toBe('Next · March 2026')
   await context.close()
 })
@@ -108,8 +108,9 @@ test('a member walks through stories on a phone by touch', async ({ browser }) =
   await page.getByRole('button', { name: 'Stories', exact: true }).tap()
   await expect(rows(page).getByRole('heading')).toHaveText(months)
   await expect(row(page, 'June 2026')).toContainText('4 items')
-  await expect(pictures(page, 'June 2026')).toHaveCount(4)
   const june = page.getByLabel('June 2026 groups')
+  await june.scrollIntoViewIfNeeded()
+  await expect(pictures(page, 'June 2026')).toHaveCount(4)
   await swipeLeft(page, june)
   await expect.poll(() => june.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
 
@@ -167,21 +168,22 @@ test('a member walks through stories on a TV with keys only', async ({ browser }
     await press('Tab')
   }
   await press('Enter')
-  await expect(pictures(page, 'June 2026')).toHaveCount(4)
+  await expect(pictures(page, 'December 2025')).toHaveCount(1)
 
   await press('ArrowRight')
-  await expect(picture(page, 'June 2026', 'june-1')).toBeFocused()
-  await press('ArrowRight')
-  await expect(picture(page, 'June 2026', 'june-2')).toBeFocused()
-  await press('ArrowDown')
-  await expect(picture(page, 'May 2026', 'may-2')).toBeFocused()
-  await press('ArrowUp')
-  await expect(picture(page, 'June 2026', 'june-2')).toBeFocused()
+  await expect(row(page, 'December 2025').locator('a.group-card:focus')).toHaveCount(1)
   for (const month of months.slice(1)) {
     await press('ArrowDown')
     await expect(row(page, month).locator('a.group-card:focus')).toBeInViewport({ ratio: 1 })
   }
-  for (let up = 2; up < months.length; up++) await press('ArrowUp')
+  await expect(picture(page, 'June 2026', 'june-1')).toBeFocused()
+  await press('ArrowRight')
+  await expect(picture(page, 'June 2026', 'june-2')).toBeFocused()
+  await press('ArrowUp')
+  await expect(picture(page, 'May 2026', 'may-2')).toBeFocused()
+  await press('ArrowDown')
+  await expect(picture(page, 'June 2026', 'june-2')).toBeFocused()
+  await press('ArrowUp')
   await press('ArrowLeft')
   await expect(picture(page, 'May 2026', 'may-1')).toBeFocused()
 
@@ -213,7 +215,7 @@ test('a member sees a search as stories and drops the search on a photo', async 
 
   await page.goto('photos?q=tag%3Adog')
   await page.getByRole('button', { name: 'Stories', exact: true }).tap()
-  await expect(rows(page).getByRole('heading')).toHaveText(['June 2026', 'May 2026'])
+  await expect(rows(page).getByRole('heading')).toHaveText(['May 2026', 'June 2026'])
   for (const month of ['June 2026', 'May 2026']) await expect(row(page, month)).toContainText('1 item')
   await picture(page, 'June 2026', 'june-2').tap()
   await showing(page, 'june-2', '(story:"2026-06") (tag:dog) order by date asc')

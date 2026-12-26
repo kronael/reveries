@@ -73,10 +73,13 @@ func TestRelatedStories(t *testing.T) {
 	if got := card("2023-08"); !slices.Equal(got, want) {
 		t.Errorf("after August 2023 = %q, want %q", got, want)
 	}
-	// The newest dated story has no next one: the undated folder does not follow it.
-	for _, row := range card("2024-10") {
+	// The photos without a date follow the newest dated story and are the last.
+	if got := card("2024-10"); len(got) == 0 || got[0] != "Next · Without a date (1): 9" {
+		t.Errorf("after October 2024 = %q", got)
+	}
+	for _, row := range card("folder/") {
 		if strings.HasPrefix(row, "Next") {
-			t.Errorf("after October 2024: %s", row)
+			t.Errorf("after the last story: %s", row)
 		}
 	}
 	for limit, test := range []struct {

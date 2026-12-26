@@ -42,10 +42,11 @@ function focusCard(card: HTMLElement) {
 
 // A row has no pictures until it is in view; the focus stays where it was while they load.
 function enterRow(row: Element, left: number, from: Element) {
+  if (document.activeElement !== from || !row.isConnected) return
   const distance = (card: Element) => Math.abs(card.getBoundingClientRect().left - left)
   const [card] = [...row.querySelectorAll<HTMLElement>('a.group-card')].sort((a, b) => distance(a) - distance(b))
   if (card) focusCard(card)
-  else if (row.isConnected && document.activeElement === from) requestAnimationFrame(() => enterRow(row, left, from))
+  else requestAnimationFrame(() => enterRow(row, left, from))
 }
 
 /** Arrows walk the pictures of a row, and go up and down the rows and their paging buttons. */

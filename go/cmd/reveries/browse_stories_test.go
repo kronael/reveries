@@ -67,16 +67,16 @@ func TestStoriesRows(t *testing.T) {
 	})
 	routes := gallery.routes()
 	rows, total := storyRows(t, routes, nil, "browse=stories")
-	want := []string{"July 2025 (1): 6", "Lisbon June 2025 (1): 3", "May 2025 (2): 1 2",
+	want := []string{"May 2025 (2): 1 2", "Lisbon June 2025 (1): 3", "July 2025 (1): 6",
 		"film (1): 5", "old scans (1): 4"}
 	if !slices.Equal(rows, want) || total != 6 {
 		t.Errorf("rows = %q of %d photos, want %q of 6", rows, total, want)
 	}
 
 	var page browsePage
-	searchResponse(t, gallery, "/api/suggest.json?browse=stories&limit=2&around=2025-05", &page)
-	if page.Offset != 2 || page.Total != 5 || len(page.Sections) != 2 || page.Sections[0].Key != "2025-05" {
-		t.Errorf("rows around May = %+v", page)
+	searchResponse(t, gallery, "/api/suggest.json?browse=stories&limit=2&around=2025-07", &page)
+	if page.Offset != 2 || page.Total != 5 || len(page.Sections) != 2 || page.Sections[0].Key != "2025-07" {
+		t.Errorf("rows around July = %+v", page)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?browse=stories&section=2025-05&limit=1&offset=1", &page)
 	if page.Total != 2 || len(page.Groups) != 1 || page.Groups[0].Key != discoverID(2) {
@@ -117,10 +117,10 @@ func TestStoriesShowOnlyVisiblePhotos(t *testing.T) {
 		total   int
 	}{
 		{"admin", basicHeader("root:rootpw"), []string{"May 2024 (4): 1 2 4"}, 4},
-		{"member", basicHeader("alice:alicepw"), []string{"June 2024 (2): 3 4", "May 2024 (1): 1"}, 3},
+		{"member", basicHeader("alice:alicepw"), []string{"May 2024 (1): 1", "June 2024 (2): 3 4"}, 3},
 		{"filtered account", basicHeader("bob:bobpw"), []string{"May 2024 (1): 1"}, 1},
 		{"album link", map[string]string{"Cookie": shareCookie(t, routes).String()}, []string{"June 2024 (1): 3"}, 1},
-		{"signed out", nil, []string{"June 2024 (1): 3", "May 2024 (1): 1"}, 2},
+		{"signed out", nil, []string{"May 2024 (1): 1", "June 2024 (1): 3"}, 2},
 	}
 	for _, viewer := range viewers {
 		rows, total := storyRows(t, routes, viewer.headers, "browse=stories")
@@ -149,7 +149,7 @@ func TestSearchAsStories(t *testing.T) {
 		photo(2, "2025-06-01T01:00:00Z", "home", vector("[1,0.1]"), "dog"),
 		photo(3, "2025-06-20T10:00:00Z", "holiday", "", "dog", "person/Anna", trip),
 		photo(4, "2025-06-20T10:30:00Z", "holiday", face, trip),
-		photo(5, "2025-07-01T10:00:00Z", "a", vector("[0,1]")+face, "b", "a"),
+		photo(5, "2025-07-01T10:00:00Z", "07", vector("[0,1]")+face, "b", "a"),
 		photo(6, "2025-08-01T10:00:00Z", "home", "", "cat"),
 	})
 	routes := gallery.routes()
@@ -163,18 +163,18 @@ func TestSearchAsStories(t *testing.T) {
 		search, label string
 		rows          []string
 	}{
-		{"tag:dog", "Tag dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
-		{"dog", "dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
-		{"dog order by date desc", "dog", []string{"Lisbon June 2025 (1): 3", "May 2025 (1): 2"}},
+		{"tag:dog", "Tag dog", []string{"May 2025 (1): 2", "Lisbon June 2025 (1): 3"}},
+		{"dog", "dog", []string{"May 2025 (1): 2", "Lisbon June 2025 (1): 3"}},
+		{"dog order by date desc", "dog", []string{"May 2025 (1): 2", "Lisbon June 2025 (1): 3"}},
 		{"tag:person/Anna", "Anna", []string{"Lisbon June 2025 (1): 3"}},
 		{`path:"holiday"`, "Folder holiday", []string{"Lisbon June 2025 (2): 3 4"}},
 		{"a,b", "a,b", []string{"July 2025 (1): 5"}},
 		{`a,"b'`, `a,"b'`, []string{"July 2025 (1): 5"}},
 		{"tag:dog or tag:cat", "tag:dog or tag:cat",
-			[]string{"August 2025 (1): 6", "Lisbon June 2025 (1): 3", "May 2025 (2): 1 2"}},
+			[]string{"May 2025 (2): 1 2", "Lisbon June 2025 (1): 3", "August 2025 (1): 6"}},
 		{"similar:" + discoverID(1), "Similar photos", []string{"May 2025 (2): 1 2"}},
 		{"face:" + discoverID(4) + ".0", "Unnamed person",
-			[]string{"July 2025 (1): 5", "Lisbon June 2025 (1): 4"}},
+			[]string{"Lisbon June 2025 (1): 4", "July 2025 (1): 5"}},
 		{"tag:none", "Tag none", nil},
 	}
 	for _, test := range tests {
@@ -195,7 +195,7 @@ func TestSearchAsStories(t *testing.T) {
 		if len(page.Sections) == 0 {
 			continue
 		}
-		row := page.Sections[len(page.Sections)-1] // the oldest, which has a next story
+		row := page.Sections[0] // the oldest, which has a next story
 		viewed := search(row.Query)
 		full, err := storyQuery(row.Key, "")
 		if err != nil {
@@ -236,6 +236,10 @@ func TestSearchAsStories(t *testing.T) {
 	storyRows(t, routes, nil, "browse=stories&q=dog")
 	if got := len(gallery.snapshot().stories.lists); got != 2 {
 		t.Errorf("after a search %d lists are kept, want the whole one and its own", got)
+	}
+	storyRows(t, routes, nil, "browse=stories&q=tag:dog")
+	if got := len(gallery.snapshot().stories.lists); got != 3 {
+		t.Errorf("after a tag search too %d lists are kept, want 3", got)
 	}
 
 	for _, text := range []string{"tag:(", "nokey:value", "similar:xyz"} {
@@ -301,7 +305,7 @@ func TestSearchedStoriesShowOnlyVisiblePhotos(t *testing.T) {
 	routes := storyGallery(t).routes()
 	for headers, want := range map[string][]string{
 		"root:rootpw":   {"May 2024 (3): 1 2 3"},
-		"alice:alicepw": {"June 2024 (1): 3", "May 2024 (1): 1"},
+		"alice:alicepw": {"May 2024 (1): 1", "June 2024 (1): 3"},
 		"bob:bobpw":     {"May 2024 (1): 1"},
 	} {
 		rows, _ := storyRows(t, routes, basicHeader(headers), "browse=stories&q=tag:dog")

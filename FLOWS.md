@@ -12,7 +12,7 @@ and pick a group card. Open a photo in the group's grid. All photos or the phone
 tab opens `/photos?q=` directly. On this day opens photos from today's date in an earlier
 year. People groups faces automatically. Trips uses journey tags.
 
-Stories. Choose Stories on Home. Each lane is one trip or month; swipe along it and
+Stories. Choose Stories on Home. Each lane is one trip, event folder or month, oldest first; swipe along it and
 open a picture. Step through the story; after its last photo the end card offers the
 next story and related ones. Back returns to the last photo, and again to the lanes, on
 the picture of the photo seen last. To see a search as stories, choose Stories on its

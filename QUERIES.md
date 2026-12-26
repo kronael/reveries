@@ -254,14 +254,16 @@ story and never moves a cut.
 
 The dated photos, oldest first, form episodes: a gap over four hours starts the
 next one. An episode belongs to the `journey/trip/` tag that more than half of
-its photos carry, else to the month of its first photo. Photos without a date
-form one story per folder of their first file.
+its photos carry, else to the event folder that holds more than half of them,
+else to the month of its first photo. Photos without a date belong to the folder
+of their first file. [Story rules](ARCHITECTURE.md#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for)
+say what an event folder is.
 
 | Key | Story |
 | --- | --- |
-| `story:"2025-05"` | The episodes of May 2025 that belong to no trip |
+| `story:"2025-05"` | The episodes of May 2025 that belong to no trip or event folder |
 | `story:"journey/trip/<name>"` | The episodes of that trip |
-| `story:"folder/<path>"` | The photos without a date in that folder |
+| `story:"folder/<path>"` | The episodes of that event folder, or the photos without a date in that folder |
 
 The key is matched exactly, letter case included. A key that names no story
 matches no photo. See [story cutting](go/internal/stories/stories.go).

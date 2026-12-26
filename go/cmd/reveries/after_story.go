@@ -28,7 +28,9 @@ func (gallery *Gallery) relatedStories(request *http.Request, generation *galler
 			related = append(related, relatedStory{reason, story})
 		}
 	}
-	offer("Next", nextStory(list, current))
+	if current+1 < len(list) {
+		offer("Next", current+1)
+	}
 	if !gallery.isBrowseDisabled(request, "people") {
 		user, _ := gallery.requestUser(request)
 		people := func(photo *query.Entry) []*suggestion {
@@ -60,14 +62,6 @@ func (gallery *Gallery) relatedStories(request *http.Request, generation *galler
 		offer("Looks similar", alike)
 	}
 	return related, nil
-}
-
-func nextStory(list []stories.Story, current int) int {
-	next := current + 1
-	if next == len(list) || isFolderStory(list[next]) && !isFolderStory(list[current]) {
-		return -1
-	}
-	return next
 }
 
 func mostShown(story stories.Story, rowsOf func(*query.Entry) []*suggestion) *suggestion {
@@ -110,17 +104,16 @@ func nearestWith(list []stories.Story, current int,
 }
 
 func sameWeek(list []stories.Story, current int) int {
-	if isFolderStory(list[current]) {
-		return -1
-	}
 	years := map[int][]int{}
 	for _, episode := range list[current].Episodes {
-		year, week := startOf(episode).ISOWeek()
-		years[week] = append(years[week], year)
+		if taken := startOf(episode); !taken.IsZero() {
+			year, week := taken.ISOWeek()
+			years[week] = append(years[week], year)
+		}
 	}
 	found, latest := -1, time.Time{}
 	for index, story := range list {
-		if index == current || isFolderStory(story) {
+		if index == current {
 			continue
 		}
 		for _, episode := range story.Episodes {

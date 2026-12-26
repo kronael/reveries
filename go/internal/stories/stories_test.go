@@ -145,6 +145,37 @@ func TestBuild(t *testing.T) {
 			want: []string{"2025-05: a", "folder/old/film: c", "folder/scans: b d"},
 		},
 		{
+			name: "a folder made for an event names the outings in it",
+			photos: []*query.Entry{
+				inFolder("2025/Anna's wedding", photo("a", "2025-05-03T10:00:00.000Z")),
+				inFolder("2025/Anna's wedding", photo("b", "2025-05-04T10:00:00.000Z")),
+				inFolder("2025/phone", photo("c", "2025-05-20T10:00:00.000Z")),
+				inFolder("2025/phone", photo("d", "2025-07-20T10:00:00.000Z")),
+				inFolder("2025/Anna's wedding", photo("e", "")),
+			},
+			want: []string{"folder/2025/Anna's wedding: a | b | e", "2025-05: c", "2025-07: d"},
+		},
+		{
+			name: "folders of devices and of numbers name nothing",
+			photos: []*query.Entry{
+				inFolder("DCIM", photo("a", "2025-05-01T10:00:00.000Z")),
+				inFolder("phone/100APPLE", photo("b", "2025-05-02T10:00:00.000Z")),
+				inFolder("WhatsApp Images", photo("c", "2025-05-03T10:00:00.000Z")),
+				inFolder("2025/05-04", photo("d", "2025-05-04T10:00:00.000Z")),
+				photo("e", "2025-05-05T10:00:00.000Z"),
+			},
+			want: []string{"2025-05: a | b | c | d | e"},
+		},
+		{
+			name: "a trip wins over a folder, and half a folder names nothing",
+			photos: []*query.Entry{
+				inFolder("party", photo("a", "2025-06-01T10:00:00.000Z", lisbon)),
+				inFolder("party", photo("b", "2025-06-10T10:00:00.000Z")),
+				inFolder("other", photo("c", "2025-06-10T11:00:00.000Z")),
+			},
+			want: []string{lisbon + ": a", "2025-06: b c"},
+		},
+		{
 			name: "an unreadable or impossible date counts as none",
 			photos: []*query.Entry{
 				inFolder("scans", photo("a", "0999-05-01T10:00:00.000Z")),

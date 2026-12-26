@@ -37,6 +37,8 @@ describe('stories', () => {
     expect(screen.getAllByRole('heading', {level: 2}).map(node => node.textContent))
       .toEqual(['June 2025', 'May 2025'])
     expect((await screen.findByRole('button', {name: 'Stories'})).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', {name: 'Open all 2 from June 2025'}).getAttribute('href'))
+      .toBe(`/photos?${new URLSearchParams({q: june})}`)
     await waitFor(() => expect(screen.getAllByRole('link', {name: /^Open photo \d+ from June 2025$/})).toHaveLength(2))
     await userEvent.click(screen.getAllByRole('link', {name: /^Open photo \d+ from June 2025$/})[1]!)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)

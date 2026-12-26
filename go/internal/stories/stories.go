@@ -4,9 +4,12 @@ package stories
 
 import (
 	"maps"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/kronael/reveries/go/internal/query"
 )
@@ -17,10 +20,14 @@ const (
 	pictureSlices = 4
 	tripPrefix    = "journey/trip/"
 	folderPrefix  = "folder/"
+	eventSpan     = 31 * 24 * time.Hour
 )
 
-// Story is a trip, a month or a folder of undated photos. Key is the trip tag,
-// the month as 2006-01, or folder/ and the path. Pictures show the story in a
+// deviceFolder names the folders that phones and cameras make.
+var deviceFolder = regexp.MustCompile(`(?i)^(\d{3}[a-z_]\w*|dcim|camera|screenshots?|downloads?|whatsapp.*)$`)
+
+// Story is a trip, a folder or a month. Key is the trip tag, folder/ and the
+// path, or the month as 2006-01. Pictures show the story in a
 // row; Build leaves them empty, see Pictures.
 type Story struct {
 	Key      string
@@ -28,8 +35,8 @@ type Story struct {
 	Pictures []*query.Entry
 }
 
-// Build takes photos in the gallery's ascending date order. Dated stories come
-// first, ordered by their first photo, then the folder stories, ordered by path.
+// Build takes photos in the gallery's ascending date order. Stories are ordered
+// by their first photo; those without a dated photo follow, ordered by path.
 func Build(photos []*query.Entry) []Story {
 	episodes := [][]*query.Entry{}
 	folders := map[string][]*query.Entry{}
@@ -50,8 +57,7 @@ func Build(photos []*query.Entry) []Story {
 
 	stories := []Story{}
 	positions := map[string]int{}
-	for _, episode := range episodes {
-		key := keyOf(episode)
+	add := func(key string, episode []*query.Entry) {
 		position, found := positions[key]
 		if !found {
 			position = len(stories)
@@ -60,13 +66,35 @@ func Build(photos []*query.Entry) []Story {
 		}
 		stories[position].Episodes = append(stories[position].Episodes, episode)
 	}
+	isEvent := eventFolders(episodes)
+	for _, episode := range episodes {
+		add(keyOf(episode, isEvent), episode)
+	}
 	for _, folder := range slices.Sorted(maps.Keys(folders)) {
-		stories = append(stories, Story{
-			Key:      folderPrefix + folder,
-			Episodes: [][]*query.Entry{folders[folder]},
-		})
+		add(folderPrefix+folder, folders[folder])
 	}
 	return stories
+}
+
+// eventFolders finds the folders a person made for one event: the name has a
+// letter, no device made it, and its photos lie within a month.
+func eventFolders(episodes [][]*query.Entry) map[string]bool {
+	first := map[string]time.Time{}
+	isEvent := map[string]bool{}
+	for _, episode := range episodes {
+		for _, photo := range episode {
+			folder := folderOf(photo)
+			taken, _ := takenAt(photo)
+			if _, found := first[folder]; !found {
+				name := path.Base(folder)
+				first[folder] = taken
+				isEvent[folder] = strings.ContainsFunc(name, unicode.IsLetter) && !deviceFolder.MatchString(name)
+			} else if taken.Sub(first[folder]) > eventSpan {
+				isEvent[folder] = false
+			}
+		}
+	}
+	return isEvent
 }
 
 // Pictures picks up to four photos of an episode that has at least one, in the
@@ -135,8 +163,9 @@ func takenAt(photo *query.Entry) (time.Time, bool) {
 	return taken, true
 }
 
-func keyOf(episode []*query.Entry) string {
+func keyOf(episode []*query.Entry, isEvent map[string]bool) string {
 	trips := map[string]int{}
+	folders := map[string]int{}
 	for _, photo := range episode {
 		for _, tag := range tagsOf(photo) {
 			name, isTrip := strings.CutPrefix(tag, tripPrefix)
@@ -147,6 +176,13 @@ func keyOf(episode []*query.Entry) string {
 			if 2*trips[tag] > len(episode) {
 				return tag
 			}
+		}
+	}
+	for _, photo := range episode {
+		folder := folderOf(photo)
+		folders[folder]++
+		if isEvent[folder] && 2*folders[folder] > len(episode) {
+			return folderPrefix + folder
 		}
 	}
 	first, _ := takenAt(episode[0])

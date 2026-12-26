@@ -188,9 +188,9 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /` and browser routes | Injects browser configuration, `searchQuery`, a thin `searchPage` and, for a signed-in user, `user`, then serves React | [webapp handler](go/cmd/reveries/webapp.go), [routes](go/cmd/reveries/routes.go) |
 | `GET /play?q=` | Serves React like any browser route; the slideshow reads `GET /api/search.json` pages of `q` | [routes](go/cmd/reveries/routes.go), [slideshow](packages/webapp/src/slideshow/Slideshow.tsx) |
 | `GET /api/database.json` | Applies user filters and `q`, then applies `offset` and `limit`. The minimum limit is ten or the filtered result count, whichever is smaller | [database handler](go/cmd/reveries/database.go) |
-| `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets, a `title` for the list and `nameable` when it holds a face search. An `around` that names a missing or hidden entry selects the page at `offset`. `slideshow=1` adds `slideshow: true` and each item's `transition`. A query for one story adds [`story`](#stories-are-cut-from-dates-and-trips-when-they-are-asked-for) | [search handler](go/cmd/reveries/search.go) |
+| `GET /api/search.json` | Runs search-mode queries and returns thin items with `play` seconds, total, offset, limit, and date-order month offsets, a `title` for the list and `nameable` when it holds a face search. An `around` that names a missing or hidden entry selects the page at `offset`. `slideshow=1` adds `slideshow: true` and each item's `transition`. A query for one story adds [`story`](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for) | [search handler](go/cmd/reveries/search.go) |
 | `GET /api/suggest.json` | Returns visible tag, directory, year, place, video, and recent-tag suggestions; browse People cards include unnamed face groups and face crops | [suggestions](go/cmd/reveries/suggest.go) |
-| `GET /api/suggest.json?browse=stories`, `browse=after` | [Story rows](#stories-are-cut-from-dates-and-trips-when-they-are-asked-for), and the related stories at the end of one; `section` pages the pictures of a row | [Stories browse](go/cmd/reveries/browse_stories.go) |
+| `GET /api/suggest.json?browse=stories`, `browse=after` | [Story rows](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for), and the related stories at the end of one; `section` pages the pictures of a row | [Stories browse](go/cmd/reveries/browse_stories.go) |
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/entry.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/files.go), [secure file helper](go/internal/server/serve_file.go) |
@@ -889,7 +889,7 @@ derive them locally. Projection decodes only the entries an event targets. At
 projecting the journey events 596.5 ms and a full database reload 2.65 s on a
 host at load 3 (`TestJourneyReloadLatency`, gated on derivation under 1 s).
 
-### Stories are cut from dates and trips when they are asked for
+### Stories are cut from dates, trips and folders when they are asked for
 
 [Stories](go/internal/stories/stories.go) divides the dated photos a viewer may
 see into episodes and names each story; the photos without a date follow. A
@@ -900,12 +900,13 @@ moves a cut or changes a title.
 | --- | --- | --- |
 | Order | ascending [date](go/internal/query/order_by.go) | rows, viewer and cuts agree on equal dates |
 | Episode | a gap over 4 hours starts the next one | the limit of [Same moment](packages/webapp/src/list/moments.ts) |
-| Story | the `journey/trip/` tag on more than half of the episode's photos, else the month of its first photo | an episode is never split; a tie goes to the month |
-| Without a date | one story per folder of the first file, by path, after all others | a date that does not parse, or a year below 1000, counts as none |
+| Story | the `journey/trip/` tag on more than half of the episode's photos, else the event folder that holds more than half, else the month of its first photo | an episode is never split; a tie goes to the month |
+| Event folder | its own name has a letter, no phone or camera made it (`DCIM`, `100APPLE`, `WhatsApp Images`), and the photos the viewer sees in it lie within 31 days | a folder made by a person for one event is a story; an archive of years is not |
+| Without a date | with the event folder of its first file, else one story per folder, by path, after all others | a date that does not parse, or a year below 1000, counts as none |
 | Key | `2025-05`, the trip tag itself, or `folder/<path>` | the title comes from the key alone |
 | Pictures | 4 equal time slices per episode; in each a favorite, else the best [cover score](#query-paths), the middle photo among equals; a picture within 2 minutes of the one before is left out | a burst gives one picture |
 | Photos without a preview | left out of the pictures, unless the episode has nothing else | a row always opens |
-| Rows | newest story first, folders after | the latest events are on top |
+| Rows | oldest story first, photos without a date last | from past to future, as in Years |
 | Disabled | when `date`, `tag` or `journey` is disabled | titles are dates and trips |
 
 [Story lists](go/cmd/reveries/story_lists.go) holds the built stories in memory
@@ -930,7 +931,7 @@ first reason. A reason is left out when its category is disabled.
 
 | Reason | Story |
 | --- | --- |
-| Next | the next one by first photo; the newest has none, and folders follow by path |
+| Next | the next row; the last one has none |
 | With a person | the person on most photos of the story: the latest earlier story with them, else the earliest later one |
 | In a place | the same for the city on most photos |
 | Same week, another year | the latest episode that starts in the same ISO week of another year |
@@ -1042,7 +1043,7 @@ year sections (`offset`, `limit`, `around`) and the group rails (`section`).
 Every row carries a distinct entry count and a complete ready `query`, scope,
 section and group included, which the browser submits unchanged. `stories` and
 `after` have rows of single pictures, see
-[Stories](#stories-are-cut-from-dates-and-trips-when-they-are-asked-for). An ordinary
+[Stories](#stories-are-cut-from-dates-trips-and-folders-when-they-are-asked-for). An ordinary
 group's covers are up to four visible still-image samples from its eight best
 members: highest score, then newest, then full ID. A card takes first the
 members no earlier card shows, and a near-identical shot of one it already has

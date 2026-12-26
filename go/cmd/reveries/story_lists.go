@@ -54,15 +54,15 @@ func (kept *storyLists) put(key storyListKey, list foundStories) {
 
 // storyList cuts stories from the photos of generation that the user behind
 // request may see. A search keeps the stories and photos it matches. A list
-// with a notice serves only the rows of its screen; the next screen asks the
-// inference service again.
+// with a notice is kept by its screen and serves only the rows of it; the next
+// screen asks the inference service again.
 func (gallery *Gallery) storyList(
 	request *http.Request, generation *galleryGeneration, search string,
 ) ([]stories.Story, string, error) {
 	username, _ := server.RequestUser(request.Context())
 	key := storyListKey{access: gallery.accessFor(request), username: username, search: search}
-	if list, found := generation.stories.get(key); found &&
-		(list.notice == "" || request.URL.Query().Has("section")) {
+	isRow := request.URL.Query().Has("section")
+	if list, found := generation.stories.get(key); found && (list.notice == "" || isRow) {
 		return list.stories, list.notice, nil
 	}
 	var list []stories.Story
@@ -89,7 +89,9 @@ func (gallery *Gallery) storyList(
 	}
 	list = compactStories(list, photoCount,
 		func(photo *query.Entry) float64 { return generation.metadata[photo].score })
-	generation.stories.put(key, foundStories{list, notice})
+	if notice == "" || !isRow {
+		generation.stories.put(key, foundStories{list, notice})
+	}
 	return list, notice, nil
 }
 

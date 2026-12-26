@@ -106,8 +106,10 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       const cards = Array.from(node.querySelectorAll<HTMLElement>('[data-group]'))
       const index = Math.max(0, Math.min(cards.length - 1, (saved?.offset || 0) - data.offset))
       const card = cards.find(card => card.dataset.group === position?.focus) || cards[index]
-      card?.focus({preventScroll: true})
-      card?.scrollIntoView({block: 'nearest', inline: 'nearest'})
+      if (card && card !== document.activeElement) {
+        card.focus({preventScroll: true})
+        card.scrollIntoView({block: 'nearest', inline: 'nearest'})
+      }
     }
     restored.current = true
     if (restoreFocus) finishRestore()
@@ -167,7 +169,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       </> : <>
         {(similar || !disabled('date')) && <h2>{section.title}</h2>}
         <span>{plural(section.count, 'item')}</span>
-        {similar && <a href={href(photosPath(section.query))}
+        {(similar || category === 'stories') && <a href={href(photosPath(section.query))}
           aria-label={`Open all ${section.count} from ${section.title}`}
           onClick={event => { event.preventDefault(); go(photosPath(section.query)) }}>Open all</a>}
       </>}

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/kronael/reveries/go/internal/stories"
 )
@@ -67,7 +66,7 @@ func (gallery *Gallery) browseStories(request *http.Request,
 		}
 	} else {
 		page.Search = searchLabel(search)
-		for _, story := range newestFirst(list) {
+		for _, story := range list {
 			rows = append(rows, storyRow(story))
 		}
 		if len(rows) == 0 && search != "" {
@@ -98,22 +97,6 @@ func storyRow(story stories.Story) browseRow {
 		row.Count += len(episode)
 	}
 	return row
-}
-
-func isFolderStory(story stories.Story) bool {
-	return strings.HasPrefix(story.Key, "folder/")
-}
-
-// newestFirst turns around the dated stories, which come oldest first. The
-// folder stories of undated photos stay after them.
-func newestFirst(list []stories.Story) []stories.Story {
-	ordered := slices.Clone(list)
-	dated := slices.IndexFunc(ordered, isFolderStory)
-	if dated < 0 {
-		dated = len(ordered)
-	}
-	slices.Reverse(ordered[:dated])
-	return ordered
 }
 
 // storyPictures fills page with the pictures of story, each a

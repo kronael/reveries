@@ -4,7 +4,7 @@
 
 ### Added
 
-- Stories shows each month or trip as a row of pictures: open one, step through it and go on to a related one. It works on a search too, and with a TV remote.
+- Stories shows each trip, event folder or month as a row of pictures, oldest first: open one, step through it and go on to a related one. It works on a search too, and with a TV remote.
 - Passkeys: an invited person joins with a fingerprint, face or screen lock and signs in the same way, without a password or another company. Account adds more passkeys. They need `server.auth.usersFile` and an https `server.publicUrl`.
 - An admin makes a one-time sign-in link for a user who lost their phone. It opens the same account and takes a new passkey or a Google account.
 - The tag `hidden` shows a photo to admins only: it leaves search, albums, counts, downloads, invited accounts, album links and public photo links.
