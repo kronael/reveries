@@ -176,14 +176,6 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
 .details a { display: block; min-height: 44px; padding: 8px 0; }
 .details summary { padding-inline: 0; color: var(--ink-2); }
 .details :is(a, button, input, summary) { scroll-margin-top: calc(45dvh + 16px); }
-.scrubber { position: absolute; right: 4px; top: 50%; opacity: 0; pointer-events: none; transition: opacity 150ms; }
-.scrubber.active, .scrubber:focus-within { opacity: 1; pointer-events: auto; }
-.date-pill { border-radius: 24px; font-size: 14px; touch-action: none; }
-.date-overview {
-  position: absolute; right: 0; top: 44px; max-height: 40dvh; overflow-y: auto;
-  display: flex; flex-direction: column; padding: 8px; background: var(--surface); border-radius: 3px;
-}
-.date-overview button { white-space: nowrap; }
 .loading { position: absolute; top: 0; left: 0; z-index: 10; background: var(--bg); padding: 8px; }
 .empty-state { text-align: center; padding: 32px 16px; overflow-wrap: anywhere; overflow-y: auto; }
 .empty-state button { margin-top: 12px; }
@@ -462,26 +454,52 @@ div.share small { text-align: center; }
   box-shadow: 3px -3px 0 -1px;
 }
 
-.fast-scroll { display: none; }
-@media (max-width: 767px) {
-  .fast-scroll {
-    display: block; position: absolute; z-index: 5; right: 0; top: 0; width: 44px; height: 100%; min-height: 0; margin: 0; padding: 0;
-    border: 0; background: none; appearance: none; writing-mode: vertical-lr; opacity: 0; pointer-events: none; touch-action: none;
-    transition: opacity 150ms;
-  }
-  .fast-scroll:is(.active, :focus-visible) { opacity: 1; }
-  .fast-scroll::-webkit-slider-thumb {
-    appearance: none; width: 44px; height: 56px; border: solid transparent; border-width: 8px 4px 8px 20px; border-radius: 24px;
-    background: var(--accent) padding-box;
-  }
-  .fast-scroll::-moz-range-thumb {
-    box-sizing: border-box; width: 44px; height: 56px; border: solid transparent; border-width: 8px 4px 8px 20px; border-radius: 24px;
-    background: var(--accent) padding-box;
-  }
-  .fast-scroll.active::-webkit-slider-thumb { pointer-events: auto; }
-  .fast-scroll.active::-moz-range-thumb { pointer-events: auto; }
-  .scrubber { right: 40px; top: calc(28px + var(--at) * (100% - 56px)); transform: translateY(-50%); }
+/* The quick slider: a slim track with a round thumb at the right of a photo list. */
+.quick-scroll {
+  position: absolute; z-index: 5; inset: 0 0 0 auto; width: 44px; pointer-events: none;
+  opacity: 0; transition: opacity 150ms;
 }
+.quick-scroll:is(.active, .dragging, .used, :focus-within) { opacity: 1; }
+.quick-track { position: absolute; inset: var(--space-2) 0; touch-action: none; outline: 0; cursor: pointer; }
+.quick-track::before {
+  content: ""; position: absolute; top: 22px; bottom: 22px; right: 21px; width: 2px; border-radius: 2px;
+  background: rgb(255 255 255 / .45); box-shadow: 0 0 0 1px rgb(0 0 0 / .35);
+}
+.quick-year, .quick-thumb { position: absolute; top: calc(22px + var(--at) * (100% - 44px)); }
+.quick-year {
+  right: 2px; min-width: 40px; transform: translateY(-50%); padding: 0 var(--space-1); border-radius: 3px;
+  background: rgb(0 0 0 / .72); font-size: 12px; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none;
+}
+.quick-thumb {
+  right: 0; width: 44px; height: 44px; transform: translateY(-50%); display: grid; place-items: center;
+  touch-action: none; cursor: grab;
+}
+.quick-scroll:is(.active, .used) .quick-thumb, .quick-scroll:is(.used, .dragging) .quick-track { pointer-events: auto; }
+.quick-thumb::before {
+  content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--bg);
+}
+.quick-track:focus-visible .quick-thumb::before { outline: 3px solid var(--accent); outline-offset: 2px; }
+.quick-label {
+  position: absolute; right: 100%; padding: var(--space-1) var(--space-3); border-radius: 24px;
+  background: var(--surface); border: 1px solid var(--line); color: var(--ink);
+  font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+}
+.dragging .quick-thumb { cursor: grabbing; }
+/* With a mouse the slider has a gutter of its own and covers no photo. */
+@media (pointer: fine) and (min-width: 768px) {
+  .stream:has(> .quick-scroll) > :is(.stream-scroll, .stream-blank) { padding-right: 44px; }
+  .stream:has(> .quick-scroll) > .stream-scroll { scrollbar-width: none; }
+  .quick-scroll { pointer-events: auto; }
+  .quick-scroll:hover { opacity: 1; }
+  .quick-scroll .quick-track, .quick-scroll .quick-thumb { pointer-events: auto; }
+}
+.stream-blank {
+  position: absolute; inset: 0; z-index: 4; overflow: hidden; background: var(--bg);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); grid-auto-rows: 120px; gap: 2px;
+}
+.stream-blank span { background: var(--surface-2); }
 
 .tab-bar, .menu-backdrop { display: none; }
 @media (max-width: 767px) {

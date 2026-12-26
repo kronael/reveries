@@ -48,21 +48,21 @@ function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (memb
   </div>
 }
 
-export function FluentList({rows, jumped, onOpen, onVisible, onScroll, onWidth}: {
-  rows: {top: number, height: number, columns: StackCell[]}[], jumped: string,
-  onOpen: (members: Item[]) => void, onVisible: (index: number) => void,
+export function FluentList({rows, jump, paused, onOpen, onVisible, onScroll, onWidth}: {
+  rows: {top: number, height: number, columns: StackCell[]}[], jump: {id: string, count: number},
+  paused: boolean, onOpen: (members: Item[]) => void, onVisible: (first: number, last: number) => void,
   onScroll: () => void, onWidth: (width: number) => void,
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto,
     restoreFocus} = useAppContext()
   return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth}
-    initial={jumped ? {id: jumped, delta: 0} :
-      {id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}}
+    jump={jump} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}}
     onVisible={(first, last) => {
       firstVisible.current = page.offset + first
-      onVisible(first)
+      onVisible(first, last)
       restoreFocus()
-      if (loading || error) return
+      // A drag chooses its own pages.
+      if (loading || error || paused) return
       if (first < 10 && page.offset > 0) void before()
       else if (last >= page.items.length - 15) void more()
     }}>

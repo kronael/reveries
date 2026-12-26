@@ -38,7 +38,8 @@ clears the order. Custom order means the query sorts by another key.
 Sort by waits for results from the current query. It replaces only the
 final ordering clause and starts at the top. Removing the last clause of
 an otherwise empty search opens All photos. The viewer and slideshow keep
-the new order. On phones, scroll and drag the right edge to jump ahead.
+the new order. To jump ahead, scroll a little and drag the thumb of the
+slider at the right edge, or with a mouse click its track.
 
 Choose Similar in the viewer to look through other moments. Scroll down
 between moments and across within one. For nearby photos choose Show on map
@@ -228,7 +229,7 @@ removing `--dry-run`.
 
 Browser tests exercise [categories, search and Debug](packages/webapp/src/browse/browse.browser.test.tsx),
 [grid layout and sort history](packages/webapp/src/gallery.browser.test.tsx),
-[Technical details and the phone slider](packages/webapp/src/screens.browser.test.tsx),
+[Technical details and the quick slider](packages/webapp/src/screens.browser.test.tsx),
 [moving photos](packages/webapp/src/panels/move.browser.test.tsx) and
 [photo links](packages/webapp/src/panels/share.browser.test.tsx). End-to-end tests exercise
 [password sign-in](tests/e2e/specs/auth.spec.js), the [Admin console](tests/e2e/specs/admin.spec.js),

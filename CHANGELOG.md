@@ -16,7 +16,9 @@ To move an existing gallery to this version, follow the
   Similar groups matches by album or moment. Near-identical shots share one
   tile.
 - Search reads text in photos. Details shows the words it finds.
-  A slider on the right scrolls long lists by month.
+  A slider on the right edge scrolls long lists by month. Drag it and the
+  photos follow, with the years on its track. It works with a mouse or a
+  keyboard too.
 - Configure `places` to tag photos within a radius. Trips uses `Home` as
   its starting point when you define that place.
 - Admins can move originals together with RAW, XMP and live-photo files.

@@ -50,8 +50,11 @@ the current choice in `--ink` and shows other labels in `--ink-2`.
 
 The phone bar puts a 24 px icon above a 13 px label in a target at least
 56 px high. The current tab uses `--ink`. A profile picture replaces the
-gear in a 32 px circle up top or 24 px in the tab bar. The slider at the
-right edge has a pill-shaped accent handle and a 44 px wide touch target.
+gear in a 32 px circle up top or 24 px in the tab bar.
+
+The quick slider at the right edge is a 2 px translucent line in a 44 px wide
+column, with year labels on black chips, a 28 px accent thumb in a 44 px
+target and the date on a `--surface` pill beside it.
 
 The desktop magnifier expands into one rounded field with Search and Clear
 search. Suggestions show chips for tags, years, places and videos with

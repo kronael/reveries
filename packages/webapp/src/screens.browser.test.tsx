@@ -560,7 +560,7 @@ describe('responsive screens', () => {
     deleted = true
     act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
     await waitFor(() => {
-      expect(screen.getByRole('button', {name: /Browse dates: .* of 500$/})).toBeTruthy()
+      expect(screen.getByRole('slider').getAttribute('aria-valuemax')).toBe('500')
       const current = tile(id)!
       expect(Math.round(current.getBoundingClientRect().top - stream.getBoundingClientRect().top)).toBe(Math.round(delta))
       expect(document.activeElement).toBe(current)
@@ -725,103 +725,148 @@ describe('responsive screens', () => {
     expect(screen.getByRole('button', {name: 'Share'})).toBeTruthy()
   })
 
-  it('shows the actual visible date on scroll, hides after rest, and jumps to a server month offset', async () => {
-    await page.viewport(1000, 700)
-    seed(100)
-    window.__homeGallery!.searchPage!.months = [{month: '2024-06', offset: 0}, {month: '2023-01', offset: 23}]
-    const offsets: string[] = []
-    worker.use(http.get('*/api/search.json', ({request}) => {
-      offsets.push(new URL(request.url).searchParams.get('offset')!)
-      return HttpResponse.json(searchPage([item()], 23, 100))
+  const months = [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]
+  const offsets: number[] = []
+  // A list of 1000 photos over two years, served in the server's pages of 200.
+  function longList(dated = true) {
+    offsets.length = 0
+    const items = (offset: number) => Array.from({length: Math.min(200, 1000 - offset)},
+      (_, index) => item({id: `photo-${offset + index}`}))
+    const answer = (offset: number) => ({...searchPage(items(offset), offset, 1000), months: dated ? months : undefined})
+    window.__homeGallery = {searchQuery: '', searchPage: answer(0)}
+    worker.use(http.get('*/api/search.json', async ({request}) => {
+      const offset = Number(new URL(request.url).searchParams.get('offset'))
+      offsets.push(offset)
+      await delay(150)
+      return HttpResponse.json(answer(offset))
     }))
-    renderGallery('/photos?q=')
-    const scroll = screen.getByLabelText('Photo stream')
-    act(() => { scroll.scrollTop = 700; fireEvent.scroll(scroll) })
-    await waitFor(() => expect(screen.getByRole('button', {name: /Browse dates/})
-      .getAttribute('aria-label')).not.toContain(' 1 of '))
-    await waitFor(() => expect(document.querySelector('.scrubber')!.classList.contains('active')).toBe(false),
-      {timeout: 1800})
-    act(() => fireEvent.scroll(scroll))
-    await userEvent.click(screen.getByRole('button', {name: /Browse dates/}))
-    await userEvent.click(screen.getByRole('button', {name: 'January 2023'}))
-    await waitFor(() => expect(offsets).toContain('23'))
-  })
+  }
+  const slider = () => screen.getByRole('slider', {name: 'Scroll through photos'})
+  const value = () => slider().getAttribute('aria-valuetext')
+  const shown = () => getComputedStyle(document.querySelector('.quick-scroll')!).opacity
+  const atTop = (id: string) => Math.abs(tile(id)!.getBoundingClientRect().top -
+    screen.getByLabelText('Photo stream').getBoundingClientRect().top)
+  const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', y: number) =>
+    act(() => { fireEvent[type](slider(), {clientY: y, pointerId: 1, pointerType: 'touch', button: 0}) })
+  const heightAt = (fraction: number) => {
+    const box = slider().getBoundingClientRect()
+    return box.top + 22 + fraction * (box.height - 44)
+  }
 
-  it('scrolls a month jump to its first photo while the old row stays loaded', async () => {
-    await page.viewport(1000, 700)
-    seed(100)
-    const items = window.__homeGallery!.searchPage!.items
-    window.__homeGallery!.searchPage!.months = [{month: '2024-06', offset: 0}, {month: '2023-01', offset: 23}]
-    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage(items.slice(23), 23, 100))))
+  it.each([[390, 844], [1440, 900]])('shows the slider with month and years while the list moves at %ix%i', async (width, height) => {
+    await page.viewport(width, height)
+    longList()
     renderGallery('/photos?q=')
     await findTile('photo-0')
+    expect(shown()).toBe('0')
+    expect(screen.queryByRole('button', {name: /Browse dates/})).toBeNull()
     const stream = screen.getByLabelText('Photo stream')
     act(() => { stream.scrollTop = 3000; fireEvent.scroll(stream) })
-    const dates = () => screen.getByRole('button', {name: /Browse dates/})
-    await waitFor(() => expect(Number(/(\d+) of 100/.exec(dates().getAttribute('aria-label')!)![1])).toBeGreaterThan(30))
-    act(() => fireEvent.scroll(stream))
-    await userEvent.click(dates())
-    await userEvent.click(screen.getByRole('button', {name: 'January 2023'}))
-    await waitFor(() => {
-      const photo = tile('photo-23')
-      expect(photo).toBeTruthy()
-      expect(Math.abs(photo!.getBoundingClientRect().top -
-        screen.getByLabelText('Photo stream').getBoundingClientRect().top)).toBeLessThanOrEqual(4)
-    })
+    await waitFor(() => expect(shown()).toBe('1'))
+    expect(value()).toMatch(/^May 2019, \d+ of 1,000$/)
+    expect(value()).not.toContain(', 1 of')
+    expect([...document.querySelectorAll('.quick-year')].map(year => year.textContent)).toContain('2022')
+    await waitFor(() => expect(shown()).toBe('0'), {timeout: 3000})
   })
 
-  it('scrolls fast through a long list with the phone slider and names the month', async () => {
+  it('keeps the last photo of a row for taps: only the thumb takes them until it is used', async () => {
     await page.viewport(390, 844)
-    const items = (offset: number) => Array.from({length: 200}, (_, index) => item({id: `photo-${offset + index}`}))
-    window.__homeGallery = {searchQuery: '', searchPage: {...searchPage(items(0), 0, 1000),
-      months: [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]}}
-    worker.use(http.get('*/api/search.json', ({request}) => {
-      const offset = Number(new URL(request.url).searchParams.get('offset'))
-      return HttpResponse.json({...searchPage(items(offset), offset, 1000),
-        months: [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 700}]})
-    }))
-    renderGallery('/photos?q=')
-    await findTile('photo-0')
-    const slider = screen.getByRole<HTMLInputElement>('slider', {name: 'Scroll through photos'})
-    const edge = slider.getBoundingClientRect()
-    expect(edge.width).toBeGreaterThanOrEqual(44)
-    expect(document.elementFromPoint(edge.left + 16, edge.top + 28)).not.toBe(slider)
-    act(() => fireEvent.scroll(screen.getByLabelText('Photo stream')))
-    await waitFor(() => expect(document.elementFromPoint(edge.left + 16, edge.top + 28)).toBe(slider))
-    expect(document.elementFromPoint(edge.left + 16, edge.top + edge.height / 2)).not.toBe(slider)
-    expect(edge.right).toBe(390)
-    fireEvent.change(slider, {target: {value: '800'}})
-    const pill = screen.getByRole('button', {name: /Browse dates: August 2022, 801 of 1000/})
-    expect(pill.textContent).toBe('August 2022')
-    const box = pill.getBoundingClientRect()
-    expect(Math.abs((box.top + box.height / 2 - edge.top - 28) / (edge.height - 56) - 0.8)).toBeLessThan(0.02)
-    expect(box.right).toBeLessThanOrEqual(358)
-    await waitFor(() => expect(tile('photo-800')).toBeTruthy())
-    expect(Number(slider.value)).toBeGreaterThanOrEqual(796)
-  })
-
-  it('keeps the phone month list above the tab bar at the end of a list', async () => {
-    await page.viewport(390, 844)
-    seed(200)
-    window.__homeGallery!.searchPage!.months = [{month: '2019-05', offset: 0}, {month: '2022-08', offset: 150}]
+    longList()
     renderGallery('/photos?q=')
     await findTile('photo-0')
     const stream = screen.getByLabelText('Photo stream')
-    act(() => { stream.scrollTop = stream.scrollHeight; fireEvent.scroll(stream) })
-    await userEvent.click(await screen.findByRole('button', {name: /Browse dates/}))
-    const bar = screen.getByRole('navigation', {name: 'Main'}).getBoundingClientRect()
-    for (const name of ['May 2019', 'August 2022']) {
-      const box = screen.getByRole('button', {name}).getBoundingClientRect()
-      expect(box.bottom).toBeLessThanOrEqual(bar.top)
-      expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.textContent).toBe(name)
-    }
+    act(() => { stream.scrollTop = 200; fireEvent.scroll(stream) })
+    const thumb = document.querySelector('.quick-thumb')!.getBoundingClientRect()
+    expect(thumb.width).toBeGreaterThanOrEqual(44)
+    expect(thumb.height).toBeGreaterThanOrEqual(44)
+    expect(thumb.right).toBe(390)
+    const x = thumb.left + 22
+    await waitFor(() => expect(document.elementFromPoint(x, thumb.top + 22)!.closest('.quick-thumb')).toBeTruthy())
+    expect(document.elementFromPoint(x, heightAt(.5))!.closest('.quick-scroll')).toBeNull()
+    pointer('pointerDown', thumb.top + 22)
+    pointer('pointerUp', thumb.top + 22)
+    await waitFor(() => expect(document.elementFromPoint(x, heightAt(.5))!.closest('.quick-track')).toBeTruthy())
+    expect(getComputedStyle(slider()).touchAction).toBe('none')
   })
 
-  it('leaves the slider out on a desktop', async () => {
-    seed(100)
+  it('gives the slider a gutter beside the photos for a mouse', async () => {
+    await page.viewport(1440, 900)
+    longList()
     renderGallery('/photos?q=')
     await findTile('photo-0')
-    expect(screen.queryByRole('slider', {name: 'Scroll through photos'})).toBeNull()
+    const track = slider().getBoundingClientRect()
+    await waitFor(() => expect(Math.max(...[...document.querySelectorAll('.tile')]
+      .map(tile => tile.getBoundingClientRect().right))).toBeLessThanOrEqual(track.left + 1))
+  })
+
+  it('moves the list while dragging, asks little, and lands on the released place', async () => {
+    await page.viewport(390, 844)
+    longList()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const started = Date.now()
+    pointer('pointerDown', heightAt(0))
+    // Empty tiles stand in for photos that are still to come.
+    pointer('pointerMove', heightAt(.5))
+    expect(document.querySelector('.stream-blank')).toBeTruthy()
+    for (let step = 1; step <= 40; step++) {
+      pointer('pointerMove', heightAt(step / 50))
+      // The label follows the finger without waiting for photos.
+      expect(value()).toContain(`, ${(Math.round(step / 50 * 999) + 1).toLocaleString('en')} of 1,000`)
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    expect(value()).toBe('August 2022, 800 of 1,000')
+    expect(document.querySelector('.quick-label')!.textContent).toBe('August 2022')
+    expect(screen.queryByText('Loading photos…')).toBeNull()
+    expect(offsets.length).toBeLessThanOrEqual(Math.ceil((Date.now() - started) / 125) + 1)
+    pointer('pointerUp', heightAt(.8))
+    await waitFor(() => expect(atTop('photo-799')).toBeLessThanOrEqual(150), {timeout: 3000})
+    expect(document.querySelector('.stream-blank')).toBeNull()
+    expect(value()).toBe('August 2022, 800 of 1,000')
+  })
+
+  it('goes where the track is clicked', async () => {
+    await page.viewport(1440, 900)
+    longList()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    pointer('pointerDown', heightAt(.5))
+    pointer('pointerUp', heightAt(.5))
+    await waitFor(() => expect(tile('photo-501')).toBeTruthy(), {timeout: 3000})
+    expect(value()).toBe('May 2019, 501 of 1,000')
+  })
+
+  it('stays where the finger was when the system takes the touch away', async () => {
+    await page.viewport(390, 844)
+    longList()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    pointer('pointerDown', heightAt(.5))
+    act(() => { fireEvent.pointerCancel(slider(), {pointerId: 1}) })
+    expect(value()).toBe('May 2019, 501 of 1,000')
+    await waitFor(() => expect(tile('photo-501')).toBeTruthy(), {timeout: 3000})
+  })
+
+  it('moves by keys without moving the page, and names the position of a list without dates', async () => {
+    await page.viewport(1000, 700)
+    longList(false)
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    slider().focus()
+    await waitFor(() => expect(shown()).toBe('1'))
+    const at = async (key: string, expected: string) => {
+      await userEvent.keyboard(`{${key}}`)
+      await waitFor(() => expect(value()).toBe(expected))
+    }
+    await at('End', '1,000 / 1,000, 1,000 of 1,000')
+    await waitFor(() => expect(tile('photo-999')).toBeTruthy(), {timeout: 3000})
+    await at('PageUp', '900 / 1,000, 900 of 1,000')
+    await at('ArrowDown', '910 / 1,000, 910 of 1,000')
+    await at('ArrowUp', '900 / 1,000, 900 of 1,000')
+    await at('PageDown', '1,000 / 1,000, 1,000 of 1,000')
+    await at('Home', '1 / 1,000, 1 of 1,000')
+    await waitFor(() => expect(atTop('photo-0')).toBeLessThanOrEqual(4), {timeout: 3000})
+    expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=')
   })
 
   it('uses position for unordered results and shows a named context with its seed thumbnail', async () => {
@@ -832,7 +877,7 @@ describe('responsive screens', () => {
     renderGallery('/faces/seed/1')
     expect(await screen.findByRole('img', {name: 'Search reference'})).toBeTruthy()
     expect(screen.getByTitle('face:seed.1').textContent).toBe('Unnamed person')
-    expect(screen.getByRole('button', {name: /Browse dates/}).textContent).toBe('1 / 2')
+    expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('1 / 2, 1 of 2')
     await userEvent.click(screen.getByRole('button', {name: 'Clear search'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q='))
   })

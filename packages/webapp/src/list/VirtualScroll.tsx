@@ -2,6 +2,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 type Row = {top: number, height: number, columns: {item: {id: string}, index: number, members?: {id: string}[]}[]}
 
+const rowOf = <T extends Row>(items: T[], id: string) => items.find(row => row.columns.some(cell =>
+  cell.item.id === id || cell.members?.some(item => item.id === id)))
+
 function visible(items: Row[], top: number, height: number) {
   const start = Math.max(0, items.findIndex(row => row.top + row.height >= top))
   let end = start
@@ -11,10 +14,11 @@ function visible(items: Row[], top: number, height: number) {
 
 export function VirtualScroll<T extends Row>({
   items, children, onVisible, onScroll, onWidth, initial = {id: '', delta: 0}, pending = false,
+  jump = {id: '', count: 0},
 }: {
   items: T[], children: (row: T) => ReactNode,
   onVisible: (first: number, last: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
-  initial?: {id: string, delta: number}, pending?: boolean,
+  initial?: {id: string, delta: number}, pending?: boolean, jump?: {id: string, count: number},
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const anchor = useRef(initial)
@@ -47,8 +51,7 @@ export function VirtualScroll<T extends Row>({
       setView({top: element.scrollTop, height: element.clientHeight})
     }
     if (previous.current !== items || !pending) {
-      const row = items.find(row => row.columns.some(cell =>
-        cell.item.id === anchor.current.id || cell.members?.some(item => item.id === anchor.current.id)))
+      const row = rowOf(items, anchor.current.id)
       element.scrollTop = row ? Math.max(0, row.top + anchor.current.delta) : 0
       previous.current = items
     }
@@ -61,6 +64,13 @@ export function VirtualScroll<T extends Row>({
       element.removeEventListener('scroll', update)
     }
   }, [items, pending])
+
+  useLayoutEffect(() => {
+    const row = rowOf(items, jump.id)
+    if (!row) return
+    anchor.current = {id: jump.id, delta: 0}
+    ref.current!.scrollTop = row.top
+  }, [jump])
 
   useLayoutEffect(() => {
     const element = ref.current!

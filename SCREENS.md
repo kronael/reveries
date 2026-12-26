@@ -53,8 +53,17 @@ Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
 is there except during selection and on album links. The filter chip uses that
 title too. A copied link keeps the grid and date range. Paging reaches beyond
-1,000 photos. A slider appears on the right while you scroll or when it has
-keyboard focus. Dated lists show the month.
+1,000 photos.
+
+Every photo list has one quick slider at its right edge. It appears while the
+list moves, on pointer hover at the edge and on keyboard focus: a slim track
+with the years where they fit, a round thumb and, beside it, the month and
+year, or the position in a list without dates. Dragging the thumb moves the
+list at once and shows empty tiles until photos from a distant place arrive. A
+click on the track goes there. On a touch screen the track takes taps only
+after the thumb is used, so it never takes a tap meant for a photo. With a
+mouse the slider has a gutter of its own in place of the scrollbar. Up and
+Down, Page Up and Down, Home and End move it.
 
 A numbered badge opens a burst of similar shots in place. Filtered lists
 outside Trash offer Stories. Depending on access, the bar offers Play and

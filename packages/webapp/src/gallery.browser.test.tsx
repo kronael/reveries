@@ -782,7 +782,8 @@ describe('gallery routes', () => {
     const notice = screen.getByText('Text matches only')
     expect(stream.getBoundingClientRect().top).toBe(notice.getBoundingClientRect().bottom)
     expect(stream.getBoundingClientRect().bottom).toBe(screen.getByRole('main').getBoundingClientRect().bottom)
-    expect([style.paddingLeft, style.paddingRight]).toEqual(['0px', '0px'])
+    // A mouse has the quick slider in a gutter at the right; a phone's photos reach both edges.
+    expect([style.paddingLeft, style.paddingRight]).toEqual(['0px', width < 768 ? '0px' : '44px'])
     const first = document.querySelectorAll('.tile')
     expect(first[0].getBoundingClientRect().left).toBe(0)
     expect(first[1].getBoundingClientRect().left - first[0].getBoundingClientRect().right).toBe(2)
