@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
-  countLabel, formatDay, formatDayTime, humanizeBytes, humanizeDuration, plural,
+  countLabel, formatDay, formatDayTime, formatMonth, humanizeBytes, humanizeDuration, plural,
 } from './format.ts'
 
 /** A date that does not parse shows as written. */
@@ -10,6 +10,14 @@ test('a malformed date is returned as written', () => {
   assert.equal(formatDay('not-a-date'), 'not-a-date')
   assert.equal(formatDayTime('not-a-date'), 'not-a-date')
   assert.equal(formatDay(''), '')
+})
+
+/** A day and a month read one way, whatever the language of the browser. */
+test('days and months are written in English', () => {
+  assert.equal(formatDay('2024-02-12T12:00:00'), '12 February 2024')
+  assert.equal(formatDayTime('2024-02-12T09:05:00'), 'Mon, 12 February 2024 at 9:05')
+  assert.equal(formatMonth('2022-03'), 'March 2022')
+  assert.equal(formatMonth(''), '')
 })
 
 /** Numeric and clock durations display rounded, valid times. */

@@ -43,7 +43,7 @@ describe('standalone map', () => {
     renderGallery('/map?lat=0&lng=0&zoom=14')
     await userEvent.click(await screen.findByText('5'))
     expect(await screen.findAllByRole('img', {name: /^Photo 2024/})).toHaveLength(5)
-    await userEvent.click(screen.getByRole('button', {name: 'View all from 1 Jun 2024 to 5 Jun 2024'}))
+    await userEvent.click(screen.getByRole('button', {name: 'View all from 1 June 2024 to 5 June 2024'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toContain('/photos?q=date+in'))
   })
 

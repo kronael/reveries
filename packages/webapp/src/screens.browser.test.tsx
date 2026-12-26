@@ -88,7 +88,7 @@ describe('responsive screens', () => {
     expect(toolbar.getBoundingClientRect().bottom).toBeLessThanOrEqual(844)
     await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
     const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
-      .getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+      .getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await waitFor(() => {
       const bottom = toolbar.getBoundingClientRect().bottom
       expect(bottom).toBeLessThanOrEqual(document.querySelector('.viewer-media')!.getBoundingClientRect().bottom)
@@ -182,7 +182,7 @@ describe('responsive screens', () => {
     const toolbar = screen.getByRole('toolbar', {name: 'Tools'})
     await userEvent.click(within(toolbar).getByRole('button', {name: 'Details'}))
     const dateLink = within(await screen.findByRole('region', {name: 'Details'}))
-      .getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+      .getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await userEvent.click(screen.getByRole('button', {name: 'Shortcuts'}))
     await screen.findByRole('complementary', {name: 'Shortcuts panel'})
     await waitFor(() => {
@@ -743,7 +743,7 @@ describe('responsive screens', () => {
       {timeout: 1800})
     act(() => fireEvent.scroll(scroll))
     await userEvent.click(screen.getByRole('button', {name: /Browse dates/}))
-    await userEvent.click(screen.getByRole('button', {name: '2023-01'}))
+    await userEvent.click(screen.getByRole('button', {name: 'January 2023'}))
     await waitFor(() => expect(offsets).toContain('23'))
   })
 
@@ -761,7 +761,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(Number(/(\d+) of 100/.exec(dates().getAttribute('aria-label')!)![1])).toBeGreaterThan(30))
     act(() => fireEvent.scroll(stream))
     await userEvent.click(dates())
-    await userEvent.click(screen.getByRole('button', {name: '2023-01'}))
+    await userEvent.click(screen.getByRole('button', {name: 'January 2023'}))
     await waitFor(() => {
       const photo = tile('photo-23')
       expect(photo).toBeTruthy()
@@ -791,8 +791,8 @@ describe('responsive screens', () => {
     expect(document.elementFromPoint(edge.left + 16, edge.top + edge.height / 2)).not.toBe(slider)
     expect(edge.right).toBe(390)
     fireEvent.change(slider, {target: {value: '800'}})
-    const pill = screen.getByRole('button', {name: /Browse dates: 2022-08, 801 of 1000/})
-    expect(pill.textContent).toBe('2022-08')
+    const pill = screen.getByRole('button', {name: /Browse dates: August 2022, 801 of 1000/})
+    expect(pill.textContent).toBe('August 2022')
     const box = pill.getBoundingClientRect()
     expect(Math.abs((box.top + box.height / 2 - edge.top - 28) / (edge.height - 56) - 0.8)).toBeLessThan(0.02)
     expect(box.right).toBeLessThanOrEqual(358)
@@ -810,7 +810,7 @@ describe('responsive screens', () => {
     act(() => { stream.scrollTop = stream.scrollHeight; fireEvent.scroll(stream) })
     await userEvent.click(await screen.findByRole('button', {name: /Browse dates/}))
     const bar = screen.getByRole('navigation', {name: 'Main'}).getBoundingClientRect()
-    for (const name of ['2019-05', '2022-08']) {
+    for (const name of ['May 2019', 'August 2022']) {
       const box = screen.getByRole('button', {name}).getBoundingClientRect()
       expect(box.bottom).toBeLessThanOrEqual(bar.top)
       expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.textContent).toBe(name)
@@ -859,7 +859,7 @@ describe('part 3 screenshots', () => {
     await screen.findByRole('img', {name: 'Trips/Summer image.jpg'})
     await shoot('viewer')
     await userEvent.click(within(screen.getByRole('toolbar', {name: 'Tools'})).getByRole('button', {name: 'Details'}))
-    await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     await waitFor(() => expect(document.querySelector('.viewer')!.hasAttribute('data-details')).toBe(true))
     await shoot('details')
     photos.unmount()

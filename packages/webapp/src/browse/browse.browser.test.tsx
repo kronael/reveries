@@ -546,8 +546,8 @@ describe('basic browse', () => {
     renderGallery(`/photos?${new URLSearchParams({q: query})}`)
     const chip = await screen.findByText('Year 2024 · Folder Trips/Summer')
     expect(chip.getAttribute('title')).toBe(query)
-    expect(tile('one')!.getAttribute('aria-label')).toBe('Open photo from 1 Jun 2024, tagged summer')
-    expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 Jun 2024')
+    expect(tile('one')!.getAttribute('aria-label')).toBe('Open photo from 1 June 2024, tagged summer')
+    expect(tile('two')!.getAttribute('aria-label')).toBe('Open video from 1 June 2024')
   })
 
   /** Reopening Home Search with its shortcut restores submitted results and the unfinished draft. */

@@ -165,7 +165,7 @@ func (gallery *Gallery) adminInvites(invites []inviteConfig, now time.Time) []pa
 		shown := pages.AdminInvite{
 			Token: invite.Token, Path: url.PathEscape(invite.Token),
 			Uses:    fmt.Sprintf("%d of %d used", invite.Used, invite.MaxUses),
-			Expires: invite.Expires.UTC().Format("2006-01-02 15:04 UTC"),
+			Expires: invite.Expires.UTC().Format(shownTimeLayout),
 			Admin:   invite.Admin, Filter: "All photos",
 		}
 		if invite.Filter != nil && *invite.Filter != "" {
@@ -201,7 +201,7 @@ func (gallery *Gallery) adminPhotoLinks(request *http.Request,
 		rows = append(rows, pages.AdminPhotoLink{
 			Name: link.Name, Path: url.PathEscape(link.Name), URL: gallery.photoLinkURL(request, link.Name),
 			Photo: link.Photo, User: link.User, Status: status,
-			Expires: link.Expires.UTC().Format("2006-01-02 15:04 UTC"),
+			Expires: link.Expires.UTC().Format(shownTimeLayout),
 		})
 	}
 	return rows

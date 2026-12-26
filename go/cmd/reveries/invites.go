@@ -16,6 +16,7 @@ import (
 
 const (
 	inviteExpiryLayout = "2006-01-02T15:04"
+	shownTimeLayout    = "2 January 2006, 15:04 UTC"
 	signInLinkLife     = 7 * 24 * time.Hour
 )
 
@@ -121,7 +122,7 @@ func (gallery *Gallery) inviteEmail(invite inviteConfig) string {
 	body := fmt.Sprintf("%s\r\n\r\n"+
 		"Open this link and sign in with %s:\r\n%s\r\n\r\nThe link works until %s.\r\n",
 		greeting, strings.Join(labels, " or "), gallery.joinURL()+url.PathEscape(invite.Token),
-		invite.Expires.UTC().Format("2 January 2006, 15:04 UTC"))
+		invite.Expires.UTC().Format(shownTimeLayout))
 	query := url.Values{"subject": {subject}, "body": {body}}
 	return "mailto:?" + strings.ReplaceAll(query.Encode(), "+", "%20")
 }

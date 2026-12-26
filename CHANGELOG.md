@@ -28,6 +28,7 @@
 ### Changed
 
 - Trash says that it deletes: the notice after a move, the Trash screen and Details say when. An empty Trash says so.
+- Dates and months are written one way, in English: `12 February 2024`, `March 2022`.
 - A tag has one name: a trip, a person or your own tag shows without its `journey/`, `person/` or `@user/` part.
 - A photo in Trash offers Details, Download and Move only: the tools the server refuses there are gone.
 - Finds many more faces, and looks at older photos again in the background (on 500 public WIDER FACE pictures: 68% of the faces instead of 55%).

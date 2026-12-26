@@ -142,10 +142,11 @@ Body text uses 16 px Source Sans 3. Year headings scale from 24 to 34 px.
 Tile titles use 16 px and counts use 14 px. Group titles wrap to two lines. Full text remains accessible.
 Counts never encode magnitude through color or photograph size.
 
-Counts take the plural rule: "1 photo", "203 photos". Dates follow the
-reader's locale: the day ("4 Oct 2026") in the viewer bar, slideshow and tile
-names, the weekday, day and time in Details, where the date is a text link to
-that day's photos. A configured `format` keeps its pattern. Sizes put a space
+Counts take the plural rule: "1 photo", "203 photos". Dates and months are
+written in English whatever the browser's language: the day ("12 February 2024")
+in the viewer bar, slideshow and tile names, the month ("March 2022") beside the
+photo stream, and the weekday, day and time in Details, where the date is a text
+link to that day's photos. Sizes put a space
 before the unit, "457.8 KB". Details names a file without its folder and keeps
 the full path in the title.
 

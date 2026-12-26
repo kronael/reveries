@@ -915,6 +915,9 @@ func TestAdminEmailsAnInvite(t *testing.T) {
 	rig := newOAuthRig(t, usersWithInvite(rootUsers, "summer-2026",
 		time.Date(2999, 1, 2, 15, 4, 0, 0, time.UTC), 1))
 	page := html.UnescapeString(getPage(rig.routes, "/admin/invites/summer-2026", "root:rootpw"))
+	if !strings.Contains(page, "<dd>2 January 2999, 15:04 UTC</dd>") {
+		t.Error("the invite page writes its end another way than the message")
+	}
 	_, rest, _ := strings.Cut(page, `href="mailto:`)
 	href, _, _ := strings.Cut(rest, `"`)
 	if strings.Contains(href, "+") {

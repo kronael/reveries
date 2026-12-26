@@ -4,6 +4,7 @@ import { fluent } from './fluent'
 import { stackItems } from './stacks'
 import { FluentList } from './FluentList'
 import { isTrashQuery } from '../routes'
+import { formatMonth } from '../utils/format'
 
 export function List() {
   const {page, loading, error, reset, route, home, openPanel, panel,
@@ -43,8 +44,9 @@ export function List() {
     return () => clearTimeout(rest)
   }, [dragged])
   const position = dragged ?? page.offset + visible
-  const date = dragged !== null ? page.months?.filter(month => month.offset <= dragged).at(-1)?.month || ''
+  const month = dragged !== null ? page.months?.filter(month => month.offset <= dragged).at(-1)?.month || ''
     : page.months ? page.items[visible]?.date.slice(0, 7) || '' : ''
+  const date = formatMonth(month)
   return <main className="stream">
     {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
@@ -76,7 +78,7 @@ export function List() {
       {overview && <div className="date-overview" aria-label="Date overview">
         <button onClick={() => setOverview(false)}>Close dates</button>
         {page.months?.map(month => <button key={month.month} onClick={() => jump(month.offset)}>
-          {month.month}</button>)}
+          {formatMonth(month.month)}</button>)}
         {!page.months && <label>Photo position<input aria-label="Photo position" type="range" min="0"
           max={Math.max(0, page.total - 1)} defaultValue={page.offset + visible}
           onChange={event => jump(Number(event.target.value))} /></label>}

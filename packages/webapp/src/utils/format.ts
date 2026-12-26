@@ -57,10 +57,17 @@ export function tagNames(tags: string[] = []) {
   return (tag: string) => shared.has(short(tag)) ? tag : short(tag)
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined,
-  {day: 'numeric', month: 'short', year: 'numeric'})
-const dayTimeFormat = new Intl.DateTimeFormat(undefined, {weekday: 'short',
-  day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})
+const dayFormat = new Intl.DateTimeFormat('en-GB',
+  {day: 'numeric', month: 'long', year: 'numeric'})
+const dayTimeFormat = new Intl.DateTimeFormat('en-GB', {weekday: 'short',
+  day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit'})
+const monthFormat = new Intl.DateTimeFormat('en-GB', {month: 'long', year: 'numeric'})
+
+/** The name of a month written as `2024-06`. */
+export function formatMonth(month: string) {
+  const day = `${month}-15`
+  return isValidDate(day) ? monthFormat.format(new Date(day)) : month
+}
 
 export function formatDay(date: string) {
   return isValidDate(date) ? dayFormat.format(new Date(date)) : date

@@ -78,7 +78,7 @@ describe('media elements', () => {
   it('titles the browser tab with the viewer position', async () => {
     seedViewer()
     renderGallery('/view/one')
-    await waitFor(() => expect(document.title).toBe('1 Jun 2024 · 1 of 2 · Reveries'))
+    await waitFor(() => expect(document.title).toBe('1 June 2024 · 1 of 2 · Reveries'))
   })
 
   it('renders thin media with downloadable sources before full files arrive', () => {
@@ -300,9 +300,9 @@ describe('media elements', () => {
     window.__homeGallery = {searchQuery: '',
       searchPage: searchPage([item({id: 'one'}), item({id: 'two'})], 0, 1500)}
     renderGallery('/view/one')
-    expect(await screen.findByText('1 Jun 2024 · 1 of 1,500')).toBeTruthy()
+    expect(await screen.findByText('1 June 2024 · 1 of 1,500')).toBeTruthy()
     await userEvent.click(screen.getByRole('button', {name: 'Next photo'}))
-    expect(await screen.findByText('1 Jun 2024 · 2 of 1,500')).toBeTruthy()
+    expect(await screen.findByText('1 June 2024 · 2 of 1,500')).toBeTruthy()
   })
 
   it('shows a malformed date as written in the bar and in Details', async () => {
@@ -320,8 +320,8 @@ describe('media elements', () => {
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one', dayQuery: undefined}))))
     renderGallery('/view/one')
     await menuAction('Details')
-    expect(await screen.findByText('Sat, 1 Jun 2024, 12:00')).toBeTruthy()
-    expect(screen.queryByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})).toBeNull()
+    expect(await screen.findByText('Sat, 1 June 2024 at 12:00')).toBeTruthy()
+    expect(screen.queryByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})).toBeNull()
   })
 
   /** Comments list under Details; Save posts one comment event and a failure keeps the text. */
@@ -341,7 +341,7 @@ describe('media elements', () => {
     await menuAction('Details')
     const section = await screen.findByRole('region', {name: 'Comments'})
     expect(within(section).getAllByRole('article').map(row => row.textContent)).toEqual(
-      ['niceGuest · 3 Jun 2024', 'the cakeAna · 2 Jun 2024Delete'])
+      ['niceGuest · 3 June 2024', 'the cakeAna · 2 June 2024Delete'])
     expect(screen.queryByRole('button', {name: 'Post'})).toBeNull()
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await userEvent.fill(screen.getByRole('textbox', {name: 'Add a comment'}), 'Grandpa\'s cake')
@@ -465,7 +465,7 @@ describe('media elements', () => {
     await page.viewport(1280, 800)
     seedViewer()
     renderGallery('/view/one')
-    const link = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    const link = await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     link.focus()
     await waitFor(() => expect(viewer().hasAttribute('data-details')).toBe(true))
     await waitFor(() => expect(media().getBoundingClientRect().height).toBeCloseTo(360, 0), {timeout: 2000})
@@ -487,7 +487,7 @@ describe('media elements', () => {
       files: [{index: 'Camera roll', filename: 'Trips/Summer image.jpg', size: 468787, type: 'image'}]}))))
     renderGallery('/view/one')
     await menuAction('Details')
-    const day = await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    const day = await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     expect(screen.getByText('Summer image.jpg · 457.8 KB').getAttribute('title')).toBe('Trips/Summer image.jpg')
     await userEvent.click(day)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent)
@@ -633,7 +633,7 @@ describe('viewer details column', () => {
     await waitFor(() => expect(Math.abs(media().getBoundingClientRect().height - .45 * innerHeight)).toBeLessThan(1))
     expect(viewer().scrollTop).toBe(65)
     const bottom = media().getBoundingClientRect().bottom
-    for (const node of [screen.getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'}),
+    for (const node of [screen.getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'}),
       screen.getByText('Lisbon, Portugal'), within(region).getByText('summer')]) {
       const box = node.getBoundingClientRect()
       expect(box.top).toBeGreaterThanOrEqual(bottom)
@@ -651,7 +651,7 @@ describe('viewer details column', () => {
       tags: [], tagQueries: [], latitude: undefined, longitude: undefined}))))
     renderGallery('/view/one')
     const region = await screen.findByRole('region', {name: 'Details'})
-    await waitFor(() => expect(screen.getByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})).toBeTruthy())
     expect(region.offsetHeight).toBeGreaterThanOrEqual(viewer().clientHeight)
     scrollTo(65)
     await waitFor(() => expect(shown()).toBe(true))
@@ -726,7 +726,7 @@ describe('viewer details column', () => {
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/two'))
     expect(viewer().scrollTop).toBe(96)
     expect(shown()).toBe(true)
-    await screen.findByRole('link', {name: 'Sat, 1 Jun 2024, 12:00'})
+    await screen.findByRole('link', {name: 'Sat, 1 June 2024 at 12:00'})
     expect(viewer().scrollTop).toBe(96)
     await userEvent.click(screen.getByRole('button', {name: 'Previous photo'}))
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/view/one'))

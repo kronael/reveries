@@ -57,7 +57,7 @@ it('creates a named link and then lists the ways to send it', async () => {
   expect(panel.getByRole('link', {name: 'WhatsApp'}).getBoundingClientRect().top)
     .toBe(panel.getByRole('link', {name: 'Facebook'}).getBoundingClientRect().top)
   expect(screen.getByRole('toolbar').getBoundingClientRect().bottom).toBeLessThanOrEqual(box().top)
-  expect(panel.getByText('Works until 23 Jan 2027.')).toBeTruthy()
+  expect(panel.getByText('Works until 23 January 2027.')).toBeTruthy()
   expect(box().width).toBe(390)
   expect(box().bottom).toBeLessThanOrEqual(844)
 })
