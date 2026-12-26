@@ -826,24 +826,26 @@ func TestOfflineGeoNamesMakesNoRequest(t *testing.T) {
 	}
 }
 
-func TestRetryFaceMiss(t *testing.T) {
+func TestIsOldFaces(t *testing.T) {
 	for _, tc := range []struct {
-		name, service, version, data string
-		want                         bool
+		name, service, artifact string
+		want                    bool
 	}{
-		{"old service", "1.0.0", "old", `[]`, false},
-		{"old empty", "1.1.0", "old", `[]`, true},
-		{"new empty", "1.1.0", "detector/2:abc+def", `[]`, false},
-		{"old faces", "1.1.0", "old", `[{}]`, false},
-		{"future detector", "2.0.0", "detector/3:another-model", `[]`, false},
+		{"old service", "1.2.0", `{"runtimeVersion":"old","data":[]}`, false},
+		{"old service, old faces", "1.2.0", `{"runtimeVersion":"detector/2:abc+def","data":[{}]}`, false},
+		{"old empty", "1.3.0", `{"runtimeVersion":"old","data":[]}`, true},
+		{"old detector, empty", "1.3.0", `{"runtimeVersion":"detector/2:abc+def","data":[]}`, true},
+		{"old detector, faces", "1.3.0", `{"runtimeVersion":"detector/2:abc+def","data":[{}]}`, true},
+		{"new empty", "1.3.0", `{"runtimeVersion":"detector/3:abc+def","data":[]}`, false},
+		{"new faces", "1.3.0", `{"runtimeVersion":"detector/3:abc+def","data":[{}]}`, false},
+		{"old faces", "1.3.0", `{"runtimeVersion":"old","data":[{}]}`, false},
+		{"face-api empty", "1.3.0", `{"model":"face-api","data":[]}`, false},
+		{"face-api faces", "1.3.0", `{"model":"face-api","data":[{}]}`, false},
+		{"future detector", "2.0.0", `{"runtimeVersion":"detector/4:another-model","data":[]}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			entry := storage.Entry{Meta: storage.NewMetadata()}
-			if err := entry.Meta.Set("faces", json.RawMessage(`{"runtimeVersion":"`+tc.version+`","data":`+tc.data+`}`)); err != nil {
-				t.Fatal(err)
-			}
-			if got := retryFaceMiss(entry, tc.service); got != tc.want {
-				t.Fatalf("stale = %v, want %v", got, tc.want)
+			if got := isOldFaces([]byte(tc.artifact), tc.service); got != tc.want {
+				t.Fatalf("old = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -854,14 +856,14 @@ func TestRemoteRetriesOldEmptyFacesOnce(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/plugin.json":
-			_, _ = w.Write([]byte(`{"name":"inferenceVision","version":"1.1.0","apiVersion":"1.0","capabilities":[{"name":"faces","hooks":["extractor"],"entrySuffix":"faces.json","mediaTypes":["image"]}]}`))
+			_, _ = w.Write([]byte(`{"name":"inferenceVision","version":"1.3.0","apiVersion":"1.0","capabilities":[{"name":"faces","hooks":["extractor"],"entrySuffix":"faces.json","mediaTypes":["image"]}]}`))
 		case "/extract.schema.json":
 			_, _ = w.Write([]byte(`{"type":"object","required":["runtimeVersion"],"properties":{"runtimeVersion":{"type":"string"}}}`))
 		case "/ready":
 			_, _ = w.Write([]byte(`{"ready":true}`))
 		case "/extract":
 			calls.Add(1)
-			_, _ = w.Write([]byte(`{"runtimeVersion":"detector/2:new","data":[]}`))
+			_, _ = w.Write([]byte(`{"runtimeVersion":"detector/3:new","data":[]}`))
 		}
 	}))
 	defer server.Close()

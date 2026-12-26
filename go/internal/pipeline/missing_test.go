@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"fmt"
@@ -29,6 +30,9 @@ type visionStub struct {
 	hasText     bool
 	failObjects bool
 	failText    atomic.Bool
+	version     string
+	detector    string
+	faces       atomic.Int32
 	objects     atomic.Int32
 	texts       atomic.Int32
 }
@@ -43,10 +47,13 @@ func (stub *visionStub) services(t *testing.T) *plugins.Services {
 	if stub.hasText {
 		capabilities += "," + capability("text")
 	}
+	if stub.detector != "" {
+		capabilities += "," + capability("faces")
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch request.URL.Path {
 		case "/plugin.json":
-			_, _ = writer.Write([]byte(`{"name":"inferenceVision","version":"1.2.0","apiVersion":"1.0","capabilities":[` + capabilities + `]}`))
+			_, _ = writer.Write([]byte(`{"name":"inferenceVision","version":"` + cmp.Or(stub.version, "1.2.0") + `","apiVersion":"1.0","capabilities":[` + capabilities + `]}`))
 		case "/extract.schema.json":
 			_, _ = writer.Write([]byte(`{"type":"object"}`))
 		case "/ready":
@@ -59,6 +66,11 @@ func (stub *visionStub) services(t *testing.T) *plugins.Services {
 					return
 				}
 				_, _ = writer.Write([]byte(`{"data":[]}`))
+				return
+			}
+			if request.URL.Query().Get("capability") == "faces" {
+				stub.faces.Add(1)
+				_, _ = writer.Write([]byte(`{"runtimeVersion":"` + stub.detector + `","data":[]}`))
 				return
 			}
 			stub.texts.Add(1)
@@ -174,5 +186,47 @@ func TestImportPublishesTheFieldsThatWorkWhenAnotherFails(t *testing.T) {
 	}
 	if countTexts(t, options.DatabaseFile) != 1 {
 		t.Fatal("the text of the photo is not in the database")
+	}
+}
+
+func TestImportRepeatsOldFacesOnce(t *testing.T) {
+	root := t.TempDir()
+	photos := filepath.Join(root, "photos")
+	if err := os.Mkdir(photos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const count = missingBatch + 5
+	for index := range count {
+		name := filepath.Join(photos, fmt.Sprintf("%03d.jpg", index))
+		if err := os.WriteFile(name, []byte(name), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := &visionStub{version: "1.2.0", detector: "detector/2:old"}
+	options := ImportOptions{
+		Sources:    []Source{{Directory: photos, IndexFile: filepath.Join(root, "photos.idx")}},
+		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+		Runner: previewRunner{}, Services: old.services(t),
+	}
+	for range 2 {
+		if _, err := Import(context.Background(), options); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if old.faces.Load() != count {
+		t.Fatalf("old requests = %d", old.faces.Load())
+	}
+
+	newer := &visionStub{version: "1.3.0", detector: "detector/3:new"}
+	options.Services = newer.services(t)
+	result, err := Import(context.Background(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if newer.faces.Load() != count || result.Extracted != count || newer.objects.Load() != 0 {
+		t.Fatalf("requests = %d, objects = %d, result = %+v", newer.faces.Load(), newer.objects.Load(), result)
+	}
+	if result, err = Import(context.Background(), options); err != nil || result.Extracted != 0 || newer.faces.Load() != count {
+		t.Fatalf("settled import = %+v, %v, requests = %d", result, err, newer.faces.Load())
 	}
 }

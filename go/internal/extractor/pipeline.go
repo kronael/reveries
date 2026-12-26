@@ -834,7 +834,8 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 				continue
 			}
 			if hasSuffix(entry.Files, entry.SHA1Sum, capability.EntrySuffix) {
-				if options.MissingRemote || status.Name != "inferenceVision" || capability.Name != "faces" || !retryFaceMiss(*entry, status.Version) {
+				data, _ := entry.Meta.Get("faces")
+				if !isFaces(status, capability) || !isOldFaces(data, status.Version) {
 					continue
 				}
 			}
@@ -887,7 +888,12 @@ func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool 
 				continue
 			}
 			filename := storage.EntryFilename(options.StorageDir, item.SHA1Sum, capability.EntrySuffix)
-			if _, err := os.Stat(filename); !errors.Is(err, os.ErrNotExist) {
+			if isFaces(status, capability) {
+				data, err := os.ReadFile(filename)
+				if !errors.Is(err, os.ErrNotExist) && !isOldFaces(data, status.Version) {
+					continue
+				}
+			} else if _, err := os.Stat(filename); !errors.Is(err, os.ErrNotExist) {
 				continue
 			}
 			stored, err := storage.ReadEntryFiles(storage.Entry{SHA1Sum: item.SHA1Sum}, options.StorageDir)
@@ -897,21 +903,26 @@ func lacksRemoteArtifact(options PipelineOptions, item galleryindex.Entry) bool 
 	return false
 }
 
-func retryFaceMiss(entry storage.Entry, serviceVersion string) bool {
+func isFaces(status plugins.ServiceStatus, capability plugins.RemoteCapability) bool {
+	return status.Name == "inferenceVision" && capability.Name == "faces"
+}
+
+// isOldFaces reports a stored result that the faces service now does better.
+// Results without a runtime version come from another detector and stay.
+func isOldFaces(data []byte, serviceVersion string) bool {
 	version := common.NewSemVer(serviceVersion)
-	if version.Major < 1 || version.Major == 1 && version.Minor < 1 {
-		return false
-	}
-	data, found := entry.Meta.Get("faces")
-	if !found {
+	if version.Major < 1 || version.Major == 1 && version.Minor < 3 {
 		return false
 	}
 	var artifact struct {
 		RuntimeVersion string            `json:"runtimeVersion"`
 		Data           []json.RawMessage `json:"data"`
 	}
-	if json.Unmarshal(data, &artifact) != nil || artifact.Data == nil {
+	if json.Unmarshal(data, &artifact) != nil || artifact.Data == nil || artifact.RuntimeVersion == "" {
 		return false
+	}
+	if strings.HasPrefix(artifact.RuntimeVersion, "detector/2:") {
+		return true
 	}
 	return len(artifact.Data) == 0 && !strings.HasPrefix(artifact.RuntimeVersion, "detector/")
 }
