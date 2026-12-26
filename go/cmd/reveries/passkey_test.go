@@ -141,6 +141,10 @@ func (rig passkeyRig) sessionOf(answer *httptest.ResponseRecorder) string {
 
 func TestAnInvitedPersonJoinsAndReturnsWithAPasskey(t *testing.T) {
 	rig, phone := newPasskeyRig(t), newDevice(t)
+	page := call{path: "/auth/sign-in?invite=tok", peer: remote}.serve(rig.routes).Body.String()
+	if !strings.Contains(page, "This browser cannot make a passkey here.") {
+		t.Errorf("a browser without passkeys sees an empty join page: %.600s", page)
+	}
 	username := rig.sessionOf(rig.join(phone, "tok", "Anna"))
 	users := rig.users()
 	anna := users[len(users)-1]

@@ -12,6 +12,7 @@
     <p class="note">A passkey is a key in your device. You open it with your fingerprint, face or screen lock.</p>
     <p role="alert"></p>
   </form>
+  {{if .Invite}}<p>This browser cannot make a passkey here. Open this link in Safari or Chrome.</p>{{end}}
   {{end}}
   {{range .Providers}}
   {{if eq .Label "Google"}}
@@ -21,6 +22,7 @@
   <a class="button secondary" href="{{.Href}}">Continue with {{.Label}}</a>
   {{end}}
   {{end}}
+  {{if and .Invite (not .Returning)}}<a class="button secondary" href="{{.AssetBase}}">Already joined? Sign in</a>{{end}}
   {{if not .Invite}}
   {{if or .Providers .PasskeyHost}}<details class="password-sign-in"{{if .Error}} open{{end}}>
     <summary>Sign in with a password</summary>

@@ -298,6 +298,9 @@ func TestTheSignInPageAndTheChallengeOfferOnlyConfiguredProviders(t *testing.T) 
 	if !strings.Contains(page, "<title>Join Reveries</title>") {
 		t.Errorf("a link preview does not name the invite: %.600s", page)
 	}
+	if !strings.Contains(page, `href="/reveries/">Already joined? Sign in</a>`) {
+		t.Errorf("the join page has no way in for a person with an account: %.600s", page)
+	}
 	if !strings.Contains(page, "Sign in with Google") ||
 		!strings.Contains(page, `href="/reveries/auth/google?invite=tok"`) {
 		t.Errorf("the sign-in page has no Google link carrying the invite: %.600s", page)
@@ -490,6 +493,7 @@ func TestInvalidInviteShowsTheBrowserHowToGetANewLink(t *testing.T) {
 			if page.Code != http.StatusBadRequest ||
 				!strings.Contains(page.Body.String(), "<h1>This invite link is not valid</h1>") ||
 				!strings.Contains(page.Body.String(), "Ask your gallery admin for a new invite link.") ||
+				!strings.Contains(page.Body.String(), `href="/reveries/">Back to gallery</a>`) ||
 				cookieNamed(page, sessionCookie) != nil {
 				t.Errorf("invalid invite: status %d, want 400 with a recovery message and no session", page.Code)
 			}

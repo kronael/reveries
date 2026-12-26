@@ -133,7 +133,7 @@
 {{end}}
 
 {{define "invites"}}
-{{if and .Editable (not .CanCreateInvite)}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+{{if and .Editable (not .CanCreateInvite)}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
 <div class="list">
   {{if .Invites}}<div class="row list-head" aria-hidden="true"><span>Link name</span><span>Status</span><span>Access</span><span>Expires</span></div>{{end}}
   {{range .Invites}}
@@ -152,8 +152,8 @@
 {{if .Link}}
 <section class="box">
   <h2>{{if .User}}Send this sign-in link{{else}}Send this invite{{end}}</h2>
-  <label>Invite link<input readonly value="{{.Link}}"></label>
-  <a class="button primary" href="{{.Email}}">Email this invite</a>
+  <label>{{if .User}}Sign-in link{{else}}Invite link{{end}}<input readonly value="{{.Link}}"></label>
+  <a class="button primary" href="{{.Email}}">Email this link</a>
 </section>
 {{end}}
 <section class="box">
@@ -167,10 +167,10 @@
   </dl>
 </section>
 <section class="box">
-  <h2>Revoke invite</h2>
+  <h2>Revoke link</h2>
   <form method="post" action="{{$.Base}}invites/{{.Path}}/revoke">
-    <p class="note">The link stops working. Accounts it created stay. If you use the name again, old messages open the new invite.</p>
-    <button class="danger" type="submit">Revoke invite</button>
+    <p class="note">The link stops working and accounts stay. If you use the name again, old messages open the new link.</p>
+    <button class="danger" type="submit">Revoke link</button>
   </form>
 </section>
 {{end}}
@@ -190,7 +190,7 @@
     <button class="primary" type="submit">Create invite link</button>
   </form>
 </section>
-{{else if .Editable}}<p class="note">Configure a sign-in provider to create invites.</p>{{end}}
+{{else if .Editable}}<p class="note">To create invites, set <code>server.publicUrl</code> to the https address of the gallery.</p>{{end}}
 {{end}}
 
 {{define "links"}}

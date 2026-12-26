@@ -241,7 +241,8 @@ func (gallery *Gallery) refuseInvite(writer http.ResponseWriter, linked bool) {
 	data := pages.DeniedData{
 		AssetBase: gallery.publicBase(),
 		Title:     "This invite link is not valid",
-		Hint:      "Ask your gallery admin for a new invite link.",
+		Hint:      "Ask your gallery admin for a new invite link. If you joined already, go back to the gallery and sign in.",
+		Back:      gallery.publicBase(),
 	}
 	if linked {
 		data.Title = "This account is already linked"

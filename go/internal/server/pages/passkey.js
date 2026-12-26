@@ -25,6 +25,7 @@ async function usePasskey(form) {
 for (const form of document.querySelectorAll('form[data-host]')) {
   if (!window.PublicKeyCredential || location.hostname !== form.dataset.host) continue
   form.hidden = false
+  form.nextElementSibling?.matches('p') && form.nextElementSibling.remove()
   form.addEventListener('submit', event => {
     event.preventDefault()
     const message = form.querySelector('[role="alert"]')

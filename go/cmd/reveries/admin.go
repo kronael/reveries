@@ -223,7 +223,7 @@ func (gallery *Gallery) handleAdminInvites(writer http.ResponseWriter, request *
 	}
 	if !gallery.canJoin() {
 		gallery.renderAdmin(writer, request, http.StatusBadRequest,
-			"Configure a sign-in provider to create invites.", "create-invite", "")
+			"To create invites, set server.publicUrl to the https address of the gallery.", "create-invite", "")
 		return
 	}
 	invite := inviteConfig{Expires: expires, MaxUses: maxUses, Admin: request.PostFormValue("admin") != ""}

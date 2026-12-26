@@ -273,7 +273,7 @@ On Admin, open Invites and choose Create invite. Enter the photo filter,
 expiry in UTC and maximum number of accounts. A link name such as `summer-2026`
 gives `<publicUrl>join/summer-2026-` and eight random characters, so nobody can
 guess it. The link works until the invite expires, has no uses left or is revoked.
-Select Admin only for people who should manage users and invites. Choose Email this invite for a message with the link, the
+Select Admin only for people who should manage users and invites. Choose Email this link for a message with the link, the
 sign-in providers and the expiry, or copy the link. Each recipient creates a passkey or signs in with a configured provider, then chooses a
 display name and picture in Account. For a lost phone, open the user in Admin and
 choose Create sign-in link: it works once, for seven days, and opens the same account. Revoke a link to close it to new accounts.
