@@ -210,8 +210,8 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			orphanFile := fixture.writeStorageID(orphanID, "preview.jpg", []byte("orphan"))
 			fixture.writeStorageID(validIndexID, "preview.jpg", []byte("index"))
 			cacheID := common.SHA1Hex("idx:photos")
-			fixture.writeStorageID(cacheID, "meta.cache", []byte("entry-cache"))
-			fixture.writeStorageID(cacheID, "media.cache", []byte("media-cache"))
+			metaCacheFile := fixture.writeStorageID(cacheID, "meta.cache", []byte("entry-cache"))
+			mediaCacheFile := fixture.writeStorageID(cacheID, "media.cache", []byte("media-cache"))
 			fixture.writeRelative(
 				nodePathJoin(GetStoragePaths(validDatabaseID).Dir, "notes.txt"),
 				[]byte("not a storage file"),
@@ -241,18 +241,25 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if stats.Files != 6 || stats.RemovedFiles != 1 || stats.Directories != 9 {
+			if stats.Files != 6 || stats.RemovedFiles != 3 || stats.Directories != 9 {
 				t.Fatalf("purge stats = %#v", stats)
 			}
-			_, statErr := os.Stat(orphanFile)
-			if dryRun && statErr != nil {
-				t.Fatalf("dry-run removed orphan: %v", statErr)
+			removed := map[string]bool{
+				orphanFile:     true,
+				metaCacheFile:  true,
+				mediaCacheFile: true,
 			}
-			if !dryRun && !errors.Is(statErr, os.ErrNotExist) {
-				t.Fatalf("orphan stat error = %v", statErr)
+			for path := range removed {
+				_, statErr := os.Stat(path)
+				if dryRun && statErr != nil {
+					t.Fatalf("dry-run removed orphan %s: %v", path, statErr)
+				}
+				if !dryRun && !errors.Is(statErr, os.ErrNotExist) {
+					t.Fatalf("orphan %s stat error = %v", path, statErr)
+				}
 			}
 			for filename, expected := range originalFiles {
-				if !dryRun && filename == orphanFile {
+				if !dryRun && removed[filename] {
 					continue
 				}
 				actual, err := os.ReadFile(filename)

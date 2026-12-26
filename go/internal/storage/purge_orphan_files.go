@@ -208,9 +208,6 @@ func removeOrphan(
 		if !storageFilenamePattern.MatchString(filename) {
 			return nil
 		}
-		if strings.HasSuffix(filename, "-meta.cache") || strings.HasSuffix(filename, "-media.cache") {
-			return nil
-		}
 		idPrefix := strings.NewReplacer("/", "", "\\", "").Replace(directory)
 		if validIDs[idPrefix+filename[:36]] {
 			return nil
