@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 
-	gallerycli "github.com/kronael/reveries/go/internal/cli"
 	galleryexport "github.com/kronael/reveries/go/internal/export"
 	"github.com/kronael/reveries/go/internal/storage"
 )
@@ -12,31 +11,33 @@ import (
 func runStoragePurgeCLI(invocation cliInvocation, runtime cliRuntime) error {
 	storageDir := stringValue(invocation.values["storage"], "")
 	databaseFile := stringValue(invocation.values["database"], "")
-	prepared, err := commandConfig(
-		invocation, runtime, storageDir == "" || databaseFile == "",
-	)
-	if err != nil {
-		return err
-	}
-	if prepared.ConfigFile != "" {
-		if _, err := decodeGalleryConfig(prepared.Config); err != nil {
+	var indices []string
+	if storageDir == "" || databaseFile == "" || stringValue(invocation.values["config"], "") != "" {
+		configFile, err := commandConfigFile(invocation, runtime, storageDir == "" || databaseFile == "")
+		if err != nil {
 			return err
 		}
+		if configFile != "" {
+			config, err := readGalleryConfig(configFile, runtime.env)
+			if err != nil {
+				return err
+			}
+			storageDir = cmp.Or(storageDir, config.Storage.Dir)
+			databaseFile = cmp.Or(databaseFile, config.Database.File)
+			indices = config.indexFiles()
+		}
 	}
-	if err := gallerycli.PrepareCommand(
-		"storage", prepared, invocation.values,
-		gallerycli.CommandPreparation{},
-	); err != nil {
-		return err
+	if storageDir == "" {
+		return fmt.Errorf("missing required configuration path storage.dir")
 	}
-	storageConfig, _ := prepared.Config["storage"].(map[string]any)
-	databaseConfig, _ := prepared.Config["database"].(map[string]any)
-	fileIndex, _ := prepared.Config["fileIndex"].(map[string]any)
+	if databaseFile == "" {
+		return fmt.Errorf("missing required configuration path database.file")
+	}
 	stats, err := storage.PurgeOrphanFiles(storage.PurgeOptions{
-		StorageDir:     stringValue(storageConfig["dir"], ""),
-		DatabaseFile:   stringValue(databaseConfig["file"], ""),
-		FileIndexFiles: stringValues(fileIndex["files"]),
-		DryRun:         boolValue(storageConfig["dryRun"], false),
+		StorageDir:     storageDir,
+		DatabaseFile:   databaseFile,
+		FileIndexFiles: indices,
+		DryRun:         boolValue(invocation.values["dryRun"], false),
 	})
 	if err != nil {
 		return &cliExitError{Code: 1, Err: err}

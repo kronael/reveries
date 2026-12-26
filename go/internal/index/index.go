@@ -87,7 +87,6 @@ type Journal struct {
 
 type Options struct {
 	Checksum         bool
-	DryRun           bool
 	Journal          string
 	Excludes         []string
 	ExcludeFromFile  string
@@ -161,20 +160,16 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		}
 		if !exists {
 			current = File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: []Entry{}}
-			if !options.DryRun {
-				if err := Write(filename, current); err != nil {
-					return Result{}, err
-				}
+			if err := Write(filename, current); err != nil {
+				return Result{}, err
 			}
 		}
 		journal := Journal{
 			Type: JournalType, Created: common.ISOTime(now(options)), Base: base,
 			IndexCreated: current.Created, Data: changes,
 		}
-		if !options.DryRun {
-			if err := writeJSONGzip(JournalFilename(filename, options.Journal), journal); err != nil {
-				return Result{}, err
-			}
+		if err := writeJSONGzip(JournalFilename(filename, options.Journal), journal); err != nil {
+			return Result{}, err
 		}
 		return Result{Index: current, Journal: &journal, LimitExceeded: exceeded}, nil
 	}
@@ -182,10 +177,8 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		return Result{Index: current, LimitExceeded: exceeded}, nil
 	}
 	result := File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: entries}
-	if !options.DryRun {
-		if err := Write(filename, result); err != nil {
-			return Result{}, err
-		}
+	if err := Write(filename, result); err != nil {
+		return Result{}, err
 	}
 	return Result{Index: result, LimitExceeded: exceeded}, nil
 }

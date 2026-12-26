@@ -57,6 +57,7 @@
 
 ### Removed
 
+- `reveries index`, `reveries extract`, and `reveries database` — `reveries run import` runs all three stages.
 - `extractor.excludes`, `extractor.excludeFromFile`, `database.excludes`, and `database.excludeFromFile` — set exclusion patterns on `sources[]` (or place `.galleryignore` in a folder).
 - `extractor.image.{previewSizes,previewQuality}`, `extractor.video.previewSize`, `extractor.stream.{skip,limit}`, `extractor.apiServer.concurrent`, the disable aliases `similarDetection`, `objectDetection`, and `faceDetection`, `server.{key,cert}`, `webapp.sources`, string entries in `pluginManager.plugins`, and the `file` logger (`--log-file`, `--log-file-level`) — remove these settings from config files; use a reverse proxy for HTTPS, HTTP plugin URLs, and container/console logs.
 - The Compose profile `extraction` and its `extract` service — the `reveries` service imports by itself.

@@ -554,49 +554,6 @@ func commandByName(name string) (Command, bool) {
 	return Command{}, false
 }
 
-func TestAllCommandsAreRegisteredInOrder(t *testing.T) {
-	want := [][]string{
-		{"index"}, {"extract"}, {"database"}, {"server"}, {"storage"}, {"export"},
-		{"run"}, {"plugin"},
-	}
-	commands := AllCommands()
-	if len(commands) != len(want) {
-		t.Fatalf("commands = %d, want %d", len(commands), len(want))
-	}
-	for index, command := range commands {
-		if !reflect.DeepEqual(command.Names, want[index]) {
-			t.Errorf("command %d = %v, want %v", index, command.Names, want[index])
-		}
-	}
-}
-
-func TestDatabaseCommandDeclaresCreateSubcommand(t *testing.T) {
-	command, ok := commandByName("database")
-	if !ok {
-		t.Fatal("database command is missing")
-	}
-	if len(command.Subcommands) != 1 {
-		t.Fatalf("subcommands = %d, want one", len(command.Subcommands))
-	}
-
-	// The create subcommand also answers as the default.
-	create := command.Subcommands[0]
-	if !reflect.DeepEqual(create.Names, []string{"create", "$0"}) {
-		t.Errorf("create names = %v", create.Names)
-	}
-
-	byName := map[string]Option{}
-	for _, option := range create.Options {
-		byName[option.Name] = option
-	}
-	if !byName["index"].Array || byName["index"].Aliases[0] != "i" {
-		t.Errorf("index option = %+v", byName["index"])
-	}
-	if !byName["journal"].String {
-		t.Errorf("journal option = %+v", byName["journal"])
-	}
-}
-
 func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 	paths := map[string]bool{}
 	databaseMappings, _ := CommandArgMappings("database")
@@ -607,43 +564,6 @@ func TestDatabaseMappingsCoverTheRequiredPaths(t *testing.T) {
 	for _, required := range databaseRequired {
 		if !paths[required] {
 			t.Errorf("required path %s has no argument mapping", required)
-		}
-	}
-}
-
-func TestCommandsDeclareTheirSubcommands(t *testing.T) {
-	tests := []struct {
-		command     string
-		subcommands [][]string
-	}{
-		{command: "index", subcommands: [][]string{
-			{"$0", "create", "update"}, {"journal"},
-		}},
-		{command: "database", subcommands: [][]string{{"create", "$0"}}},
-		{command: "storage", subcommands: [][]string{{"purge"}}},
-		{command: "export", subcommands: [][]string{{"meta"}}},
-		{command: "run", subcommands: [][]string{{"init"}, {"server"}, {"import"}}},
-		{command: "plugin", subcommands: [][]string{{"list", "ls", "$0"}}},
-		{command: "extract"},
-		{command: "server"},
-	}
-
-	for _, test := range tests {
-		command, ok := commandByName(test.command)
-		if !ok {
-			t.Errorf("%s is not declared", test.command)
-			continue
-		}
-		if len(command.Subcommands) != len(test.subcommands) {
-			t.Errorf("%s has %d subcommands, want %d",
-				test.command, len(command.Subcommands), len(test.subcommands))
-			continue
-		}
-		for index, sub := range command.Subcommands {
-			if !reflect.DeepEqual(sub.Names, test.subcommands[index]) {
-				t.Errorf("%s subcommand %d = %v, want %v",
-					test.command, index, sub.Names, test.subcommands[index])
-			}
 		}
 	}
 }
@@ -684,34 +604,6 @@ func TestMapArgsCreatesIntermediateObjects(t *testing.T) {
 	c := b["c"].(map[string]any)
 	if c["file"] != "/db" {
 		t.Errorf("nested value = %v", c["file"])
-	}
-}
-
-func TestMapArgsAppendsWithAnAddMapping(t *testing.T) {
-	mappings := []CommandArgMapping{
-		{Arg: "index", Path: "fileIndex.files", Add: true},
-	}
-
-	config := map[string]any{"fileIndex": map[string]any{"files": []any{"a"}}}
-	MapArgs(map[string]any{"index": []any{"b", "c"}}, config, mappings)
-	files := config["fileIndex"].(map[string]any)["files"].([]any)
-	if !reflect.DeepEqual(files, []any{"a", "b", "c"}) {
-		t.Errorf("files = %v", files)
-	}
-
-	// A value that is not a list is replaced by a fresh one.
-	replaced := map[string]any{"fileIndex": map[string]any{"files": "a"}}
-	MapArgs(map[string]any{"index": "b"}, replaced, mappings)
-	got := replaced["fileIndex"].(map[string]any)["files"].([]any)
-	if !reflect.DeepEqual(got, []any{"b"}) {
-		t.Errorf("replaced files = %v", got)
-	}
-
-	empty := map[string]any{}
-	MapArgs(map[string]any{"index": "b"}, empty, mappings)
-	started := empty["fileIndex"].(map[string]any)["files"].([]any)
-	if !reflect.DeepEqual(started, []any{"b"}) {
-		t.Errorf("started files = %v", started)
 	}
 }
 
@@ -961,24 +853,6 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 	}
 }
 
-func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
-	want := []string{
-		"database", "extractor", "storage", "server",
-	}
-	if len(commandArgMappings) != len(want) {
-		t.Errorf("mapped commands = %v, want %v", commandArgMappings, want)
-	}
-	for _, command := range want {
-		mappings, ok := CommandArgMappings(command)
-		if !ok || len(mappings) == 0 {
-			t.Errorf("%s has no argument table", command)
-		}
-	}
-	if _, ok := CommandArgMappings("missing"); ok {
-		t.Error("an unknown command reported a table")
-	}
-}
-
 func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 	server, _ := CommandArgMappings("server")
 	byArg := map[string]CommandArgMapping{}
@@ -995,36 +869,15 @@ func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 }
 
 func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
-	mappings, _ := CommandArgMappings("storage")
+	mappings, _ := CommandArgMappings("server")
 	config := map[string]any{}
-	MapArgs(map[string]any{"storage": "/store", "dryRun": true}, config, mappings)
+	MapArgs(map[string]any{"storage": "/store", "host": "127.0.0.1"}, config, mappings)
 
 	if config["storage"].(map[string]any)["dir"] != "/store" {
 		t.Errorf("storage = %v", config["storage"])
 	}
-	if config["storage"].(map[string]any)["dryRun"] != true {
-		t.Errorf("dry run = %v", config["storage"])
-	}
-}
-
-func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
-	source := func(name string) any {
-		return map[string]any{"index": "/cfg/" + name + ".idx"}
-	}
-
-	config := map[string]any{
-		"sources": []any{source("a"), source("b")},
-	}
-	SetDatabaseDefaults(config, "2026-01-02T03:04:05.000Z")
-
-	fileIndex := config["fileIndex"].(map[string]any)
-	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx", "/cfg/b.idx"}) {
-		t.Errorf("files = %v", fileIndex["files"])
-	}
-
-	database := config["database"].(map[string]any)
-	if database["updated"] != "2026-01-02T03:04:05.000Z" {
-		t.Errorf("updated = %v", database["updated"])
+	if config["server"].(map[string]any)["host"] != "127.0.0.1" {
+		t.Errorf("server = %v", config["server"])
 	}
 }
 
@@ -1039,63 +892,6 @@ func TestExpandConfigDefaultsTurnsSourceImportAndWatchOn(t *testing.T) {
 	server = ExpandConfigDefaults(off, map[string]string{})["server"].(map[string]any)
 	if server["importSources"] != false || server["watchSources"] != false {
 		t.Errorf("server = %v, want both false", server)
-	}
-}
-
-func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
-	config := map[string]any{
-		"sources":       []any{map[string]any{"index": "/cfg/a.idx"}},
-		"fileIndex":     map[string]any{"files": []any{"/custom.idx"}},
-		"database":      map[string]any{"file": "/custom.db"},
-		"pluginManager": map[string]any{"plugins": []any{"/custom.js"}},
-	}
-	SetDatabaseDefaults(config, "now")
-
-	if !reflect.DeepEqual(config["fileIndex"].(map[string]any)["files"], []any{"/custom.idx"}) {
-		t.Errorf("configured index list was replaced: %v", config["fileIndex"])
-	}
-	if config["database"].(map[string]any)["file"] != "/custom.db" {
-		t.Errorf("database = %v", config["database"])
-	}
-	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
-	if !reflect.DeepEqual(plugins, []any{"/custom.js"}) {
-		t.Errorf("plugins = %v", plugins)
-	}
-}
-
-func TestSetStorageDefaultsOnlyFillsAnEmptyList(t *testing.T) {
-	config := map[string]any{
-		"sources": []any{
-			map[string]any{"index": "/cfg/a.idx"},
-			map[string]any{"index": "/cfg/b.idx"},
-		},
-	}
-	SetStorageDefaults(config)
-	files := config["fileIndex"].(map[string]any)["files"].([]any)
-	if !reflect.DeepEqual(files, []any{"/cfg/a.idx", "/cfg/b.idx"}) {
-		t.Errorf("files = %v", files)
-	}
-
-	configured := map[string]any{
-		"sources":   []any{map[string]any{"index": "/cfg/a.idx"}},
-		"fileIndex": map[string]any{"files": []any{"/custom.idx"}},
-	}
-	SetStorageDefaults(configured)
-	if !reflect.DeepEqual(
-		configured["fileIndex"].(map[string]any)["files"], []any{"/custom.idx"},
-	) {
-		t.Errorf("configured list was replaced: %v", configured["fileIndex"])
-	}
-
-	// An empty list is still a list, so it is kept and the sources are not
-	// read again.
-	empty := map[string]any{
-		"sources":   []any{map[string]any{"index": "/cfg/a.idx"}},
-		"fileIndex": map[string]any{"files": []any{}},
-	}
-	SetStorageDefaults(empty)
-	if !reflect.DeepEqual(empty["fileIndex"].(map[string]any)["files"], []any{}) {
-		t.Errorf("empty list was replaced: %v", empty["fileIndex"])
 	}
 }
 
@@ -1129,19 +925,6 @@ func TestMapArgsExpandsUserAndRuleArguments(t *testing.T) {
 	rule := rules[0].(map[string]any)
 	if rule["type"] != "allow" || rule["value"] != "10.0.0.0/8" {
 		t.Errorf("rule = %v", rule)
-	}
-}
-
-func TestMapArgsClampsAndSplitsExtractorArguments(t *testing.T) {
-	mappings, _ := CommandArgMappings("extractor")
-
-	clamped := map[string]any{}
-	MapArgs(map[string]any{
-		"apiServerTimeout": float64(1000),
-	}, clamped, mappings)
-	apiServer := clamped["extractor"].(map[string]any)["apiServer"].(map[string]any)
-	if apiServer["timeout"] != float64(300) {
-		t.Errorf("timeout = %v, want 300", apiServer["timeout"])
 	}
 }
 

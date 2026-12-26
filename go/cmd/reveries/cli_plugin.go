@@ -70,6 +70,18 @@ func loadConfiguredPluginServices(
 	return services, nil
 }
 
+func uniqueStrings(values []string) []string {
+	result := make([]string, 0, len(values))
+	seen := map[string]bool{}
+	for _, value := range values {
+		if value != "" && !seen[value] {
+			seen[value] = true
+			result = append(result, value)
+		}
+	}
+	return result
+}
+
 func configuredServiceOptions(config *galleryConfig) plugins.ServiceOptions {
 	_, timeout := config.apiServer()
 	return plugins.ServiceOptions{

@@ -72,10 +72,7 @@ func LoadConfig(
 
 // commandRequiredPaths lists what each command needs set before it runs.
 var commandRequiredPaths = map[string][]string{
-	"database":  {"fileIndex.files", "storage.dir", "database.file"},
-	"storage":   {"storage.dir", "database.file"},
-	"extractor": {"fileIndex.files", "storage.dir"},
-	"server":    {"database.file", "events.file", "storage.dir"},
+	"server": {"database.file", "events.file", "storage.dir"},
 }
 
 // CommandRequiredPaths reports what the given command needs set before it runs.
@@ -104,24 +101,6 @@ func PrepareCommand(
 	}
 	MapArgs(argv, prepared.Config, mappings)
 
-	setCommandDefaults(command, prepared.Config, preparation)
-
 	requiredPaths, _ := CommandRequiredPaths(command)
 	return ValidatePaths(prepared.Config, requiredPaths)
-}
-
-// setCommandDefaults fills in what the given command needs.
-func setCommandDefaults(
-	command string,
-	config map[string]any,
-	preparation CommandPreparation,
-) {
-	switch command {
-	case "database":
-		SetDatabaseDefaults(config, preparation.Updated)
-	case "storage":
-		SetStorageDefaults(config)
-	case "extractor":
-		SetExtractorDefaults(config)
-	}
 }

@@ -250,22 +250,6 @@ func TestCLIPluginListUsesTheCompiledRegistryAndShowsFailedServices(t *testing.T
 	}
 }
 
-func TestCLIExtractFailsClosedForNeverSeenService(t *testing.T) {
-	failed := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		http.Error(writer, "down", http.StatusServiceUnavailable)
-	}))
-	defer failed.Close()
-	runtime := testCLIRuntime(t)
-	err := runCLI(context.Background(), []string{
-		"extract", "--index", filepath.Join(t.TempDir(), "missing.idx"),
-		"--storage", t.TempDir(), "--api-server", failed.URL,
-	}, runtime)
-	if err == nil || !strings.Contains(err.Error(), "plugin service") ||
-		!strings.Contains(err.Error(), "unavailable") {
-		t.Fatalf("failed-service guard = %v", err)
-	}
-}
-
 func TestPluginListAndHTTPAPIReadTheSameRegistry(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	runtime.plugins = plugins.NewExtensionRegistry()

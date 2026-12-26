@@ -15,11 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
-
-	galleryindex "github.com/kronael/reveries/go/internal/index"
 )
 
 func TestRealGalleryExecutableContracts(t *testing.T) {
@@ -60,39 +57,8 @@ func TestRealGalleryExecutableContracts(t *testing.T) {
 		t.Fatalf("initialized config = %s", data)
 	}
 
-	media, err := os.ReadFile(filepath.Join(projectRoot, "tests", "fixtures", "native-photo.jpg"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := t.TempDir()
-	if err := os.WriteFile(filepath.Join(source, "photo.jpg"), media, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	indexFile := filepath.Join(t.TempDir(), "source.idx")
-	created := runGalleryProcess(t, binary, processDir, nil,
-		"index", "create", "--directory", source, "--index", indexFile)
-	if !strings.Contains(created, "with 1 entries") {
-		t.Fatalf("index create = %q", created)
-	}
-	indexed, _, err := galleryindex.Read(indexFile)
-	if err != nil || len(indexed.Data) != 1 || indexed.Data[0].FileType != "f" {
-		t.Fatalf("read index: err=%v entries=%+v", err, indexed.Data)
-	}
 	expectGalleryExit(t, binary, processDir, 1,
 		"server", "--port", "not-a-number")
-	expectGalleryExit(t, binary, processDir, 2,
-		"index", "create", "--directory", filepath.Join(processDir, "missing"),
-		"--index", filepath.Join(t.TempDir(), "missing.idx"))
-	expectGalleryExit(t, binary, processDir, 1,
-		"index", "create", "--directory", source,
-		"--index", filepath.Join(t.TempDir(), "limited.idx"),
-		"--add-limits", "1,1,1,1")
-	t.Run("index is unlimited without add-limits", func(t *testing.T) {
-		testRealIndexUnlimitedByDefault(t, binary)
-	})
-	t.Run("unreadable subtree preserves published index", func(t *testing.T) {
-		testRealIndexPermissionBoundary(t, binary)
-	})
 
 	testRealServerPortAndLogging(t, binary, projectRoot)
 	t.Run("run server imports and watches with server defaults", func(t *testing.T) {
@@ -404,81 +370,6 @@ func expectGalleryExit(
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != want {
 		t.Fatalf("gallery %v exit = %v, want %d\n%s", args, err, want, output)
-	}
-}
-
-func testRealIndexUnlimitedByDefault(t *testing.T, binary string) {
-	source := t.TempDir()
-	for index := range 201 {
-		filename := filepath.Join(source, fmt.Sprintf("photo-%03d.jpg", index))
-		if err := os.WriteFile(filename, nil, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	indexFile := filepath.Join(t.TempDir(), "unlimited.idx")
-	created := runGalleryProcess(t, binary, t.TempDir(), nil,
-		"index", "create", "--directory", source, "--index", indexFile)
-	if !strings.Contains(created, "with 201 entries") {
-		t.Fatalf("unlimited index create = %q", created)
-	}
-	indexed, _, err := galleryindex.Read(indexFile)
-	if err != nil || len(indexed.Data) != 201 {
-		t.Fatalf("read unlimited index: err=%v len=%d", err, len(indexed.Data))
-	}
-}
-
-func testRealIndexPermissionBoundary(t *testing.T, binary string) {
-	root := t.TempDir()
-	if err := os.Chmod(root, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	source := filepath.Join(root, "source")
-	blocked := filepath.Join(source, "blocked")
-	outputDir := filepath.Join(root, "output")
-	for _, directory := range []string{source, blocked, outputDir} {
-		if err := os.Mkdir(directory, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(blocked, "hidden.jpg"), []byte("hidden"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(outputDir, 0o777); err != nil {
-		t.Fatal(err)
-	}
-	indexFile := filepath.Join(outputDir, "permission.idx")
-	runGalleryProcess(t, binary, root, nil,
-		"index", "create", "--directory", source, "--index", indexFile)
-	before := mustReadFile(t, indexFile)
-	if err := os.Chmod(indexFile, 0o666); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(blocked, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(blocked, 0o755) })
-	command := exec.Command(
-		binary, "index", "update", "--directory", source,
-		"--index", indexFile,
-	)
-	command.Dir = root
-	command.Env = withoutEnvironment(os.Environ(), "GOROOT")
-	if os.Geteuid() == 0 {
-		command.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{
-			Uid: 65534, Gid: 65534,
-		}}
-	}
-	output, err := command.CombinedOutput()
-	var exitErr *exec.ExitError
-	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
-		t.Fatalf("permission-bounded index exit = %v, want 2\n%s", err, output)
-	}
-	if !strings.Contains(strings.ToLower(string(output)), "permission denied") {
-		t.Fatalf("permission-bounded index output = %q", output)
-	}
-	after := mustReadFile(t, indexFile)
-	if !bytes.Equal(after, before) {
-		t.Fatal("failed permission-bounded update changed the published index")
 	}
 }
 

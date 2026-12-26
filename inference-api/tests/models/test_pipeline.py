@@ -598,11 +598,10 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         commands["vision_extract"] = run_process(
             [
                 str(gallery),
-                "extract",
+                "run",
+                "import",
                 "--config",
                 str(vision_config),
-                "--api-server-timeout",
-                "30",
             ],
             gallery_env,
             logs,
@@ -610,7 +609,7 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
             vision_timeout,
             watched=(_service_process(inference),),
         )
-        assert "extracted 176 entries" in commands["vision_extract"].stdout
+        assert "extracted 176" in commands["vision_extract"].stdout
         _service_process(inference).require_running()
         shutil.copyfile(storage / "plugin-services.json", vision_cache)
     assert inference.stop_result is not None
@@ -651,14 +650,13 @@ def test_native_pipeline_creates_all_real_model_artifacts_and_database_entries(
         [embeddings_url, vision_url],
     )
     commands["database_create"] = run_process(
-        [str(gallery), "database", "create", "--config", str(final_config)],
+        [str(gallery), "run", "import", "--config", str(final_config)],
         gallery_env,
         logs,
         "database-create",
         database_timeout,
     )
-    assert "created database" in commands["database_create"].stdout
-    assert "with 176 entries" in commands["database_create"].stdout
+    assert "database 176 entries" in commands["database_create"].stdout
     for name, result in commands.items():
         assert result.peak_rss_kib < 512 * 1024, (
             f"{name} peak RSS exceeds 512 MiB: {result.peak_rss_kib} KiB"

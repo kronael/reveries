@@ -28,30 +28,6 @@ type CommandArgMapping struct {
 }
 
 var commandArgMappings = map[string][]CommandArgMapping{
-	"database": {
-		{Arg: "index", Path: "fileIndex.files"},
-		{Arg: "journal", Path: "fileIndex.journal"},
-		{Arg: "storage", Path: "storage.dir"},
-		{Arg: "database", Path: "database.file"},
-	},
-	"extractor": {
-		{Arg: "index", Path: "fileIndex.files"},
-		{Arg: "checksumFrom", Path: "fileIndex.minChecksumDate"},
-		{Arg: "journal", Path: "fileIndex.journal"},
-		{Arg: "storage", Path: "storage.dir"},
-		{Arg: "apiServer", Path: "extractor.apiServer.url"},
-		{
-			Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout",
-			Transform: ArgTransformClamp, Minimum: 1, Maximum: 300,
-		},
-		{Arg: "concurrent", Path: "extractor.stream.concurrent"},
-	},
-	"storage": {
-		{Arg: "index", Path: "fileIndex.files"},
-		{Arg: "storage", Path: "storage.dir"},
-		{Arg: "dryRun", Path: "storage.dryRun"},
-		{Arg: "database", Path: "database.file"},
-	},
 	"server": {
 		{Arg: "host", Path: "server.host"},
 		{Arg: "port", Path: "server.port"},

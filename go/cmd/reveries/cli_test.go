@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -23,8 +22,7 @@ func TestCLIHelpListsEveryCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, command := range []string{
-		"index", "extract", "database", "server", "storage", "export",
-		"run", "plugin",
+		"server", "storage", "export", "run", "plugin",
 	} {
 		if !strings.Contains(output.String(), command) {
 			t.Errorf("help omits %s", command)
@@ -86,22 +84,16 @@ func TestCLIRejectsInvalidNumbersAndChoices(t *testing.T) {
 
 func TestCLIEnvironmentUsesTypedValuesAndArgumentsWin(t *testing.T) {
 	invocation, err := parseCLIEnv([]string{
-		"index", "create", "--exclude", "arg.tmp",
+		"server", "--port", "4567",
 	}, map[string]string{
 		"REVERIES_LOG_JSON_FORMAT": "true",
-		"REVERIES_EXCLUDE":         "one.tmp,two.tmp",
-		"REVERIES_CHECKSUM":        "false",
+		"REVERIES_PORT":            "1234",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if invocation.values["logJsonFormat"] != true || invocation.values["checksum"] != false {
+	if invocation.values["logJsonFormat"] != true || invocation.values["port"] != float64(4567) {
 		t.Fatalf("values = %+v", invocation.values)
-	}
-	if got := stringValues(invocation.values["exclude"]); !reflect.DeepEqual(
-		got, []string{"one.tmp", "two.tmp", "arg.tmp"},
-	) {
-		t.Fatalf("exclude = %v", got)
 	}
 }
 
@@ -303,7 +295,7 @@ func TestCLICancelledBatchReturnsSignalExitCode(t *testing.T) {
 	runtime := testCLIRuntime(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	err := runCLI(ctx, []string{"index", "update", "--index", "missing.idx"}, runtime)
+	err := runCLI(ctx, []string{"run", "import", "--config", "missing.yml"}, runtime)
 	var exitErr *cliExitError
 	if !errors.As(err, &exitErr) || exitErr.Code != 130 {
 		t.Fatalf("cancel error = %v", err)
@@ -471,15 +463,6 @@ func TestSubcommandHelpListsItsOptions(t *testing.T) {
 
 func TestSubcommandHelpListsNestedOptionsAndSubcommands(t *testing.T) {
 	var out bytes.Buffer
-	if err := writeCLIHelp(&out, []string{"index", "journal", "apply"}); err != nil {
-		t.Fatal(err)
-	}
-	for _, option := range []string{"--keep", "--index", "--journal"} {
-		if !strings.Contains(out.String(), option) {
-			t.Errorf("apply help does not list %s:\n%s", option, out.String())
-		}
-	}
-	out.Reset()
 	if err := writeCLIHelp(&out, []string{"storage"}); err != nil {
 		t.Fatal(err)
 	}

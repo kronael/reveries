@@ -327,8 +327,6 @@ EOF
 grep --fixed-strings "  - dir: '/work/source'" \
   "$tmp/data/config/reveries.config.yml" >/dev/null
 
-run_container "${name_prefix}-index" index create \
-  --directory /work/source --index /work/data/index-contract.idx
 run_container "${name_prefix}-import" run import \
   --config /work/data/config/reveries.config.yml
 
@@ -337,7 +335,7 @@ exif_file="$tmp/data/storage/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-exif.jso
 preview_file="$tmp/data/storage/18/91/6746acfc4e1eb758a11e96d1cb7a2f22124d-image-preview-800.jpg"
 failures_file="$tmp/data/storage/extraction-failures.ndjson"
 
-for file in "$tmp/data/index-contract.idx" "$index_file" "$exif_file" "$preview_file" \
+for file in "$index_file" "$exif_file" "$preview_file" \
   "$tmp/data/database.db" "$failures_file"
 do
   if [[ ! -e "$file" ]]

@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Reveries is a HomeGallery fork with a native Go backend and CLI. Preserve the
-HomeGallery persisted formats, CLI behavior, React frontend, and the
+HomeGallery persisted formats, React frontend, and the
 browser-facing `@home-gallery/webapp` package ID.
 
 ## Current topology

@@ -11,6 +11,68 @@ import (
 	"github.com/kronael/reveries/go/internal/plugins"
 )
 
+type cliExitError struct {
+	Code int
+	Err  error
+}
+
+func (err *cliExitError) Error() string {
+	return err.Err.Error()
+}
+
+func (err *cliExitError) Unwrap() error {
+	return err.Err
+}
+
+type configuredExtractor struct {
+	Stream struct {
+		Concurrent float64 `json:"concurrent"`
+	} `json:"stream"`
+	GeoReverse struct {
+		GeoNames string `json:"geonames"`
+	} `json:"geoReverse"`
+	APIServer struct {
+		URL     string   `json:"url"`
+		Timeout float64  `json:"timeout"`
+		Disable []string `json:"disable"`
+	} `json:"apiServer"`
+}
+
+func extractorOptionsFromConfig(
+	raw map[string]any,
+) (extractor.PipelineOptions, error) {
+	var configured configuredExtractor
+	if err := decodeSection(raw, "extractor", &configured); err != nil {
+		return extractor.PipelineOptions{}, err
+	}
+	return extractor.PipelineOptions{
+		Concurrent:           int(configured.Stream.Concurrent),
+		GeoNames:             configured.GeoReverse.GeoNames,
+		DisabledCapabilities: configured.APIServer.Disable,
+	}, nil
+}
+
+func stringValue(value any, fallback string) string {
+	if text, ok := value.(string); ok && text != "" {
+		return text
+	}
+	return fallback
+}
+
+func boolValue(value any, fallback bool) bool {
+	if boolean, ok := value.(bool); ok {
+		return boolean
+	}
+	return fallback
+}
+
+func numberValue(value any, fallback float64) float64 {
+	if number, ok := value.(float64); ok {
+		return number
+	}
+	return fallback
+}
+
 func runImportCLI(ctx context.Context, invocation cliInvocation, runtime cliRuntime) error {
 	prepared, err := commandConfig(invocation, runtime, true)
 	if err != nil {

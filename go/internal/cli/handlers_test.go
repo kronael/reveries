@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"reflect"
 	"strings"
 	"testing"
 )
@@ -27,57 +26,42 @@ func TestLoadConfigPrefersTheNamedFile(t *testing.T) {
 }
 
 func TestCommandRequiredPathsCoverEveryPreparedCommand(t *testing.T) {
-	commands := []string{
-		"database", "storage", "extractor", "server",
-	}
-	for _, command := range commands {
-		paths, known := CommandRequiredPaths(command)
-		if !known || len(paths) == 0 {
-			t.Errorf("%s has no required paths", command)
-		}
+	paths, known := CommandRequiredPaths("server")
+	if !known || len(paths) == 0 {
+		t.Errorf("server has no required paths")
 	}
 	if _, known := CommandRequiredPaths("unknown"); known {
 		t.Error("an unknown command reported required paths")
 	}
 }
 
-func TestPrepareCommandAppliesArgumentsDefaultsAndChecks(t *testing.T) {
+func TestPrepareCommandAppliesArgumentsAndChecks(t *testing.T) {
 	prepared := PreparedCommand{Config: map[string]any{
-		"sources": []any{map[string]any{"index": "/cfg/a.idx"}},
+		"database": map[string]any{"file": "/db.db"},
+		"events":   map[string]any{"file": "/events.db"},
 	}}
-	argv := map[string]any{"storage": "/store", "database": "/db.db"}
+	argv := map[string]any{"storage": "/store"}
 
-	err := PrepareCommand("database", prepared, argv, CommandPreparation{
-		Updated: "2026-01-01T00:00:00.000Z",
-	})
+	err := PrepareCommand("server", prepared, argv, CommandPreparation{})
 	if err != nil {
-		t.Fatalf("prepare database: %v", err)
+		t.Fatalf("prepare server: %v", err)
 	}
 
 	config := prepared.Config
 	if config["storage"].(map[string]any)["dir"] != "/store" {
 		t.Errorf("storage dir = %v", config["storage"])
 	}
-	files := config["fileIndex"].(map[string]any)["files"].([]any)
-	if !reflect.DeepEqual(files, []any{"/cfg/a.idx"}) {
-		t.Errorf("files = %v", files)
-	}
-	database := config["database"].(map[string]any)
-	if database["updated"] != "2026-01-01T00:00:00.000Z" {
-		t.Errorf("updated = %v", database["updated"])
-	}
 }
 
 func TestPrepareCommandReportsAMissingRequiredPath(t *testing.T) {
 	prepared := PreparedCommand{Config: map[string]any{}}
 
-	// The database command needs an index list, a storage directory and a file.
-	err := PrepareCommand("database", prepared, map[string]any{}, CommandPreparation{})
+	err := PrepareCommand("server", prepared, map[string]any{}, CommandPreparation{})
 	if err == nil {
 		t.Fatal("a configuration without any path was accepted")
 	}
-	if !strings.Contains(err.Error(), "storage.dir") {
-		t.Errorf("error = %v, want the missing storage directory", err)
+	if !strings.Contains(err.Error(), "database.file") {
+		t.Errorf("error = %v, want the missing database file", err)
 	}
 }
 

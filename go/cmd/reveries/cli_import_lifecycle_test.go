@@ -3,8 +3,11 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -310,4 +313,136 @@ func waitImportReport(t *testing.T, reports <-chan string) string {
 		t.Fatal("timed out waiting for import report")
 		return ""
 	}
+}
+
+func TestCLIImportUsesCachedDescriptorWhileServiceIsDown(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeNativeImage(t, filepath.Join(sourceDir, "one.jpg"))
+	indexFile := filepath.Join(runtime.workingDir, "photos.idx")
+	if _, err := galleryindex.Update(context.Background(), sourceDir, indexFile, galleryindex.Options{Checksum: true}); err != nil {
+		t.Fatal(err)
+	}
+	index, _, err := galleryindex.Read(indexFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	storageDir := filepath.Join(runtime.workingDir, "storage")
+	stored := storage.Entry{
+		IndexName: "photos", Filename: index.Data[0].Filename,
+		SHA1Sum: index.Data[0].SHA1Sum, Meta: storage.NewMetadata(),
+	}
+	if err := storage.WriteStorageFile(
+		&stored, storageDir,
+		storage.EntryStorageName(stored.SHA1Sum, "score.json"),
+		[]byte(`{"score":0.75}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	service := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.json":
+			writeJSONResponse(t, writer, map[string]any{
+				"name": "scorer", "version": "1.0.0", "apiVersion": "1.0",
+				"capabilities": []any{map[string]any{
+					"name": "score", "hooks": []string{"database"},
+					"entrySuffix": "score.json", "mediaTypes": []string{"image"},
+					"fields": []any{map[string]any{"from": "score", "to": "plugin.score"}},
+				}},
+			})
+		case "/ready":
+			writeJSONResponse(t, writer, map[string]any{"ready": true})
+		default:
+			http.NotFound(writer, request)
+		}
+	}))
+	cacheFile := filepath.Join(storageDir, "plugin-services.json")
+	if _, err := plugins.LoadServices(context.Background(), []string{service.URL}, plugins.ServiceOptions{CacheFile: cacheFile}); err != nil {
+		t.Fatal(err)
+	}
+	service.Close()
+	databaseFile := filepath.Join(runtime.workingDir, "database.db")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := fmt.Sprintf(
+		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\npluginManager:\n  plugins:\n    - url: %q\n",
+		sourceDir, indexFile, storageDir, databaseFile, service.URL,
+	)
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runCLI(context.Background(), []string{"run", "import", "--config", configFile}, runtime); err != nil {
+		t.Fatal(err)
+	}
+	_, entries, err := readDatabase(databaseFile)
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("entries=%d err=%v", len(entries), err)
+	}
+	plugin, _ := entries[0].Fields["plugin"].(map[string]any)
+	if plugin["score"] != 0.75 {
+		t.Fatalf("plugin=%#v", plugin)
+	}
+	data, err := os.ReadFile(cacheFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cache map[string]any
+	if err := json.Unmarshal(data, &cache); err != nil || cache["services"] == nil {
+		t.Fatalf("cache=%s err=%v", data, err)
+	}
+}
+
+func TestCLIImportReturnsNonzeroForChildFailure(t *testing.T) {
+	runtime := testCLIRuntime(t)
+	sourceDir := filepath.Join(runtime.workingDir, "photos")
+	if err := os.Mkdir(sourceDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "broken.jpg"), []byte("image"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	storageDir := filepath.Join(runtime.workingDir, "storage")
+	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
+	config := fmt.Sprintf(
+		"sources:\n  - dir: %q\n    index: %q\nstorage:\n  dir: %q\ndatabase:\n  file: %q\nextractor: {geoReverse: {geonames: ''}}\n",
+		sourceDir, filepath.Join(runtime.workingDir, "photos.idx"), storageDir,
+		filepath.Join(runtime.workingDir, "database.db"),
+	)
+	if err := os.WriteFile(configFile, []byte(config), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := runCLI(context.Background(), []string{"run", "import", "--config", configFile}, runtime)
+	var exit *cliExitError
+	if !errors.As(err, &exit) || exit.Code != 1 {
+		t.Fatalf("error=%T %v", err, err)
+	}
+	manifest, readErr := os.ReadFile(filepath.Join(storageDir, "extraction-failures.ndjson"))
+	if readErr != nil || !strings.Contains(string(manifest), "broken.jpg") {
+		t.Fatalf("manifest=%q err=%v", manifest, readErr)
+	}
+}
+
+func writeNativeImage(t *testing.T, filename string) {
+	t.Helper()
+	command := exec.Command("/usr/bin/convert", "-size", "128x96", "gradient:#cc3311-#1166cc", filename)
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("create native image: %v: %s", err, output)
+	}
+}
+
+func setNativeToolPath(t *testing.T, names ...string) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, name := range names {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatalf("required native tool %s: %v", name, err)
+		}
+		if err := os.Symlink(path, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir)
 }
