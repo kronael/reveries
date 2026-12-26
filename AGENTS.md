@@ -71,3 +71,13 @@ app to 3 GiB.
 
 Edit `reveries.config.schema.json` directly. Reference checkouts outside
 this repository are read only.
+
+## Deployment
+
+The server builds its own images: its `deploy` command fetches `master` and runs
+`make image-reveries` and `make image-inference` there.
+
+- NEVER build or publish images on GitHub, and NEVER name them in a deploy step
+  or wait for them. ALWAYS name the commit on `master` whose tests passed.
+- ALWAYS call a version live only when `/about` on the site shows its commit: a
+  build that fails on the server leaves the old version running.
