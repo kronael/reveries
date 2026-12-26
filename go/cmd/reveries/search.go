@@ -334,11 +334,11 @@ func (gallery *Gallery) handleSearch(writer http.ResponseWriter, request *http.R
 	gallery.writeAnswer(writer, request, generation, page)
 }
 
-// searchError says what Search could not read without the parser's own report.
+// searchError says to the person who typed a search what is wrong with it.
 func searchError(err error) string {
 	var unread *query.ParseError
-	if errors.As(err, &unread) && unread.Kind != query.ParseErrorLimit {
-		return "Search could not read this. Check the quotes and operators, or type plain words."
+	if errors.As(err, &unread) {
+		return "Search could not read this: " + unread.Message + "."
 	}
 	var unknown *query.UnknownKeyError
 	if errors.As(err, &unknown) {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/kronael/reveries/go/internal/query"
@@ -63,6 +64,27 @@ func pluginNamesOf(executor *QueryExecutor) []string {
 		names = append(names, plugin.Name())
 	}
 	return names
+}
+
+func TestPlainWordsAreOneConditionWithinTheLengthLimit(t *testing.T) {
+	words := strings.Repeat("a or ", 600) + "a"
+	parsed, err := ParseSearch(words)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if value, _ := parsed.Value.(*query.Node); value == nil || value.Value != words {
+		t.Errorf("%d words are not one search", 601)
+	}
+	if _, err := ParseSearch(strings.Repeat("a", query.MaxLength+1)); err == nil {
+		t.Error("plain words past the length limit were accepted")
+	}
+}
+
+func TestASearchNamesTheMistakeInItsOrderWhereItStands(t *testing.T) {
+	_, err := ParseSearch("red, boat order by 1")
+	if err == nil || err.Error() != `unexpected "1" at line 1, column 20` {
+		t.Errorf("error = %v", err)
+	}
 }
 
 func TestQueryExecutorSortsPluginsByOrder(t *testing.T) {
@@ -261,7 +283,7 @@ func TestQueryExecutorReportsEachFailingPhase(t *testing.T) {
 
 	_, err := NewQueryExecutor().Execute(context.Background(), entries, "(", queryContextOf(ignore))
 	var queryErr *QueryError
-	if !errors.As(err, &queryErr) || queryErr.Message != "Failed to parse query '(': Error: the query ends too early" {
+	if !errors.As(err, &queryErr) || queryErr.Message != "Failed to parse query '(': Error: the query ends too early at line 1, column 2" {
 		t.Errorf("parse error = %v", err)
 	}
 

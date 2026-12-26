@@ -94,8 +94,16 @@ func (gallery *Gallery) handleDatabase(writer http.ResponseWriter, request *http
 	var selected []*query.Entry
 	if err == nil {
 		selected, err = gallery.query(request, generation.entries, text)
+	} else {
+		err = errors.Unwrap(err)
 	}
 	if err != nil {
+		// The message names the query, so a parse error must not name it again.
+		var unread *query.ParseError
+		if errors.As(err, &unread) {
+			err = unread
+		}
+		display = query.Excerpt(display, 100)
 		gallery.logf("Failed to filter database with query %q: %s",
 			display, server.ErrorChain(err))
 		writeError(writer, http.StatusBadRequest,

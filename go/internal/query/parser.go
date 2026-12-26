@@ -6,22 +6,17 @@ import (
 	"unicode"
 )
 
-type ParseErrorKind string
-
+// A query runs each of its conditions on each photo, so both its length and
+// its number of conditions are bounded.
 const (
-	ParseErrorSyntax ParseErrorKind = "syntax"
-	ParseErrorLexer  ParseErrorKind = "lexer"
-	ParseErrorLimit  ParseErrorKind = "too-long"
+	MaxLength     = 65536
+	maxConditions = 500
 )
 
-const maxQueryLength = 8192
-
+// ParseError is what is wrong with a query, in words for the person who wrote
+// it.
 type ParseError struct {
-	Kind      ParseErrorKind
-	Message   string
-	Offset    int
-	HasOffset bool
-	Token     *Token
+	Message string
 }
 
 func (err *ParseError) Error() string {
@@ -39,55 +34,66 @@ var emptyQuery = &Node{
 }
 
 type parser struct {
-	tokens []*Token
-	at     int
+	tokens     []*Token
+	at         int
+	conditions int
+	// line and col are the end of the query.
+	line, col int
 }
 
-type syntaxError struct {
-	message string
-	offset  int
-	token   *Token
-}
+// syntaxError unwinds the parser to Parse.
+type syntaxError string
 
-// Parse reads a query by recursive descent: one function for each rule.
+// Parse reads a query by recursive descent: one function for each rule. Its
+// error names the first mistake.
 func Parse(text string) (node *Node, err error) {
-	if len(text) > maxQueryLength {
-		return nil, &ParseError{Kind: ParseErrorLimit, Message: "query too long"}
+	if len(text) > MaxLength {
+		return nil, &ParseError{Message: "the query is longer than 65,536 bytes"}
 	}
 	if strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' }) == "" {
 		return emptyQuery, nil
 	}
 	p := &parser{}
 	lexer := newLexer(text)
-	for {
-		token, err := lexer.next()
-		if err != nil {
-			lexErr := err.(*lexerError)
-			return nil, &ParseError{
-				Kind:      ParseErrorLexer,
-				Message:   lexErr.message,
-				Offset:    len(p.tokens),
-				HasOffset: true,
-				Token:     lexErr.token,
-			}
-		}
-		if token == nil {
-			break
-		}
+	for token := lexer.next(); token != nil; token = lexer.next() {
 		p.tokens = append(p.tokens, token)
 	}
+	p.line, p.col = lexer.line, lexer.col
 	defer func() {
-		if failure, ok := recover().(syntaxError); ok {
-			node, err = nil, &ParseError{
-				Kind:      ParseErrorSyntax,
-				Message:   failure.message,
-				Offset:    failure.offset,
-				HasOffset: true,
-				Token:     failure.token,
-			}
+		switch failure := recover().(type) {
+		case nil:
+		case syntaxError:
+			node, err = nil, &ParseError{Message: string(failure)}
+		default:
+			panic(failure)
 		}
 	}()
 	return p.query(), nil
+}
+
+// fail stops the parse at token, or at the end of the query when it is nil.
+func (p *parser) fail(token *Token, what string) {
+	line, col := p.line, p.col
+	if token != nil {
+		line, col = token.Line, token.Col
+	}
+	panic(syntaxError(fmt.Sprintf("%s at line %d, column %d", what, line, col)))
+}
+
+func (p *parser) unexpected(token *Token) {
+	p.fail(token, fmt.Sprintf("unexpected %q", Excerpt(token.Text, 40)))
+}
+
+// Excerpt is text, or its first most runes and "..." when it is longer.
+func Excerpt(text string, most int) string {
+	count := 0
+	for index := range text {
+		if count == most {
+			return text[:index] + "..."
+		}
+		count++
+	}
+	return text
 }
 
 func (p *parser) peek(ahead int) string {
@@ -106,14 +112,10 @@ func (p *parser) take(kinds ...string) *Token {
 		}
 	}
 	if p.at == len(p.tokens) {
-		panic(syntaxError{message: "the query ends too early", offset: p.at})
+		p.fail(nil, "the query ends too early")
 	}
-	token := p.tokens[p.at]
-	panic(syntaxError{
-		message: fmt.Sprintf("unexpected %q at column %d", token.Text, token.Col),
-		offset:  p.at,
-		token:   token,
-	})
+	p.unexpected(p.tokens[p.at])
+	return nil
 }
 
 func (p *parser) space() {
@@ -175,11 +177,7 @@ func (p *parser) order() *Node {
 
 func (p *parser) sameCase(left, right *Token) {
 	if (strings.ToUpper(left.Value) == left.Value) != (strings.ToUpper(right.Value) == right.Value) {
-		panic(syntaxError{
-			message: fmt.Sprintf("unexpected %q at column %d", right.Text, right.Col),
-			offset:  p.at - 1,
-			token:   right,
-		})
+		p.unexpected(right)
 	}
 }
 
@@ -253,9 +251,13 @@ func (p *parser) compare(node *Node) *Node {
 
 func (p *parser) expression() *Node {
 	first := p.peek(0)
-	switch first {
-	case "lparen":
+	if first == "lparen" {
 		return p.group()
+	}
+	if p.conditions++; p.conditions > maxConditions {
+		p.fail(p.tokens[p.at], "the query has more than 500 conditions")
+	}
+	switch first {
 	case "count":
 		function := p.take("count")
 		return p.compare(&Node{Type: "cmpFn", Function: "count", HasFunction: true, Key: p.argument().Value, HasKey: true, Col: function.Col})

@@ -27,6 +27,10 @@ const (
 	// before it answers by text alone.
 	wordsEmbedWait = 5 * time.Second
 
+	// Each picture condition compares a vector of every photo and keeps what
+	// it found, so one query has few of them.
+	maxPictureConditions = 32
+
 	descriptionsUnavailable = "Description search is unavailable. " +
 		"These results match only names, tags, folders, places, dates and text in photos."
 )
@@ -168,6 +172,19 @@ func isWordsComparison(node *query.Node) bool {
 	return node.Type == "cmp" && node.Key == wordsKey && node.Operation == ":"
 }
 
+// comparesPictures reports a condition that compares pictures. A word does so
+// only where an inference service is configured.
+func (semantic *SemanticQuery) comparesPictures(node *query.Node) bool {
+	if node.Type != "cmp" {
+		return false
+	}
+	switch node.Key {
+	case "semantic", "similar", "face":
+		return true
+	}
+	return node.Key == wordsKey && semantic.url != ""
+}
+
 // findAST lists the nodes of a tree that satisfy matches, parents before
 // children. A node whose value is a list is searched through that list only;
 // the order of such a node is not searched.
@@ -207,6 +224,9 @@ func findAST(node *query.Node, matches func(*query.Node) bool) []*query.Node {
 func (semantic *SemanticQuery) PrepareQuery(
 	ctx context.Context, ast *query.Node, queryContext *query.Context,
 ) error {
+	if len(findAST(ast, semantic.comparesPictures)) > maxPictureConditions {
+		return &query.ParseError{Message: "the query has more than 32 picture conditions"}
+	}
 	state := &semanticState{
 		comparisons: map[*query.Node]*semanticEmbedding{},
 		best:        map[*query.Entry]float64{}, named: map[*query.Entry]bool{},

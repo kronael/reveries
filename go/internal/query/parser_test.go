@@ -208,56 +208,60 @@ func TestAmbiguousSlashParsesAsOneValue(t *testing.T) {
 	}
 }
 
-func TestParseErrorReportsPlainMessageAndPosition(t *testing.T) {
+func TestParseErrorNamesTheFirstMistake(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		input  string
-		kind   ParseErrorKind
-		offset int
-	}{
-		{"foo:", ParseErrorSyntax, 2},
-		{"foo and", ParseErrorSyntax, 3},
-		{"order by", ParseErrorSyntax, 3},
-		{"count(foo)", ParseErrorSyntax, 4},
-		{"foo )", ParseErrorSyntax, 2},
-		{"foo: bar", ParseErrorSyntax, 2},
-		{"foo all IN (bar)", ParseErrorSyntax, 4},
-		{"foo in ()", ParseErrorSyntax, 5},
-		{"foo in (bar,)", ParseErrorSyntax, 7},
-		{"or ", ParseErrorSyntax, 0},
-		{"foo\nbar", ParseErrorLexer, 1},
+	long := strings.Repeat("z", 100)
+	for input, want := range map[string]string{
+		"foo )":               `unexpected ")" at line 1, column 5`,
+		"foo:":                "the query ends too early at line 1, column 5",
+		"foo and":             "the query ends too early at line 1, column 8",
+		"order by":            "the query ends too early at line 1, column 9",
+		"count(foo)":          "the query ends too early at line 1, column 11",
+		"foo: bar":            `unexpected " " at line 1, column 5`,
+		"foo all IN (bar)":    `unexpected "IN" at line 1, column 9`,
+		"foo in (bar,)":       `unexpected ")" at line 1, column 13`,
+		"foo\nbar":            `unexpected "\n" at line 1, column 4`,
+		"\"a\nb\" )":          `unexpected ")" at line 2, column 4`,
+		"a ) b !":             `unexpected ")" at line 1, column 3`,
+		"a ! b )":             `unexpected "!" at line 1, column 3`,
+		"a ) " + long:         `unexpected ")" at line 1, column 3`,
+		`a "b" ` + long + ":": "the query ends too early at line 1, column 108",
+		`tag:x (in "` + long:  `unexpected "in" at line 1, column 8`,
+		"x in (a) " + `"` + long + `" order by "` + long + `"`: `unexpected "\"` + long[:39] + `..." at line 1, column 122`,
+	} {
+		_, err := Parse(input)
+		if _, ok := err.(*ParseError); !ok || err.Error() != want {
+			t.Errorf("%.40q: %v, want %s", input, err, want)
+		}
 	}
-	for _, test := range tests {
-		t.Run(test.input, func(t *testing.T) {
-			t.Parallel()
-			_, err := Parse(test.input)
-			parseError, ok := err.(*ParseError)
-			if !ok {
-				t.Fatalf("error = %T %v", err, err)
-			}
-			if parseError.Kind != test.kind {
-				t.Fatalf("kind = %q, want %q", parseError.Kind, test.kind)
-			}
-			if !parseError.HasOffset || parseError.Offset != test.offset {
-				t.Fatalf("offset = %d (has=%v), want %d", parseError.Offset, parseError.HasOffset, test.offset)
-			}
-			if len(parseError.Message) > 80 {
-				t.Fatalf("error message too long (%d): %q", len(parseError.Message), parseError.Message)
-			}
-		})
+}
+
+func TestParseRefusesAQueryPastTheConditionLimit(t *testing.T) {
+	t.Parallel()
+
+	words := strings.Repeat("a or ", maxConditions-1) + "a"
+	for _, text := range []string{words, "not (" + words + ")", "tags in (" + strings.Repeat("a,", 2*maxConditions) + "a)"} {
+		if _, err := Parse(text); err != nil {
+			t.Errorf("%.20q: %v", text, err)
+		}
+	}
+	_, err := Parse(words + " or a")
+	parseError, ok := err.(*ParseError)
+	if !ok || parseError.Message != "the query has more than 500 conditions at line 1, column 2501" {
+		t.Fatalf("one condition too many: %v", err)
 	}
 }
 
 func TestParseRefusesAQueryPastTheLengthLimit(t *testing.T) {
 	t.Parallel()
 
-	if _, err := Parse(strings.Repeat("a", maxQueryLength)); err != nil {
-		t.Fatalf("a %d-byte query: %v", maxQueryLength, err)
+	if _, err := Parse(strings.Repeat("a", MaxLength)); err != nil {
+		t.Fatalf("a %d-byte query: %v", MaxLength, err)
 	}
-	_, err := Parse(strings.Repeat("a", maxQueryLength+1))
+	_, err := Parse(strings.Repeat("a", MaxLength+1))
 	parseError, ok := err.(*ParseError)
-	if !ok || parseError.Kind != ParseErrorLimit || parseError.Message != "query too long" {
+	if !ok || parseError.Message != "the query is longer than 65,536 bytes" {
 		t.Fatalf("over-limit query: %T %v", err, err)
 	}
 }

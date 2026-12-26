@@ -15,7 +15,7 @@ import (
 )
 
 func mediaEntry(index int, fields string) json.RawMessage {
-	return json.RawMessage(fmt.Sprintf(`{"id":"%040x","type":"image","date":"2026-01-%02d","tags":["visible"],%s}`, index, index, fields))
+	return json.RawMessage(fmt.Sprintf(`{"id":"%040x","type":"image","date":"2026-01-%02d","tags":["visible"],%s}`, index, 1+index%28, fields))
 }
 
 func mediaEmbedding(model, version, data string, dimensions int) string {
@@ -127,5 +127,36 @@ func TestPreparedSemanticSearchDoesNotInspectHiddenMismatch(t *testing.T) {
 	gallery.accessState.queries = executor
 	if got := searchIDs(t, gallery, "semantic:test"); len(got) != 1 {
 		t.Fatalf("semantic = %v", got)
+	}
+}
+
+func TestAQueryHasAtMost32PictureConditions(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writeJSON(writer, http.StatusOK, map[string]any{"model": "siglip", "version": "v1", "data": []float64{1, 0}})
+	}))
+	defer stub.Close()
+	gallery := stateTestGallery(t, []json.RawMessage{
+		mediaEntry(1, mediaEmbedding("siglip", "v1", "[1,0]", 2)),
+	})
+	executor, err := server.NewQueryExecutor(server.QuerySettings{APIServerURL: stub.URL}, gallery.logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState.queries = executor
+	for name, term := range map[string]string{
+		"words": "q%d", "semantic": "semantic:q%d", "similar": "similar:%040x", "face": "face:%040x.0",
+	} {
+		for count, status := range map[int]int{32: http.StatusOK, 33: http.StatusBadRequest} {
+			terms := make([]string, count)
+			for index := range terms {
+				terms[index] = fmt.Sprintf(term, index+1)
+			}
+			text := url.QueryEscape(strings.Join(terms, " or "))
+			recorder := call{path: "/api/search.json?q=" + text, peer: loopback}.serve(gallery.routes())
+			refused := strings.Contains(recorder.Body.String(), "more than 32 picture conditions")
+			if recorder.Code != status || refused != (status == http.StatusBadRequest) {
+				t.Errorf("%d %s = %d %.200s", count, name, recorder.Code, recorder.Body.String())
+			}
+		}
 	}
 }

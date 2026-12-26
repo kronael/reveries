@@ -156,7 +156,7 @@ func (gallery *Gallery) parseBrowseRequest(request *http.Request, params url.Val
 	}
 	scope, order, err := browseScope(text)
 	if err != nil {
-		return browseRequest{}, err
+		return browseRequest{}, errors.New(searchError(err))
 	}
 
 	section := params.Get("section")

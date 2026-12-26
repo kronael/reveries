@@ -163,17 +163,21 @@ func (err *QueryError) Unwrap() error {
 }
 
 // ParseSearch reads what a person types. It is plain words unless it holds an
-// operator, so punctuation and a dangling "or" are no syntax error.
+// operator, so punctuation and a dangling "or" are no syntax error. Plain words
+// past the length limit are refused like any other query.
 func ParseSearch(text string) (*query.Node, error) {
 	parsed, err := query.Parse(text)
-	if err == nil || strings.ContainsAny(text, ":=<>~") || strings.IndexFunc(text, isWordRune) < 0 {
+	if err == nil || len(text) > query.MaxLength || strings.ContainsAny(text, ":=<>~") || strings.IndexFunc(text, isWordRune) < 0 {
 		return parsed, err
 	}
 	words, order := text, ""
 	if start := strings.LastIndex(text, " order by "); start >= 0 {
 		words, order = text[:start], text[start:]
 	}
-	ordered, err := query.Parse(order)
+	// Blanks stand for the words, so that a position in the order is the one
+	// in what the person typed.
+	blank := strings.Repeat(" ", len(utf16.Encode([]rune(words))))
+	ordered, err := query.Parse(blank + order)
 	if err != nil {
 		return nil, err
 	}
@@ -181,7 +185,6 @@ func ParseSearch(text string) (*query.Node, error) {
 		Value: &query.Node{Type: "text", Value: words, HasValue: true}}
 	if ordered.HasOrderBy {
 		parsed.OrderBy = query.CloneAST(ordered.OrderBy)
-		parsed.OrderBy.Offset += len(utf16.Encode([]rune(words)))
 	}
 	return parsed, nil
 }
@@ -208,7 +211,7 @@ func (executor *QueryExecutor) Execute(
 	parsed, err := parse(text)
 	if err != nil {
 		return nil, &QueryError{
-			Message: "Failed to parse query '" + text + "': Error: " + err.Error(),
+			Message: "Failed to parse query '" + query.Excerpt(text, 100) + "': Error: " + err.Error(),
 			Cause:   err,
 		}
 	}

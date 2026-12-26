@@ -1,7 +1,6 @@
 package query
 
 import (
-	"fmt"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -19,15 +18,6 @@ type Token struct {
 
 func (token *Token) String() string {
 	return token.Value
-}
-
-type lexerError struct {
-	message string
-	token   *Token
-}
-
-func (err *lexerError) Error() string {
-	return err.message
 }
 
 type lexer struct {
@@ -56,26 +46,26 @@ func newLexer(text string) *lexer {
 	return &lexer{buffer: text, line: 1, col: 1}
 }
 
-func (lexer *lexer) next() (*Token, error) {
+// next reads a token, or nil at the end of the text. Text that is no token
+// comes as one "bad" token of its first rune, which no rule of the grammar
+// takes, so the parser reports it only when nothing before it is wrong.
+func (lexer *lexer) next() *Token {
 	if lexer.index == len(lexer.buffer) {
-		return nil, nil
+		return nil
 	}
 	start := lexer.index
 	tokenType, end, value := lexer.match()
 	if tokenType == "" {
-		end = len(lexer.buffer)
-		text := lexer.buffer[start:end]
-		token := lexer.makeToken("", text, text, start)
-		lexer.advance(text)
-		return nil, &lexerError{
-			message: fmt.Sprintf("invalid text at column %d", token.Col),
-			token:   token,
-		}
+		_, size := firstRune(lexer.buffer[start:])
+		text := lexer.buffer[start : start+size]
+		token := lexer.makeToken("bad", text, text, start)
+		lexer.index = len(lexer.buffer)
+		return token
 	}
 	text := lexer.buffer[start:end]
 	token := lexer.makeToken(tokenType, value, text, start)
 	lexer.advance(text)
-	return token, nil
+	return token
 }
 
 func (lexer *lexer) match() (string, int, string) {

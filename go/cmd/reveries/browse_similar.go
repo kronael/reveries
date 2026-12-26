@@ -200,7 +200,7 @@ func (gallery *Gallery) browseSimilar(request *http.Request, generation *gallery
 	}
 	scope, order, err := browseScope(text)
 	if err != nil {
-		return browsePage{}, 400, err
+		return browsePage{}, 400, errors.New(searchError(err))
 	}
 	isLane := params.Has("section")
 	seed, err := gallery.visiblePhoto(request, generation, id)

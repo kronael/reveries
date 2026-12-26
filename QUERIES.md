@@ -319,14 +319,20 @@ adapter](go/internal/plugins/service.go), and
 ## Errors and unknown expressions
 
 A syntax error stops execution and returns HTTP 400, apart from the plain text
-that [search routes read as words](#prepared-query-keys). The search routes
-answer it in one sentence without the parser's report. The browser shows an
-alert with a retry action. Unsupported comparisons and `key:value` expressions
+that [search routes read as words](#prepared-query-keys). The message names the
+line and column of the first mistake, such as `unexpected ")" at line 1, column
+5`, and quotes at most 100 characters of the query. Browse and search show it in one
+sentence: `Search could not read this: unexpected ")" at line 1, column 5.` The
+browser shows an alert with a retry action. Unsupported comparisons and `key:value` expressions
 also fail with HTTP 400, including `unknown:value tag:holiday` and
 `not unknown:value`.
 
-A query that needs more than 50,000 parser states returns HTTP 400 with the
-message `query too complex`. Shorten the query or split it into smaller ones.
+A query of more than 65,536 bytes, or with more than 500 conditions, returns
+HTTP 400, and so does one with more than 32 picture conditions: `semantic:`,
+`similar:`, `face:` and, with inference configured, each search for words, such
+as the words between two `or`. A condition is a word, a comparison, a list, a range or a function;
+the values of a list are not counted. On the search routes, text read as
+[plain words](#prepared-query-keys) is one condition.
 
 `/api/database.json` accepts one `q` parameter. A repeated `q` returns HTTP 400.
 

@@ -140,8 +140,18 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 		},
 		{
 			"q=a&q=b",
-			"Failed to filter database with query 'a,b': Error: " +
-				"Failed to parse query 'a,b': multiple q parameters",
+			"Failed to filter database with query 'a,b': Error: multiple q parameters",
+		},
+		{
+			"q=%28",
+			"Failed to filter database with query '(': Error: " +
+				"the query ends too early at line 1, column 2",
+		},
+		{
+			// A refused query is named once, and only its beginning.
+			"q=" + strings.Repeat("a", 200) + "%29",
+			"Failed to filter database with query '" + strings.Repeat("a", 100) + "...': Error: " +
+				`unexpected ")" at line 1, column 201`,
 		},
 	}
 	for _, test := range cases {
@@ -153,13 +163,6 @@ func TestQueryFailuresAreA400WithTheCauseHidden(t *testing.T) {
 		if got := errorMessage(t, recorder); got != test.want {
 			t.Errorf("%s: message %q, want %q", test.query, got, test.want)
 		}
-	}
-
-	recorder := databaseCall("q=%28", nil).serve(routes)
-	prefix := "Failed to filter database with query '(': Error: " +
-		"Failed to parse query '(': Error: "
-	if recorder.Code != 400 || !strings.HasPrefix(errorMessage(t, recorder), prefix) {
-		t.Errorf("q=(: status %d, body %s", recorder.Code, recorder.Body)
 	}
 }
 

@@ -72,7 +72,7 @@ func NewUserFilter(
 		if err != nil {
 			return nil, fmt.Errorf(
 				"server.auth user %q: filter %q does not parse: %w",
-				user.Username, *user.Filter, err,
+				user.Username, query.Excerpt(*user.Filter, 100), err,
 			)
 		}
 		value, _ := parsed.Value.(*query.Node)
@@ -80,7 +80,7 @@ func NewUserFilter(
 			return nil, fmt.Errorf(
 				"server.auth user %q: filter %q has no filter expression, "+
 					"only an order",
-				user.Username, *user.Filter,
+				user.Username, query.Excerpt(*user.Filter, 100),
 			)
 		}
 		if !user.Admin && *user.Filter != NotHidden {

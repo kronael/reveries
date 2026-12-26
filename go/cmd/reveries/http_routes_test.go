@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -488,30 +487,11 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 	}
 }
 
-// The ambiguous Terms grammar makes the parse states of a long query grow
-// faster than its length, so a query past the state limit is refused.
-func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
-	routes := newRoutes(t, "")
-	var before, after runtime.MemStats
-	runtime.GC()
-	runtime.ReadMemStats(&before)
-	start := time.Now()
-	recorder := call{path: "/api/database.json?q=" + strings.Repeat("a+", 4200), peer: loopback}.serve(routes)
-	elapsed := time.Since(start)
-	runtime.ReadMemStats(&after)
-	if allocated := (after.TotalAlloc - before.TotalAlloc) >> 20; elapsed > time.Second || allocated > 64 {
-		t.Errorf("an 8400-byte query took %v and allocated %d MiB", elapsed, allocated)
-	}
-	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "query too long") {
-		t.Errorf("an 8400-byte query = %d %s", recorder.Code, recorder.Body.String())
-	}
-}
-
 func TestTheMCPSearchRefusesAQueryTooLong(t *testing.T) {
 	server := httptest.NewServer(newRoutes(t, ""))
 	defer server.Close()
-	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 4200)})
-	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "query too long") {
+	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 33000)})
+	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "the query is longer than 65,536 bytes") {
 		t.Errorf("search = %+v", result)
 	}
 }
