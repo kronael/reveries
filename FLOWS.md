@@ -415,8 +415,7 @@ required service cannot run.
 
 **Story:** An operator wants semantic search over an existing library.
 
-Run the [migration helper](scripts/migrate-to-siglip.sh), then follow
-[MIGRATION.md](docs/MIGRATION.md). Preserve legacy
+Follow [MIGRATION.md](docs/MIGRATION.md). Preserve legacy
 `similarity-embeddings.json` and face descriptors. Run import or extraction,
 then rebuild the catalogue.
 

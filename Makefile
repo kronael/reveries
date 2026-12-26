@@ -47,7 +47,6 @@ test:
 	$(MAKE) -C go test
 	pnpm test
 	$(MAKE) -C inference-api test
-	./scripts/migrate-to-siglip.test.sh
 
 test-contract:
 	$(MAKE) -C go test-contract

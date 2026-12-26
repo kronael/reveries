@@ -53,6 +53,7 @@
 - `reveries database remove` — move photos to Trash or exclude them in config and rebuild with `reveries database create`.
 - `reveries interactive` — running `reveries` without a command now prints `--help`.
 - `reveries index stats` — `reveries index update` and `reveries run import` print entry counts directly.
+- `scripts/migrate-to-siglip.sh` — run `reveries extract` and `reveries database create` directly as documented in `docs/MIGRATION.md`.
 
 ## [v0.1.8] — 20261207
 

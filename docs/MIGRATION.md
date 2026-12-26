@@ -5,18 +5,8 @@ The migration does not delete legacy metadata: visual-similarity queries keep
 working while new image/text vectors are generated.
 
 Start the local inference service on port 49180. Set `extractor.apiServer.url`
-to `http://127.0.0.1:49180/embeddings` in the gallery configuration, then inspect storage:
-
-```sh
-./scripts/migrate-to-siglip.sh
-```
-
-The default is `~/.cache/home-gallery/storage`. Pass an explicit directory as
-the first argument or set `GALLERY_STORAGE` when the gallery uses another
-location. The script reports existing legacy and SigLIP records and prints the
-exact extraction and database commands; it does not mutate files.
-
-Run the printed commands only after `/embeddings/ready` succeeds:
+to `http://127.0.0.1:49180/embeddings` in the gallery configuration, then wait
+until `/embeddings/ready` succeeds and run extraction and database creation:
 
 ```sh
 curl --fail http://127.0.0.1:49180/embeddings/ready
