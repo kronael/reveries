@@ -385,6 +385,7 @@ func TestBuildAppliesConfiguredFilters(t *testing.T) {
 	}
 	for name, data := range map[string]string{
 		"clip.mp4": "video", "keep.jpg": "keep", "raw.dng": "raw", "skip.jpg": "skip",
+		"gone.jpg.xmp": "the sidecar of a deleted photo",
 	} {
 		if err := os.WriteFile(filepath.Join(sourceDir, name), []byte(data), 0o644); err != nil {
 			t.Fatal(err)

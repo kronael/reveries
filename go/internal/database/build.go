@@ -121,7 +121,8 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 				continue
 			}
 			mediaType := mediaTypeByName(item.Filename)
-			if mediaType == "" {
+			// A sidecar whose photo is gone is no entry of its own.
+			if mediaType == "" || mediaType == "meta" {
 				continue
 			}
 			fileValue := orderedFile(item, indexName, mediaType)
