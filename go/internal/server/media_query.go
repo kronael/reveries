@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -90,6 +89,7 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 					break
 				}
 			} else {
+				score.faceGroup = FaceGroupOf(entry, faceIndex)
 				faces := entry.Faces()
 				if faceIndex >= len(faces) {
 					continue
@@ -104,10 +104,6 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 					continue
 				}
 				score.face = &face
-				seed := fmt.Sprintf("%v.%d", entry.Fields["id"], faceIndex)
-				if slices.Contains(entry.FaceGroups, seed) {
-					score.faceGroup = seed
-				}
 				break
 			}
 		}
@@ -196,18 +192,38 @@ func (score *mediaScore) matchesSimilar(entry *query.Entry) bool {
 }
 
 func (score *mediaScore) matchesFace(entry *query.Entry) bool {
-	if score.face == nil {
+	if score.face == nil && score.faceGroup == "" {
 		return false
 	}
 	best := math.Inf(1)
-	for _, face := range entry.Faces() {
-		best = math.Min(best, CompareFaces(face, *score.face))
+	if score.face != nil {
+		for _, face := range entry.Faces() {
+			best = math.Min(best, CompareFaces(face, *score.face))
+		}
 	}
 	score.scores[entry] = best
 	if score.faceGroup != "" {
-		return slices.Contains(entry.FaceGroups, score.faceGroup)
+		_, isMember := entry.FaceGroups[score.faceGroup]
+		return isMember
 	}
 	return best < score.threshold
+}
+
+// FaceGroupOf is the seed of the face group that holds face index of entry,
+// or empty. A face that the face service has since dropped answers with the
+// group of the photo's only grouped face.
+func FaceGroupOf(entry *query.Entry, index int) string {
+	only := ""
+	for seed, face := range entry.FaceGroups {
+		if face == index {
+			return seed
+		}
+		only = seed
+	}
+	if index >= len(entry.Faces()) && len(entry.FaceGroups) == 1 {
+		return only
+	}
+	return ""
 }
 
 func CompareFaces(left, right query.Face) float64 {

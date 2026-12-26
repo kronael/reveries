@@ -108,7 +108,10 @@ func newGeneration(
 		}
 		for member, faceIndex := range group.members {
 			entry := generation.byID[entryID(member)]
-			entry.FaceGroups = append(entry.FaceGroups, seed)
+			if entry.FaceGroups == nil {
+				entry.FaceGroups = map[string]int{}
+			}
+			entry.FaceGroups[seed] = faceIndex
 			metadata := generation.metadata[entry]
 			metadata.faces = append(metadata.faces, entryFace{group: index, index: faceIndex})
 			metadata.people = people

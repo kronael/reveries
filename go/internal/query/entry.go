@@ -10,8 +10,8 @@ import (
 // Entry is one database entry: the bytes it was stored as, which a response
 // sends unchanged, and the decoded fields queries read.
 type Entry struct {
-	PersonMerges []string `json:"-"`
-	FaceGroups   []string `json:"-"`
+	PersonMerges []string       `json:"-"`
+	FaceGroups   map[string]int `json:"-"` // face group seed, then the face of this photo in it
 	Raw          json.RawMessage
 	Fields       map[string]any
 	metadata     *entryMetadata
