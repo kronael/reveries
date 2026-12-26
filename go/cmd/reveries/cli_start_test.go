@@ -216,6 +216,7 @@ func TestCLIServeStartsTheConfigurationOfAHomeServer(t *testing.T) {
 	runtime.serve = serveGallery
 	writeContractFile(t, "photos/note.txt", "")
 	writeContractFile(t, "users.yml", "- {username: anna, password: pw-anna-1, admin: true}\n")
+	writeContractFile(t, "events.db", `{"type":"home-gallery/events@1.0"}`+"\n")
 	writeContractFile(t, "reveries.config.yml", `sources:
   - dir: ./photos
     index: ./photos.idx
@@ -260,7 +261,15 @@ logger:
 		}
 		return response.StatusCode, string(body)
 	}
-	for _, path := range []string{"/api/database.json", "/api/search.json?q=a", "/api/events", "/api/plugins"} {
+	for _, path := range []string{"/api/plugins.json", "/api/events.json"} {
+		if status, _ := get(path, ""); status != http.StatusUnauthorized {
+			t.Errorf("a stranger on %s got %d, want 401", path, status)
+		}
+		if status, _ := get(path, "pw-anna-1"); status != http.StatusOK {
+			t.Errorf("the user of the users file on %s got %d, want 200", path, status)
+		}
+	}
+	for _, path := range []string{"/api/database.json", "/api/search.json?q=a"} {
 		if status, _ := get(path, ""); status != http.StatusUnauthorized {
 			t.Errorf("a stranger on %s got %d, want 401", path, status)
 		}
@@ -268,8 +277,5 @@ logger:
 	status, page := get("/", "")
 	if status != http.StatusOK || !strings.Contains(page, "<h1>Sign in to Reveries</h1>") {
 		t.Errorf("a stranger on / got %d, want the sign-in page: %.200s", status, page)
-	}
-	if status, _ := get("/api/plugins", "pw-anna-1"); status == http.StatusUnauthorized {
-		t.Error("the user of the users file cannot sign in")
 	}
 }
