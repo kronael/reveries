@@ -26,36 +26,44 @@ type storyListKey struct {
 // dies with its generation; a list past the limit clears it.
 type storyLists struct {
 	mutex sync.Mutex
-	lists map[storyListKey][]stories.Story
+	lists map[storyListKey]foundStories
 }
 
-func (kept *storyLists) get(key storyListKey) ([]stories.Story, bool) {
+// foundStories is a story list and the notice of the search that narrowed it.
+type foundStories struct {
+	stories []stories.Story
+	notice  string
+}
+
+func (kept *storyLists) get(key storyListKey) (foundStories, bool) {
 	kept.mutex.Lock()
 	defer kept.mutex.Unlock()
 	list, found := kept.lists[key]
 	return list, found
 }
 
-func (kept *storyLists) put(key storyListKey, list []stories.Story) {
+func (kept *storyLists) put(key storyListKey, list foundStories) {
 	kept.mutex.Lock()
 	defer kept.mutex.Unlock()
 	_, found := kept.lists[key]
 	if kept.lists == nil || !found && len(kept.lists) == storyListLimit {
-		kept.lists = map[storyListKey][]stories.Story{}
+		kept.lists = map[storyListKey]foundStories{}
 	}
 	kept.lists[key] = list
 }
 
 // storyList cuts stories from the photos of generation that the user behind
 // request may see. A search keeps the stories and photos it matches. A list
-// with a notice is not kept, as Search does not keep such an answer.
+// with a notice serves only the rows of its screen; the next screen asks the
+// inference service again.
 func (gallery *Gallery) storyList(
 	request *http.Request, generation *galleryGeneration, search string,
 ) ([]stories.Story, string, error) {
 	username, _ := server.RequestUser(request.Context())
 	key := storyListKey{access: gallery.accessFor(request), username: username, search: search}
-	if list, found := generation.stories.get(key); found {
-		return list, "", nil
+	if list, found := generation.stories.get(key); found &&
+		(list.notice == "" || request.URL.Query().Has("section")) {
+		return list.stories, list.notice, nil
 	}
 	var list []stories.Story
 	var photoCount int
@@ -81,9 +89,7 @@ func (gallery *Gallery) storyList(
 	}
 	list = compactStories(list, photoCount,
 		func(photo *query.Entry) float64 { return generation.metadata[photo].score })
-	if notice == "" {
-		generation.stories.put(key, list)
-	}
+	generation.stories.put(key, foundStories{list, notice})
 	return list, notice, nil
 }
 
@@ -192,9 +198,12 @@ func splitStory(text string) (key, search string) {
 		search = string(utf16.Decode(utf16.Encode([]rune(scope))[terms[1].Col-1:]))
 		if len(terms) == 2 && terms[1].Type == "paren" {
 			search = search[1 : len(search)-1]
-			// Quoted words are the words themselves, so they share a list.
+			// storyQuery quotes the words that only Search can read.
 			if inner, _ := terms[1].Value.(*query.Node); inner != nil && inner.Type == "text" {
-				search, _ = inner.Value.(string)
+				words, _ := inner.Value.(string)
+				if _, err := query.Parse(words); err != nil {
+					search = words
+				}
 			}
 		}
 	}

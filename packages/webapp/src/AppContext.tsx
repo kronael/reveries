@@ -14,9 +14,10 @@ import { useSavedPosition } from './useSavedPosition'
 import { useSearchDraft, type SearchDraft } from './useSearchDraft'
 import { useSelection } from './useSelection'
 
+const storyFlags = ['date', 'journey', 'tag']
 // The features whose disabling takes a browse category away.
 const categoryFlags: Record<string, string[]> = {
-  years: ['date'], people: ['people', 'tag'], stories: ['date', 'journey', 'tag'],
+  years: ['date'], people: ['people', 'tag'], stories: storyFlags, after: storyFlags,
   trips: ['journey', 'tag'], places: ['map'],
 }
 

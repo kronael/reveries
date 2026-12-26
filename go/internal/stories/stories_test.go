@@ -93,6 +93,13 @@ func TestBuild(t *testing.T) {
 			want: []string{lisbon + ": a b c"},
 		},
 		{
+			name: "a trip without a name leaves the outing in its month",
+			photos: []*query.Entry{
+				photo("a", "2025-06-01T10:00:00.000Z", "journey/trip/ "),
+			},
+			want: []string{"2025-06: a"},
+		},
+		{
 			name: "a trip on half of the photos leaves the outing in its month",
 			photos: []*query.Entry{
 				photo("a", "2025-06-01T10:00:00.000Z", lisbon),

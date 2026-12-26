@@ -6,7 +6,7 @@ import { SiteFooter } from './SiteFooter'
 import { useBrowse } from './useBrowse'
 
 export function useBrowseSections(category: string) {
-  const {position, refresh} = useAppContext()
+  const {position, refresh, route} = useAppContext()
   const [offset, setOffset] = useState(position?.sectionOffset || 0)
   const sectionRestored = useRef(false)
   const lastRefresh = useRef(refresh)
@@ -27,7 +27,8 @@ export function useBrowseSections(category: string) {
       if (!position?.section) return
       const rows = Array.from(node.querySelectorAll<HTMLElement>('[data-section]'))
       const index = Math.max(0, Math.min(rows.length - 1, (position.sectionOffset || 0) - data.offset))
-      const section = rows.find(row => row.dataset.section === position.section) || rows[index]
+      const section = rows.find(row => row.dataset.section === position.section) ||
+        !sectionRestored.current && rows[index]
       if (section) {
         node.scrollTop += section.getBoundingClientRect().top -
           node.getBoundingClientRect().top - (position.sectionDelta || 0)
@@ -48,7 +49,7 @@ export function useBrowseSections(category: string) {
     setOffset(position?.sectionOffset || 0)
     setActive([])
     sectionRestored.current = false
-  }, [category])
+  }, [category, route.query])
 
   useEffect(() => {
     const node = ref.current
@@ -89,7 +90,7 @@ export function BrowseSections({category, sections, selected, selectPerson}: Bro
   const hasNext = data && data.offset + (rows?.length ?? 0) < data.total
 
   return <div className={users ? 'year-sections user-directory' : 'year-sections'}
-    ref={ref} data-position="sections" data-offset={offset}
+    key={data?.offset} ref={ref} data-position="sections" data-offset={offset}
     data-walk={category === 'stories' || category === 'after' || undefined}>
     {data?.search && <button title="Show all stories" onClick={() => go('/browse/stories')}>{data.search} ×</button>}
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}

@@ -139,7 +139,8 @@ func keyOf(episode []*query.Entry) string {
 	trips := map[string]int{}
 	for _, photo := range episode {
 		for _, tag := range tagsOf(photo) {
-			if !strings.HasPrefix(tag, tripPrefix) {
+			name, isTrip := strings.CutPrefix(tag, tripPrefix)
+			if !isTrip || strings.TrimSpace(name) == "" {
 				continue
 			}
 			trips[tag]++

@@ -89,6 +89,8 @@ export const rows: Row[] = [
   {keys: ['/'], label: 'Search', screen: 'home', when: app => app.canSearch && !app.selectMode, run: search},
   {keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], label: 'Move between pictures',
     screen: 'list', when: walks, run: (_, event) => moveCard(event.key)},
+  {keys: ['Escape'], label: 'Back', screen: 'list',
+    when: app => app.route.name === 'after' && nav(app), run: app => app.back()},
   {keys: ['ArrowLeft', 'j', 'Backspace'], label: 'Previous photo, 10 with Ctrl, 100 with Ctrl+Shift',
     screen: 'viewer', when: canMove, run: (app, event) => void app.move(app.page.offset + app.index - step(event))},
   {keys: ['ArrowRight', 'k', 'Space'], label: 'Next photo, 10 with Ctrl, 100 with Ctrl+Shift',

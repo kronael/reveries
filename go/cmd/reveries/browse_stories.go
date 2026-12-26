@@ -47,7 +47,8 @@ func (gallery *Gallery) browseStories(request *http.Request,
 	if page.Category == "after" {
 		current := slices.IndexFunc(list, func(story stories.Story) bool { return story.Key == key })
 		if current < 0 {
-			return browsePage{}, 404, errors.New("story not found")
+			page.Note = "This story has no photos any more."
+			return page, 200, nil
 		}
 		related, err := gallery.relatedStories(request, generation, list, current)
 		if err != nil {
@@ -60,6 +61,9 @@ func (gallery *Gallery) browseStories(request *http.Request,
 		}
 		if len(rows) == 0 {
 			page.Note = "There is no other story to go on to."
+			if search != "" {
+				page.Note = "No more matching stories."
+			}
 		}
 	} else {
 		page.Search = searchLabel(search)

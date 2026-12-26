@@ -106,6 +106,7 @@ export function Rail({category, section, active, restoreFocus, selected, selectP
       const index = Math.max(0, Math.min(cards.length - 1, (saved?.offset || 0) - data.offset))
       const card = cards.find(card => card.dataset.group === position?.focus) || cards[index]
       card?.focus({preventScroll: true})
+      card?.scrollIntoView({block: 'nearest', inline: 'nearest'})
     }
     restored.current = true
     if (restoreFocus) finishRestore()

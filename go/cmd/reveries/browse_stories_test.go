@@ -4,10 +4,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/kronael/reveries/go/internal/server"
 )
 
 // storyRows reads the rows of a screen as headers see it, one line per row: the
@@ -223,18 +228,14 @@ func TestSearchAsStories(t *testing.T) {
 		t.Errorf("story of a,b = %q, %v", quoted, err)
 	}
 	searchResponse(t, gallery, "/api/suggest.json?browse=after&q="+url.QueryEscape(quoted), &card)
-	if len(card.Sections) != 0 || card.Note != "There is no other story to go on to." {
+	if len(card.Sections) != 0 || card.Note != "No more matching stories." {
 		t.Errorf("end card of %s = %+v", alone, card)
 	}
 
 	gallery.snapshot().stories.lists = nil
 	storyRows(t, routes, nil, "browse=stories&q=dog")
-	if got := len(gallery.snapshot().stories.lists); got != 1 {
-		t.Errorf("after a search with a notice %d lists are kept, want only the whole one", got)
-	}
-	storyRows(t, routes, nil, "browse=stories&q=tag:dog")
 	if got := len(gallery.snapshot().stories.lists); got != 2 {
-		t.Errorf("after a tag search %d lists are kept, want 2", got)
+		t.Errorf("after a search %d lists are kept, want the whole one and its own", got)
 	}
 
 	for _, text := range []string{"tag:(", "nokey:value", "similar:xyz"} {
@@ -243,6 +244,53 @@ func TestSearchAsStories(t *testing.T) {
 		got := searchResponse(t, gallery, "/api/suggest.json"+path+"&browse=stories", nil)
 		if want.Code == http.StatusOK || got.Code != want.Code || got.Body.String() != want.Body.String() {
 			t.Errorf("%s = %d %s, the search %d %s", text, got.Code, got.Body, want.Code, want.Body)
+		}
+	}
+}
+
+func TestTheRowsOfAScreenAskTheInferenceServiceOnce(t *testing.T) {
+	gallery := stateTestGallery(t, []json.RawMessage{
+		storyPhoto(1, "2025-05-01T10:00:00Z", "dog"), storyPhoto(2, "2025-06-01T10:00:00Z", "dog"),
+	})
+	var calls atomic.Int32
+	broken := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		writer.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer broken.Close()
+	executor, err := server.NewQueryExecutor(
+		server.QuerySettings{APIServerURL: broken.URL, APIServerTimeout: time.Second}, gallery.logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState.queries = executor
+	for screen := int32(1); screen <= 2; screen++ {
+		var page browsePage
+		searchResponse(t, gallery, "/api/suggest.json?browse=stories&q=dog", &page)
+		for _, row := range page.Sections {
+			var lane browsePage
+			searchResponse(t, gallery, "/api/suggest.json?browse=stories&q=dog&section="+row.Key, &lane)
+			if len(lane.Groups) != 1 {
+				t.Errorf("row %s = %+v", row.Key, lane.Groups)
+			}
+		}
+		if len(page.Sections) != 2 || page.Notice == "" || calls.Load() != screen {
+			t.Errorf("screen %d: %d rows, notice %q, %d calls",
+				screen, len(page.Sections), page.Notice, calls.Load())
+		}
+	}
+}
+
+func TestAStoryKeepsTheSearchAsTyped(t *testing.T) {
+	for _, search := range []string{
+		"", "dog", "a,b", `"tag:dog"`, `"red boat"`, "red boat", "tag:dog or tag:cat",
+	} {
+		text, err := storyQuery("2025-05", search)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if key, got := splitStory(text); key != "2025-05" || got != search {
+			t.Errorf("%s gives story %q and search %q, want %q", text, key, got, search)
 		}
 	}
 }

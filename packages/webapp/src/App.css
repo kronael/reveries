@@ -205,7 +205,8 @@ summary { display: list-item; cursor: pointer; padding: 12px; min-height: 44px; 
   background: rgb(0 0 0 / .72);
 }
 .viewer-caption { font-size: 14px; }
-.gallery-bar .story-search { display: flex; align-items: center; gap: var(--space-1); }
+.viewer-caption:has(+ .story-search) { flex: 1 0 auto; }
+.gallery-bar .story-search { display: flex; min-width: 0; align-items: center; gap: var(--space-1); }
 .story-search span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .year-sections .search-notice { padding-inline: 0; }
 .viewer-controls > button {
@@ -311,6 +312,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
 .person-merge button:not(.primary) { padding-inline: 0; background: none; border: 0; color: var(--accent); }
 .categories button[aria-current] { font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 7px; }
 .year-sections { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; }
+.year-sections > :first-child { scroll-snap-align: start; }
 .year-section { scroll-snap-align: start; scroll-snap-stop: normal; padding-bottom: 12px; }
 .rail-heading { display: flex; min-height: 44px; gap: 12px; align-items: center; flex-wrap: wrap; }
 .rail-heading h2 { margin-right: auto; font-size: clamp(20px, 2vw, 24px); font-weight: 600; overflow-wrap: anywhere; }

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { afterEach, describe, expect, it } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
 import { renderGallery } from '../test/gallery'
 import { item, searchPage, suggested } from '../test/fixtures'
@@ -45,10 +45,13 @@ describe('stories', () => {
     await waitFor(() => expect(document.activeElement?.getAttribute('data-group')).toBe('second'))
   })
 
-  it.each(['date', 'tag', 'journey'] as const)('leaves Stories for Home where %s is disabled', async flag => {
+  it.each([
+    ['/browse/stories', 'date'], ['/browse/stories', 'tag'], ['/browse/stories', 'journey'],
+    [`/after?${new URLSearchParams({q: june})}`, 'date'],
+  ] as const)('leaves %s for Home where %s is disabled', async (path, flag) => {
     stories()
     window.__homeGallery!.pages = {disabled: [flag]}
-    renderGallery('/browse/stories')
+    renderGallery(path)
     await waitFor(() => expect(screen.getByLabelText('Current URL').textContent).toBe('/'))
     expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
   })
@@ -181,7 +184,7 @@ describe('a search as stories', () => {
     await waitFor(() => expect(url()).toBe('/browse/stories'))
   })
 
-  it.each(['/photos', '/view/first?q=dog', '/photos?q=path%3A%22Trash%22'])('offers no stories button on %s', async path => {
+  it.each(['/photos', '/view/first?q=dog', '/photos?q=path%3A%22Trash%22+order+by+date+asc'])('offers no stories button on %s', async path => {
     library()
     renderGallery(path)
     await screen.findByRole('button', {name: 'Play slideshow'})
@@ -202,5 +205,102 @@ describe('a search as stories', () => {
     await userEvent.click(await screen.findByRole('button', {name: 'dog ×'}))
     await waitFor(() => expect(url()).toBe(viewer('second', june)))
     expect(screen.queryByRole('button', {name: 'dog ×'})).toBeNull()
+  })
+})
+
+/** What a person sees on a small phone and on a TV with keys only. */
+describe('stories in view', () => {
+  afterEach(async () => { await page.viewport(1000, 700) })
+  const url = () => screen.getByLabelText('Current URL').textContent
+  const inside = (node: Element, frame: Element) => {
+    const [box, outer] = [node.getBoundingClientRect(), frame.getBoundingClientRect()]
+    return box.top >= outer.top - 1 && box.bottom <= outer.bottom + 1 &&
+      box.left >= outer.left - 1 && box.right <= outer.right + 1
+  }
+
+  function months(count: number, search = '') {
+    window.__homeGallery = {disabled: ['serverEvents']}
+    worker.use(http.get('*/api/suggest.json', ({request}) => {
+      const params = new URL(request.url).searchParams
+      if (params.get('browse') === 'home') return HttpResponse.json({
+        categories: [{key: 'stories', title: 'Stories', count, query: ''}]})
+      if (params.get('section')) return HttpResponse.json({offset: 0, total: 1, groups: [{key: `photo-${params.get('section')}`,
+        kind: 'photo', title: 'A month', count: 1, query: june, covers: [item({id: 'first'})]}]})
+      const offset = Number(params.get('offset'))
+      const sections = Array.from({length: count}, (_, index) => ({key: `m${index}`, title: `Month ${index}`, count: 1, query: june}))
+      return HttpResponse.json({offset, total: count, search, sections: sections.slice(offset, offset + 48)})
+    }))
+  }
+
+  it('keeps the search above its rows in view', async () => {
+    await page.viewport(390, 844)
+    months(6, 'dog')
+    renderGallery('/browse/stories?q=dog')
+    const search = await screen.findByRole('button', {name: 'dog ×'})
+    await screen.findByRole('heading', {name: 'Month 5'})
+    await waitFor(() => expect(inside(search, search.parentElement!)).toBe(true))
+  })
+
+  it('starts the next page of stories at its first row', async () => {
+    months(60)
+    renderGallery('/browse/stories')
+    const next = await screen.findByRole('button', {name: 'Next stories'})
+    next.scrollIntoView()
+    await userEvent.click(next)
+    const first = await screen.findByRole('heading', {name: 'Month 48'})
+    await waitFor(() => expect(inside(first, first.closest('.year-sections')!)).toBe(true))
+  })
+
+  it('leaves the end card with Escape', async () => {
+    months(1)
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(
+      {...searchPage([item({id: 'first'})]), story: {search: '', query: june}})))
+    renderGallery(`/view/first?${new URLSearchParams({q: june})}`)
+    const next = await screen.findByRole('button', {name: 'Next photo'}) as HTMLButtonElement
+    await waitFor(() => expect(next.disabled).toBe(false))
+    await userEvent.click(next)
+    await screen.findByRole('heading', {name: 'Month 0'})
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(url()).toContain('/view/first'))
+  })
+
+  it('shows the place in a searched story on a phone 320 px wide', async () => {
+    await page.viewport(320, 568)
+    months(1)
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json({...searchPage([item({id: 'first'})], 0, 40),
+      story: {search: 'A very long trip through three countries', query: june}})))
+    renderGallery(`/view/first?${new URLSearchParams({q: `${june} (x)`})}`)
+    const place = await screen.findByText(/1 of 40/)
+    const drop = screen.getByRole('button', {name: /^A very long trip/})
+    expect(place.scrollWidth).toBeLessThanOrEqual(place.clientWidth)
+    expect(drop.getBoundingClientRect().right).toBeLessThanOrEqual(320)
+    expect(drop.getBoundingClientRect().width).toBeGreaterThanOrEqual(44)
+  })
+
+  it('shows the picture of the photo seen last in a long row', async () => {
+    months(1)
+    const photos = Array.from({length: 40}, (_, index) => item({id: `p${index}`}))
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(
+      {...searchPage(photos), story: {search: '', query: june}})),
+    http.get('*/api/suggest.json', ({request}) => new URL(request.url).searchParams.get('section')
+      ? HttpResponse.json({offset: 0, total: 40, groups: photos.map(photo => ({key: photo.id,
+        kind: 'photo', title: 'A month', count: 1, query: june, covers: [photo]}))}) : undefined))
+    renderGallery('/browse/stories')
+    await userEvent.click((await screen.findAllByRole('link', {name: 'Open photo from A month'}))[0]!)
+    const next = await screen.findByRole('button', {name: 'Next photo'}) as HTMLButtonElement
+    await waitFor(() => expect(next.disabled).toBe(false))
+    await userEvent.keyboard('{End}')
+    await waitFor(() => expect(url()).toContain('/view/p39'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-group')).toBe('p39'))
+    await waitFor(() => expect(inside(document.activeElement!, screen.getByLabelText('Month 0 groups'))).toBe(true))
+  })
+
+  it('offers no stories button for a search without photos', async () => {
+    months(1)
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([], 0, 0))))
+    renderGallery('/photos?q=nothing')
+    await screen.findByText(/No photos/)
+    expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
   })
 })

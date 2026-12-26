@@ -154,9 +154,9 @@ func TestEndCardOfTheOnlyStory(t *testing.T) {
 	if page.Total != 0 || page.Note != "There is no other story to go on to." {
 		t.Errorf("end card of the only story = %+v", page)
 	}
-	response := searchResponse(t, gallery, "/api/suggest.json?"+endCardScreen(t, "2024-06"), nil)
-	if response.Code != http.StatusNotFound {
-		t.Errorf("end card of no story = %d", response.Code)
+	searchResponse(t, gallery, "/api/suggest.json?"+endCardScreen(t, "2024-06"), &page)
+	if page.Total != 0 || page.Note != "This story has no photos any more." {
+		t.Errorf("end card of a story that is gone = %+v", page)
 	}
 }
 
