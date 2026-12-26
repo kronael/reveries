@@ -147,7 +147,7 @@ func TestHTTPPluginListingBeforeTheFirstDatabase(t *testing.T) {
 	config := writeConfig(t, "database: {file: "+filepath.Join(t.TempDir(), "missing.db")+"}\n"+
 		"storage: {dir: "+t.TempDir()+"}\n"+
 		"extractor: {apiServer: {url: ''}}\n"+
-		fmt.Sprintf("server: {prefix: /reveries, basePath: /reveries, port: %d}\n", availablePort(t))+
+		fmt.Sprintf("server: {prefix: /reveries, port: %d}\n", availablePort(t))+
 		"pluginManager: {plugins: [{url: "+service.URL+"}]}\n")
 	runtime, err := defaultCLIRuntime()
 	if err != nil {

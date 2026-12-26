@@ -57,6 +57,7 @@
 - `POST /text-embed` — semantic search embeds queries on the server.
 - `server.remoteConsoleToken`, `--remote-console-token`, `POST /api/debug/console`, and `remote-console.js` — use browser DevTools and server logs.
 - `database.maxMemory`, `extractor.stream.printEntry`, `--print-entry`, `server.openBrowser`, `--open-browser`, and `server.api` — remove these keys from old HomeGallery configuration files; the schema now rejects them by name.
+- `server.basePath` and `--base-path` — use `server.prefix`, `server.publicUrl`, or let the server emit a relative `<base href>` automatically.
 
 ## [v0.1.8] — 20261207
 

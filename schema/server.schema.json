@@ -32,17 +32,10 @@
           "type": "string"
         },
         "prefix": {
-          "description": "Prefix of application, including basePath of http page",
+          "description": "Prefix of application and its HTTP page",
           "type": "string",
           "examples": [
             "/gallery"
-          ]
-        },
-        "basePath": {
-          "description": "Prefix path for browser only. basePath is Overwritten by prefix\nUse this if you use prefix by a http proxy which strips the prefix to / towards the gallery app",
-          "type": "string",
-          "examples": [
-            "/"
           ]
         },
         "publicUrl": {

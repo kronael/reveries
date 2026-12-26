@@ -235,16 +235,6 @@ func TestIndexPageResolvesEveryUrlAgainstThePage(t *testing.T) {
 	}
 }
 
-func TestConfiguredBasePathStillWins(t *testing.T) {
-	for _, basePath := range []string{"/gallery/", "/gallery"} {
-		routes := newRoutes(t, "server: {basePath: "+basePath+"}\n")
-		page := call{path: "/view/abc", peer: loopback}.serve(routes).Body.String()
-		if !strings.Contains(page, `<base href="/gallery/">`) {
-			t.Errorf("basePath %s: page = %s", basePath, page)
-		}
-	}
-}
-
 // A remote client that names the loopback address in X-Forwarded-For must not
 // pass the default allow rule.
 func TestASpoofedForwardedForDoesNotOpenTheGate(t *testing.T) {

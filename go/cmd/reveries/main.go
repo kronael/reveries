@@ -135,11 +135,6 @@ func loadConfiguredGallery(
 		return nil, err
 	}
 
-	prefixOrBase := config.Server.Prefix
-	if prefixOrBase == "" {
-		prefixOrBase = config.Server.BasePath
-	}
-
 	passkeys, err := newPasskeys(config)
 	if err != nil {
 		return nil, fmt.Errorf("passkeys for server.publicUrl: %w", err)
@@ -164,7 +159,7 @@ func loadConfiguredGallery(
 		webapp: server.StaticWebappState(
 			config.Webapp.object(), downloadableSources,
 		),
-		basePath: server.BrowserBasePath(prefixOrBase),
+		basePath: server.BrowserBasePath(config.Server.Prefix),
 		streams:  newEventStreams(),
 		sessions:            newSessionStore(),
 		passkeys:            passkeys,

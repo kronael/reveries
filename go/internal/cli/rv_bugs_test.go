@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseConfigExpandsYAMLMergeKeys(t *testing.T) {
-	raw := []byte("defaults: &d\n  port: 4000\nserver:\n  <<: *d\n  basePath: /g\n")
+	raw := []byte("defaults: &d\n  port: 4000\nserver:\n  <<: *d\n  prefix: /g\n")
 	config, err := ParseConfig(raw, ConfigFormatYAML)
 	if err != nil {
 		t.Fatal(err)
@@ -22,7 +22,7 @@ func TestParseConfigExpandsYAMLMergeKeys(t *testing.T) {
 
 func TestParseConfigMergesASequenceAndLetsExplicitKeysWin(t *testing.T) {
 	raw := []byte(
-		"a: &a {port: 1, host: a}\nb: &b {port: 2, basePath: /b}\n" +
+		"a: &a {port: 1, host: a}\nb: &b {port: 2, prefix: /b}\n" +
 			"server:\n  <<: [*a, *b]\n  host: own\n",
 	)
 	config, err := ParseConfig(raw, ConfigFormatYAML)
@@ -30,7 +30,7 @@ func TestParseConfigMergesASequenceAndLetsExplicitKeysWin(t *testing.T) {
 		t.Fatal(err)
 	}
 	server, _ := config["server"].(map[string]any)
-	want := map[string]any{"port": float64(1), "host": "own", "basePath": "/b"}
+	want := map[string]any{"port": float64(1), "host": "own", "prefix": "/b"}
 	if !reflect.DeepEqual(server, want) {
 		t.Fatalf("server = %v, want %v", server, want)
 	}

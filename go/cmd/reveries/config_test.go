@@ -168,7 +168,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   host: 127.0.0.1
   key: k.pem
   cert: c.pem
-  basePath: /
   publicUrl: https://example.test
   importSources: false
   watchSources: false

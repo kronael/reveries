@@ -82,7 +82,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "key", Path: "server.key"},
 		{Arg: "cert", Path: "server.cert"},
 		{Arg: "prefix", Path: "server.prefix"},
-		{Arg: "basePath", Path: "server.basePath"},
 		{Arg: "apiServer", Path: "extractor.apiServer.url"},
 		{Arg: "apiServerTimeout", Path: "extractor.apiServer.timeout"},
 		{Arg: "user", Path: "server.auth.users", Add: true, Transform: ArgTransformUsers},

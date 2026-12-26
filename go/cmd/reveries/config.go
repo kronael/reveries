@@ -40,7 +40,6 @@ type serverConfig struct {
 	Key           string      `json:"key"`
 	Cert          string      `json:"cert"`
 	Prefix        string      `json:"prefix"`
-	BasePath      string      `json:"basePath"`
 	PublicURL     string      `json:"publicUrl"`
 	Auth          *authConfig `json:"auth"`
 	ImportSources *bool       `json:"importSources"`

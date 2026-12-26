@@ -472,7 +472,7 @@ func TestExpandConfigDefaultsFillsEverySection(t *testing.T) {
 	}
 
 	server := config["server"].(map[string]any)
-	if server["port"] != float64(3000) || server["basePath"] != "/" {
+	if server["port"] != float64(3000) || server["host"] != "0.0.0.0" {
 		t.Errorf("server = %v", server)
 	}
 
@@ -761,12 +761,12 @@ func TestMapArgsWritesFalsyArguments(t *testing.T) {
 		config,
 		[]CommandArgMapping{
 			{Arg: "flag", Path: "server.watchSources"},
-			{Arg: "empty", Path: "server.basePath"},
+			{Arg: "empty", Path: "server.prefix"},
 		},
 	)
 
 	server := config["server"].(map[string]any)
-	if server["watchSources"] != false || server["basePath"] != "" {
+	if server["watchSources"] != false || server["prefix"] != "" {
 		t.Errorf("server = %v, want the falsy arguments written", server)
 	}
 }

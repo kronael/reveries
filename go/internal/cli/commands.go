@@ -337,11 +337,6 @@ func AllCommands() []Command {
 					Describe: "Server prefix for all routes and for browser app. E.g. \"/gallery\"",
 				},
 				{
-					Name:     "base-path",
-					Aliases:  []string{"b"},
-					Describe: "Base path of browser app only. E.g. \"/gallery\". See also prefix option",
-				},
-				{
 					Name:     "user",
 					Aliases:  []string{"U"},
 					Array:    true,

@@ -511,23 +511,6 @@ func TestHTTPPrefixWorksMountedAndStripped(t *testing.T) {
 	}
 }
 
-func TestHTTPBasePathDoesNotMountRoutes(t *testing.T) {
-	gallery := newHTTPTestGallery(t, "server: {basePath: /external}\n")
-	server := startHTTPTestGallery(t, gallery)
-	status, _, body := httpCall(
-		t, server.Client(), http.MethodGet, server.URL+"/api/database.json", "", nil,
-	)
-	if status != http.StatusOK || !json.Valid(body) {
-		t.Fatalf("database = %d %s", status, body)
-	}
-	status, _, body = httpCall(
-		t, server.Client(), http.MethodGet, server.URL+"/", "", nil,
-	)
-	if status != http.StatusOK || !strings.Contains(string(body), `<base href="/external/">`) {
-		t.Fatalf("page = %d %s", status, body)
-	}
-}
-
 // The ambiguous Terms grammar makes the parse states of a long query grow
 // faster than its length, so a query past the state limit is refused.
 func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
