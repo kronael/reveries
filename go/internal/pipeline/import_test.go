@@ -14,6 +14,7 @@ import (
 	"time"
 
 	galleryindex "github.com/kronael/reveries/go/internal/index"
+	"github.com/kronael/reveries/go/internal/notice"
 )
 
 type importRunner struct{ fail bool }
@@ -218,6 +219,14 @@ func TestWatchPreservesChangesQueuedDuringImport(t *testing.T) {
 			t.Fatalf("index entries=%d err=%v", len(index.Data), err)
 		}
 	})
+}
+
+// sourceFingerprint is what a walk sees of the sources.
+func sourceFingerprint(sources []Source) (string, error) {
+	watcher := &watcher{options: ImportOptions{Sources: sources}, folders: notice.NewFolders(nil)}
+	defer watcher.folders.Close()
+	print, _, err := watcher.scan()
+	return print, err
 }
 
 func TestSourceFingerprintFollowsASymlinkedRoot(t *testing.T) {

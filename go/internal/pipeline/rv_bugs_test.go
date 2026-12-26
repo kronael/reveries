@@ -74,7 +74,8 @@ func TestWatchReportsAMissingSourceOnceUntilASuccessfulScan(t *testing.T) {
 		if err := os.Mkdir(source, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * time.Millisecond)
+		// A source that returns gives no notice, the next look finds it.
+		time.Sleep(10*time.Minute + time.Second)
 		synctest.Wait()
 		if got := reports.Load(); got != 1 {
 			t.Errorf("recovered source reports = %d, want 1", got)
@@ -193,7 +194,7 @@ func TestWatchRetriesAFailedStartupImport(t *testing.T) {
 	defer cancel()
 	succeeded := make(chan struct{})
 	var once sync.Once
-	err := Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond, ImportOnStart: true},
+	err := Watch(ctx, options, WatchOptions{PollInterval: 10 * time.Millisecond, Retry: 10 * time.Millisecond, ImportOnStart: true},
 		func(_ ImportResult, runErr error) error {
 			if runErr == nil {
 				once.Do(func() {

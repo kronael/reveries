@@ -90,6 +90,7 @@ func serveWithContext(
 	go func() {
 		defer close(sourceDone)
 		sources.WatchOptions.Again = gallery.importAgain
+		sources.WatchOptions.Presence = gallery.presence
 		group, groupContext := errgroup.WithContext(lifecycleContext)
 		group.Go(func() error { return discoverPlugins(groupContext, gallery, sources.Options.Services) })
 		group.Go(func() error {
@@ -247,7 +248,9 @@ func serverWatchOptions() gallerypipeline.WatchOptions {
 		PollInterval:  time.Second,
 		Delay:         10 * time.Second,
 		MaxDelay:      10 * time.Minute,
+		Retry:         10 * time.Second,
 		ImportOnStart: true,
+		Unwatched:     inGalleryTrash,
 	}
 }
 

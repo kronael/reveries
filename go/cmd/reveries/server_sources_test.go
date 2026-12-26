@@ -260,6 +260,7 @@ server: {importSources: true, watchSources: true}
 			PollInterval:  10 * time.Millisecond,
 			Delay:         10 * time.Millisecond,
 			MaxDelay:      20 * time.Millisecond,
+			Retry:         10 * time.Millisecond,
 			ImportOnStart: true,
 		},
 	}

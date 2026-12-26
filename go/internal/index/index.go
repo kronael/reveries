@@ -760,6 +760,15 @@ func sortEntries(entries []Entry) {
 	})
 }
 
+// Ignored returns the matcher of a source's excludes, as Update reads them.
+func Ignored(excludes []string, excludeFromFile string) (*IgnoreMatcher, error) {
+	patterns, err := readPatterns(excludes, excludeFromFile)
+	if err != nil {
+		return nil, err
+	}
+	return NewIgnoreMatcher(patterns)
+}
+
 func readPatterns(configured []string, filename string) ([]string, error) {
 	patterns := append([]string{}, configured...)
 	if filename == "" {

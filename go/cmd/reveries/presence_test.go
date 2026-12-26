@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -151,5 +153,53 @@ func TestPluginServicesAreAskedOnlyWhileSomebodyIsThere(t *testing.T) {
 			t.Fatal("not asked while somebody is there")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// With nobody there a running server does not import a new photo; a visit does.
+func TestAServerNobodyUsesLeavesNewPhotosAlone(t *testing.T) {
+	previous := idleAfter
+	idleAfter = 300 * time.Millisecond
+	t.Cleanup(func() { idleAfter = previous })
+	gallery, launch, _, sourceDir := sourceServerFixture(t)
+	var logs lockedBuffer
+	configureServerLogger(gallery, []loggerConfig{{Type: "console", Level: "info"}}, &logs)
+	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
+	ctx, cancel := context.WithCancel(t.Context())
+	result := make(chan error, 1)
+	go func() { result <- serveWithContext(ctx, gallery, launch) }()
+	defer func() {
+		cancel()
+		if err := waitForServeResult(t, result); err != nil {
+			t.Error(err)
+		}
+	}()
+	databaseURL := "http://" + gallery.Address + "/api/database.json"
+	waitForServedEntries(t, result, databaseURL, 1)
+	time.Sleep(time.Second)
+	photo, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "fixtures", "native-photo.jpg"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFiles(t, sourceDir, map[string]string{"two.jpg": string(photo)})
+	atRest := logs.String()
+	time.Sleep(time.Second)
+	if after := logs.String(); after != atRest {
+		t.Fatalf("the server worked with nobody there: %q", strings.TrimPrefix(after, atRest))
+	}
+	waitForServedEntries(t, result, databaseURL, 2)
+}
+
+func TestTheGalleryTrashGetsNoWatch(t *testing.T) {
+	source := t.TempDir()
+	if inGalleryTrash(source, trashFolder) {
+		t.Fatal("a folder without the marker is somebody's own")
+	}
+	writeFiles(t, source, map[string]string{trashMarker: trashNote})
+	for folder, want := range map[string]bool{trashFolder: true, trashFolder + "/until 2027-01-01": true,
+		".": false, "Trips/" + trashFolder: false} {
+		if inGalleryTrash(source, folder) != want {
+			t.Errorf("%s = %t", folder, !want)
+		}
 	}
 }
