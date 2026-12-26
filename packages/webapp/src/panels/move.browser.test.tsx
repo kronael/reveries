@@ -100,14 +100,16 @@ describe('moving a selection', () => {
       sources: [{indexName: 'Camera roll', downloadable: true}]}
     worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'gone', inTrash: true, deletedAfter: '2027-06-22',
       comments: [{id: 'c1', date: '2024-06-02T10:00:00.000Z', text: 'the cake', own: true}]}))))
-    renderGallery('/view/gone')
+    // A query makes Show in all photos possible; one that is not Trash leaves the tools to the entry.
+    renderGallery('/view/gone?q=sea')
     const tools = within(await screen.findByRole('toolbar', {name: 'Tools'}))
     expect(await tools.findByRole('button', {name: 'Details, 1 comment'})).toBeTruthy()
     expect(tools.queryByRole('link', {name: 'Download'})).toBeNull()
     expect(screen.getByText('the cake')).toBeTruthy()
     expect(screen.getByText(/^Will be deleted after 22 .*2027$/)).toBeTruthy()
-    for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show in all photos', 'Use as my picture'])
+    for (const name of ['Share', 'Edit tags', 'Similar', 'Delete', 'Show in all photos'])
       expect(screen.queryByRole('button', {name})).toBeNull()
+    expect(screen.queryByRole('link', {name: 'Use as my picture'})).toBeNull()
     expect(screen.queryByRole('textbox', {name: 'Add a comment'})).toBeNull()
   })
 
