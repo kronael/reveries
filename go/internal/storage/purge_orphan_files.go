@@ -105,27 +105,6 @@ func getAllValidIDs(
 				id = *file.ID
 			}
 			validIDs[id] = true
-			indexName := "undefined"
-			if file.Index != nil {
-				indexName = *file.Index
-			}
-			if file.IndexName != nil {
-				indexName = *file.IndexName
-			}
-			cacheEntry := Entry{
-				IndexName: indexName,
-				Filename:  *file.Filename,
-			}
-			validIDs[GetEntryFilesCacheID(cacheEntry)] = true
-			media := &Media{Files: []MediaFile{{
-				IndexName: &indexName,
-				Filename:  file.Filename,
-			}}}
-			mediaCacheID, err := GetMediaCacheID(media)
-			if err != nil {
-				return nil, err
-			}
-			validIDs[mediaCacheID] = true
 		}
 	}
 	for _, filename := range indexFilenames {
@@ -227,6 +206,9 @@ func removeOrphan(
 		}
 	} else {
 		if !storageFilenamePattern.MatchString(filename) {
+			return nil
+		}
+		if strings.HasSuffix(filename, "-meta.cache") || strings.HasSuffix(filename, "-media.cache") {
 			return nil
 		}
 		idPrefix := strings.NewReplacer("/", "", "\\", "").Replace(directory)

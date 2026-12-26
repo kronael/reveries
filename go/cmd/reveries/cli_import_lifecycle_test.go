@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -296,19 +295,6 @@ func assertImportLifecycleState(
 				t.Errorf("artifact %s: info=%v error=%v", filename, info, err)
 			}
 		}
-	}
-	cacheFilename := storage.GetEntryFilesCacheFilename(storage.Entry{
-		IndexName: "photos", Filename: index.Data[0].Filename,
-	})
-	cache, err := storage.ReadEntryFilesCache(layout.storageDir, cacheFilename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	gotIDs := cache.Entries.Keys()
-	sort.Strings(gotIDs)
-	sort.Strings(ids)
-	if !reflect.DeepEqual(gotIDs, ids) {
-		t.Fatalf("entry cache IDs = %v, want %v", gotIDs, ids)
 	}
 	journals, err := filepath.Glob(layout.indexFile + ".*.journal")
 	if err != nil || len(journals) != 0 {

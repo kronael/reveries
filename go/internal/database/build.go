@@ -150,7 +150,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		}
 	}
 	entries := make([]*common.JSObject, 0, len(order))
-	mediaCaches := map[string][]*storage.Media{}
 	for _, id := range order {
 		entry := byID[id]
 		serialized, err := common.Serialize(entry, "hash")
@@ -159,19 +158,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 		}
 		setProperty(entry, "hash", common.CreateHash(serialized))
 		entries = append(entries, entry)
-		data, err := json.Marshal(entry)
-		if err != nil {
-			return BuildResult{}, fmt.Errorf("serialize media cache entry %s: %w", id, err)
-		}
-		media, err := storage.NewMedia(data)
-		if err != nil {
-			return BuildResult{}, fmt.Errorf("create media cache entry %s: %w", id, err)
-		}
-		cacheFile, err := storage.GetMediaCacheFilename(media)
-		if err != nil {
-			return BuildResult{}, fmt.Errorf("locate media cache entry %s: %w", id, err)
-		}
-		mediaCaches[cacheFile] = append(mediaCaches[cacheFile], media)
 	}
 	sort.SliceStable(entries, func(left, right int) bool {
 		return propertyString(entries[left], "date") > propertyString(entries[right], "date")
@@ -195,16 +181,6 @@ func Build(ctx context.Context, options BuildOptions) (BuildResult, error) {
 	}
 	if unchanged {
 		return BuildResult{Entries: len(entries), Changed: false}, nil
-	}
-	cacheFiles := make([]string, 0, len(mediaCaches))
-	for cacheFile := range mediaCaches {
-		cacheFiles = append(cacheFiles, cacheFile)
-	}
-	sort.Strings(cacheFiles)
-	for _, cacheFile := range cacheFiles {
-		if _, err := storage.UpdateMediaCache(options.StorageDir, cacheFile, mediaCaches[cacheFile], storage.Clock(options.Now)); err != nil {
-			return BuildResult{}, fmt.Errorf("update media cache %s: %w", cacheFile, err)
-		}
 	}
 	if err := writeCompressedAtomic(options.DatabaseFile, data); err != nil {
 		return BuildResult{}, err

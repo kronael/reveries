@@ -4,9 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 )
+
+var sha1Pattern = regexp.MustCompile(`^[0-9a-fA-F]{40}$`)
 
 func ReadEntryFiles(entry Entry, storageDir string) (EntryFiles, error) {
 	if !sha1Pattern.MatchString(entry.SHA1Sum) {

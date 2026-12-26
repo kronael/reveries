@@ -207,24 +207,8 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 	group.Wait()
 
 	result := PipelineResult{Processed: len(jobs), Skipped: skipped}
-	caches := map[string][]storage.Entry{}
 	for _, extracted := range results {
 		result.Failures = append(result.Failures, extracted.failures...)
-		if len(extracted.failures) != 0 || extracted.entry.SHA1Sum == "" {
-			continue
-		}
-		cacheFile := storage.GetEntryFilesCacheFilename(extracted.entry)
-		caches[cacheFile] = append(caches[cacheFile], extracted.entry)
-	}
-	cacheFiles := make([]string, 0, len(caches))
-	for name := range caches {
-		cacheFiles = append(cacheFiles, name)
-	}
-	sort.Strings(cacheFiles)
-	for _, cacheFile := range cacheFiles {
-		if _, err := storage.UpdateEntryFilesCache(options.StorageDir, cacheFile, caches[cacheFile], storage.Clock(options.Now)); err != nil {
-			return result, err
-		}
 	}
 	if err := writeFailures(options.StorageDir, result.Failures); err != nil {
 		return result, err

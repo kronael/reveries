@@ -8,7 +8,6 @@ import (
 	"image/jpeg"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"sort"
 	"testing"
@@ -127,19 +126,6 @@ func TestJournalExtractionSelectsFreshAddChangeRenameDeleteAndNoopArtifacts(
 			}
 			if len(selected) == 0 {
 				return
-			}
-			cacheFilename := storage.GetEntryFilesCacheFilename(storage.Entry{
-				IndexName: "photos", Filename: selected[0].Filename,
-			})
-			cache, err := storage.ReadEntryFilesCache(storageDir, cacheFilename)
-			if err != nil {
-				t.Fatal(err)
-			}
-			gotIDs := cache.Entries.Keys()
-			sort.Strings(gotIDs)
-			sort.Strings(selectedIDs)
-			if !reflect.DeepEqual(gotIDs, selectedIDs) {
-				t.Fatalf("cache IDs = %v, want %v", gotIDs, selectedIDs)
 			}
 		})
 	}

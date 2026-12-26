@@ -13,7 +13,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
-	"time"
+
+	"github.com/kronael/reveries/go/internal/common"
 )
 
 func TestGetStoragePathsMatchesNodeSubstrAndJoin(t *testing.T) {
@@ -78,100 +79,6 @@ func TestMetadataPreservesJavaScriptPropertyOrder(t *testing.T) {
 	}
 }
 
-func TestEntryCacheNamesMatchProductionOracle(t *testing.T) {
-	entry := Entry{IndexName: "idx", Filename: "dir/photo.jpg"}
-	if got := GetEntryFilesCacheKey(entry); got != "idx:dir" {
-		t.Fatalf("key = %q", got)
-	}
-	const wantID = "65dc80f1b736aaf13b0c6af63b410415bef1e3a3"
-	if got := GetEntryFilesCacheID(entry); got != wantID {
-		t.Fatalf("id = %q, want %q", got, wantID)
-	}
-	const wantFile = "65/dc/80f1b736aaf13b0c6af63b410415bef1e3a3-meta.cache"
-	if got := GetEntryFilesCacheFilename(entry); got != wantFile {
-		t.Fatalf("filename = %q, want %q", got, wantFile)
-	}
-}
-
-func TestEntryFilesCacheRoundTripMatchesProductionJSON(t *testing.T) {
-	root := newStorageTestRoot(t)
-	filename := "entry.cache"
-	fullFilename := filepath.Join(root, filename)
-	t.Cleanup(func() {
-		removeStorageTestPath(t, fullFilename)
-		removeStorageTestPath(t, root)
-	})
-	fixed := func() time.Time {
-		return time.Date(2026, 8, 2, 3, 4, 5, 678000000, time.UTC)
-	}
-	metadata := NewMetadata()
-	if err := metadata.Set("z", json.RawMessage(`1`)); err != nil {
-		t.Fatal(err)
-	}
-	if err := metadata.Set("a", json.RawMessage(`"x"`)); err != nil {
-		t.Fatal(err)
-	}
-	entries := []Entry{
-		{
-			SHA1Sum: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			Files:   []string{"aa/aa/x.json"}, Meta: metadata,
-		},
-		{
-			SHA1Sum: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			Files:   []string{}, Meta: NewMetadata(),
-		},
-	}
-	update, err := UpdateEntryFilesCache(root, filename, entries, fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if update.Cache == nil {
-		t.Fatal("nonempty update did not write")
-	}
-	compressed, err := os.ReadFile(fullFilename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []byte{0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03}; !bytes.Equal(compressed[:10], want) {
-		t.Fatalf("gzip header = %x, want %x", compressed[:10], want)
-	}
-	data := gunzipStorageTest(t, compressed)
-	const want = `{"type":"entryFilesCache","version":1,` +
-		`"created":"2026-08-02T03:04:05.678Z","entries":{` +
-		`"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa":{` +
-		`"files":["aa/aa/x.json"],"meta":{"z":1,"a":"x"}},` +
-		`"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb":{` +
-		`"files":[],"meta":{}}}}`
-	if string(data) != want {
-		t.Fatalf("cache JSON = %s, want %s", data, want)
-	}
-	cache, err := ReadEntryFilesCache(root, filename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := cache.Entries.Keys(); !reflect.DeepEqual(got, []string{
-		"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-	}) {
-		t.Fatalf("cache keys = %v", got)
-	}
-}
-
-func TestEmptyEntryCacheUpdateDoesNotTouchStorage(t *testing.T) {
-	root := newStorageTestRoot(t)
-	t.Cleanup(func() { removeStorageTestPath(t, root) })
-	update, err := UpdateEntryFilesCache(root, "empty.cache", nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if update.Cache != nil || update.Entries == nil || len(update.Entries) != 0 {
-		t.Fatalf("empty update = %#v", update)
-	}
-	if _, err := os.Stat(filepath.Join(root, "empty.cache")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("empty cache stat error = %v", err)
-	}
-}
-
 func TestStoragePathsCannotEscapeOrTraverseSymlinks(t *testing.T) {
 	root := newStorageTestRoot(t)
 	outside := newStorageTestRoot(t)
@@ -191,123 +98,6 @@ func TestStoragePathsCannotEscapeOrTraverseSymlinks(t *testing.T) {
 	}
 	if _, err := resolveStoragePath(root, "link/file"); !errors.Is(err, ErrStorageSymlink) {
 		t.Fatalf("symlink error = %v, want %v", err, ErrStorageSymlink)
-	}
-}
-
-func TestMediaCacheNamesMatchProductionOracle(t *testing.T) {
-	media, err := NewMedia([]byte(`{"files":[{"indexName":"idx","filename":"dir/photo.jpg"}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	key, err := GetMediaCacheKey(media)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if key != "idx:dir" {
-		t.Fatalf("key = %q", key)
-	}
-	const wantID = "65dc80f1b736aaf13b0c6af63b410415bef1e3a3"
-	if id, err := GetMediaCacheID(media); err != nil || id != wantID {
-		t.Fatalf("id = %q, error = %v", id, err)
-	}
-	const wantFile = "65/dc/80f1b736aaf13b0c6af63b410415bef1e3a3-media.cache"
-	if filename, err := GetMediaCacheFilename(media); err != nil || filename != wantFile {
-		t.Fatalf("filename = %q, error = %v", filename, err)
-	}
-	empty, err := NewMedia([]byte(`{"files":[]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := GetMediaCacheKey(empty); !errors.Is(err, ErrMediaFilesMissing) {
-		t.Fatalf("empty media error = %v", err)
-	}
-	missingIndex, err := NewMedia([]byte(`{"files":[{"filename":"dir/photo.jpg"}]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if key, err := GetMediaCacheKey(missingIndex); err != nil || key != "undefined:dir" {
-		t.Fatalf("missing-index key = %q, error = %v", key, err)
-	}
-}
-
-func TestMediaCacheRoundTripMatchesProductionJSON(t *testing.T) {
-	root := newStorageTestRoot(t)
-	filename := "media.cache"
-	fullFilename := filepath.Join(root, filename)
-	t.Cleanup(func() {
-		removeStorageTestPath(t, fullFilename)
-		removeStorageTestPath(t, root)
-	})
-	fixed := func() time.Time {
-		return time.Date(2026, 8, 2, 3, 4, 5, 678000000, time.UTC)
-	}
-	media, err := NewMedia([]byte(
-		`{"id":"m1","files":[{"index":"idx",` +
-			`"indexName":"idx","filename":"dir/a.jpg"}],"z":1,"a":2}`,
-	))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cache, err := UpdateMediaCache(root, filename, []*Media{media}, fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cache.Type != "home-galler/mediaCache@1.0" {
-		t.Fatalf("cache type = %q", cache.Type)
-	}
-	compressed, err := os.ReadFile(fullFilename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	data := gunzipStorageTest(t, compressed)
-	const want = `{"type":"home-galler/mediaCache@1.0",` +
-		`"created":"2026-08-02T03:04:05.678Z","data":{` +
-		`"idx:dir/a.jpg":{"id":"m1","files":[{"index":"idx",` +
-		`"indexName":"idx","filename":"dir/a.jpg"}],"z":1,"a":2}}}`
-	if string(data) != want {
-		t.Fatalf("cache JSON = %s, want %s", data, want)
-	}
-	read, err := ReadOrCreateMediaCache(root, filename, fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := read.Data.Keys(); !reflect.DeepEqual(got, []string{"idx:dir/a.jpg"}) {
-		t.Fatalf("media cache keys = %v", got)
-	}
-}
-
-func TestEmptyMediaCacheUpdateDoesNotTouchStorage(t *testing.T) {
-	root := newStorageTestRoot(t)
-	t.Cleanup(func() { removeStorageTestPath(t, root) })
-	fixed := func() time.Time {
-		return time.Date(2026, 8, 2, 3, 4, 5, 678000000, time.UTC)
-	}
-	cache, err := UpdateMediaCache(root, "empty.cache", nil, fixed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cache.Type != "home-galler/mediaCache@1.0" || len(cache.Data.Keys()) != 0 {
-		t.Fatalf("empty cache = %#v", cache)
-	}
-	if _, err := os.Stat(filepath.Join(root, "empty.cache")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("empty cache stat error = %v", err)
-	}
-}
-
-func TestMediaCacheRejectsIncompatibleType(t *testing.T) {
-	root := newStorageTestRoot(t)
-	filename := "bad.cache"
-	fullFilename := filepath.Join(root, filename)
-	t.Cleanup(func() {
-		removeStorageTestPath(t, fullFilename)
-		removeStorageTestPath(t, root)
-	})
-	if err := writeJSONGzipFile(fullFilename, []byte(`{"type":"wrong@1.0","created":"now","data":{}}`)); err != nil {
-		t.Fatal(err)
-	}
-	_, err := ReadOrCreateMediaCache(root, filename, nil)
-	if err == nil || err.Error() != "Incompatible data type wrong@1.0. Expected home-galler/mediaCache@1.0" {
-		t.Fatalf("compatibility error = %v", err)
 	}
 }
 
@@ -421,8 +211,7 @@ func TestPurgeOrphanFilesMatchesDepthAndIDContracts(t *testing.T) {
 			fixture.writeStorageID(validDatabaseID, "preview.jpg", []byte("valid"))
 			orphanFile := fixture.writeStorageID(orphanID, "preview.jpg", []byte("orphan"))
 			fixture.writeStorageID(validIndexID, "preview.jpg", []byte("index"))
-			cacheEntry := Entry{IndexName: "idx", Filename: "photos/a.jpg"}
-			cacheID := GetEntryFilesCacheID(cacheEntry)
+			cacheID := common.SHA1Hex("idx:photos")
 			fixture.writeStorageID(cacheID, "meta.cache", []byte("entry-cache"))
 			fixture.writeStorageID(cacheID, "media.cache", []byte("media-cache"))
 			fixture.writeRelative(

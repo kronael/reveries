@@ -12,8 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -110,17 +108,6 @@ func TestChangedXMPSidecarKeepsOldArtifactAndPublishesNewDurableState(
 		t.Fatalf("first database tags = %v", tags)
 	}
 
-	cacheFilename := storage.GetEntryFilesCacheFilename(storage.Entry{
-		IndexName: "photos", Filename: "photo.jpg",
-	})
-	cache, err := storage.ReadEntryFilesCache(storageDir, cacheFilename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(cache.Entries.Keys()) != 2 {
-		t.Fatalf("first cache IDs = %v", cache.Entries.Keys())
-	}
-
 	if err := os.WriteFile(sidecarFile, []byte(newXMP), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -137,20 +124,6 @@ func TestChangedXMPSidecarKeepsOldArtifactAndPublishesNewDurableState(
 	) {
 		t.Fatalf("second database tags = %v", tags)
 	}
-	cache, err = storage.ReadEntryFilesCache(storageDir, cacheFilename)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cacheIDs := cache.Entries.Keys()
-	sort.Strings(cacheIDs)
-	if !slices.Contains(cacheIDs, oldID) || !slices.Contains(cacheIDs, newID) ||
-		len(cacheIDs) != 3 {
-		t.Fatalf("updated cache IDs = %v", cacheIDs)
-	}
-	cacheInfo, err := os.Stat(filepath.Join(storageDir, cacheFilename))
-	if err != nil {
-		t.Fatal(err)
-	}
 	databaseInfo, err := os.Stat(databaseFile)
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +133,6 @@ func TestChangedXMPSidecarKeepsOldArtifactAndPublishesNewDurableState(
 		third.Entries != 1 || third.Changed {
 		t.Fatalf("no-op import = %+v, error = %v", third, err)
 	}
-	assertUnchangedSidecarFile(t, filepath.Join(storageDir, cacheFilename), cacheInfo)
 	assertUnchangedSidecarFile(t, databaseFile, databaseInfo)
 }
 

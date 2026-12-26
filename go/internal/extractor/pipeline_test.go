@@ -192,14 +192,6 @@ func TestPipelineFailureIsDurableAndDoesNotPublishCache(t *testing.T) {
 	if readErr != nil || !strings.Contains(string(data), "fixture failure") {
 		t.Fatalf("manifest = %q, error = %v", data, readErr)
 	}
-	index, _, readErr := galleryindex.Read(indexFile)
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	cache := storage.GetEntryFilesCacheFilename(storage.Entry{SHA1Sum: index.Data[0].SHA1Sum})
-	if _, statErr := os.Stat(filepath.Join(storageDir, filepath.FromSlash(cache))); !os.IsNotExist(statErr) {
-		t.Fatalf("failed extraction published cache: %v", statErr)
-	}
 }
 
 func TestPipelineRunsNativeFFmpegOnDisposableImage(t *testing.T) {
@@ -583,16 +575,6 @@ func TestPipelineGeoBandwidthLimitFailsEveryIncompleteEntry(t *testing.T) {
 	manifest, readErr := os.ReadFile(filepath.Join(storageDir, "extraction-failures.ndjson"))
 	if readErr != nil || strings.Count(string(manifest), "geo-reverse") != 2 || !strings.Contains(string(manifest), "HTTP 429") {
 		t.Fatalf("manifest=%q err=%v", manifest, readErr)
-	}
-	index, _, err := galleryindex.Read(indexFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, item := range index.Data {
-		cache := storage.GetEntryFilesCacheFilename(storage.Entry{SHA1Sum: item.SHA1Sum})
-		if _, err := os.Stat(filepath.Join(storageDir, filepath.FromSlash(cache))); !os.IsNotExist(err) {
-			t.Errorf("incomplete cache for %s: %v", item.Filename, err)
-		}
 	}
 }
 

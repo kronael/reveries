@@ -355,22 +355,6 @@ func TestBuildGroupsSidecarsAndPublishesMediaCache(t *testing.T) {
 	if tags := entry["tags"].([]any); !reflect.DeepEqual(tags, []any{"sidecar-tag"}) {
 		t.Fatalf("tags=%#v", tags)
 	}
-	data, err := json.Marshal(entry)
-	if err != nil {
-		t.Fatal(err)
-	}
-	media, err := storage.NewMedia(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cacheFile, err := storage.GetMediaCacheFilename(media)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cache, err := storage.ReadMediaCache(storageDir, cacheFile)
-	if err != nil || len(cache.Data.Keys()) != 1 {
-		t.Fatalf("cache keys=%v err=%v", cache.Data.Keys(), err)
-	}
 }
 
 func TestBuildReportsCorruptExtractionWithIdentity(t *testing.T) {
