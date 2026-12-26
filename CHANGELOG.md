@@ -70,6 +70,10 @@ To move an existing gallery to this version, follow the
   New photos join existing groups.
 - Two faces in one photo now always count as two people, so relatives who
   appear together get their own cards.
+- People shows a card only for a person with a clear face, turned to the camera,
+  and shows the clearest one. Somebody you named keeps their card. Some people
+  lose their card. The next import brings this to an existing gallery without
+  detecting faces again. Until it ends, People shows the named people only.
 - People is one grid of faces over all years, three in a row on a phone,
   instead of rows per year. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.

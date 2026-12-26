@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
@@ -13,6 +14,18 @@ type faceGroup struct {
 	seed      *query.Entry
 	seedIndex int
 	members   map[*query.Entry]int
+	isClear   bool
+}
+
+func cardGroups(groups []*faceGroup, names []string) ([]*faceGroup, []string) {
+	var cards []*faceGroup
+	var cardNames []string
+	for index, group := range groups {
+		if group.isClear || names[index] != "" {
+			cards, cardNames = append(cards, group), append(cardNames, names[index])
+		}
+	}
+	return cards, cardNames
 }
 
 func personNames(groups []*faceGroup, entries []*query.Entry) []string {
@@ -181,9 +194,11 @@ func setBestPersonFace(row *browseGroup, template *suggestion, entry *query.Entr
 		}
 		box := entry.Faces()[face.index]
 		area := box.Width * box.Height * metadata.item.Width * metadata.item.Height
-		if area > row.faceArea || area == row.faceArea &&
-			row.face != nil && metadata.item.ID < row.face.item.ID {
-			row.face, row.faceIndex, row.faceArea = metadata, face.index, area
+		order := cmp.Or(cmp.Compare(box.Clearness, row.faceClearness),
+			cmp.Compare(area, row.faceArea))
+		if row.face == nil || order > 0 || order == 0 && metadata.item.ID < row.face.item.ID {
+			row.face, row.faceIndex = metadata, face.index
+			row.faceClearness, row.faceArea = box.Clearness, area
 		}
 	}
 }

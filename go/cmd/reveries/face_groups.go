@@ -12,11 +12,12 @@ import (
 )
 
 const (
-	faceJoinScale    = 0.80
-	faceMergeScale   = 0.92
-	minSeedFaceWidth = 0.05
-	minPersonPhotos  = 3
-	maxNewFaces      = 200
+	faceJoinScale   = 0.80
+	faceMergeScale  = 0.92
+	minClearness    = 0.925
+	minOldFaceWidth = 0.05
+	minPersonPhotos = 3
+	maxNewFaces     = 200
 )
 
 type faceCluster struct {
@@ -27,6 +28,7 @@ type faceCluster struct {
 	photos  map[string]bool
 	seed    string
 	changed bool
+	isClear bool
 }
 
 type faceMemory struct {
@@ -42,6 +44,7 @@ type candidateFace struct {
 	index   int
 	width   float64
 	area    float64
+	isClear bool
 	cluster *faceCluster
 }
 
@@ -49,11 +52,16 @@ func (face *candidateFace) key() string {
 	return face.id + "." + strconv.Itoa(face.index)
 }
 
+func isClearFace(face query.Face) bool {
+	return face.Clearness >= minClearness ||
+		face.Model == "face-api" && face.Width >= minOldFaceWidth
+}
+
 func newCluster(face query.Face, photo string) *faceCluster {
 	return &faceCluster{
 		model: face.Model, sum: slices.Clone(face.Vector.Data),
 		squares: face.Vector.Norm * face.Vector.Norm, count: 1,
-		photos: map[string]bool{photo: true},
+		photos: map[string]bool{photo: true}, isClear: isClearFace(face),
 	}
 }
 
@@ -64,6 +72,7 @@ func (cluster *faceCluster) add(other *faceCluster) {
 	cluster.squares += other.squares
 	cluster.count += other.count
 	maps.Copy(cluster.photos, other.photos)
+	cluster.isClear = cluster.isClear || other.isClear
 }
 
 func (cluster *faceCluster) sharesPhoto(other *faceCluster) bool {
@@ -162,7 +171,7 @@ func (memory *faceMemory) load(entries []*query.Entry) {
 			}
 			candidate := &candidateFace{
 				id: id, entry: entry, index: index, width: face.Width,
-				area: face.Width * face.Height * width * height,
+				area: face.Width * face.Height * width * height, isClear: isClearFace(face),
 			}
 			memory.faces = append(memory.faces, candidate)
 			group := groups[candidate.key()]
@@ -223,8 +232,12 @@ func (memory *faceMemory) mergeClusters() {
 			if other.count > cluster.count {
 				cluster, other = other, cluster
 			}
+			seed := cmp.Or(cluster.seed, other.seed)
+			if other.isClear && !cluster.isClear {
+				seed = cmp.Or(other.seed, cluster.seed)
+			}
 			cluster.add(other)
-			cluster.seed = cmp.Or(cluster.seed, other.seed)
+			cluster.seed = seed
 			other.count = 0
 			for _, face := range memory.faces {
 				if face.cluster == other {
@@ -249,8 +262,12 @@ func listGroups(faces []*candidateFace) []*faceGroup {
 			members[face.cluster] = map[*query.Entry]int{}
 		}
 		members[face.cluster][face.entry] = face.index
-		if face.width >= minSeedFaceWidth &&
-			(seeds[face.cluster] == nil || face.cluster.seed == face.key()) {
+		if !face.isClear && face.width < minOldFaceWidth {
+			continue
+		}
+		seed := seeds[face.cluster]
+		if seed == nil || face.cluster.seed == face.key() ||
+			face.cluster.seed != seed.key() && face.isClear && !seed.isClear {
 			seeds[face.cluster] = face
 		}
 	}
@@ -263,6 +280,7 @@ func listGroups(faces []*candidateFace) []*faceGroup {
 		cluster.seed = face.key()
 		groups = append(groups, &faceGroup{
 			seed: face.entry, seedIndex: face.index, members: members[cluster],
+			isClear: cluster.isClear,
 		})
 	}
 	return groups

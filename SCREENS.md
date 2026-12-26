@@ -23,7 +23,9 @@ and leaves the others usable. Empty groups stay out of sight.
 
 - Years, Albums, Trips and Places open [groups of photos](FLOWS.md#browse).
 - People (`/browse/people`) is one grid of square faces over all years, three
-  in a row on a phone, each with its count and, when named, its name. People
+  in a row on a phone. Each card shows the person's clearest face, its count
+  and, when named, the name. Someone with no clear face in three or more
+  photos has no card unless you named them. People
   who appear often with few others come first. A Photos with people line sits
   on top. After a search, the grid holds the people it matches. Previous people
   and Next people page past 48. A `person/` tag names a group. Editors with
@@ -57,7 +59,7 @@ Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
 is there except during selection and on album links. A group (a person, album,
 trip, place, story or year) begins its bar with Back, and a person's with their
-round face. Without a name the title is the button Name this person. A copied
+clearest face in a circle. Without a name the title is the button Name this person. A copied
 link keeps the grid and date range. Paging reaches beyond
 1,000 photos.
 

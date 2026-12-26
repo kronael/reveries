@@ -201,7 +201,7 @@ func peopleFace(model string, value, width, height float64) map[string]any {
 	vector[0] = value
 	return map[string]any{
 		"descriptorModel": model, "descriptor": vector,
-		"width": width, "height": height,
+		"width": width, "height": height, "clearness": 1.0,
 	}
 }
 
@@ -345,27 +345,104 @@ func TestGroupsSharingAPhotoStayApart(t *testing.T) {
 	}
 }
 
-func TestASmallFaceIsNoSeedButJoins(t *testing.T) {
-	small := peopleEntry(t, 20, peopleFace(peopleModel, 0.1, 0.04, 1))
-	small.Fields["width"], small.Fields["height"] = float64(10000), float64(10000)
-	entries := append(peopleEntries(t)[:2], small)
+func peopleUnclear(value, width float64) map[string]any {
+	face := peopleFace(peopleModel, value, width, width)
+	face["clearness"] = 0.9249
+	return face
+}
+
+func TestAnUnclearFaceIsNoSeedButJoins(t *testing.T) {
+	unclear := peopleEntry(t, 20, peopleUnclear(0.1, 0.4))
+	entries := append(peopleEntries(t)[:2], unclear)
 	groups := new(faceMemory).group(entries)
-	if len(groups) != 1 || groups[0].seed == small || len(groups[0].members) != 3 {
-		t.Fatalf("group with small face = %v", groups)
+	if len(groups) != 1 || groups[0].seed == unclear || len(groups[0].members) != 3 {
+		t.Fatalf("group with an unclear face = %v", groups)
 	}
-	if _, found := groups[0].members[small]; !found {
-		t.Fatal("small face did not join")
+	if _, found := groups[0].members[unclear]; !found {
+		t.Fatal("unclear face did not join")
 	}
-	if groups := new(faceMemory).group([]*query.Entry{small}); len(groups) != 0 {
-		t.Fatalf("small face alone gives %d groups", len(groups))
+}
+
+// Returns the seed of each card a gallery of these photos shows.
+func cardSeeds(t *testing.T, raw ...[]json.RawMessage) []string {
+	t.Helper()
+	_, seeds := peopleCards(t, stateTestGallery(t, slices.Concat(raw...)))
+	return seeds
+}
+
+func peopleRaw(t *testing.T, first int, faces ...map[string]any) []json.RawMessage {
+	t.Helper()
+	var raw []json.RawMessage
+	for index, face := range faces {
+		raw = append(raw, peopleEntry(t, first+index, face).Raw)
 	}
-	groups = new(faceMemory).group([]*query.Entry{
-		small,
-		peopleEntry(t, 21, peopleFace(peopleModel, 0.2, 0.04, 1)),
-		peopleEntry(t, 22, peopleFace(peopleModel, 0.3, 0.04, 1)),
-	})
-	if len(groups) != 0 {
-		t.Fatalf("only small faces give %d groups", len(groups))
+	return raw
+}
+
+func TestOnlyAPersonWithAClearFaceHasACard(t *testing.T) {
+	blurred := peopleRaw(t, 1, peopleUnclear(0, 0.4), peopleUnclear(0, 0.4), peopleUnclear(0, 0.4))
+	if seeds := cardSeeds(t, blurred); len(seeds) != 0 {
+		t.Fatalf("cards = %v, want none without a clear face", seeds)
+	}
+	clear := peopleFace(peopleModel, 0, 0.02, 0.02)
+	clear["clearness"] = minClearness
+	want := []string{fmt.Sprintf("%040x.0", 9)}
+	if seeds := cardSeeds(t, blurred, peopleRaw(t, 9, clear)); !slices.Equal(seeds, want) {
+		t.Fatalf("cards = %v, want one seeded by the clear face %v", seeds, want)
+	}
+}
+
+// A group of the old model has no clearness and keeps the rule of 5% width.
+func TestTheOldFaceModelKeepsTheWidthRule(t *testing.T) {
+	for width, cards := range map[float64]int{0.05: 1, 0.04: 0} {
+		face := peopleFace("face-api", 0, width, width)
+		delete(face, "clearness")
+		if seeds := cardSeeds(t, peopleRaw(t, 1, face, face, face)); len(seeds) != cards {
+			t.Fatalf("width %v: cards = %v, want %d", width, seeds, cards)
+		}
+	}
+}
+
+func TestANamedPersonKeepsTheirCardWithoutAClearFace(t *testing.T) {
+	gallery := stateTestGallery(t, peopleRaw(t, 1,
+		peopleUnclear(0, 0.1), peopleUnclear(0, 0.2), peopleUnclear(0, 0.1)))
+	if counts, _ := peopleCards(t, gallery); len(counts) != 0 {
+		t.Fatalf("unnamed cards = %v", counts)
+	}
+	first := fmt.Sprintf("%040x", 1)
+	name := func(id, action string) {
+		t.Helper()
+		_, err := gallery.acceptEvent(events.Event{
+			Type: "userAction", ID: id, TargetIDs: []string{first},
+			Actions: []events.Action{{Action: action, Value: "person/Anna"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	name("name", "addTag")
+	counts, seeds := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{3}) || seeds[0] != fmt.Sprintf("%040x.0", 2) {
+		t.Fatalf("named cards = %v %v, want one of 3", counts, seeds)
+	}
+	name("unname", "removeTag")
+	if counts, _ := peopleCards(t, gallery); len(counts) != 0 {
+		t.Fatalf("cards after the name is gone = %v", counts)
+	}
+}
+
+func TestACardKeepsItsSeedWhenAHiddenGroupAbsorbsIt(t *testing.T) {
+	card := peoplePhotos(t, 1, 0.1, 0, 0, 0)
+	var unclear []map[string]any
+	for range 4 {
+		unclear = append(unclear, peopleUnclear(1.1, 0.3))
+	}
+	gallery := stateTestGallery(t, slices.Concat(card, peopleRaw(t, 4, unclear...)))
+	_, before := peopleCards(t, gallery)
+	reloadPhotos(t, gallery, card, peopleRaw(t, 4, unclear...), peopleRaw(t, 9, peopleUnclear(0.6, 0.3)))
+	counts, after := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{8}) || !slices.Equal(after, before) {
+		t.Fatalf("cards = %v seeds %v, want 8 photos and seed %v", counts, after, before)
 	}
 }
 

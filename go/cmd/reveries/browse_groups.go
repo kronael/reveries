@@ -23,17 +23,18 @@ type browseCover struct {
 
 type browseGroup struct {
 	browseRow
-	Kind      string        `json:"kind"`
-	Covers    []browseCover `json:"covers"`
-	Face      string        `json:"face,omitempty"` // <photo>.<face>, pictured at files/faces/
-	identity  string
-	newest    string
-	points    float64
-	stills    []*entryMetadata
-	last      *entryMetadata
-	face      *entryMetadata
-	faceIndex int
-	faceArea  float64
+	Kind          string        `json:"kind"`
+	Covers        []browseCover `json:"covers"`
+	Face          string        `json:"face,omitempty"` // <photo>.<face>, pictured at files/faces/
+	identity      string
+	newest        string
+	points        float64
+	stills        []*entryMetadata
+	last          *entryMetadata
+	face          *entryMetadata
+	faceIndex     int
+	faceClearness float64
+	faceArea      float64
 }
 
 func browseTag(name string) (kind, title string) {

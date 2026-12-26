@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/kronael/reveries/go/internal/events"
@@ -140,6 +141,68 @@ func TestAListOfOnePersonHasTheirNameAndFace(t *testing.T) {
 		if page := list(text); page.Face != "" {
 			t.Fatalf("%q has face %s", text, page.Face)
 		}
+	}
+}
+
+// The clearest face wins over a larger one, and a wider face only breaks a tie.
+func TestACardAndItsListShowTheClearestFace(t *testing.T) {
+	var raw []json.RawMessage
+	for index, face := range []struct{ width, clearness float64 }{
+		{0.3, 0.93}, {0.1, 0.95}, {0.15, 0.95}, {0.5, 0},
+	} {
+		shown := peopleFace(peopleModel, 0, face.width, face.width)
+		shown["clearness"] = face.clearness
+		entry := peopleEntry(t, index+1, shown)
+		entry.Fields["previews"] = []string{fmt.Sprintf("ab/cd/%d-image-preview-1280.jpg", index)}
+		encoded, err := json.Marshal(entry.Fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw = append(raw, encoded)
+	}
+	gallery := stateTestGallery(t, raw)
+	want := fmt.Sprintf("%040x.0", 3)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people&section=all", &page)
+	if len(page.Groups) != 1 || page.Groups[0].Face != want || page.Groups[0].Covers[0].ID+".0" != want {
+		t.Fatalf("cards = %+v, want the face %s", page.Groups, want)
+	}
+	var list searchPage
+	searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(page.Groups[0].Query), &list)
+	if list.Face != want || list.Total != 4 {
+		t.Fatalf("list face = %s of %d, want %s of 4", list.Face, list.Total, want)
+	}
+}
+
+// A database from before faces had a clearness keeps its named people, and
+// the next import brings the other cards back.
+func TestAnOlderDatabaseGetsItsCardsAtTheNextImport(t *testing.T) {
+	photos := func(clearness any) []json.RawMessage {
+		var raw []json.RawMessage
+		for index, value := range []float64{0, 0, 0, 3, 3, 3} {
+			face := peopleFace(peopleModel, value, 0.1, 0.1)
+			if face["clearness"] = clearness; clearness == nil {
+				delete(face, "clearness")
+			}
+			raw = append(raw, peopleEntry(t, index+1, face).Raw)
+		}
+		return raw
+	}
+	gallery := stateTestGallery(t, photos(nil))
+	if _, err := gallery.acceptEvent(events.Event{
+		Type: "userAction", ID: "name", TargetIDs: []string{fmt.Sprintf("%040x", 4)},
+		Actions: []events.Action{{Action: "addTag", Value: "person/Anna"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	counts, before := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{3}) || gallery.snapshot().names[0] != "Anna" {
+		t.Fatalf("older database: cards = %v, want Anna's only", counts)
+	}
+	reloadPhotos(t, gallery, photos(0.95))
+	counts, after := peopleCards(t, gallery)
+	if !slices.Equal(counts, []int{3, 3}) || !slices.Contains(after, before[0]) {
+		t.Fatalf("after the import: cards = %v %v, want two with seed %v", counts, after, before)
 	}
 }
 

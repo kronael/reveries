@@ -791,11 +791,18 @@ A load adds at most 200 faces, so the gallery opens at once. The
 slower until none is left, and then tells open browsers to refresh. Until then
 People shows the cards of the largest faces.
 
-A group with three or more photos and a face at least 5% of the image wide is
-listed. Its seed is its largest such face and stays the seed while it is in the
-group, also when a larger group without a seed absorbs it. Narrower faces can
-still join a group. The face search of any face of a group opens that group. The
-card counts visible members.
+A group of three or more photos gets a card when one of its faces is clear: a
+[clearness](#people-adds-faces-to-groups) of at least 0.925. Faces of the
+`face-api` model have no five points, so there a face at least 5% of the image
+wide counts as clear. A group that somebody [named](#names-and-merges) keeps its
+card without a clear face, while it has a face at least 5% wide. Other faces
+still join a group.
+
+The seed of a card is its largest clear face, or else its largest face 5% wide.
+It stays the seed while it is in the group, also when a larger group without a
+clear face absorbs it. The face search of any face of a card opens that group,
+and the card counts visible members. A group without a card is searched like a
+single face.
 
 #### How long grouping takes
 
@@ -807,29 +814,29 @@ face with every group. A new tag waits for the running step.
 
 #### How often groups mix people
 
-The SFace sample contains 1,411 faces of 45 people and 239 strangers. "Mixed"
-counts cards with two people. A wrong face appears on another person's card. The
-gallery uses the last row: join at 0.8, merge at 0.92, 200 faces at a time. "One
-pass" uses the same limits on all faces at once. Two people on one card are
-worse than one person on two, so the merge limit is 0.92 and not 0.95.
+Measured on 272 people in 34 public event albums of the PIPA set, 2,734 photos
+with faces. "Before" lists every group with a face 5% of the picture wide, shows
+its largest face and lets one photo put two faces on a card. The limits of 0.8
+and 0.92 are the same in both columns.
 
-| Method | Cards | Per person | Mixed | Wrong faces |
-| --- | ---: | ---: | ---: | ---: |
-| One seed | 81 | 1.62 | 47 | 12.1% |
-| One pass | 55 | 1.22 | 3 | 0.8% |
-| Merge at 0.95 | | 1.11 | | 2.1% |
-| Join and merge at 0.92 | | 1.24 | | 1.3% |
-| Join at 0.95 without merging | | 1.24 | | 2.0% |
-| Batches of 200 | 52 | 1.16 | 4 | 2.1% |
+| | Before | With both rules |
+| --- | ---: | ---: |
+| Cards | 592 | 423 |
+| Cards per person | 1.39 | 1.09 |
+| Cards that clearly mix people | 21 | 5 |
+| Covers judged clear and frontal | 30 of 60 | 48 of 55 |
+| Labelled faces on no card | 23% | 29% |
+| People with a card | 242 | 227 |
 
-The single seed count includes eight stranger cards. One pass leaves 4.3%
-of faces off all cards. There are no measurements for `face-api`.
-Age differences make matching harder. On FG-NET, 998 faces of 82 people,
-19 of 129 cards mix two people.
+Of the 242 people with a card before, 24 lose it and 9 others gain one. In a
+family album with children, 589 photos of 26 people, the faces on a wrong
+person's card fall from 24% to 1.5%. The covers were judged by one person.
+Brothers, sisters and babies who never share a photo can still share a card.
+About one person in 13 has two. There are no measurements for `face-api`.
 
 #### Names and merges
 
-A listed face group takes its name from the
+A face group takes its name from the
 `person/<name>` tag carried by the most members. Names match without case. A tie leaves the group unnamed. The spelling carried by the most members
 wins, with bytewise order breaking a spelling tie. The other members receive
 a derived `addTag` before the events file applies. A stored `removeTag` of
@@ -868,8 +875,9 @@ the viewer sees gives a person one point divided by its detected
 faces. Ties go by photo count, then card key.
 The card appears only if the viewer can see the seed photo. A named group uses
 its `person/<name>` card. The card's `face` names, as `<photo>.<n>`, the
-largest matching face among visible members, and the browser shows it from
-[`/files/faces/`](#gallery-data). A named card without a face has its covers only.
+clearest matching face among visible members, the larger one in a tie. The
+browser shows it from [`/files/faces/`](#gallery-data), on the card and in the
+bar of the person's list. A named card without a face has its covers only.
 
 Name this person sends one ordinary `addTag person/<name>` event for the
 loaded photos of a face search. Giving two groups the same name combines

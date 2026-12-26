@@ -18,6 +18,7 @@ type galleryGeneration struct {
 	baseEntries   []*query.Entry
 	placedEntries []*query.Entry
 	groups        []*faceGroup
+	allGroups     []*faceGroup
 	peopleMerges  *personIndex
 	journeys      []events.Event
 	names         []string
@@ -77,7 +78,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		return err
 	}
 	return gallery.projectLocked(generation.header, generation.baseEntries, generation.placedEntries,
-		generation.trash.baseEntries, generation.groups, generation.journeys)
+		generation.trash.baseEntries, generation.allGroups, generation.journeys)
 }
 
 func (gallery *Gallery) groupWaitingFaces() error {
@@ -111,8 +112,8 @@ func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, tra
 	if err != nil {
 		return err
 	}
-	names := personNames(groups, entries)
-	if derived := personEvents(groups, names, entries, source); len(derived) > 0 {
+	cards, names := cardGroups(groups, personNames(groups, entries))
+	if derived := personEvents(cards, names, entries, source); len(derived) > 0 {
 		entries, err = query.ProjectEvents(placed, slices.Concat(journeys, derived, source))
 		if err != nil {
 			return err
@@ -122,7 +123,8 @@ func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, tra
 	if err != nil {
 		return err
 	}
-	generation := newGeneration(header, base, entries, source, groups, names)
+	generation := newGeneration(header, base, entries, source, cards, names)
+	generation.allGroups = groups
 	generation.eventsVersion = version
 	generation.placedEntries = placed
 	generation.journeys = journeys

@@ -47,8 +47,9 @@ func TestPeopleMergeSurvivesRegroupAndUndo(t *testing.T) {
 	}
 	list := func() []browseGroup { return read(alicePass, "&section=undated").Groups }
 	groups := list()
-	if len(groups) != 2 {
-		t.Fatalf("before merge: %d groups", len(groups))
+	// Both hold the shared photo; a merge by hand may join them all the same.
+	if len(groups) != 2 || groups[0].Count+groups[1].Count != 11 {
+		t.Fatalf("before merge: %+v", groups)
 	}
 	form := url.Values{"left": {groups[0].Key}, "right": {groups[1].Key}}
 	if status := change("", form); status != 401 {
