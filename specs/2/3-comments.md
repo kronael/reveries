@@ -66,7 +66,7 @@ address or a gallery without users, writes a comment with no `user`. The
 gate names a user only after a session or the Basic credentials verify them,
 so the author is never an unchecked name. A share link shows no
 comments: the entry route under `/share/{token}/` omits them and the share
-surface has editing disabled (`go/internal/server/social_meta_tags.go:154-170`).
+surface has editing disabled (`shareSession`, `go/cmd/reveries/webapp.go`).
 A remark meant for the family is not part of a photo handed to a link, and a
 named recipient of a share is a gallery user who reads comments through
 their own filter.
@@ -141,11 +141,8 @@ reads comments through `events.Comments`.
 | `POST /api/speech` | Body `audio/*`, at most 2 MiB; forwarded to `server.speech.url` + `/transcribe` with the same content type; the answer is passed through. No `server.speech.url` is 503 `speech_unconfigured`; an unreachable or late service is 502, as `/text-embed` answers |
 | `server.speech.url`, `server.speech.timeout` | The service base URL and the forward timeout, default 60 seconds; both in `schema/server.schema.json` |
 
-Without `server.speech.url` the server appends `dictate` to
-`pages.mediaView.disabled` in the injected state
-(`appendDisabled`, `go/internal/server/social_meta_tags.go:172`), and the
-Dictate button is absent. The flag joins `MediaViewDisableFlags`
-(`packages/webapp/webapp.schema.json:85-96`).
+With `server.speech.url` set the server sets `speech` in the injected state;
+without it the Dictate button is absent.
 
 MCP reads comments for free: `get_entry` calls the entry route
 (ARCHITECTURE.md, In-process MCP). Writing one through MCP is deferred.
@@ -296,15 +293,12 @@ file apply its tags and skip the comment lines.
 - `go/internal/server/text_embed.go` — `forward`: the proxy `/api/speech`
   reuses.
 - `go/cmd/reveries/routes.go` — `routes()`: `/api/speech`.
-- `go/cmd/reveries/webapp.go` — the webapp state and the `dictate` flag.
+- `go/cmd/reveries/webapp.go` — the webapp state and `speech`.
 - `go/cmd/reveries/config.go`, `schema/server.schema.json` — `server.speech`.
-- `go/internal/server/social_meta_tags.go` — `appendDisabled`; the share
-  state the entry route checks.
 - `packages/webapp/src/single/Details.tsx` — the Comments section and the
   form.
 - `packages/webapp/src/api/api.ts`, `packages/webapp/src/api/models.ts` —
   `pushEvent`, the speech request, the event and comment types.
-- `packages/webapp/webapp.schema.json` — `MediaViewDisableFlags`.
 - `inference-api/main.py`, `inference-api/services.py`,
   `inference-api/routes.py`, `inference-api/config.py`,
   `inference-api/download_models.py`, `inference-api/Dockerfile`,

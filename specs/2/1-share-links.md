@@ -91,6 +91,6 @@ Revocation cannot remove files the recipient already downloaded.
    without a cookie. The session sees only wedding entries in search and gets
    404 for another entry's file.
 3. That session gets 403 for event writes and account pages. Its webapp state
-   has no `user` and includes `edit` in `disabled`.
+   has no `user` and has `shareSession` set.
 4. Removing the link clears the token and challenges the old session cookie.
    The old link is invalid; deleting the share user also ends access.

@@ -75,9 +75,7 @@ photo data; later runs read the files and make no request. For Docker, use
 `$REVERIES_DATA/.config/reveries/geonames`. Extraction fails at start when the
 download fails. Within 25 km the place with the most inhabitants per squared
 distance wins, and administrative quarters (`PPLX`) are skipped. Setting `geonames: ''`
-turns place names off. Setting
-`extractor.geoReverse.url` to a Nominatim-compatible server sends each photo's
-coordinates there instead, one request per second. Photos named before keep
+turns place names off. Photos named before keep
 their names, so one city can appear under two names. Near the poles and across
 the date line, a place up to 25 km away can be missed.
 

@@ -206,7 +206,7 @@ gate and every other route behind it. A gallery without users has no gate.
 | `GET /api/suggest.json?browse=users` | Users rows with their tag cards; 400 without a signed-in user | [Users browse](go/cmd/reveries/browse_users.go) |
 | `GET /api/entry/{id}` | Returns one visible entry without vector payloads, with ready tag queries, and its `dayQuery` when it has a date | [entry handler](go/cmd/reveries/entry.go) |
 | `GET /files/<artifact>` | Serves a regular file below storage with path checks and range support | [file handler](go/cmd/reveries/files.go), [secure file helper](go/internal/server/serve_file.go) |
-| `GET /api/sources` | Lists downloadable sources and serves allowed originals | [source handler](go/cmd/reveries/sources.go) |
+| `GET /api/sources/<index>/<file>` | Serves an allowed original of a downloadable source | [source handler](go/cmd/reveries/sources.go) |
 | `POST /api/zip` | Streams the visible query results or selected photos as a password-protected zip of downloadable originals | [zip handler](go/cmd/reveries/zip.go) |
 | `GET /api/move`, `POST /api/move` | List the folders of the writable sources, or move the photos `id` into `folder`; 403 unless the user is an admin and a source is writable, 409 with the reason when the move is refused | [move handler](go/cmd/reveries/move.go) |
 | `GET /api/plugins.json` | Reports compiled extensions and HTTP service status | [plugin handler](go/cmd/reveries/plugins_http.go) |
@@ -313,8 +313,8 @@ without a password or provider sign-in. It returns 303 to
 404 with "This share link is not valid" and sets no session cookie.
 The token has no expiry. Opening a valid link starts a fresh session.
 A share user's event writes return 403 with "A share link cannot change tags".
-Account routes also return 403. Its browser page state omits `user` and adds
-`edit` to `disabled`, hiding Account and Use as my picture and disabling editing.
+Account routes also return 403. Its browser page state omits `user` and sets
+`shareSession`, which hides Account and Use as my picture and disables editing.
 
 - A session names its user only while that user is still listed. A Basic
   header names a user only when the password matches, so a wrong name from an
@@ -370,7 +370,7 @@ photo link shows no hidden photo either: hiding the photo closes the link, and a
 | --- | --- |
 | `/api/search.json`, `/api/database.json`, `/api/suggest.json` | Absent from items, totals and counts |
 | `/api/entry/{id}`, MCP `get_entry` | 404, MCP error |
-| `/files/<name>`, `/view/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
+| `/files/<name>` | 404; the entry id comes from the storage name, and a name of another shape names no entry |
 | `/api/sources/<index>/<file>` | 404 |
 | `/api/zip` | Left out of the archive |
 | `GET /api/events.json`, `GET /api/events/stream` | An event with any hidden target is left out |
@@ -686,7 +686,7 @@ size` per query, measured with real weights in
 
 The browser requests OpenStreetMap tiles for maps. Reverse geocoding reads a
 local GeoNames extract, downloaded on the first extraction and never again, and
-sends coordinates over the network only when `extractor.geoReverse.url` is set. Python inference has no gallery auth layer, so operators must keep
+sends no coordinates over the network. Python inference has no gallery auth layer, so operators must keep
 inference services on a private address.
 
 ## Events and tags
@@ -1086,10 +1086,9 @@ years; the browser sends its own date.
 ## Extension model
 
 Go extensions are compiled packages. They register extractor, database, or
-query behavior in deterministic dependency and order sequence. The process
-does not load runtime `.so` files or backend JavaScript modules. See the
-[compiled registry](go/internal/plugins/compiled.go) and
-[dependency resolver](go/internal/plugins/resolve.go).
+query behavior in a deterministic registration order. The process does not load
+runtime `.so` files or backend JavaScript modules. See the
+[compiled registry](go/internal/plugins/compiled.go).
 
 Plugin and inference clients resolve the configured host and require every address
 to be loopback, RFC 1918 IPv4, or IPv6 unique-local. They dial a validated IP
@@ -1097,8 +1096,7 @@ directly and apply the same rule to redirects. Link-local destinations are
 excluded because they can expose host infrastructure services. Reveries fetches `GET /plugin.json`
 and each declared extraction schema in parallel across up to eight services.
 Discovery has a five-second limit per service, shortened by a lower configured
-timeout. Registration follows configuration order, and dependency resolution
-orders the accepted plugins for execution. Reveries rebuilds a malformed
+timeout. Plugins register and run in configuration order. Reveries rebuilds a malformed
 descriptor cache from the configured URLs.
 
 A service with no descriptor, fetched or cached, at server start stays pending.
