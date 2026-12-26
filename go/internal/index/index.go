@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -102,6 +103,8 @@ type Result struct {
 	Index         File
 	Journal       *Journal
 	LimitExceeded bool
+	// Kept says that the source holds nothing and its entries stay.
+	Kept bool
 }
 
 func Update(ctx context.Context, directory, filename string, options Options) (Result, error) {
@@ -146,6 +149,13 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 			fmt.Fprintln(os.Stderr, message)
 		}
 	}
+	kept, err := unmounted(root, entries, current.Data)
+	if err != nil {
+		return Result{}, fmt.Errorf("read source %s: %w", directory, err)
+	}
+	if kept {
+		entries = current.Data
+	}
 	entries, changes := merge(current.Data, entries)
 	if options.Checksum {
 		if err := checksumEntries(ctx, base, entries, now(options)); err != nil {
@@ -171,16 +181,26 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 		if err := writeJSONGzip(JournalFilename(filename, options.Journal), journal); err != nil {
 			return Result{}, err
 		}
-		return Result{Index: current, Journal: &journal, LimitExceeded: exceeded}, nil
+		return Result{Index: current, Journal: &journal, LimitExceeded: exceeded, Kept: kept}, nil
 	}
 	if exists && current.Base == base && emptyChanges(changes) {
-		return Result{Index: current, LimitExceeded: exceeded}, nil
+		return Result{Index: current, LimitExceeded: exceeded, Kept: kept}, nil
 	}
 	result := File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: entries}
 	if err := Write(filename, result); err != nil {
 		return Result{}, err
 	}
-	return Result{Index: result, LimitExceeded: exceeded}, nil
+	return Result{Index: result, LimitExceeded: exceeded, Kept: kept}, nil
+}
+
+// unmounted says whether the folder of a source holds nothing at all while its
+// index lists files. A disk that is not mounted looks like this.
+func unmounted(root string, found, known []Entry) (bool, error) {
+	if len(found) > 0 || !slices.ContainsFunc(known, func(entry Entry) bool { return entry.IsFile }) {
+		return false, nil
+	}
+	items, err := os.ReadDir(root)
+	return err == nil && len(items) == 0, err
 }
 
 func Read(filename string) (File, bool, error) {

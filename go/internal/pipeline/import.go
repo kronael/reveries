@@ -52,6 +52,8 @@ type ImportResult struct {
 type importBatchResult struct {
 	ImportResult
 	hasMore bool
+	// kept names the sources that hold nothing.
+	kept []string
 }
 
 // Import publishes the database and commits online index journals after each
@@ -81,8 +83,13 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 
 	var result ImportResult
 	failed := 0
-	for {
+	for first := true; ; first = false {
 		batch, err := importBatch(ctx, options)
+		if first && options.Logf != nil {
+			for _, directory := range batch.kept {
+				options.Logf("Source %s holds nothing, is its disk mounted? Its photos stay in the gallery", directory)
+			}
+		}
 		if err != nil {
 			return batch.ImportResult, err
 		}
@@ -165,6 +172,9 @@ func doImport(ctx context.Context, options ImportOptions, journal string) (impor
 		result.Indexed += len(updated.Journal.Data.Adds) + len(updated.Journal.Data.Changes) + len(updated.Journal.Data.Removes)
 		result.hasMore = result.hasMore || updated.LimitExceeded
 		updatedIndices = append(updatedIndices, source.IndexFile)
+		if updated.Kept {
+			result.kept = append(result.kept, source.Directory)
+		}
 	}
 	extractOptions := options.Extractor
 	extractOptions.IndexFiles = updatedIndices

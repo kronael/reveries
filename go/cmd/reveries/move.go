@@ -133,6 +133,12 @@ func moveFiles(dir string, photos []string, folder string) error {
 		}
 		return moveTogether(root, photos, folder)
 	}
+	// A disk that is not mounted must get no Trash folder.
+	for _, photo := range photos {
+		if _, err := root.Lstat(photo); err != nil {
+			return fmt.Errorf("%s is no longer there: %w", photo, err)
+		}
+	}
 	if err := prepareTrash(root); err != nil {
 		return err
 	}

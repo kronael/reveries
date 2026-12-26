@@ -1,14 +1,5 @@
 ## Open
 
-### RV261 — A source disk that is not mounted drops its photos from the database (2026-12-26)
-
-A source folder that is an empty mount point reads as a folder without photos,
-so all of them leave the database until the disk is back. Previews, events and
-names stay.
-
-- **Severity:** low
-- **Status:** open, no fix yet: a person may also empty a folder on purpose.
-
 ### RV262 — Zoom on a photo in Trash asks for an original the server refuses (2026-12-26)
 
 The viewer loads the original of a downloadable source when zoomed

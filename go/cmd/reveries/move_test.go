@@ -518,3 +518,14 @@ func TestAPhotoWithACopyOutsideTrashStaysWithoutTheTrashedCopy(t *testing.T) {
 		t.Errorf("suggestions = %s", body)
 	}
 }
+
+// A folder in a source that holds nothing would read as a deletion of all.
+func TestMoveToTrashWritesNothingWhenThePhotosAreGone(t *testing.T) {
+	dir := t.TempDir()
+	if err := moveFiles(dir, []string{"a.jpg"}, trashFolder); err == nil {
+		t.Error("the move of a photo that is gone succeeded")
+	}
+	if tree := readTree(t, dir); tree != "" {
+		t.Errorf("tree = %s", tree)
+	}
+}

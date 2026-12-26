@@ -172,6 +172,9 @@ webapp:
 This development example is an open instance because it has no `server.auth`
 users. Caption generation is deferred.
 
+A source folder that holds nothing at all is taken for a disk that is not mounted,
+so its photos stay in the gallery; if you emptied it on purpose, put any file into it.
+
 The inference service also reads the text in a photo, for search and Details. After an
 upgrade, the next import reads the photos already in the gallery, which can take hours on a
 small computer. `extractor.apiServer.disable: [textRecognition]` turns this off.
