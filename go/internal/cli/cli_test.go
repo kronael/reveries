@@ -812,24 +812,11 @@ func TestConfigLookupSkipsUnsetSources(t *testing.T) {
 			t.Errorf("unset source %s was searched", file)
 		}
 	}
-
-	// The system directory is not searched on Windows.
-	windows := ConfigLookupFiles(ConfigLookup{
-		WorkingDir: `C:\work`, GalleryDir: `C:\gallery`, HomeDir: `C:\home`, Windows: true,
-	})
-	for _, file := range windows {
-		if strings.HasPrefix(file, "/etc") {
-			t.Errorf("the system directory was searched on windows: %s", file)
-		}
-	}
 }
 
-func TestDefaultDirectoriesFollowThePlatform(t *testing.T) {
-	if got := DefaultConfigDir("/home/tester", false); got != "/home/tester/.config/reveries" {
+func TestDefaultConfigDir(t *testing.T) {
+	if got := DefaultConfigDir("/home/tester"); got != "/home/tester/.config/reveries" {
 		t.Errorf("config dir = %q", got)
-	}
-	if got := DefaultConfigDir(`C:\home`, true); got != `C:\home/reveries/config` {
-		t.Errorf("windows config dir = %q", got)
 	}
 }
 

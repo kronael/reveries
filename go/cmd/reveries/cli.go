@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	gostd "runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -817,7 +816,6 @@ func commandConfig(
 			WorkingDir: runtime.workingDir,
 			GalleryDir: runtime.galleryDir,
 			HomeDir:    runtime.homeDir,
-			Windows:    gostd.GOOS == "windows",
 		},
 		func(file string) bool {
 			info, err := os.Stat(file)

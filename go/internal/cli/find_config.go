@@ -17,14 +17,10 @@ type ConfigLookup struct {
 	WorkingDir string
 	GalleryDir string
 	HomeDir    string
-	Windows    bool
 }
 
 // DefaultConfigDir is where a configuration lives when none is configured.
-func DefaultConfigDir(homeDir string, windows bool) string {
-	if windows {
-		return filepath.Join(homeDir, "reveries", "config")
-	}
+func DefaultConfigDir(homeDir string) string {
 	return filepath.Join(homeDir, ".config", "reveries")
 }
 
@@ -41,8 +37,7 @@ func expandFiles(dir, configPrefix string) []string {
 //
 // The configured file wins, then the configured directory, then the working
 // directory, the gallery installation, the default configuration directory,
-// hidden files in the home directory, and finally the system directory, which
-// only exists away from Windows.
+// hidden files in the home directory, and finally /etc.
 func ConfigLookupFiles(lookup ConfigLookup) []string {
 	files := []string{}
 	if lookup.ConfigFile != "" {
@@ -53,11 +48,9 @@ func ConfigLookupFiles(lookup ConfigLookup) []string {
 	}
 	files = append(files, expandFiles(lookup.WorkingDir, "")...)
 	files = append(files, expandFiles(lookup.GalleryDir, "")...)
-	files = append(files, expandFiles(DefaultConfigDir(lookup.HomeDir, lookup.Windows), "")...)
+	files = append(files, expandFiles(DefaultConfigDir(lookup.HomeDir), "")...)
 	files = append(files, expandFiles(lookup.HomeDir, ".")...)
-	if !lookup.Windows {
-		files = append(files, expandFiles(filepath.Join("/", "etc"), "")...)
-	}
+	files = append(files, expandFiles(filepath.Join("/", "etc"), "")...)
 	return files
 }
 
