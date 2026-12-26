@@ -261,7 +261,7 @@ func TestQueryExecutorReportsEachFailingPhase(t *testing.T) {
 
 	_, err := NewQueryExecutor().Execute(context.Background(), entries, "(", queryContextOf(ignore))
 	var queryErr *QueryError
-	if !errors.As(err, &queryErr) || queryErr.Message != "Failed to parse query '(': Error: Empty results for query (" {
+	if !errors.As(err, &queryErr) || queryErr.Message != "Failed to parse query '(': Error: the query ends too early" {
 		t.Errorf("parse error = %v", err)
 	}
 

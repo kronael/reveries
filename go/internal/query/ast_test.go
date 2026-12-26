@@ -5,29 +5,20 @@ import (
 	"testing"
 )
 
-func TestASTFactoriesMatchTypeScriptFieldOrder(t *testing.T) {
+func TestASTFactories(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name string
-		node *Node
-		want string
-	}{
-		{"or", OrAST([]*Node{ValueAST("a"), ValueAST("b", 2)}, 1), `{"type":"or","value":[{"type":"value","value":"a","col":0},{"type":"value","value":"b","col":2}],"col":1}`},
-		{"and default col", AndAST([]*Node{}), `{"type":"and","value":[],"col":0}`},
-		{"comparison", ComparisonAST("size", ">=", ValueAST("10"), 3), `{"type":"cmp","key":"size","op":">=","value":{"type":"value","value":"10","col":0},"col":3}`},
+	or := OrAST([]*Node{ValueAST("a"), ValueAST("b", 2)}, 1)
+	if or.Type != "or" || or.Col != 1 || len(childrenOf(or)) != 2 {
+		t.Fatalf("or = %#v", or)
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := marshalJSON(test.node)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != test.want {
-				t.Fatalf("marshal mismatch\n got: %s\nwant: %s", got, test.want)
-			}
-		})
+	and := AndAST([]*Node{})
+	if and.Type != "and" || and.Col != 0 || len(childrenOf(and)) != 0 {
+		t.Fatalf("and = %#v", and)
+	}
+	cmp := ComparisonAST("size", ">=", ValueAST("10"), 3)
+	if cmp.Type != "cmp" || cmp.Key != "size" || cmp.Operation != ">=" || cmp.Col != 3 {
+		t.Fatalf("cmp = %#v", cmp)
 	}
 }
 

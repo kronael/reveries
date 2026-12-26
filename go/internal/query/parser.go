@@ -11,11 +11,10 @@ type ParseErrorKind string
 const (
 	ParseErrorSyntax ParseErrorKind = "syntax"
 	ParseErrorLexer  ParseErrorKind = "lexer"
-	ParseErrorEmpty  ParseErrorKind = "empty-results"
-	ParseErrorLimit  ParseErrorKind = "too-complex"
+	ParseErrorLimit  ParseErrorKind = "too-long"
 )
 
-const maxParseStates = 50_000
+const maxQueryLength = 8192
 
 type ParseError struct {
 	Kind      ParseErrorKind
@@ -39,336 +38,316 @@ var emptyQuery = &Node{
 	Col:      0,
 }
 
-func Parse(text string) (*Node, error) {
-	results, err := ParseAll(text)
-	if err != nil {
-		return nil, err
+type parser struct {
+	tokens []*Token
+	at     int
+}
+
+type syntaxError struct {
+	message string
+	offset  int
+	token   *Token
+}
+
+// Parse reads a query by recursive descent: one function for each rule.
+func Parse(text string) (node *Node, err error) {
+	if len(text) > maxQueryLength {
+		return nil, &ParseError{Kind: ParseErrorLimit, Message: "query too long"}
 	}
-	return results[len(results)-1], nil
-}
-
-func ParseAll(text string) ([]*Node, error) {
-	if javascriptTrimmedEmpty(text) {
-		return []*Node{emptyQuery}, nil
+	if strings.TrimFunc(text, func(r rune) bool { return unicode.IsSpace(r) || r == '\ufeff' }) == "" {
+		return emptyQuery, nil
 	}
-	parser := newEarleyParser(queryGrammar(), text)
-	results, err := parser.feed()
-	if err != nil {
-		return nil, err
-	}
-	if len(results) == 0 {
-		return nil, &ParseError{
-			Kind:    ParseErrorEmpty,
-			Message: "Empty results for query " + text,
-		}
-	}
-	nodes := make([]*Node, len(results))
-	for index, result := range results {
-		nodes[index] = result.(*Node)
-	}
-	return nodes, nil
-}
-
-func javascriptTrimmedEmpty(text string) bool {
-	return len(strings.TrimFunc(text, func(value rune) bool {
-		return unicode.IsSpace(value) || value == '\ufeff'
-	})) == 0
-}
-
-type symbol struct {
-	name     string
-	terminal bool
-}
-
-func nonterminal(name string) symbol {
-	return symbol{name: name}
-}
-
-func terminal(name string) symbol {
-	return symbol{name: name, terminal: true}
-}
-
-type postprocess func([]any, int) any
-
-type rule struct {
-	name        string
-	symbols     []symbol
-	postprocess postprocess
-}
-
-func (rule *rule) display(cursor int) string {
-	left := make([]string, cursor)
-	for index := 0; index < cursor; index++ {
-		left[index] = rule.symbols[index].shortDisplay()
-	}
-	right := make([]string, len(rule.symbols)-cursor)
-	for index := cursor; index < len(rule.symbols); index++ {
-		right[index-cursor] = rule.symbols[index].shortDisplay()
-	}
-	return rule.name + " → " + strings.Join(left, " ") + " ● " + strings.Join(right, " ")
-}
-
-func (symbol symbol) shortDisplay() string {
-	if symbol.terminal {
-		return "%" + symbol.name
-	}
-	return symbol.name
-}
-
-type grammar struct {
-	rules  []*rule
-	start  string
-	byName map[string][]*rule
-}
-
-func newGrammar(rules []*rule, start string) *grammar {
-	grammar := &grammar{rules: rules, start: start, byName: map[string][]*rule{}}
-	for _, rule := range rules {
-		grammar.byName[rule.name] = append(grammar.byName[rule.name], rule)
-	}
-	return grammar
-}
-
-type wantedStates struct {
-	states []*state
-}
-
-type state struct {
-	rule      *rule
-	dot       int
-	reference int
-	wantedBy  *wantedStates
-	complete  bool
-	data      any
-	children  []any
-}
-
-func newState(rule *rule, dot, reference int, wantedBy *wantedStates) *state {
-	return &state{
-		rule: rule, dot: dot, reference: reference, wantedBy: wantedBy,
-		complete: dot == len(rule.symbols), data: []any{},
-	}
-}
-
-func (state *state) nextState(child any) *state {
-	next := newState(state.rule, state.dot+1, state.reference, state.wantedBy)
-	next.children = make([]any, len(state.children)+1)
-	copy(next.children, state.children)
-	next.children[len(state.children)] = child
-	if next.complete {
-		next.data = next.children
-	}
-	return next
-}
-
-func (state *state) finish() {
-	if state.rule.postprocess != nil {
-		state.data = state.rule.postprocess(state.data.([]any), state.reference)
-	}
-}
-
-type column struct {
-	grammar   *grammar
-	index     int
-	states    []*state
-	wants     map[string]*wantedStates
-	scannable []*state
-	completed map[string][]*state
-}
-
-func newColumn(grammar *grammar, index int) *column {
-	return &column{
-		grammar: grammar, index: index, wants: map[string]*wantedStates{},
-		completed: map[string][]*state{},
-	}
-}
-
-func (column *column) process(budget int) bool {
-	for index := 0; index < len(column.states); index++ {
-		if len(column.states) > budget {
-			return false
-		}
-		current := column.states[index]
-		if current.complete {
-			current.finish()
-			for wantedIndex := len(current.wantedBy.states) - 1; wantedIndex >= 0; wantedIndex-- {
-				column.complete(current.wantedBy.states[wantedIndex], current)
-			}
-			if current.reference == column.index {
-				column.completed[current.rule.name] = append(column.completed[current.rule.name], current)
-			}
-			continue
-		}
-
-		expected := current.rule.symbols[current.dot]
-		if expected.terminal {
-			column.scannable = append(column.scannable, current)
-			continue
-		}
-		wanted, ok := column.wants[expected.name]
-		if ok {
-			wanted.states = append(wanted.states, current)
-			for _, nullable := range column.completed[expected.name] {
-				column.complete(current, nullable)
-			}
-			continue
-		}
-		wanted = &wantedStates{states: []*state{current}}
-		column.wants[expected.name] = wanted
-		column.predict(expected.name, wanted)
-	}
-	return true
-}
-
-func (column *column) predict(name string, wantedBy *wantedStates) {
-	for _, rule := range column.grammar.byName[name] {
-		column.states = append(column.states, newState(rule, 0, column.index, wantedBy))
-	}
-}
-
-func (column *column) complete(left, right *state) {
-	column.states = append(column.states, left.nextState(right.data))
-}
-
-type earleyParser struct {
-	grammar *grammar
-	text    string
-	lexer   *lexer
-	table   []*column
-	current int
-	states  int
-}
-
-func newEarleyParser(grammar *grammar, text string) *earleyParser {
-	first := newColumn(grammar, 0)
-	first.wants[grammar.start] = &wantedStates{}
-	first.predict(grammar.start, first.wants[grammar.start])
-	first.process(maxParseStates)
-	return &earleyParser{
-		grammar: grammar,
-		text:    text,
-		lexer:   newLexer(text),
-		table:   []*column{first},
-		states:  len(first.states),
-	}
-}
-
-func (parser *earleyParser) feed() ([]any, error) {
+	p := &parser{}
+	lexer := newLexer(text)
 	for {
-		token, err := parser.lexer.next()
+		token, err := lexer.next()
 		if err != nil {
-			parser.table = append(parser.table, newColumn(parser.grammar, parser.current+1))
-			message := parser.reportErrorCommon(err.Error(), "input (lexer error)")
+			lexErr := err.(*lexerError)
 			return nil, &ParseError{
-				Kind: ParseErrorLexer, Message: message, Offset: parser.current, HasOffset: true,
+				Kind:      ParseErrorLexer,
+				Message:   lexErr.message,
+				Offset:    len(p.tokens),
+				HasOffset: true,
+				Token:     lexErr.token,
 			}
 		}
 		if token == nil {
 			break
 		}
-
-		current := parser.table[parser.current]
-		next := newColumn(parser.grammar, parser.current+1)
-		parser.table = append(parser.table, next)
-		for index := len(current.scannable) - 1; index >= 0; index-- {
-			state := current.scannable[index]
-			expected := state.rule.symbols[state.dot]
-			if expected.name == token.Type {
-				next.states = append(next.states, state.nextState(token))
+		p.tokens = append(p.tokens, token)
+	}
+	defer func() {
+		if failure, ok := recover().(syntaxError); ok {
+			node, err = nil, &ParseError{
+				Kind:      ParseErrorSyntax,
+				Message:   failure.message,
+				Offset:    failure.offset,
+				HasOffset: true,
+				Token:     failure.token,
 			}
 		}
-		if !next.process(maxParseStates - parser.states) {
-			return nil, &ParseError{Kind: ParseErrorLimit, Message: "query too complex"}
-		}
-		parser.states += len(next.states)
-		if len(next.states) == 0 {
-			message := parser.reportError(token)
-			return nil, &ParseError{
-				Kind: ParseErrorSyntax, Message: message, Offset: parser.current,
-				HasOffset: true, Token: token,
-			}
-		}
-		parser.current++
-	}
-	return parser.finish(), nil
+	}()
+	return p.query(), nil
 }
 
-func (parser *earleyParser) finish() []any {
-	last := parser.table[len(parser.table)-1]
-	results := make([]any, 0)
-	for _, state := range last.states {
-		if state.rule.name == parser.grammar.start && state.complete && state.reference == 0 {
-			results = append(results, state.data)
-		}
+func (p *parser) peek(ahead int) string {
+	if p.at+ahead < len(p.tokens) {
+		return strings.ToLower(p.tokens[p.at+ahead].Type)
 	}
-	return results
+	return ""
 }
 
-func (parser *earleyParser) reportError(token *Token) string {
-	display := token.Type + " token: " + jsonString(token.Value)
-	return parser.reportErrorCommon(formatTokenError(parser.text, token, "Syntax error"), display)
-}
-
-func (parser *earleyParser) reportErrorCommon(lexerMessage, tokenDisplay string) string {
-	lines := []string{lexerMessage}
-	last := parser.table[len(parser.table)-2]
-	expectant := make([]*state, 0)
-	for _, state := range last.states {
-		if !state.complete && state.rule.symbols[state.dot].terminal {
-			expectant = append(expectant, state)
+func (p *parser) take(kinds ...string) *Token {
+	kind := p.peek(0)
+	for _, want := range kinds {
+		if kind != "" && kind == strings.ToLower(want) {
+			p.at++
+			return p.tokens[p.at-1]
 		}
 	}
-	if len(expectant) == 0 {
-		lines = append(lines, "Unexpected "+tokenDisplay+". I did not expect any more input. Here is the state of my parse table:\n")
-		parser.displayStateStack(last.states, &lines)
+	if p.at == len(p.tokens) {
+		panic(syntaxError{message: "the query ends too early", offset: p.at})
+	}
+	token := p.tokens[p.at]
+	panic(syntaxError{
+		message: fmt.Sprintf("unexpected %q at column %d", token.Text, token.Col),
+		offset:  p.at,
+		token:   token,
+	})
+}
+
+func (p *parser) space() {
+	if p.peek(0) == "ws" {
+		p.at++
+	}
+}
+
+// after is the kind of the next token that is no space.
+func (p *parser) after() string {
+	if p.peek(0) == "ws" {
+		return p.peek(1)
+	}
+	return p.peek(0)
+}
+
+func (p *parser) query() *Node {
+	p.space()
+	query := &Node{Type: "query"}
+	if p.peek(0) != "order" {
+		value := p.terms()
+		query.Value, query.HasValue, query.Col = value, true, value.Col
+	}
+	if p.after() == "order" {
+		if query.HasValue {
+			p.take("ws")
+		}
+		query.OrderBy, query.HasOrderBy = p.order(), true
+		if !query.HasValue {
+			query.Col = query.OrderBy.Col
+		}
+	}
+	p.space()
+	if p.at < len(p.tokens) {
+		p.take()
+	}
+	return query
+}
+
+func (p *parser) order() *Node {
+	order := p.take("order")
+	p.space()
+	p.sameCase(order, p.take("by"))
+	p.take("ws")
+	node := &Node{Type: "orderBy", HasValue: true, Direction: false, HasDirection: true, Col: order.Col, Offset: order.Offset}
+	if count := p.peek(0); count == "count" {
+		function := p.take("count")
+		node.Value = &Node{Type: "orderFn", Function: function.Value, HasFunction: true, Value: p.argument().Value, HasValue: true, Col: function.Col}
 	} else {
-		lines = append(lines, "Unexpected "+tokenDisplay+". Instead, I was expecting to see one of the following:\n")
-		for _, current := range expectant {
-			stack := parser.buildFirstStateStack(current, nil)
-			if stack == nil {
-				stack = []*state{current}
+		key := p.take("identifier")
+		node.Value = valueText("orderKey", key.Value, key.Col)
+	}
+	if direction := p.after(); direction == "asc" || direction == "desc" {
+		p.take("ws")
+		node.Direction = strings.ToLower(p.take("asc", "desc").Value)
+	}
+	return node
+}
+
+func (p *parser) sameCase(left, right *Token) {
+	if (strings.ToUpper(left.Value) == left.Value) != (strings.ToUpper(right.Value) == right.Value) {
+		panic(syntaxError{
+			message: fmt.Sprintf("unexpected %q at column %d", right.Text, right.Col),
+			offset:  p.at - 1,
+			token:   right,
+		})
+	}
+}
+
+func (p *parser) argument() *Token {
+	p.space()
+	p.take("lparen")
+	p.space()
+	name := p.take("identifier")
+	p.space()
+	p.take("rparen")
+	return name
+}
+
+func (p *parser) terms() *Node {
+	values := []*Node{p.joined("or")}
+	for next := p.after(); p.peek(0) == "ws" && next != "ws" && next != "" && next != "order" && next != "rparen"; next = p.after() {
+		p.space()
+		values = append(values, p.joined("or"))
+	}
+	if len(values) == 1 {
+		return values[0]
+	}
+	return valueNodes("terms", values, values[0].Col)
+}
+
+func (p *parser) joined(word string) *Node {
+	operand := p.not
+	if word == "or" {
+		operand = func() *Node { return p.joined("and") }
+	}
+	left := operand()
+	for p.peek(0) == "ws" && p.peek(1) == word {
+		p.at += 2
+		p.take("ws")
+		left = valueNodes(word, []*Node{left, operand()}, left.Col)
+	}
+	return left
+}
+
+func (p *parser) not() *Node {
+	if p.peek(0) != "not" {
+		return p.expression()
+	}
+	not := p.take("not")
+	if p.after() == "lparen" {
+		p.space()
+		return valueNode("not", p.group().Value.(*Node), not.Col)
+	}
+	p.take("ws")
+	return valueNode("not", p.not(), not.Col)
+}
+
+func (p *parser) group() *Node {
+	open := p.take("lparen")
+	p.space()
+	inner := p.terms()
+	p.space()
+	p.take("rparen")
+	return valueNode("paren", inner, open.Col)
+}
+
+var comparisonKinds = []string{"le", "ge", "ne", "eq", "lt", "gt", "tilde"}
+
+func (p *parser) compare(node *Node) *Node {
+	p.space()
+	node.Operation, node.HasOperation = p.take(comparisonKinds...).Value, true
+	p.space()
+	node.Value, node.HasValue = p.value(true), true
+	return node
+}
+
+func (p *parser) expression() *Node {
+	first := p.peek(0)
+	switch first {
+	case "lparen":
+		return p.group()
+	case "count":
+		function := p.take("count")
+		return p.compare(&Node{Type: "cmpFn", Function: "count", HasFunction: true, Key: p.argument().Value, HasKey: true, Col: function.Col})
+	case "exists":
+		function := p.take("exists")
+		return &Node{Type: "existsFn", Key: p.argument().Value, HasKey: true, Col: function.Col}
+	case "identifier":
+		if p.peek(1) == "colon" {
+			key := p.take("identifier")
+			p.at++
+			return &Node{Type: "keyValue", Key: key.Value, HasKey: true, Value: p.value(true), HasValue: true, Col: key.Col}
+		}
+		at := p.at
+		key := p.take("identifier")
+		next := p.after()
+		for _, kind := range comparisonKinds {
+			if next == kind {
+				return p.compare(&Node{Type: "cmp", Key: key.Value, HasKey: true, Col: key.Col})
 			}
-			lines = append(lines, "A "+current.rule.symbols[current.dot].name+" token based on:")
-			parser.displayStateStack(stack, &lines)
 		}
+		if p.peek(0) == "ws" && (next == "in" || next == "inop" || next == "all") {
+			p.space()
+			return p.membership(key)
+		}
+		p.at = at
 	}
-	lines = append(lines, "")
-	return strings.Join(lines, "\n")
+	return p.value(false)
 }
 
-func (parser *earleyParser) buildFirstStateStack(current *state, visited []*state) []*state {
-	for _, state := range visited {
-		if state == current {
-			return nil
-		}
+func (p *parser) membership(key *Token) *Node {
+	node := &Node{Type: "inList", Key: key.Value, HasKey: true, HasValue: true, Col: key.Col}
+	if p.peek(0) == "all" {
+		all := p.take("all")
+		p.take("ws")
+		p.sameCase(all, p.take("in", "inOp"))
+		node.Type = "allIn"
+	} else {
+		p.take("in", "inOp")
 	}
-	if len(current.wantedBy.states) == 0 {
-		return []*state{current}
+	p.take("ws")
+	if node.Type == "inList" && p.peek(0) == "lbracket" {
+		p.at++
+		p.space()
+		low := p.value(false)
+		p.space()
+		p.take("colon")
+		p.space()
+		high := p.value(false)
+		p.space()
+		p.take("rbracket")
+		node.Type, node.Value = "inRange", []*Node{low, high}
+		return node
 	}
-	childVisited := make([]*state, 1, len(visited)+1)
-	childVisited[0] = current
-	childVisited = append(childVisited, visited...)
-	child := parser.buildFirstStateStack(current.wantedBy.states[0], childVisited)
-	if child == nil {
-		return nil
-	}
-	return append([]*state{current}, child...)
-}
-
-func (parser *earleyParser) displayStateStack(stack []*state, lines *[]string) {
-	lastDisplay := ""
-	sameDisplayCount := 0
-	for _, state := range stack {
-		display := state.rule.display(state.dot)
-		if display == lastDisplay {
-			sameDisplayCount++
+	p.take("lparen")
+	p.space()
+	values := []*Node{p.value(true)}
+	for p.after() != "rparen" {
+		if p.after() == "comma" {
+			p.space()
+			p.at++
+			p.space()
 		} else {
-			if sameDisplayCount > 0 {
-				*lines = append(*lines, fmt.Sprintf("    ^ %d more lines identical to this", sameDisplayCount))
-			}
-			sameDisplayCount = 0
-			*lines = append(*lines, "    "+display)
+			p.take("ws")
 		}
-		lastDisplay = display
+		values = append(values, p.value(true))
 	}
+	p.space()
+	p.take("rparen")
+	node.Value = values
+	return node
+}
+
+// value reads quoted text, or the adjacent tokens of a bare value.
+func (p *parser) value(colons bool) *Node {
+	if p.peek(0) == "text" {
+		text := p.take("text")
+		return valueText("text", text.Value, text.Col)
+	}
+	first := p.at
+	for p.peek(0) == "slash" || p.peek(0) == "identifier" && (p.peek(1) == "identifier" || p.peek(1) == "value" || p.peek(1) == "slash") ||
+		colons && p.peek(0) == "identifier" && p.peek(1) == "colon" {
+		if p.take("slash", "identifier").Type == "slash" {
+			continue
+		}
+		if colons = colons && p.peek(0) == "colon"; colons {
+			p.at++
+		}
+	}
+	p.take("identifier", "value")
+	var text strings.Builder
+	for _, token := range p.tokens[first:p.at] {
+		text.WriteString(token.Value)
+	}
+	return valueText("value", text.String(), p.tokens[first].Col)
 }

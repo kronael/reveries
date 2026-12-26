@@ -496,22 +496,22 @@ func TestALongQueryIsBoundedInTimeAndMemory(t *testing.T) {
 	runtime.GC()
 	runtime.ReadMemStats(&before)
 	start := time.Now()
-	recorder := call{path: "/api/database.json?q=" + strings.Repeat("a+", 400), peer: loopback}.serve(routes)
+	recorder := call{path: "/api/database.json?q=" + strings.Repeat("a+", 4200), peer: loopback}.serve(routes)
 	elapsed := time.Since(start)
 	runtime.ReadMemStats(&after)
 	if allocated := (after.TotalAlloc - before.TotalAlloc) >> 20; elapsed > time.Second || allocated > 64 {
-		t.Errorf("an 800-byte query took %v and allocated %d MiB", elapsed, allocated)
+		t.Errorf("an 8400-byte query took %v and allocated %d MiB", elapsed, allocated)
 	}
-	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "query too complex") {
-		t.Errorf("an 800-byte query = %d %s", recorder.Code, recorder.Body.String())
+	if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), "query too long") {
+		t.Errorf("an 8400-byte query = %d %s", recorder.Code, recorder.Body.String())
 	}
 }
 
-func TestTheMCPSearchRefusesAQueryTooComplex(t *testing.T) {
+func TestTheMCPSearchRefusesAQueryTooLong(t *testing.T) {
 	server := httptest.NewServer(newRoutes(t, ""))
 	defer server.Close()
-	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 400)})
-	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "query too complex") {
+	result := mcpTool(t, server, "", "", "search", map[string]any{"query": strings.Repeat("a ", 4200)})
+	if !result.IsError || len(result.Content) != 1 || !strings.Contains(result.Content[0].Text, "query too long") {
 		t.Errorf("search = %+v", result)
 	}
 }

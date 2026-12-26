@@ -1,12 +1,151 @@
 package query
 
 import (
+	"bytes"
 	"crypto/sha1"
-	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"strings"
 	"testing"
 )
+
+func marshalNode(node *Node) ([]byte, error) {
+	var buffer bytes.Buffer
+	buffer.WriteByte('{')
+	first := true
+	write := func(name string, value any) error {
+		var nameBuf, valueBuf bytes.Buffer
+		nameEnc := json.NewEncoder(&nameBuf)
+		nameEnc.SetEscapeHTML(false)
+		if err := nameEnc.Encode(name); err != nil {
+			return err
+		}
+		var err error
+		if child, ok := value.(*Node); ok {
+			encoded, encodeErr := marshalNode(child)
+			err = encodeErr
+			valueBuf.Write(encoded)
+		} else if children, ok := value.([]*Node); ok {
+			valueBuf.WriteByte('[')
+			for index, child := range children {
+				if index > 0 {
+					valueBuf.WriteByte(',')
+				}
+				encoded, encodeErr := marshalNode(child)
+				if encodeErr != nil {
+					return encodeErr
+				}
+				valueBuf.Write(encoded)
+			}
+			valueBuf.WriteByte(']')
+		} else {
+			valueEnc := json.NewEncoder(&valueBuf)
+			valueEnc.SetEscapeHTML(false)
+			err = valueEnc.Encode(value)
+		}
+		if err != nil {
+			return err
+		}
+		if !first {
+			buffer.WriteByte(',')
+		}
+		first = false
+		buffer.Write(bytes.TrimSuffix(nameBuf.Bytes(), []byte{'\n'}))
+		buffer.WriteByte(':')
+		buffer.Write(bytes.TrimSuffix(valueBuf.Bytes(), []byte{'\n'}))
+		return nil
+	}
+	if err := write("type", node.Type); err != nil {
+		return nil, err
+	}
+	switch node.Type {
+	case "query":
+		if node.HasValue {
+			if err := write("value", node.Value); err != nil {
+				return nil, err
+			}
+		}
+		if node.HasOrderBy {
+			if err := write("orderBy", node.OrderBy); err != nil {
+				return nil, err
+			}
+		}
+	case "keyValue", "inList", "inRange", "allIn":
+		if err := write("key", node.Key); err != nil {
+			return nil, err
+		}
+		if err := write("value", node.Value); err != nil {
+			return nil, err
+		}
+	case "cmp":
+		if err := write("key", node.Key); err != nil {
+			return nil, err
+		}
+		if err := write("op", node.Operation); err != nil {
+			return nil, err
+		}
+		if err := write("value", node.Value); err != nil {
+			return nil, err
+		}
+	case "cmpFn":
+		if err := write("fn", node.Function); err != nil {
+			return nil, err
+		}
+		if err := write("key", node.Key); err != nil {
+			return nil, err
+		}
+		if err := write("op", node.Operation); err != nil {
+			return nil, err
+		}
+		if err := write("value", node.Value); err != nil {
+			return nil, err
+		}
+	case "existsFn":
+		if err := write("key", node.Key); err != nil {
+			return nil, err
+		}
+	case "orderBy":
+		if err := write("value", node.Value); err != nil {
+			return nil, err
+		}
+		if err := write("direction", node.Direction); err != nil {
+			return nil, err
+		}
+	case "orderFn":
+		if err := write("fn", node.Function); err != nil {
+			return nil, err
+		}
+		if err := write("value", node.Value); err != nil {
+			return nil, err
+		}
+	default:
+		if node.HasFunction {
+			if err := write("fn", node.Function); err != nil {
+				return nil, err
+			}
+		}
+		if node.HasKey {
+			if err := write("key", node.Key); err != nil {
+				return nil, err
+			}
+		}
+		if node.HasOperation {
+			if err := write("op", node.Operation); err != nil {
+				return nil, err
+			}
+		}
+		if node.HasValue {
+			if err := write("value", node.Value); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := write("col", node.Col); err != nil {
+		return nil, err
+	}
+	buffer.WriteByte('}')
+	return buffer.Bytes(), nil
+}
 
 func TestParseCorpus(t *testing.T) {
 	t.Parallel()
@@ -41,7 +180,7 @@ func TestParseCorpus(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw, err := marshalJSON(ast)
+			raw, err := marshalNode(ast)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -52,57 +191,42 @@ func TestParseCorpus(t *testing.T) {
 	}
 }
 
-func TestAmbiguousSlashPreservesNearleyResultsAndLastChoice(t *testing.T) {
+func TestAmbiguousSlashParsesAsOneValue(t *testing.T) {
 	t.Parallel()
 
-	results, err := ParseAll("key:/foo://baz")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(results) != 3 {
-		t.Fatalf("result count = %d, want 3", len(results))
-	}
-	for index, result := range results {
-		raw, err := marshalJSON(result)
-		if err != nil {
-			t.Fatal(err)
-		}
-		want := `{"type":"query","value":{"type":"keyValue","key":"key","value":{"type":"value","value":"/foo://baz","col":5},"col":1},"col":1}`
-		if string(raw) != want {
-			t.Fatalf("result %d mismatch: %s", index, raw)
-		}
-	}
 	selected, err := Parse("key:/foo://baz")
 	if err != nil {
 		t.Fatal(err)
 	}
-	selectedRaw, _ := marshalJSON(selected)
-	lastRaw, _ := marshalJSON(results[len(results)-1])
-	if string(selectedRaw) != string(lastRaw) {
-		t.Fatal("Parse did not select the last Earley result")
+	raw, err := marshalNode(selected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"type":"query","value":{"type":"keyValue","key":"key","value":{"type":"value","value":"/foo://baz","col":5},"col":1},"col":1}`
+	if string(raw) != want {
+		t.Fatalf("result mismatch: got %s, want %s", raw, want)
 	}
 }
 
-func TestParseErrorMessagesMatchProductionHashes(t *testing.T) {
+func TestParseErrorReportsPlainMessageAndPosition(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		input string
-		kind  ParseErrorKind
-		size  int
-		hash  string
+		input  string
+		kind   ParseErrorKind
+		offset int
 	}{
-		{"foo:", ParseErrorEmpty, 28, "ed3a0979dd0e13428ea3da7798ba65d93bab2096e48d403a2e8d318d398bc3ed"},
-		{"foo and", ParseErrorEmpty, 31, "c8d0b5baf250de343f907e2892c8ad0a1c134870fe547a3822045d150bf93ed8"},
-		{"order by", ParseErrorEmpty, 32, "de5f16868614a4935142cad7800f3e5574319782175d3b8b06a37c76cb2bc1e2"},
-		{"count(foo)", ParseErrorEmpty, 34, "b38123d30973a3641eb77f5af6b9b2ee9e275e7f43e2ec92dd836b33dcec3109"},
-		{"foo )", ParseErrorSyntax, 14267, "426a580cb4cec847b7d0f1a9a32508c4abb81e8694e3858cc966b6adf9fb0ce9"},
-		{"foo: bar", ParseErrorSyntax, 2800, "08ebbc503e1ddf7dc73c507cb92cf258af340aa6a809389e8c26ce9d407ebe13"},
-		{"foo all IN (bar)", ParseErrorSyntax, 491, "7ca337f744f6dcb082be61dbd0fe53d3569eae20cfe5ae4b5bc5490f668d54c7"},
-		{"foo in ()", ParseErrorSyntax, 4020, "1277ee8d85069c044f09dbf2a98710bf4c6ec64e73cb6c492ce58480c950f97d"},
-		{"foo in (bar,)", ParseErrorSyntax, 4405, "cf98a3f337a7ee23ab9d9a88d0920b5372dfa5373a5c4dc9ad5a5b04cb77ac49"},
-		{"or ", ParseErrorSyntax, 7150, "4e556889fa4f4935de8078b08046c08442b7b8fd10bdc24c3309e6da7f9dfd3a"},
-		{"foo\nbar", ParseErrorLexer, 5510, "8446263c67c50c30624fa1bc8f940e36dae65821353ece1730e9d3653bdd922e"},
+		{"foo:", ParseErrorSyntax, 2},
+		{"foo and", ParseErrorSyntax, 3},
+		{"order by", ParseErrorSyntax, 3},
+		{"count(foo)", ParseErrorSyntax, 4},
+		{"foo )", ParseErrorSyntax, 2},
+		{"foo: bar", ParseErrorSyntax, 2},
+		{"foo all IN (bar)", ParseErrorSyntax, 4},
+		{"foo in ()", ParseErrorSyntax, 5},
+		{"foo in (bar,)", ParseErrorSyntax, 7},
+		{"or ", ParseErrorSyntax, 0},
+		{"foo\nbar", ParseErrorLexer, 1},
 	}
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {
@@ -115,27 +239,26 @@ func TestParseErrorMessagesMatchProductionHashes(t *testing.T) {
 			if parseError.Kind != test.kind {
 				t.Fatalf("kind = %q, want %q", parseError.Kind, test.kind)
 			}
-			if utf16Length(parseError.Message) != test.size {
-				t.Fatalf("message size = %d, want %d\n%s", utf16Length(parseError.Message), test.size, parseError.Message)
+			if !parseError.HasOffset || parseError.Offset != test.offset {
+				t.Fatalf("offset = %d (has=%v), want %d", parseError.Offset, parseError.HasOffset, test.offset)
 			}
-			sum := sha256.Sum256([]byte(parseError.Message))
-			if got := hex.EncodeToString(sum[:]); got != test.hash {
-				t.Fatalf("message hash = %s, want %s\n%s", got, test.hash, parseError.Message)
+			if len(parseError.Message) > 80 {
+				t.Fatalf("error message too long (%d): %q", len(parseError.Message), parseError.Message)
 			}
 		})
 	}
 }
 
-func TestParseRefusesAQueryPastTheStateLimit(t *testing.T) {
+func TestParseRefusesAQueryPastTheLengthLimit(t *testing.T) {
 	t.Parallel()
 
-	if _, err := Parse(strings.TrimSpace(strings.Repeat("a ", 100))); err != nil {
-		t.Fatalf("a 100-word query: %v", err)
+	if _, err := Parse(strings.Repeat("a", maxQueryLength)); err != nil {
+		t.Fatalf("a %d-byte query: %v", maxQueryLength, err)
 	}
-	_, err := Parse(strings.TrimSpace(strings.Repeat("a ", 400)))
+	_, err := Parse(strings.Repeat("a", maxQueryLength+1))
 	parseError, ok := err.(*ParseError)
-	if !ok || parseError.Kind != ParseErrorLimit || parseError.Message != "query too complex" {
-		t.Fatalf("a 400-word query: %T %v", err, err)
+	if !ok || parseError.Kind != ParseErrorLimit || parseError.Message != "query too long" {
+		t.Fatalf("over-limit query: %T %v", err, err)
 	}
 }
 
@@ -157,15 +280,12 @@ func TestAListOfIdsParsesAsOneValuePerId(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.input, func(t *testing.T) {
 			t.Parallel()
-			results, err := ParseAll(test.input)
+			result, err := Parse(test.input)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(results) != 1 {
-				t.Fatalf("result count = %d, want 1", len(results))
-			}
 			var got []string
-			for _, child := range childrenOf(results[0].Value.(*Node)) {
+			for _, child := range childrenOf(result.Value.(*Node)) {
 				got = append(got, child.Value.(string))
 			}
 			if strings.Join(got, " ") != strings.Join(test.want, " ") {
@@ -191,24 +311,6 @@ func TestAHundredLetterLedIdsParse(t *testing.T) {
 		if got := len(childrenOf(ast.Value.(*Node))); got != 100 {
 			t.Fatalf("separator %q: %d values, want 100", separator, got)
 		}
-	}
-}
-
-func TestEmptyParseReturnsSharedMutableSingleton(t *testing.T) {
-	first, err := Parse("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := Parse(" \t\n\ufeff")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first != second {
-		t.Fatal("empty queries did not return the shared singleton")
-	}
-	first.Col = 99
-	if second.Col != 99 {
-		t.Fatal("shared singleton did not retain mutation")
 	}
 }
 

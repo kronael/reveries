@@ -85,14 +85,14 @@ func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 		"ratio:portrait":         "ratio < 1",
 		"ratio:panorama":         "ratio > 2",
 		"date:2010":              "date:2010",
-		"boat boat":              "boat",
+		"boat boat":              "and(boat, boat)",
 		"not not boat":           "boat",
 		"(boat)":                 "boat",
-		"boat or cat or boat":    "or(boat, cat)",
+		"boat or cat or boat":    "or(boat, cat, boat)",
 		"a and (b and c)":        "and(a, b, c)",
 		"a (b c)":                "and(a, b, c)",
 		"a or (b or c)":          "or(a, b, c)",
-		"(a and b) or (b and a)": "and(a, b)",
+		"(a and b) or (b and a)": "or(and(a, b), and(b, a))",
 		"tag:a tag:A":            "and(tag = a, tag = A)",
 		"a (b or c) d":           "and(a, or(b, c), d)",
 		"a b order by width":     "and(a, b) orderBy(width)",
@@ -107,9 +107,9 @@ func TestTransformASTRewritesAndSimplifies(t *testing.T) {
 }
 
 func TestTransformASTDoesNotTouchTheParsedEmptyQuery(t *testing.T) {
-	before, _ := marshalJSON(emptyQuery)
+	before := formatAST(emptyQuery)
 	formatAST(transformed(t, ""))
-	if after, _ := marshalJSON(emptyQuery); string(after) != string(before) {
+	if after := formatAST(emptyQuery); after != before {
 		t.Errorf("the shared empty query was rewritten: %s, was %s", after, before)
 	}
 }
@@ -156,34 +156,6 @@ func parseClone(t *testing.T, text string) *Node {
 		t.Fatal(err)
 	}
 	return CloneAST(node)
-}
-
-func TestCreateIDNamesWhatANodeAsks(t *testing.T) {
-	left := transformed(t, "b and a")
-	right := transformed(t, "a and b")
-	if createID(left) != createID(right) {
-		t.Errorf("%s != %s", createID(left), createID(right))
-	}
-	ordered := transformed(t, "b or a")
-	reversed := transformed(t, "a or b")
-	if createID(ordered) == createID(reversed) {
-		t.Error("an or was named the same in both orders")
-	}
-
-	node := ComparisonAST("year", "=", ValueAST("2010", 3), 1)
-	want := "{key:year,op:=,type:cmp,value:{type:value,value:'2010'}}"
-	if got := createID(node); got != want {
-		t.Errorf("id = %s, want %s", got, want)
-	}
-
-	order := &Node{
-		Type: "orderBy", Value: &Node{Type: "orderKey", Value: "date", HasValue: true},
-		HasValue: true, Direction: false, HasDirection: true,
-	}
-	want = "{direction:false,type:orderBy,value:{type:orderKey,value:'date'}}"
-	if got := createID(order); got != want {
-		t.Errorf("id = %s, want %s", got, want)
-	}
 }
 
 func TestCloneASTCopiesTheWholeTree(t *testing.T) {

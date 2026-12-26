@@ -1,10 +1,7 @@
 package query
 
 import (
-	"fmt"
 	"slices"
-	"sort"
-	"strings"
 
 	"github.com/kronael/reveries/go/internal/common"
 )
@@ -209,23 +206,6 @@ var SimplifyRules = []TransformRule{
 	{
 		Types: []string{"and", "or"},
 		Transform: func(node *Node, _ *Context) *Node {
-			unique := []*Node{}
-			seen := []string{}
-			for _, child := range childrenOf(node) {
-				id := createID(child)
-				if slices.Contains(seen, id) {
-					continue
-				}
-				seen = append(seen, id)
-				unique = append(unique, child)
-			}
-			node.Value = unique
-			return node
-		},
-	},
-	{
-		Types: []string{"and", "or"},
-		Transform: func(node *Node, _ *Context) *Node {
 			if children := childrenOf(node); len(children) == 1 {
 				return children[0]
 			}
@@ -251,58 +231,4 @@ var SimplifyRules = []TransformRule{
 			return node
 		},
 	},
-}
-
-func createID(node *Node) string {
-	properties := map[string]string{"type": node.Type}
-	if node.HasKey {
-		properties["key"] = node.Key
-	}
-	if node.HasOperation {
-		properties["op"] = node.Operation
-	}
-	if node.HasFunction {
-		properties["fn"] = node.Function
-	}
-	if node.HasOrderBy {
-		properties["orderBy"] = "[object Object]"
-	}
-	if node.HasDirection {
-		if _, undefined := node.Direction.(Undefined); !undefined {
-			properties["direction"] = fmt.Sprint(node.Direction)
-		}
-	}
-
-	switch value := node.Value.(type) {
-	case *Node:
-		if value != nil {
-			properties["value"] = createID(value)
-		}
-	case []*Node, []any:
-		ids := []string{}
-		for _, child := range childrenOf(node) {
-			ids = append(ids, createID(child))
-		}
-		if node.Type == "and" {
-			sort.Slice(ids, func(left, right int) bool {
-				return common.CompareUTF16(ids[left], ids[right]) < 0
-			})
-		}
-		properties["value"] = strings.Join(ids, ",")
-	default:
-		if node.HasValue && common.JSTruthy(value) {
-			properties["value"] = "'" + fmt.Sprint(value) + "'"
-		}
-	}
-
-	names := make([]string, 0, len(properties))
-	for name := range properties {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	parts := make([]string, len(names))
-	for index, name := range names {
-		parts[index] = name + ":" + properties[name]
-	}
-	return "{" + strings.Join(parts, ",") + "}"
 }

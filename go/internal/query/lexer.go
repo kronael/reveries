@@ -1,7 +1,6 @@
 package query
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf16"
@@ -24,6 +23,7 @@ func (token *Token) String() string {
 
 type lexerError struct {
 	message string
+	token   *Token
 }
 
 func (err *lexerError) Error() string {
@@ -67,7 +67,10 @@ func (lexer *lexer) next() (*Token, error) {
 		text := lexer.buffer[start:end]
 		token := lexer.makeToken("", text, text, start)
 		lexer.advance(text)
-		return nil, &lexerError{message: lexer.formatError(token, "invalid syntax")}
+		return nil, &lexerError{
+			message: fmt.Sprintf("invalid text at column %d", token.Col),
+			token:   token,
+		}
 	}
 	text := lexer.buffer[start:end]
 	token := lexer.makeToken(tokenType, value, text, start)
@@ -221,65 +224,4 @@ func (lexer *lexer) advance(text string) {
 
 func utf16Length(text string) int {
 	return len(utf16.Encode([]rune(text)))
-}
-
-func (lexer *lexer) formatError(token *Token, message string) string {
-	displayedLines := lastNLines(lexer.buffer, lexer.line-token.Line+3)
-	firstDisplayedLine := max(token.Line-2, 1)
-	lastDisplayedLine := token.Line + 2
-	lastLineDigits := len(fmt.Sprint(lastDisplayedLine))
-	lines := []string{fmt.Sprintf("%s at line %d col %d:", message, token.Line, token.Col), ""}
-	for index, line := range displayedLines {
-		lineNumber := firstDisplayedLine + index
-		lines = append(lines, leftPad(fmt.Sprint(lineNumber), lastLineDigits)+"  "+line)
-		if lineNumber == token.Line {
-			lines = append(lines, leftPad("", lastLineDigits+token.Col+1)+"^")
-		}
-	}
-	return strings.Join(lines, "\n")
-}
-
-func formatTokenError(buffer string, token *Token, message string) string {
-	lexer := newLexer(buffer)
-	lexer.line = token.Line + token.LineBreaks
-	lexer.col = token.Col + utf16Length(token.Text)
-	if token.LineBreaks != 0 {
-		lastBreak := strings.LastIndex(token.Text, "\n")
-		lexer.col = utf16Length(token.Text[lastBreak+1:]) + 1
-	}
-	return lexer.formatError(token, message)
-}
-
-func lastNLines(text string, count int) []string {
-	position := len(text)
-	lineBreaks := 0
-	for {
-		index := strings.LastIndex(text[:position], "\n")
-		if index == -1 {
-			break
-		}
-		lineBreaks++
-		position = index
-		if lineBreaks == count || position == 0 {
-			break
-		}
-	}
-	if lineBreaks < count {
-		position = 0
-	} else {
-		position++
-	}
-	return strings.Split(text[position:], "\n")
-}
-
-func leftPad(value string, length int) string {
-	if len(value) > length {
-		return value
-	}
-	return strings.Repeat(" ", length-len(value)) + value
-}
-
-func jsonString(value string) string {
-	encoded, _ := json.Marshal(value)
-	return string(encoded)
 }
