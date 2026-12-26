@@ -126,6 +126,35 @@ const importSources = async control => {
   return result.output.trim()
 }
 
+/** The list, the viewer, the map and the slideshow run without a policy violation. */
+test('the page runs under its Content-Security-Policy', async ({ browser, baseURL }) => {
+  const context = await localContext(browser, { baseURL })
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    window.__violations = []
+    document.addEventListener('securitypolicyviolation', event => {
+      window.__violations.push(`${event.violatedDirective} ${event.blockedURI}`)
+    })
+  })
+  const noViolations = async () => expect(await page.evaluate(() => window.__violations)).toEqual([])
+  const response = await page.goto('./photos?q=')
+  expect(response.headers()['content-security-policy']).toContain("script-src 'self'")
+
+  await expect(photo(page, 'city-night.jpg')).toBeVisible()
+  await noViolations()
+  await photo(page, 'city-night.jpg').click()
+  await expect(page).toHaveURL(/\/view\//)
+  await noViolations()
+
+  await page.goto('map')
+  await expect(page.locator('.leaflet-container')).toBeVisible({ timeout: 20000 })
+  await noViolations()
+  await page.goto('play?q=')
+  await expect(page.locator('main.slideshow img').first()).toBeVisible({ timeout: 20000 })
+  await noViolations()
+  await context.close()
+})
+
 /** Native browse covers and trusted touch gestures work at desktop and narrow phone sizes. */
 test('plain browse rails and native media gestures use real previews', async ({browser}) => {
   const context = await localContext(browser, {baseURL: prefixURL, hasTouch: true})

@@ -9,7 +9,7 @@ Run every target from the repository root.
 
 | Target | Runs | Against |
 |---|---|---|
-| `make e2e` | the selected `E2E_SPECS`, or the checked-in 16-photo feature suite when empty | the server at `REVERIES_URL` |
+| `make e2e` | the specs named in `E2E_SPECS` | the server at `REVERIES_URL` |
 | `make e2e-local` | a fresh three-file import and the complete local lifecycle in `local-flow.spec.js`, then `auth.spec.js`, `admin.spec.js`, `phone.spec.js`, `users.spec.js`, `move.spec.js`, `passkey.spec.js` and `stories.spec.js` | disposable services on 127.0.0.1 |
 | `make smoke` | the single read-only `smoke.spec.js`, with ML and zero skips required | a deployed gallery; credentials are optional |
 | `make test-pipeline` | race-enabled Go index, extraction, database, pipeline, storage and gallery tests | local source tree |
@@ -32,8 +32,8 @@ directory, or the one named by `REVERIES_WEBAPP_DIR`. It uses
 installation; the runner temporarily links its module directory when local
 dependencies are absent.
 
-`make e2e` excludes `users.spec.js` by default. Select it with
-`E2E_SPECS=specs/users.spec.js` only against a disposable gallery. It requires
+Run `E2E_SPECS=specs/users.spec.js make e2e` only against a disposable gallery.
+It requires
 `LOCAL_MUTATIONS=1`, `AUTH_REVERIES_URL`, and both users' names and passwords
 from the table below. Missing prerequisites fail test collection.
 
@@ -42,7 +42,7 @@ from the table below. Missing prerequisites fail test collection.
 | Variable | Meaning |
 |---|---|
 | `REVERIES_URL` | Server under test. May carry a path prefix: `https://host/reveries` and `https://host/reveries/` both mean the prefix. |
-| `EXPECT_ML` | `1` turns "no embeddings" in `ml.spec.js` from a skip into a failure. |
+| `EXPECT_ML` | Must be `1` for `smoke.spec.js`, which needs semantic search. |
 | `FORBID_SKIPS` | `1` makes any skipped test fail the aggregate. The required local and smoke targets set it. |
 | `REVERIES_USER`, `REVERIES_PASSWORD` | HTTP basic credentials, sent with every request when `REVERIES_USER` is set. |
 | `AUTH_REVERIES_URL` | Gallery configured with users and `deny all` for `auth.spec.js`, `admin.spec.js` and `phone.spec.js`. Without it the specs skip. |
@@ -50,7 +50,7 @@ from the table below. Missing prerequisites fail test collection.
 | `AUTH_AGENT_USER`, `AUTH_AGENT_PASSWORD` | A second user of that gallery. |
 | `STORIES_REVERIES_URL` | Disposable gallery with the two users and six months of photos for `stories.spec.js`, which hides two of them. |
 | `LOCAL_MUTATIONS` | `1` permits the selected `users.spec.js` to write to a disposable gallery. |
-| `PREFIX_REVERIES_URL` | Address of the gallery behind a prefix-stripping proxy, with the prefix, for `prefix.spec.js`. Without it the specs skip. |
+| `PREFIX_REVERIES_URL` | Address of the gallery behind a prefix-stripping proxy, with the prefix, for `local-flow.spec.js`. |
 | `REVERIES_BIN` | Existing Go gallery executable for the local gate. Empty builds `go/dist/reveries`. |
 | `REVERIES_WEBAPP_DIR` | Webapp build served by `make e2e-local`. Default `packages/webapp/dist`. |
 | `PLAYWRIGHT_BIN` | Playwright executable. Default `tests/e2e/node_modules/.bin/playwright` after the target changes directory. |
@@ -75,9 +75,8 @@ Eight photos are Wikimedia Commons works under CC BY-SA 3.0, CC BY-SA 4.0 or CC0
 licence, artist and source of each in `CREDITS.json`; the previews derived from
 them are shared under the same terms. The other eight are generated scenes.
 
-The checked-in 16-photo database provides stable HTTP and browser coverage.
-Semantic-unavailable paths return after asserting their error contract rather
-than becoming unexplained skips.
+The Go HTTP tests serve this database, and `make e2e-local` copies some of its
+previews as source photos.
 
 The independent S22 fixture is `tests/fixtures/e2e-media/`. `make e2e-local`
 copies two credited image previews and a tiny generated WebM into a new source

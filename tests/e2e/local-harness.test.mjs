@@ -141,28 +141,6 @@ test('an occupied listen port -> the inference fixture exits with failure', asyn
   assert.match(result.stderr, /EADDRINUSE/)
 })
 
-/** The default Make selection excludes the disposable users suite. */
-test('default e2e selection -> Playwright receives only shared gallery specs', async t => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'reveries-make-'))
-  t.after(() => removeDirectory(directory))
-  const playwright = path.join(directory, 'playwright')
-  await writeFile(playwright, `#!/usr/bin/env node
-console.log(JSON.stringify(process.argv.slice(2)))
-`)
-  await chmod(playwright, 0o700)
-  const result = await runCommand('make', [
-    '--no-print-directory', 'e2e', `PLAYWRIGHT_BIN=${playwright}`,
-  ])
-  assert.equal(result.code, 0, result.stderr)
-  const args = JSON.parse(result.stdout.trim().split('\n').at(-1))
-  assert.deepEqual(args, [
-    'test', 'specs/admin.spec.js', 'specs/api.spec.js', 'specs/auth.spec.js',
-    'specs/events.spec.js', 'specs/mcp.spec.js', 'specs/ml.spec.js',
-    'specs/phone.spec.js', 'specs/prefix.spec.js', 'specs/search.spec.js',
-    'specs/webapp.spec.js',
-  ])
-})
-
 /** The bundle runner stops a child and its descendant when both ignore SIGTERM. */
 test('bundle descendants ignore shutdown -> the Make timeout kills both', async t => {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'reveries-timeout-'))

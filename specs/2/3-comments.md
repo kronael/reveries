@@ -303,5 +303,3 @@ file apply its tags and skip the comment lines.
   `inference-api/routes.py`, `inference-api/config.py`,
   `inference-api/download_models.py`, `inference-api/Dockerfile`,
   `docker-compose.yml`, `scripts/image-test.sh` — the speech sub-app.
-- `tests/e2e/specs/events.spec.js` — the durable tag flow a comment flow
-  extends.
