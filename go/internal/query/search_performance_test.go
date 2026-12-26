@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"slices"
 	"testing"
-
-	"github.com/kronael/reveries/go/internal/common"
 )
 
 func TestDateSortMatchesGenericSort(t *testing.T) {
@@ -31,8 +29,21 @@ func TestDateSortMatchesGenericSort(t *testing.T) {
 			}
 		}
 		want, got := slices.Clone(entries), slices.Clone(entries)
-		common.SortJS(want, generic)
-		common.SortJS(got, fast)
+		compareInt := func(fn func(*Entry, *Entry) float64) func(*Entry, *Entry) int {
+			return func(left, right *Entry) int {
+				value := fn(left, right)
+				switch {
+				case value < 0:
+					return -1
+				case value > 0:
+					return 1
+				default:
+					return 0
+				}
+			}
+		}
+		slices.SortStableFunc(want, compareInt(generic))
+		slices.SortStableFunc(got, compareInt(fast))
 		if !slices.Equal(want, got) {
 			t.Fatalf("%s permutation differs", direction)
 		}

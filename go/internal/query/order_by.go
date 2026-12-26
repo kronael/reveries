@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"math"
 	"math/rand/v2"
+	"slices"
 
 	"github.com/kronael/reveries/go/internal/common"
 )
@@ -59,7 +60,17 @@ func assembleOrderBy(node *Node) {
 		}
 	}
 	node.Sort = func(entries []*Entry) ([]*Entry, error) {
-		common.SortJS(entries, compare)
+		slices.SortStableFunc(entries, func(left, right *Entry) int {
+			value := compare(left, right)
+			switch {
+			case value < 0:
+				return -1
+			case value > 0:
+				return 1
+			default:
+				return 0
+			}
+		})
 		return entries, nil
 	}
 }
