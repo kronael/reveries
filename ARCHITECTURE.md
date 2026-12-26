@@ -949,7 +949,6 @@ moves a cut or changes a title.
 | Pictures | 4 equal time slices per episode; in each a favorite, else the best [cover score](#query-paths), the middle photo among equals; a picture within 2 minutes of the one before is left out | a burst gives one picture |
 | Photos without a preview | left out of the pictures, unless the episode has nothing else | a row always opens |
 | Rows | oldest story first, photos without a date last | from past to future, as in Years |
-| Disabled | when `date`, `tag` or `journey` is disabled | titles are dates and trips |
 
 [Story lists](go/cmd/reveries/story_lists.go) holds the built stories in memory
 per access state, user and search, on the serving generation. Nothing is written
@@ -969,7 +968,7 @@ the viewer shows as `dog ×`.
 Past the last photo of a story the viewer opens `/after?q=<its query>`, the
 [end card](go/cmd/reveries/after_story.go): the same rows, from
 `browse=after`, one for each related story. A story appears once, under its
-first reason. A reason is left out when its category is disabled.
+first reason.
 
 | Reason | Story |
 | --- | --- |
@@ -1000,7 +999,7 @@ item's `play` seconds. The Play icon in the bar opens it from Home, Photos
 and search results. The slideshow reuses the stream's page
 window. It asks for the next page when three items remain after the current
 one, and starts again at offset 0 after the last item. Each slide fetches `GET /api/entry/{id}` for the
-caption, the entry `description`, and one line of date, place and camera. A
+caption, the entry `description`, and one line of date, place and position. A
 video shows its poster. The bar stays at the top, with Pause or Play,
 Previous, Next and Open, which leaves for the viewer in the same query. Space
 pauses or plays unless a button or link has focus, when the slideshow leaves Space
@@ -1023,13 +1022,38 @@ play = 4 + 4 × favorite + 2 × faces − 3 × duplicate
 | `duplicate` | the cosine similarity of the SigLIP embedding to the previous item is at least 0.9, and both embeddings have equal model, version, revision and dimensions | Bursts and retakes take one second each |
 
 A slideshow request, `slideshow=1`, also carries each item's `transition`: the
-predecessor's full id and the effect (`fade`, `wipe` or `zoom`), milliseconds,
-seed, amount and direction that bring the item on screen. A plan depends only
+predecessor's full id `from`, the effect `id`, `ms`, `seed`, `amount` and
+`direction` that bring the item on screen. A plan depends only
 on the item and its predecessor in the whole visible, ordered result, so a page
 computes only its own plans and a page boundary changes nothing; the first
 item's plan starts from the last. See
 [slideshow](go/internal/slideshow/schedule.go) and
-[Photo browse home](specs/4/1-photo-browse-home.md) for the rules.
+[the effects](go/internal/slideshow/effects.go).
+
+| Effect | Look | Milliseconds, and on a strong change | Normal weight | Strong weight |
+| --- | --- | --- | --- | --- |
+| `fade` | DOM crossfade | 300, 300 | 90 | 60 |
+| `wipe` | soft diagonal reveal | 450, 550 | 4 | 12 |
+| `zoom` | zoom dissolve, at most 8% of scale | 500, 600 | 2 | 8 |
+| `aperture` | reveal from the centre or the edges | 500, 600 | 2 | 12 |
+| `dip` | dissolve through a dim midpoint | 450, 550 | 2 | 8 |
+
+Content changes the choice only for consecutive photos in date order, not across
+the loop edge. Two dated photos are related when they share a UTC day and are at
+most 2 hours apart, share a trip tag and are at most 36 hours apart, or lie on
+neighbouring UTC days, at most 18 hours apart, at one place: within 2 km by GPS,
+else with the same city and country. A related pair with a compatible SigLIP
+similarity of 0.9 or more fades in 160 ms. Another related pair is a strong
+change when it crosses a UTC day, moves 10 km or has a similarity of 0.55 or
+less. The seed is a 32-bit hash of the policy `slideshow/2` and both photo IDs,
+with no clock or random state, so equal facts give equal plans.
+
+The browser runs the named effect and chooses nothing. An unknown or invalid
+plan, or one whose `from` is not the photo on screen, crossfades in 200 ms. No
+effect exceeds 600 ms. The `play` time starts when the photo is first shown.
+While it shows, the photo scales slowly to 97.5% toward the side the plan's
+direction names. Pause, a resize and a hidden page settle the effect, and a
+hidden page also stops the clock. Only the next preview is loaded ahead.
 
 The seconds range from 1 to 10, so nothing clamps them. The first item and an
 entry without a compatible embedding are never duplicates. `seconds` stays the
@@ -1092,7 +1116,9 @@ group's covers are up to four visible still-image samples from its eight best
 members: highest score, then newest, then full ID. A card takes first the
 members no earlier card shows, and a near-identical shot of one it already has
 only when no other member is left. A People card keeps one face cover. Requests
-without `browse` keep the suggestion response. See
+without `browse` keep the suggestion response. The browser asks for 48 rows or
+groups a page, runs at most four browse requests at once, keeps eight year
+sections loading and holds at most 600 photos of a list. See
 [browse requests](go/cmd/reveries/browse.go) and
 [group cards](go/cmd/reveries/browse_groups.go).
 
@@ -1191,7 +1217,7 @@ For a signed-in user without a share token, the page state carries `user`: the u
 and the storage name of the 128 px preview of the chosen picture, present only
 while the user's filter shows that entry. On Home the Settings control shows
 the picture as a 32 px circle, and its menu includes Account, a link to
-`auth/`. The viewer's toolbox includes Use as my picture, a link to
+`auth/`. Details ends with Use as my picture, a link to
 `auth/?picture=<id>`, except on a shared page.
 
 Pending and failed tag events live in application memory across panel changes.

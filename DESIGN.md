@@ -180,6 +180,8 @@ page, and captions and controls stay in the DOM. One context and one shader
 program serve every effect. One RGBA atlas is at most 1024 by 1024 pixels, the
 canvas pixel ratio at most 1.5 and the drawing buffer at most 2,000,000 pixels,
 without depth, stencil or antialiasing. After an effect the textures and buffers
-are deleted and the canvas leaves the page, so an idle gallery holds none.
+are deleted and the canvas leaves the page, so an idle gallery holds none. The
+accounted allocations stay below 24 MiB: the atlas and its staging canvas 4 MiB
+each, two drawing surfaces 16,000,000 bytes and under 1 KiB of geometry.
 Reduced motion or Animations off gives a plain cut. Without WebGL, or after a
 lost context, the photos crossfade.
