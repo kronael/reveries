@@ -1,4 +1,15 @@
-No open defects.
+### RV260 — The demo gate does not find its three people (2026-12-26)
+
+`make test-demo` fails at "Missing automatic People identity".
+
+- **Severity:** medium, a release gate is red
+- **Scope:** People cards on the demo set
+- **Source:** `inference-api/tests/models/test_demo.py`, `tests/fixtures/demo/manifest.json`
+- **Measured:** `make test-demo` on 2026-12-26. At 1d45859a20111d309fad20aa9b598c555d12363c
+  none of the three identities has a card. With the two-pass detector Neil
+  Armstrong has one covering 2 of 4 portraits; Buzz Aldrin and Michael Collins
+  have none. The face search assertions before it pass in both.
+- **Status:** open, cause not examined
 
 ## Long-term technical debt
 
