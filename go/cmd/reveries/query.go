@@ -109,9 +109,8 @@ func rawEntries(entries []*query.Entry) []any {
 type sharedPage struct {
 	// shared is false for a path that addresses no entry; the page then
 	// carries the first entries.
-	shared   bool
-	entries  []*query.Entry
-	metaTags string
+	shared  bool
+	entries []*query.Entry
 }
 
 // sharePage looks up the entry a /view/<id> path addresses
@@ -140,9 +139,6 @@ func (gallery *Gallery) sharePage(
 		return page, nil
 	}
 	page.entries = found[:1]
-	page.metaTags = server.SocialMetaTags(
-		server.MetaEntryOf(found[0].Fields), gallery.metaRequest(request),
-	)
 	return page, nil
 }
 

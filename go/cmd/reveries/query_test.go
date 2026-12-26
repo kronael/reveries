@@ -333,7 +333,7 @@ func TestAFilterThatCannotRunFailsStartup(t *testing.T) {
 	}
 }
 
-func TestAViewPageCarriesItsWindowAndItsMetaTags(t *testing.T) {
+func TestAViewPageCarriesItsWindow(t *testing.T) {
 	routes := newRoutes(t, "")
 	all := readDatabaseBody(t, databaseCall("", nil).serve(routes))
 	id := all.Data[0].ID[:7]
@@ -342,9 +342,6 @@ func TestAViewPageCarriesItsWindowAndItsMetaTags(t *testing.T) {
 		page := call{path: path, peer: loopback}.serve(routes).Body.String()
 		if got := indexEntryIDs(t, page); len(got) != len(all.Data) || !contains(got, all.Data[0].ID) {
 			t.Errorf("%s: entries %v, want %s", path, got, all.Data[0].ID)
-		}
-		if !strings.Contains(page, `<meta property="og:title" content="`) {
-			t.Errorf("%s: no og:title in %s", path, page)
 		}
 		if strings.Contains(page, `"database"`) {
 			t.Errorf("%s: a view page disables features", path)
@@ -356,32 +353,11 @@ func TestAViewPageCarriesItsWindowAndItsMetaTags(t *testing.T) {
 		if got := indexEntryIDs(t, page); len(got) != 0 {
 			t.Errorf("%s: entries %v, want none", path, got)
 		}
-		if strings.Contains(page, "og:title") {
-			t.Errorf("%s: meta tags for no entry", path)
-		}
 	}
 
 	other := call{path: "/search/" + id, peer: loopback}.serve(routes).Body.String()
-	if got := indexEntryIDs(t, other); len(got) != 16 || strings.Contains(other, "og:title") {
+	if got := indexEntryIDs(t, other); len(got) != 16 {
 		t.Errorf("a path that is no share page carries %d entries", len(got))
-	}
-}
-
-func TestAShareAddressesTheForwardedHost(t *testing.T) {
-	routes := newRoutes(t, "")
-	all := readDatabaseBody(t, databaseCall("", nil).serve(routes))
-	id := all.Data[0].ID[:7]
-
-	request := httptest.NewRequest("GET", "/view/"+id, nil)
-	request.Host = "192.0.2.7:8443"
-	request.RemoteAddr = loopback
-	request.Header.Set("X-Forwarded-Proto", "https, http")
-	recorder := httptest.NewRecorder()
-	routes.ServeHTTP(recorder, request)
-
-	want := `<meta property="og:url" content="https://192.0.2.7:8443/view/` + id + `"/>`
-	if !strings.Contains(recorder.Body.String(), want) {
-		t.Errorf("page lacks %s: %s", want, recorder.Body)
 	}
 }
 
@@ -425,9 +401,6 @@ func TestAShareNeverRevealsAHiddenEntry(t *testing.T) {
 	agent := call{path: "/view/" + id, peer: loopback, headers: basicHeader("agent:agent")}.serve(routes)
 	if got := indexEntryIDs(t, agent.Body.String()); len(got) != 0 {
 		t.Errorf("the agent's view page holds %v", got)
-	}
-	if strings.Contains(agent.Body.String(), "og:title") {
-		t.Errorf("the agent's view page carries meta tags for a hidden entry")
 	}
 
 	owner := call{path: "/view/" + id, peer: loopback, headers: basicHeader("owner:owner")}.serve(routes)

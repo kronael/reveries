@@ -1,7 +1,6 @@
 package server
 
 import (
-	"html"
 	"net/url"
 	"regexp"
 	"slices"
@@ -13,7 +12,6 @@ import (
 
 var (
 	trailingSlashPattern = regexp.MustCompile(`([^/])/$`)
-	directoryPattern     = regexp.MustCompile(`^.*[/\\]`)
 	shareIDPattern       = regexp.MustCompile(`^\w{4,40}$`)
 	imagePreviewPattern  = regexp.MustCompile(`-image-preview-(\d+)\.`)
 )
@@ -60,58 +58,6 @@ func PublicURL(request MetaRequest) string {
 	return trailingSlashPattern.ReplaceAllString(publicURL, "$1")
 }
 
-// SocialMetaTags renders escaped metadata for a share page. The largest image
-// preview supplies the image URL.
-func SocialMetaTags(entry MetaEntry, request MetaRequest) string {
-	publicURL := PublicURL(request)
-
-	title := "Photo"
-	if len(entry.Files) > 0 && entry.Files[0] != "" {
-		title = entry.Files[0]
-	}
-	title = directoryPattern.ReplaceAllString(title, "")
-
-	description := describeEntry(entry)
-	preview := LargestImagePreview(entry.Previews)
-
-	id := entry.ID
-	if len(id) > 7 {
-		id = id[:7]
-	}
-
-	tags := []string{
-		`<meta name="twitter:card" content="summary_large_image">`,
-		`<meta property="og:type" content="article">`,
-		`<meta property="og:title" content="` + html.EscapeString(title) + `">`,
-		`<meta property="og:description" content="` + html.EscapeString(description) + `">`,
-		`<meta property="og:image" content="` + html.EscapeString(publicURL+"/files/"+preview) + `"/>`,
-		`<meta property="og:image:width" content="` + html.EscapeString(entry.Width) + `">`,
-		`<meta property="og:image:height" content="` + html.EscapeString(entry.Height) + `"/>`,
-		`<meta property="og:url" content="` + html.EscapeString(publicURL+"/view/"+id) + `"/>`,
-	}
-	return "  " + strings.Join(tags, "\n  ") + "\n"
-}
-
-func describeEntry(entry MetaEntry) string {
-	parts := []string{}
-	if entry.Model != "" {
-		parts = append(parts, entry.Model)
-	}
-	if entry.ISO != "" {
-		parts = append(parts, "ISO/"+entry.ISO)
-	}
-	if entry.ShutterSpeed != "" {
-		parts = append(parts, entry.ShutterSpeed+"s")
-	}
-	if entry.Aperture != "" {
-		parts = append(parts, "f/"+entry.Aperture)
-	}
-	if entry.FocalLength != "" {
-		parts = append(parts, entry.FocalLength+"mm")
-	}
-	return strings.Join(parts, " | ")
-}
-
 // LargestImagePreview names the biggest still among previews, or nothing.
 func LargestImagePreview(previews []string) string {
 	selected := ""
@@ -139,15 +85,6 @@ func VideoPreview(previews []string) string {
 		return ""
 	}
 	return previews[index]
-}
-
-// InjectSocialMetaTags places the meta tags before the closing head tag. A body
-// without a head is returned untouched.
-func InjectSocialMetaTags(body, metaTags string) string {
-	if !strings.Contains(body, "</head>") {
-		return body
-	}
-	return strings.Replace(body, "</head>", metaTags+"</head>", 1)
 }
 
 // ViewID is the id of a request path that addresses one entry, /view/<id> with

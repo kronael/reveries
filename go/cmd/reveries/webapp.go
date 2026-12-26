@@ -124,9 +124,6 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		BasePath:        basePath,
 		SerializedState: string(serialized),
 	})
-	if share.metaTags != "" {
-		page = server.InjectSocialMetaTags(page, share.metaTags)
-	}
 
 	for _, header := range server.WebappHeaders() {
 		writer.Header().Set(header[0], header[1])
