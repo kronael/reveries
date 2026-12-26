@@ -173,7 +173,6 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
   openBrowser: false
   importSources: false
   watchSources: false
-  remoteConsoleToken: t
   api: {}
   auth:
     users: [{username: a, password: b}]

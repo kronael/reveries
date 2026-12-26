@@ -1044,9 +1044,6 @@ func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 	if byArg["ipWhitelistRule"].Transform != ArgTransformRules {
 		t.Errorf("rule mapping = %+v", byArg["ipWhitelistRule"])
 	}
-	if byArg["remoteConsoleToken"].Path != "server.remoteConsoleToken" {
-		t.Errorf("remote console path = %q", byArg["remoteConsoleToken"].Path)
-	}
 }
 
 func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {

@@ -45,9 +45,8 @@ type serverConfig struct {
 	PublicURL          string      `json:"publicUrl"`
 	OpenBrowser        *bool       `json:"openBrowser"`
 	Auth               *authConfig `json:"auth"`
-	ImportSources      *bool       `json:"importSources"`
-	WatchSources       *bool       `json:"watchSources"`
-	RemoteConsoleToken string      `json:"remoteConsoleToken"`
+	ImportSources *bool       `json:"importSources"`
+	WatchSources  *bool       `json:"watchSources"`
 }
 
 type authConfig struct {

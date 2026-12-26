@@ -364,11 +364,6 @@ func AllCommands() []Command {
 					Describe: "Open browser on server start",
 				},
 				{
-					Name:     "remote-console-token",
-					String:   true,
-					Describe: "Enable remote console with given debug auth token",
-				},
-				{
 					Name:     "import-sources",
 					Boolean:  true,
 					Describe: "Import source files on start",

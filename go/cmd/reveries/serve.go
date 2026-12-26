@@ -256,9 +256,6 @@ func serverWatchOptions() gallerypipeline.WatchOptions {
 }
 
 func (gallery *Gallery) logStartup() {
-	if gallery.debugToken != "" {
-		gallery.logf("remote debug token is: %s", gallery.debugToken)
-	}
 	if gallery.plugins != nil {
 		for _, status := range gallery.plugins.Catalog() {
 			if detail := firstNonempty(status.Error, status.HealthError, status.Warning); detail != "" {

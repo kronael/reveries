@@ -54,14 +54,12 @@ type Gallery struct {
 
 	trusted []server.WhitelistRule
 
-	sources    []server.DownloadableSource
-	debugToken string
+	sources []server.DownloadableSource
 
 	plugins *plugins.ExtensionRegistry
 
-	webapp              *common.JSObject
-	basePath            string
-	injectRemoteConsole bool
+	webapp   *common.JSObject
+	basePath string
 
 	streams  *eventStreams
 	sessions *sessionStore
@@ -131,10 +129,6 @@ func loadConfiguredGallery(
 	}
 
 	logger := log.New(os.Stdout, "[reveries] ", 0)
-	debugToken, err := remoteDebugToken(config.Server.RemoteConsoleToken)
-	if err != nil {
-		return nil, err
-	}
 	trusted := server.CompileTrusted(config.trustedProxies())
 	snapshot, err := loadUsers(config)
 	if err != nil {
@@ -166,14 +160,12 @@ func loadConfiguredGallery(
 		errorLogger: log.New(logger.Writer(), logger.Prefix(), logger.Flags()),
 		trusted:     trusted,
 		sources:     downloadableSources,
-		plugins:     registry,
-		debugToken:  debugToken,
+		plugins: registry,
 		webapp: server.StaticWebappState(
 			config.Webapp.object(), downloadableSources,
 		),
-		basePath:            server.BrowserBasePath(prefixOrBase),
-		injectRemoteConsole: config.Server.RemoteConsoleToken != "",
-		streams:             newEventStreams(),
+		basePath: server.BrowserBasePath(prefixOrBase),
+		streams:  newEventStreams(),
 		sessions:            newSessionStore(),
 		passkeys:            passkeys,
 		guesses:             server.NewGuesses(),

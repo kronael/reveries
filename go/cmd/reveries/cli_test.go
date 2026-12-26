@@ -557,28 +557,6 @@ func TestCommandWithoutSubcommandListsTheSubcommands(t *testing.T) {
 	}
 }
 
-func TestCLIRemoteConsoleTokenFlagReachesTheServerConfig(t *testing.T) {
-	runtime := testCLIRuntime(t)
-	configFile := filepath.Join(runtime.workingDir, "reveries.config.yml")
-	if err := os.WriteFile(configFile, []byte("server: {port: 3000}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var launch serverLaunch
-	runtime.serve = func(value serverLaunch) error {
-		launch = value
-		return nil
-	}
-	err := runCLI(context.Background(), []string{
-		"server", "--config", configFile, "--remote-console-token", "t",
-	}, runtime)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if launch.Config == nil || launch.Config.Server.RemoteConsoleToken != "t" {
-		t.Fatalf("prepared server = %+v", launch.Config)
-	}
-}
-
 func TestSetInitialSourcesRequiresTheSourceMarker(t *testing.T) {
 	_, err := setInitialSources("baseDir: '~'\n", []string{"/photos"})
 	if err == nil || err.Error() != "source marker is absent from configuration template" {

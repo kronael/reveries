@@ -1,7 +1,6 @@
 package server
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -70,14 +69,5 @@ func TestInjectWebappRewritesTheFirstBaseWhateverItHolds(t *testing.T) {
 		if html != want {
 			t.Errorf("page %q: html = %q, want %q", page, html, want)
 		}
-	}
-}
-
-func TestInjectWebappInjectsTheConsoleRelative(t *testing.T) {
-	html := InjectWebapp("<head></head>", WebappState{
-		BasePath: "./", InjectRemoteConsole: true, SerializedState: "{}",
-	})
-	if !strings.Contains(html, `<script src="remote-console.js"></script></head>`) {
-		t.Errorf("html = %q", html)
 	}
 }

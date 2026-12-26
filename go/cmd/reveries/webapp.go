@@ -121,9 +121,8 @@ func (gallery *Gallery) handleWebapp(writer http.ResponseWriter, request *http.R
 		basePath = server.RelativeBase(request.URL.EscapedPath())
 	}
 	page := server.InjectWebapp(string(html), server.WebappState{
-		BasePath:            basePath,
-		InjectRemoteConsole: gallery.injectRemoteConsole,
-		SerializedState:     string(serialized),
+		BasePath:        basePath,
+		SerializedState: string(serialized),
 	})
 	if share.metaTags != "" {
 		page = server.InjectSocialMetaTags(page, share.metaTags)

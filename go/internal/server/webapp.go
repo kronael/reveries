@@ -30,9 +30,8 @@ func WebappHeaders() [][2]string {
 // SerializedState arrives already rendered: the state object is assembled by
 // the middleware chain, and its JSON rendering is a separate contract.
 type WebappState struct {
-	BasePath            string
-	InjectRemoteConsole bool
-	SerializedState     string
+	BasePath        string
+	SerializedState string
 }
 
 // IsIndex reports whether a request path is the index page, which the static
@@ -82,19 +81,13 @@ func RelativeBase(path string) string {
 //
 // Each replacement hits the first occurrence only. The first base tag is
 // rewritten whatever it holds, and a base path of "/" or none leaves the
-// shipped document alone. The remote console script is injected relative, so
-// it resolves against the base like every other URL.
+// shipped document alone.
 func InjectWebapp(html string, state WebappState) string {
 	if state.BasePath != "" && state.BasePath != "/" {
 		if span := baseTag.FindStringIndex(html); span != nil {
 			html = html[:span[0]] + `<base href="` + state.BasePath + `">` +
 				html[span[1]:]
 		}
-	}
-	if state.InjectRemoteConsole {
-		html = strings.Replace(
-			html, "</head>", `<script src="remote-console.js"></script></head>`, 1,
-		)
 	}
 	return strings.Replace(
 		html, webappStateTag+"{}</script>", webappStateTag+state.SerializedState+"</script>", 1,

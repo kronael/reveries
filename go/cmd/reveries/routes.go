@@ -49,11 +49,6 @@ func (gallery *Gallery) routes() http.Handler {
 	))
 	protected.Handle("/mcp", methods(gallery.mcpHandler(protected), http.MethodPost))
 	protected.Handle("/mcp/", http.HandlerFunc(handleUnknownAPI))
-	if gallery.debugToken != "" {
-		protected.Handle("/api/debug/console", methods(
-			http.HandlerFunc(gallery.handleDebugConsole), http.MethodPost,
-		))
-	}
 	protected.Handle("/api", http.HandlerFunc(handleUnknownAPI))
 	protected.Handle("/api/", http.HandlerFunc(handleUnknownAPI))
 	protected.Handle("/files", methods(

@@ -336,7 +336,6 @@ func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 			label:    "a root base path is left alone",
 			state:    WebappState{BasePath: "/", SerializedState: "{}"},
 			contains: []string{`<base href="/">`, `<script id="gallery" type="application/json">{}</script>`},
-			absent:   []string{"remote-console"},
 		},
 		{
 			label:    "an empty base path is left alone",
@@ -348,13 +347,6 @@ func TestInjectWebappRewritesTheBaseTag(t *testing.T) {
 			state:    WebappState{BasePath: "/gallery/", SerializedState: "{}"},
 			contains: []string{`<base href="/gallery/">`},
 			absent:   []string{`<base href="/">`},
-		},
-		{
-			label: "the remote console is injected before the head closes",
-			state: WebappState{
-				BasePath: "/", InjectRemoteConsole: true, SerializedState: "{}",
-			},
-			contains: []string{`<script src="remote-console.js"></script></head>`},
 		},
 		{
 			label: "the state replaces the placeholder",

@@ -215,7 +215,7 @@ func TestAGalleryWithoutUsersStaysOpen(t *testing.T) {
 }
 
 func TestIndexPageResolvesEveryUrlAgainstThePage(t *testing.T) {
-	routes := newRoutes(t, "server: {remoteConsoleToken: t}\n")
+	routes := newRoutes(t, "")
 	absolute := regexp.MustCompile(rootAbsolute)
 
 	cases := map[string]string{
@@ -228,9 +228,6 @@ func TestIndexPageResolvesEveryUrlAgainstThePage(t *testing.T) {
 		page := call{path: path, peer: loopback}.serve(routes).Body.String()
 		if !strings.Contains(page, base) {
 			t.Errorf("%s: page lacks %s", path, base)
-		}
-		if !strings.Contains(page, `<script src="remote-console.js"></script>`) {
-			t.Errorf("%s: page lacks the relative console script", path)
 		}
 		if found := absolute.FindString(page); found != "" {
 			t.Errorf("%s: page holds a root-absolute URL %q", path, found)
