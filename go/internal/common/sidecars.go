@@ -1,9 +1,7 @@
 package common
 
 import (
-	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 )
 
@@ -22,22 +20,11 @@ type SidecarMap[T SidecarKeyed] struct {
 	order  []string
 }
 
-type PrototypeGroupError struct {
-	Property string
-}
-
-func (err *PrototypeGroupError) Error() string {
-	return fmt.Sprintf("sidecar group %q resolves through Object.prototype", err.Property)
-}
-
 func MapNameToSidecars[T SidecarKeyed](entries []T) (*SidecarMap[T], error) {
 	sortSidecarsBySize(entries)
 	result := &SidecarMap[T]{byName: make(map[string]*[]T)}
 	for _, entry := range entries {
 		name, extension := parseNameExtension(entry.SidecarFilename())
-		if err := result.rejectPrototype(name); err != nil {
-			return nil, err
-		}
 		if extension == "" {
 			result.append(name, entry)
 			continue
@@ -47,9 +34,6 @@ func MapNameToSidecars[T SidecarKeyed](entries []T) (*SidecarMap[T], error) {
 		if _, ok := result.byName[name]; ok {
 			result.append(name, entry)
 		} else if extension2 != "" {
-			if err := result.rejectPrototype(name2); err != nil {
-				return nil, err
-			}
 			if _, ok := result.byName[name2]; ok {
 				result.append(name2, entry)
 			} else {
@@ -87,17 +71,11 @@ func GetSidecarsByFilename[T SidecarKeyed](
 	name, extension := parseNameExtension(filename)
 	name2, extension2 := parseNameExtension(name)
 	if extension != "" {
-		if err := groups.rejectPrototype(name); err != nil {
-			return nil, false, err
-		}
 		if group, ok := groups.byName[name]; ok {
 			return group, true, nil
 		}
 	}
 	if extension2 != "" {
-		if err := groups.rejectPrototype(name2); err != nil {
-			return nil, false, err
-		}
 		if group, ok := groups.byName[name2]; ok {
 			return group, true, nil
 		}
@@ -106,21 +84,7 @@ func GetSidecarsByFilename[T SidecarKeyed](
 }
 
 func (groups *SidecarMap[T]) Keys() []string {
-	indices := make([]string, 0, len(groups.order))
-	stringsInOrder := make([]string, 0, len(groups.order))
-	for _, key := range groups.order {
-		if _, ok := jsArrayIndex(key); ok {
-			indices = append(indices, key)
-		} else {
-			stringsInOrder = append(stringsInOrder, key)
-		}
-	}
-	sort.Slice(indices, func(left, right int) bool {
-		leftIndex, _ := jsArrayIndex(indices[left])
-		rightIndex, _ := jsArrayIndex(indices[right])
-		return leftIndex < rightIndex
-	})
-	return append(indices, stringsInOrder...)
+	return append([]string(nil), groups.order...)
 }
 
 func (groups *SidecarMap[T]) Values() []*[]T {
@@ -141,13 +105,6 @@ func (groups *SidecarMap[T]) append(name string, entry T) {
 		return
 	}
 	*group = append(*group, entry)
-}
-
-func (groups *SidecarMap[T]) rejectPrototype(name string) error {
-	if objectPrototypeProperties[name] {
-		return &PrototypeGroupError{Property: name}
-	}
-	return nil
 }
 
 func sortSidecarsBySize[T SidecarKeyed](entries []T) {
@@ -193,27 +150,4 @@ func parseNameExtension(filename string) (name string, extension string) {
 		return basename, ""
 	}
 	return basename[:lastDot], basename[lastDot+1:]
-}
-
-func jsArrayIndex(value string) (uint64, bool) {
-	if value == "" || value != "0" && value[0] == '0' {
-		return 0, false
-	}
-	index, err := strconv.ParseUint(value, 10, 32)
-	return index, err == nil && index < 0xffffffff
-}
-
-var objectPrototypeProperties = map[string]bool{
-	"__defineGetter__":     true,
-	"__defineSetter__":     true,
-	"hasOwnProperty":       true,
-	"__lookupGetter__":     true,
-	"__lookupSetter__":     true,
-	"isPrototypeOf":        true,
-	"propertyIsEnumerable": true,
-	"toString":             true,
-	"valueOf":              true,
-	"__proto__":            true,
-	"toLocaleString":       true,
-	"constructor":          true,
 }

@@ -23,9 +23,6 @@ func WriteStorageFile(
 			return fmt.Errorf("parse metadata %s before write: %w", filename, err)
 		}
 		metadataKey = GetMetaKeyName(filename)
-		if metadataKey == "__proto__" {
-			return ErrUnsafeMetadataKey
-		}
 	}
 	if err := writeSafe(fullFilename, data); err != nil {
 		return err

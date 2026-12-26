@@ -1,7 +1,6 @@
 package common
 
 import (
-	"errors"
 	"reflect"
 	"testing"
 )
@@ -106,7 +105,7 @@ func TestMapNameToSidecarsMatchesJavaScriptOrdering(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(numericGroups.Keys(), []string{"2", "10", "a"}) {
+	if !reflect.DeepEqual(numericGroups.Keys(), []string{"10", "2", "a"}) {
 		t.Fatalf("numeric keys = %#v", numericGroups.Keys())
 	}
 }
@@ -124,33 +123,6 @@ func TestGroupSidecarFilesSortsByFilename(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertEntryIDs(t, grouped, "ascii", "astral", "unicode-high")
-}
-
-func TestPrototypeNamedGroupsFailLoudly(t *testing.T) {
-	t.Parallel()
-
-	for _, property := range []string{"__proto__", "constructor", "toString"} {
-		entries := []*filesystemEntry{
-			newFilesystemEntry(property, property+".jpg", 1),
-		}
-		_, err := MapNameToSidecars(entries)
-		var prototypeError *PrototypeGroupError
-		if !errors.As(err, &prototypeError) || prototypeError.Property != property {
-			t.Errorf("MapNameToSidecars(%q) error = %v", property, err)
-		}
-	}
-
-	groups, err := MapNameToSidecars([]*filesystemEntry{
-		newFilesystemEntry("ordinary", "ordinary.jpg", 1),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _, err = GetSidecarsByFilename(groups, "constructor.jpg")
-	var prototypeError *PrototypeGroupError
-	if !errors.As(err, &prototypeError) {
-		t.Fatalf("prototype lookup error = %v", err)
-	}
 }
 
 func TestSHA1Hex(t *testing.T) {

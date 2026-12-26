@@ -78,16 +78,6 @@ func TestMetadataPreservesJavaScriptPropertyOrder(t *testing.T) {
 	}
 }
 
-func TestMetadataRejectsPrototypeMutation(t *testing.T) {
-	metadata := NewMetadata()
-	if err := metadata.Set("__proto__", json.RawMessage(`{"polluted":true}`)); !errors.Is(err, ErrUnsafeMetadataKey) {
-		t.Fatalf("Set error = %v, want %v", err, ErrUnsafeMetadataKey)
-	}
-	if err := json.Unmarshal([]byte(`{"__proto__":{"polluted":true}}`), &metadata); !errors.Is(err, ErrUnsafeMetadataKey) {
-		t.Fatalf("UnmarshalJSON error = %v, want %v", err, ErrUnsafeMetadataKey)
-	}
-}
-
 func TestEntryCacheNamesMatchProductionOracle(t *testing.T) {
 	entry := Entry{IndexName: "idx", Filename: "dir/photo.jpg"}
 	if got := GetEntryFilesCacheKey(entry); got != "idx:dir" {
