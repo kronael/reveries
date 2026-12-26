@@ -28,11 +28,12 @@ Run from the repository root with standard-library Python, ExifTool, FFmpeg
 and libvips with a HEIC encoder. Start [inference](inference-api/README.md)
 first for full coverage. The demo uses [licensed Wikimedia Commons media](tests/fixtures/demo/manifest.json).
 The first import downloads city names into `geonames/` in the demo directory.
+Run `make prepare` and `make build` first.
 
 ```sh
 DEMO_DIR=/path/to/demo make demo-set
-reveries run import --config /path/to/demo/reveries.config.json
-reveries serve --config /path/to/demo/reveries.config.json
+go/dist/reveries run import --config /path/to/demo/reveries.config.json
+REVERIES_WEBAPP_DIR=packages/webapp/dist go/dist/reveries serve --config /path/to/demo/reveries.config.json
 ```
 
 Open `http://127.0.0.1:49189`. The demo requires a manual import and leaves
