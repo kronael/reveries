@@ -1,33 +1,25 @@
 # Installing Reveries
 
-Reveries runs as a native Go gallery image plus an optional Python inference
-image. The gallery image includes the React frontend and does not include a
-Node runtime.
+Use Docker Compose v2 to run the gallery and its [inference service](inference-api/README.md)
+on one machine. For a gallery without models, follow the single-container instructions below.
 
-## Prerequisites
+## Build the images
 
-Building requires Docker with Compose v2 and network access:
+You need network access. Run these commands from the repository root.
 
 ```sh
 docker info >/dev/null
 docker compose version
-```
-
-## Build
-
-The root `Dockerfile` is the only Reveries runtime definition.
-`inference-api/Dockerfile` builds the inference image.
-
-```sh
 make image
 ```
 
-This produces `reveries:local` and `reveries-inference:local` by default.
+[Dockerfile](Dockerfile) builds `reveries:local`.
+[inference-api/Dockerfile](inference-api/Dockerfile) builds `reveries-inference:local`.
 
 ## Create an instance
 
-Create one durable directory for the instance. Its numeric owner must match
-the container user selected through `REVERIES_UID` and `REVERIES_GID`.
+Keep your data outside the checkout. Use a new directory because the last command
+changes the owner of everything in it to match the container user.
 
 ```sh
 export REVERIES_DATA=/srv/data/reveries
@@ -35,8 +27,12 @@ sudo mkdir -p "$REVERIES_DATA/photos" "$REVERIES_DATA/config"
 sudo chown -R "$(id -u):$(id -g)" "$REVERIES_DATA"
 ```
 
-Write `$REVERIES_DATA/config/reveries.config.yml`. Container paths use the
-same `/srv/data/reveries` root:
+Put your media in `photos`. Save the following as `$REVERIES_DATA/config/reveries.config.yml`.
+Paths inside the container start at `/srv/data/reveries` even if you mount another directory there.
+
+**Anyone who can reach this gallery can browse it and download originals.**
+[Set up access](#access) before you expose it. Use `downloadable: false` on a source
+to serve previews only. Mount originals read-only if the gallery must never move them.
 
 ```yaml
 sources:
@@ -51,6 +47,9 @@ events:
 extractor:
   apiServer:
     url: http://127.0.0.1:49180/embeddings
+pluginManager:
+  plugins:
+    - url: http://127.0.0.1:49180/vision
 server:
   host: 127.0.0.1
   port: 49179
@@ -58,31 +57,17 @@ webapp:
   title: Reveries
 ```
 
-`reveries.config.schema.json` describes every supported field.
-
-People needs no separate configuration. It groups the face descriptors supplied
-by the faces plugin during extraction. Users uses the existing
-`server.auth.usersFile`; following saves a `follows` list in that file.
-The file must be writable to change follows.
-
-Places fill on their own. During extraction, a photo with GPS coordinates is
-named after a place within 25 km in a local GeoNames extract, read
-from `extractor.geoReverse.geonames` (by default `{configDir}/geonames`).
-The first extraction downloads `cities500.txt`, `admin1CodesASCII.txt` and
-`countryInfo.txt` from download.geonames.org into that directory and sends no
-photo data; later runs read the files and make no request. For Docker, use
-`$REVERIES_DATA/.config/reveries/geonames`. Extraction fails at start when the
-download fails. Within 25 km the place with the most inhabitants per squared
-distance wins, and administrative quarters (`PPLX`) are skipped. Setting `geonames: ''`
-turns place names off. Photos named before keep
-their names, so one city can appear under two names. Near the poles and across
-the date line, a place up to 25 km away can be missed.
+The embeddings service lets you search by description. Vision supplies the face
+descriptors for People, detects objects and reads text for Search and Details.
+Reading text in existing photos on the next import can take hours on a small computer.
+Set `extractor.apiServer.disable: [textRecognition]` to skip it.
 
 ## Import and run
 
-The checked-in `docker-compose.yml` uses host networking. Start the gallery
-with Compose. The server imports the sources on startup and shows each batch
-as it finishes.
+[Compose](docker-compose.yml) uses host networking and waits for inference to
+report healthy. The server imports on startup, shows each batch as it finishes
+and watches for changes. If inference goes down, import continues.
+The next import fills in missing results once inference answers.
 
 ```sh
 export REVERIES_UID=$(id -u)
@@ -96,8 +81,11 @@ The gallery is ready when this returns HTTP 200:
 curl --fail http://127.0.0.1:49179/ready
 ```
 
-For a non-ML installation, leave `extractor.apiServer.url` empty and run the
-native image directly:
+Open `http://127.0.0.1:49179`. An entirely empty source looks like an unmounted
+disk. The gallery keeps its photos. If you emptied it on purpose, put any file in it.
+
+To run without models, set `extractor.apiServer.url` to `''`, omit `pluginManager`
+and start just the gallery in place of Compose.
 
 ```sh
 docker run -d --name reveries --init --memory 512m --network host \
@@ -114,8 +102,101 @@ Compose file and whose start/stop commands are `docker compose up` and
 `docker compose down`. Keep the durable instance directory outside the source
 checkout and do not delete it when removing the service.
 
-Before accepting a deployment, run the read-only browser smoke check:
+Before accepting a deployment with inference, run the [read-only smoke test](tests/e2e/README.md).
+
+## Configuration
+
+The CLI looks for `reveries.config.yml` or `reveries.config.json` in
+`REVERIES_CONFIG_DIR`, the working directory and `~/.config/reveries`, in that order.
+Use `--config` or `REVERIES_CONFIG` to name a file. Startup stops and names an
+unreadable explicit file, an unknown key or an unsupported `REVERIES_` variable.
+See the [example](reveries.config-example.yml) and [schema](reveries.config.schema.json).
+
+A path starting with `./` starts beside the configuration file.
+For example, in `data/reveries.config.yml`, `./photos` means `data/photos`.
+You can also use absolute paths or `~`. Other relative paths start in the working directory.
+
+## Places
+
+The first extraction downloads missing `cities500.txt`, `admin1CodesASCII.txt`
+and `countryInfo.txt` from download.geonames.org. A failed download stops extraction.
+Later runs use the local files. No photos or coordinates go to GeoNames.
+The directory is `extractor.geoReverse.geonames`, by default `{configDir}/geonames`
+or `$REVERIES_DATA/.config/reveries/geonames` with Docker. Set `geonames: ''` to turn it off.
+
+For each GPS position, the gallery looks within 25 km and skips administrative
+quarters (`PPLX`). It ranks places by population (at least one) divided by
+the square of one plus the distance in kilometres. Near the poles or across the
+date line it can miss a nearby place. Existing names stay, so a city can have two names.
+
+To give a place your own name, add it here and restart. Search for
+`tag:"Grandma's"` or open Albums. See [place tags](ARCHITECTURE.md#own-places-are-tags-derived-from-coordinates)
+for the radius, removal and how Trips uses Home.
+
+```yaml
+places:
+  - name: Home
+    latitude: 50.0755
+    longitude: 14.4378
+  - name: "Grandma's"
+    latitude: 49.1951
+    longitude: 16.6068
+    radius: 200
+```
+
+## Access
+
+Give each user a filter to limit what they see. For example, a folder filter
+restricts every search to that folder. To require sign-in, add these settings
+to the existing `server` section. Omit Google unless you configure it.
+
+```yaml
+server:
+  publicUrl: https://gallery.example/reveries/
+  auth:
+    usersFile: /srv/data/reveries/users.yml
+    rules:
+      - deny: all
+    trustedProxies:
+      - 127.0.0.1
+    google:
+      clientId: <client id>
+      clientSecret: <client secret>
+```
+
+Create the YAML file named by `server.auth.usersFile` with mode 0600 and at
+least one admin. The server reads it at startup and needs write access to save
+profiles, invites and the `follows` list. On a machine with Node, replace the
+last word below with your password. Each run prints a different salted hash.
 
 ```sh
-REVERIES_URL=http://127.0.0.1:49179 make smoke
+node -e "pw=process.argv[1];const {createHash,randomBytes}=require('crypto');salt=randomBytes(12);hash=createHash('sha256').update(salt.toString()+pw).digest('base64');console.log('{SHA256-salted}'+salt.toString('base64')+'.'+hash)" 'password'
 ```
+
+```yaml
+- username: admin
+  admin: true
+  password: "<{SHA256-salted} hash>"
+```
+
+Paste the hash into the file as shown. A quoted password such as
+`"{PLAIN}secret"` also works until the user changes it in Account.
+Start the server, sign in and open Settings, then [Admin](FLOWS.md#user-flows).
+
+Without explicit rules, loopback clients can enter anonymously. **Behind a local
+proxy this can include every visitor.** Use `deny: all` or list the proxy's
+IPv4 networks in `server.auth.trustedProxies`. See [access rules](ARCHITECTURE.md#authentication-and-access-scope)
+for public filters, cookies and which routes stay open.
+
+Set `server.publicUrl` to the HTTPS address people use, including its path.
+Passkeys need a host name and work only at that address. For Google Branding,
+use the public URL as the home page and append `privacy` and `terms` for the policies.
+
+Both `server.auth.google` and `server.auth.facebook` need `clientId` and `clientSecret`.
+For OpenID Connect, `server.auth.oidc` also needs an HTTPS `issuer`. If you change
+the issuer, give each affected user a new sign-in link. Register the corresponding
+redirect URI with each provider.
+
+- `<publicUrl>auth/google/callback`
+- `<publicUrl>auth/facebook/callback`
+- `<publicUrl>auth/oidc/callback`
