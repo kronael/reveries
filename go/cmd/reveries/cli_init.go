@@ -1,11 +1,12 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/kronael/reveries/go/internal/atomicfile"
 )
 
 func runInit(invocation cliInvocation, runtime cliRuntime) error {
@@ -49,7 +50,7 @@ func runInit(invocation cliInvocation, runtime cliRuntime) error {
 	if err != nil {
 		return err
 	}
-	if err := writeAtomicFile(configFile, []byte(configured), 0o644); err != nil {
+	if err := atomicfile.WriteFile(configFile, []byte(configured), 0o644); err != nil {
 		return fmt.Errorf("write configuration %s: %w", configFile, err)
 	}
 	_, err = fmt.Fprintf(runtime.out, "initialized configuration %s\n", configFile)
@@ -138,39 +139,4 @@ func stringValues(value any) []string {
 		}
 	}
 	return result
-}
-
-func writeAtomicFile(file string, data []byte, mode os.FileMode) (resultErr error) {
-	dir := filepath.Dir(file)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	handle, err := os.CreateTemp(dir, ".reveries-*")
-	if err != nil {
-		return err
-	}
-	temporary := handle.Name()
-	succeeded := false
-	defer func() {
-		if !succeeded {
-			resultErr = errors.Join(resultErr, os.Remove(temporary))
-		}
-	}()
-	if err := handle.Chmod(mode); err != nil {
-		return errors.Join(err, handle.Close())
-	}
-	if _, err := handle.Write(data); err != nil {
-		return errors.Join(err, handle.Close())
-	}
-	if err := handle.Sync(); err != nil {
-		return errors.Join(err, handle.Close())
-	}
-	if err := handle.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(temporary, file); err != nil {
-		return err
-	}
-	succeeded = true
-	return nil
 }

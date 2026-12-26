@@ -11,13 +11,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/kronael/reveries/go/internal/atomicfile"
 	"github.com/kronael/reveries/go/internal/common"
 )
 
@@ -973,7 +973,7 @@ func (registry *Services) writeCache(rebuild bool) error {
 	if written, err := os.ReadFile(registry.options.CacheFile); err == nil && bytes.Equal(written, data) {
 		return nil
 	}
-	return writeServiceCache(registry.options.CacheFile, data)
+	return atomicfile.WriteFile(registry.options.CacheFile, data, 0)
 }
 
 func readServiceCache(filename string) (serviceCache, error) {
@@ -1003,38 +1003,6 @@ func readServiceCache(filename string) (serviceCache, error) {
 		}
 	}
 	return cache, nil
-}
-
-func writeServiceCache(filename string, data []byte) (resultErr error) {
-	dir := filepath.Dir(filename)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	handle, err := os.CreateTemp(dir, ".plugins-*")
-	if err != nil {
-		return err
-	}
-	temporary := handle.Name()
-	succeeded := false
-	defer func() {
-		if !succeeded {
-			resultErr = errors.Join(resultErr, os.Remove(temporary))
-		}
-	}()
-	if _, err := handle.Write(data); err != nil {
-		return errors.Join(err, handle.Close())
-	}
-	if err := handle.Sync(); err != nil {
-		return errors.Join(err, handle.Close())
-	}
-	if err := handle.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(temporary, filename); err != nil {
-		return err
-	}
-	succeeded = true
-	return nil
 }
 
 func cachedRemoteService(value cachedService, options ServiceOptions) *RemoteService {

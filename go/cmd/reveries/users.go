@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/kronael/reveries/go/internal/atomicfile"
 	"github.com/kronael/reveries/go/internal/plugins"
 	"github.com/kronael/reveries/go/internal/server"
 	"gopkg.in/yaml.v3"
@@ -236,23 +236,7 @@ func writeUsersFile(file string, snapshot usersFile) error {
 	if err != nil {
 		return err
 	}
-	temporary, err := os.CreateTemp(filepath.Dir(file), ".users-*")
-	if err != nil {
-		return err
-	}
-	// gone after the rename
-	defer os.Remove(temporary.Name()) //nolint:errcheck
-	_, err = temporary.Write(data)
-	if err == nil {
-		err = temporary.Sync()
-	}
-	if closeErr := temporary.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(temporary.Name(), file)
+	return atomicfile.WriteFile(file, data, 0o600)
 }
 
 func (gallery *Gallery) editUsers(

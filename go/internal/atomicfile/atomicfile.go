@@ -32,3 +32,42 @@ func Create(filename, prefix string) (*os.File, error) {
 	}
 	return file, nil
 }
+
+// WriteFile writes data to filename through a synced temporary file in the same
+// directory and renames it into place. A non-zero mode sets the file's mode;
+// zero keeps Create's mode.
+func WriteFile(filename string, data []byte, mode os.FileMode) (resultErr error) {
+	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+		return err
+	}
+	file, err := Create(filename, "."+filepath.Base(filename)+".")
+	if err != nil {
+		return err
+	}
+	temporary := file.Name()
+	succeeded := false
+	defer func() {
+		if !succeeded {
+			resultErr = errors.Join(resultErr, os.Remove(temporary))
+		}
+	}()
+	if mode != 0 {
+		if err := file.Chmod(mode); err != nil {
+			return errors.Join(err, file.Close())
+		}
+	}
+	if _, err := file.Write(data); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	if err := file.Sync(); err != nil {
+		return errors.Join(err, file.Close())
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(temporary, filename); err != nil {
+		return err
+	}
+	succeeded = true
+	return nil
+}
