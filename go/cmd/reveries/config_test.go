@@ -204,7 +204,7 @@ func TestReadGalleryConfigAcceptsWhatItReads(t *testing.T) {
     usersFile: users.yml
     rules: [{allow: all}]
 `},
-		{"user filters", `server:
+		{"public view with users", `server:
   auth:
     usersFile: users.yml
     public: {filter: 'tag:x'}
