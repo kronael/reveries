@@ -36,7 +36,7 @@ that button replaces the date and keeps the photo in its full story.
 
 Past the last photo, `/after?q=` offers related stories without the strip.
 Each heading gives a reason, such as “Next · May 2025”. If nothing matches,
-the page says so. Playback waits for a choice.
+the page says so. Nothing opens until you choose.
 
 Similar (`/similar/:id`) starts with the photo's album or day. Each row
 below starts at a match and continues through that album or day, best
@@ -49,11 +49,12 @@ for suggestions. Search and Clear search sit beside the field. Results
 start in best match order. A notice explains when description search is
 unavailable. No photos found offers Edit search.
 
-Photos (`/photos?q=`) fills the width with a grid. Its bar shows the count,
-Sort by outside selection and album sessions and the server's title, such as “2024 · Tag
-summer” or “11 February 2024”. The filter chip uses that title too. A copied
-link keeps the grid and date range. Paging reaches beyond 1,000 photos.
-Scroll or focus the slider on the right to see it. Dated lists show the month.
+Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
+title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
+is there except during selection and on album links. The filter chip uses that
+title too. A copied link keeps the grid and date range. Paging reaches beyond
+1,000 photos. A slider appears on the right while you scroll or when it has
+keyboard focus. Dated lists show the month.
 
 A numbered badge opens a burst of similar shots in place. Filtered lists
 outside Trash offer Stories. Depending on access, the bar offers Play and
@@ -175,6 +176,7 @@ The server renders these [pages](go/internal/server/pages). See [account and sha
   back without a name field. An unrecognised provider account gets the
   provider and account ID, advice to ask for an invite and Back to sign in.
 - Account (`/auth/`) shows the username, profile and linked providers.
+  Where passkeys are on, Add a passkey is there too.
   Users in the users file can edit their profile and password. Sessions
   offer Sign out. Admins get Admin.
 - Users (`/admin/`) lists name, role, access and sign-in. A user page
