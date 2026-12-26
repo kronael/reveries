@@ -331,8 +331,7 @@ func (config *galleryConfig) validateAuth() error {
 		}
 		return nil
 	}
-	for index, written := range auth.Rules {
-		rule := written.toRule()
+	for index, rule := range config.authRules() {
 		if !server.IsRuleValue(rule.Value) {
 			return fmt.Errorf(
 				"server.auth.rules[%d].%s %q is not all, localhost or an IPv4 network",
