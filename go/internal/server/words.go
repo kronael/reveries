@@ -19,22 +19,34 @@ var monthNames = [...][2]string{
 	{"september", "zari"}, {"october", "rijen"}, {"november", "listopad"}, {"december", "prosinec"},
 }
 
-// hasWords reports whether each word starts a word of the entry's text, or is
-// the whole of it when shorter than three letters, or names its month.
-func hasWords(words []string, text, date string) bool {
-	if len(words) == 0 {
+// needles is the words of a search as they stand among the spaced words of an
+// entry: the start of a word, or all of it when shorter than three letters.
+func needles(text string) []string {
+	words := query.TextWords(text)
+	slices.Sort(words)
+	words = slices.Compact(words)
+	for index, word := range words {
+		words[index] = " " + word
+		if len([]rune(word)) < 3 {
+			words[index] += " "
+		}
+	}
+	return words
+}
+
+// hasWords reports whether each needle is in the spaced words of an entry's
+// text, or names the month of its date.
+func hasWords(needles []string, have, date string) bool {
+	if len(needles) == 0 {
 		return false
 	}
-	have := query.TextWords(text)
 	month := 0
 	if len(date) >= 7 {
 		month, _ = strconv.Atoi(date[5:7])
 	}
-	for _, word := range words {
-		isMonth := month >= 1 && month <= 12 && slices.Contains(monthNames[month-1][:], word)
-		if !isMonth && !slices.ContainsFunc(have, func(one string) bool {
-			return one == word || len([]rune(word)) >= 3 && strings.HasPrefix(one, word)
-		}) {
+	for _, needle := range needles {
+		if !strings.Contains(have, needle) && (month < 1 || month > 12 ||
+			!slices.Contains(monthNames[month-1][:], strings.TrimSpace(needle))) {
 			return false
 		}
 	}
@@ -49,13 +61,10 @@ func entryDate(entry *query.Entry) string {
 func sortRelevance(state *semanticState) func([]*query.Entry) ([]*query.Entry, error) {
 	return func(entries []*query.Entry) ([]*query.Entry, error) {
 		best := func(entry *query.Entry) float64 {
-			similarity := float64(-1)
-			for _, score := range state.scores {
-				if value, scored := score.scores[entry]; scored {
-					similarity = max(similarity, value)
-				}
+			if similarity, scored := state.best[entry]; scored {
+				return max(-1, similarity)
 			}
-			return similarity
+			return -1
 		}
 		slices.SortStableFunc(entries, func(left, right *query.Entry) int {
 			leftNamed, rightNamed := state.named[left], state.named[right]

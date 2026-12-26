@@ -50,11 +50,17 @@ func (plugin mediaQuery) comparison(node *query.Node) bool {
 
 func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, current *query.Context) error {
 	state := &mediaState{comparisons: map[*query.Node]*mediaScore{}}
+	// A seed written twice is looked up once.
+	known := map[string]*mediaScore{}
 	for _, comparison := range findAST(ast, plugin.comparison) {
 		if current.Plugin["mediaSeed"] == true {
 			return errors.New("similar and face seeds cannot depend on a seed query in the user filter")
 		}
 		value := semanticText(comparison.Value)
+		if score := known[value]; score != nil {
+			state.comparisons[comparison] = score
+			continue
+		}
 		id := value
 		faceIndex := 0
 		if plugin.key == "face" {
@@ -105,6 +111,7 @@ func (plugin mediaQuery) PrepareQuery(ctx context.Context, ast *query.Node, curr
 				break
 			}
 		}
+		known[value] = score
 		state.comparisons[comparison] = score
 		state.scores = append(state.scores, score)
 	}

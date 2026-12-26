@@ -122,17 +122,22 @@ func choosePictures(list []stories.Story, score func(*query.Entry) float64) {
 type requestStories struct {
 	gallery *Gallery
 	request *http.Request
+	// list is cut on the first story: term and serves the others.
+	list []stories.Story
 }
 
 // MembersOf names the photos by id, so that a reload between a request's start
 // and its query does not empty the story.
-func (supplied requestStories) MembersOf(key string) (map[string]bool, error) {
-	list, _, err := supplied.gallery.storyList(supplied.request, supplied.gallery.snapshot(), "")
-	if err != nil {
-		return nil, err
+func (supplied *requestStories) MembersOf(key string) (map[string]bool, error) {
+	if supplied.list == nil {
+		list, _, err := supplied.gallery.storyList(supplied.request, supplied.gallery.snapshot(), "")
+		if err != nil {
+			return nil, err
+		}
+		supplied.list = list
 	}
 	members := map[string]bool{}
-	for _, story := range list {
+	for _, story := range supplied.list {
 		if story.Key != key {
 			continue
 		}

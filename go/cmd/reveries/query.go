@@ -27,7 +27,7 @@ func (gallery *Gallery) executeQuery(
 ) (*plugins.QueryResult, error) {
 	username := server.RequestUser(request.Context())
 	queryContext := gallery.queryContext(username, search)
-	queryContext.Plugin["story"] = requestStories{gallery, request}
+	queryContext.Plugin["story"] = &requestStories{gallery: gallery, request: request}
 	return gallery.accessFor(request).queries.Execute(request.Context(), entries, text, queryContext)
 }
 

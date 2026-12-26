@@ -487,36 +487,29 @@ func TestExistsFilterTestsByKeyKind(t *testing.T) {
 	}
 }
 
-func TestInListFilterMatchesTagsWithoutCase(t *testing.T) {
-	values := []string{"Holiday", "beach"}
-
+func TestATagListMatchesTagsWithoutCase(t *testing.T) {
 	tests := []struct {
-		label string
-		entry map[string]any
-		want  bool
+		label    string
+		tags     any
+		any, all bool
 	}{
-		{label: "a matching tag", entry: map[string]any{"tags": []any{"holiday"}}, want: true},
-		{label: "a differently cased tag", entry: map[string]any{"tags": []any{"BEACH"}}, want: true},
-		{label: "an unrelated tag", entry: map[string]any{"tags": []any{"other"}}},
-		{label: "no tags", entry: map[string]any{"tags": []any{}}},
-		{label: "a missing field", entry: map[string]any{}},
+		{label: "both, in other case", tags: []any{"holiday", "BEACH"}, any: true, all: true},
+		{label: "one of them", tags: []any{"holiday"}, any: true},
+		{label: "an unrelated tag", tags: []any{"other"}},
+		{label: "no tags", tags: []any{}},
+		{label: "a missing field"},
 		// A tags value that is not a list cannot be searched.
-		{label: "a text field", entry: map[string]any{"tags": "holiday"}},
+		{label: "a text field", tags: "holiday"},
 	}
 
 	for _, test := range tests {
-		if got := InListFilter(test.entry, "tags", values); got != test.want {
-			t.Errorf("%s: InListFilter = %v, want %v", test.label, got, test.want)
+		entry := &Entry{Fields: map[string]any{"tags": test.tags}}
+		if got := matchesQuery(t, "tags in (Holiday, beach, holiday)", entry); got != test.any {
+			t.Errorf("%s: in = %v, want %v", test.label, got, test.any)
 		}
-	}
-
-	// Only tags can be queried this way; any other key matches everything.
-	if !InListFilter(map[string]any{}, "faces", values) {
-		t.Error("an unusable key did not match everything")
-	}
-	want := "Unknown inList compare mapping. key=faces is unknown"
-	if UnknownInListMessage("faces") != want {
-		t.Errorf("message = %q", UnknownInListMessage("faces"))
+		if got := matchesQuery(t, "tags all in (Holiday, beach, holiday)", entry); got != test.all {
+			t.Errorf("%s: all in = %v, want %v", test.label, got, test.all)
+		}
 	}
 }
 
@@ -685,7 +678,7 @@ func TestComparisonsServeByKeyOperatorAndValue(t *testing.T) {
 	}
 
 	for _, test := range tests {
-		got := newComparison(test.key, test.op, test.value) != nil
+		got := newComparison(test.key, test.op, test.value, nil) != nil
 		if got != test.want {
 			t.Errorf("newComparison(%q, %q, %q) = %v, want %v",
 				test.key, test.op, test.value, got, test.want)

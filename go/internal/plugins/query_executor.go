@@ -214,15 +214,21 @@ func (executor *QueryExecutor) Execute(
 	}
 	ast := query.CloneAST(parsed)
 
+	// Every bare word reads the text of an entry, one entry after the other.
+	var read *query.Entry
+	var readText string
 	proxy := &query.Context{
 		Entries: entries,
 		Plugin:  queryContext.Plugin,
 		Text: func(entry *query.Entry) (string, error) {
-			base, err := queryContext.Text(entry)
-			if err != nil {
-				return "", err
+			if entry != read {
+				base, err := queryContext.Text(entry)
+				if err != nil {
+					return "", err
+				}
+				read, readText = entry, executor.ComposeText(base, entry)
 			}
-			return executor.ComposeText(base, entry), nil
+			return readText, nil
 		},
 		HandleError: func(
 			node *query.Node, current *query.Context, reason string,

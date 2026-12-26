@@ -8,6 +8,16 @@ type Context struct {
 	Text        func(entry *Entry) (string, error)
 	HandleError func(node *Node, context *Context, reason string) (bool, error)
 	Plugin      map[string]any
+
+	lowered lowerCache
+}
+
+// lowerCache is the one cache of a query, which all its comparisons share.
+func (context *Context) lowerCache() lowerCache {
+	if context.lowered == nil {
+		context.lowered = lowerCache{}
+	}
+	return context.lowered
 }
 
 // UnknownKeyError reports a comparison nothing serves: a cmp no table row or

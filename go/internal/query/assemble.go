@@ -147,7 +147,7 @@ func assembleCompare(node *Node, context *Context) error {
 		node.Filter = func(entry *Entry) (bool, error) { return slices.Contains(entry.PersonMerges, text), nil }
 		return nil
 	}
-	test := newComparison(node.Key, node.Operation, text)
+	test := newComparison(node.Key, node.Operation, text, context.lowerCache())
 	if test == nil {
 		node.Filter = matchAll
 		_, err := context.HandleError(
@@ -210,11 +210,11 @@ func assembleExists(node *Node, context *Context) error {
 	return nil
 }
 
-func listTexts(node *Node) []string {
-	children := childrenOf(node)
-	texts := make([]string, len(children))
-	for index, child := range children {
-		texts[index] = ToLower(child.Value)
+// listTexts is the set of the lowercased values of a list.
+func listTexts(node *Node) map[string]bool {
+	texts := map[string]bool{}
+	for _, child := range childrenOf(node) {
+		texts[ToLower(child.Value)] = true
 	}
 	return texts
 }
@@ -226,8 +226,10 @@ func assembleInList(node *Node, context *Context) error {
 		return err
 	}
 	values := listTexts(node)
+	lower := context.lowerCache()
 	node.Filter = func(entry *Entry) (bool, error) {
-		return InListFilter(entry.Fields, node.Key, values), nil
+		tags, _ := entry.Fields["tags"].([]any)
+		return slices.ContainsFunc(tags, func(tag any) bool { return values[lower.value(tag)] }), nil
 	}
 	return nil
 }
@@ -241,12 +243,8 @@ func assembleAllIn(node *Node, context *Context) error {
 		return err
 	}
 
-	values := []string{}
-	for _, value := range listTexts(node) {
-		if !slices.Contains(values, value) {
-			values = append(values, value)
-		}
-	}
+	values := listTexts(node)
+	lower := context.lowerCache()
 	node.Filter = func(entry *Entry) (bool, error) {
 		tags, _ := entry.Fields["tags"].([]any)
 		if len(tags) == 0 {
@@ -254,7 +252,7 @@ func assembleAllIn(node *Node, context *Context) error {
 		}
 		matching := 0
 		for _, tag := range tags {
-			if slices.Contains(values, ToLower(tag)) {
+			if values[lower.value(tag)] {
 				matching++
 			}
 		}

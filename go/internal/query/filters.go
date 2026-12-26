@@ -49,35 +49,6 @@ func UnknownInListMessage(key string) string {
 	return "Unknown inList compare mapping. key=" + key + " is unknown"
 }
 
-// InListFilter reports whether an entry carries any of the given tags.
-//
-// Only tags can be queried this way; any other key matches everything. The
-// comparison is case insensitive on both sides.
-func InListFilter(entry map[string]any, key string, values []string) bool {
-	if key != "tags" {
-		return true
-	}
-
-	tags, ok := entryValue(entry, "tags").([]any)
-	if !ok || len(tags) == 0 {
-		return false
-	}
-
-	lowered := make([]string, len(values))
-	for index, value := range values {
-		lowered[index] = ToLower(value)
-	}
-	for _, tag := range tags {
-		candidate := ToLower(tag)
-		for _, value := range lowered {
-			if candidate == value {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 func entryValue(entry map[string]any, key string) any {
 	if entry == nil {
 		return nil

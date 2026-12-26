@@ -65,15 +65,15 @@ type semanticEmbedding struct {
 	vector   query.Vector
 }
 
-type semanticScore struct {
-	embedding semanticEmbedding
-	scores    map[*query.Entry]float64
-}
-
+// semanticState holds what the terms of one query share: the best likeness of
+// each entry to any of them, the entries their words name, and the words of the
+// entry read last.
 type semanticState struct {
-	comparisons map[*query.Node]*semanticScore
-	scores      []*semanticScore
+	comparisons map[*query.Node]*semanticEmbedding
+	best        map[*query.Entry]float64
 	named       map[*query.Entry]bool
+	read        *query.Entry
+	words       string
 }
 
 // NewSemanticQuery builds the plugin for the inference service at
@@ -208,7 +208,8 @@ func (semantic *SemanticQuery) PrepareQuery(
 	ctx context.Context, ast *query.Node, queryContext *query.Context,
 ) error {
 	state := &semanticState{
-		comparisons: map[*query.Node]*semanticScore{}, named: map[*query.Entry]bool{},
+		comparisons: map[*query.Node]*semanticEmbedding{},
+		best:        map[*query.Entry]float64{}, named: map[*query.Entry]bool{},
 	}
 	for _, comparison := range findAST(ast, isWordsComparison) {
 		text := strings.TrimSpace(semanticText(comparison.Value))
@@ -226,25 +227,18 @@ func (semantic *SemanticQuery) PrepareQuery(
 			queryContext.Plugin["notice"] = descriptionsUnavailable
 			continue
 		}
-		score := &semanticScore{embedding: embedding, scores: map[*query.Entry]float64{}}
-		state.comparisons[comparison] = score
-		state.scores = append(state.scores, score)
+		state.comparisons[comparison] = &embedding
 	}
 	for _, comparison := range findAST(ast, isSemanticComparison) {
 		text := strings.TrimSpace(semanticText(comparison.Value))
 		if text == "" {
-			state.comparisons[comparison] = nil
 			continue
 		}
 		embedding, err := semantic.embedding(ctx, text)
 		if err != nil {
 			return err
 		}
-		score := &semanticScore{
-			embedding: embedding, scores: map[*query.Entry]float64{},
-		}
-		state.comparisons[comparison] = score
-		state.scores = append(state.scores, score)
+		state.comparisons[comparison] = &embedding
 	}
 	queryContext.Plugin["semantic"] = state
 	return nil
@@ -384,24 +378,24 @@ func (semantic *SemanticQuery) HandleQuery(
 	state, _ := queryContext.Plugin["semantic"].(*semanticState)
 	switch {
 	case isWordsComparison(node):
-		var score *semanticScore
+		var embedding *semanticEmbedding
 		if state != nil {
-			score = state.comparisons[node]
+			embedding = state.comparisons[node]
 		}
-		words := query.TextWords(semanticText(node.Value))
+		words := needles(semanticText(node.Value))
 		node.Filter = func(entry *query.Entry) (bool, error) {
-			text, err := queryContext.Text(entry)
+			have, err := state.wordsOf(queryContext, entry)
 			if err != nil {
 				return false, err
 			}
-			named := hasWords(words, text+entry.RecognizedText(), entryDate(entry))
+			named := hasWords(words, have, entryDate(entry))
 			if named && state != nil {
 				state.named[entry] = true
 			}
-			if score == nil {
+			if embedding == nil {
 				return named, nil
 			}
-			pictured, err := score.matches(entry)
+			pictured, err := state.matches(embedding, entry)
 			if err != nil {
 				queryContext.Plugin["notice"] = descriptionsUnavailable
 			}
@@ -412,32 +406,25 @@ func (semantic *SemanticQuery) HandleQuery(
 		node.Sort = sortRelevance(state)
 		return true, nil
 	case isSemanticComparison(node):
-		var score *semanticScore
+		var embedding *semanticEmbedding
 		if state != nil {
-			score = state.comparisons[node]
+			embedding = state.comparisons[node]
 		}
 		node.Filter = func(entry *query.Entry) (bool, error) {
-			if score == nil {
+			if embedding == nil {
 				return false, nil
 			}
-			return score.matches(entry)
+			return state.matches(embedding, entry)
 		}
 		return true, nil
 	case node.Type == "orderKey" && node.Value == "semantic":
-		var scores []*semanticScore
-		if state != nil {
-			scores = state.scores
-		}
 		node.Score = func(entry *query.Entry) any {
-			best := float64(-1)
-			for _, score := range scores {
-				similarity, scored := score.scores[entry]
-				if !scored {
-					similarity = -1
+			if state != nil {
+				if best, scored := state.best[entry]; scored {
+					return math.Max(-1, best)
 				}
-				best = math.Max(best, similarity)
 			}
-			return best
+			return float64(-1)
 		}
 		node.Direction = "desc"
 		return true, nil
@@ -445,25 +432,48 @@ func (semantic *SemanticQuery) HandleQuery(
 	return false, nil
 }
 
-func (score *semanticScore) matches(entry *query.Entry) (bool, error) {
+// wordsOf is the words of an entry's text, each between spaces. A state is
+// absent where nothing prepared the query.
+func (state *semanticState) wordsOf(queryContext *query.Context, entry *query.Entry) (string, error) {
+	if state != nil && state.read == entry {
+		return state.words, nil
+	}
+	text, err := queryContext.Text(entry)
+	if err != nil {
+		return "", err
+	}
+	words := " " + strings.Join(query.TextWords(text+entry.RecognizedText()), " ") + " "
+	if state != nil {
+		state.read, state.words = entry, words
+	}
+	return words, nil
+}
+
+// matches reports whether the picture of an entry is like embedding, and keeps
+// the entry's best likeness.
+func (state *semanticState) matches(embedding *semanticEmbedding, entry *query.Entry) (bool, error) {
 	stored := entry.Embedding()
 	if stored == nil || !stored.Semantic {
 		return false, nil
 	}
-	if stored.Revision != score.embedding.Revision {
+	if stored.Revision != embedding.Revision {
 		return false, semanticFailure(fmt.Sprintf("entry %v stores embedding revision %q, the query revision is %q",
-			entry.Fields["id"], stored.Revision, score.embedding.Revision))
+			entry.Fields["id"], stored.Revision, embedding.Revision))
 	}
-	if stored.Model != score.embedding.Model || stored.Version != score.embedding.Version ||
-		len(stored.Vector.Data) != len(score.embedding.Data) {
+	if stored.Model != embedding.Model || stored.Version != embedding.Version ||
+		len(stored.Vector.Data) != len(embedding.Data) {
 		return false, semanticFailure(fmt.Sprintf(
 			"entry %v stores embedding %v %s with %v dimensions, "+
 				"the query embedding is %s %s with %d dimensions",
 			entry.Fields["id"], stored.Model, stored.Version, len(stored.Vector.Data),
-			score.embedding.Model, score.embedding.Version, len(score.embedding.Data),
+			embedding.Model, embedding.Version, len(embedding.Data),
 		))
 	}
-	similarity := query.CosineSimilarity(stored.Vector, score.embedding.vector)
-	score.scores[entry] = similarity
+	similarity := query.CosineSimilarity(stored.Vector, embedding.vector)
+	if best, scored := state.best[entry]; scored {
+		state.best[entry] = max(best, similarity)
+	} else {
+		state.best[entry] = similarity
+	}
 	return similarity >= semanticMinSimilarity, nil
 }
