@@ -15,10 +15,6 @@ const webappPolicy = "default-src 'none'; script-src 'self'; " +
 	"manifest-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self'; base-uri 'self'; " +
 	"form-action 'self'; frame-ancestors 'none'"
 
-// WebappLogModule is the @home-gallery/logger module name the webapp route
-// logs under.
-const WebappLogModule = "server.webapp"
-
 // WebappHeaders are the response headers of the index page. The page is never
 // cached, so a redeployed webapp is picked up on the next request.
 func WebappHeaders() [][2]string {

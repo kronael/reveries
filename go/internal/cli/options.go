@@ -6,12 +6,9 @@ package cli
 // rendering itself belongs to yargs and is not part of this contract.
 type Option struct {
 	Name string
-	// Aliases holds every short or long alternative name. AliasList records
-	// whether the source table declared them as a list, which it does even
-	// for a single alias, so the declaration round trips exactly.
-	Aliases   []string
-	AliasList bool
-	Type      string
+	// Aliases holds every short or long alternative name.
+	Aliases  []string
+	Type     string
 	Boolean   bool
 	String    bool
 	Array     bool

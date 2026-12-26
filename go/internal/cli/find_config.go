@@ -2,10 +2,6 @@ package cli
 
 import "path/filepath"
 
-// FindConfigLogModule is the @home-gallery/logger module name the
-// configuration lookup logs under.
-const FindConfigLogModule = "cli.config.find"
-
 // DefaultConfigFilename is the configuration a fresh install writes.
 const DefaultConfigFilename = "reveries.config.yml"
 

@@ -7,7 +7,6 @@ package cli
 // to sources that are online. A configured value wins over each default.
 func SetDatabaseDefaults(
 	config map[string]any,
-	basePluginFiles []any,
 	updated string,
 ) {
 	fileIndex, _ := config["fileIndex"].(map[string]any)
@@ -33,8 +32,6 @@ func SetDatabaseDefaults(
 		}
 	}
 	config["database"] = database
-
-	config["pluginManager"] = withPlugins(config["pluginManager"], basePluginFiles)
 }
 
 // sourceIndices reports the index of every source the build reads. A source
@@ -101,7 +98,7 @@ func mapValue(object map[string]any, name string) any {
 // An offline source is always left out, because extraction reads the files
 // themselves. The extractor object is created even when nothing configured it,
 // so the command line only options have somewhere to live.
-func SetExtractorDefaults(config map[string]any, extractorPlugins []any) {
+func SetExtractorDefaults(config map[string]any) {
 	fileIndex, _ := config["fileIndex"].(map[string]any)
 
 	merged := map[string]any{}
@@ -120,43 +117,4 @@ func SetExtractorDefaults(config map[string]any, extractorPlugins []any) {
 		}
 	}
 	config["extractor"] = extractor
-
-	config["pluginManager"] = withPlugins(config["pluginManager"], extractorPlugins)
-}
-
-// SetServerDefaults fills in what the server command needs before it runs.
-func SetServerDefaults(config map[string]any, serverPluginFiles []any) {
-	config["pluginManager"] = withPlugins(config["pluginManager"], serverPluginFiles)
-}
-
-// SetExportMetaDefaults fills in what the meta export needs before it runs.
-//
-// An offline source is left out, because the export reads the files.
-func SetExportMetaDefaults(config map[string]any) {
-	fileIndex, _ := config["fileIndex"].(map[string]any)
-
-	merged := map[string]any{}
-	if files, ok := sourceIndices(config["sources"], false); ok {
-		merged["files"] = files
-	}
-	for key, value := range fileIndex {
-		merged[key] = value
-	}
-	config["fileIndex"] = merged
-}
-
-// withPlugins puts the given plugin files before the configured ones.
-func withPlugins(value any, pluginFiles []any) map[string]any {
-	pluginManager := map[string]any{}
-	if configured, ok := value.(map[string]any); ok {
-		for key, configuredValue := range configured {
-			pluginManager[key] = configuredValue
-		}
-	}
-	plugins := append([]any{}, pluginFiles...)
-	if configured, ok := pluginManager["plugins"].([]any); ok {
-		plugins = append(plugins, configured...)
-	}
-	pluginManager["plugins"] = plugins
-	return pluginManager
 }

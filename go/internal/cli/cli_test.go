@@ -687,22 +687,6 @@ func TestCommandsDeclareTheirSubcommands(t *testing.T) {
 	}
 }
 
-// An option may declare its aliases as a list even when there is only one,
-// which the declaration keeps so it round trips exactly.
-func TestOptionAliasListsRoundTrip(t *testing.T) {
-	server, _ := commandByName("server")
-	for _, option := range server.Options {
-		if option.Name != "ip-whitelist-rule" {
-			continue
-		}
-		if !option.AliasList || !reflect.DeepEqual(option.Aliases, []string{"rule", "R"}) {
-			t.Errorf("ip-whitelist-rule aliases = %v list=%v", option.Aliases, option.AliasList)
-		}
-		return
-	}
-	t.Error("the server command has no ip-whitelist-rule option")
-}
-
 func TestMapArgsWritesSuppliedArgumentsOnly(t *testing.T) {
 	mappings := []CommandArgMapping{
 		{Arg: "storage", Path: "storage.dir"},
@@ -1031,7 +1015,7 @@ func TestParseConfigReadsBothEncodingsAlike(t *testing.T) {
 
 func TestCommandArgMappingsCoverEveryMappedCommand(t *testing.T) {
 	want := []string{
-		"database", "export", "extractor", "storage", "server",
+		"database", "extractor", "storage", "server",
 	}
 	if len(commandArgMappings) != len(want) {
 		t.Errorf("mapped commands = %v, want %v", commandArgMappings, want)
@@ -1063,18 +1047,6 @@ func TestCommandArgMappingsDeclareTheirTransforms(t *testing.T) {
 	if byArg["remoteConsoleToken"].Path != "server.remoteConsoleToken" {
 		t.Errorf("remote console path = %q", byArg["remoteConsoleToken"].Path)
 	}
-
-	exportMappings, _ := CommandArgMappings("export")
-	for _, mapping := range exportMappings {
-		if mapping.Arg != "edit" {
-			continue
-		}
-		if mapping.Path != "export.disableEdit" || mapping.Transform != ArgTransformNegate {
-			t.Errorf("edit mapping = %+v", mapping)
-		}
-		return
-	}
-	t.Error("the export table has no edit mapping")
 }
 
 func TestCommandArgMappingsFeedTheArgumentWriter(t *testing.T) {
@@ -1098,7 +1070,7 @@ func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
 	config := map[string]any{
 		"sources": []any{source("a", false), source("b", true)},
 	}
-	SetDatabaseDefaults(config, []any{"/base.js"}, "2026-01-02T03:04:05.000Z")
+	SetDatabaseDefaults(config, "2026-01-02T03:04:05.000Z")
 
 	fileIndex := config["fileIndex"].(map[string]any)
 	// Without a journal an offline source is still read.
@@ -1112,11 +1084,6 @@ func TestSetDatabaseDefaultsCollectsSourceIndices(t *testing.T) {
 	}
 	if database["updated"] != "2026-01-02T03:04:05.000Z" {
 		t.Errorf("updated = %v", database["updated"])
-	}
-
-	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
-	if !reflect.DeepEqual(plugins, []any{"/base.js"}) {
-		t.Errorf("plugins = %v", plugins)
 	}
 }
 
@@ -1143,7 +1110,7 @@ func TestSetDatabaseDefaultsSkipsOfflineSourcesForAJournal(t *testing.T) {
 		},
 		"fileIndex": map[string]any{"journal": "j1"},
 	}
-	SetDatabaseDefaults(config, nil, "now")
+	SetDatabaseDefaults(config, "now")
 
 	fileIndex := config["fileIndex"].(map[string]any)
 	if !reflect.DeepEqual(fileIndex["files"], []any{"/cfg/a.idx"}) {
@@ -1161,7 +1128,7 @@ func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
 		"database":      map[string]any{"file": "/custom.db"},
 		"pluginManager": map[string]any{"plugins": []any{"/custom.js"}},
 	}
-	SetDatabaseDefaults(config, []any{"/base.js"}, "now")
+	SetDatabaseDefaults(config, "now")
 
 	if !reflect.DeepEqual(config["fileIndex"].(map[string]any)["files"], []any{"/custom.idx"}) {
 		t.Errorf("configured index list was replaced: %v", config["fileIndex"])
@@ -1169,9 +1136,8 @@ func TestSetDatabaseDefaultsKeepsConfiguredValues(t *testing.T) {
 	if config["database"].(map[string]any)["file"] != "/custom.db" {
 		t.Errorf("database = %v", config["database"])
 	}
-	// The base plugins come first, then the configured ones.
 	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
-	if !reflect.DeepEqual(plugins, []any{"/base.js", "/custom.js"}) {
+	if !reflect.DeepEqual(plugins, []any{"/custom.js"}) {
 		t.Errorf("plugins = %v", plugins)
 	}
 }
@@ -1275,30 +1241,6 @@ func TestMapArgsClampsAndSplitsExtractorArguments(t *testing.T) {
 	kept := configured["extractor"].(map[string]any)["useNative"].([]any)
 	if !reflect.DeepEqual(kept, []any{"configured"}) {
 		t.Errorf("useNative = %v, want the configured value", kept)
-	}
-}
-
-func TestMapArgsNegatesTheEditFlagByTruthiness(t *testing.T) {
-	mappings, _ := CommandArgMappings("export")
-	tests := []struct {
-		value any
-		want  bool
-	}{
-		{value: true, want: false},
-		{value: false, want: true},
-		{value: "", want: true},
-		{value: "yes", want: false},
-		{value: float64(0), want: true},
-		{value: nil, want: true},
-	}
-
-	for _, test := range tests {
-		config := map[string]any{}
-		MapArgs(map[string]any{"edit": test.value}, config, mappings)
-		got := config["export"].(map[string]any)["disableEdit"]
-		if got != test.want {
-			t.Errorf("edit %v disabled = %v, want %v", test.value, got, test.want)
-		}
 	}
 }
 

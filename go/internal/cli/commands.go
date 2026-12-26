@@ -20,11 +20,10 @@ func AllCommands() []Command {
 							Describe: "File index filename",
 						},
 						{
-							Name:      "directory",
-							Aliases:   []string{"d", "dir"},
-							AliasList: true,
-							Default:   ".",
-							Describe:  "Directory of file index",
+							Name:     "directory",
+							Aliases:  []string{"d", "dir"},
+							Default:  ".",
+							Describe: "Directory of file index",
 						},
 						{
 							Name:     "checksum",
@@ -354,11 +353,10 @@ func AllCommands() []Command {
 					Describe: "User and password for basic authentication. Format is username:password. Password schema can be {SHA}, otherwise it is plain",
 				},
 				{
-					Name:      "ip-whitelist-rule",
-					Aliases:   []string{"rule", "R"},
-					AliasList: true,
-					Array:     true,
-					Describe:  "IP whitelist rule in format type:network. E.g. allow:192.168.0/24 or deny:all. First matching rule wins.",
+					Name:     "ip-whitelist-rule",
+					Aliases:  []string{"rule", "R"},
+					Array:    true,
+					Describe: "IP whitelist rule in format type:network. E.g. allow:192.168.0/24 or deny:all. First matching rule wins.",
 				},
 				{
 					Name:     "open-browser",

@@ -2,10 +2,6 @@ package server
 
 import "github.com/kronael/reveries/go/internal/query"
 
-// QueryContextLogModule is the @home-gallery/logger module name the query
-// context logs under.
-const QueryContextLogModule = "server.queryContext"
-
 // AnonymousUsername is the name a request without a user carries into a query.
 const AnonymousUsername = "anonymous"
 

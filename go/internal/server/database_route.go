@@ -2,10 +2,6 @@ package server
 
 import "github.com/kronael/reveries/go/internal/common"
 
-// DatabaseLogModule is the @home-gallery/logger module name the database route
-// logs under.
-const DatabaseLogModule = "server.api.database"
-
 // DatabaseNotLoadedMessage is sent while the database is still being read.
 const DatabaseNotLoadedMessage = "Database file is not loaded yet."
 

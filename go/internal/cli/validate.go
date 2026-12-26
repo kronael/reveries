@@ -7,10 +7,6 @@ import (
 	"github.com/kronael/reveries/go/internal/common"
 )
 
-// ValidateLogModule is the @home-gallery/logger module name the configuration
-// validation logs under.
-const ValidateLogModule = "cli.config.validate"
-
 // ValidateLogSink receives the warning an empty source list produces.
 type ValidateLogSink interface {
 	Warn(message string)

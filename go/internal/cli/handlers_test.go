@@ -28,7 +28,7 @@ func TestLoadConfigPrefersTheNamedFile(t *testing.T) {
 
 func TestCommandRequiredPathsCoverEveryPreparedCommand(t *testing.T) {
 	commands := []string{
-		"database", "storage", "extractor", "server", "export",
+		"database", "storage", "extractor", "server",
 	}
 	for _, command := range commands {
 		paths, known := CommandRequiredPaths(command)
@@ -48,7 +48,7 @@ func TestPrepareCommandAppliesArgumentsDefaultsAndChecks(t *testing.T) {
 	argv := map[string]any{"storage": "/store", "database": "/db.db"}
 
 	err := PrepareCommand("database", prepared, argv, CommandPreparation{
-		PluginFiles: []any{"/p/d.js"}, Updated: "2026-01-01T00:00:00.000Z",
+		Updated: "2026-01-01T00:00:00.000Z",
 	})
 	if err != nil {
 		t.Fatalf("prepare database: %v", err)
@@ -65,10 +65,6 @@ func TestPrepareCommandAppliesArgumentsDefaultsAndChecks(t *testing.T) {
 	database := config["database"].(map[string]any)
 	if database["updated"] != "2026-01-01T00:00:00.000Z" {
 		t.Errorf("updated = %v", database["updated"])
-	}
-	plugins := config["pluginManager"].(map[string]any)["plugins"].([]any)
-	if !reflect.DeepEqual(plugins, []any{"/p/d.js"}) {
-		t.Errorf("plugins = %v", plugins)
 	}
 }
 

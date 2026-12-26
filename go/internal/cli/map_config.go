@@ -4,13 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
-
-	"github.com/kronael/reveries/go/internal/common"
 )
-
-// MapArgsLogModule is the @home-gallery/logger module name the argument
-// mapping logs under.
-const MapArgsLogModule = "cli.config.mapArgs"
 
 // getSegment walks a dotted path and reports the object holding the final
 // name. With create set, missing intermediate objects are added.
@@ -195,8 +189,6 @@ func MapArgs(
 // configuration. The second result reports whether the mapping applies at all.
 func applyTransform(mapping CommandArgMapping, value any) (any, bool) {
 	switch mapping.Transform {
-	case ArgTransformNegate:
-		return !common.JSTruthy(value), true
 	case ArgTransformSplitList:
 		values := splitListValues(value)
 		// A list of nothing but absent entries leaves the configuration alone.

@@ -76,7 +76,6 @@ var commandRequiredPaths = map[string][]string{
 	"storage":   {"storage.dir", "database.file"},
 	"extractor": {"fileIndex.files", "storage.dir"},
 	"server":    {"database.file", "events.file", "storage.dir"},
-	"export":    {"database.file", "storage.dir", "export.dir"},
 }
 
 // CommandRequiredPaths reports what the given command needs set before it runs.
@@ -87,8 +86,6 @@ func CommandRequiredPaths(command string) ([]string, bool) {
 
 // CommandPreparation carries what a command needs beyond its configuration.
 type CommandPreparation struct {
-	// PluginFiles are the plugin files the command's own package provides.
-	PluginFiles []any
 	// Updated stamps a database build.
 	Updated string
 }
@@ -121,14 +118,10 @@ func setCommandDefaults(
 ) {
 	switch command {
 	case "database":
-		SetDatabaseDefaults(config, preparation.PluginFiles, preparation.Updated)
+		SetDatabaseDefaults(config, preparation.Updated)
 	case "storage":
 		SetStorageDefaults(config)
 	case "extractor":
-		SetExtractorDefaults(config, preparation.PluginFiles)
-	case "server":
-		SetServerDefaults(config, preparation.PluginFiles)
-	case "export":
-		SetExportMetaDefaults(config)
+		SetExtractorDefaults(config)
 	}
 }

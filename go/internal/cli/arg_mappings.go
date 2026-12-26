@@ -7,9 +7,6 @@ type ArgTransform string
 const (
 	// ArgTransformNone writes the argument as it arrived.
 	ArgTransformNone ArgTransform = ""
-	// ArgTransformNegate inverts a flag, so a disable option sets an enable
-	// value and the other way round.
-	ArgTransformNegate ArgTransform = "negate"
 	// ArgTransformSplitList splits comma separated values into one list.
 	ArgTransformSplitList ArgTransform = "splitList"
 	// ArgTransformClamp keeps a number inside the range the option allows.
@@ -40,17 +37,6 @@ var commandArgMappings = map[string][]CommandArgMapping{
 		{Arg: "database", Path: "database.file"},
 		{Arg: "exclude", Path: "database.excludes"},
 		{Arg: "excludeFromFile", Path: "database.excludeFromFile"},
-	},
-	"export": {
-		{Arg: "database", Path: "database.file"},
-		{Arg: "events", Path: "events.file"},
-		{Arg: "storage", Path: "storage.dir"},
-		{Arg: "output", Path: "export.dir"},
-		{Arg: "basePath", Path: "export.basePath"},
-		{Arg: "file", Path: "export.archiveFile"},
-		{Arg: "keep", Path: "export.keepDir"},
-		{Arg: "query", Path: "export.query"},
-		{Arg: "edit", Path: "export.disableEdit", Transform: ArgTransformNegate},
 	},
 	"extractor": {
 		{Arg: "index", Path: "fileIndex.files"},
