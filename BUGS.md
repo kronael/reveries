@@ -23,6 +23,17 @@ section keys of Albums. They answer 404 and nothing shows.
 - **Status:** open
 - **Fix:** drop the old rows in the render that changes the category.
 
+### RV258 — A query that is no valid text drops the connection (2026-12-25)
+
+`q=%ff%fe` on any query route panics in the lexer. The server goes on, but the
+request ends without an answer.
+
+- **Severity:** low
+- **Affected:** hand-made addresses with broken UTF-8
+- **Source:** `go/internal/query/lexer.go:139`
+- **Status:** open
+- **Fix:** answer 400 to a query that is not valid UTF-8, before parsing.
+
 ## Long-term technical debt
 
 Accepted costs. Pay one down when its trigger fires.
