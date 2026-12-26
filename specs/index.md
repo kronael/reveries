@@ -2,7 +2,6 @@
 
 | Spec | Status | Summary |
 |------|--------|---------|
-| [2/4-page-view-cache.md](2/4-page-view-cache.md) | shipped | One answer map per generation for repeated search and suggestion requests |
 | [2/5-server-owned-search.md](2/5-server-owned-search.md) | partial | Server queries and React pages; RV169 and stored-name grammar gaps |
 
 ## Places, journeys and people
