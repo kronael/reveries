@@ -29,8 +29,6 @@ const (
 
 const policy = "slideshow/2"
 
-var experimental = true
-
 var effects = []effect{
 	{"fade", 300, 300}, {"wipe", 450, 550}, {"zoom", 500, 600},
 	{"aperture", 500, 600}, {"dip", 450, 550},
@@ -61,9 +59,6 @@ func choose(from, to string, kind change) Plan {
 	}
 	if kind == changeStrong {
 		plan.Amount = 1
-	}
-	if !experimental {
-		return plan
 	}
 	bucket := seed % 100
 	for index, weight := range weights[kind] {

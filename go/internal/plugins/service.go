@@ -242,11 +242,6 @@ func (registry *Services) Retry(ctx context.Context) error {
 	return err
 }
 
-// Pending lists the service URLs that still have no descriptor.
-func (registry *Services) Pending() []string {
-	return registry.registry.PendingServices()
-}
-
 func checkServices(count int, check func(int)) {
 	var workers sync.WaitGroup
 	width := min(count, 8)

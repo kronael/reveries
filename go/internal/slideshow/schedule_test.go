@@ -71,16 +71,6 @@ func TestChooseDurationsAndStrength(t *testing.T) {
 	}
 }
 
-func TestChooseWithoutExperimentalEffectsOnlyFades(t *testing.T) {
-	experimental = false
-	t.Cleanup(func() { experimental = true })
-	for index := range 1000 {
-		if plan := choose(fmt.Sprint(index), "x", changeStrong); plan.ID != "fade" || plan.MS != 300 {
-			t.Fatalf("plan = %+v", plan)
-		}
-	}
-}
-
 func TestClassifyPairs(t *testing.T) {
 	base := map[string]any{"id": "a", "date": "2024-06-01T23:00:00Z", "latitude": 48.8566, "longitude": 2.3522}
 	with := func(fields map[string]any) map[string]any {

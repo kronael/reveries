@@ -689,8 +689,8 @@ func TestRetryReplacesACachedDescriptorWhenTheServiceAnswers(t *testing.T) {
 	}
 	down.Store(true)
 	services := load()
-	if len(services.Pending()) != 0 || len(services.Stale()) != 1 {
-		t.Fatalf("pending %v, stale %v", services.Pending(), services.Stale())
+	if len(services.registry.PendingServices()) != 0 || len(services.Stale()) != 1 {
+		t.Fatalf("pending %v, stale %v", services.registry.PendingServices(), services.Stale())
 	}
 	if err := services.Retry(context.Background()); err != nil || len(services.Stale()) != 1 {
 		t.Fatalf("retry while down: %v, stale %v", err, services.Stale())
