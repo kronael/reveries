@@ -396,7 +396,7 @@ photo link shows no hidden photo either: hiding the photo closes the link, and a
 A photo whose files all lie in the gallery's own Trash is a hidden entry for
 every user. An admin gets it from `/api/search.json` for the query
 `path:"Trash"`, and from `/api/entry/{id}` and `/files/<name>`
-([trash.go](go/cmd/reveries/trash.go), [Move photos into folders](specs/4/5-organize.md)).
+([trash.go](go/cmd/reveries/trash.go), [Move](#move-renames-originals-inside-one-source)).
 
 An id that names no entry is hidden from every user. With users configured,
 storage downloads use `Cache-Control: private, no-cache` and an ETag from file
@@ -443,6 +443,38 @@ password at each opening, shows it and posts the form. The password is three
 syllables, one of `-+!?` and two digits, such as `tokavi-47`, without l, y, z, 0
 or 1, which people mix up. Home, category pages, the map,
 and the viewer do not offer this action.
+
+### Move renames originals inside one source
+
+A source takes moves when the server's user may write to it; there is no switch.
+Only an admin who did not come by an album link gets the folder list and the
+move. [A move](go/cmd/reveries/move.go) is a rename inside one source through
+`os.Root` that keeps the file name. It takes the files the
+[sidecar rules](go/internal/common/sidecars.go) group with the photo on disk,
+such as the RAW, the XMP and the video of a live photo, and every copy of the
+photo. The whole selection is checked first. The move is refused, and changes
+nothing, when a file is gone, a source is not writable, the selection spans two
+sources, or a file would share its name in the target with a file of another
+folder. A rename that fails midway is undone.
+
+After a move the server asks the import to start at once; until it ends the
+gallery shows the old folder. IDs, tags, comments and previews are keyed by
+content, so they stay. With `server.importSources` off, the move shows after the
+next import. A large move comes back in import batches of up to 200 photos. A
+folder name that the source `excludes` hides the photos moved into it. Same
+moment in the selection bar extends the selection over gaps of at most four
+hours.
+
+Trash is the folder `Trash` at the top of a source, which the gallery makes with
+the marker file `.reveries-trash`. A `Trash` without the marker is somebody's own
+folder: the gallery neither moves into it nor deletes from it. When the disk is
+away the marker cannot be seen, and Trash stays hidden. A photo with another copy
+outside Trash stays in the gallery without the trashed one. A moved photo keeps
+its folder below its last day, 180 days ahead, as in
+`Trash/until 2027-06-22/Prague/a.jpg`. At start and once a day the server deletes
+each such folder whose day is over. Anything else in Trash stays hidden and is
+never deleted. The previews of a deleted photo stay until
+`reveries storage purge`.
 
 ### Users live in one file the server owns
 
