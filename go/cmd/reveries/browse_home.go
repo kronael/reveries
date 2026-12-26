@@ -22,10 +22,10 @@ func (gallery *Gallery) browseHome(request *http.Request, browse browseRequest,
 ) ([]browseRow, int) {
 	categories := []browseRow{}
 	for _, row := range browseCategories {
-		if gallery.isBrowseDisabled(request, row.Key) {
-			continue
-		}
 		if row.Key == "users" {
+			if !gallery.canBrowseUsers(request) {
+				continue
+			}
 			row.Count = len(gallery.listedUsers(request))
 		}
 		categories = append(categories, row)
@@ -40,7 +40,7 @@ func (gallery *Gallery) browseHome(request *http.Request, browse browseRequest,
 		seenIDs[id] = true
 		mergedPerson := len(merges.byEntry[id]) != 0
 		for index := range categories {
-			if browseEligible(metadata, categories[index].Key, true, user, mergedPerson) {
+			if browseEligible(metadata, categories[index].Key, user, mergedPerson) {
 				categories[index].Count++
 			}
 		}

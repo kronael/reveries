@@ -22,9 +22,7 @@ type similarLane struct {
 }
 
 type similarMoments struct {
-	tags         bool
-	user         userConfig
-	datesEnabled bool
+	user userConfig
 }
 
 type similarAlbum struct {
@@ -45,9 +43,6 @@ func (moments similarMoments) albums(metadata *entryMetadata) iter.Seq[*suggesti
 			if !yield(directory) {
 				return
 			}
-		}
-		if !moments.tags {
-			return
 		}
 		for _, tag := range metadata.tags {
 			if tag.browseKind == "tag" && moments.user.canShowTag(tag.Name) && !yield(tag) {
@@ -81,10 +76,7 @@ func (moments similarMoments) lane(metadata *entryMetadata, sizes map[string]sim
 		lane.key, lane.Query, lane.Title = "id:"+metadata.item.ID, "id:"+metadata.item.ID, "Without a date"
 		return lane, nil
 	}
-	lane.key, lane.Query, lane.Title = day, dayQuery(day), "Same day"
-	if moments.datesEnabled {
-		lane.Title = date.Format("2 January 2006")
-	}
+	lane.key, lane.Query, lane.Title = day, dayQuery(day), date.Format("2 January 2006")
 	return lane, nil
 }
 
@@ -113,8 +105,7 @@ func (gallery *Gallery) similarLanes(request *http.Request, generation *galleryG
 	entries []*query.Entry, scope, order string, chosen *entryMetadata, ranks bool,
 ) ([]*similarLane, bool, error) {
 	user, _ := gallery.requestUser(request)
-	moments := similarMoments{user: user, tags: true,
-		datesEnabled: true}
+	moments := similarMoments{user: user}
 	sizes := map[string]similarAlbum{}
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]

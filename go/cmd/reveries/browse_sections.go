@@ -36,8 +36,6 @@ func (gallery *Gallery) browseSections(browse browseRequest, generation *gallery
 ) ([]browseRow, int) {
 	seenIDs := make(map[string]bool, len(entries))
 	counts := map[string]int{}
-	tagsEnabled := true
-	datesEnabled := true
 	count, onThisDay := 0, 0
 	for _, entry := range entries {
 		metadata := generation.metadata[entry]
@@ -47,13 +45,10 @@ func (gallery *Gallery) browseSections(browse browseRequest, generation *gallery
 		}
 		seenIDs[id] = true
 		mergedPerson := len(merges.byEntry[id]) != 0
-		if !browseEligible(metadata, browse.category, tagsEnabled, user, mergedPerson) {
+		if !browseEligible(metadata, browse.category, user, mergedPerson) {
 			continue
 		}
 		section := metadata.browseYear
-		if !datesEnabled {
-			section = "all"
-		}
 		counts[section]++
 		count++
 		if browse.day != "" && browseIsOnDay(metadata, browse.day) {

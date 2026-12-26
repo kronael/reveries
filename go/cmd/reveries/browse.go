@@ -39,16 +39,14 @@ type browsePage struct {
 	Search     string         `json:"search,omitempty"`
 }
 
-func (gallery *Gallery) isBrowseDisabled(request *http.Request, category string) bool {
-	if category == "users" {
-		user, found := gallery.requestUser(request)
-		return !found || user.Share != ""
-	}
-	return false
+// canBrowseUsers admits a signed-in user who did not come by an album link.
+func (gallery *Gallery) canBrowseUsers(request *http.Request) bool {
+	user, found := gallery.requestUser(request)
+	return found && user.Share == ""
 }
 
 func browseEligible(metadata *entryMetadata, category string,
-	tags bool, user userConfig, mergedPerson bool,
+	user userConfig, mergedPerson bool,
 ) bool {
 	switch category {
 	case "years":
@@ -59,7 +57,7 @@ func browseEligible(metadata *entryMetadata, category string,
 		if len(metadata.directories) > 0 {
 			return true
 		}
-		if tags && metadata.hasTagAlbum {
+		if metadata.hasTagAlbum {
 			for _, row := range metadata.tags {
 				if row.browseKind == "tag" && user.canShowTag(row.Name) {
 					return true
@@ -68,9 +66,9 @@ func browseEligible(metadata *entryMetadata, category string,
 		}
 		return false
 	case "people":
-		return tags && (metadata.hasPerson || metadata.personObject || mergedPerson)
+		return metadata.hasPerson || metadata.personObject || mergedPerson
 	case "trips":
-		return tags && metadata.hasJourney
+		return metadata.hasJourney
 	case "places":
 		return metadata.place != nil
 	}
@@ -149,7 +147,7 @@ func (gallery *Gallery) parseBrowseRequest(request *http.Request, params url.Val
 	if category != "home" && !isCategory {
 		return browseRequest{}, errors.New("invalid browse category")
 	}
-	if gallery.isBrowseDisabled(request, category) {
+	if category == "users" && !gallery.canBrowseUsers(request) {
 		return browseRequest{}, errors.New("browse category is disabled")
 	}
 	offset, err := pageParameter(params, "offset", 0, 0, 0)

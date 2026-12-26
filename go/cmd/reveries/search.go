@@ -120,7 +120,7 @@ func (gallery *Gallery) searchGenerationPage(request *http.Request, generation *
 	order := result.QueryAST.OrderBy
 	page.OrderBy = searchOrderOf(orderOffset, order)
 	page.Notice = result.Notice
-	if key, search := splitStory(text); key != "" && !gallery.isBrowseDisabled(request, "stories") {
+	if key, search := splitStory(text); key != "" {
 		page.Story = &storyPlace{Query: storyQuery(key, "")}
 		if search != "" {
 			page.Story.Search = searchLabel(search)

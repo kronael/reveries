@@ -155,7 +155,6 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 	groups map[string]*browseGroup,
 ) (int, error) {
 	category := browse.category
-	tagsEnabled := true
 	allTitle := "All photos"
 	if _, err := strconv.Atoi(browse.section); err == nil {
 		allTitle = "All of " + browse.section
@@ -176,7 +175,7 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 		}
 		seenIDs[id] = true
 		merged := merges.byEntry[id]
-		if !browseEligible(metadata, category, tagsEnabled, user, len(merged) != 0) {
+		if !browseEligible(metadata, category, user, len(merged) != 0) {
 			continue
 		}
 		if browse.onThisDay {
@@ -213,12 +212,10 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 		case "albums":
 			templates = append(templates, metadata.directories...)
 		}
-		if tagsEnabled {
-			templates = appendBrowseTags(templates, metadata.tags, category, user)
-			if category == "people" {
-				templates = append(templates, merged...)
-				templates = appendUnnamedPeople(templates, metadata, generation, visibleSeeds)
-			}
+		templates = appendBrowseTags(templates, metadata.tags, category, user)
+		if category == "people" {
+			templates = append(templates, merged...)
+			templates = appendUnnamedPeople(templates, metadata, generation, visibleSeeds)
 		}
 		for _, template := range templates {
 			card := template

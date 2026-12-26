@@ -31,27 +31,23 @@ func (gallery *Gallery) relatedStories(request *http.Request, generation *galler
 	if current+1 < len(list) {
 		offer("Next", current+1)
 	}
-	if !gallery.isBrowseDisabled(request, "people") {
-		user, _ := gallery.requestUser(request)
-		people := func(photo *query.Entry) []*suggestion {
-			return slices.DeleteFunc(slices.Clone(generation.metadata[photo].tags), func(tag *suggestion) bool {
-				return tag.browseKind != "person" || !user.canShowTag(tag.Name)
-			})
-		}
-		if person := mostShown(list[current], people); person != nil {
-			offer("With "+person.browseTitle, nearestWith(list, current, person, people))
-		}
+	user, _ := gallery.requestUser(request)
+	people := func(photo *query.Entry) []*suggestion {
+		return slices.DeleteFunc(slices.Clone(generation.metadata[photo].tags), func(tag *suggestion) bool {
+			return tag.browseKind != "person" || !user.canShowTag(tag.Name)
+		})
 	}
-	if !gallery.isBrowseDisabled(request, "places") {
-		places := func(photo *query.Entry) []*suggestion {
-			if place := generation.metadata[photo].place; place != nil {
-				return []*suggestion{place}
-			}
-			return nil
+	if person := mostShown(list[current], people); person != nil {
+		offer("With "+person.browseTitle, nearestWith(list, current, person, people))
+	}
+	places := func(photo *query.Entry) []*suggestion {
+		if place := generation.metadata[photo].place; place != nil {
+			return []*suggestion{place}
 		}
-		if place := mostShown(list[current], places); place != nil {
-			offer("In "+place.browseTitle, nearestWith(list, current, place, places))
-		}
+		return nil
+	}
+	if place := mostShown(list[current], places); place != nil {
+		offer("In "+place.browseTitle, nearestWith(list, current, place, places))
 	}
 	offer("Same week, another year", sameWeek(list, current))
 	alike, err := gallery.lookingAlike(request, list, current)
