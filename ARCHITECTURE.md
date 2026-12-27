@@ -116,7 +116,9 @@ A failed import is tried again after 10 seconds, then twice as long each time up
 to a day, at once when the sources change, and only while somebody is there.
 With `watchSources: false` a failed import ends the server. Changes during an
 import stay pending. A move or a service coming online requests an immediate
-import.
+import. A service that restarts with nobody there is not seen to come online:
+after an import that got no result for some photo, its next answer requests one
+more import, and that one asks for no other.
 
 A damaged file enters the catalogue without a preview. Import logs the file,
 continues and retries it when it changes. The CLI reports counts and exits 1

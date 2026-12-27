@@ -49,6 +49,8 @@ type ImportResult struct {
 	Changed   bool
 	// Unreadable names the files that are in the database without a preview.
 	Unreadable []string
+	// Incomplete says that some photo got no result from a plugin service.
+	Incomplete bool
 }
 
 type importBatchResult struct {
@@ -107,6 +109,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		missingOptions.Skip = failed
 		missing, err := extractor.RunPipeline(ctx, missingOptions)
 		failures := countFailedEntries(missing.Failures)
+		result.Incomplete = result.Incomplete || failures > 0
 		if err != nil {
 			if failures == 0 {
 				return result, err

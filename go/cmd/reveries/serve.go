@@ -146,18 +146,29 @@ func serveWithContext(
 }
 
 // discoverPlugins asks the services every pluginRetryInterval while somebody is
-// there and requests an import each time one starts to answer. A registration error ends the server,
-// as it does at start.
+// there and requests an import each time one starts to answer. A service may
+// also have been away unseen: after an import it left incomplete, the next
+// answer requests one. A registration error ends the server, as it does at
+// start.
 func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Services) error {
 	if services == nil {
 		return nil
 	}
 	answering := services.Answering(ctx)
 	arrivals := gallery.presence.Arrivals()
+	asked := false
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case incomplete := <-gallery.imported:
+			// An import asked for here that stays incomplete asks for no other,
+			// so a service that answers with errors starts no loop.
+			if incomplete && !asked {
+				answering = 0
+			}
+			asked = false
+			continue
 		case <-arrivals:
 		case <-time.After(pluginRetryInterval):
 		}
@@ -174,6 +185,7 @@ func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Se
 		answering = services.Answering(ctx)
 		if answering > before {
 			gallery.logf("a plugin service answers now")
+			asked = true
 			gallery.requestImport()
 		}
 	}
@@ -182,6 +194,14 @@ func discoverPlugins(ctx context.Context, gallery *Gallery, services *plugins.Se
 func (gallery *Gallery) requestImport() {
 	select {
 	case gallery.importAgain <- struct{}{}:
+	default:
+	}
+}
+
+// reportImport tells the plugin loop how an import ended.
+func (gallery *Gallery) reportImport(incomplete bool) {
+	select {
+	case gallery.imported <- incomplete:
 	default:
 	}
 }
@@ -210,6 +230,7 @@ func runSourceLifecycle(
 		if runErr != nil {
 			return runErr
 		}
+		gallery.reportImport(result.Incomplete)
 		gallery.logf(
 			"imported %d files, extracted %d, database %d entries",
 			result.Indexed, result.Extracted, result.Entries,

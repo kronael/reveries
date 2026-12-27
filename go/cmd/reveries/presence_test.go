@@ -192,6 +192,61 @@ func TestPluginServicesAreAskedOnlyWhileSomebodyIsThere(t *testing.T) {
 	}
 }
 
+// A service that was away unseen leaves an import incomplete: its next answer
+// asks for one import, and a service that keeps failing asks for no more.
+func TestAnIncompleteImportAsksForOneMore(t *testing.T) {
+	previous := pluginRetryInterval
+	pluginRetryInterval = 10 * time.Millisecond
+	t.Cleanup(func() { pluginRetryInterval = previous })
+	plugin := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		answer := `{"status":"ready"}`
+		switch request.URL.Path {
+		case "/plugin.json":
+			answer = `{"name":"vision","version":"1.0.0","apiVersion":"1.0","capabilities":[` +
+				`{"name":"objects","hooks":["extractor"],"entrySuffix":"objects.json","mediaTypes":["image"]}]}`
+		case "/extract.schema.json":
+			answer = `{"type":"object"}`
+		}
+		_, _ = writer.Write([]byte(answer))
+	}))
+	defer plugin.Close()
+	gallery := stateTestGallery(t, []json.RawMessage{})
+	services, err := plugins.LoadServicesInto(t.Context(), gallery.plugins,
+		[]string{plugin.URL}, plugins.ServiceOptions{})
+	if err != nil || services.Answering(t.Context()) != 1 {
+		t.Fatalf("the service does not answer, err = %v", err)
+	}
+	gallery.presence.Seen()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- discoverPlugins(ctx, gallery, services) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	asks := func(incomplete, want bool) {
+		t.Helper()
+		gallery.reportImport(incomplete)
+		select {
+		case <-gallery.importAgain:
+			if !want {
+				t.Fatalf("an import asked for after incomplete = %t", incomplete)
+			}
+		case <-time.After(200 * time.Millisecond):
+			if want {
+				t.Fatal("no import asked for after an incomplete one")
+			}
+		}
+	}
+	asks(false, false)
+	asks(true, true)
+	asks(true, false)
+	asks(true, true)
+	asks(false, false)
+}
+
 // With nobody there a running server does not import a new photo; a visit does.
 func TestAServerNobodyUsesLeavesNewPhotosAlone(t *testing.T) {
 	previous := idleAfter
