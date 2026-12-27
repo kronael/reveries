@@ -284,6 +284,7 @@ kbd { padding: 0 var(--space-1); border: 1px solid var(--line); border-radius: 4
   .gallery-bar { gap: 0; padding-inline: var(--space-1) var(--space-2); }
   .gallery-bar > .avatar { margin-inline: 0 var(--space-2); }
   .page-title small { display: block; line-height: 1.2; }
+  .gallery-bar .name-person { display: block; width: fit-content; }
   .count-separator { display: none; }
   .gallery-bar > button:not(.icon, .primary) { padding-inline: var(--space-1); }
   .toolbox { max-width: 100%; gap: 0; }

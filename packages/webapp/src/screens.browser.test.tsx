@@ -208,6 +208,12 @@ describe('responsive screens', () => {
     expect(document.querySelector('.count-separator')!.parentElement!.getBoundingClientRect().left - name.right)
       .toBeLessThanOrEqual(1)
     expect(document.querySelector('.name-person')!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    // On a phone the count stands right below the name.
+    await page.viewport(390, 844)
+    const count = document.querySelector('.page-title small')!.getBoundingClientRect()
+    expect(count.top - document.querySelector('.name-person .title-text')!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(2)
+    await page.viewport(1000, 700)
   })
 
   /** Touch screens hide the Shortcuts button; keyboards and remotes keep it. */
