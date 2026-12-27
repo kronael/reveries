@@ -108,6 +108,8 @@ To move an existing gallery to this version, follow the
 - A reload keeps your place in a list and in People.
 - Merging says 1 of 2 and Merge, and Undo merge is on the merged person's
   page.
+- A found face in Details offers Open this person, or Find photos with this
+  face.
 - A person's link works from any face of that person, and says so when they
   were sorted anew.
 - Imports continue during inference outages. Missing fields follow when
