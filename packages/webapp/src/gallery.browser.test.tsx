@@ -145,7 +145,8 @@ describe('gallery routes', () => {
     worker.use(http.post('*/api/events', async ({request}) => {
       events.push(await request.json() as TagEvent)
       return new HttpResponse(null, {status: 201})
-    }), http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)))
+    }), http.get('*/api/search.json', ({request}) => HttpResponse.json(
+      new URL(request.url).searchParams.get('q') === 'face:abc.0' ? window.__homeGallery!.searchPage : searchPage([]))))
     renderGallery('/photos?q=face%3Aabc.0')
     await menuAction('Name this person')
     await waitFor(() => expect(events).toHaveLength(1))
@@ -252,12 +253,49 @@ describe('gallery routes', () => {
       await screen.findByRole('button', {name: 'Petr'})
     })
 
+  /** One name is one card, so a name that somebody carries is asked about before it joins two people. */
+  it.each([['tag:"person/Ana"', 'Ana'], ['face:abc.0', '']])(
+    'asks before the person of %s gets a name that somebody has', async (query, name) => {
+      seed()
+      window.__homeGallery!.searchQuery = query
+      Object.assign(window.__homeGallery!.searchPage!, {nameable: true, title: name || 'Unnamed person', name: name || undefined})
+      const post = vi.fn(() => new HttpResponse(null, {status: 201}))
+      worker.use(http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)),
+        http.post('*/api/events', post))
+      vi.spyOn(window, 'prompt').mockReturnValue('Petr')
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+      renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+      const title = () => screen.getByRole<HTMLButtonElement>('button', {name: name || 'Name this person'})
+      await userEvent.click(title())
+      await waitFor(() => expect(title().disabled).toBe(false))
+      expect(confirm).toHaveBeenCalledWith('There is already a Petr. Put both on one card? This cannot be undone.')
+      expect(post).not.toHaveBeenCalled()
+      await userEvent.click(title())
+      await waitFor(() => expect(post).toHaveBeenCalledOnce())
+    })
+
+  it('does not ask when only the letters of a name change their case', async () => {
+    seed()
+    window.__homeGallery!.searchQuery = 'tag:"person/petr"'
+    Object.assign(window.__homeGallery!.searchPage!, {nameable: true, title: 'petr', name: 'petr'})
+    const post = vi.fn(() => new HttpResponse(null, {status: 201}))
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)),
+      http.post('*/api/events', post))
+    vi.spyOn(window, 'prompt').mockReturnValue('Petr')
+    const confirm = vi.spyOn(window, 'confirm')
+    renderGallery(`/photos?${new URLSearchParams({q: 'tag:"person/petr"'})}`)
+    await userEvent.click(screen.getByRole('button', {name: 'petr'}))
+    await waitFor(() => expect(post).toHaveBeenCalledOnce())
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
   it('says why a name was not saved', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:abc.0'
     window.__homeGallery!.searchPage!.nameable = true
     vi.spyOn(window, 'prompt').mockReturnValue('Anna')
-    worker.use(http.get('*/api/search.json', () => HttpResponse.json(window.__homeGallery!.searchPage)),
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
+      new URL(request.url).searchParams.get('q') === 'face:abc.0' ? window.__homeGallery!.searchPage : searchPage([]))),
       http.post('*/api/events', () => HttpResponse.error()))
     renderGallery('/photos?q=face%3Aabc.0')
     await userEvent.click(await screen.findByRole('button', {name: 'Name this person'}))

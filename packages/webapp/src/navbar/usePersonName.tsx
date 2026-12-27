@@ -41,6 +41,9 @@ export function usePersonName() {
     setFailed({at: '', reason: ''})
     let release
     try {
+      // A name that others carry joins them for good, so it is asked first.
+      if (name.toLowerCase() !== old?.toLowerCase() && (await search(tagQuery(name), 0, '', undefined, 1)).total &&
+        !window.confirm(`There is already a ${name}. Put both on one card? This cannot be undone.`)) return
       const photos = await allPhotos(old ? [route.query, tagQuery(old)] : [route.query])
       const spellings = new Set(old ? photos.flatMap(item => item.tags?.filter(tag => isNameTag(tag, old)) ?? []) : [])
       release = isNamedList(route.query) ? hold() : undefined
