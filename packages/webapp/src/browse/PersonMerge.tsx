@@ -46,10 +46,10 @@ export function PersonMerge({merge, merges}: PersonMergeProps) {
   if (!canMerge) return null
   return <div className="person-merge">
     {selected ? <>
-      <span>{selected.length ? selected.map(row => row.title).join(' + ') : 'Choose two people'}</span>
+      <span role="status">{selected.length ? `${selected.length} of 2` : 'Choose two people'}</span>
       <button className="primary" disabled={selected.length !== 2 || savingMerge}
         onClick={() => saveMerge({left: selected[0].key, right: selected[1].key})}>
-        Merge selected people
+        Merge
       </button>
       <button disabled={savingMerge} onClick={() => setSelected(undefined)}>Cancel</button>
     </> : <button onClick={() => setSelected([])}>Merge people</button>}

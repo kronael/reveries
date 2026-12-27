@@ -29,7 +29,8 @@ and leaves the others usable. Empty groups stay out of sight.
   who appear often with few others come first. A Photos with people line sits
   on top. After a search, the grid holds the people it matches. Previous people
   and Next people page past 48. A `person/` tag names a group. Editors with
-  permission can choose Merge people.
+  permission can choose Merge people, pick two cards and tap Merge. The merged
+  person's page has Undo merge in Actions.
 - Users (`/browse/users`) shows each user's picture, name, count and tag
   cards. Other users have a Show tags checkbox. Admins get Manage users.
 - Stories (`/browse/stories`) shows a title, count and sample photos in date

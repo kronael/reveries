@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppContext } from '../AppContext'
+import { changePersonMerge } from '../api/api'
 import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
 import { Icon } from './Icon'
 
 export function Menu({place}: {place: 'tab' | 'bar'}) {
   const {route, config, page, panel, editable, openPanel, go, startSelection,
-    tagWrites, menu, setMenu, showAnnotations, setShowAnnotations,
+    tagWrites, menu, setMenu, back, showAnnotations, setShowAnnotations,
     reduceMotion, setReduceMotion, toolLabels, setToolLabels} = useAppContext()
   const user = window.__homeGallery?.user
   const shareSession = window.__homeGallery?.shareSession
@@ -15,6 +16,8 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
   const settings = tab || route.home && !route.query
   const label = settings ? 'Settings' : 'Actions'
   const ref = useRef<HTMLDivElement>(null)
+  const merged = user && editable && /\bperson:([\w-]+)/.exec(route.query)?.[1]
+  const [failed, setFailed] = useState('')
   useEffect(() => {
     if (!open) return
     const close = (event: PointerEvent) => {
@@ -62,6 +65,9 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         {route.query && !page.story && page.total > 0 && ['', 'search', 'photos'].includes(route.name) &&
           !page.inTrash &&
           <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
+        {merged && <button onClick={() => void changePersonMerge({undo: merged}).then(back)
+          .catch(reason => setFailed(reason.message))}>Undo merge</button>}
+        {merged && failed && <p role="alert">{failed}</p>}
         <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

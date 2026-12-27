@@ -40,8 +40,11 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
 
   return <div ref={ref} className="year-sections people" data-position="sections" data-offset={offset}>
     <div className="people-bar">
-      {withPeople && <a {...open(withPeople)}>{withPeople.title} <small>{withPeople.count.toLocaleString()}</small></a>}
-      <PersonMerge merge={merge} merges={data?.merges} />
+      {withPeople && !selected &&
+        <a {...open(withPeople)}>{withPeople.title} <small>{withPeople.count.toLocaleString()}</small></a>}
+      {/* A merged person is undone on their page; here only a merge that no card shows. */}
+      <PersonMerge merge={merge}
+        merges={data?.merges?.filter(merge => !people.some(person => person.key === `person:${merge.id}`))} />
     </div>
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
     {error && <p role="alert">{error} <button onClick={retry}>Retry</button></p>}

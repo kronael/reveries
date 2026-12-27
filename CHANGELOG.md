@@ -103,6 +103,8 @@ To move an existing gallery to this version, follow the
 - A name now stays with the person it was given to. Before, one tagged photo
   named everybody on it, so naming a child could name nearly the whole family.
   Names given before repair themselves.
+- Merging says 1 of 2 and Merge, and Undo merge is on the merged person's
+  page.
 - A person's link works from any face of that person, and says so when they
   were sorted anew.
 - Imports continue during inference outages. Missing fields follow when

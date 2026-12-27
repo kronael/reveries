@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { delay, http, HttpResponse } from 'msw'
-import { findTile, renderGallery, tile, tiles } from '../test/gallery'
+import { findTile, renderGallery, tile, tiles, menuAction } from '../test/gallery'
 import { item, searchPage, suggested } from '../test/fixtures'
 import { worker } from '../test/server'
 
@@ -1019,7 +1019,7 @@ describe('basic browse', () => {
   })
 })
 
-it('merges two selected people and undoes the saved merge', async () => {
+it('merges two selected people and undoes the merge on the merged person', async () => {
   window.__homeGallery = {user: {username: 'alice'}}
   const writes: string[] = []
   worker.use(
@@ -1029,13 +1029,12 @@ it('merges two selected people and undoes the saved merge', async () => {
         categories: [{key: 'people', title: 'People', count: 6, query: ''}]})
       if (params.get('browse') !== 'people') return HttpResponse.json(suggested)
       expect(params.get('section')).toBe('all')
-      const names = writes.length === 1 ? ['Anna'] : ['Anna', 'Unnamed person']
-      return HttpResponse.json({offset: 0, total: names.length,
+      const cards = writes.length === 1 ? [['person:stored-id', 'Anna']]
+        : [['person:person/anna', 'Anna'], ['face:seed.0', 'Unnamed person']]
+      return HttpResponse.json({offset: 0, total: cards.length,
         merges: writes.length === 1 ? [{id: 'stored-id', title: 'Anna + Unnamed person'}] : [],
-        groups: names.map((title, i) => ({
-        key: i ? 'face:seed.0' : 'person:person/anna', title, kind: 'person',
-        count: 3, query: 'year:2024', covers: [],
-      }))})
+        groups: cards.map(([key, title]) => ({key, title, kind: 'person', count: 3, covers: [],
+          query: key === 'person:stored-id' ? key : 'year:2024'}))})
     }),
     http.post('*/api/people/merge', async ({request}) => {
       writes.push(await request.text())
@@ -1045,13 +1044,26 @@ it('merges two selected people and undoes the saved merge', async () => {
   renderGallery('/browse/people')
   await userEvent.click(await screen.findByRole('button', {name: 'Merge people'}))
   await userEvent.click(await screen.findByRole('button', {name: /Anna 3 items/}))
+  expect(screen.getByText('1 of 2')).toBeTruthy()
   await userEvent.click(await screen.findByRole('button', {name: /Unnamed person 3 items/}))
-  await userEvent.click(screen.getByRole('button', {name: 'Merge selected people'}))
-  await userEvent.click(await screen.findByRole('button', {name: 'Undo merge · Anna + Unnamed person'}))
+  await userEvent.click(screen.getByRole('button', {name: 'Merge'}))
+  // The merged card needs no Undo row above the grid; its page has it.
+  await userEvent.click(await screen.findByRole('link', {name: /Anna 3 items/}))
+  expect(screen.queryByRole('button', {name: /Undo merge/})).toBeNull()
+  await menuAction('Undo merge')
   await waitFor(() => expect(writes).toEqual([
     'left=person%3Aperson%2Fanna&right=face%3Aseed.0', 'undo=stored-id',
   ]))
   expect(await screen.findByRole('link', {name: /Unnamed person/})).toBeTruthy()
+})
+
+it('offers the undo of a merge that no card shows', async () => {
+  window.__homeGallery = {user: {username: 'alice'}}
+  worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({offset: 0, total: 0, groups: [],
+    categories: [{key: 'people', title: 'People', count: 0, query: ''}],
+    merges: [{id: 'stored-id', title: 'Anna + Unnamed person'}]})))
+  renderGallery('/browse/people')
+  expect(await screen.findByRole('button', {name: 'Undo merge · Anna + Unnamed person'})).toBeTruthy()
 })
 
 describe('menu and suggestions', () => {

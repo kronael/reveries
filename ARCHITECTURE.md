@@ -944,8 +944,10 @@ every member. The author can undo after members leave if the remaining ones
 are visible. Share and anonymous sessions cannot merge. Event downloads omit
 merges and the event stream signals a reload.
 
-People is one list over all years, `browse=people&section=all`, with the undo
-rows of merges. Photos with people opens its `object:person` matches.
+People is one list over all years, `browse=people&section=all`. A merge is
+undone on the merged person's page; People itself has an undo row only for a
+merge that no card shows, such as one whose photos have all left. Photos with
+people opens its `object:person` matches.
 An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
 People cards come in order of importance, after Photos with people: each photo
 the viewer sees gives a person one point divided by its detected
