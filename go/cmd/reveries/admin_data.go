@@ -196,7 +196,7 @@ func (gallery *Gallery) adminPhotoLinks(request *http.Request,
 		rows = append(rows, pages.AdminPhotoLink{
 			Name: link.Name, Path: url.PathEscape(link.Name), URL: gallery.photoLinkURL(request, link.Name),
 			Photo: link.Photo, User: link.User, Status: status,
-			Expires: link.Expires.UTC().Format(shownTimeLayout),
+			Expires: shownEnd(link.Expires),
 		})
 	}
 	return rows

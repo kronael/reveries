@@ -589,11 +589,21 @@ to that user. Deleting the user deletes the link.
 
 ### Public photo links
 
-[`POST /api/links`](go/cmd/reveries/photo_links.go) takes `photo`, `days` (1 to
-3,650) and an optional `name` with the same suffix rule as invites. Only a
-signed-in member may create one (403 otherwise). A photo the member cannot see
-returns 404. A photo tagged `hidden`, one without a preview, or one the member
-already shares returns 409. `DELETE /api/links/{name}` stops the caller's link.
+[`POST /api/links`](go/cmd/reveries/photo_links.go) takes `photo`, an optional
+`days` (1 to 3,650, or `forever`, which nothing chosen means) and an optional
+`name` with the same suffix rule as invites. Only a signed-in member may create
+one (403 otherwise). A photo the member cannot see returns 404. A photo tagged
+`hidden`, one without a preview, or one the member already shares returns 409.
+
+`POST /api/links/{name}` changes a link that still works, for its owner or an
+admin: `days` sets another end, counted from now, and `name` another name, which
+gets new random characters, so the old address stops working and tells nothing
+about the new one. `DELETE /api/links/{name}` stops the caller's link. The
+answers leave `expires` out for a link that works for ever.
+
+In the users file such a link carries an `expires` a hundred years on, because
+the version before this one does not start with a link without an end. A record
+without `expires` also means for ever and is written back with that date.
 Admins can use `GET /admin/links`, `GET /admin/links/{name}` and
 `POST /admin/links/{name}/stop` for any link.
 

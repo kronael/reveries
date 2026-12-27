@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/query"
 )
@@ -250,5 +251,126 @@ func TestAnAlbumVisitorDoesNotSeeTheMembersPhotoLink(t *testing.T) {
 	body, _ := io.ReadAll(response.Body)
 	if response.StatusCode != http.StatusOK || strings.Contains(string(body), "/s/"+name) {
 		t.Errorf("an album visitor gets %d %s", response.StatusCode, body)
+	}
+}
+
+func changePhotoLink(t *testing.T, server *httptest.Server, name, login string, form url.Values) (int, photoLinkAnswer) {
+	t.Helper()
+	status, body := photoLinkCall(t, server, http.MethodPost, "/api/links/"+name, login, form)
+	var changed photoLinkAnswer
+	if status == http.StatusOK {
+		if err := json.Unmarshal([]byte(body), &changed); err != nil {
+			t.Fatalf("change: %s", body)
+		}
+	}
+	return status, changed
+}
+
+func opens(t *testing.T, server *httptest.Server, name string) bool {
+	t.Helper()
+	status, _ := photoLinkCall(t, server, http.MethodGet, "/s/"+name+"/photo", "", nil)
+	return status == http.StatusOK
+}
+
+func TestAPhotoLinkMadeWithNothingChosenWorksForEver(t *testing.T) {
+	server := newAccessServer(t)
+	status, body := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, url.Values{"photo": {aliceEntry}})
+	var created photoLinkAnswer
+	if err := json.Unmarshal([]byte(body), &created); err != nil || status != http.StatusCreated ||
+		!regexp.MustCompile(`^[A-Z2-7]{26}$`).MatchString(created.Name) || strings.Contains(body, "expires") {
+		t.Fatalf("create: %d %s", status, body)
+	}
+	if !opens(t, server, created.Name) {
+		t.Error("the link does not open")
+	}
+	if _, page := photoLinkCall(t, server, http.MethodGet, "/admin/links", photoLinksBob, nil); !strings.Contains(page, "<span>For ever</span>") {
+		t.Errorf("the admin list does not say for ever: %.900s", page)
+	}
+}
+
+// The end and the name of a link change in place: the same link gets another
+// address, and the old one stops.
+func TestAPhotoLinkGetsAnotherEndAndName(t *testing.T) {
+	server := newAccessServer(t)
+	first := createPhotoLink(t, server, photoLinksAlice, url.Values{"photo": {aliceEntry}})
+
+	status, changed := changePhotoLink(t, server, first, photoLinksAlice, url.Values{"days": {"30"}})
+	if left := time.Until(changed.Expires); status != http.StatusOK || changed.Name != first ||
+		left < 29*24*time.Hour || left > 30*24*time.Hour {
+		t.Fatalf("30 days: %d %+v", status, changed)
+	}
+	if status, changed = changePhotoLink(t, server, first, photoLinksAlice, url.Values{"days": {"forever"}}); status != http.StatusOK || !changed.Expires.IsZero() {
+		t.Fatalf("for ever: %d %+v", status, changed)
+	}
+
+	status, changed = changePhotoLink(t, server, first, photoLinksAlice, url.Values{"name": {"summer"}})
+	if status != http.StatusOK || !regexp.MustCompile(`^summer-[a-z2-7]{8}$`).MatchString(changed.Name) || !changed.Expires.IsZero() {
+		t.Fatalf("name: %d %+v", status, changed)
+	}
+	for name, want := range map[string]bool{changed.Name: true, first: false, "summer": false} {
+		if opens(t, server, name) != want {
+			t.Errorf("%s opens = %t, want %t", name, !want, want)
+		}
+	}
+	// Whoever had a named address cannot work out the next one.
+	_, again := changePhotoLink(t, server, changed.Name, photoLinksAlice, url.Values{"name": {"winter"}})
+	if _, ending, _ := strings.Cut(changed.Name, "-"); strings.HasSuffix(again.Name, ending) {
+		t.Errorf("the next address %s keeps the ending of %s", again.Name, changed.Name)
+	}
+	for label, form := range map[string]url.Values{
+		"no days": {"days": {"0"}}, "a bad name": {"name": {"My Photo"}},
+	} {
+		if status, _ := changePhotoLink(t, server, again.Name, photoLinksAlice, form); status != http.StatusBadRequest {
+			t.Errorf("%s: %d", label, status)
+		}
+	}
+}
+
+func TestAPhotoLinkIsChangedByItsOwnerOrAnAdmin(t *testing.T) {
+	server := newAccessServer(t)
+	mine := createPhotoLink(t, server, photoLinksAlice, url.Values{"photo": {aliceEntry}})
+	his := createPhotoLink(t, server, photoLinksBob, url.Values{"photo": {bobEntry}})
+	for label, test := range map[string]struct {
+		link, login string
+		status      int
+	}{
+		"a guest":                   {mine, "", http.StatusUnauthorized},
+		"a member, another's link":  {his, photoLinksAlice, http.StatusNotFound},
+		"an admin, a member's link": {mine, photoLinksBob, http.StatusOK},
+	} {
+		if status, _ := changePhotoLink(t, server, test.link, test.login, url.Values{"days": {"7"}}); status != test.status {
+			t.Errorf("%s: %d, want %d", label, status, test.status)
+		}
+	}
+	photoLinkCall(t, server, http.MethodDelete, "/api/links/"+mine, photoLinksAlice, nil)
+	if status, _ := changePhotoLink(t, server, mine, photoLinksAlice, url.Values{"days": {"forever"}}); status != http.StatusNotFound || opens(t, server, mine) {
+		t.Errorf("a stopped link comes back: %d", status)
+	}
+}
+
+// A file may leave the end of a link out. What is written back has one, because
+// the version before this one stops at a link without.
+func TestALinkWithoutAnEndWorksForEverAndIsWrittenWithOne(t *testing.T) {
+	gallery, file := newUsersGallery(t, `users:
+- {username: root, password: '{PLAIN}rootpw', admin: true}
+links:
+- {name: ever, photo: e268dbb03b404267f39cec9de368d0d5700e8075, user: root}
+- {name: old, photo: e268dbb03b404267f39cec9de368d0d5700e8075, user: root, expires: 2000-01-01T00:00:00Z}
+`)
+	routes := gallery.routes()
+	for path, want := range map[string]int{"/s/ever": http.StatusOK, "/s/old": http.StatusNotFound} {
+		if got := (adminCall{path: path}).serve(routes).Code; got != want {
+			t.Errorf("GET %s = %d, want %d", path, got, want)
+		}
+	}
+	changed := postAs("root:rootpw", "/api/links/ever", url.Values{"name": {"mine"}}).serve(routes)
+	if changed.Code != http.StatusOK {
+		t.Fatalf("change: %d %s", changed.Code, changed.Body)
+	}
+	saved := string(readBytes(t, file))
+	snapshot, err := readUsersFile(file)
+	if err != nil || strings.Count(saved, "expires:") != 2 || len(snapshot.Links) != 2 ||
+		!isForEver(snapshot.Links[0].Expires) || snapshot.Links[1].Expires.Year() != 2000 {
+		t.Errorf("users file: %v %s", err, saved)
 	}
 }

@@ -159,6 +159,13 @@ func readUsersFile(file string) (usersFile, error) {
 	if err != nil {
 		return usersFile{}, fmt.Errorf("parse %s: %w", file, err)
 	}
+	// A photo link without an end works for ever. It is kept and written with
+	// a far date.
+	for index, link := range snapshot.Links {
+		if link.Expires.IsZero() {
+			snapshot.Links[index].Expires, _ = linkEnd(forEver, time.Now().UTC().Truncate(time.Second))
+		}
+	}
 	return snapshot, nil
 }
 

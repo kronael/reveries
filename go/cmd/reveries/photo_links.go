@@ -1,13 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -16,8 +16,6 @@ import (
 	"github.com/kronael/reveries/go/internal/server"
 	"github.com/kronael/reveries/go/internal/server/pages"
 )
-
-const photoLinkDays = 3650
 
 var (
 	errPhotoLinkMissing   = errors.New("no such photo link")
@@ -31,16 +29,17 @@ type photoLinkConfig struct {
 	Expires time.Time `json:"expires" yaml:"expires"`
 }
 
+// photoLinkAnswer has no expires for a link that works for ever.
 type photoLinkAnswer struct {
 	Name    string    `json:"name"`
 	URL     string    `json:"url"`
-	Expires time.Time `json:"expires"`
+	Expires time.Time `json:"expires,omitzero"`
 }
 
 func validatePhotoLinks(links []photoLinkConfig) error {
 	seen := map[string]bool{}
 	for index, link := range links {
-		if link.Name == "" || seen[link.Name] || link.Photo == "" || link.User == "" || link.Expires.IsZero() {
+		if link.Name == "" || seen[link.Name] || link.Photo == "" || link.User == "" {
 			return fmt.Errorf("invalid photo link record %d", index+1)
 		}
 		seen[link.Name] = true
@@ -57,9 +56,13 @@ func (gallery *Gallery) photoLinkRoutes() map[string]http.Handler {
 		"/api/links": methods(
 			http.HandlerFunc(gallery.handlePhotoLinkCreate), http.MethodPost,
 		),
-		"/api/links/{name}": methods(
-			http.HandlerFunc(gallery.handlePhotoLinkStop), http.MethodDelete,
-		),
+		"/api/links/{name}": methods(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			if request.Method == http.MethodDelete {
+				gallery.handlePhotoLinkStop(writer, request)
+				return
+			}
+			gallery.handlePhotoLinkChange(writer, request)
+		}), http.MethodPost, http.MethodDelete),
 	}
 }
 
@@ -78,7 +81,16 @@ func (gallery *Gallery) ownPhotoLink(request *http.Request, photo, username stri
 	if index < 0 {
 		return nil
 	}
-	return &photoLinkAnswer{links[index].Name, gallery.photoLinkURL(request, links[index].Name), links[index].Expires}
+	answer := gallery.photoLinkAnswer(request, links[index])
+	return &answer
+}
+
+func (gallery *Gallery) photoLinkAnswer(request *http.Request, link photoLinkConfig) photoLinkAnswer {
+	answer := photoLinkAnswer{Name: link.Name, URL: gallery.photoLinkURL(request, link.Name)}
+	if !isForEver(link.Expires) {
+		answer.Expires = link.Expires
+	}
+	return answer
 }
 
 func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, request *http.Request) {
@@ -89,9 +101,10 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		return
 	}
 	photo := request.PostFormValue("photo")
-	days, err := strconv.Atoi(request.PostFormValue("days"))
-	if err != nil || days < 1 || days > photoLinkDays {
-		writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", photoLinkDays))
+	now := time.Now().UTC().Truncate(time.Second)
+	expires, ok := linkEnd(cmp.Or(request.PostFormValue("days"), forEver), now)
+	if !ok {
+		writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", maxLinkDays))
 		return
 	}
 	name, err := secretName(strings.TrimSpace(request.PostFormValue("name")))
@@ -119,7 +132,6 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		writeError(writer, http.StatusConflict, "This photo has no preview yet")
 		return
 	}
-	now := time.Now().UTC().Truncate(time.Second)
 	if video := sharedVideo(generation.byID[photo]); video != "" {
 		if err := extractor.StripVideoMetadata(request.Context(), filepath.Join(gallery.StorageDir, video)); err != nil {
 			gallery.errorf("Failed to prepare a shared video: %s", server.ErrorChain(err))
@@ -127,7 +139,7 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 			return
 		}
 	}
-	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: now.AddDate(0, 0, days)}
+	link := photoLinkConfig{Name: name, Photo: photo, User: username, Expires: expires}
 	err = gallery.editUsersFile(func(snapshot *usersFile) error {
 		if slices.ContainsFunc(snapshot.Links, func(link photoLinkConfig) bool {
 			return link.Photo == photo && link.User == username && now.Before(link.Expires)
@@ -144,20 +156,80 @@ func (gallery *Gallery) handlePhotoLinkCreate(writer http.ResponseWriter, reques
 		gallery.errorf("Failed to save a photo link: %s", server.ErrorChain(err))
 		writeError(writer, http.StatusInternalServerError, "Failed to save the photo link")
 	default:
-		writeJSON(writer, http.StatusCreated, photoLinkAnswer{name, gallery.photoLinkURL(request, name), link.Expires})
+		writeJSON(writer, http.StatusCreated, gallery.photoLinkAnswer(request, link))
 	}
 }
 
-func (gallery *Gallery) stopPhotoLink(name string, allowed func(photoLinkConfig) bool) error {
+// editPhotoLink changes a link that still works, when allowed says so.
+func (gallery *Gallery) editPhotoLink(name string, allowed func(photoLinkConfig) bool,
+	change func(link *photoLinkConfig, now time.Time),
+) error {
 	return gallery.editUsersFile(func(snapshot *usersFile) error {
 		index := photoLinkIndex(snapshot.Links, name)
 		now := time.Now().UTC().Truncate(time.Second)
 		if index < 0 || !allowed(snapshot.Links[index]) || !now.Before(snapshot.Links[index].Expires) {
 			return errPhotoLinkMissing
 		}
-		snapshot.Links[index].Expires = now
+		change(&snapshot.Links[index], now)
 		return nil
 	})
+}
+
+func (gallery *Gallery) stopPhotoLink(name string, allowed func(photoLinkConfig) bool) error {
+	return gallery.editPhotoLink(name, allowed, func(link *photoLinkConfig, now time.Time) {
+		link.Expires = now
+	})
+}
+
+func (gallery *Gallery) writePhotoLinkError(writer http.ResponseWriter, err error, doing string) {
+	if errors.Is(err, errPhotoLinkMissing) {
+		writeError(writer, http.StatusNotFound, "No such photo link")
+		return
+	}
+	gallery.errorf("Failed to %s a photo link: %s", doing, server.ErrorChain(err))
+	writeError(writer, http.StatusInternalServerError, "Failed to "+doing+" the photo link")
+}
+
+// handlePhotoLinkChange gives a link another end, or another name and with it
+// another address. Its owner and an admin may.
+func (gallery *Gallery) handlePhotoLinkChange(writer http.ResponseWriter, request *http.Request) {
+	writer.Header().Set("Cache-Control", "no-store")
+	if err := parseForm(writer, request); err != nil {
+		writeError(writer, http.StatusBadRequest, err.Error())
+		return
+	}
+	days, expires := request.PostFormValue("days"), time.Time{}
+	if days != "" {
+		var ok bool
+		if expires, ok = linkEnd(days, time.Now().UTC().Truncate(time.Second)); !ok {
+			writeError(writer, http.StatusBadRequest, fmt.Sprintf("Choose 1 to %d days", maxLinkDays))
+			return
+		}
+	}
+	renamed := ""
+	if request.PostForm.Has("name") {
+		var err error
+		if renamed, err = secretName(strings.TrimSpace(request.PostFormValue("name"))); err != nil {
+			writeError(writer, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	username, admin := server.RequestUser(request.Context()), gallery.isAdmin(request)
+	var changed photoLinkConfig
+	err := gallery.editPhotoLink(request.PathValue("name"),
+		func(link photoLinkConfig) bool { return admin || link.User == username },
+		func(link *photoLinkConfig, _ time.Time) {
+			link.Name = cmp.Or(renamed, link.Name)
+			if days != "" {
+				link.Expires = expires
+			}
+			changed = *link
+		})
+	if err != nil {
+		gallery.writePhotoLinkError(writer, err, "change")
+		return
+	}
+	writeJSON(writer, http.StatusOK, gallery.photoLinkAnswer(request, changed))
 }
 
 func (gallery *Gallery) handlePhotoLinkStop(writer http.ResponseWriter, request *http.Request) {
@@ -165,15 +237,11 @@ func (gallery *Gallery) handlePhotoLinkStop(writer http.ResponseWriter, request 
 	err := gallery.stopPhotoLink(request.PathValue("name"), func(link photoLinkConfig) bool {
 		return link.User == username
 	})
-	switch {
-	case errors.Is(err, errPhotoLinkMissing):
-		writeError(writer, http.StatusNotFound, "No such photo link")
-	case err != nil:
-		gallery.errorf("Failed to stop a photo link: %s", server.ErrorChain(err))
-		writeError(writer, http.StatusInternalServerError, "Failed to stop the photo link")
-	default:
-		writer.WriteHeader(http.StatusNoContent)
+	if err != nil {
+		gallery.writePhotoLinkError(writer, err, "stop")
+		return
 	}
+	writer.WriteHeader(http.StatusNoContent)
 }
 
 func (gallery *Gallery) linkedPhoto(request *http.Request) (*query.Entry, error) {
@@ -207,7 +275,7 @@ func (gallery *Gallery) handlePhotoLink(writer http.ResponseWriter, request *htt
 	if entry == nil {
 		err = pages.Denied(writer, http.StatusNotFound, pages.DeniedData{
 			AssetBase: gallery.publicBase(), Title: "This photo is no longer shared",
-			Hint: "The link expired or was stopped. Ask the person who sent it for a new link.",
+			Hint: "The link expired, was stopped or got another address. Ask the person who sent it for a new link.",
 		})
 	} else {
 		meta := server.MetaEntryOf(entry.Fields)
