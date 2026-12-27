@@ -1,5 +1,19 @@
 ## Open
 
+### RV270 — Every tag, name or merge decodes again each photo that an event touches (2026-12-27)
+
+`ProjectEvents` in `go/internal/query/event_state.go` decodes and encodes every
+photo that any event names, and `projectLocked` runs it up to three times per
+change, so a change grows with the number of photos ever tagged or named. With
+whole people named that is nearly every photo. Measured: one tag on one photo
+took 0.8 to 1.4 s with 307 photos and 1.9 to 17.5 s with 589, and 0.07 s with
+51, on a 24-thread machine. A Raspberry Pi takes longer. Proposal: keep the
+decoded photos that the new event does not name. It needs a cache that knows
+which events shaped each photo, which is more than a small change.
+
+- **Severity:** medium
+- **Status:** open
+
 ### RV269 — A viewer can see a name that only hidden photos carry (2026-12-27)
 
 `projectLocked` in `go/cmd/reveries/state.go` names face groups from the tags
