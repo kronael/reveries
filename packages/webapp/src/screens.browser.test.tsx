@@ -926,6 +926,16 @@ describe('responsive screens', () => {
     expect(stream.scrollHeight - stream.scrollTop - stream.clientHeight).toBeLessThan(1)
   })
 
+  it.each([[390, 844], [1440, 900]])('has no slider where the whole list fits the screen at %ix%i', async (width, height) => {
+    await page.viewport(width, height)
+    const answer = searchPage(Array.from({length: 6}, (_, index) => item({id: `photo-${index}`})))
+    window.__homeGallery = {searchQuery: '', searchPage: answer}
+    worker.use(http.get('*/api/search.json', () => HttpResponse.json(answer)))
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    await waitFor(() => expect(screen.queryByRole('slider')).toBeNull())
+  })
+
   it('gives the slider a gutter beside the photos for a mouse', async () => {
     await page.viewport(1440, 900)
     longList()

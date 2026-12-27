@@ -13,11 +13,11 @@ function visible(items: Row[], top: number, height: number) {
 }
 
 export function VirtualScroll<T extends Row>({
-  items, children, onVisible, onScroll, onWidth, initial = {id: '', delta: 0}, pending = false,
+  items, children, onVisible, onScroll, onSize, initial = {id: '', delta: 0}, pending = false,
   jump = {id: '', count: 0},
 }: {
   items: T[], children: (row: T) => ReactNode,
-  onVisible: (first: number, last: number) => void, onScroll?: () => void, onWidth?: (width: number) => void,
+  onVisible: (first: number, last: number) => void, onScroll?: () => void, onSize?: (width: number, height: number) => void,
   initial?: {id: string, delta: number}, pending?: boolean, jump?: {id: string, count: number},
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -27,14 +27,15 @@ export function VirtualScroll<T extends Row>({
   const {start, end} = visible(items, view.top, view.height)
   const callback = useRef(onVisible)
   callback.current = onVisible
-  const widthCallback = useRef(onWidth)
-  widthCallback.current = onWidth
+  const sizeCallback = useRef(onSize)
+  sizeCallback.current = onSize
 
   useLayoutEffect(() => {
     const element = ref.current!
     const report = () => {
       const style = getComputedStyle(element)
-      widthCallback.current?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+      sizeCallback.current?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        element.clientHeight)
     }
     report()
     if (document.activeElement === document.body) (element.firstElementChild as HTMLElement).focus({preventScroll: true})

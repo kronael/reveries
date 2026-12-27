@@ -14,7 +14,7 @@ export function List() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [visible, setVisible] = useState({first: 0, last: 0})
   const [active, setActive] = useState(false)
-  const [width, setWidth] = useState(0)
+  const [{width, height}, setSize] = useState({width: 0, height: 0})
   const [held, setHeld] = useState<number | null>(null) // by the slider, until a hand moves the list
   const {jump, seek, dragging, seeking, missing} = useSeek({page, loading, error, reset})
   const phone = window.innerWidth < 768
@@ -34,6 +34,8 @@ export function List() {
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => setActive(false), 1500)
   }
+  // Where the whole list is in view there is nothing to slide; the slider stays in the page, and so does its gutter.
+  const fits = page.items.length === page.total && (rows.at(-1)?.top ?? 0) + (rows.at(-1)?.height ?? 0) <= height
   const atEnd = visible.first > 0 && page.offset + visible.last === page.total - 1 // thumb at the track's end
   const at = held ?? (atEnd ? page.total - 1 : page.offset + visible.first)
   // A list of one month would name it at every place, so it names the position.
@@ -60,10 +62,10 @@ export function List() {
     </div>}
     <FluentList jump={jump} paused={dragging} rows={rows}
       onOpen={members => setOpenStacks(new Set([...openStacks, ...members.map(item => item.id)]))}
-      onVisible={(first, last) => setVisible({first, last})} onScroll={scrolling} onWidth={setWidth} />
+      onVisible={(first, last) => setVisible({first, last})} onScroll={scrolling} onSize={(width, height) => setSize({width, height})} />
     {missing && !error && <div className="stream-blank" aria-hidden="true">
       {Array.from({length: 60}, (_, index) => <span key={index} />)}</div>}
-    {page.total > 1 && <QuickScroll total={page.total} at={at} month={month && formatMonth(month)} months={page.months ?? []} active={active}
+    {page.total > 1 && <QuickScroll hidden={fits} total={page.total} at={at} month={month && formatMonth(month)} months={page.months ?? []} active={active}
       onSeek={(at, dragging) => { setHeld(at); seek(at, dragging) }} />}
   </main>
 }

@@ -48,14 +48,14 @@ function Cell({item, members, width, height, onOpen}: StackCell & {onOpen: (memb
   </div>
 }
 
-export function FluentList({rows, jump, paused, onOpen, onVisible, onScroll, onWidth}: {
+export function FluentList({rows, jump, paused, onOpen, onVisible, onScroll, onSize}: {
   rows: {top: number, height: number, columns: StackCell[]}[], jump: {id: string, count: number},
   paused: boolean, onOpen: (members: Item[]) => void, onVisible: (first: number, last: number) => void,
-  onScroll: () => void, onWidth: (width: number) => void,
+  onScroll: () => void, onSize: (width: number, height: number) => void,
 }) {
   const {page, loading, error, firstVisible, more, before, lastViewed, position, restoringPhoto,
     restoreFocus} = useAppContext()
-  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onWidth={onWidth}
+  return <VirtualScroll pending={restoringPhoto} items={rows} onScroll={onScroll} onSize={onSize}
     jump={jump} initial={{id: position?.photo || lastViewed.current, delta: position?.photoDelta || 0}}
     onVisible={(first, last) => {
       firstVisible.current = page.offset + first

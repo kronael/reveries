@@ -70,7 +70,7 @@ renames both. A failure says so under the bar.
 A copied link keeps the grid and date range. Paging reaches beyond
 1,000 photos.
 
-Every photo list has one quick slider at its right edge. It appears while the
+Every photo list longer than the screen has one quick slider at its right edge. It appears while the
 list moves, on pointer hover at the edge and on keyboard focus: a slim track
 with the years where they fit, a round thumb and, beside it, the month and
 year, or the position in a list of one month or without dates. Dragging the

@@ -5,8 +5,9 @@ const touch = 44
 const between = (value: number, high: number) => Math.max(0, Math.min(high, value))
 
 /** The slider of a photo list. onSeek goes to a position; dragging says that more follow. */
-export function QuickScroll({total, at, month, months, active, onSeek}: {
+export function QuickScroll({total, at, month, months, active, hidden, onSeek}: {
   total: number, at: number, month: string | undefined, months: {month: string, offset: number}[], active: boolean,
+  hidden: boolean,
   onSeek: (at: number, dragging: boolean) => void,
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -36,7 +37,7 @@ export function QuickScroll({total, at, month, months, active, onSeek}: {
   }
   const shown = dragged ?? at
   const position = (shown + 1).toLocaleString()
-  return <div className={`quick-scroll ${active ? 'active' : ''} ${dragged === null ? '' : 'dragging'}`}
+  return <div hidden={hidden} className={`quick-scroll ${active ? 'active' : ''} ${dragged === null ? '' : 'dragging'}`}
     onWheel={event => event.currentTarget.closest('.stream')!.querySelector('.stream-scroll')!.scrollBy(0, event.deltaY)}>
     <div ref={ref} className="quick-track"
       onPointerDown={event => {
