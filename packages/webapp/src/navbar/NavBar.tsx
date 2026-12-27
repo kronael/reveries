@@ -47,7 +47,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     {!selectMode && group && page.face &&
       <img className="avatar" alt="" src={toAbsoluteUrl(`files/faces/${page.face}`)} />}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{!group ? text : <>
-      {editable && page.nameable && page.total > 0 ? naming.button : page.title}
+      {editable && page.nameable && page.total > 0 ? naming.button : <span className="title-text">{page.title}</span>}
       {count && <small><span className="count-separator"> · </span>{countLabel(page)}</small>}</>}</span>}
     {route.viewer && page.story?.search && <button className="story-search" title="Show the whole story"
       onClick={() => go(viewerPath(route.id, page.story!.query))}><span>{page.story.search}</span> ×</button>}
@@ -55,9 +55,6 @@ export function NavBar({children}: {children?: ReactNode}) {
       <SortControl />
       {route.name === 'similar' && <button onClick={() =>
         go(photosPath([route.category, route.query].filter(Boolean).join(' ')))}>List</button>}
-      {route.query && !page.story && page.total > 0 && ['', 'search', 'photos'].includes(route.name) &&
-        !page.inTrash &&
-        <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
       {canSearch && !route.query && <button className="icon in-tabs" aria-label="Search" title="Search"
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"

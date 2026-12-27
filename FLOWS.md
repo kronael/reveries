@@ -19,7 +19,7 @@ Choose Stories for a trip, event folder or month. Swipe along a row, open
 a picture and step through the story. After the last photo, choose the next
 story or a related one. Back returns to the last photo. Back again returns
 to that picture in its row, or to the picture you opened if the last photo
-isn't in the row. Choose Stories on a filtered list to follow just the matches.
+isn't in the row. Choose Stories in Actions on a filtered list to follow just the matches.
 
 ### Find and sort
 

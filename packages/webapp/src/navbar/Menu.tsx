@@ -59,6 +59,9 @@ export function Menu({place}: {place: 'tab' | 'bar'}) {
         {route.name !== 'map' && !route.category && page.total > 0 && !page.inTrash &&
           config.sources?.some(source => source.downloadable) &&
           <button onClick={() => openPanel('zip')}>Download as ZIP</button>}
+        {route.query && !page.story && page.total > 0 && ['', 'search', 'photos'].includes(route.name) &&
+          !page.inTrash &&
+          <button onClick={() => go(`/browse/stories?${new URLSearchParams({q: route.query})}`)}>Stories</button>}
         <button onClick={() => {
           openPanel(null)
           go(route.name === 'map' ? photosPath(route.query) : `/map?${new URLSearchParams({q: route.query})}`)

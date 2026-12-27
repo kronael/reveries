@@ -96,6 +96,8 @@ To move an existing gallery to this version, follow the
 - Every page but Home and the categories begins its bar with Back, then Home:
   also the map, Similar and Plugins. A phone keeps Home in its bottom tabs. A
   person's bar has their face and their name, or Name this person.
+- On a filtered list, Stories moved into Actions, so a phone's bar has room
+  for the title.
 - Tap a person's name to change it: the new name replaces the old one on all
   their photos.
 - A name now stays with the person it was given to. Before, one tagged photo

@@ -75,9 +75,10 @@ after the thumb is used, so it never takes a tap meant for a photo. With a
 mouse the slider has a gutter of its own in place of the scrollbar. Up and
 Down, Page Up and Down, Home and End move it.
 
-A numbered badge opens a burst of similar shots in place. Filtered lists
-outside Trash offer Stories. Depending on access, the bar offers Play and
-Actions. Look there for Select photos, Download as ZIP and Open map. Map (`/map`) shows photo markers and a status message above
+A numbered badge opens a burst of similar shots in place. A long name takes
+two lines of a phone's bar at most. Depending on access, the bar offers Play
+and Actions. Look there for Select photos, Download as ZIP, Open map and, on a
+filtered list outside Trash, Stories. Map (`/map`) shows photo markers and a status message above
 the attribution links. Actions offers View photos.
 
 ### Settings and shortcuts

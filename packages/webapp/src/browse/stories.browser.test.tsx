@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { http, HttpResponse } from 'msw'
-import { renderGallery } from '../test/gallery'
+import { renderGallery , menuAction} from '../test/gallery'
 import { item, searchPage, suggested } from '../test/fixtures'
 import { worker } from '../test/server'
 
@@ -168,7 +168,8 @@ describe('a search as stories', () => {
   it.each(['/photos?q=dog', '/search/dog'])('opens %s as stories', async path => {
     library()
     renderGallery(path)
-    await userEvent.click(await screen.findByRole('button', {name: 'Stories'}))
+    await screen.findByRole('button', {name: 'Play slideshow'})
+    await menuAction('Stories')
     await screen.findByText('Description search is unavailable.')
     expect(url()).toBe('/browse/stories?q=dog')
     screen.getByText('No photos found.')
@@ -181,6 +182,8 @@ describe('a search as stories', () => {
     library()
     renderGallery(path)
     await screen.findByRole('button', {name: 'Play slideshow'})
+    const actions = screen.queryByRole('button', {name: 'Actions'})
+    if (actions) await userEvent.click(actions)
     expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
   })
 
@@ -309,6 +312,7 @@ describe('stories in view', () => {
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([], 0, 0))))
     renderGallery('/photos?q=nothing')
     await screen.findByText(/No photos/)
+    await userEvent.click(screen.getByRole('button', {name: 'Actions'}))
     expect(screen.queryByRole('button', {name: 'Stories'})).toBeNull()
   })
 })

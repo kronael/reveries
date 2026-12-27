@@ -85,7 +85,7 @@ describe('keys', () => {
     expect(box.value).toContain('p')
     expect(url()).toBe('/search/beach')
     await userEvent.keyboard('{Escape}')
-    await menuAction('Select photos')
+    await userEvent.click(screen.getByRole('button', {name: 'Select photos'}))
     expect(screen.queryByRole('button', {name: 'Play slideshow'})).toBeNull()
     blur()
     await userEvent.keyboard('p')

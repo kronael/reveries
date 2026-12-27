@@ -57,7 +57,8 @@ export function usePersonName() {
 
   return {
     button: <button className={page.name ? 'name-person named' : 'name-person'} disabled={saving}
-      title={page.name && 'Rename'} onClick={() => void rename()}>{page.name ?? 'Name this person'}</button>,
+      title={page.name && 'Rename'} onClick={() => void rename()}>
+      <span className="title-text">{page.name ?? 'Name this person'}</span></button>,
     error: failed.at === location.key &&
       <p role="alert" className="search-notice">The name was not saved. {failed.reason}</p>,
   }

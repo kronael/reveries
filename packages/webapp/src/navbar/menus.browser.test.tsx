@@ -183,3 +183,16 @@ it.each(['/', '/search/sun', '/browse/people', '/browse/albums'])('offers no Bac
   await waitFor(() => expect(document.querySelector('.gallery-bar button')).not.toBeNull())
   expect(document.querySelector('.gallery-bar [aria-label="Back"]')).toBeNull()
 })
+
+it('holds a long name to two lines of a phone bar', async () => {
+  seed()
+  window.__homeGallery!.searchQuery = 'tag:"person/Anna"'
+  const name = 'Anna Maria Theresia Josepha Walburga Amalia of Habsburg and Lorraine the Younger'
+  Object.assign(window.__homeGallery!.searchPage!, {title: name, name, nameable: true})
+  await page.viewport(360, 700)
+  renderGallery(`/photos?${new URLSearchParams({q: 'tag:"person/Anna"'})}`)
+  await findTile('photo-0')
+  const title = document.querySelector<HTMLElement>('.page-title .title-text')!
+  expect(title.textContent).toBe(name)
+  expect(title.clientHeight).toBeLessThanOrEqual(2 * parseFloat(getComputedStyle(title).lineHeight) + 1)
+})
