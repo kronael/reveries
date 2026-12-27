@@ -867,3 +867,14 @@ func TestRemoteRetriesOldEmptyFacesOnce(t *testing.T) {
 		t.Fatalf("extract calls = %d, want 1", calls.Load())
 	}
 }
+
+func TestNoGeoNamesAreLoadedWhenThereIsNothingToName(t *testing.T) {
+	var requests atomic.Int32
+	geoNamesServer(t, &requests)
+	result, err := RunPipeline(context.Background(), PipelineOptions{
+		StorageDir: t.TempDir(), GeoNames: filepath.Join(t.TempDir(), "geonames"),
+	})
+	if err != nil || result.Processed != 0 || requests.Load() != 0 {
+		t.Fatalf("processed = %d, downloads = %d, err = %v", result.Processed, requests.Load(), err)
+	}
+}

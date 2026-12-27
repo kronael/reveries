@@ -139,7 +139,12 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 		return PipelineResult{}, errors.New("storage directory is required")
 	}
 	setPipelineDefaults(&options)
-	if options.GeoNames != "" && !options.MissingRemote {
+	options.remoteSlots = make(chan struct{}, remoteConcurrent)
+	jobs, skipped, err := collectJobs(ctx, options)
+	if err != nil {
+		return PipelineResult{}, err
+	}
+	if len(jobs) > 0 && options.GeoNames != "" && !options.MissingRemote {
 		if err := ensureGeoNames(ctx, options.GeoNames); err != nil {
 			return PipelineResult{}, err
 		}
@@ -148,11 +153,6 @@ func RunPipeline(ctx context.Context, options PipelineOptions) (PipelineResult, 
 			return PipelineResult{}, fmt.Errorf("read GeoNames extract %s: %w", options.GeoNames, err)
 		}
 		options.places = places
-	}
-	options.remoteSlots = make(chan struct{}, remoteConcurrent)
-	jobs, skipped, err := collectJobs(ctx, options)
-	if err != nil {
-		return PipelineResult{}, err
 	}
 	results := make([]extractionResult, len(jobs))
 	var entryLocks sync.Map
