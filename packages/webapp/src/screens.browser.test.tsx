@@ -895,6 +895,7 @@ describe('responsive screens', () => {
     await waitFor(() => expect(document.querySelector('.quick-label')!.textContent).not.toBe('1 / 1,000'))
     expect(document.querySelector('.quick-label')!.textContent).toMatch(/^\d+ \/ 1,000$/)
     expect(value()).toMatch(/^\d+ of 1,000$/)
+    expect(document.querySelector('.quick-year')).toBeNull()
   })
 
   it('gives the slider a gutter beside the photos for a mouse', async () => {

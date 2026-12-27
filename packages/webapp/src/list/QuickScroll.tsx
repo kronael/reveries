@@ -54,7 +54,8 @@ export function QuickScroll({total, at, month, months, active, onSeek}: {
       <input type="range" aria-label="Scroll through photos" min={1} max={total} value={shown + 1}
         aria-valuetext={`${month ? `${month}, ` : ''}${position} of ${total.toLocaleString()}`}
         onChange={event => onSeek(Number(event.target.value) - 1, false)} />
-      {years.filter(year => Math.abs(year.offset - shown) / last * height > 22).map(year =>
+      {/* One year alone tells nothing that the label does not. */}
+      {years.length > 1 && years.filter(year => Math.abs(year.offset - shown) / last * height > 22).map(year =>
         <span key={year.year} className="quick-year" style={place(year.offset)} aria-hidden="true">{year.year}</span>)}
       <span className="quick-thumb" style={place(shown)}>
         <span className="quick-label" aria-hidden="true">{month ?? `${position} / ${total.toLocaleString()}`}</span>
