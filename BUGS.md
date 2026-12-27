@@ -1,5 +1,35 @@
 ## Open
 
+### RV269 — A viewer can see a name that only hidden photos carry (2026-12-27)
+
+`projectLocked` in `go/cmd/reveries/state.go` names face groups from the tags
+of every photo, also those a viewer's filter hides, and gives the name to the
+group's other photos. A viewer who may see one of those reads the name on it
+and on their People card.
+
+- **Severity:** low
+- **Status:** open: naming per viewer needs a projection per user.
+
+### RV268 — A merge of two named people without a found face keeps an old name (2026-12-27)
+
+A stored merge finds a part whose name has changed by the face boxes that it
+recorded (`resolvePerson` in `go/cmd/reveries/person_merge.go`). A person who is
+a tag only has none, so after a new name the merged card keeps the old one in
+its title. Its photos stay right. Found by reading the code.
+
+- **Severity:** low
+- **Status:** open
+
+### RV267 — A person's page inside a searched People cannot be renamed (2026-12-27)
+
+After a search, a named card's list is the search and the name together, and
+`setListPerson` in `go/cmd/reveries/person_list.go` reads only a list of one
+term. The title is then plain text. The same person opened from People
+without a search has the naming title.
+
+- **Severity:** low
+- **Status:** open
+
 ### RV266 — An unmounted disk inside a source drops its photos (2026-12-27)
 
 The guard of an unmounted source (`unmounted` in `go/internal/index/index.go`)
