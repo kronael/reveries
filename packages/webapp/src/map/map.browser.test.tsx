@@ -60,6 +60,20 @@ describe('standalone map', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
+  it('goes back to the photo it was opened from after the map has moved', async () => {
+    window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'one', lat: 50, lng: 14})])}
+    renderGallery('/view/one')
+    await screen.findByRole('button', {name: 'Shortcuts'})
+    await userEvent.keyboard('m')
+    await waitFor(() => expect(document.querySelector('.leaflet-container')).not.toBeNull())
+    const address = () => screen.getByLabelText('Current URL').textContent
+    const opened = address()
+    await userEvent.click(document.querySelector('.leaflet-control-zoom-in')!)
+    await waitFor(() => expect(address()).not.toBe(opened))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(address()).toBe('/view/one'))
+  })
+
   it('keeps the map credit readable and below the status', async () => {
     await page.viewport(390, 844)
     worker.use(http.get('*/api/search.json', () => HttpResponse.json(searchPage([]))))

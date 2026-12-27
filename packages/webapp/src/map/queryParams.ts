@@ -22,7 +22,7 @@ export function QueryParams() {
       params.set('lat', lat.toFixed(4))
       params.set('lng', lng.toFixed(4))
       params.set('zoom', String(map.getZoom()))
-      navigate(`/map?${params}`, {replace: true})
+      navigate(`/map?${params}`, {replace: true, state: location.state})
     }
     map.on('moveend', change)
     return () => { map.off('moveend', change) }
