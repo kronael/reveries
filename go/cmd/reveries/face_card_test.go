@@ -33,6 +33,10 @@ func TestAFaceCardFindsItsPersonFromAnyFace(t *testing.T) {
 			t.Errorf("face:%s opens %v, want the whole group", seed, got)
 		}
 	}
+	// The stranger's face is in no group: it opens no other person of its photo.
+	if got := searchIDs(t, gallery, fmt.Sprintf("face:%040x.0", 5)); !slices.Equal(got, person[4:]) {
+		t.Errorf("the ungrouped face opens %v", got)
+	}
 	if got := searchIDs(t, gallery, fmt.Sprintf("face:%040x.0", 99)); len(got) != 0 {
 		t.Errorf("a gone photo opens %v", got)
 	}

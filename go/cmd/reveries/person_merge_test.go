@@ -255,3 +255,32 @@ func TestAnchorFollowsAFaceThatWasDetectedAgain(t *testing.T) {
 		t.Fatalf("card = %v, want the one with the face at the same place", got)
 	}
 }
+
+func TestAMergedPersonsListBearsTheName(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	if _, err := gallery.acceptEvent(events.Event{Type: "userAction", ID: "name",
+		TargetIDs: []string{fmt.Sprintf("%040x", 7)},
+		Actions:   []events.Action{{Action: "addTag", Value: "person/Anna"}}}); err != nil {
+		t.Fatal(err)
+	}
+	current, err := gallery.newAccess([]userConfig{{Username: "alice", Password: "{PLAIN}pa"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gallery.accessState = current
+	res := adminCall{method: http.MethodPost, path: "/api/people/merge", login: alicePass,
+		form: url.Values{"left": {fmt.Sprintf("face:%040x.0", 2)}, "right": {"person:person/anna"}},
+	}.serve(gallery.routes())
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("merge: %d %s", res.Code, res.Body)
+	}
+	key := "person:" + gallery.snapshot().peopleMerges.history[0].ID
+	res = adminCall{path: "/api/search.json?q=" + url.QueryEscape(key), login: alicePass}.serve(gallery.routes())
+	var page searchPage
+	if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Title != "Anna" || page.Face == "" {
+		t.Fatalf("merged list title %q, face %q", page.Title, page.Face)
+	}
+}

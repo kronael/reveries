@@ -16,6 +16,8 @@ import (
 	"testing"
 
 	"github.com/kronael/reveries/go/internal/events"
+
+	"github.com/kronael/reveries/go/internal/query"
 )
 
 // One 1280 by 960 preview, red where the face of each of three photos is.
@@ -224,6 +226,27 @@ func TestPeopleIsOneListOverAllYears(t *testing.T) {
 	for _, path := range []string{"browse=albums&section=all", "browse=years&section=all"} {
 		if got := searchResponse(t, gallery, "/api/suggest.json?"+path, nil).Code; got != http.StatusBadRequest {
 			t.Errorf("%s = %d", path, got)
+		}
+	}
+}
+
+func TestAFaceIsCutFromTheSmallestPreviewThatShowsItSharp(t *testing.T) {
+	item := searchItem{Width: 4000, Height: 3000, Previews: []string{
+		"a-image-preview-320.jpg", "a-image-preview-800.jpg", "a-image-preview-1920.jpg",
+		"a-video-preview-720.mp4", "a-image-preview-2560.jpg",
+	}}
+	for _, test := range []struct {
+		width float64 // of the face, as a part of the photo's
+		want  string
+	}{
+		{0.6, "a-image-preview-320.jpg"},
+		{0.21, "a-image-preview-800.jpg"},
+		{0.1, "a-image-preview-1920.jpg"},
+		{0.02, "a-image-preview-2560.jpg"}, // no preview shows it sharp
+	} {
+		face := query.Face{X: 0.1, Y: 0.1, Width: test.width, Height: test.width}
+		if got := facePreview(face, item); got != test.want {
+			t.Errorf("face of width %g: %s, want %s", test.width, got, test.want)
 		}
 	}
 }
