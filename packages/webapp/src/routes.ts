@@ -18,13 +18,16 @@ export function routeOf(pathname: string, search: string) {
 }
 
 const groupCategories: [RegExp, string][] = [
-  [/\bpath:"?Trash\b/, '/'], [/\b(face|person|object):|\btag:"?person\//i, '/browse/people'],
+  [/\bpath:"?Trash\b/, '/'], [/\bobject:/i, '/browse/people'],
   [/\bstory:/, '/browse/stories'], [/\btag:"?journey\//i, '/browse/trips'],
   [/\bcity:/, '/browse/places'], [/\b(tag|path):/, '/browse/albums']]
 
 /** Where Back leads from a group that was opened by its link. */
-export const groupHome = (query: string) => groupCategories.find(([term]) => term.test(query))?.[1] ?? '/'
-export const isPersonQuery = (query: string) => /\b(face|person):|\btag:"?person\//i.test(query)
+export const groupHome = (query: string) => isPersonQuery(query) ? '/browse/people'
+  : groupCategories.find(([term]) => term.test(query))?.[1] ?? '/'
+/** A list by a name; a name with a double quote is written in single quotes. */
+export const isNamedList = (query: string) => /\btag:["']?person\//i.test(query)
+export const isPersonQuery = (query: string) => /\b(face|person):/i.test(query) || isNamedList(query)
 export const photosPath = (query: string) => `/photos?${new URLSearchParams({q: query})}`
 export const playPath = (query: string) => `/play?${new URLSearchParams({q: query})}`
 export const afterPath = (query: string) => `/after?${new URLSearchParams({q: query})}`

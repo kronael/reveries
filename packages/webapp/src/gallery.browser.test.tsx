@@ -188,6 +188,22 @@ describe('gallery routes', () => {
       .searchParams.get('q')).toBe('tag:"person/Anna \\"A\\""'))
   })
 
+  /** A name with a double quote is searched for in single quotes. */
+  it('moves to the new list from a name with a double quote', async () => {
+    seed()
+    const query = "tag:'person/Petr \"Starý\"'"
+    window.__homeGallery!.searchQuery = query
+    Object.assign(window.__homeGallery!.searchPage!, {nameable: true, title: 'Petr "Starý"', name: 'Petr "Starý"'})
+    worker.use(http.get('*/api/search.json', ({request}) => HttpResponse.json(
+      new URL(request.url).searchParams.get('q') === query ? window.__homeGallery!.searchPage : searchPage([]))),
+      http.post('*/api/events', () => new HttpResponse(null, {status: 201})))
+    vi.spyOn(window, 'prompt').mockReturnValue('Petr')
+    renderGallery(`/photos?${new URLSearchParams({q: query})}`)
+    await userEvent.click(await screen.findByTitle('Rename'))
+    await waitFor(() => expect(new URL(screen.getByLabelText('Current URL').textContent!, location.href)
+      .searchParams.get('q')).toBe('tag:"person/Petr"'))
+  })
+
   it('says why a name was not saved', async () => {
     seed()
     window.__homeGallery!.searchQuery = 'face:abc.0'

@@ -4,7 +4,7 @@ import { pushEvent, search } from '../api/api'
 import type { Item } from '../api/models'
 import { navigate, useLocation } from '../history'
 import { createUuid } from '../panels/useTagWrites'
-import { photosPath } from '../routes'
+import { isNamedList, photosPath } from '../routes'
 
 const tagQuery = (name: string) => `tag:${JSON.stringify(`person/${name}`)}`
 
@@ -45,7 +45,7 @@ export function usePersonName() {
         actions: [...[...spellings].map(value => ({action: 'removeTag' as const, value})),
           {action: 'addTag', value: `person/${name}`}]})
       // The old name's list is empty now.
-      if (/\btag:"?person\//i.test(route.query))
+      if (isNamedList(route.query))
         navigate(photosPath(tagQuery(name)), {replace: true, state: location.state})
     } catch (reason) {
       setFailed({at: location.key, reason: reason instanceof TypeError
