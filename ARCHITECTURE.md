@@ -891,16 +891,17 @@ and 0.92 are the same in both columns.
 
 | | Before | With both rules |
 | --- | ---: | ---: |
-| Cards | 592 | 423 |
-| Cards per person | 1.39 | 1.09 |
+| Cards | 626 | 430 |
+| Cards per person | 1.43 | 1.08 |
 | Cards that clearly mix people | 21 | 5 |
 | Covers judged clear and frontal | 30 of 60 | 48 of 55 |
 | Labelled faces on no card | 23% | 29% |
-| People with a card | 242 | 227 |
+| People with a card | 247 | 228 |
 
-Of the 242 people with a card before, 24 lose it and 9 others gain one. In a
+Of the 247 people with a card before, 25 lose it and 6 others gain one. In a
 family album with children, 589 photos of 26 people, the faces on a wrong
-person's card fall from 24% to 1.5%. The covers were judged by one person.
+person's card fall from 24% to 1.4%. One person judged the covers, on a sample
+of the cards of the study that chose the rules.
 Brothers, sisters and babies who never share a photo can still share a card.
 About one person in 13 has two. There are no measurements for `face-api`.
 
