@@ -57,9 +57,9 @@ unavailable. No photos found offers Edit search.
 
 Photos (`/photos?q=`) fills the width with a grid. Its bar shows the server's
 title, such as “2024 · Tag summer” or “11 February 2024”, and the count. Sort by
-is there except during selection and on album links. A group (a person, album,
-trip, place, story or year) begins its bar with Back, and a person's with their
-clearest face in a circle. A person's title is a button: Name this person, or
+is there except during selection and on album links. The bar of every page but
+Home and the categories begins with Back, then Home, which a phone keeps in its
+bottom tabs. A person's bar also has their clearest face in a circle. A person's title is a button: Name this person, or
 their name. It asks for the name, filled with the one they have, and puts it on
 all their photos. Naming back undoes a change. A failure says so under the bar.
 A copied link keeps the grid and date range. Paging reaches beyond

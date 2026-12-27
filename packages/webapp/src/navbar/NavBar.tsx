@@ -16,6 +16,7 @@ export function NavBar({children}: {children?: ReactNode}) {
     canSearch, selectMode, page, editable,
     index, home, back, searchHome, go, loading} = app
   const group = route.name === 'photos' && !!route.query
+  const category = route.name === 'browse'
   const caption = index < 0 ? '' :
     (page.story?.search ? '' : `${formatDay(page.items[index].date)} · `) +
     `${(page.offset + index + 1).toLocaleString()} of ${page.total.toLocaleString()}`
@@ -33,16 +34,16 @@ export function NavBar({children}: {children?: ReactNode}) {
   if (selectMode && (panel === 'tag' || panel === 'move' || panel === 'zip')) return null
   const classes = [
     'gallery-bar',
-    route.category && !text ? 'in-tabs' : '',
+    category ? 'in-tabs' : '',
     route.viewer ? 'viewer-bar' : '',
     route.viewer && !chrome ? 'chrome-hidden' : '',
     route.home && route.query ? 'search-results-bar' : '',
     route.name === 'play' ? 'play-bar' : '',
   ].join(' ')
   return <><header className={classes}>
-    {!selectMode && (group || route.viewer || route.name === 'play') && <button className="icon" aria-label="Back"
+    {!selectMode && !route.home && !category && <button className="icon" aria-label="Back"
       title="Back" onClick={() => route.viewer ? leaveViewer(app) : back()}><Icon name="back" /></button>}
-    {!selectMode && !group && (!route.home || route.query) && homeButton}
+    {!selectMode && (!route.home || route.query) && homeButton}
     {!selectMode && group && page.face &&
       <img className="avatar" alt="" src={toAbsoluteUrl(`files/faces/${page.face}`)} />}
     {!selectMode && <span className={`page-title ${route.viewer ? 'viewer-caption' : ''}`}>{!group ? text : <>
@@ -61,7 +62,6 @@ export function NavBar({children}: {children?: ReactNode}) {
         aria-expanded={panel === 'search'} onClick={searchHome}><Icon name="search" /></button>}
       {canPlay(app) && <button className="icon" aria-label="Play slideshow" title="Play slideshow"
         onClick={() => go(playPath(route.query))}><Icon name="play" /></button>}
-      {group && homeButton}
       {route.name === 'play' ? children : !route.category && !route.viewer && route.name !== 'plugin-status' && <Menu place="bar" />}
       {(route.viewer || route.name === 'play') && <button className="icon help-button" aria-label="Shortcuts" title="Shortcuts"
         aria-expanded={panel === 'help'} onClick={() => openPanel('help', true)}>?</button>}

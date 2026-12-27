@@ -93,9 +93,9 @@ To move an existing gallery to this version, follow the
 - People is one grid of faces over all years, three in a row on a phone,
   instead of rows per year. The server cuts small face pictures, about 10 KB
   each, so the page loads far less.
-- A person, album, trip, place, story or year opens one kind of page with Back
-  first in its bar, a person's with their face and their name, or Name this
-  person. The viewer and slideshow bars have Back too.
+- Every page but Home and the categories begins its bar with Back, then Home:
+  also the map, Similar and Plugins. A phone keeps Home in its bottom tabs. A
+  person's bar has their face and their name, or Name this person.
 - Tap a person's name to change it: the new name replaces the old one on all
   their photos.
 - A name now stays with the person it was given to. Before, one tagged photo

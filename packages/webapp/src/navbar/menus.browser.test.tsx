@@ -167,3 +167,19 @@ describe('desktop', () => {
     expect(screen.queryByRole('button', {name: 'Settings'})).toBeNull()
   })
 })
+
+/** One order everywhere: Back, then Home, at the left of every page but Home and the categories. */
+it.each(['/photos', '/photos?q=tag%3Asun', '/view/photo-0', '/map', '/similar/photo-0', '/plugin-status',
+  '/after?q=story%3Aone'])('begins the bar of %s with Back and Home', async path => {
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'photo-0'})])}
+  renderGallery(path)
+  await waitFor(() => expect([...document.querySelectorAll('.gallery-bar > button')].slice(0, 2)
+    .map(button => button.getAttribute('aria-label'))).toEqual(['Back', 'Home']))
+})
+
+it.each(['/', '/search/sun', '/browse/people', '/browse/albums'])('offers no Back on %s', async path => {
+  window.__homeGallery = {searchQuery: '', searchPage: searchPage([item({id: 'photo-0'})])}
+  renderGallery(path)
+  await waitFor(() => expect(document.querySelector('.gallery-bar button')).not.toBeNull())
+  expect(document.querySelector('.gallery-bar [aria-label="Back"]')).toBeNull()
+})
