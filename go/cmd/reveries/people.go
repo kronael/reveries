@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -17,6 +18,14 @@ type faceGroup struct {
 	isClear   bool
 }
 
+func (group *faceGroup) photos() map[*query.Entry]bool {
+	photos := make(map[*query.Entry]bool, len(group.members))
+	for member := range group.members {
+		photos[member] = true
+	}
+	return photos
+}
+
 func cardGroups(groups []*faceGroup, names []string) ([]*faceGroup, []string) {
 	var cards []*faceGroup
 	var cardNames []string
@@ -28,51 +37,152 @@ func cardGroups(groups []*faceGroup, names []string) ([]*faceGroup, []string) {
 	return cards, cardNames
 }
 
+// nameClaim is a name on some of the photos of one group.
+type nameClaim struct {
+	group, photos int // photos of the group that carry the name
+	name          string
+}
+
+// nameTags is, for each folded name, how each photo that carries it spells it.
+func nameTags(entries []*query.Entry) map[string]map[string]string {
+	tagged := map[string]map[string]string{}
+	for _, entry := range entries {
+		for _, tag := range stringValues(entry.Fields["tags"]) {
+			kind, name := browseTag(tag)
+			if kind != "person" {
+				continue
+			}
+			lower := query.ToLower(name)
+			if tagged[lower] == nil {
+				tagged[lower] = map[string]string{}
+			}
+			// Of two spellings on one photo the first in order counts.
+			if old := tagged[lower][entryID(entry)]; old == "" || name < old {
+				tagged[lower][entryID(entry)] = name
+			}
+		}
+	}
+	return tagged
+}
+
+// nameClaims puts the best claim first: the most photos with the name, and of
+// two groups with as many the smaller one, which the name covers better.
+func nameClaims(groups []*faceGroup, tagged map[string]map[string]string) []nameClaim {
+	var claims []nameClaim
+	for index, group := range groups {
+		for name, photos := range tagged {
+			count := 0
+			for member := range group.members {
+				if photos[entryID(member)] != "" {
+					count++
+				}
+			}
+			if count > 0 {
+				claims = append(claims, nameClaim{index, count, name})
+			}
+		}
+	}
+	slices.SortFunc(claims, func(left, right nameClaim) int {
+		return cmp.Or(cmp.Compare(right.photos, left.photos),
+			cmp.Compare(len(groups[left.group].members), len(groups[right.group].members)),
+			cmp.Compare(left.group, right.group), cmp.Compare(left.name, right.name))
+	})
+	return claims
+}
+
+func sharesPhoto(group *faceGroup, photos map[*query.Entry]bool) bool {
+	for member := range group.members {
+		if photos[member] {
+			return true
+		}
+	}
+	return false
+}
+
+// isAmbiguous reports that the tags fit claim no better than another one: a
+// second free name on the same group, or the same name on an equal group of
+// the same photos.
+func isAmbiguous(claim nameClaim, claims []nameClaim, groups []*faceGroup,
+	holders map[string]map[*query.Entry]bool,
+) bool {
+	group := groups[claim.group]
+	return slices.ContainsFunc(claims, func(other nameClaim) bool {
+		if other.photos != claim.photos || other == claim {
+			return false
+		}
+		if other.group == claim.group {
+			return !sharesPhoto(group, holders[other.name])
+		}
+		twin := groups[other.group]
+		return other.name == claim.name && len(twin.members) == len(group.members) &&
+			sharesPhoto(twin, group.photos())
+	})
+}
+
+// isMeant reports that the tags of a name point at the group of claim. Half
+// of its photos carrying the name do so. For a name that no group holds yet,
+// so does a tagged photo that shows no other face, or more tagged photos, and
+// more than one, than any other group has.
+func isMeant(claim nameClaim, claims []nameClaim, groups []*faceGroup,
+	tagged map[string]map[string]string, isHeld bool,
+) bool {
+	group := groups[claim.group]
+	if 2*claim.photos >= len(group.members) {
+		return true
+	}
+	if isHeld {
+		return false
+	}
+	for member := range group.members {
+		if len(member.Faces()) == 1 && tagged[claim.name][entryID(member)] != "" {
+			return true
+		}
+	}
+	return claim.photos > 1 && !slices.ContainsFunc(claims, func(other nameClaim) bool {
+		return other.name == claim.name && other.group != claim.group && other.photos >= claim.photos
+	})
+}
+
+// spelling is the most frequent way the photos of group spell name.
+func spelling(group *faceGroup, photos map[string]string) string {
+	counts := map[string]int{}
+	for member := range group.members {
+		if name := photos[entryID(member)]; name != "" {
+			counts[name]++
+		}
+	}
+	chosen, best := "", 0
+	for name, count := range counts {
+		if count > best || count == best && name < chosen {
+			chosen, best = name, count
+		}
+	}
+	return chosen
+}
+
+// personNames names the face groups by the person tags of their photos. A tag
+// names a whole photo, so a name goes first to the group whose photos carry it
+// most, and never to two groups that share a photo.
 func personNames(groups []*faceGroup, entries []*query.Entry) []string {
 	if len(groups) == 0 {
 		return nil
 	}
-	byID := make(map[string]*query.Entry, len(entries))
-	for _, entry := range entries {
-		byID[entryID(entry)] = entry
-	}
+	tagged := nameTags(entries)
+	claims := nameClaims(groups, tagged)
 	names := make([]string, len(groups))
-	for i, group := range groups {
-		counts := map[string]int{}
-		spellings := map[string]int{}
-		for member := range group.members {
-			seenNames := map[string]bool{}
-			seenSpellings := map[string]bool{}
-			for _, tag := range stringValues(byID[entryID(member)].Fields["tags"]) {
-				kind, name := browseTag(tag)
-				if kind != "person" {
-					continue
-				}
-				lower := query.ToLower(name)
-				if !seenNames[lower] {
-					counts[lower]++
-					seenNames[lower] = true
-				}
-				if !seenSpellings[name] {
-					spellings[name]++
-					seenSpellings[name] = true
-				}
-			}
+	holders := map[string]map[*query.Entry]bool{} // the photos of the groups with each name
+	for _, claim := range claims {
+		group, held := groups[claim.group], holders[claim.name]
+		if names[claim.group] != "" || sharesPhoto(group, held) ||
+			isAmbiguous(claim, claims, groups, holders) ||
+			!isMeant(claim, claims, groups, tagged, held != nil) {
+			continue
 		}
-		winner, maximum := "", 0
-		for name, count := range counts {
-			if count > maximum {
-				winner, maximum = name, count
-			} else if count == maximum {
-				winner = ""
-			}
-		}
-		best := 0
-		for name, count := range spellings {
-			if query.ToLower(name) == winner &&
-				(count > best || (count == best && name < names[i])) {
-				names[i], best = name, count
-			}
+		names[claim.group] = spelling(group, tagged[claim.name])
+		if held == nil {
+			holders[claim.name] = group.photos()
+		} else {
+			maps.Copy(held, group.photos())
 		}
 	}
 	return names

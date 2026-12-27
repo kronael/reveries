@@ -906,10 +906,17 @@ About one person in 13 has two. There are no measurements for `face-api`.
 
 #### Names and merges
 
-A face group takes its name from the
-`person/<name>` tag carried by the most members. Names match without case. A tie leaves the group unnamed. The spelling carried by the most members
-wins, with bytewise order breaking a spelling tie. The other members receive
-a derived `addTag` before the events file applies. A stored `removeTag` of
+A `person/<name>` tag names a whole photo, so a face group takes a name from
+the tags of its photos. Names match without case. Claims are read in order: the
+group with the most photos of a name first, and of two with as many the smaller
+one. A group takes the name of a claim when half of its photos carry it. A name
+that no group holds yet also goes to a group with a tagged photo that shows no
+other face, or with more of its photos than any other group, two at least. So
+one tag on a photo of five faces names nobody. A name never goes to two groups
+that share a photo, and a group whose tags fit two names equally, or an equal
+group of the same photos, stays unnamed. The spelling on most of the group's
+photos wins, with bytewise order breaking a spelling tie. The other members
+receive a derived `addTag` before the events file applies. A stored `removeTag` of
 the same spelling wins. Derived tags stay in memory and reach neither the
 events file, `GET /api/events.json` nor XMP sidecars.
 The Recent tags list also reads only the events file. Personal tags never name a group.
