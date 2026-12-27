@@ -614,7 +614,7 @@ describe('responsive screens', () => {
     deleted = true
     act(() => Source.current.onmessage!({data: JSON.stringify({type: 'server', action: 'databaseReloaded'})}))
     await waitFor(() => {
-      expect(screen.getByRole('slider').getAttribute('aria-valuemax')).toBe('500')
+      expect(screen.getByRole('slider').getAttribute('max')).toBe('500')
       const current = tile(id)!
       expect(Math.round(current.getBoundingClientRect().top - stream.getBoundingClientRect().top)).toBe(Math.round(delta))
       expect(document.activeElement).toBe(current)
@@ -840,7 +840,7 @@ describe('responsive screens', () => {
     pointer('pointerDown', thumb.top + 22)
     pointer('pointerUp', thumb.top + 22)
     await waitFor(() => expect(document.elementFromPoint(x, heightAt(.5))!.closest('.quick-track')).toBeTruthy())
-    expect(getComputedStyle(slider()).touchAction).toBe('none')
+    expect(getComputedStyle(slider().closest('.quick-track')!).touchAction).toBe('none')
   })
 
   it('gives the slider a gutter beside the photos for a mouse', async () => {
@@ -912,12 +912,13 @@ describe('responsive screens', () => {
       await userEvent.keyboard(`{${key}}`)
       await waitFor(() => expect(value()).toBe(expected))
     }
+    expect(slider().matches('input[type=range]')).toBe(true)
     await at('End', '1,000 / 1,000, 1,000 of 1,000')
     await waitFor(() => expect(tile('photo-999')).toBeTruthy(), {timeout: 3000})
-    await at('PageUp', '900 / 1,000, 900 of 1,000')
-    await at('ArrowDown', '910 / 1,000, 910 of 1,000')
+    await at('PageDown', '900 / 1,000, 900 of 1,000')
+    await at('ArrowDown', '901 / 1,000, 901 of 1,000')
     await at('ArrowUp', '900 / 1,000, 900 of 1,000')
-    await at('PageDown', '1,000 / 1,000, 1,000 of 1,000')
+    await at('PageUp', '1,000 / 1,000, 1,000 of 1,000')
     await at('Home', '1 / 1,000, 1 of 1,000')
     await waitFor(() => expect(atTop('photo-0')).toBeLessThanOrEqual(4), {timeout: 3000})
     expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=')

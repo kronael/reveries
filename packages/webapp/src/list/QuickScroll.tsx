@@ -36,14 +36,9 @@ export function QuickScroll({total, at, label, months, active, onSeek}: {
   }
   // A cancelled touch has no place of its own, so the last one dragged to is kept.
   const release = () => { if (dragged !== null) { onSeek(dragged, false); setDragged(null) } }
-  const step = Math.ceil(total / 100), page = Math.ceil(total / 10) // of an arrow and of a page key
-  const moves: Record<string, number> = {ArrowUp: -step, ArrowDown: step, PageUp: -page, PageDown: page,
-    Home: -total, End: total}
   const shown = dragged ?? at
   return <div className={`quick-scroll ${active ? 'active' : ''} ${dragged === null ? '' : 'dragging'} ${used ? 'used' : ''}`}>
-    <div ref={ref} className="quick-track" role="slider" tabIndex={0} aria-label="Scroll through photos"
-      aria-orientation="vertical" aria-valuemin={1} aria-valuemax={total} aria-valuenow={shown + 1}
-      aria-valuetext={`${label}, ${(shown + 1).toLocaleString()} of ${total.toLocaleString()}`}
+    <div ref={ref} className="quick-track"
       onPointerDown={event => {
         if (event.button) return
         event.preventDefault()
@@ -52,12 +47,10 @@ export function QuickScroll({total, at, label, months, active, onSeek}: {
         seek(event.clientY)
       }}
       onPointerMove={event => { if (dragged !== null) seek(event.clientY) }}
-      onPointerUp={release} onPointerCancel={release}
-      onKeyDown={event => {
-        if (!(event.key in moves)) return
-        event.preventDefault()
-        onSeek(between(shown + moves[event.key], last), false)
-      }}>
+      onPointerUp={release} onPointerCancel={release}>
+      <input type="range" aria-label="Scroll through photos" min={1} max={total} value={shown + 1}
+        aria-valuetext={`${label}, ${(shown + 1).toLocaleString()} of ${total.toLocaleString()}`}
+        onChange={event => onSeek(Number(event.target.value) - 1, false)} />
       {years.filter(year => Math.abs(year.offset - shown) / last * height > 22).map(year =>
         <span key={year.year} className="quick-year" style={place(year.offset)} aria-hidden="true">{year.year}</span>)}
       <span className="quick-thumb" style={place(shown)}>

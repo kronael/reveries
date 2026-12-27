@@ -473,7 +473,11 @@ div.share small { text-align: center; }
   opacity: 0; transition: opacity 150ms;
 }
 .quick-scroll:is(.active, .dragging, .used, :focus-within) { opacity: 1; }
-.quick-track { position: absolute; inset: var(--space-2) 0; touch-action: none; outline: 0; cursor: pointer; }
+.quick-track { position: absolute; inset: var(--space-2) 0; touch-action: none; cursor: pointer; }
+.quick-track input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  writing-mode: vertical-lr; opacity: 0; pointer-events: none;
+}
 .quick-track::before {
   content: ""; position: absolute; top: 22px; bottom: 22px; right: 21px; width: 2px; border-radius: 2px;
   background: rgb(255 255 255 / .45); box-shadow: 0 0 0 1px rgb(0 0 0 / .35);
@@ -493,7 +497,7 @@ div.share small { text-align: center; }
   content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
   border: 2px solid var(--bg);
 }
-.quick-track:focus-visible .quick-thumb::before { outline: 3px solid var(--accent); outline-offset: 2px; }
+.quick-track:has(:focus-visible) .quick-thumb::before { outline: 3px solid var(--accent); outline-offset: 2px; }
 .quick-label {
   position: absolute; right: 100%; padding: var(--space-1) var(--space-3); border-radius: 24px;
   background: var(--surface); border: 1px solid var(--line); color: var(--ink);
