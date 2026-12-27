@@ -137,7 +137,9 @@ photos at a time. A failure here goes to the log and leaves the import successfu
 With `inferenceVision` 1.3 or later these batches also refresh face detections
 whose `runtimeVersion` starts with `detector/2:`. They retry empty results
 with a version outside `detector/`. HomeGallery results without a
-`runtimeVersion` stay intact.
+`runtimeVersion` stay intact. A fresh result that still reads as old, as from a
+service rolled back to another detector, is stored with `askedVersion`, the
+service's version: it is asked again only for another version or another photo.
 
 The writers of the index and its journals, the database, a new event log,
 storage artifacts and XMP sidecars use

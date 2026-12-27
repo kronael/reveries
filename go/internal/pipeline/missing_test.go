@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/kronael/reveries/go/internal/plugins"
 )
@@ -228,5 +229,42 @@ func TestImportRepeatsOldFacesOnce(t *testing.T) {
 	}
 	if result, err = Import(context.Background(), options); err != nil || result.Extracted != 0 || newer.faces.Load() != count {
 		t.Fatalf("settled import = %+v, %v, requests = %d", result, err, newer.faces.Load())
+	}
+}
+
+// An older service after a rollback, or a foreign one, answers what counts as
+// old. Asking it again cannot help until its version changes.
+func TestImportAsksOnceForFacesThatStayOld(t *testing.T) {
+	for _, detector := range []string{"old", "detector/2:back"} {
+		t.Run(detector, func(t *testing.T) {
+			root := t.TempDir()
+			photos := filepath.Join(root, "photos")
+			if err := os.Mkdir(photos, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(photos, "a.jpg"), []byte("a"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			stub := &visionStub{version: "1.3.0", detector: detector}
+			options := ImportOptions{
+				Sources:    []Source{{Directory: photos, IndexFile: filepath.Join(root, "photos.idx")}},
+				StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
+				Runner: previewRunner{}, Services: stub.services(t),
+			}
+			run := func(asked int32) {
+				t.Helper()
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if _, err := Import(ctx, options); err != nil || stub.faces.Load() != asked {
+					t.Fatalf("import = %v, requests = %d, want %d", err, stub.faces.Load(), asked)
+				}
+			}
+			run(1)
+			run(1)
+			stub = &visionStub{version: "1.4.0", detector: detector}
+			options.Services = stub.services(t)
+			run(1)
+			run(1)
+		})
 	}
 }

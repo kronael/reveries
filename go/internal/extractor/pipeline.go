@@ -785,6 +785,9 @@ func extractRemote(ctx context.Context, options PipelineOptions, mediaType strin
 			artifact, err := service.Extract(ctx, capability.Name, data)
 			<-options.remoteSlots
 			if err == nil {
+				if isFaces(status, capability) {
+					markAsked(artifact, status.Version)
+				}
 				err = writeArtifact(entry, options.StorageDir, capability.EntrySuffix, artifact)
 			}
 			if err != nil {
@@ -834,6 +837,16 @@ func isFaces(status plugins.ServiceStatus, capability plugins.RemoteCapability) 
 	return status.Name == "inferenceVision" && capability.Name == "faces"
 }
 
+// markAsked notes on a fresh result that still reads as old which version of
+// the service gave it: that version has nothing better.
+func markAsked(artifact any, serviceVersion string) {
+	// A result decoded from JSON always encodes.
+	data, _ := json.Marshal(artifact)
+	if result, ok := artifact.(map[string]any); ok && isOldFaces(data, serviceVersion) {
+		result["askedVersion"] = serviceVersion
+	}
+}
+
 // isOldFaces reports a stored result that the faces service now does better.
 // Results without a runtime version come from another detector and stay.
 func isOldFaces(data []byte, serviceVersion string) bool {
@@ -846,8 +859,10 @@ func isOldFaces(data []byte, serviceVersion string) bool {
 	var artifact struct {
 		RuntimeVersion string            `json:"runtimeVersion"`
 		Data           []json.RawMessage `json:"data"`
+		AskedVersion   string            `json:"askedVersion"`
 	}
-	if json.Unmarshal(data, &artifact) != nil || artifact.Data == nil || artifact.RuntimeVersion == "" {
+	if json.Unmarshal(data, &artifact) != nil || artifact.Data == nil || artifact.RuntimeVersion == "" ||
+		artifact.AskedVersion == serviceVersion {
 		return false
 	}
 	if strings.HasPrefix(artifact.RuntimeVersion, "detector/2:") {
