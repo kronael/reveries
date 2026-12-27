@@ -17,9 +17,8 @@ const (
 	changes = unix.IN_CREATE | unix.IN_DELETE | unix.IN_MODIFY | unix.IN_CLOSE_WRITE |
 		unix.IN_ATTRIB | unix.IN_MOVED_FROM | unix.IN_MOVED_TO |
 		unix.IN_DELETE_SELF | unix.IN_MOVE_SELF
-	// Network drives and unmounted disks give no notices, so a look is due
-	// once a day anyway, and more often when a folder could not be watched.
-	lookAnyway    = 24 * time.Hour
+	// Network drives and unmounted disks give no notices, so a look is due on
+	// each new day anyway, and more often when a folder could not be watched.
 	lookUnwatched = 10 * time.Minute
 )
 
@@ -128,12 +127,11 @@ func (folders *Folders) Read(relevant func(path string) bool) bool {
 }
 
 // Due says whether to read the folders although no notice asks for it: after
-// lost notices, once a day, and where a folder is not watched also when
+// lost notices, on a day after that of the last look, and where a folder is not watched also when
 // somebody arrives and every ten minutes.
 func (folders *Folders) Due(looked time.Time, arrived bool) bool {
-	since := time.Since(looked)
-	return folders.lost || since >= lookAnyway ||
-		folders.unwatched && (arrived || since >= lookUnwatched)
+	return folders.lost || looked.Format(time.DateOnly) != time.Now().Format(time.DateOnly) ||
+		folders.unwatched && (arrived || time.Since(looked) >= lookUnwatched)
 }
 
 // Close drops every watch.

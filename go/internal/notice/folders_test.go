@@ -95,13 +95,17 @@ func TestLostNoticesAskForALook(t *testing.T) {
 	}
 }
 
+// The first visit of a day looks, however short the time since the last look.
 func TestALookIsDueOnceADay(t *testing.T) {
-	folders, _, _ := watched(t)
-	if folders.Due(time.Now().Add(-23*time.Hour), true) {
-		t.Fatal("a watched folder is read again within a day")
+	folders := NewFolders(nil)
+	defer folders.Close()
+	year, month, day := time.Now().Date()
+	midnight := time.Date(year, month, day, 0, 0, 0, 0, time.Local)
+	if folders.Due(midnight, true) {
+		t.Error("a second look on the day of the last one")
 	}
-	if !folders.Due(time.Now().Add(-24*time.Hour), false) {
-		t.Fatal("no look after a day")
+	if !folders.Due(midnight.Add(-time.Second), false) {
+		t.Error("no look on a new day")
 	}
 }
 
