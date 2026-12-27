@@ -1,5 +1,14 @@
 ## Open
 
+### RV272 — Turning a phone at the end of the list leaves the last photos below (2026-12-27)
+
+The first visible photo stays in view. At 390x844 turned to 844x390 the list
+then stops 689 px before its end. Press End or scroll on.
+
+- **Severity:** low
+- **Status:** open
+- **Source:** `packages/webapp/src/list/VirtualScroll.tsx`
+
 ### RV271 — Move and Trash wait for every name and tag still being written (2026-12-27)
 
 `gallery.waitSidecars()` in `go/cmd/reveries/move.go` waits for the whole queue

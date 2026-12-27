@@ -48,4 +48,16 @@ describe('virtual scroll', () => {
     rerender(view([...rows(0), ...rows(100).map(row => ({...row, top: row.top + 10000}))]))
     await waitFor(() => expect(scroll.scrollTop).toBe(10225))
   })
+
+  it('stays by the visible photos at the foot when the last photo is no longer in the list', async () => {
+    const view = (items: ReturnType<typeof rows>) => <div style={{height: 300}}>
+      <VirtualScroll items={items} onVisible={() => {}}>{row => <span>row {row.columns[0].item.id}</span>}</VirtualScroll>
+    </div>
+    const {container, rerender} = render(view(rows()))
+    const scroll = container.querySelector('.stream-scroll')!
+    scroll.scrollTop = scroll.scrollHeight
+    await waitFor(() => expect(container.textContent).toContain('row 99'))
+    rerender(view(rows().slice(0, -1)))
+    expect(scroll.scrollTop).toBe(9600)
+  })
 })
