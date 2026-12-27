@@ -68,7 +68,8 @@ Set `extractor.apiServer.disable: [textRecognition]` to skip it.
 [Compose](docker-compose.yml) uses host networking and waits for inference to
 report healthy. The server imports on startup, shows each batch as it finishes
 and watches for changes. If inference goes down, import continues.
-The next import fills in missing results once inference answers.
+The next import fills in missing results once inference answers and somebody
+uses the gallery.
 
 ```sh
 export REVERIES_UID=$(id -u)
@@ -96,6 +97,19 @@ docker run -d --name reveries --init --memory 512m --network host \
   --env REVERIES_CONFIG=/srv/data/reveries/config/reveries.config.yml \
   reveries:local server
 ```
+
+## Let the disks sleep
+
+While nobody uses the gallery it does not touch the photo or data disks. A
+request by a signed-in person wakes it, and so does starting it. A gallery
+without accounts wakes for every request. Health checks, public photo links and
+a tab left open wake nothing; such a tab counts only when it fetches a list the
+gallery has just changed. The server notices new files by inotify and reads
+them at the next visit; on a network drive, at the first visit of a day. Mount
+the photo and data disks with `noatime`, so that reading a folder writes
+nothing. Keep Docker's own data and logs off any disk that should sleep. One
+watch is needed per photo folder: if the log names
+`fs.inotify.max_user_watches`, raise it on the host.
 
 ## Back up
 

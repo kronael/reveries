@@ -35,6 +35,8 @@ that needs clever code is the wrong design: cut scope before adding mechanism.
 
 The gallery runs on a Raspberry Pi beside normal use.
 
+- NEVER touch a disk on a timer: regular work runs only while a signed-in
+  person is there.
 - ALWAYS work in small background batches that can stop at any photo and
   resume, and show a useful early result that improves with every batch.
 - ALWAYS keep little per photo on disk and in memory. NEVER hold the vectors of

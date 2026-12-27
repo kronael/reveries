@@ -28,13 +28,32 @@ Use [`reveries run init`](INSTALL.md#configuration) for setup and `run import` f
 `--version` for the version and `--full-version` for build details.
 See [operator tasks](FLOWS.md#operator-flows).
 
+## Regular work needs a person
+
+Disks sleep only if nothing touches them on a timer. A
+[presence](go/internal/presence/presence.go) is kept in memory: somebody is
+there for 10 minutes after a request by a named account, by session or Basic,
+album sessions included. Health checks, strangers, public photo links, static
+files and the event stream do not count. A gallery without accounts counts every
+request that passes the sign-in gate. An open tab fetches its list again when
+the gallery publishes a change, and that counts. Without a person the server does not read
+the sources, `database.db` or `events.db`, ask plugin services or delete old
+Trash. A new visit wakes these loops at once.
+
+Work already started runs to its end: the import at start, missing results and
+face groups. The page is served from memory, so a person who comes back sees the
+gallery before any disk has spun up.
+
 ## Serving generations
 
 A generation is a snapshot of the catalogue with events applied. Go prepares
 vector metadata, small search items and suggestion names before swapping the
 snapshot under a read/write lock. Each request uses one snapshot throughout.
 
-The server watches the database and event files. On a successful [reload](go/cmd/reveries/reload.go),
+The server asks the kernel for notices about the database and event files and
+looks at them only after one, while [somebody is there](#regular-work-needs-a-person).
+Its own imports say when they published, so they show at once with nobody there.
+On a successful [reload](go/cmd/reveries/reload.go),
 a server-sent event (SSE) tells browsers to refresh. Offsets can shift between
 page requests until then. A failed reload keeps the last good snapshot, logs the
 error and makes `/ready` return 503 with `{"status":"reload failed"}`.
@@ -69,11 +88,33 @@ can browse while it runs. The stages are internal to [`reveries run import`](go/
 4. Publish the catalogue before applying each source journal. The server
    loads the result and applies events. Browsing requires the server.
 
-`server.importSources` and `server.watchSources` default to true. The watcher
-polls every second and compares sorted paths, sizes and modification times.
-It waits for 10 quiet seconds or at most 10 minutes. Changes during import stay
-pending. It retries failed imports. A move or a service coming online can
-request an immediate import.
+`server.importSources` and `server.watchSources` default to true. The
+[watcher](go/internal/pipeline/watch.go) does not poll the folders. The import
+at start walks them and asks the kernel ([inotify](go/internal/notice/folders.go))
+for notices about each one. Excluded folders and the gallery's Trash get none,
+and a folder the server may not read is logged once and skipped, with the
+photos already known below it kept.
+
+A notice only says that something may have changed, and it waits in the kernel.
+While somebody is there, the watcher reads it, waits for 10 quiet seconds or at
+most 10 minutes, walks the sources again and imports if sorted paths, sizes or
+modification times differ. That walk sets the watches anew, so new, moved and
+removed folders are followed. After a pause the walk runs at the first visit,
+and files whose status change time is over 10 seconds old are imported without
+a new wait. A visit with no notice reads nothing.
+
+Notices do not show everything. Network drives give none for changes made
+elsewhere, so one walk runs at the first visit of a day. The next visit walks
+after the kernel dropped notices. A source that is away or empty, or a folder
+that could not be watched, is walked at each visit after a pause and every 10
+minutes while somebody is there. When the kernel allows no more watches, the log
+says so once and names `fs.inotify.max_user_watches`.
+
+A failed import is tried again after 10 seconds, then twice as long each time up
+to a day, at once when the sources change, and only while somebody is there.
+With `watchSources: false` a failed import ends the server. Changes during an
+import stay pending. A move or a service coming online requests an immediate
+import.
 
 A damaged file enters the catalogue without a preview. Import logs the file,
 continues and retries it when it changes. The CLI reports counts and exits 1
@@ -231,6 +272,17 @@ Static assets, sign-in, invites and public photo links sit outside the gate.
 So do `GET /privacy`, `GET /terms`, [`GET /about`](go/cmd/reveries/about.go)
 (version, commit and build date), `/health` (process) and `/ready` (loaded state).
 
+`/health` and `/ready` answer from memory, log nothing and count as no person.
+The gallery image's [health check](Dockerfile) asks `/ready` every 30 seconds.
+The inference image asks its own `/ready` with `bash`, without starting Python,
+and writes no line per request.
+
+The web app is read into memory at start, so a request without a sign-in reaches
+no disk unless a public view lets it see photos. Refused passwords, passkeys and
+provider sign-ins are [logged](go/internal/server/guesses.go) with the client
+address at most once a minute for an address: the first at once, then the last
+one with the count. Past 100 addresses the rest share one count.
+
 ### Sign-in is the gate for requests with any Host
 
 The server accepts any `Host`. It checks credentials in order.
@@ -320,8 +372,12 @@ every user. An admin gets it from `/api/search.json` for the query
 
 With users or a public filter, an id that names no entry is hidden from
 everybody. An open gallery accepts events for unknown ids. With users configured,
-storage downloads use `Cache-Control: private, no-cache` and an ETag from file
-size and nanosecond modification time. Without users, they use `public, no-cache`.
+storage downloads use `Cache-Control: private` and an ETag from file size and
+nanosecond modification time, `public` without users. A browser keeps previews
+for a day (`max-age=86400`) and asks each time for `.json` results
+(`no-cache`), which are rewritten under the same name. A preview is named after
+the content of its original. A browser that has one may show it for up to a day
+after the right to see the photo is withdrawn.
 Original downloads at `/api/sources/<index>/<file>` use `private, max-age=7200`
 with users, plus `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`.
 Vite's hashed files under `/assets/` use `public, max-age=31536000, immutable`.
@@ -392,8 +448,8 @@ folder with that name. The browser checks `inTrash` in the response.
 When a disk is absent, its Trash stays hidden. Copies outside Trash stay visible.
 
 The gallery preserves the original path under a date 180 days ahead, as in
-`Trash/until 2027-06-22/Prague/a.jpg`. **At startup and once a day it deletes
-folders whose date has passed.** Other files in Trash stay hidden and escape
+`Trash/until 2027-06-22/Prague/a.jpg`. **At startup, and at most once a day
+while somebody is there, it deletes folders whose date has passed.** Other files in Trash stay hidden and escape
 deletion. Previews remain until `reveries storage purge`.
 
 ### Users live in one file the server owns
@@ -788,7 +844,7 @@ so it can produce different cards.
 
 A load adds at most 200 faces, so the gallery opens at once. The
 [file watcher](go/cmd/reveries/reload.go) adds the next 200 every 100 ms or
-slower until none is left, and then tells open browsers to refresh. Until then
+slower, from the events in memory, until none is left, and then tells open browsers to refresh. Until then
 People shows the cards of the largest faces.
 
 A group of three or more photos gets a card when one of its faces is clear: a
@@ -1161,8 +1217,8 @@ extraction and caches the result for five seconds. A failed request expires it.
 The catalogue refreshes expired results on request.
 
 A service missing at startup stays pending, even with a cached descriptor. The
-server retries every five seconds without holding up gallery readiness or new
-photos. When it answers, import can fill the gaps. A service whose registration
+server retries every five seconds while somebody is there, without holding up
+gallery readiness or new photos. When it answers, import can fill the gaps. A service whose registration
 fails, for example over a name or field another service owns, is left out until
 the server restarts. Import, the gallery and the plugin list go on without it. A
 `plugin-services.json` that cannot be read or written stops the server. The CLI

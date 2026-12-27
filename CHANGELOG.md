@@ -47,6 +47,21 @@ To move an existing gallery to this version, follow the
 
 ### Changed
 
+- The disks can sleep. With no signed-in person for 10 minutes the gallery does
+  not read the photos or the data: it no longer walks the folders every second
+  or looks at its two data files ten times a second. See
+  [Let the disks sleep](INSTALL.md#let-the-disks-sleep).
+- The kernel tells the gallery about new files. A network drive, which tells
+  nothing, is read at the first visit of a day. Raise
+  `fs.inotify.max_user_watches` if the log asks for it.
+- A failed import is tried again after 10 seconds, then less and less often.
+- Old Trash is deleted at start and at most once a day while somebody is there.
+- A browser keeps previews for a day. After a right to see a photo is withdrawn,
+  a browser that has its preview may show it that long.
+- Refused sign-ins are logged at most once a minute for an address, with their
+  count. The inference service writes no line per request.
+- A folder the server may not read, such as `lost+found`, is skipped instead of
+  stopping the import.
 - Trash shows the retention period, a notice after a move and the deletion
   date in Details. Empty Trash says so. Move a photo out to download it.
   The viewer offers only Details there. Move omits Trash as a destination.
