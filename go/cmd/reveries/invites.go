@@ -25,7 +25,7 @@ var linkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 // stranger who guesses a link gets in.
 func secretName(name string) (string, error) {
 	if name == "" {
-		return rand.Text(), nil
+		return strings.ToLower(rand.Text()[:16]), nil
 	}
 	if !linkName.MatchString(name) {
 		return "", errors.New("use lowercase letters, digits and single hyphens in the link name")

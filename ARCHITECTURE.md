@@ -575,7 +575,7 @@ Invalid input gives 400 without a write. Success opens
 
 Each [invite](go/cmd/reveries/invites.go) stores a unique `token`, RFC 3339 UTC
 `expires`, `maxUses`, `used` from zero through `maxUses` and optional `filter`,
-`admin` and `user`. The token defaults to 26 random characters. An optional
+`admin` and `user`. The token defaults to 16 random characters. An optional
 `name` of lowercase letters and digits separated by single hyphens gets a
 hyphen and eight random characters, even for an admin invite.
 

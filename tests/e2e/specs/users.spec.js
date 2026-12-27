@@ -194,7 +194,7 @@ test('a signed-in user shares one photo by a named public link', async ({ browse
     await page.getByRole('button', { name: 'Create link' }).click()
     const field = page.getByRole('textbox', { name: 'Last part of the link' })
     const random = await field.inputValue()
-    expect(random).toMatch(/^[A-Z2-7]{26}$/)
+    expect(random).toMatch(/^[a-z2-7]{16}$/)
     await expect(page.getByRole('radio', { name: 'For ever' })).toBeChecked()
     await field.fill('Summer lake')
     await field.press('Enter')

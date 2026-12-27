@@ -884,8 +884,8 @@ func TestAdminNamesAnInviteLink(t *testing.T) {
 	if response := create(""); response.Code != http.StatusSeeOther {
 		t.Fatalf("create without a name: got %d", response.Code)
 	}
-	if name := rig.gallery.access().invites[1].Token; !regexp.MustCompile(`^[A-Z2-7]{26}$`).MatchString(name) {
-		t.Errorf("name of an invite without one = %q, want 26 random characters", name)
+	if name := rig.gallery.access().invites[1].Token; !regexp.MustCompile(`^[a-z2-7]{16}$`).MatchString(name) {
+		t.Errorf("name of an invite without one = %q, want 16 random characters", name)
 	}
 }
 

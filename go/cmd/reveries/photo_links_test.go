@@ -278,7 +278,7 @@ func TestAPhotoLinkMadeWithNothingChosenWorksForEver(t *testing.T) {
 	status, body := photoLinkCall(t, server, http.MethodPost, "/api/links", photoLinksAlice, url.Values{"photo": {aliceEntry}})
 	var created photoLinkAnswer
 	if err := json.Unmarshal([]byte(body), &created); err != nil || status != http.StatusCreated ||
-		!regexp.MustCompile(`^[A-Z2-7]{26}$`).MatchString(created.Name) || strings.Contains(body, "expires") {
+		!regexp.MustCompile(`^[a-z2-7]{16}$`).MatchString(created.Name) || strings.Contains(body, "expires") {
 		t.Fatalf("create: %d %s", status, body)
 	}
 	if !opens(t, server, created.Name) {
