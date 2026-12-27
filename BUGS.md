@@ -13,6 +13,19 @@ each time.
 - **Status:** open: keeping the server up changes what a failed import does
   in this mode.
 
+### RV266 — An unmounted disk inside a source drops its photos (2026-12-27)
+
+The guard of an unmounted source (`unmounted` in `go/internal/index/index.go`)
+keeps the photos only when the whole source folder holds nothing. A disk mounted
+on a folder inside a source leaves that folder empty when it is away, and a
+source mount folder with any stray file is not empty either. The next import
+takes their photos out of the gallery; it adds them again when the disk is back.
+Telling such a folder from an emptied one needs the list of mount points to be
+kept between starts.
+
+- **Severity:** low
+- **Status:** open: originals and tags stay, and the photos return with the disk.
+
 ### RV263 — A photo taken near midnight can open the list of the neighbouring day (2026-12-26)
 
 The web shows a photo's time in the zone of the browser

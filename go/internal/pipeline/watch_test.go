@@ -366,6 +366,49 @@ func TestEveryFolderThatIsReadHasOneWatch(t *testing.T) {
 	}
 }
 
+// A disk that is mounted inside a source gives no notice: the changed list of
+// mounts asks for the walk.
+func TestAMountedDiskIsReadWithoutANotice(t *testing.T) {
+	previous := mountsFile
+	mountsFile = filepath.Join(t.TempDir(), "mountinfo")
+	t.Cleanup(func() { mountsFile = previous })
+	list := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(mountsFile, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list("one disk")
+	source := t.TempDir()
+	watcher := &watcher{
+		options: ImportOptions{Sources: []Source{{Directory: source}}},
+		folders: notice.NewFolders(nil),
+	}
+	defer watcher.folders.Close()
+	observed, _, err := watcher.scan()
+	if err != nil {
+		t.Fatal(err)
+	}
+	watcher.observed = observed
+	// Dropping the watches stands in for a mount, which tells nothing.
+	watcher.folders.Reset()
+	if err := os.WriteFile(filepath.Join(source, "a.jpg"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(want bool) {
+		t.Helper()
+		if err := watcher.turn(context.Background(), false, false); err != nil {
+			t.Fatal(err)
+		}
+		if read := watcher.observed != observed; read != want {
+			t.Fatalf("read the source = %t, want %t", read, want)
+		}
+	}
+	turn(false)
+	list("two disks")
+	turn(true)
+}
+
 // The gallery shows each batch of its own import, with or without anybody there.
 func TestAnImportTellsWhatItPublished(t *testing.T) {
 	published := make(chan struct{}, 10)

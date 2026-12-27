@@ -112,6 +112,10 @@ that could not be watched, is walked at each visit after a pause and every 10
 minutes while somebody is there. When the kernel allows no more watches, the log
 says so once and names `fs.inotify.max_user_watches`.
 
+A disk mounted or unmounted inside a source gives no notice either. While
+somebody is there the watcher compares `/proc/self/mountinfo`, which the kernel
+answers from memory, and walks when it changed.
+
 A failed import is tried again after 10 seconds, then twice as long each time up
 to a day, at once when the sources change, and only while somebody is there.
 With `watchSources: false` a failed import ends the server. Changes during an

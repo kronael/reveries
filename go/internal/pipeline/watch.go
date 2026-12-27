@@ -18,6 +18,10 @@ import (
 	"github.com/kronael/reveries/go/internal/presence"
 )
 
+// mountsFile lists what is mounted. The kernel answers it from memory, and a
+// disk that is mounted gives no notice.
+var mountsFile = "/proc/self/mountinfo"
+
 // retryLimit is the longest wait between two tries of a failing import.
 const retryLimit = 24 * time.Hour
 
@@ -46,6 +50,7 @@ type watcher struct {
 	folders *notice.Folders
 	// observed is what the sources held before the last import.
 	observed  string
+	mounts    string
 	looked    time.Time
 	scanError string
 	// since and latest are the first and last change not yet imported.
@@ -122,7 +127,8 @@ func (watcher *watcher) turn(ctx context.Context, asked, arrived bool) error {
 	}
 	still := !watcher.since.IsZero() && (now.Sub(watcher.latest) >= watcher.watch.Delay || watcher.overdue(now))
 	retry := watcher.wait > 0 && !now.Before(watcher.retry)
-	if !asked && !still && !retry && !watcher.folders.Due(watcher.looked, arrived) {
+	if !asked && !still && !retry && !watcher.folders.Due(watcher.looked, arrived) &&
+		mounts() == watcher.mounts {
 		return nil
 	}
 	found, changed, err := watcher.scan()
@@ -199,6 +205,7 @@ func runAndReport(ctx context.Context, options ImportOptions, report func(Import
 // fingerprint of the files and the last time something changed.
 func (watcher *watcher) scan() (string, time.Time, error) {
 	watcher.looked = time.Now()
+	watcher.mounts = mounts()
 	watcher.folders.Reset()
 	seen := scanned{hash: sha1.New()}
 	for _, source := range watcher.options.Sources {
@@ -208,6 +215,15 @@ func (watcher *watcher) scan() (string, time.Time, error) {
 	}
 	watcher.scanError = ""
 	return hex.EncodeToString(seen.hash.Sum(nil)), seen.changed, nil
+}
+
+// mounts is "" where the list cannot be read, so nothing changes there.
+func mounts() string {
+	list, err := os.ReadFile(mountsFile)
+	if err != nil {
+		return ""
+	}
+	return string(list)
 }
 
 type scanned struct {
