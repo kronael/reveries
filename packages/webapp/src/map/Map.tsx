@@ -38,15 +38,8 @@ function MapPhotos() {
           ? `Showing ${entries.length} of ${page.total} photos. Zoom in to see more.`
           : entries.length ? `${entries.length} photos` : 'No photos have a location.'}
       </div>}
-    <ClusterMarkers entries={entries} width={map.getSize().x} dispatch={(action: any) => {
-      if (action.type === 'entryClick') openItem(action.entry.id)
-      if (action.type === 'clusterClick') {
-        const {south, north, west, east} = action.cluster
-        go(photosPath(`latitude in [${south}:${north}] longitude in [${west}:${east}] ${route.query}`.trim()))
-      }
-      if (action.type === 'viewDateRange')
-        go(photosPath(`date in ['${action.from.slice(0, 10)}':'${action.to.slice(0, 10)}'] ${route.query}`.trim()))
-    }} />
+    <ClusterMarkers entries={entries} onOpen={openItem}
+      onFilter={filter => go(photosPath(`${filter} ${route.query}`.trim()))} />
   </>
 }
 

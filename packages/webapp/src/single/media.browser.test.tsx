@@ -85,7 +85,7 @@ describe('media elements', () => {
 
   it('renders thin media with downloadable sources before full files arrive', () => {
     window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
-    const view = render(<MediaViewImage media={item()} showAnnotations={false} zoomFactor={1} />)
+    const view = render(<MediaViewImage media={item()} showAnnotations={false} zoomFactor={1} onError={() => {}} />)
     expect(screen.getByRole('img', {name: 'Media image'})).toBeTruthy()
     view.unmount()
     const video = imageEntry({type: 'video',
@@ -106,7 +106,7 @@ describe('media elements', () => {
     window.__homeGallery = {sources: [{indexName: 'Camera roll', downloadable: true}]}
     const entry = imageEntry({previews: ['image-preview-320.jpg']})
     const viewer = (zoomFactor: number) => <div style={{width: 1000, height: 700}}>
-      <MediaViewImage media={entry} showAnnotations={false} zoomFactor={zoomFactor} /></div>
+      <MediaViewImage media={entry} showAnnotations={false} zoomFactor={zoomFactor} onError={() => {}} /></div>
     const view = render(viewer(1))
     await new Promise(resolve => setTimeout(resolve, 200))
     expect(originals).toEqual([])

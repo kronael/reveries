@@ -22,7 +22,7 @@ describe('annotations', () => {
       previews: ['image-preview-320.jpg', 'image-preview-1920.jpg'],
       objects: [{class: 'car', score: 1, x: 0.1, y: 0.2, width: 0.5, height: 0.4}]})
     const {container} = render(<AppContextProvider><div style={{width: 600, height: 400, position: 'relative'}}>
-      <MediaViewImage media={media} showAnnotations zoomFactor={1} />
+      <MediaViewImage media={media} showAnnotations zoomFactor={1} onError={() => {}} />
     </div></AppContextProvider>)
     await waitFor(() => {
       const box = container.querySelector('.annotation') as HTMLElement
