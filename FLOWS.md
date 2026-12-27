@@ -80,7 +80,7 @@ your own comment, choose Delete and confirm.
 
 To inspect detections, open Settings, expand Debug and turn on Show
 annotations. Look for face and object boxes, classes, confidence, available
-age and gender estimates and Find similar face. This changes only the
+age and gender estimates and Open this person or Find photos with this face. This changes only the
 display. It leaves extraction and permissions alone.
 
 ### Move, hide or delete

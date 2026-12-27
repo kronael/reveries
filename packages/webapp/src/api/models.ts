@@ -88,6 +88,7 @@ export interface Entry extends Omit<Item, 'play'> {
   ShutterSpeedRaw?: string
   focalLength?: number
   faces?: Face[]
+  personFaces?: number[] // the faces that belong to a person
   objects?: (Face & {class: string, score: number})[]
   tagQueries?: {name: string, query?: string, error?: string}[]
   plugin?: {inferenceVision?: {text?: {data: string}}}

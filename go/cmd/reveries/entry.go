@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/kronael/reveries/go/internal/events"
@@ -93,6 +95,14 @@ func (gallery *Gallery) handleEntry(writer http.ResponseWriter, request *http.Re
 	}
 	if day := dayQuery(stringValue(entries[0].Fields["date"], "")); day != "" {
 		fields["dayQuery"] = json.RawMessage(strconv.Quote(day))
+	}
+	// The faces that belong to a person: the others are only searched for.
+	if persons := slices.Sorted(maps.Values(entries[0].FaceGroups)); len(persons) > 0 {
+		fields["personFaces"], err = json.Marshal(persons)
+		if err != nil {
+			writeError(writer, http.StatusInternalServerError, "Could not render faces")
+			return
+		}
 	}
 	writeSearchJSON(writer, request, fields)
 }

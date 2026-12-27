@@ -41,3 +41,16 @@ func TestAFaceCardFindsItsPersonFromAnyFace(t *testing.T) {
 		t.Errorf("a gone photo opens %v", got)
 	}
 }
+
+func TestAnEntryTellsWhichFacesBelongToAPerson(t *testing.T) {
+	var raw []json.RawMessage
+	raw = append(raw, peoplePhotos(t, 1, 0.3, 0, 0.1, 0.2)...)
+	raw = append(raw, crowdPhoto(t, 5, "2024-05-01", 9, 0.1)) // a stranger, then that person
+	var entry struct {
+		PersonFaces []int `json:"personFaces"`
+	}
+	searchResponse(t, stateTestGallery(t, raw), fmt.Sprintf("/api/entry/%040x", 5), &entry)
+	if !slices.Equal(entry.PersonFaces, []int{1}) {
+		t.Fatalf("faces of persons = %v, want the second", entry.PersonFaces)
+	}
+}

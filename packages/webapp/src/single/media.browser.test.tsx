@@ -761,3 +761,17 @@ describe('viewer details column', () => {
     expect(media().getBoundingClientRect().height).toBeCloseTo(.45 * innerHeight, 0)
   })
 })
+
+it('opens the person of a face that belongs to one and searches any other face', async () => {
+  localStorage.setItem('gallery-single-view', JSON.stringify({state: {debugAnnotations: true}, version: 1}))
+  seedViewer()
+  worker.use(http.get('*/api/entry/:id', () => HttpResponse.json(imageEntry({id: 'one',
+    faces: [{descriptorModel: 'face-api'}, {descriptorModel: 'face-api'}], personFaces: [1]}))))
+  renderGallery('/view/one')
+  await menuAction('Details')
+  await screen.findByRole('button', {name: 'Find photos with this face'})
+  await userEvent.click(screen.getByRole('button', {name: 'Open this person'}))
+  await waitFor(() => expect(new URL(screen.getByLabelText('Current URL').textContent!, location.href)
+    .searchParams.get('q')).toBe('face:one.1'))
+  localStorage.removeItem('gallery-single-view')
+})
