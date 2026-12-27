@@ -30,10 +30,20 @@ func (gallery *Gallery) handleFiles(writer http.ResponseWriter, request *http.Re
 		writeError(writer, http.StatusNotFound, "File not found")
 		return
 	}
-	gallery.serveStored(writer, request, name, gallery.cacheScope(request))
+	gallery.serveStored(writer, request, name, gallery.cacheScope(request)+", "+freshness(name))
 }
 
-func (gallery *Gallery) serveStored(writer http.ResponseWriter, request *http.Request, name, scope string) {
+// freshness says how long a browser keeps a stored file without asking. A
+// preview is named after the content of its original, so another photo has
+// another address. A result, a JSON file, is rewritten under the same name.
+func freshness(name string) string {
+	if strings.HasSuffix(name, ".json") {
+		return "no-cache"
+	}
+	return "max-age=86400"
+}
+
+func (gallery *Gallery) serveStored(writer http.ResponseWriter, request *http.Request, name, caching string) {
 	handle, info, err := server.OpenRegularFileInRoot(gallery.StorageDir, name)
 	if err != nil {
 		writeError(writer, http.StatusNotFound, "File not found")
@@ -41,7 +51,7 @@ func (gallery *Gallery) serveStored(writer http.ResponseWriter, request *http.Re
 	}
 	// Response completion makes a close error unactionable.
 	defer handle.Close() //nolint:errcheck
-	writer.Header().Set("Cache-Control", scope+", no-cache")
+	writer.Header().Set("Cache-Control", caching)
 	writer.Header().Set("ETag", fmt.Sprintf("\"%x-%x\"", info.Size(), info.ModTime().UnixNano()))
 	server.ServeOpenFile(writer, request, handle, info)
 }

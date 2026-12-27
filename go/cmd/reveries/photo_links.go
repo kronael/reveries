@@ -248,6 +248,6 @@ func (gallery *Gallery) handlePhotoLinkFile(preview func(*query.Entry) string) h
 			return
 		}
 		writer.Header().Set("X-Robots-Tag", "noindex")
-		gallery.serveStored(writer, request, preview(entry), "private")
+		gallery.serveStored(writer, request, preview(entry), "private, no-cache")
 	})
 }

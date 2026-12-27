@@ -251,7 +251,7 @@ func TestHTTPSourceAndStorageFiles(t *testing.T) {
 	}
 }
 
-func TestStorageFilesRevalidate(t *testing.T) {
+func TestStorageFilesRevalidateAndPreviewsStayADay(t *testing.T) {
 	gallery := newHTTPTestGallery(t, "")
 	server := startHTTPTestGallery(t, gallery)
 	client := server.Client()
@@ -260,7 +260,7 @@ func TestStorageFilesRevalidate(t *testing.T) {
 		status, header, body := httpCall(t, client, http.MethodGet, server.URL+route, "", nil)
 		etag := header.Get("ETag")
 		if status != http.StatusOK || string(body) != "0123456789" || etag == "" ||
-			header.Get("Cache-Control") != "public, no-cache" {
+			header.Get("Cache-Control") != "public, max-age=86400" {
 			t.Fatalf("%s = %d %q %v", route, status, body, header)
 		}
 		status, _, body = httpCall(
@@ -585,5 +585,15 @@ func TestAZeroSuffixRangeIsUnsatisfiable(t *testing.T) {
 	if recorder.Code != http.StatusRequestedRangeNotSatisfiable ||
 		recorder.Header().Get("Content-Range") != "bytes */3230" {
 		t.Errorf("status %d Content-Range %q, want 416 bytes */3230", recorder.Code, recorder.Header().Get("Content-Range"))
+	}
+}
+
+// A result is rewritten under the same name, so a browser asks each time.
+func TestAResultFileIsNotKept(t *testing.T) {
+	for name, want := range map[string]string{"aa/bb/c-faces.json": "no-cache",
+		"aa/bb/c-image-preview-320.jpg": "max-age=86400", "aa/bb/c-video-preview-720.mp4": "max-age=86400"} {
+		if got := freshness(name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
 	}
 }
