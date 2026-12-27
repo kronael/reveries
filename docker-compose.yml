@@ -19,6 +19,8 @@ services:
         SOURCE_COMMIT: "${SOURCE_COMMIT:-unknown}"
     image: "${REVERIES_IMAGE:-reveries:local}"
     init: true
+    # A stop waits for the tags that are still being written beside the photos.
+    stop_grace_period: 5m
     depends_on:
       inference:
         condition: service_healthy

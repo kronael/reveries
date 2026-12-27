@@ -160,6 +160,7 @@ func newSidecarGallery(t *testing.T) (*Gallery, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(gallery.waitSidecars)
 	return gallery, sourceDir
 }
 
@@ -176,6 +177,7 @@ func TestAcceptedEventsWriteTheSidecarEveryTime(t *testing.T) {
 			t.Fatalf("push %d = %d", index, got)
 		}
 	}
+	gallery.waitSidecars()
 	data := string(readBytes(t, sidecar))
 	today := time.Now().UTC().Format("2006-01-02")
 	for _, want := range []string{
@@ -201,6 +203,7 @@ func TestASidecarWriteFailureIsLoggedAndTheEventStillSucceeds(t *testing.T) {
 	if got := pushEvent(gallery, commentBody("c1", "comment", "hi")).Code; got != http.StatusCreated {
 		t.Fatalf("push = %d, want 201", got)
 	}
+	gallery.waitSidecars()
 	if !strings.Contains(console.String(), "write sidecar of "+commentEntry) {
 		t.Fatalf("log = %q", console.String())
 	}

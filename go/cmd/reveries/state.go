@@ -156,7 +156,7 @@ func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, tra
 func (gallery *Gallery) acceptEvent(event events.Event) (bool, error) {
 	accepted, err := gallery.appendEvent(event)
 	if accepted && err == nil {
-		gallery.writeSidecars(event.TargetIDs)
+		gallery.writeSidecarsLater(event.TargetIDs)
 	}
 	return accepted, err
 }
@@ -187,6 +187,33 @@ func (gallery *Gallery) appendEvent(event events.Event) (bool, error) {
 		gallery.publishGeneration()
 	}
 	return accepted, nil
+}
+
+// writeSidecarsLater returns at once and writes the sidecars of targets after
+// those asked for before. Each write takes the tags of its own time, so none
+// puts an older state over a newer one.
+func (gallery *Gallery) writeSidecarsLater(targets []string) {
+	gallery.stateMutex.Lock()
+	defer gallery.stateMutex.Unlock()
+	before, done := gallery.sidecars, make(chan struct{})
+	gallery.sidecars = done
+	go func() {
+		defer close(done)
+		if before != nil {
+			<-before
+		}
+		gallery.writeSidecars(targets)
+	}()
+}
+
+// waitSidecars returns when the sidecar writes asked for so far have ended.
+func (gallery *Gallery) waitSidecars() {
+	gallery.stateMutex.RLock()
+	done := gallery.sidecars
+	gallery.stateMutex.RUnlock()
+	if done != nil {
+		<-done
+	}
 }
 
 func (gallery *Gallery) writeSidecars(targets []string) {

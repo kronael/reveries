@@ -51,6 +51,8 @@ func (gallery *Gallery) handleMove(writer http.ResponseWriter, request *http.Req
 	source, photos, err := gallery.selectedFiles(request, request.PostForm["id"])
 	if err == nil {
 		folder := strings.Trim(strings.TrimSpace(request.PostFormValue("folder")), "/")
+		// A sidecar moves with its photo, so it is written first.
+		gallery.waitSidecars()
 		gallery.sourceMutex.Lock()
 		err = moveFiles(source.Dir, photos, folder)
 		gallery.sourceMutex.Unlock()

@@ -796,9 +796,12 @@ comment in the form `<user> <YYYY-MM-DD>: <text>`. It updates only gallery
 tags and comment lines below other programs' text. It leaves descriptions
 alone on photos that never had comments.
 
-After accepting an event, the server releases the refresh lock and calls
-[`export.WriteEntry`](go/cmd/reveries/state.go) for each target with an index.
-One mutex serializes writes. Each reads the latest events. The server writes
+After accepting an event, the server answers and then calls
+[`export.WriteEntry`](go/cmd/reveries/state.go) for each target with an index,
+in the background: a name on many photos takes many seconds to write. The writes
+run one after another in the order of the events, and each reads the latest
+events. Shutdown and Move wait for them; the Compose file gives a stop five
+minutes. The server writes
 even to a sidecar that the index does not list or whose checksum changed,
 because it expects to be the only writer of the source files. Do not let another
 program write sidecars at the same time. `export meta` skips such sidecars. A

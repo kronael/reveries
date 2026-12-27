@@ -129,6 +129,7 @@ func serveWithContext(
 		shutdownErr = httpServer.Close()
 	}
 	<-serverDone
+	gallery.waitSidecars()
 	if runErr == context.Canceled && ctx.Err() != nil {
 		runErr = nil
 	}

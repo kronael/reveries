@@ -76,6 +76,7 @@ type Gallery struct {
 	faces         faceMemory
 	refreshMutex  sync.Mutex
 	sourceMutex   sync.Mutex
+	sidecars      chan struct{} // closed when the last write asked for has ended
 	usersMutex    sync.Mutex
 	stateMutex    sync.RWMutex
 	accessState   *access
