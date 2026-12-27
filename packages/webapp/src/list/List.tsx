@@ -36,9 +36,11 @@ export function List() {
   }
   const atEnd = visible.first > 0 && page.offset + visible.last === page.total - 1 // thumb at the track's end
   const at = held ?? (atEnd ? page.total - 1 : page.offset + visible.first)
-  const month = page.months?.filter(month => month.offset <= at).at(-1)?.month
-  const label = month ? formatMonth(month) : `${(at + 1).toLocaleString()} / ${page.total.toLocaleString()}`
-  const touched = (event: React.SyntheticEvent) => (event.target as Element).closest('.quick-scroll') || setHeld(null)
+  // A list of one month would name it at every place, so it names the position.
+  const month = (page.months?.length ?? 0) > 1
+    ? page.months!.filter(month => month.offset <= at).at(-1)?.month : undefined
+  const touched = (event: React.SyntheticEvent) =>
+    event.type !== 'wheel' && (event.target as Element).closest('.quick-scroll') || setHeld(null)
   return <main className="stream" onWheel={touched} onTouchStart={touched} onPointerDown={touched}>
     {error && <div className="stream-error" role="alert">{error}
       <button onClick={() => void reset(page.offset)}>Retry search</button></div>}
@@ -61,7 +63,7 @@ export function List() {
       onVisible={(first, last) => setVisible({first, last})} onScroll={scrolling} onWidth={setWidth} />
     {missing && !error && <div className="stream-blank" aria-hidden="true">
       {Array.from({length: 60}, (_, index) => <span key={index} />)}</div>}
-    {page.total > 1 && <QuickScroll total={page.total} at={at} label={label} months={page.months ?? []} active={active}
+    {page.total > 1 && <QuickScroll total={page.total} at={at} month={month && formatMonth(month)} months={page.months ?? []} active={active}
       onSeek={(at, dragging) => { setHeld(at); seek(at, dragging) }} />}
   </main>
 }

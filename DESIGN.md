@@ -59,7 +59,9 @@ gear in a 32 px circle up top or 24 px in the tab bar.
 
 The quick slider at the right edge is a 2 px translucent line in a 44 px wide
 column, with year labels on black chips, a 28 px accent thumb in a 44 px
-target and the date on a `--surface` pill beside it.
+target and the date on a `--surface` pill beside it. The thumb grows to 36 px
+while dragged. With a mouse the slider rests as an 8 px `--ink-2` bar, without
+track or labels.
 
 The desktop magnifier expands into one rounded field with Search and Clear
 search. Suggestions show chips for tags, years, places and videos with

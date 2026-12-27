@@ -18,7 +18,8 @@ To move an existing gallery to this version, follow the
 - Search reads text in photos. Details shows the words it finds.
   A slider on the right edge scrolls long lists by month. Drag it and the
   photos follow, with the years on its track. It works with a mouse or a
-  keyboard too.
+  keyboard too. On a phone only its thumb takes the finger, and holding it
+  moves nothing. With a mouse it stays in view and the wheel works over it.
 - Configure `places` to tag photos within a radius. Trips uses `Home` as
   its starting point when you define that place.
 - Admins can move originals together with RAW, XMP and live-photo files.

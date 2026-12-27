@@ -812,7 +812,8 @@ describe('responsive screens', () => {
     longList()
     renderGallery('/photos?q=')
     await findTile('photo-0')
-    expect(shown()).toBe('0')
+    const atRest = width < 768 ? '0' : '1'
+    expect(shown()).toBe(atRest)
     expect(screen.queryByRole('button', {name: /Browse dates/})).toBeNull()
     const stream = screen.getByLabelText('Photo stream')
     act(() => { stream.scrollTop = 3000; fireEvent.scroll(stream) })
@@ -820,10 +821,12 @@ describe('responsive screens', () => {
     expect(value()).toMatch(/^May 2019, \d+ of 1,000$/)
     expect(value()).not.toContain(', 1 of')
     expect([...document.querySelectorAll('.quick-year')].map(year => year.textContent)).toContain('2022')
-    await waitFor(() => expect(shown()).toBe('0'), {timeout: 3000})
+    const quiet = width < 768 ? 'visible' : 'hidden'
+    await waitFor(() => expect([shown(), getComputedStyle(document.querySelector('.quick-label')!).visibility])
+      .toEqual([atRest, quiet]), {timeout: 3000})
   })
 
-  it('keeps the last photo of a row for taps: only the thumb takes them until it is used', async () => {
+  it('takes no tap meant for a photo, also right after a drag: only the thumb takes the finger', async () => {
     await page.viewport(390, 844)
     longList()
     renderGallery('/photos?q=')
@@ -836,11 +839,62 @@ describe('responsive screens', () => {
     expect(thumb.right).toBe(390)
     const x = thumb.left + 22
     await waitFor(() => expect(document.elementFromPoint(x, thumb.top + 22)!.closest('.quick-thumb')).toBeTruthy())
-    expect(document.elementFromPoint(x, heightAt(.5))!.closest('.quick-scroll')).toBeNull()
-    pointer('pointerDown', thumb.top + 22)
-    pointer('pointerUp', thumb.top + 22)
-    await waitFor(() => expect(document.elementFromPoint(x, heightAt(.5))!.closest('.quick-track')).toBeTruthy())
-    expect(getComputedStyle(slider().closest('.quick-track')!).touchAction).toBe('none')
+    const beside = () => document.elementFromPoint(x, heightAt(.5))!.closest('.quick-scroll')
+    expect(beside()).toBeNull()
+    pointer('pointerDown', heightAt(0))
+    pointer('pointerMove', heightAt(.2))
+    pointer('pointerUp', heightAt(.2))
+    await waitFor(() => expect(value()).toBe('May 2019, 201 of 1,000'))
+    await new Promise(resolve => setTimeout(resolve, 900))
+    expect(beside()).toBeNull()
+    expect(getComputedStyle(document.querySelector('.quick-thumb')!).touchAction).toBe('none')
+  })
+
+  it('keeps the list still under a finger that holds the thumb, and drags it from there', async () => {
+    await page.viewport(390, 844)
+    longList()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    pointer('pointerDown', heightAt(.5))
+    pointer('pointerUp', heightAt(.5))
+    await waitFor(() => expect(tile('photo-501')).toBeTruthy(), {timeout: 3000})
+    const stream = screen.getByLabelText('Photo stream')
+    await waitFor(() => expect(screen.queryByText('Loading photos…')).toBeNull())
+    const top = stream.scrollTop
+    const asked = offsets.length
+    const thumb = () => document.querySelector('.quick-thumb')!
+    const below = () => {
+      const box = thumb().getBoundingClientRect()
+      return box.top + box.height / 2 + 18
+    }
+    const touch = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', y: number) =>
+      act(() => { fireEvent[type](thumb(), {clientY: y, pointerId: 1, pointerType: 'touch', button: 0}) })
+    const held = below()
+    touch('pointerDown', held)
+    touch('pointerUp', held)
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect([stream.scrollTop, offsets.length, value()]).toEqual([top, asked, 'May 2019, 501 of 1,000'])
+    // Moving it by a fifth of the track moves the list by a fifth, wherever the finger holds it.
+    const fifth = (slider().getBoundingClientRect().height - 44) / 5
+    const from = below()
+    touch('pointerDown', from)
+    touch('pointerMove', from + fifth)
+    expect(value()).toMatch(/, (699|700|701) of 1,000$/)
+    touch('pointerUp', from + fifth)
+  })
+
+  it('scrolls the list with a wheel over the slider, and names the position of a one month list', async () => {
+    await page.viewport(1440, 900)
+    longList()
+    Object.assign(window.__homeGallery!.searchPage!, {months: months.slice(0, 1)})
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    const stream = screen.getByLabelText('Photo stream')
+    act(() => { fireEvent.wheel(document.querySelector('.quick-scroll')!, {deltaY: 600}) })
+    await waitFor(() => expect(stream.scrollTop).toBe(600))
+    await waitFor(() => expect(document.querySelector('.quick-label')!.textContent).not.toBe('1 / 1,000'))
+    expect(document.querySelector('.quick-label')!.textContent).toMatch(/^\d+ \/ 1,000$/)
+    expect(value()).toMatch(/^\d+ of 1,000$/)
   })
 
   it('gives the slider a gutter beside the photos for a mouse', async () => {
@@ -913,13 +967,13 @@ describe('responsive screens', () => {
       await waitFor(() => expect(value()).toBe(expected))
     }
     expect(slider().matches('input[type=range]')).toBe(true)
-    await at('End', '1,000 / 1,000, 1,000 of 1,000')
+    await at('End', '1,000 of 1,000')
     await waitFor(() => expect(tile('photo-999')).toBeTruthy(), {timeout: 3000})
-    await at('PageDown', '900 / 1,000, 900 of 1,000')
-    await at('ArrowDown', '901 / 1,000, 901 of 1,000')
-    await at('ArrowUp', '900 / 1,000, 900 of 1,000')
-    await at('PageUp', '1,000 / 1,000, 1,000 of 1,000')
-    await at('Home', '1 / 1,000, 1 of 1,000')
+    await at('PageDown', '900 of 1,000')
+    await at('ArrowDown', '901 of 1,000')
+    await at('ArrowUp', '900 of 1,000')
+    await at('PageUp', '1,000 of 1,000')
+    await at('Home', '1 of 1,000')
     await waitFor(() => expect(atTop('photo-0')).toBeLessThanOrEqual(4), {timeout: 3000})
     expect(screen.getByLabelText('Current URL').textContent).toBe('/photos?q=')
   })

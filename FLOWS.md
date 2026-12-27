@@ -41,7 +41,8 @@ Sort by waits for results from the current query. It replaces only the
 final ordering clause and starts at the top. Removing the last clause of
 an otherwise empty search opens All photos. The viewer and slideshow keep
 the new order. To jump ahead, scroll a little and drag the thumb of the
-slider at the right edge, or with a mouse click its track.
+slider at the right edge. With a mouse its bar is always there: drag it or
+click its track.
 
 Choose Similar in the viewer to look through other moments. Scroll down
 between moments and across within one. For nearby photos choose Show on map

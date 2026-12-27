@@ -71,12 +71,14 @@ A copied link keeps the grid and date range. Paging reaches beyond
 Every photo list has one quick slider at its right edge. It appears while the
 list moves, on pointer hover at the edge and on keyboard focus: a slim track
 with the years where they fit, a round thumb and, beside it, the month and
-year, or the position in a list without dates. Dragging the thumb moves the
-list at once and shows empty tiles until photos from a distant place arrive. A
-click on the track goes there. On a touch screen the track takes taps only
-after the thumb is used, so it never takes a tap meant for a photo. With a
-mouse the slider has a gutter of its own in place of the scrollbar. Up and
-Down, Page Up and Down, Home and End move it.
+year, or the position in a list of one month or without dates. Dragging the
+thumb moves the list at once and shows empty tiles until photos from a distant
+place arrive. A held thumb that does not move leaves the list still. On a touch
+screen only the thumb takes the finger, so the slider never takes a tap meant
+for a photo. With a mouse the slider has a gutter of its own in place of the
+scrollbar: a quiet bar shows the position at rest, a click on the track goes
+there and the wheel scrolls the list. Up and Down, Page Up and Down, Home and
+End move it.
 
 A numbered badge opens a burst of similar shots in place. A long name takes
 two lines of a phone's bar at most. Depending on access, the bar offers Play

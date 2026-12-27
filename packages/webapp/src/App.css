@@ -474,7 +474,7 @@ div.share small { text-align: center; }
   position: absolute; z-index: 5; inset: 0 0 0 auto; width: 44px; pointer-events: none;
   opacity: 0; transition: opacity 150ms;
 }
-.quick-scroll:is(.active, .dragging, .used, :focus-within) { opacity: 1; }
+.quick-scroll:is(.active, .dragging, :focus-within) { opacity: 1; }
 .quick-track { position: absolute; inset: var(--space-2) 0; touch-action: none; cursor: pointer; }
 .quick-track input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
@@ -494,11 +494,13 @@ div.share small { text-align: center; }
   right: 0; width: 44px; height: 44px; transform: translateY(-50%); display: grid; place-items: center;
   touch-action: none; cursor: grab;
 }
-.quick-scroll:is(.active, .used) .quick-thumb, .quick-scroll:is(.used, .dragging) .quick-track { pointer-events: auto; }
+/* On a touch screen only the thumb takes the finger: a tap beside it is the photo's. */
+.quick-scroll.active .quick-thumb { pointer-events: auto; }
 .quick-thumb::before {
   content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--accent);
-  border: 2px solid var(--bg);
+  border: 2px solid var(--bg); box-sizing: border-box; transition: width 150ms, height 150ms;
 }
+.dragging .quick-thumb::before { width: 36px; height: 36px; }
 .quick-track:has(:focus-visible) .quick-thumb::before { outline: 3px solid var(--accent); outline-offset: 2px; }
 .quick-label {
   position: absolute; right: 100%; padding: var(--space-1) var(--space-3); border-radius: 24px;
@@ -506,13 +508,18 @@ div.share small { text-align: center; }
   font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
 }
 .dragging .quick-thumb { cursor: grabbing; }
-/* With a mouse the slider has a gutter of its own and covers no photo. */
+/* With a mouse the slider has a gutter of its own, covers no photo and stays
+   in view, as quiet as a scrollbar until it is used. */
 @media (pointer: fine) and (min-width: 768px) {
   .stream:has(> .quick-scroll) > :is(.stream-scroll, .stream-blank) { padding-right: 44px; }
   .stream:has(> .quick-scroll) > .stream-scroll { scrollbar-width: none; }
-  .quick-scroll { pointer-events: auto; }
-  .quick-scroll:hover { opacity: 1; }
+  .quick-scroll { pointer-events: auto; opacity: 1; }
   .quick-scroll .quick-track, .quick-scroll .quick-thumb { pointer-events: auto; }
+  .quick-scroll:not(:hover, .active, .dragging, :focus-within) :is(.quick-year, .quick-label) { visibility: hidden; }
+  .quick-scroll:not(:hover, .active, .dragging, :focus-within) .quick-track::before { opacity: 0; }
+  .quick-scroll:not(:hover, .active, .dragging, :focus-within) .quick-thumb::before {
+    width: 8px; height: 40px; border: 0; border-radius: 4px; background: var(--ink-2); opacity: .6;
+  }
 }
 .stream-blank {
   position: absolute; inset: 0; z-index: 4; overflow: hidden; background: var(--bg);
