@@ -103,6 +103,8 @@ To move an existing gallery to this version, follow the
 - A name now stays with the person it was given to. Before, one tagged photo
   named everybody on it, so naming a child could name nearly the whole family.
   Names given before repair themselves.
+- An empty People page says what it takes to get a card, and a named person
+  without a found face shows a photo instead of a grey square.
 - Merging says 1 of 2 and Merge, and Undo merge is on the merged person's
   page.
 - A person's link works from any face of that person, and says so when they

@@ -1182,3 +1182,25 @@ it('names the album cards of tags as people say them', async () => {
   for (const name of [/^Zahrada · babi Tag/, /^Jaro Tag/, /^Jaro · babi Tag/])
     expect(await screen.findByRole('link', {name})).toBeTruthy()
 })
+
+it('explains an empty People page and offers no merge', async () => {
+  window.__homeGallery = {user: {username: 'alice'}}
+  worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({offset: 0, total: 1,
+    categories: [{key: 'people', title: 'People', count: 700, query: ''}],
+    groups: [{key: 'object:person', title: 'Photos with people', kind: 'object', count: 700,
+      query: 'object:person', covers: []}]})))
+  renderGallery('/browse/people')
+  expect(await screen.findByText(/A person gets a card here/)).toBeTruthy()
+  expect(screen.queryByRole('button', {name: 'Merge people'})).toBeNull()
+})
+
+it('shows a cover for a named person without a found face', async () => {
+  window.__homeGallery = {}
+  worker.use(http.get('*/api/suggest.json', () => HttpResponse.json({offset: 0, total: 1,
+    categories: [{key: 'people', title: 'People', count: 2, query: ''}],
+    groups: [{key: 'person:person/demo', title: 'Demo', kind: 'person', count: 2, query: 'tag:"person/Demo"',
+      covers: [{id: 'one', type: 'image', width: 4, height: 3, previews: ['a-image-preview-320.jpg']}]}]})))
+  renderGallery('/browse/people')
+  const card = await screen.findByRole('link', {name: /Demo/})
+  expect(card.querySelector('img')!.getAttribute('src')).toMatch(/files\/a-image-preview-320\.jpg$/)
+})

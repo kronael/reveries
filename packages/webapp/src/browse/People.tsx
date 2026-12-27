@@ -4,6 +4,7 @@ import { useAppContext } from '../AppContext'
 import type { BrowseGroup } from '../api/models'
 import { photosPath } from '../routes'
 import { toAbsoluteUrl } from '../utils/toAbsoluteUrl'
+import { getHigherPreviewUrl } from '../utils/preview'
 import { plural } from '../utils/format'
 import { PersonMerge, type usePersonMerge } from './PersonMerge'
 import { SiteFooter } from './SiteFooter'
@@ -43,7 +44,7 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
       {withPeople && !selected &&
         <a {...open(withPeople)}>{withPeople.title} <small>{withPeople.count.toLocaleString()}</small></a>}
       {/* A merged person is undone on their page; here only a merge that no card shows. */}
-      <PersonMerge merge={merge}
+      <PersonMerge merge={merge} choosable={people.length > 1}
         merges={data?.merges?.filter(merge => !people.some(person => person.key === `person:${merge.id}`))} />
     </div>
     {data?.notice && <p role="status" className="search-notice">{data.notice}</p>}
@@ -59,14 +60,17 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
           'data-group': person.key, 'aria-pressed': marked, disabled: !marked && selected.length === 2,
           onClick: () => merge.selectPerson(person),
         } : open(person)}>
-          <span className="group-cover face">{person.face &&
-            <img alt="" loading="lazy" src={toAbsoluteUrl(`files/faces/${person.face}`)} />}</span>
+          <span className="group-cover face">{(person.face || person.covers[0]) && <img alt="" loading="lazy"
+            src={person.face ? toAbsoluteUrl(`files/faces/${person.face}`)
+              : getHigherPreviewUrl(person.covers[0].previews, 320) || undefined} />}</span>
           <strong className={person.title === 'Unnamed person' ? 'sr-only' : undefined}>{person.title}</strong>{' '}
           <small>{number}<span className="sr-only"> {noun}</span></small>
         </Card>
       })}
     </div>
     {data && !data.total && <p>No photos in this category</p>}
+    {!!data?.total && !people.length &&
+      <p>A person gets a card here with a clear face in three photos, or with a name.</p>}
     {data && (data.offset + groups.length < data.total
       ? <button onClick={() => setOffset(offset + 48)}>Next people</button> : <SiteFooter />)}
   </div>

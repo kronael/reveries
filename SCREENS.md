@@ -25,7 +25,9 @@ and leaves the others usable. Empty groups stay out of sight.
 - People (`/browse/people`) is one grid of square faces over all years, three
   in a row on a phone. Each card shows the person's clearest face, its count
   and, when named, the name. Someone with no clear face in three or more
-  photos has no card unless you named them. People
+  photos has no card unless you named them. A named person without a found
+  face shows one of their photos, and a page without any card says what it
+  takes to get one. People
   who appear often with few others come first. A Photos with people line sits
   on top. After a search, the grid holds the people it matches. Previous people
   and Next people page past 48. A `person/` tag names a group. Editors with

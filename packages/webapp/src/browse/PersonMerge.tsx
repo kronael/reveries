@@ -39,9 +39,10 @@ export function usePersonMerge(category: string) {
 interface PersonMergeProps {
   merge: ReturnType<typeof usePersonMerge>
   merges: BrowsePage['merges']
+  choosable: boolean // there are two cards to merge
 }
 
-export function PersonMerge({merge, merges}: PersonMergeProps) {
+export function PersonMerge({merge, merges, choosable}: PersonMergeProps) {
   const {canMerge, selected, setSelected, savingMerge, saveMerge, mergeError} = merge
   if (!canMerge) return null
   return <div className="person-merge">
@@ -52,7 +53,7 @@ export function PersonMerge({merge, merges}: PersonMergeProps) {
         Merge
       </button>
       <button disabled={savingMerge} onClick={() => setSelected(undefined)}>Cancel</button>
-    </> : <button onClick={() => setSelected([])}>Merge people</button>}
+    </> : choosable && <button onClick={() => setSelected([])}>Merge people</button>}
     {merges?.map(merge => <button key={merge.id} disabled={savingMerge}
       onClick={() => saveMerge({undo: merge.id})}>Undo merge · {merge.title}</button>)}
     {mergeError && <span role="alert">{mergeError}</span>}
