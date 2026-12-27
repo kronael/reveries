@@ -52,7 +52,6 @@ func hasTrash(root *os.Root) bool {
 	return err == nil && marker.Mode().IsRegular()
 }
 
-// emptyTrashLoop empties at start and then once a day while somebody is there.
 // inGalleryTrash says whether a folder of a source is the gallery's Trash or
 // inside it: the gallery asks for an import itself when it changes one.
 func inGalleryTrash(source, relative string) bool {
