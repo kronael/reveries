@@ -25,16 +25,15 @@ export function VirtualScroll<T extends Row>({
   const previous = useRef<T[]>([])
   const [view, setView] = useState({top: 0, height: window.innerHeight})
   const {start, end} = visible(items, view.top, view.height)
-  const callback = useRef(onVisible)
-  callback.current = onVisible
-  const sizeCallback = useRef(onSize)
-  sizeCallback.current = onSize
+  const last = items.at(-1)
+  const callbacks = useRef({onVisible, onSize})
+  callbacks.current = {onVisible, onSize}
 
   useLayoutEffect(() => {
     const element = ref.current!
     const report = () => {
       const style = getComputedStyle(element)
-      sizeCallback.current?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      callbacks.current.onSize?.(element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
         element.clientHeight)
     }
     report()
@@ -47,13 +46,15 @@ export function VirtualScroll<T extends Row>({
   useLayoutEffect(() => {
     const element = ref.current!
     const update = () => {
-      const row = items.find(row => row.top + row.height >= element.scrollTop)
-      if (row && !pending) anchor.current = {id: row.columns[0].item.id, delta: element.scrollTop - row.top}
+      // At the foot the last photo is the anchor, so photos that load before it do not push it away.
+      const foot = element.scrollTop && element.scrollTop + element.clientHeight > element.scrollHeight - 2
+      const row = foot ? last : items.find(row => row.top + row.height >= element.scrollTop)
+      if (row && !pending) anchor.current = {id: row.columns.at(foot ? -1 : 0)!.item.id, delta: element.scrollTop - row.top}
       setView({top: element.scrollTop, height: element.clientHeight})
     }
     if (previous.current !== items || !pending) {
       const row = rowOf(items, anchor.current.id)
-      element.scrollTop = row ? Math.max(0, row.top + anchor.current.delta) : 0
+      element.scrollTop = !row ? 0 : row === last && anchor.current.delta < 0 ? element.scrollHeight : row.top + anchor.current.delta
       previous.current = items
     }
     update()
@@ -71,17 +72,16 @@ export function VirtualScroll<T extends Row>({
     if (!row) return
     anchor.current = {id: jump.id, delta: 0}
     // The last row shows at the foot of the list.
-    ref.current!.scrollTop = row === items.at(-1) ? ref.current!.scrollHeight : row.top
+    ref.current!.scrollTop = row === last ? ref.current!.scrollHeight : row.top
   }, [jump])
 
   useLayoutEffect(() => {
     const element = ref.current!
     const {start, end} = visible(items, element.scrollTop, element.clientHeight)
-    if (items.length && !pending) callback.current(items[start].columns[0].index,
+    if (items.length && !pending) callbacks.current.onVisible(items[start].columns[0].index,
       items[Math.min(end, items.length - 1)].columns.at(-1)!.index)
   }, [items, view, pending])
 
-  const last = items.at(-1)
   return <div ref={ref} className="stream-scroll" data-position="photos" onScroll={onScroll} aria-label="Photo stream">
     <div tabIndex={-1} style={{position: 'relative', height: last ? last.top + last.height : 0}}>
       {items.slice(Math.max(0, start - 2), end + 3).map(row =>

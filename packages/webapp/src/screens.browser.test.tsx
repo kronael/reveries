@@ -796,7 +796,7 @@ describe('responsive screens', () => {
   function longList(dated = true) {
     offsets.length = 0
     const items = (offset: number) => Array.from({length: Math.min(200, 1000 - offset)},
-      (_, index) => item({id: `photo-${offset + index}`}))
+      (_, index) => item({id: `photo-${offset + index}`, width: 600 + (offset + index) ** 2 % 11 * 150}))
     const answer = (offset: number) => ({...searchPage(items(offset), offset, 1000), months: dated ? months : undefined})
     window.__homeGallery = {searchQuery: '', searchPage: answer(0)}
     worker.use(http.get('*/api/search.json', async ({request}) => {
@@ -909,8 +909,8 @@ describe('responsive screens', () => {
     expect(document.querySelector('.quick-year')).toBeNull()
   })
 
-  it('pages down and up the list with the keys, and reaches its very end with End', async () => {
-    await page.viewport(390, 844)
+  it.each([[390, 844], [1440, 900]])('pages down and up the list with the keys, and stays at its very end with End at %ix%i', async (width, height) => {
+    await page.viewport(width, height)
     longList()
     renderGallery('/photos?q=')
     await findTile('photo-0')
@@ -923,6 +923,8 @@ describe('responsive screens', () => {
     const stream = screen.getByLabelText('Photo stream')
     await waitFor(() => expect(tile('photo-999')!.getBoundingClientRect().bottom)
       .toBeLessThanOrEqual(stream.getBoundingClientRect().bottom + 1), {timeout: 3000})
+    // The photos before the last ones load after the jump and must not push the end away.
+    await new Promise(resolve => setTimeout(resolve, 600))
     expect(stream.scrollHeight - stream.scrollTop - stream.clientHeight).toBeLessThan(1)
   })
 
