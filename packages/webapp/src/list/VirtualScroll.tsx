@@ -69,7 +69,8 @@ export function VirtualScroll<T extends Row>({
     const row = rowOf(items, jump.id)
     if (!row) return
     anchor.current = {id: jump.id, delta: 0}
-    ref.current!.scrollTop = row.top
+    // The last row shows at the foot of the list.
+    ref.current!.scrollTop = row === items.at(-1) ? ref.current!.scrollHeight : row.top
   }, [jump])
 
   useLayoutEffect(() => {

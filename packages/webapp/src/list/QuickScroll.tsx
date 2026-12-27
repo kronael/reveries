@@ -53,7 +53,14 @@ export function QuickScroll({total, at, month, months, active, onSeek}: {
       onPointerUp={release} onPointerCancel={release}>
       <input type="range" aria-label="Scroll through photos" min={1} max={total} value={shown + 1}
         aria-valuetext={`${month ? `${month}, ` : ''}${position} of ${total.toLocaleString()}`}
-        onChange={event => onSeek(Number(event.target.value) - 1, false)} />
+        onChange={event => onSeek(Number(event.target.value) - 1, false)}
+        onKeyDown={event => {
+          // A browser takes these two the other way round on an upright slider.
+          const step = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : 0
+          if (!step) return
+          event.preventDefault()
+          onSeek(between(shown + step * Math.ceil(total / 10), last), false)
+        }} />
       {/* One year alone tells nothing that the label does not. */}
       {years.length > 1 && years.filter(year => Math.abs(year.offset - shown) / last * height > 22).map(year =>
         <span key={year.year} className="quick-year" style={place(year.offset)} aria-hidden="true">{year.year}</span>)}

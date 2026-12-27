@@ -909,6 +909,23 @@ describe('responsive screens', () => {
     expect(document.querySelector('.quick-year')).toBeNull()
   })
 
+  it('pages down and up the list with the keys, and reaches its very end with End', async () => {
+    await page.viewport(390, 844)
+    longList()
+    renderGallery('/photos?q=')
+    await findTile('photo-0')
+    act(() => slider().focus())
+    await userEvent.keyboard('{PageDown}')
+    await waitFor(() => expect(value()).toBe('May 2019, 101 of 1,000'))
+    await userEvent.keyboard('{PageUp}')
+    await waitFor(() => expect(value()).toBe('May 2019, 1 of 1,000'))
+    await userEvent.keyboard('{End}')
+    const stream = screen.getByLabelText('Photo stream')
+    await waitFor(() => expect(tile('photo-999')!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(stream.getBoundingClientRect().bottom + 1), {timeout: 3000})
+    expect(stream.scrollHeight - stream.scrollTop - stream.clientHeight).toBeLessThan(1)
+  })
+
   it('gives the slider a gutter beside the photos for a mouse', async () => {
     await page.viewport(1440, 900)
     longList()
