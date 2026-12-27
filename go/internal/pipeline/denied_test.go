@@ -33,7 +33,9 @@ func TestAnUnreadableFolderStopsNothingAndLosesNothing(t *testing.T) {
 	}
 	write("kept/known.jpg")
 	options := ImportOptions{
-		Sources:    []Source{{Directory: source, IndexFile: filepath.Join(root, "photos.idx")}},
+		Sources: []Source{{
+			Directory: source, IndexFile: filepath.Join(root, "photos.idx"), ExcludeIfPresent: ".galleryignore",
+		}},
 		StorageDir: filepath.Join(root, "storage"), DatabaseFile: filepath.Join(root, "database.db"),
 		Runner: importRunner{},
 	}

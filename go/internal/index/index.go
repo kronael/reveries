@@ -448,7 +448,7 @@ func walk(
 				}
 				return filepath.SkipDir
 			}
-			if !os.IsNotExist(markerErr) {
+			if !os.IsNotExist(markerErr) && !os.IsPermission(markerErr) {
 				return markerErr
 			}
 		}
