@@ -112,7 +112,7 @@ func (gallery *Gallery) handleProviderStart(
 	}
 	client, _, err := gallery.oauthClient(name, settings)
 	if err != nil {
-		gallery.errorf("Failed to reach %s: %s", name, server.ErrorChain(err))
+		gallery.refusedSignIn(request, fmt.Sprintf("Failed to reach %s: %s", name, server.ErrorChain(err)))
 		writeError(writer, http.StatusBadGateway, "The sign-in service does not answer. Try again later")
 		return
 	}
@@ -165,7 +165,7 @@ func (gallery *Gallery) handleProviderCallback(
 	}
 	id, err := gallery.fetchIdentity(request.Context(), name, settings, query.Get("code"), query.Get("state"))
 	if err != nil {
-		gallery.errorf("Failed to sign in with %s: %s", name, server.ErrorChain(err))
+		gallery.refusedSignIn(request, fmt.Sprintf("Failed to sign in with %s: %s", name, server.ErrorChain(err)))
 		writeError(writer, http.StatusBadRequest, "The sign-in with the provider failed")
 		return
 	}

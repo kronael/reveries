@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -301,11 +302,11 @@ func (auth *Auth) Allow(
 		return admitted(request, ""), true
 	}
 	if username != "" {
-		auth.errorLogger.Printf(
+		auth.guesses.Report(auth.errorLogger, clientIP, fmt.Sprintf(
 			"invalid credentials for user %q. Block client with ip %q. "+
 				"Request authentication",
 			username, clientIP,
-		)
+		))
 	}
 
 	writer.Header().Set("WWW-Authenticate", authRealm)

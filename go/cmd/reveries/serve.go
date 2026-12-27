@@ -279,8 +279,7 @@ func (gallery *Gallery) handleHealth(writer http.ResponseWriter, _ *http.Request
 }
 
 func (gallery *Gallery) handleReady(writer http.ResponseWriter, _ *http.Request) {
-	if err := gallery.readinessError(); err != nil {
-		gallery.errorf("Not ready: %s", err)
+	if gallery.readinessError() != nil {
 		writeJSON(writer, http.StatusServiceUnavailable, map[string]any{
 			"status": "reload failed",
 		})

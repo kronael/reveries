@@ -191,6 +191,7 @@ func (gallery *Gallery) handlePushEvent(writer http.ResponseWriter, request *htt
 		return
 	}
 	if err != nil {
+		gallery.errorf("Failed to write an event: %s", err)
 		writeError(writer, http.StatusInternalServerError,
 			"Could not write the event. See server logs")
 		return

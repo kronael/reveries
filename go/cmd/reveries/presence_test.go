@@ -300,3 +300,26 @@ func TestTheWebAppIsServedFromMemory(t *testing.T) {
 		}
 	}
 }
+
+// Requests of a stranger write no line each.
+func TestAStrangerWritesNoLinePerRequest(t *testing.T) {
+	gallery := newGallery(t, usersSettings(t, "- {username: alice, password: secret}\n")+
+		"  publicUrl: https://photos.example\n")
+	var logs lockedBuffer
+	gallery.errorLogger.SetOutput(&logs)
+	routes := gallery.routes()
+	for range 20 {
+		refused := httptest.NewRequest(http.MethodPost, "/auth/passkey/finish", strings.NewReader("junk"))
+		refused.RemoteAddr = "203.0.113.5:1234"
+		routes.ServeHTTP(httptest.NewRecorder(), refused)
+		wrong := httptest.NewRequest(http.MethodGet, "/api/events.json", nil)
+		wrong.RemoteAddr = "203.0.113.6:1234"
+		wrong.SetBasicAuth("alice", "wrong")
+		routes.ServeHTTP(httptest.NewRecorder(), wrong)
+	}
+	got := logs.String()
+	if strings.Count(got, "\n") != 2 || !strings.Contains(got, `ip "203.0.113.5"`) ||
+		!strings.Contains(got, `ip "203.0.113.6"`) {
+		t.Fatalf("log = %q", got)
+	}
+}

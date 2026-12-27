@@ -1,9 +1,13 @@
 package server
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"log"
 	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -104,4 +108,64 @@ func TestManyGoodSignInsNeverLimitAnAddress(t *testing.T) {
 	if len(guesses.failed) != 0 {
 		t.Errorf("%d entries stay", len(guesses.failed))
 	}
+}
+
+func TestRefusalsAreLoggedOnceAMinuteWithTheirCount(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		logged := &takenLog{}
+		logger := log.New(logged, "", 0)
+		guesses := NewGuesses()
+		lines := func() string {
+			synctest.Wait()
+			return logged.take()
+		}
+		for range 50 {
+			guesses.Report(logger, "203.0.113.5", `refused ip "203.0.113.5"`)
+		}
+		if got := lines(); got != "refused ip \"203.0.113.5\"\n" {
+			t.Fatalf("at once = %q", got)
+		}
+		time.Sleep(time.Minute)
+		if got := lines(); got != "refused ip \"203.0.113.5\" (49 more in the last minute)\n" {
+			t.Fatalf("after a minute = %q", got)
+		}
+		guesses.Report(logger, "203.0.113.5", `refused ip "203.0.113.5"`)
+		if got := lines(); got != "" {
+			t.Fatalf("within the next minute = %q", got)
+		}
+		time.Sleep(3 * time.Minute)
+		if got := lines(); got != "refused ip \"203.0.113.5\" (1 more in the last minute)\n" {
+			t.Fatalf("count = %q", got)
+		}
+		for number := range 1000 {
+			guesses.Report(logger, fmt.Sprint(number), fmt.Sprintf("refused %d", number))
+		}
+		if got := strings.Count(lines(), "\n"); got != reportAddresses {
+			t.Fatalf("%d lines for 1000 addresses", got)
+		}
+		time.Sleep(time.Minute)
+		if got := lines(); got != "refused 999 (900 more in the last minute)\n" {
+			t.Fatalf("others = %q", got)
+		}
+		time.Sleep(time.Hour)
+	})
+}
+
+// takenLog is a log the test reads while a timer may write it.
+type takenLog struct {
+	mutex  sync.Mutex
+	buffer bytes.Buffer
+}
+
+func (logged *takenLog) Write(line []byte) (int, error) {
+	logged.mutex.Lock()
+	defer logged.mutex.Unlock()
+	return logged.buffer.Write(line)
+}
+
+func (logged *takenLog) take() string {
+	logged.mutex.Lock()
+	defer logged.mutex.Unlock()
+	defer logged.buffer.Reset()
+	return logged.buffer.String()
 }

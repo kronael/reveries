@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -211,6 +212,13 @@ func (gallery *Gallery) handlePasswordSignIn(writer http.ResponseWriter, request
 	}
 	writer.Header().Set("Cache-Control", "no-store")
 	redirect(writer, returnTo)
+}
+
+// refusedSignIn counts a sign-in that a stranger can make fail, and logs it
+// with the address at most once a minute.
+func (gallery *Gallery) refusedSignIn(request *http.Request, line string) {
+	address := server.ClientIP(request.RemoteAddr, request.Header.Values("X-Forwarded-For"), gallery.trusted)
+	gallery.guesses.Report(gallery.errorLogger, address, fmt.Sprintf("%s. Block client with ip %q", line, address))
 }
 
 func shareIndex(users []userConfig, token string) int {

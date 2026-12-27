@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -326,6 +328,7 @@ func getEvents(gallery *Gallery) *httptest.ResponseRecorder {
 func newEventTestGallery(filename string) *Gallery {
 	return &Gallery{
 		config:      &galleryConfig{},
+		errorLogger: log.New(io.Discard, "", 0),
 		EventsFile:  filename,
 		accessState: &access{},
 		streams:     newEventStreams(),

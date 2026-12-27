@@ -2,7 +2,10 @@ package server
 
 import (
 	"crypto/sha256"
+	"log"
+	"maps"
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 )
@@ -12,6 +15,9 @@ const (
 	clientLimit = 100
 	guessWindow = 15 * time.Minute
 	guessPairs  = 4096
+
+	reportWindow    = time.Minute
+	reportAddresses = 100
 )
 
 type guessKey struct {
@@ -38,12 +44,67 @@ type guess struct {
 // since its last failure. An address that failed clientLimit times over all
 // usernames is limited in the same way.
 type Guesses struct {
-	mutex  sync.Mutex
-	failed map[guessKey]guess
-	pruned time.Time
+	mutex     sync.Mutex
+	failed    map[guessKey]guess
+	pruned    time.Time
+	reports   map[string]*report
+	reporting bool
 }
 
-func NewGuesses() *Guesses { return &Guesses{failed: map[guessKey]guess{}} }
+// report holds the refusals of one address since its last log line.
+type report struct {
+	line string
+	more int
+}
+
+func NewGuesses() *Guesses {
+	return &Guesses{failed: map[guessKey]guess{}, reports: map[string]*report{}}
+}
+
+// Report logs a refused sign-in, at most one line a minute for an address, so
+// that a stranger cannot fill a disk. The first line of an address is written
+// at once, as fail2ban needs it; the ones after it are counted. Addresses past
+// reportAddresses share one count.
+func (guesses *Guesses) Report(logger *log.Logger, address, line string) {
+	guesses.mutex.Lock()
+	defer guesses.mutex.Unlock()
+	held, known := guesses.reports[address]
+	if !known && len(guesses.reports) >= reportAddresses {
+		address = ""
+		held, known = guesses.reports[address]
+	}
+	switch {
+	case known:
+		held.line, held.more = line, held.more+1
+	case address == "":
+		guesses.reports[address] = &report{line: line, more: 1}
+	default:
+		guesses.reports[address] = &report{line: line}
+		logger.Print(line)
+	}
+	if !guesses.reporting {
+		guesses.reporting = true
+		time.AfterFunc(reportWindow, func() { guesses.reportCounts(logger) })
+	}
+}
+
+func (guesses *Guesses) reportCounts(logger *log.Logger) {
+	guesses.mutex.Lock()
+	defer guesses.mutex.Unlock()
+	for _, address := range slices.Sorted(maps.Keys(guesses.reports)) {
+		held := guesses.reports[address]
+		if held.more == 0 {
+			delete(guesses.reports, address)
+			continue
+		}
+		logger.Printf("%s (%d more in the last minute)", held.line, held.more)
+		held.more = 0
+	}
+	guesses.reporting = len(guesses.reports) > 0
+	if guesses.reporting {
+		time.AfterFunc(reportWindow, func() { guesses.reportCounts(logger) })
+	}
+}
 
 // Allow reserves an attempt before password verification.
 func (guesses *Guesses) Allow(username, address string) bool {

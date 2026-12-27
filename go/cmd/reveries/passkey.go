@@ -113,7 +113,7 @@ func (gallery *Gallery) passkeyRoutes() map[string]http.Handler {
 			}
 			request.Body = http.MaxBytesReader(writer, request.Body, 1<<16)
 			if err := handle(writer, request); err != nil {
-				gallery.errorf("Passkey refused: %s", server.ErrorChain(err))
+				gallery.refusedSignIn(request, "Passkey refused: "+server.ErrorChain(err))
 				message := "The passkey was not accepted"
 				if errors.Is(err, errPasskeyExpired) || errors.Is(err, errInviteUnavailable) {
 					message = err.Error()
