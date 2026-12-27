@@ -60,7 +60,7 @@ func (gallery *Gallery) reloadDatabaseLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	if err := gallery.projectLocked(header, base, placed, trash, gallery.faces.group(base),
+	if err := gallery.projectFileLocked(header, base, placed, trash, gallery.faces.group(base),
 		journeyEvents(base, homePoint(gallery.config.Places))); err != nil {
 		// The groups hold photos that the served generation does not have.
 		gallery.faces = faceMemory{}
@@ -77,7 +77,7 @@ func (gallery *Gallery) reloadEventsLocked() error {
 		gallery.setDatabaseError(err)
 		return err
 	}
-	return gallery.projectLocked(generation.header, generation.baseEntries, generation.placedEntries,
+	return gallery.projectFileLocked(generation.header, generation.baseEntries, generation.placedEntries,
 		generation.trash.baseEntries, generation.allGroups, generation.journeys)
 }
 
@@ -88,9 +88,11 @@ func (gallery *Gallery) groupWaitingFaces() error {
 	if len(gallery.faces.waiting) == 0 || generation == nil {
 		return nil
 	}
+	// The events are the ones in memory: the data watch loads what others write.
 	if err := gallery.projectLocked(generation.header, generation.baseEntries,
 		generation.placedEntries, generation.trash.baseEntries,
-		gallery.faces.groupWaiting(), generation.journeys); err != nil {
+		gallery.faces.groupWaiting(), generation.journeys,
+		generation.events, generation.eventsVersion); err != nil {
 		return err
 	}
 	if len(gallery.faces.waiting) == 0 {
@@ -99,7 +101,8 @@ func (gallery *Gallery) groupWaitingFaces() error {
 	return nil
 }
 
-func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, trash []*query.Entry,
+// projectFileLocked projects what events.db holds now.
+func (gallery *Gallery) projectFileLocked(header *common.JSObject, base, placed, trash []*query.Entry,
 	groups []*faceGroup, journeys []events.Event,
 ) (err error) {
 	defer func() { gallery.setEventsError(err) }()
@@ -108,6 +111,12 @@ func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, tra
 	if err != nil {
 		return err
 	}
+	return gallery.projectLocked(header, base, placed, trash, groups, journeys, source, version)
+}
+
+func (gallery *Gallery) projectLocked(header *common.JSObject, base, placed, trash []*query.Entry,
+	groups []*faceGroup, journeys, source []events.Event, version fileVersion,
+) error {
 	entries, err := query.ProjectEvents(placed, slices.Concat(journeys, source))
 	if err != nil {
 		return err

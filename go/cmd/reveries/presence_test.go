@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -266,4 +267,19 @@ func TestADatabaseInAFolderThatComesLaterIsFound(t *testing.T) {
 			t.Fatalf("entries = %v", entries)
 		}
 	})
+}
+
+// Face groups go on without a person and without a look at events.db.
+func TestFaceGroupsAreBuiltFromTheEventsInMemory(t *testing.T) {
+	gallery := stateTestGallery(t,
+		peoplePhotos(t, 1, 0.1, make([]float64, 2*maxNewFaces+1)...))
+	mustReplaceBytes(t, gallery.EventsFile, []byte("not an events file"))
+	for len(gallery.faces.waiting) > 0 {
+		if err := gallery.groupWaitingFaces(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if counts, _ := peopleCards(t, gallery); !slices.Equal(counts, []int{2*maxNewFaces + 1}) {
+		t.Fatalf("cards = %v", counts)
+	}
 }
