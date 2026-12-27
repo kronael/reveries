@@ -13,12 +13,12 @@ export function LinkAddress({url, name, onRename}: {url: string, name: string, o
     setDraft(own)
     if (draft !== own && next && next !== own) onRename(next)
   }
-  return <div className="address">
+  // Enter in the field leaves it, which saves.
+  return <form className="address" onSubmit={event => { event.preventDefault(); (document.activeElement as HTMLElement).blur() }}>
     <span>{url.slice(0, -name.length).replace(/^https?:\/\//, '')}</span>
     <input aria-label="Last part of the link" value={draft} autoCapitalize="none" autoComplete="off" spellCheck={false}
       enterKeyHint="done" onChange={event => setDraft(event.target.value)} onBlur={commit}
-      onFocus={event => event.target.select()}
-      onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur() }} />
+      onFocus={event => event.target.select()} />
     <span>{ending}</span>
-  </div>
+  </form>
 }

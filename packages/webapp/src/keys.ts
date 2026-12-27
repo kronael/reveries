@@ -139,6 +139,14 @@ export function handleKey(event: KeyboardEvent, app: App) {
   const target = event.target as HTMLElement
   if (event.altKey || event.metaKey || event.ctrlKey && !key.startsWith('arrow')) return
   if (target.closest('video')) return
+  // A browser pages an upright slider against the names of the two keys.
+  if ((key === 'pageup' || key === 'pagedown') && target.matches('input[type="range"]')) {
+    const slider = target as HTMLInputElement
+    event.preventDefault()
+    slider[key === 'pagedown' ? 'stepUp' : 'stepDown'](Math.ceil(Number(slider.max) / 10))
+    slider.dispatchEvent(new Event('input', {bubbles: true}))
+    return
+  }
   if (key !== 'escape' && target.closest('input, textarea, select, [contenteditable="true"]')) return
   if (key === 'space' && target.closest('button, a, summary')) return
   const row = rows.find(row => active(row, app) && row.keys.some(name => name.toLowerCase() === key))
