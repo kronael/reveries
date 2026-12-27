@@ -615,7 +615,8 @@ The cookie `reveries_session` is `HttpOnly` and `SameSite=Lax`, with `Path` the 
 by default. An explicit HTTP `server.publicUrl` permits sending the session
 over cleartext HTTP. The server generates a fresh value for every session.
 `POST /auth/logout` works for album visitors too. It deletes the session,
-clears the cookie and redirects to the base path.
+clears the cookie and redirects to the base path. Over https it also sends
+`Clear-Site-Data: "cache"`, so the browser drops the previews it kept.
 
 ### Google and any OIDC issuer share one sign-in path
 

@@ -57,7 +57,8 @@ To move an existing gallery to this version, follow the
 - A failed import is tried again after 10 seconds, then less and less often.
 - Old Trash is deleted at start and at most once a day while somebody is there.
 - A browser keeps previews for a day. After a right to see a photo is withdrawn,
-  a browser that has its preview may show it that long.
+  a browser that has its preview may show it that long. Signing out clears them
+  over HTTPS.
 - Refused sign-ins are logged at most once a minute for an address, with their
   count. The inference service writes no line per request.
 - A folder the server may not read, such as `lost+found`, is skipped instead of

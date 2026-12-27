@@ -141,13 +141,15 @@ func (gallery *Gallery) startSession(writer http.ResponseWriter, username string
 	gallery.setCookie(writer, sessionCookie, token, int(sessionLife/time.Second))
 }
 
-func (gallery *Gallery) setCookie(writer http.ResponseWriter, name, value string, maxAge int) {
+func (gallery *Gallery) setCookie(writer http.ResponseWriter, name, value string, maxAge int) *http.Cookie {
 	publicURL, _ := url.Parse(gallery.config.Server.PublicURL)
-	http.SetCookie(writer, &http.Cookie{
+	cookie := &http.Cookie{
 		Name: name, Value: value, Path: gallery.publicBase(), MaxAge: maxAge,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: publicURL.Scheme != "http",
-	})
+	}
+	http.SetCookie(writer, cookie)
+	return cookie
 }
 
 func (gallery *Gallery) publicBase() string {
@@ -320,6 +322,11 @@ func (gallery *Gallery) handleLogout(writer http.ResponseWriter, request *http.R
 	if cookie, err := request.Cookie(sessionCookie); err == nil {
 		gallery.sessions.end(cookie.Value)
 	}
-	gallery.setCookie(writer, sessionCookie, "", -1)
+	cookie := gallery.setCookie(writer, sessionCookie, "", -1)
+	// Previews the browser keeps would stay readable. Over http a browser
+	// ignores the header.
+	if cookie.Secure {
+		writer.Header().Set("Clear-Site-Data", `"cache"`)
+	}
 	redirect(writer, "../")
 }

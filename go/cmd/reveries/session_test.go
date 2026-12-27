@@ -167,6 +167,9 @@ func TestLogoutEndsTheSessionAndClearsTheCookie(t *testing.T) {
 	if cookie == nil || cookie.Value != "" || cookie.MaxAge != -1 || !cookie.HttpOnly || !cookie.Secure {
 		t.Errorf("logout cookie: %+v", cookie)
 	}
+	if cleared := recorder.Header().Get("Clear-Site-Data"); cleared != `"cache"` {
+		t.Errorf("Clear-Site-Data = %q: previews stay readable after sign-out", cleared)
+	}
 	if status, _ := databaseStatus(routes, remote, token); status != 401 {
 		t.Errorf("the old value after logout: status %d, want 401", status)
 	}
