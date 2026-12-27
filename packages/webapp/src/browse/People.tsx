@@ -64,7 +64,7 @@ export function People({merge}: {merge: ReturnType<typeof usePersonMerge>}) {
     </div>
     {data && !data.total && <p>No photos in this category</p>}
     {!!data?.total && !people.length &&
-      <p>A person gets a card here with a clear face in three photos, or with a name.</p>}
+      <p>A person gets a card here with three photos, one showing the face clearly, or with a name.</p>}
     {data && <SiteFooter />}
   </div>
 }

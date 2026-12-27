@@ -24,8 +24,8 @@ and leaves the others usable. Empty groups stay out of sight.
 - Years, Albums, Trips and Places open [groups of photos](FLOWS.md#browse).
 - People (`/browse/people`) is one grid of square faces over all years, three
   in a row on a phone. Each card shows the person's clearest face, its count
-  and, when named, the name. Someone with no clear face in three or more
-  photos has no card unless you named them. A named person without a found
+  and, when named, the name. Someone in fewer than three photos, or with
+  no clear face in any of them, has no card unless you named them. A named person without a found
   face shows one of their photos, and a page without any card says what it
   takes to get one. People
   who appear often with few others come first. A Photos with people line sits
