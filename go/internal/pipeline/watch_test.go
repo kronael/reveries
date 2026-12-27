@@ -437,3 +437,32 @@ func TestTheWaitBetweenTriesStopsAtADay(t *testing.T) {
 		t.Fatalf("waits = %v", waits)
 	}
 }
+
+// A source that cannot be read at start ended the server, and whatever starts
+// it again did so for ever.
+func TestAnUnreadableSourceAtStartIsReadLater(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	root := t.TempDir()
+	source := filepath.Join(root, "photos")
+	if err := os.Mkdir(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(source, "a.jpg"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(source, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(source, 0o755) })
+	watched := startWatching(t, root, nil) // which waits for the report of the failure
+	if err := os.Chmod(source, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for watched.presence.Seen(); ; watched.presence.Seen() {
+		if next := watched.next(); next.err == nil && next.entries == 1 {
+			return
+		}
+	}
+}

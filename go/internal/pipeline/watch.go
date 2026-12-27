@@ -74,7 +74,10 @@ func Watch(ctx context.Context, options ImportOptions, watch WatchOptions, repor
 	defer watcher.folders.Close()
 	observed, _, err := watcher.scan()
 	if err != nil {
-		return err
+		// A source that cannot be read at start ends nothing: it is read later.
+		if err := watcher.lose(err); err != nil {
+			return err
+		}
 	}
 	watcher.observed = observed
 	arrivals := watch.Presence.Arrivals()
