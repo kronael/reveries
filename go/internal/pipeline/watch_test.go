@@ -330,7 +330,7 @@ func watches(t *testing.T) int {
 
 func TestEveryFolderThatIsReadHasOneWatch(t *testing.T) {
 	source := t.TempDir()
-	for _, folder := range []string{"a/b", "c", "skip/deep", "Trash/day", "marked/deep"} {
+	for _, folder := range []string{"a/b", "c", "skip/deep", "marked/deep"} {
 		if err := os.MkdirAll(filepath.Join(source, folder), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -341,9 +341,6 @@ func TestEveryFolderThatIsReadHasOneWatch(t *testing.T) {
 	watcher := &watcher{
 		options: ImportOptions{Sources: []Source{{Directory: source,
 			Excludes: []string{"skip"}, ExcludeIfPresent: ".nomedia"}}},
-		watch: WatchOptions{Unwatched: func(_, relative string) bool {
-			return strings.HasPrefix(relative, "Trash")
-		}},
 		folders: notice.NewFolders(nil),
 	}
 	defer watcher.folders.Close()

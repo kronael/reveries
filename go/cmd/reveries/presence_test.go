@@ -318,20 +318,6 @@ func TestAServerNobodyUsesLeavesNewPhotosAlone(t *testing.T) {
 	waitForServedEntries(t, result, databaseURL, 2)
 }
 
-func TestTheGalleryTrashGetsNoWatch(t *testing.T) {
-	source := t.TempDir()
-	if inGalleryTrash(source, trashFolder) {
-		t.Fatal("a folder without the marker is somebody's own")
-	}
-	writeFiles(t, source, map[string]string{trashMarker: trashNote})
-	for folder, want := range map[string]bool{trashFolder: true, trashFolder + "/until 2027-01-01": true,
-		".": false, "Trips/" + trashFolder: false} {
-		if inGalleryTrash(source, folder) != want {
-			t.Errorf("%s = %t", folder, !want)
-		}
-	}
-}
-
 // What another command writes into database.db and events.db shows at the next
 // visit, and no look at them happens without one.
 func TestAnotherCommandsChangesShowAtTheNextVisit(t *testing.T) {

@@ -267,7 +267,6 @@ func serverWatchOptions() gallerypipeline.WatchOptions {
 		MaxDelay:      10 * time.Minute,
 		Retry:         10 * time.Second,
 		ImportOnStart: true,
-		Unwatched:     inGalleryTrash,
 	}
 }
 

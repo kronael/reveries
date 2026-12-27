@@ -83,15 +83,8 @@ func TestLostNoticesAskForALook(t *testing.T) {
 		}
 	}
 	nothing := func(string) bool { return false }
-	if folders.Due(time.Now(), false) {
-		t.Fatal("a look is due before the notices are read")
-	}
-	if !folders.Read(nothing) || !folders.Due(time.Now(), false) {
+	if !folders.Read(nothing) {
 		t.Fatal("lost notices did not ask for a look")
-	}
-	folders.Reset()
-	if folders.Due(time.Now(), false) {
-		t.Fatal("a look is still due after the reset")
 	}
 }
 

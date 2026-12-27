@@ -93,7 +93,7 @@ can browse while it runs. The stages are internal to [`reveries run import`](go/
 `server.importSources` and `server.watchSources` default to true. The
 [watcher](go/internal/pipeline/watch.go) does not poll the folders. The import
 at start walks them and asks the kernel ([inotify](go/internal/notice/folders.go))
-for notices about each one. Excluded folders and the gallery's Trash get none,
+for notices about each one. Excluded folders get none,
 and a folder the server may not read is logged once and skipped, with the
 photos already known below it kept.
 

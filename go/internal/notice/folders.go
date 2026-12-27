@@ -27,9 +27,7 @@ type Folders struct {
 	logf    func(string, ...any)
 	fd      int
 	folders map[int32]string
-	// lost says that the kernel dropped notices, unwatched that some folder
-	// gives none.
-	lost      bool
+	// unwatched says that some folder gives no notices.
 	unwatched bool
 	said      bool
 }
@@ -46,7 +44,7 @@ func NewFolders(logf func(string, ...any)) *Folders {
 func (folders *Folders) Reset() {
 	folders.Close()
 	folders.folders = map[int32]string{}
-	folders.lost, folders.unwatched = false, false
+	folders.unwatched = false
 	fd, err := unix.InotifyInit1(unix.IN_NONBLOCK | unix.IN_CLOEXEC)
 	if err != nil {
 		folders.miss("any folder", err)
@@ -115,7 +113,6 @@ func (folders *Folders) Read(relevant func(path string) bool) bool {
 			name := string(bytes.TrimRight(event[unix.SizeofInotifyEvent:unix.SizeofInotifyEvent+length], "\x00"))
 			offset += unix.SizeofInotifyEvent + length
 			if mask&unix.IN_Q_OVERFLOW != 0 {
-				folders.lost = true
 				changed = true
 				continue
 			}
@@ -126,11 +123,11 @@ func (folders *Folders) Read(relevant func(path string) bool) bool {
 	return changed
 }
 
-// Due says whether to read the folders although no notice asks for it: after
-// lost notices, on a day after that of the last look, and where a folder is not watched also when
+// Due says whether to read the folders although no notice asks for it: on a
+// day after that of the last look, and where a folder is not watched also when
 // somebody arrives and every ten minutes.
 func (folders *Folders) Due(looked time.Time, arrived bool) bool {
-	return folders.lost || looked.Format(time.DateOnly) != time.Now().Format(time.DateOnly) ||
+	return looked.Format(time.DateOnly) != time.Now().Format(time.DateOnly) ||
 		folders.unwatched && (arrived || time.Since(looked) >= lookUnwatched)
 }
 

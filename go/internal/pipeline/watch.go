@@ -39,8 +39,6 @@ type WatchOptions struct {
 	Again <-chan struct{}
 	// Presence says when somebody is there, nil means always.
 	Presence *presence.Presence
-	// Unwatched says which folders of a source get no watch, nil means none.
-	Unwatched func(root, relative string) bool
 }
 
 type watcher struct {
@@ -280,7 +278,7 @@ func (watcher *watcher) scanSource(source Source, seen *scanned) error {
 				return nil
 			}
 		}
-		if entry.IsDir() && (watcher.watch.Unwatched == nil || !watcher.watch.Unwatched(root, relative)) {
+		if entry.IsDir() {
 			watcher.folders.Add(filename)
 		}
 		info, err := entry.Info()
