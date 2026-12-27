@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/kronael/reveries/go/internal/events"
 	"github.com/kronael/reveries/go/internal/query"
@@ -279,15 +280,33 @@ func (gallery *Gallery) visiblePersonSeeds(request *http.Request,
 }
 
 func appendUnnamedPeople(templates []*suggestion, metadata *entryMetadata,
-	generation *galleryGeneration, visibleSeeds map[string]bool,
+	names []string,
 ) []*suggestion {
 	for _, face := range metadata.faces {
-		group := generation.groups[face.group]
-		if generation.names[face.group] == "" && visibleSeeds[entryID(group.seed)] {
+		if names[face.group] == "" {
 			templates = append(templates, metadata.people[face.group])
 		}
 	}
 	return templates
+}
+
+// keyOnVisibleFaces moves an unnamed card whose seed face the viewer may not
+// see to the face that the card shows, so that no card names a hidden photo.
+func keyOnVisibleFaces(groups map[string]*browseGroup, visibleSeeds map[string]bool,
+	browse browseRequest, section string,
+) {
+	for key, row := range groups {
+		seed, found := strings.CutPrefix(row.Key, "face:")
+		if id, _, _ := parseFaceName(seed); !found || visibleSeeds[id] {
+			continue
+		}
+		if row.face == nil {
+			delete(groups, key)
+			continue
+		}
+		row.Key = "face:" + faceName(row.face.item.ID, row.faceIndex)
+		row.Query = browseQuery(browse.scope, browse.order, section, row.Key)
+	}
 }
 
 func setBestPersonFace(row *browseGroup, template *suggestion, entry *query.Entry,

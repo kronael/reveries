@@ -2,8 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -87,5 +90,31 @@ func TestShareSessionHasNoUsersCategory(t *testing.T) {
 		if response.Code != http.StatusBadRequest {
 			t.Errorf("share %s = %d %s", path, response.Code, response.Body)
 		}
+	}
+}
+
+func TestAPersonCardIsKeyedOnAFaceTheViewerSees(t *testing.T) {
+	gallery := peopleBrowseGallery(t)
+	seed := fmt.Sprintf("%040x", 2) // the largest face of the first person
+	filterSearchGallery(t, gallery, "not id:"+seed)
+	var page browsePage
+	searchResponse(t, gallery, "/api/suggest.json?browse=people&section=all", &page)
+	cards := 0
+	for _, group := range page.Groups {
+		if group.Kind != "person" {
+			continue
+		}
+		cards++
+		if strings.Contains(group.Key+group.Query+group.Face+fmt.Sprint(group.Covers), seed) {
+			t.Fatalf("card shows the hidden photo: %+v", group)
+		}
+		var photos searchPage
+		searchResponse(t, gallery, "/api/search.json?q="+url.QueryEscape(group.Query), &photos)
+		if photos.Total != group.Count || photos.Total == 0 {
+			t.Fatalf("card counts %d; its list %d", group.Count, photos.Total)
+		}
+	}
+	if cards != 2 {
+		t.Fatalf("cards = %d, want both persons: %+v", cards, page.Groups)
 	}
 }

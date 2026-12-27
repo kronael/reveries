@@ -316,7 +316,9 @@ func TestPeopleNamedCoverUsesVisibleFacesAcrossFoldedGroups(t *testing.T) {
 	var page browsePage
 	searchResponse(t, gallery,
 		"/api/suggest.json?browse=people&section=2024", &page)
-	if len(page.Groups) != 1 || page.Groups[0].Count != 2 {
+	// The other person shows on one photo of 2024, their seed photo being hidden.
+	if len(page.Groups) != 2 || page.Groups[0].Count != 2 ||
+		page.Groups[1].Key != "face:"+fmt.Sprintf("%040x", 1)+".0" || page.Groups[1].Count != 1 {
 		t.Fatalf("folded cards = %+v", page.Groups)
 	}
 	group := page.Groups[0]
@@ -356,30 +358,6 @@ func TestANamedGroupHasOneCardWithAFaceCover(t *testing.T) {
 	if group.Face != fmt.Sprintf("%040x.0", 2) ||
 		len(group.Covers) != 1 || group.Covers[0].ID != fmt.Sprintf("%040x", 2) {
 		t.Fatalf("named face cover = %+v", group)
-	}
-}
-
-func TestAHiddenSeedHidesTheUnnamedCard(t *testing.T) {
-	gallery := peopleBrowseGallery(t)
-	filterSearchGallery(t, gallery, "not id:"+fmt.Sprintf("%040x", 2))
-	var page browsePage
-	searchResponse(t, gallery,
-		"/api/suggest.json?browse=people&section=2024", &page)
-	if len(page.Groups) != 1 ||
-		page.Groups[0].Key != "face:"+fmt.Sprintf("%040x", 7)+".0" ||
-		page.Groups[0].Count != 2 {
-		t.Fatalf("visible cards = %+v", page.Groups)
-	}
-	var photos searchPage
-	searchResponse(t, gallery, "/api/search.json?q="+
-		url.QueryEscape(page.Groups[0].Query), &photos)
-	if photos.Total != 2 {
-		t.Fatalf("visible card query = %+v", photos)
-	}
-	if len(page.Groups[0].Covers) != 1 ||
-		page.Groups[0].Covers[0].ID != fmt.Sprintf("%040x", 7) ||
-		page.Groups[0].Face == "" {
-		t.Fatalf("visible face cover = %+v", page.Groups[0])
 	}
 }
 

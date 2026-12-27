@@ -211,7 +211,7 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 		templates = appendBrowseTags(templates, metadata.tags, category, user)
 		if category == "people" {
 			templates = append(templates, merged...)
-			templates = appendUnnamedPeople(templates, metadata, generation, visibleSeeds)
+			templates = appendUnnamedPeople(templates, metadata, generation.names)
 		}
 		for _, template := range templates {
 			card := template
@@ -227,6 +227,9 @@ func (gallery *Gallery) browseGroups(browse browseRequest, generation *galleryGe
 				setBestPersonFace(row, template, entry, metadata, generation.names)
 			}
 		}
+	}
+	if category == "people" {
+		keyOnVisibleFaces(groups, visibleSeeds, browse, sectionQuery)
 	}
 	return count, nil
 }

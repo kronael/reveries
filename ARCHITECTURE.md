@@ -950,7 +950,8 @@ An unnamed group has an Unnamed person card with a `face:<seed>.<index>` query.
 People cards come in order of importance, after Photos with people: each photo
 the viewer sees gives a person one point divided by its detected
 faces. Ties go by photo count, then card key.
-The card appears only if the viewer can see the seed photo. A named group uses
+Where the viewer may not see the seed photo, the query names the face that the
+card shows instead, so no card names a hidden photo. A named group uses
 its `person/<name>` card. The card's `face` names, as `<photo>.<n>`, the
 clearest matching face among visible members, the larger one in a tie. The
 browser shows it from [`/files/faces/`](#gallery-data), on the card and in the
