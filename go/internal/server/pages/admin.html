@@ -143,7 +143,7 @@
 {{if .Link}}
 <section class="box">
   <h2>{{if .User}}Send this sign-in link{{else}}Send this invite{{end}}</h2>
-  <label>{{if .User}}Sign-in link{{else}}Invite link{{end}}<input readonly value="{{.Link}}"></label>
+  <label>{{if .User}}Sign-in link{{else}}Invite link{{end}}<textarea readonly rows="3">{{.Link}}</textarea></label>
   <a class="button primary" href="{{.Email}}">Email this link</a>
 </section>
 {{end}}
