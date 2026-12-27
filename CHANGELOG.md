@@ -144,8 +144,9 @@ The gallery reports the problem and stops for any of the following.
   still appear. `run import` exits 1 and retries damaged files when they
   change. Ctrl-C during the last photo exits 130 and leaves it for the next
   import without recording a failure.
-- An empty source keeps its photos in the catalogue and logs the directory
-  so a missing mount doesn't remove them.
+- A source that is empty or not there keeps its photos in the catalogue and
+  logs the directory, so a missing mount removes nothing and the server still
+  starts.
 - Tag and comment writes preserve other programs' XMP tags and descriptions,
   including translations.
 

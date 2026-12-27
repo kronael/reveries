@@ -246,6 +246,11 @@ func (seen *scanned) add(info fs.FileInfo) {
 
 func (watcher *watcher) scanSource(source Source, seen *scanned) error {
 	root, err := filepath.EvalSymlinks(source.Directory)
+	// The import keeps the photos of a source that is away and says which.
+	if errors.Is(err, fs.ErrNotExist) {
+		watcher.folders.Fail()
+		return nil
+	}
 	if err != nil {
 		return err
 	}

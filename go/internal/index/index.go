@@ -104,7 +104,7 @@ type Result struct {
 	Index         File
 	Journal       *Journal
 	LimitExceeded bool
-	// Kept says that the source holds nothing and its entries stay.
+	// Kept says that the source is away or holds nothing and its entries stay.
 	Kept bool
 }
 
@@ -135,6 +135,17 @@ func Update(ctx context.Context, directory, filename string, options Options) (R
 	}
 	limit := newLimit(len(current.Data), options.AddLimits)
 	root, err := filepath.EvalSymlinks(base)
+	// A folder that is not there, such as a disk that is not mounted, keeps its
+	// entries and stops no other source. The database needs an index of each.
+	if options.KeepKnown && errors.Is(err, fs.ErrNotExist) {
+		if !exists {
+			current = File{Type: Type, Created: common.ISOTime(now(options)), Base: base, Data: []Entry{}}
+			err = Write(filename, current)
+		} else {
+			err = nil
+		}
+		return Result{Index: current, Kept: true}, err
+	}
 	if err != nil {
 		return Result{}, fmt.Errorf("resolve source %s: %w", directory, err)
 	}

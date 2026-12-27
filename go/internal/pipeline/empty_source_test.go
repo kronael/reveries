@@ -2,9 +2,7 @@ package pipeline
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,8 +75,25 @@ func TestImportKeepsThePhotosOfASourceThatHoldsNothing(t *testing.T) {
 	if err := os.Remove(photos); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Import(context.Background(), options); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("import of a missing source = %v", err)
+	// A folder that is not there keeps its photos and stops no other source,
+	// also one that was never imported.
+	other := filepath.Join(root, "other")
+	if err := os.Mkdir(other, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, "five.jpg"), []byte("five"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	options.Sources = append(options.Sources,
+		Source{Directory: other, IndexFile: filepath.Join(root, "other.idx")},
+		Source{Directory: filepath.Join(root, "never"), IndexFile: filepath.Join(root, "never.idx")})
+	run(3)
+	if len(logged) != 2 || !strings.Contains(logged[0], photos) || !strings.Contains(logged[1], "never") {
+		t.Errorf("log = %q", logged)
+	}
+	options.Sources = options.Sources[:1]
+	if err := os.Mkdir(photos, 0o755); err != nil {
+		t.Fatal(err)
 	}
 
 	write("four.jpg")

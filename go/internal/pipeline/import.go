@@ -56,7 +56,7 @@ type ImportResult struct {
 type importBatchResult struct {
 	ImportResult
 	hasMore bool
-	// kept names the sources that hold nothing.
+	// kept names the sources that are away or hold nothing.
 	kept []string
 }
 
@@ -91,7 +91,7 @@ func Import(ctx context.Context, options ImportOptions) (ImportResult, error) {
 		batch, err := importBatch(ctx, options)
 		if first && options.Logf != nil {
 			for _, directory := range batch.kept {
-				options.Logf("Source %s holds nothing, is its disk mounted? Its photos stay in the gallery", directory)
+				options.Logf("Source %s is away or empty, is its disk mounted? Its photos stay in the gallery", directory)
 			}
 		}
 		if err != nil {

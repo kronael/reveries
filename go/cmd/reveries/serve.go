@@ -226,45 +226,31 @@ func runSourceLifecycle(
 	options := launch.Options
 	options.Logf = gallery.logf
 	options.Published = gallery.publishImport
+	// A failed import is logged and keeps the server: an end would have it
+	// started again, to fail at the same file with nobody there.
 	report := func(result gallerypipeline.ImportResult, runErr error) error {
-		if runErr != nil {
-			return runErr
+		switch {
+		case runErr == nil:
+			gallery.reportImport(result.Incomplete)
+			gallery.logf(
+				"imported %d files, extracted %d, database %d entries",
+				result.Indexed, result.Extracted, result.Entries,
+			)
+		case !errors.Is(runErr, context.Canceled):
+			gallery.errorf("Failed to import sources: %s", runErr)
 		}
-		gallery.reportImport(result.Incomplete)
-		gallery.logf(
-			"imported %d files, extracted %d, database %d entries",
-			result.Indexed, result.Extracted, result.Entries,
-		)
 		return nil
 	}
 	for !launch.Watch {
-		result, err := gallerypipeline.Import(ctx, options)
-		if reportErr := report(result, err); reportErr != nil {
-			if errors.Is(reportErr, context.Canceled) && ctx.Err() != nil {
-				return nil
-			}
-			return fmt.Errorf("import sources: %w", reportErr)
-		}
+		// report returns no error
+		_ = report(gallerypipeline.Import(ctx, options))
 		select {
 		case <-ctx.Done():
 			return nil
 		case <-launch.WatchOptions.Again:
 		}
 	}
-	err := gallerypipeline.Watch(
-		ctx,
-		options,
-		launch.WatchOptions,
-		func(result gallerypipeline.ImportResult, runErr error) error {
-			if runErr == nil {
-				return report(result, nil)
-			}
-			if !errors.Is(runErr, context.Canceled) {
-				gallery.errorf("Failed to import sources: %s", runErr)
-			}
-			return nil
-		},
-	)
+	err := gallerypipeline.Watch(ctx, options, launch.WatchOptions, report)
 	if errors.Is(err, context.Canceled) && ctx.Err() != nil {
 		return nil
 	}

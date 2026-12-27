@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -234,7 +235,8 @@ func checkEmptyAuth(config map[string]any) error {
 	return nil
 }
 
-// ValidateConfig checks that every configured source directory exists.
+// ValidateConfig checks that every configured source directory is a folder or
+// not there, such as a disk that is not mounted: the import names that one.
 func ValidateConfig(config map[string]any) error {
 	sources, _ := config["sources"].([]any)
 	seenIndices := map[string]bool{}
@@ -245,7 +247,7 @@ func ValidateConfig(config map[string]any) error {
 			return fmt.Errorf("sources[%d].dir is empty: write the folder of the photos", position)
 		}
 		info, err := os.Stat(dir)
-		if err != nil || !info.IsDir() {
+		if err == nil && !info.IsDir() || err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("sources[%d].dir %s is not a folder: write an existing folder", position, dir)
 		}
 		index, _ := source["index"].(string)

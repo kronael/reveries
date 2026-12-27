@@ -142,11 +142,13 @@ func cancelRunningImport(t *testing.T, photos int) {
 	}
 }
 
-func TestCLIRefusesAMissingPhotoFolder(t *testing.T) {
+// A folder that is away is named by the import; a file is no folder at all.
+func TestCLIRefusesAPhotoFolderThatIsAFile(t *testing.T) {
 	for _, args := range [][]string{{"serve"}, {"run", "import"}} {
 		runtime := testCLIRuntime(t)
 		writeContractFile(t, filepath.Join(runtime.workingDir, "reveries.config.yml"),
-			"sources: [./missing]\n")
+			"sources: [./photos]\n")
+		writeContractFile(t, filepath.Join(runtime.workingDir, "photos"), "")
 		err := runCLI(context.Background(), args, runtime)
 		if err == nil || !strings.Contains(err.Error(), "sources[0].dir") {
 			t.Errorf("%v: %v", args, err)

@@ -145,7 +145,15 @@ func TestValidateConfigChecksSourceDirectories(t *testing.T) {
 	}
 	missing := filepath.Join(dir, "missing")
 	err = ValidateConfig(map[string]any{"sources": []any{map[string]any{"dir": missing}}})
-	if err == nil || !strings.Contains(err.Error(), missing) {
-		t.Fatalf("missing dir error = %v", err)
+	if err != nil {
+		t.Fatalf("a folder that is away failed: %v", err)
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = ValidateConfig(map[string]any{"sources": []any{map[string]any{"dir": file}}})
+	if err == nil || !strings.Contains(err.Error(), file) {
+		t.Fatalf("a file as source = %v", err)
 	}
 }

@@ -1,18 +1,5 @@
 ## Open
 
-### RV265 — Without source watching one unreadable file restarts the server for good (2026-12-27)
-
-With `server.watchSources: false` a failed import ends the server
-(`runSourceLifecycle` in `go/cmd/reveries/serve.go`). The restart policy of the
-compose file starts it again and the start imports again, so one unreadable
-photo or a killed tool keeps the disks reading with no user. With watching on,
-the default, the import is tried again after 10 seconds and then twice as long
-each time.
-
-- **Severity:** medium
-- **Status:** open: keeping the server up changes what a failed import does
-  in this mode.
-
 ### RV266 — An unmounted disk inside a source drops its photos (2026-12-27)
 
 The guard of an unmounted source (`unmounted` in `go/internal/index/index.go`)

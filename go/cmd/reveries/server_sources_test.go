@@ -84,6 +84,55 @@ func TestServeImportsConfiguredSourcesOnStart(t *testing.T) {
 	}
 }
 
+// Without watching a failed import keeps the server, which imports again when
+// asked. An end would start the same import over and over.
+func TestAFailedImportWithoutWatchingKeepsTheServer(t *testing.T) {
+	gallery, launch, databaseFile, sourceDir := sourceServerFixture(t)
+	launch.Watch = false
+	var logs lockedBuffer
+	gallery.errorLogger.SetOutput(&logs)
+	// A folder in the place of the database makes the import fail.
+	if err := os.Mkdir(databaseFile, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- runSourceLifecycle(ctx, gallery, withAgain(gallery, launch)) }()
+	defer cancel()
+	waitFor := func(what string, met func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for !met() {
+			select {
+			case err := <-done:
+				t.Fatalf("the server's source loop ended: %v", err)
+			case <-time.After(10 * time.Millisecond):
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("no %s for %s: %s", what, sourceDir, logs.String())
+			}
+		}
+	}
+	waitFor("failed import", func() bool { return strings.Contains(logs.String(), "Failed to import sources") })
+	if err := os.Remove(databaseFile); err != nil {
+		t.Fatal(err)
+	}
+	gallery.requestImport()
+	waitFor("database", func() bool {
+		info, err := os.Stat(databaseFile)
+		return err == nil && !info.IsDir()
+	})
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func withAgain(gallery *Gallery, launch sourceLaunch) sourceLaunch {
+	launch.WatchOptions.Again = gallery.importAgain
+	return launch
+}
+
 func TestServeWatchesConfiguredSourcesContinuously(t *testing.T) {
 	gallery, launch, _, sourceDir := sourceServerFixture(t)
 	gallery.Address = fmt.Sprintf("127.0.0.1:%d", availablePort(t))
@@ -125,9 +174,14 @@ func TestServeKeepsServingWhenAWatchScanFails(t *testing.T) {
 	}()
 	baseURL := "http://" + gallery.Address
 	waitForServedEntries(t, result, baseURL+"/api/database.json", 1)
-	if err := os.Rename(sourceDir, sourceDir+"-unavailable"); err != nil {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every folder")
+	}
+	if err := os.Chmod(sourceDir, 0o000); err != nil {
 		t.Fatal(err)
 	}
+	// the temporary directory must be removable again
+	defer os.Chmod(sourceDir, 0o700) //nolint:errcheck
 	deadline := time.Now().Add(8 * time.Second)
 	for !strings.Contains(logs.String(), "scan source") {
 		if time.Now().After(deadline) {

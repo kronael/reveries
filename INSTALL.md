@@ -83,9 +83,10 @@ Check for HTTP 200 before opening the gallery.
 curl --fail http://127.0.0.1:49179/ready
 ```
 
-Open `http://127.0.0.1:49179`. If a source folder is completely empty, the
-gallery assumes its disk is not mounted and keeps the photos it already knows.
-If you emptied it on purpose, put any file in it.
+Open `http://127.0.0.1:49179`. If a source folder is not there or completely
+empty, the gallery assumes its disk is not mounted: it keeps the photos it
+already knows, names the folder in the log and imports the other sources. If
+you emptied it on purpose, put any file in it.
 
 To run without models, set `extractor.apiServer.url` to `''`, omit `pluginManager`
 and start just the gallery in place of Compose.
