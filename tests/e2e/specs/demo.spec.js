@@ -161,7 +161,7 @@ if (process.env.DEMO_PHASE === 'restart') {
       await page.goto(`view/${ids['People/together.jpg']}`)
       await details(page)
       await expect(page.getByRole('heading', { name: 'Debug annotations' })).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Find similar face 1', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: /^(Open this person|Find photos with this face)$/ }).first()).toBeVisible()
       await expect(page.locator('.annotations')).toBeVisible()
       await page.goto(`view/${ids['2019/Animals/dog-1.jpg']}`)
       await details(page)
